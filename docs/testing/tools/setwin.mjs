@@ -1,0 +1,12 @@
+import { createRequire } from "node:module"; import path from "node:path"; import { fileURLToPath } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url));
+const { chromium } = createRequire(path.join(here, "../../../runtime/package.json"))("playwright");
+const br = await chromium.connectOverCDP(`http://127.0.0.1:${process.argv[2]}`);
+const s = br.contexts().flatMap((c) => c.pages()).find((p) => /localhost:517\d/.test(p.url()));
+const cs = await s.context().newCDPSession(s);
+const { windowId } = await cs.send("Browser.getWindowForTarget");
+await cs.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+await new Promise((z) => setTimeout(z, 500));
+await cs.send("Browser.setWindowBounds", { windowId, bounds: { left: 0, top: 0, width: 1500, height: 900 } });
+console.log(JSON.stringify((await cs.send("Browser.getWindowBounds", { windowId })).bounds));
+await br.close();
