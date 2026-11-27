@@ -14,7 +14,7 @@ export default function Inbox() {
       <div className="mb-4 flex items-center justify-between"><H1>Open requests</H1>
         <Select data-practice="inbox-sort" value={sort} onChange={(e) => setSort(e.target.value)} className="w-44"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></Select></div>
       <table className="w-full border border-slate-200 bg-white"><thead><tr><Th>Subject</Th><Th>Opened</Th><Th /></tr></thead>
-        <tbody>{rows.map((t, i) => <tr key={t.id}><Td>{t.subject}</Td><Td>{t.opened}</Td><Td><Link data-practice={`open-ticket-${i}`} href={`/practice/helpdesk/tickets/${t.id}`} className="text-indigo-700 underline">Open</Link></Td></tr>)}</tbody></table>
+        <tbody>{rows.map((t, i) => <tr key={t.id}><Td>{t.subject}</Td><Td>{t.opened}</Td><Td><Link data-practice={`open-ticket-${i}`} aria-label={`Open ${t.subject}`} href={`/practice/helpdesk/tickets/${t.id}`} className="text-indigo-700 underline">Open</Link></Td></tr>)}</tbody></table>
       {rows.length === 0 && <p className="mt-4 text-sm text-slate-600">No open requests. Use “Reset practice data” to start again.</p>}
     </>
   )

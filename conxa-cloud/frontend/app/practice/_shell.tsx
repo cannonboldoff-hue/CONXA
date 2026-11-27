@@ -2,6 +2,7 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { usePractice } from "./_data/store"
+import { PracticeGuide } from "./_guide"
 
 const NAV = [
   { href: "/practice/crm/contacts", label: "Customers" },
@@ -20,11 +21,12 @@ export function PracticeShell({ children }: { children: ReactNode }) {
       <header className="flex flex-wrap items-center gap-6 border-b border-slate-200 bg-white px-6 py-3">
         <Link href="/practice" className="text-base font-semibold text-indigo-700">Northwind Practice</Link>
         <nav className="flex flex-wrap gap-4 text-sm">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="text-slate-700 hover:text-indigo-700">{n.label}</Link>)}
+          {NAV.map((n) => <Link key={n.href} href={n.href} data-practice={`nav-${n.label.toLowerCase().replace(/\s+/g, "-")}`} className="text-slate-700 hover:text-indigo-700">{n.label}</Link>)}
         </nav>
         <button type="button" onClick={reset} className="ml-auto text-xs text-slate-500 underline">Reset practice data</button>
       </header>
       <main className="mx-auto max-w-4xl px-6 py-8">{children}</main>
+      <PracticeGuide />
     </div>
   )
 }

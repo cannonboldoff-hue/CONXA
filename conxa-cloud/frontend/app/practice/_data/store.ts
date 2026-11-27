@@ -1,7 +1,7 @@
 "use client"
 import { useCallback, useEffect, useState } from "react"
 
-// Practice company data. Everything is fake and lives only in this browser (localStorage); nothing is sent anywhere.
+// Practice company data. Everything is fake and lives only in the tab (sessionStorage); nothing is sent anywhere.
 export type Contact = { id: string; name: string; email: string; company: string }
 export type Deal = { id: string; contactId: string; stage: "Open" | "Quoted" | "Won"; items: { product: string; qty: number; price: number }[]; quoteSent: boolean }
 export type Ticket = { id: string; subject: string; customerId: string; opened: string; status: "Open" | "Closed"; priority: string; category: string; agent: string; replies: string[] }
@@ -53,8 +53,10 @@ export const SEED: State = {
 }
 
 const KEY = "practice:state:v1"
+// The fake data lives in this tab only (sessionStorage), never in the browser's saved data: every recording, test run
+// and visit starts from fresh data, so ids and counters are the same each time and nothing is ever saved into a sign-in.
 const read = (): State => {
-  try { const raw = window.localStorage.getItem(KEY); if (raw) return JSON.parse(raw) as State } catch { /* fresh data */ }
+  try { const raw = window.sessionStorage.getItem(KEY); if (raw) return JSON.parse(raw) as State } catch { /* fresh data */ }
   return structuredClone(SEED)
 }
 
@@ -64,11 +66,11 @@ export function usePractice() {
   const update = useCallback((fn: (d: State) => void) => {
     const next = structuredClone(read())
     fn(next)
-    try { window.localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* nothing to persist */ }
+    try { window.sessionStorage.setItem(KEY, JSON.stringify(next)) } catch { /* nothing to persist */ }
     setS(next)
   }, [])
   const reset = useCallback(() => {
-    try { window.localStorage.removeItem(KEY) } catch { /* ignore */ }
+    try { window.sessionStorage.removeItem(KEY) } catch { /* ignore */ }
     setS(structuredClone(SEED))
   }, [])
   return { s, update, reset }
