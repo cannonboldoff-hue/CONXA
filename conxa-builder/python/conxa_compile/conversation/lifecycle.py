@@ -63,6 +63,10 @@ def derive_lifecycle(
     elif rt.get("recording"):
         stage, glyph, actions = "record", RUN, ["finish_recording", "discard_recording"]
         substate, note = ("paused", "Recording paused") if rt.get("recording_paused") else ("recording", "Recording")
+    elif rt.get("discarding"):
+        # The browser is closing after Discard. Without this the workflow read "Recording", then "Ready to compile",
+        # for the few seconds the close takes.
+        stage, substate, glyph, note, actions = "record", "discarding", RUN, "Discarding the recording", []
     elif rt.get("signing_in"):
         stage, substate, glyph, note, actions = "configure", "signing_in", RUN, "Waiting for sign-in", ["finish_sign_in", "cancel"]
     elif recorded and (rt.get("watching") or rt.get("video_error") or cl.get("stage") == "understand") and not (

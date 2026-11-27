@@ -118,6 +118,18 @@ def _refresh_group_app_sessions(workflow_id: str) -> None:
         current = read_state(merged_path)
     except (OSError, ValueError):
         return  # nothing readable to write back: every saved sign-in stays as it was
+    from conxa_compile.practice import replay as _practice
+
+    stripped = _practice.without_guide_cookie(current)   # the guide's cookie and the practice site's fake data
+    if stripped != current:
+        # The test run starts from this same file: it must start from fresh practice data, like the recording did.
+        try:
+            from conxa_compile.saved_session import write_state
+
+            write_state(merged_path, stripped)
+        except Exception:  # noqa: BLE001 -- the strip below still keeps it out of every saved sign-in
+            pass
+    current = stripped
     candidates = []
     for app in group.apps:
         if not app.storage_state_path or not Path(app.storage_state_path).is_file():
@@ -443,6 +455,13 @@ class SessionMixin:
                             set_group_app_error(group.id, app.id, UNREADABLE)
                             raise _CommandError("auth_required", f"{app.name}: {UNREADABLE}") from exc
                 merged = merge_storage_states(states)
+                # Practice demo: switch on the practice site's step-by-step guide for this recording only.
+                from conxa_compile.practice import replay as _practice
+
+                _demo_url = workflow.protected_url or workflow.target_url
+                _demo = _practice.demo_for(_demo_url)
+                if _demo:
+                    merged = _practice.with_guide_cookie(_practice.without_guide_cookie(merged), _demo_url, _demo)
 
                 workflow_dir = Path(_settings.data_dir) / "workflows" / workflow_id
                 workflow_dir.mkdir(parents=True, exist_ok=True)

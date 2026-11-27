@@ -830,6 +830,10 @@ class WorkflowsMixin:
         skill_slug = workflow.slug
         if not workflow.skill_id:
             raise _CommandError("workflow_uncompiled", f"Workflow {skill_slug!r} is not compiled yet")
+        from conxa_compile.practice import replay
+
+        if replay.is_demo(workflow):
+            raise _CommandError("practice_workflow", "This is a practice workflow, made on the practice company, so it can’t be approved or published. Record your own workflow to publish.")
 
         self._require_no_unanswered_questions([workflow])
 

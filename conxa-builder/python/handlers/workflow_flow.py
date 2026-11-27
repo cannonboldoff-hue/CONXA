@@ -722,9 +722,14 @@ class WorkflowFlowMixin:
         is_variant = bool((card.get("refs") or {}).get("variant_of") or (card.get("refs") or {}).get("segment_from"))
         # Card first, like Finish's "saving": closing the browser below would otherwise look like a browser closed by
         # hand to the watcher, which re-offered Save / Discard.
+        # The state is set before the slow part: closing the browser takes seconds, and the screen reads this state the
+        # moment the card changes, so it said "Recording" and offered no way to start again until the close finished.
+        runtime_state.set_flags(workflow.id, recording=False, recording_paused=False, discarding=True)
         harness.update_card(_thread(workflow.id), card["card_id"], state="discarded", actions=[], sink=sink)
-        self.cmd_cancel_recording({"session_id": sid, "workflow_id": workflow.id}, rid)
-        runtime_state.set_flags(workflow.id, recording=False, recording_paused=False, recording_discarded=not is_variant)
+        try:
+            self.cmd_cancel_recording({"session_id": sid, "workflow_id": workflow.id}, rid)
+        finally:
+            runtime_state.set_flags(workflow.id, discarding=False, recording_discarded=not is_variant)
         return {"ok": True}
 
     def cmd_flow_set_varies(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:

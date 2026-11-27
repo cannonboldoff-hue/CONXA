@@ -60,7 +60,7 @@ def scoring_mode() -> str:
 
 
 def apply_scoring(
-    questions: list[dict[str, Any]], doc: dict[str, Any] | None, found_at: str,
+    questions: list[dict[str, Any]], doc: dict[str, Any] | None, found_at: str, *, use_memory: bool = True,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """``(questions, assumptions)``. ``shadow`` only stores each open question's decision on it
     (``q["decision"]``) and changes nothing. ``on`` also acts, for post-compile questions only: an
@@ -73,7 +73,8 @@ def apply_scoring(
         return questions, []
     from conxa_compile.conversation import answer_memory, scoring
 
-    host = answer_memory.host_of(doc) if doc is not None and found_at == "post_compile" else ""
+    # A practice demo passes use_memory=False: its questions must not depend on what this machine has saved.
+    host = answer_memory.host_of(doc) if use_memory and doc is not None and found_at == "post_compile" else ""
     for q in questions:
         if q.get("status") in ("open", "queued"):
             if host and (seen := answer_memory.recall(host, q)):

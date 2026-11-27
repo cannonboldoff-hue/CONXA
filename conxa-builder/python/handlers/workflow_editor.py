@@ -696,6 +696,10 @@ class WorkflowEditorMixin:
         target_workflow = None
         for wf in list_workflows(workspace_id):
             if wf.skill_id == skill_id:
+                from conxa_compile.practice import replay
+
+                if replay.is_demo(wf):
+                    raise _CommandError("practice_workflow", "This is a practice workflow, made on the practice company, so it can’t be approved or published. Record your own workflow to publish.")
                 self._require_no_unanswered_questions([wf])  # an unanswered question blocks approval
                 wf.edited_at = time.time()
                 wf.signed_off = True

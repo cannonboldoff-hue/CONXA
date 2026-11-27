@@ -232,8 +232,10 @@ class Backend(
         sink: Callable[[dict[str, Any]], None] | None = None,
         *,
         usage_class: str = "compile",
+        workflow: Any = None,
     ) -> None:
-        """Redirect every compiler LLM call to the metered cloud proxy."""
+        """Redirect every compiler LLM call to the metered cloud proxy. A practice demo's workflow (``workflow`` is
+        the record or its id) gets a client that only returns stored answers and never sends anything."""
         from services.llm_proxy_client import LLMProxyClient
         from conxa_core import llm as core_llm
 
@@ -247,6 +249,7 @@ class Backend(
             client_header=os.environ.get("CONXA_PROXY_CLIENT", "build-studio"),
             usage_class=usage_class,
             on_api_call=_on_api_call,
+            blocked=self._demo_blocked(workflow),
         )
         core_llm.set_router(client)
         # Also scope it to this request's thread: each RPC runs on its own thread, so concurrent
@@ -256,6 +259,17 @@ class Backend(
         # set for whoever runs next, so it only scopes on a worker thread.
         if threading.current_thread() is not threading.main_thread():
             core_llm.set_scoped_router(client)
+
+    @staticmethod
+    def _demo_blocked(workflow: Any) -> bool:
+        """True when ``workflow`` (a record or an id) is a practice demo outside a capture run."""
+        from conxa_compile.practice import replay
+
+        if isinstance(workflow, str):
+            from conxa_core.storage.workflow_store import get_workflow
+
+            workflow = get_workflow(workflow) if workflow else None
+        return workflow is not None and replay.model_blocked(workflow)
 
     def _cloud_api_base(self) -> str:
         return (self._cloud_api or "https://apis.conxa.in").rstrip("/")

@@ -834,7 +834,10 @@ def validate_editor_patch(
         # row to guard against, so it is unaffected.
         eb_raw = merged.get("entity_binding")
         eb = eb_raw if isinstance(eb_raw, dict) else {}
-        if eb.get("container_selector") and not eb.get("confirmed"):
+        # A patch that only adds the outcome check is let through before the row is confirmed (the row answer needs
+        # the outcome check and the outcome answer needs the row, so each would refuse the other). Publish still
+        # refuses an unconfirmed row (handlers/workflows.py::_require_confirmed_entity_bindings).
+        if eb.get("container_selector") and not eb.get("confirmed") and set(patch) != {"validation"}:
             raise ValueError("irreversible_step_requires_confirmed_entity_binding")
 
     # Proof of Done: a hand edit to a step's completion checklist must still be a valid checklist, and a step that

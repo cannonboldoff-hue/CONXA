@@ -37,7 +37,7 @@ def flow(env, monkeypatch, tmp_path):  # noqa: F811
     (settings.data_dir / "sessions" / "sess1").mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(b, "_blur_all_typed_values", lambda: False)
     monkeypatch.setattr(b, "_install_proxy_router", lambda *a, **k: None)
-    monkeypatch.setattr(track_a, "run_track_a", lambda d, c, blur_all=False, job=None: {"rows": [], "splice_map": []})
+    monkeypatch.setattr(track_a, "run_track_a", lambda d, c, blur_all=False, job=None, no_video=False: {"rows": [], "splice_map": []})
     monkeypatch.setattr("handlers.understand_flow._sleep", lambda s: None)       # the wait between video tries
     monkeypatch.setattr(track_b, "run_track_b", lambda d: TIMED)
     monkeypatch.setattr(tu, "_default_call", lambda task, payload, ms: RAW)
@@ -108,7 +108,7 @@ def test_video_service_down_is_waited_on_with_the_same_job_and_then_continues(fl
     tries: list[str | None] = []
     waits: list[float] = []
 
-    def flaky(d, c, blur_all=False, job=None):
+    def flaky(d, c, blur_all=False, job=None, no_video=False):
         tries.append(job.resume_id("fp1"))
         if len(tries) == 1:
             job.submitted("fp1", "vj_1")                    # the upload happened and the job id was saved
@@ -133,7 +133,7 @@ def test_video_wait_gives_up_after_the_deadline_with_a_retry_card(flow, monkeypa
     b, wf, compiled = flow
     monkeypatch.setattr(video_job, "GIVE_UP_AFTER_S", 0)
 
-    def down(d, c, blur_all=False, job=None):
+    def down(d, c, blur_all=False, job=None, no_video=False):
         raise VideoUnavailable("cloud answered 503")
 
     monkeypatch.setattr(track_a, "run_track_a", down)
@@ -192,7 +192,7 @@ def test_video_blocked_stops_at_once_and_retry_resumes(flow, monkeypatch):
 
     b, wf, compiled = flow
 
-    def down(d, c, blur_all=False, job=None):
+    def down(d, c, blur_all=False, job=None, no_video=False):
         raise VideoBlocked("trial_expired")
 
     monkeypatch.setattr(track_a, "run_track_a", down)
@@ -209,7 +209,7 @@ def test_video_blocked_stops_at_once_and_retry_resumes(flow, monkeypatch):
     monkeypatch.setattr(b, "_flow_start_understand", lambda wid: restarted.append(wid))
     assert _answer(b, wf, card, action="retry_video")["ok"] and restarted == [wf.id]
 
-    monkeypatch.setattr(track_a, "run_track_a", lambda d, c, blur_all=False, job=None: {"rows": [], "splice_map": []})
+    monkeypatch.setattr(track_a, "run_track_a", lambda d, c, blur_all=False, job=None, no_video=False: {"rows": [], "splice_map": []})
     b._flow_understand(wf.id, "rid2")                                     # what the retry thread runs
     assert lifecycle_for_workflow(get_workflow(wf.id))["substate"] == "open"
     assert runtime_state.get_flags(wf.id) == {}

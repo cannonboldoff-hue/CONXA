@@ -66,14 +66,21 @@ class CompileMixin:
         def _log(message: str, level: str = "info") -> None:
             sink({"phase": "compile_log", "message": message, "level": level, "ts": _time.time()})
 
-        reservation_id = self._compile_reservation_id(rid, workflow_id, session_id)
-        _log("Reserving one compile credit...")
-        reserve = self._reserve_compile_credit(
-            reservation_id=reservation_id,
-            workflow_id=workflow_id,
-            session_id=session_id,
-        )
-        sink({"phase": "quota", "meter": "compile_credits", "status": "reserved", **reserve})
+        from conxa_compile.practice import replay
+
+        # A practice demo is a free lesson: nothing is reserved, committed or sent (answers come from the stored file).
+        demo = replay.model_blocked(workflow)
+        if demo:
+            reservation_id = None
+        else:
+            reservation_id = self._compile_reservation_id(rid, workflow_id, session_id)
+            _log("Reserving one compile credit...")
+            reserve = self._reserve_compile_credit(
+                reservation_id=reservation_id,
+                workflow_id=workflow_id,
+                session_id=session_id,
+            )
+            sink({"phase": "quota", "meter": "compile_credits", "status": "reserved", **reserve})
 
         sink({"phase": "pipeline_start"})
         sink({"phase": "compile_step", "step": "normalize", "status": "running"})
@@ -102,6 +109,7 @@ class CompileMixin:
             if reservation_id and not reservation_committed:
                 self._release_compile_credit(reservation_id)
             raise _CommandError("no_events", "No recorded events for this session.")
+        replay.begin(workflow, session_id, "compile")   # practice demo: stored answers when the recording matches
 
         if reservation_id:
             _log("Committing compile credit before LLM-assisted compiler work...")
@@ -113,7 +121,7 @@ class CompileMixin:
                 self._release_compile_credit(reservation_id)
                 raise
 
-        self._install_proxy_router(sink=sink, usage_class=usage_class)
+        self._install_proxy_router(sink=sink, usage_class=usage_class, workflow=workflow)
         _log(f"Running normalization pipeline on {len(raw)} events…")
         try:
             normalized = run_pipeline(raw)

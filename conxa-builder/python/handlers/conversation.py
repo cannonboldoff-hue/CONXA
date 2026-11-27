@@ -137,7 +137,7 @@ class ConversationMixin:
         kind, ident = ts.parse_thread_id(thread_id)
         sink = _event_sink(rid)
         ctx = self._thread_context(kind, ident, sink)
-        self._install_proxy_router(sink=sink, usage_class="ai_credits")
+        self._install_proxy_router(sink=sink, usage_class="ai_credits", workflow=ident if kind == "wf" else None)
         if kind == "chat":
             # A new chat is named after its first message, then left alone.
             chat = next((c for c in ts.list_chats() if c.get("id") == ident), None)

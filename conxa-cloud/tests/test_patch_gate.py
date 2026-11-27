@@ -337,6 +337,14 @@ def test_a_patch_can_confirm_an_existing_unconfirmed_binding():
     validate_editor_patch(step, {"entity_binding": {"confirmed": True}}, {})
 
 
+def test_a_patch_can_add_the_outcome_check_before_the_row_is_confirmed():
+    step = _bound_destructive_click_step(confirmed=False)
+    patch = {"validation": {"assertions": [{"type": "text_present", "expected": "Approved", "required": True}]}}
+    validate_editor_patch(step, patch, {})
+    with pytest.raises(ValueError, match="irreversible_step_requires_confirmed_entity_binding"):
+        validate_editor_patch(step, {**patch, "intent": "Delete the record"}, {})
+
+
 def test_editing_validation_on_a_legacy_step_to_add_a_required_check_is_allowed():
     step = _fill_step(required_assertion=None)
     patch = {"validation": {"assertions": [{"type": "value_equals", "target": "#email", "expected": "x", "required": True}]}}

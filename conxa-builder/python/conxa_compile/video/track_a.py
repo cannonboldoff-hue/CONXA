@@ -13,7 +13,8 @@ class _Analyzer(Protocol):
     def analyze(self, video_path: Path, duration_s: float = 0.0) -> dict[str, Any]: ...
 
 
-def run_track_a(session_dir: Path, client: _Analyzer, *, blur_all: bool = False, job: Any = None) -> dict[str, Any]:
+def run_track_a(session_dir: Path, client: _Analyzer, *, blur_all: bool = False, job: Any = None,
+                no_video: bool = False) -> dict[str, Any]:
     """{rows, splice_map, fingerprint, from_cache, truncated}. Only a new recording or a changed
     blur setting reaches Pegasus; a recompile, edit or re-answered question hits the cache.
 
@@ -22,6 +23,13 @@ def run_track_a(session_dir: Path, client: _Analyzer, *, blur_all: bool = False,
     prepared = prepare_video(session_dir, blur_all=blur_all)
     result = read_cache(session_dir, prepared.fingerprint)
     from_cache = result is not None
+    from conxa_compile.practice import replay
+
+    if result is None and (no_video or replay.serving()):
+        # A practice demo (``no_video``, or stored answers being served): the video goes nowhere and nothing is cached, so a later edit
+        # that no longer matches the demo is still watched in full.
+        return {"rows": [], "splice_map": prepared.splice_map, "fingerprint": prepared.fingerprint,
+                "from_cache": False, "truncated": False}
     if result is None:
         if job is None:
             result = client.analyze(prepared.path, prepared.duration_ms / 1000)

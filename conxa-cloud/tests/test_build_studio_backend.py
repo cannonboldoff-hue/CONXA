@@ -1071,7 +1071,7 @@ def test_compile_derives_title_from_workflow_and_marks_compiled(
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
-    monkeypatch.setattr(b, "_install_proxy_router", lambda sink=None, usage_class="compile": None)
+    monkeypatch.setattr(b, "_install_proxy_router", lambda sink=None, usage_class="compile", workflow=None: None)
     monkeypatch.setattr(
         b,
         "_reserve_compile_credit",
@@ -1160,7 +1160,7 @@ def test_recompile_reserves_compile_credit_not_human_edit(backend, monkeypatch, 
     monkeypatch.setattr(
         b,
         "_install_proxy_router",
-        lambda sink=None, usage_class="compile": calls["proxy"].append(usage_class),
+        lambda sink=None, usage_class="compile", workflow=None: calls["proxy"].append(usage_class),
     )
     monkeypatch.setattr(
         b,

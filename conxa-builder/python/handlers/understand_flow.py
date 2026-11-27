@@ -133,6 +133,8 @@ class UnderstandFlowMixin:
         sink = _event_sink(rid)
         thread = _thread(workflow_id)
         session_dir = settings.data_dir / "sessions" / workflow.session_id
+        from conxa_compile.practice import replay
+        replay.begin(workflow, workflow.session_id, "understand")   # practice demo: stored answers when the recording matches
         runtime_state.set_flags(workflow_id, watching=True, video_error="")
         # A re-watch replaces the questions of the last round: close their cards so none is answered twice.
         for old in (clarify_store.load(workflow_id) or {}).get("questions") or []:
@@ -156,11 +158,12 @@ class UnderstandFlowMixin:
             client = VideoAnalysisClient(
                 self._cloud_api_base(), lambda: self._auth_service().get_token(),
                 client_header=os.environ.get("CONXA_PROXY_CLIENT", "build-studio"), on_wait=on_wait)
-            blur_all = self._blur_all_typed_values()
+            demo = replay.model_blocked(workflow)   # a practice demo: no cloud call at all, not even this setting
+            blur_all = False if demo else self._blur_all_typed_values()
             while True:
                 try:
                     with ThreadPoolExecutor(max_workers=2) as pool:
-                        fut_a = pool.submit(track_a.run_track_a, session_dir, client, blur_all=blur_all, job=job)
+                        fut_a = pool.submit(track_a.run_track_a, session_dir, client, blur_all=blur_all, job=job, no_video=demo)
                         fut_b = pool.submit(track_b.run_track_b, session_dir)
                         a, timed = fut_a.result(), fut_b.result()
                     break
@@ -188,7 +191,7 @@ class UnderstandFlowMixin:
             return self._flow_video_failed(workflow_id, card_id, f"This recording has no video to watch ({exc}). Record it again.", sink)
 
         merged = track_b.build_merged_timeline(session_dir, a, timed)
-        self._install_proxy_router(sink, usage_class="compile")
+        self._install_proxy_router(sink, usage_class="compile", workflow=workflow)
         # What the person already said while recording (hints.json) and the inputs an earlier compile of
         # this workflow already declared: the model is told both, so it neither re-asks nor reuses a name.
         from conxa_compile.recorder import hints
@@ -405,7 +408,7 @@ class UnderstandFlowMixin:
             words_answer = None if why else answer_from_words(question, text)[0]
             if words_answer is None and not why and not question.get("multi") and not is_safety_question(question):
                 try:
-                    self._install_proxy_router(sink=sink, usage_class="ai_credits")
+                    self._install_proxy_router(sink=sink, usage_class="ai_credits", workflow=workflow)
                     pick = harness.map_free_text_to_choice(question, text.strip())
                 except Exception:  # noqa: BLE001 -- unclear is the safe answer
                     pick = None

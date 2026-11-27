@@ -105,7 +105,10 @@ class LLMProxyClient:
         client_header: str = "build-studio",
         usage_class: str = "compile",
         on_api_call: Callable[[dict[str, Any]], None] | None = None,
+        blocked: bool = False,
     ) -> None:
+        # A practice demo: only stored answers come back, nothing is ever sent (conxa_compile/practice).
+        self._blocked = blocked
         self._cloud_api = cloud_api.rstrip("/")
         self._token_provider = token_provider
         self._client_header = client_header
@@ -123,7 +126,7 @@ class LLMProxyClient:
         error_detail: list[str] | None = None,
         on_delta: Callable[[str], None] | None = None,
     ) -> dict[str, Any] | None:
-        return self._post("text", task, payload, timeout_ms, error_detail=error_detail, on_delta=on_delta)
+        return self._asked("text", task, payload, timeout_ms, error_detail=error_detail, on_delta=on_delta)
 
     def route_vision(
         self,
@@ -134,7 +137,7 @@ class LLMProxyClient:
         error_detail: list[str] | None = None,
         on_delta: Callable[[str], None] | None = None,
     ) -> dict[str, Any] | None:
-        return self._post("vision", task, payload, timeout_ms, error_detail=error_detail, on_delta=on_delta)
+        return self._asked("vision", task, payload, timeout_ms, error_detail=error_detail, on_delta=on_delta)
 
     def route_decision(
         self,
@@ -146,9 +149,26 @@ class LLMProxyClient:
     ) -> dict[str, Any] | None:
         """Yes/no questions scored by the cloud's decision model: ``{"probabilities": {name: p}}``, or None
         when the picker is not configured (HTTP 501). Not part of ``RouterProtocol``: callers use ``getattr``."""
-        return self._post("decide", task, payload, timeout_ms, error_detail=error_detail)
+        return self._asked("decide", task, payload, timeout_ms, error_detail=error_detail)
 
     # -- internals -----------------------------------------------------------
+
+    def _asked(self, kind: str, task: str, payload: dict[str, Any], timeout_ms: int, *,
+               error_detail: list[str] | None, on_delta: Callable[[str], None] | None = None) -> dict[str, Any] | None:
+        """One question to the model. A practice demo with stored answers (conxa_compile/practice) is answered
+        from them and never leaves this machine; a streamed chat reply is never stored."""
+        from conxa_compile.practice import replay
+
+        if self._blocked:
+            return None if on_delta is not None else replay.take(task, payload)
+        if on_delta is not None:
+            return self._post(kind, task, payload, timeout_ms, error_detail=error_detail, on_delta=on_delta)
+        stored = replay.take(task, payload)
+        if stored is not None:
+            return stored
+        reply = self._post(kind, task, payload, timeout_ms, error_detail=error_detail)
+        replay.capture(task, payload, reply)
+        return reply
 
     def _post(
         self,
@@ -163,6 +183,8 @@ class LLMProxyClient:
         on_delta: Callable[[str], None] | None = None,
         _deadline: float | None = None,
     ) -> dict[str, Any] | None:
+        if self._blocked:
+            return None   # a practice demo never sends anything, whichever way this was reached
         streaming = on_delta is not None
         if _deadline is None and kind == "text" and not streaming and task in _INTERACTIVE_TEXT_TASKS:
             _deadline = time.monotonic() + timeout_ms / 1000 + _DEADLINE_SLACK_S

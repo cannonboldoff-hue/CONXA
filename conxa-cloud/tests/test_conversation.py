@@ -157,6 +157,8 @@ _BASE = dict(target_url="https://a.example.com", session_id=None, recording_stat
         (dict(session_id="s", recording_status="compiled", skill_id="k"), dict(clarify={"open": 2}), "clarify", "open", "warn"),
         # questions don't exist yet while the post-compile check runs, and a recompile keeps skill_id set
         (dict(session_id="s", recording_status="compiled", skill_id="k"), dict(runtime={"understanding": True}), "clarify", "checking", "run"),
+        # The browser is closing after Discard: neither "Recording" nor "Ready to compile" for those seconds.
+        (dict(session_id="s", recording_status="recording"), dict(runtime={"discarding": True}), "record", "discarding", "run"),
         (dict(session_id="s", recording_status="compiled", skill_id="k"), dict(runtime={"compiling": True}), "compile", "compiling", "run"),
         (dict(session_id="s", recording_status="compiled", skill_id="k"), dict(pending_changes=1), "edit", "change_pending", "warn"),
         (dict(session_id="s", recording_status="compiled", skill_id="k", compile_steps_with_warnings=2), {}, "edit", "recommended", "warn"),

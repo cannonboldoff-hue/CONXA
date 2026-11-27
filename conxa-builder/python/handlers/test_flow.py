@@ -330,7 +330,10 @@ class TestFlowMixin:
         self._require_allowed(workflow.id, "test")  # the card may predate a question asked since
         guard = bool(payload.get("guard", True))
         show_browser = bool(payload.get("show_browser", True))
-        use_ai = bool(payload.get("use_ai", False))
+        from conxa_compile.practice import replay
+
+        # A practice demo is tested as a plain dry run: nothing in it may use a model or a credit.
+        use_ai = bool(payload.get("use_ai", False)) and not replay.model_blocked(workflow)
         # Keep what was actually run on the card, so a reload shows those values, not the pre-filled ones.
         ran = [{**i, "value": MASK if i.get("secret") and values.get(i["id"]) else values.get(i["id"], i.get("value"))}
                for i in card.get("inputs") or []]
@@ -915,6 +918,18 @@ class TestFlowMixin:
         card = self._flow_card(workflow.id, card_id)
         if card.get("state") != "passed":
             raise _CommandError("not_passed", "Only a passing test can be approved.")
+        from conxa_compile.practice import replay
+
+        if replay.is_demo(workflow):
+            # A practice demo ends with a pretend approval: nothing is signed off, built or counted for a release.
+            harness.update_card(_thread(workflow.id), card_id, sink=sink, approved=True, approved_version=None,
+                                actions=["test_again"], build_error=None)
+            from conxa_compile.conversation import thread_store as ts
+
+            harness.emit_item(sink, _thread(workflow.id), ts.append(
+                _thread(workflow.id), "assistant_message",
+                text="Approved. This was practice, so nothing was really approved or added to a release."))
+            return {"ok": True, "approved": True, "built": False, "practice": True}
         stored = (workflow.last_test_outcome or {}).get("outcome")
         unconfirmed = card.get("outcome") in ("submitted", "done_please_check") and stored == card.get("outcome")
         if unconfirmed and payload.get("checked") is not True:
@@ -1050,7 +1065,7 @@ class TestFlowMixin:
             harness.update_card(thread, card_id, sink=sink, state=state, actions=extra.pop("actions", []), **extra)
 
         try:
-            self._install_proxy_router(sink=sink, usage_class="ai_credits")
+            self._install_proxy_router(sink=sink, usage_class="ai_credits", workflow=workflow_id)
             try:
                 reply, proposals, post_hint = self._tf_propose_fix(workflow_id, sink)
             except Exception as exc:  # noqa: BLE001 — entitlement/quota/cloud errors end the round cleanly

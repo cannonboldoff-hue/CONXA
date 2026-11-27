@@ -358,6 +358,10 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
             return _perform_routed(routed, thread_id=thread_id, sink=sink, turn_id=turn_id, push=push,
                                    new_items=new_items, flow_executor=flow_executor)
 
+    if kind == "wf" and _is_demo_thread(thread_id):
+        # A practice demo never asks the model: no reply, no suggested change (conxa_compile/practice).
+        return {"turn_id": turn_id, "status": "done", "reply": "", "items": new_items}
+
     # 2 ─ context under a budget. The model writes the reply the "replying" flag waits for, so it reads the lifecycle as
     # it will be once that reply is in; routing above keeps the narrower one (BUILD-117 (9)).
     if lifecycle_now is not None:
@@ -545,6 +549,16 @@ def _perform_routed(routed: dict[str, Any], *, thread_id: str, sink: Sink | None
 
 def _no_executor(card: dict[str, Any], action: str, payload: dict[str, Any]) -> dict[str, Any]:
     raise ValueError("This card can't be answered right now.")
+
+
+def _is_demo_thread(thread_id: str) -> bool:
+    """True when the thread belongs to a practice-demo workflow outside a capture run."""
+    from conxa_compile.practice import replay
+    from conxa_core.storage.workflow_store import get_workflow
+
+    ident = thread_id.split(":", 1)[-1]
+    wf = get_workflow(ident) if ident else None
+    return wf is not None and replay.model_blocked(wf)
 
 
 def _reply_text(data: Any) -> str:

@@ -156,15 +156,15 @@ _SOURCES = {
 
 def test_questions_cover_the_places_only_the_recorder_knows_and_are_capped_and_ordered():
     qs = generate_questions(_invoice_doc(), source_lookup=_lookup(_SOURCES))
-    assert [q["kind"] for q in qs] == ["upload", "confirm", "values", "popup", "done_when"]
+    assert [q["kind"] for q in qs] == ["upload", "confirm", "done_when", "values", "popup"]
     assert len(qs) <= MAX_QUESTIONS
     upload = qs[0]
     assert "invoice.pdf" in upload["title"] and upload["choices"][0]["id"] == "input"  # the safe default first
     assert qs[1]["title"] == "“Send invoice” can’t be undone. Should someone approve it before it happens?"
-    values = qs[2]
+    values = qs[3]
     assert values["multi"] and [c["id"] for c in values["choices"]] == ["po_number", "description"]
     assert values["choices"][0]["detail"] == "PO-44821"
-    done = qs[4]
+    done = qs[2]
     # the message is pre-ticked; the address and the two "input shows up" offers are not
     assert [c["selected"] for c in done["choices"]] == [True, False, False, False]
 

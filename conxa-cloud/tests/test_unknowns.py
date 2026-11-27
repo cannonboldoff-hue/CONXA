@@ -27,6 +27,10 @@ def test_priority_never_raises_on_a_kind_the_table_does_not_know():
     assert unknowns.priority({"kind": "upload"}) < unknowns.priority({"kind": "done_when"})
 
 
+def test_the_outcome_question_comes_before_locking_an_irreversible_step_to_a_row():
+    assert unknowns.priority({"kind": "done_when"}) < unknowns.priority({"kind": "confirm_row"})
+
+
 def test_a_slot_is_named_by_recorded_events_so_it_survives_renumbered_steps():
     q = _q("confirm", "confirm:k#1", step_keys=["k#1"])
     first = unknowns.slot_of(q, {"k#1": 7}.get)

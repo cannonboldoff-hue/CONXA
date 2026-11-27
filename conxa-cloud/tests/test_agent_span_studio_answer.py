@@ -68,7 +68,7 @@ def test_validate_answer_matching_canonical_shape_passes():
 class _FakeBackend(WorkflowsMixin):
     """Just enough of the Backend class for the answerers' self._install_proxy_router()."""
 
-    def _install_proxy_router(self, sink=None, *, usage_class="compile"):
+    def _install_proxy_router(self, sink=None, *, usage_class="compile", workflow=None):
         self.installed_usage_class = usage_class
 
 

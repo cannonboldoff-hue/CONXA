@@ -368,7 +368,11 @@ class CompileFlowMixin:
             from conxa_compile.app_graph.hints import known_popups
             from conxa_core.workspace import LOCAL_WORKSPACE_ID
 
-            known = known_popups(doc, skill_id=result["skill_id"], workspace_id=workflow.workspace_id or LOCAL_WORKSPACE_ID)
+            from conxa_compile.practice import replay
+
+            # What other workflows on this app saw must not change a practice demo's questions.
+            known = [] if replay.model_blocked(workflow) else known_popups(
+                doc, skill_id=result["skill_id"], workspace_id=workflow.workspace_id or LOCAL_WORKSPACE_ID)
         except Exception:  # noqa: BLE001 -- a hint, never worth failing the compile flow
             known = []
         # Does the compiled workflow match what the person said, and which recorded values that
@@ -434,7 +438,7 @@ class CompileFlowMixin:
         doc_now = read_skill(result["skill_id"]) or doc_now
         # Worth a person's attention? Shadow mode only records the decision; "on" lets the compiler's default
         # stand for cheap ones (listed in the summary) and leaves test-revealable ones for a failing test.
-        questions, assumptions = question_plan.apply_scoring(questions, doc_now, "post_compile")
+        questions, assumptions = question_plan.apply_scoring(questions, doc_now, "post_compile", use_memory=not self._demo_blocked(workflow_id))
         kept_ledger = (clarify_store.load(workflow_id) or {}).get("ledger") or {}
         # Ask the most important few now; keep the rest instead of silently dropping them.
         shown = 0
@@ -667,7 +671,7 @@ class CompileFlowMixin:
         new = [q for q in fresh if q["id"] not in taken_ids and (q.get("unknown") or {}).get("slot") not in taken_slots]
         if not new:
             return
-        new, assumptions = question_plan.apply_scoring(new, doc, "post_compile")
+        new, assumptions = question_plan.apply_scoring(new, doc, "post_compile", use_memory=not self._demo_blocked(workflow))
 
         def add(d: dict[str, Any]) -> None:
             room = clarify.MAX_QUESTIONS - sum(1 for q in d.get("questions") or [] if q.get("status") in ("open", "applying"))
@@ -1032,7 +1036,8 @@ class CompileFlowMixin:
         clarify_store.ledger_set(workflow_id, question, "answered", answer.get("choice") or answer.get("selected"), answer=answer)
         from conxa_compile.conversation import answer_memory
 
-        answer_memory.remember(answer_memory.host_of(doc), question, answer)       # next workflow on this app asks less
+        if not self._demo_blocked(workflow_id):   # a practice demo teaches the app nothing
+            answer_memory.remember(answer_memory.host_of(doc), question, answer)       # next workflow on this app asks less
         _clarify_events().answered(workflow_id, question, answer)
         harness.update_card(thread_id, card_id, sink=sink, state="answered", receipt=receipt, actions=[],
                             step_keys=question.get("step_keys") or [], can_reopen=can_reopen)
@@ -1101,7 +1106,7 @@ class CompileFlowMixin:
         if not ctx.get("skill_id"):
             return still_open("That isn’t one of the options. Pick the closest one; once the workflow is built you can "
                               "ask for anything else in the chat.")
-        self._install_proxy_router(sink=sink, usage_class="ai_credits")
+        self._install_proxy_router(sink=sink, usage_class="ai_credits", workflow=workflow_id)
         try:
             from conxa_compile.conversation import clarify
 

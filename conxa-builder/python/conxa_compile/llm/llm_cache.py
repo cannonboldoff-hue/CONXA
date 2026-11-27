@@ -83,6 +83,10 @@ def cache_key(version: int, **fields: Any) -> str:
 
 
 def read_cached(namespace: str, key: str, version: int) -> dict[str, Any] | None:
+    from conxa_compile.practice import replay
+
+    if replay.bypass_cache():       # a practice demo's stored answers are kept in call order: a hit here would skip one
+        return None
     return _read_all(namespace, version).get(key)
 
 
