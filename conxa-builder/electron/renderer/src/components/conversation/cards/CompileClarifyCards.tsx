@@ -10,6 +10,8 @@ import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import type { CardProps } from '@/components/conversation/cards/ChangeAndDraftCards'
 import { useThreadStore } from '@/store/threadStore'
 import { useConnectionStore } from '@/store/connectionStore'
+import { getDemo, isAllowedAnswer } from '@/lib/tourScripts'
+import { tourActive, useTourStore } from '@/store/tourStore'
 import { useShellData } from '@/hooks/useShellData'
 import { cn } from '@/lib/utils'
 import type { StatusKind } from '@/lib/status'
@@ -161,6 +163,10 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
   const [custom, setCustom] = useState('')
   const [own, setOwn] = useState('')
   const items = useThreadStore((s) => s.threads[threadId]?.items)
+  // During a practice demo only the expected answers can be clicked, so everyone ends with the same workflow. If no
+  // option of a question matches, nothing is locked (never leave the person stuck).
+  const demoAnswers = useTourStore((s) => (tourActive(s) ? getDemo(s.demo)?.answers : undefined))
+  const demoLocked = !!demoAnswers && (multi || choices.some((c) => isAllowedAnswer(demoAnswers, c.label)))
   const qKind = String(item.question_kind ?? '')
   const title = String(item.title ?? '')
   const receipt = typeof item.receipt === 'string' ? item.receipt : ''
@@ -249,6 +255,7 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
 
   return (
     <CardShell
+      tour="clarify-question"
       glyph="warn"
       lead={lead}
       title={title}
@@ -275,7 +282,7 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
                   name={String(item.card_id)}
                   className="mt-1 accent-white"
                   checked={on}
-                  disabled={busy}
+                  disabled={busy || (demoLocked && (multi || !isAllowedAnswer(demoAnswers ?? [], c.label)))}
                   onChange={() => {
                     if (!multi) return void pick(c.id)
                     setPicked((prev) => {
@@ -299,7 +306,7 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
         type="text"
         maxLength={500} // the most any answer may be; screen words over 120 get a reason from the backend, not a silent cut
         value={qKind === 'done_when' ? custom : own}
-        disabled={busy}
+        disabled={busy || !!demoAnswers}
         onChange={(e) => (qKind === 'done_when' ? setCustom(e.target.value) : setOwn(e.target.value))}
         onKeyDown={(e) => {
           if (e.key === 'Enter') void (qKind === 'done_when' ? next() : sendOwn())
@@ -368,7 +375,7 @@ export function WorkflowSummaryCard({ threadId, item }: CardProps) {
       meta={`version ${s.version}`}
       footer={
         <>
-          {canTest && <Button variant="brand" size="sm" disabled={busy} onClick={test}>Test it</Button>}
+          {canTest && <Button variant="brand" size="sm" data-tour="test-it" disabled={busy} onClick={test}>Test it</Button>}
           {s.missing_part && openEdit && <Button variant="outline" size="sm" onClick={openEdit}>Add the missing part</Button>}
           {s.uncertain > 0 && openEdit && (
             <Button variant="outline" size="sm" onClick={openEdit}>

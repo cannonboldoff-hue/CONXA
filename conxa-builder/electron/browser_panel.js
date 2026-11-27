@@ -83,6 +83,14 @@ const _tourScript = require("fs").readFileSync(path.join(__dirname, "tour_hint.j
 function _tourHost() {
   try { return new URL(process.env.CONXA_WEB_ORIGIN || "https://www.conxa.in").host; } catch (_) { return ""; }
 }
+// A guided practice demo: while it runs the person has no browser controls at all (no shortcuts, no menu, no new
+// tabs or popups, no address bar, back, forward or reload). The practice site's own guide says what to click. A test
+// run is never locked.
+let _demoLock = false;
+function setDemoLock(on) { _demoLock = !!on; }
+function demoLocked() { return _demoLock; }
+const _locked = (run) => _demoLock && !!run && run.kind !== "test";
+
 function _tourAllowed(run, wc) {
   if (!run || run.kind !== "signin" || !_tourHint) return false;
   try { return new URL(wc.getURL()).host === _tourHost(); } catch (_) { return false; }
@@ -314,7 +322,7 @@ function _addTab(run, runId, view, { label, background = false, marker = true, o
   // A site-opened popup or new tab becomes a tab in the panel, never a stray window. Chromium creates
   // its webContents (createWindow), so window.opener and Playwright's page.opener() keep working;
   // denying and loading the URL into a view of our own crashed Electron in the spike.
-  view.webContents.setWindowOpenHandler((details) => ({
+  view.webContents.setWindowOpenHandler((details) => _locked(run) ? { action: "deny" } : ({
     action: "allow",
     // Electron calls this from its own event handler: a throw here is an uncaught main-process error that froze Studio
     // behind a dialog and lost the recording (WF-8 8.6). So it never throws, whatever the way the tab was opened.
@@ -432,6 +440,11 @@ function _shortcut(runId, tabId, input) {
   if (input.type !== "keyDown") return false;
   const run = _runs.get(runId);
   if (!run) return false;
+  if (_locked(run)) {
+    // A guided demo: every browser shortcut (Ctrl/Alt/Meta combinations, function keys) is swallowed before the page
+    // sees it. Plain typing still reaches the page: the practice site's guide decides what may be typed where.
+    return !!(input.control || input.meta || input.alt) || /^F\d{1,2}$/.test(String(input.key || ""));
+  }
   const key = String(input.key || "");
   const lower = key.toLowerCase();
   const mod = input.control || input.meta;
@@ -471,7 +484,7 @@ function _shortcut(runId, tabId, input) {
 function _contextMenu(runId, tabId, params) {
   const run = _runs.get(runId);
   const t = run && run.tabs.find((x) => x.id === tabId);
-  if (!t || t.view.webContents.isDestroyed()) return;
+  if (!t || t.view.webContents.isDestroyed() || _locked(run)) return;
   const { Menu, clipboard } = require("electron");
   const wc = t.view.webContents;
   const flags = params.editFlags || {};
@@ -938,4 +951,4 @@ function selectTab(runId, tabId) {
   return _activate(runId, tabId);
 }
 
-module.exports = { setTourHint, _tourAllowed, init, prepareTestRun, newView, newTab, adoptRun, personTab, closeTab, closeRun, navigate, runEnd, setActiveBounds, setInputOpen, hideAll, selectTab, saveDownload, downloadAction, snapshot, scaleOf, targetsOf, ensureGeometry, capture, setMinimized };
+module.exports = { setDemoLock, demoLocked, setTourHint, _tourAllowed, init, prepareTestRun, newView, newTab, adoptRun, personTab, closeTab, closeRun, navigate, runEnd, setActiveBounds, setInputOpen, hideAll, selectTab, saveDownload, downloadAction, snapshot, scaleOf, targetsOf, ensureGeometry, capture, setMinimized };

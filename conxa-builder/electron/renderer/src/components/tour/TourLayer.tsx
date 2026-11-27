@@ -7,8 +7,11 @@ import { tourActive, useTourStore } from '@/store/tourStore'
 
 type Rect = { x: number; y: number; w: number; h: number }
 const PAD = 6
-/** If a locked step's control never shows up (practice site or network down) the lock lifts, so nobody is stuck. */
+/** If a locked step's control never shows up (practice site or network down) the note says so and offers a way out.
+ * The lock itself never lifts on its own. */
 const GIVE_UP_MS = 15000
+/** A step that waits for a card that can be minutes away (a recording being understood, a test running). */
+const PATIENT_GIVE_UP_MS = 300000
 
 const sel = (id: string) => `[data-tour~="${id}"]`
 const find = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(sel(id))
@@ -78,6 +81,12 @@ export function TourOverlay() {
     return () => { void window.conxa?.tourHint?.(null) }
   }, [step])
 
+  // While a guided demo runs, the browser panel gets no controls of its own (shortcuts, menu, tabs, address bar).
+  useEffect(() => {
+    void window.conxa?.tourLock?.(active)
+    return () => { void window.conxa?.tourLock?.(false) }
+  }, [active])
+
   // Measure the highlighted controls, and give up on a lock whose control never appears.
   useEffect(() => {
     setGaveUp(false)
@@ -90,16 +99,20 @@ export function TourOverlay() {
       for (const id of ids) {
         const el = find(id)
         if (!el) continue
-        const r = el.getBoundingClientRect()
+        let r = el.getBoundingClientRect()
+        // The person cannot scroll while the window is locked, so a target below the fold is brought into view.
+        if (r.height > 0 && (r.bottom > window.innerHeight || r.top < 0)) { el.scrollIntoView({ block: 'center' }); r = el.getBoundingClientRect() }
         if (r.width > 0 && r.height > 0) next.push({ x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 })
       }
       setRects((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
-      if (next.length === 0 && step.lock && Date.now() - started > GIVE_UP_MS) setGaveUp(true)
+      if (next.length === 0 && step.lock && Date.now() - started > (step.patient ? PATIENT_GIVE_UP_MS : GIVE_UP_MS)) setGaveUp(true)
       if (next.length > 0) setGaveUp(false)
     }
     measure()
     const t = window.setInterval(measure, 200)
-    return () => window.clearInterval(t)
+    // The hole follows its control at once when something scrolls, so no other control can sit under a stale hole.
+    window.addEventListener('scroll', measure, true)
+    return () => { window.clearInterval(t); window.removeEventListener('scroll', measure, true) }
   }, [step])
 
   // Finish the step when the person does what it asks.
@@ -120,14 +133,17 @@ export function TourOverlay() {
     }
   }, [step])
 
-  const locked = !!step?.lock && !gaveUp && rects.length > 0
+  // A locked step stays locked whether or not its control is on screen yet: until it is measured the whole window is
+  // blocked, so nothing but the pointed-at control ever takes a click or a key.
+  const locked = !!step?.lock
   const targetIds = step?.target ?? []
 
-  // While locked, only the highlighted controls take clicks or keys. Escape cannot close the dialog underneath.
+  // While locked, only the highlighted controls take clicks or keys (Tab included). Escape cannot close the dialog
+  // underneath.
   useEffect(() => {
     if (!locked) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || (!inside(e.target, targetIds) && e.key !== 'Tab')) { e.stopPropagation(); e.preventDefault() }
+      if (e.key === 'Escape' || !inside(e.target, targetIds)) { e.stopPropagation(); e.preventDefault() }
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
@@ -143,6 +159,26 @@ export function TourOverlay() {
   }, [locked])
 
   if (!step) return null
+  // The card this step points at is not on screen yet (saving, watching, compiling): say nothing rather than
+  // park a note over the chat. The window stays blocked meanwhile.
+  const quiet = !!step.patient && rects.length === 0 && !gaveUp
+  // The closing step is a blue pop-up in the middle of the window, in the tour's own colour.
+  if (step.id === 'done') {
+    return createPortal(
+      <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/50">
+        <div role="status" className="w-[420px] rounded-[14px] bg-[#22d3ee] px-6 py-5 text-[#06080b] shadow-2xl">
+          <p className="text-lg font-semibold">Practice finished</p>
+          <p className="mt-2 text-sm leading-snug">You taught Conxa a whole job, tested it and published it. This was only practice, so nothing was really published.</p>
+          <p className="mt-2 text-sm font-semibold leading-snug">{step.text}</p>
+          <div className="mt-4 flex items-center justify-between text-xs text-[#06080b]/70">
+            <span>Step {stepIdx + 1} of {steps.length}</span>
+            <Button size="sm" className="bg-[#06080b] text-white hover:bg-[#06080b]/85" onClick={advance}>Finish tour</Button>
+          </div>
+        </div>
+      </div>,
+      document.body,
+    )
+  }
 
   const W = window.innerWidth
   const H = window.innerHeight
@@ -152,7 +188,8 @@ export function TourOverlay() {
   const noteStyle: React.CSSProperties = locked && first
     ? {
         left: Math.max(12, Math.min(first.x, W - 360)),
-        top: first.y + first.h + 130 > H ? Math.max(12, first.y - 120) : first.y + first.h + 12,
+        // Below the lowest highlighted control (or above the first one), so a note never covers a control it points at.
+        top: Math.max(...rects.map((r) => r.y + r.h)) + 130 > H ? Math.max(12, first.y - 120) : Math.max(...rects.map((r) => r.y + r.h)) + 12,
       }
     : { right: 16, bottom: 16 }
 
@@ -162,26 +199,29 @@ export function TourOverlay() {
         <div
           ref={blockerRef}
           aria-hidden
-          className="fixed inset-0 z-[9998] bg-black/60"
+          className={`fixed inset-0 z-[9998] ${rects.length > 0 ? 'bg-black/60' : 'bg-transparent'}`}
           style={{ clipPath: clip, pointerEvents: 'auto' }}
         />
       )}
       {locked && rects.map((r, i) => (
         <div key={i} aria-hidden className="pointer-events-none fixed z-[9998] rounded-[10px] ring-2 ring-[#22d3ee]" style={{ left: r.x, top: r.y, width: r.w, height: r.h }} />
       ))}
-      <div
-        role="status"
-        className="fixed z-[9999] w-[340px] rounded-[12px] bg-[#22d3ee] px-4 py-3 text-sm font-medium leading-snug text-[#06080b] shadow-xl"
-        style={{ ...noteStyle, pointerEvents: 'auto' }}
-      >
-        <p>{gaveUp ? 'This step can’t load right now. Try again a little later.' : step.text}</p>
-        <div className="mt-2 flex items-center justify-between text-xs font-normal text-[#06080b]/70">
-          <span>Step {stepIdx + 1} of {steps.length}</span>
-          {'button' in step.advance && (
-            <Button size="sm" className="bg-[#06080b] text-white hover:bg-[#06080b]/85" onClick={advance}>{step.advance.button}</Button>
-          )}
+      {!quiet && (
+        <div
+          role="status"
+          className="fixed z-[9999] w-[340px] rounded-[12px] bg-[#22d3ee] px-4 py-3 text-sm font-medium leading-snug text-[#06080b] shadow-xl"
+          style={{ ...noteStyle, pointerEvents: 'auto' }}
+        >
+          <p>{gaveUp ? 'This step can’t load right now. Wait a moment, or leave the tour and start it again.' : step.text}</p>
+          <div className="mt-2 flex items-center justify-between text-xs font-normal text-[#06080b]/70">
+            <span>Step {stepIdx + 1} of {steps.length}</span>
+            {gaveUp && <Button size="sm" className="bg-[#06080b] text-white hover:bg-[#06080b]/85" onClick={finish}>Leave the tour</Button>}
+            {'button' in step.advance && (
+              <Button size="sm" className="bg-[#06080b] text-white hover:bg-[#06080b]/85" onClick={advance}>{step.advance.button}</Button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </>,
     document.body,
   )

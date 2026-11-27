@@ -96,7 +96,7 @@ function AddAppDialog({ groupId }: { groupId: string }) {
 }
 
 /** Opens the full New workflow page with this group preselected. */
-function NewWorkflowButton({ groupName, ready }: { groupName: string; ready: boolean }) {
+function NewWorkflowButton({ groupId, groupName, ready }: { groupId: string; groupName: string; ready: boolean }) {
   const navigate = useNavigate()
   const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
   return (
@@ -107,8 +107,8 @@ function NewWorkflowButton({ groupName, ready }: { groupName: string; ready: boo
         // Tour only: fill in the demo's name and start page so a first-timer has nothing to type.
         const demo = tourActive(useTourStore.getState()) ? getDemo(useTourStore.getState().demo) : undefined
         setDraft(demo
-          ? { group: groupName, name: demo.workflowName, starting_page: `${window.conxa.webOrigin}${demo.startPath}` }
-          : { group: groupName })
+          ? { group: groupName, group_id: groupId, name: demo.workflowName, starting_page: `${window.conxa.webOrigin}${demo.startPath}` }
+          : { group: groupName, group_id: groupId })
         navigate('/new')
       }}
     >
@@ -553,7 +553,7 @@ export function GroupPage() {
                 {group.apps.length > 0 && !auth.ready ? 'Finish signing in above first.' : 'Uses the sessions signed in above.'}
               </p>
             </div>
-            <NewWorkflowButton groupName={group.name} ready={auth.ready || group.apps.length === 0} />
+            <NewWorkflowButton groupId={group.id} groupName={group.name} ready={auth.ready || group.apps.length === 0} />
           </div>
         </div>
       </div>

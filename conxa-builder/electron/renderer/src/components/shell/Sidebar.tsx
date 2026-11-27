@@ -33,7 +33,8 @@ function Kbd({ children }: { children: string }) {
   return <span className="ml-auto text-[0.6875rem] font-medium text-[#8e8e8e]">{children}</span>
 }
 
-function NavItem({ to, icon: Icon, label, rail, trailing }: {
+function NavItem({ to, icon: Icon, label, rail, trailing, tour }: {
+  tour?: string
   to: string
   icon: typeof MessageSquare
   label: string
@@ -45,6 +46,7 @@ function NavItem({ to, icon: Icon, label, rail, trailing }: {
   return (
     <NavLink
       to={to}
+      data-tour={tour}
       title={rail ? label : undefined}
       className={cn(ROW, FOCUS, active ? SELECTED : REST, rail && 'justify-center px-0')}
     >
@@ -174,6 +176,7 @@ export function Sidebar({ rail }: { rail: boolean }) {
         </button>
         <NavItem
           to="/publish"
+          tour="nav-publish"
           icon={UploadCloud}
           label="Publish"
           rail={rail}

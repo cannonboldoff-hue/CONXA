@@ -191,7 +191,8 @@ export function WindowTitleBar() {
         Browser
       </Button>
 
-      <div className="app-region-no-drag flex h-full items-center">
+      {/* Above the practice tour's blocker (z-[9998]), so the window can always be minimized, resized or closed. */}
+      <div className="app-region-no-drag relative z-[10000] flex h-full items-center">
         <WindowButton label="Minimize" onClick={() => void window.conxa.windowControls.minimize()}>
           <Minus className="size-4" />
         </WindowButton>

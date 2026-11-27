@@ -19,6 +19,7 @@ import { useOpenEdit } from '@/components/conversation/cards/CompileClarifyCards
 import type { CardProps } from '@/components/conversation/cards/ChangeAndDraftCards'
 import type { StatusKind } from '@/lib/status'
 import { cn } from '@/lib/utils'
+import { tourActive, useTourStore } from '@/store/tourStore'
 
 const workflowIdOf = (threadId: string) => threadId.replace(/^wf:/, '')
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -245,6 +246,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
   const wf = workflowIdOf(threadId)
   const { busy, run } = useAction(threadId)
   const [ticked, setTicked] = useState<string[]>([])
+  const touring = useTourStore((s) => tourActive(s))
   const state = String(item.state)
   const rows = (Array.isArray(item.rows) ? item.rows : []) as Row[]
   const attempt = Number(item.attempt ?? 1)
@@ -401,7 +403,8 @@ export function TestRunCard({ threadId, item }: CardProps) {
     const careful = outcome === 'done_please_check' || outcome === 'submitted'
     // Steps the run could not prove: the person looks at each in the app and ticks it before approving.
     const unproven = (Array.isArray(item.unproven_steps) ? item.unproven_steps : []) as string[]
-    const allTicked = unproven.every((u) => ticked.includes(u))
+    // A practice demo has nothing real to look at: the box is not asked for.
+    const allTicked = touring || unproven.every((u) => ticked.includes(u))
     return (
       <CardShell
         glyph={careful && !approved ? 'warn' : 'ok'}
@@ -410,10 +413,10 @@ export function TestRunCard({ threadId, item }: CardProps) {
         footer={
           <>
             {!approved && !careful && (
-              <Button variant="brand" size="sm" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId))}>Approve for packaging</Button>
+              <Button variant="brand" size="sm" data-tour="approve" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId))}>Approve for packaging</Button>
             )}
             {!approved && careful && (
-              <Button variant="brand" size="sm" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true))}>I checked — it worked</Button>
+              <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true))}>I checked — it worked</Button>
             )}
             <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestPrepare(wf))}>Test with other inputs</Button>
           </>

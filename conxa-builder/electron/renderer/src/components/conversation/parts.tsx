@@ -145,7 +145,10 @@ export function CardShell({
   children,
   footer,
   className,
+  tour,
 }: {
+  /** Guided-tour id (`data-tour`) so the tour can point at this card. */
+  tour?: string
   glyph?: StatusKind
   /** Quiet context read before the title, e.g. what Conxa noticed that led to the question. */
   lead?: ReactNode
@@ -156,7 +159,7 @@ export function CardShell({
   className?: string
 }) {
   return (
-    <section className={cn('min-w-0 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4', className)}>
+    <section data-tour={tour} className={cn('min-w-0 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4', className)}>
       <header className="flex items-start gap-2.5">
         {glyph && <span className="mt-[3px]"><StatusGlyph kind={glyph} /></span>}
         <div className="min-w-0 flex-1">

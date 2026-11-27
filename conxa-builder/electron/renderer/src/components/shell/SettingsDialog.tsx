@@ -1,4 +1,4 @@
-import { useTourStore } from '@/store/tourStore'
+import { tourActive, useTourStore } from '@/store/tourStore'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogOut, RefreshCw } from 'lucide-react'
@@ -88,6 +88,7 @@ function TestingTab() {
 }
 
 function AboutTab() {
+  const touring = useTourStore((s) => tourActive(s))   // a demo in progress cannot be swapped for another
   const { status, currentVersion, check, startDownload, install } = useUpdater()
   useEffect(() => {
     if (status.phase === 'downloaded') install()
@@ -136,7 +137,7 @@ function AboutTab() {
         </div>
       </Row>
       <Row label="Practice tour">
-        <Button variant="outline" size="sm" onClick={() => { useShellStore.getState().setSettingsOpen(false); useTourStore.getState().setMode('beginner'); useTourStore.getState().setPicking(true) }}>
+        <Button variant="outline" size="sm" disabled={touring} onClick={() => { useShellStore.getState().setSettingsOpen(false); useTourStore.getState().setMode('beginner'); useTourStore.getState().setPicking(true) }}>
           Replay a demo
         </Button>
       </Row>

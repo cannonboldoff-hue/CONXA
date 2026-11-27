@@ -39,6 +39,7 @@ declare global {
       isPackaged: boolean;
       webOrigin: string;
       tourHint: (hint: { target: string; text: string } | null) => Promise<boolean>;
+      tourLock: (on: boolean) => Promise<boolean>;
       cmd: <T = unknown>(type: string, payload?: unknown) => Promise<CmdResponse<T>>;
       onEvent: (handler: (event: BackendEvent) => void) => () => void;
       openExternal: (url: string) => Promise<void>;

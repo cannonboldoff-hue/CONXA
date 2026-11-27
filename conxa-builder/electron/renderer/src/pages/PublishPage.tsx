@@ -39,8 +39,16 @@ import {
   XCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { PracticePublishPage } from '@/components/tour/PracticePublishPage'
+import { tourActive, useTourStore } from '@/store/tourStore'
 
+/** In a practice tour this is a pretend page that publishes nothing; otherwise the real one. */
 export function PublishPage() {
+  const touring = useTourStore((s) => tourActive(s))
+  return touring ? <PracticePublishPage /> : <RealPublishPage />
+}
+
+function RealPublishPage() {
   const qc = useQueryClient()
   const packQ = useQuery({ queryKey: ['skill-pack'], queryFn: fetchSkillPack, staleTime: 10_000 })
   const entitlementsQ = useQuery({ queryKey: ['entitlements'], queryFn: fetchEntitlements, staleTime: 30_000, retry: 1 })

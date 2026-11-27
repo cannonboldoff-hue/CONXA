@@ -687,3 +687,22 @@ test("starting a test brings a minimized Studio window back first, so the run ne
   await panel.prepareTestRun();                          // already restored: nothing to do
   assert.deepStrictEqual(calls, []);
 });
+
+test("a guided demo takes every browser shortcut away while it runs, and gives them back after", () => {
+  panel.newView("lock1", { kind: "record", viewport: { width: 1280, height: 720 } });
+  const wc = added[added.length - 1].webContents;
+  panel.setDemoLock(true);
+  try {
+    assert.strictEqual(panel.demoLocked(), true);
+    for (const [k, mods] of [["t", { control: true }], ["w", { control: true }], ["l", { control: true }], ["r", { control: true }], ["F5", {}], ["ArrowLeft", { alt: true }], ["Tab", { control: true }]]) {
+      assert.ok(key(wc, k, mods), `${k} must be swallowed`);
+    }
+    assert.strictEqual(key(wc, "a", {}), false, "plain typing still reaches the page");
+    assert.strictEqual(key(wc, "A", { shift: true }), false, "shifted typing still reaches the page");
+    assert.strictEqual(key(wc, "Enter", {}), false);
+  } finally {
+    panel.setDemoLock(false);
+  }
+  assert.strictEqual(panel.demoLocked(), false);
+  assert.ok(key(wc, "t", { control: true }), "back to normal: the shortcut works again");
+});

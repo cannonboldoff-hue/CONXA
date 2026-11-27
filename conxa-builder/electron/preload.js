@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("conxa", {
 
   /** Guided tour: show a note on the practice site inside the sign-in browser ({target,text}), or clear it (null). */
   tourHint: (hint) => ipcRenderer.invoke("tour:hint", hint),
+  tourLock: (on) => ipcRenderer.invoke("tour:lock", on),
 
   /** Invoke a backend command. Resolves to { ok, result } | { ok:false, code, message }. */
   cmd: (type, payload) => ipcRenderer.invoke("python:cmd", { type, payload }),

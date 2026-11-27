@@ -325,14 +325,17 @@ ipcMain.handle("panel:bounds", (_e, { runId, tabId, rect }) => {
   return true;
 });
 ipcMain.handle("tour:hint", (_e, hint) => { browserPanel.setTourHint(hint); return true; });
+// A guided demo is running: the person gets no browser controls (see browser_panel.js setDemoLock).
+// The window itself stays free: the person can always minimize, maximize, resize or close it during the tour.
+ipcMain.handle("tour:lock", (_e, on) => { browserPanel.setDemoLock(on === true); return true; });
 ipcMain.handle("panel:hide", () => { browserPanel.hideAll(); return true; });
-ipcMain.handle("panel:select-tab", (_e, { runId, tabId }) => browserPanel.selectTab(runId, tabId));
+ipcMain.handle("panel:select-tab", (_e, { runId, tabId }) => (browserPanel.demoLocked() ? false : browserPanel.selectTab(runId, tabId)));
 ipcMain.handle("panel:snapshot", (_e, { runId, tabId }) => browserPanel.snapshot(runId, tabId));
 ipcMain.handle("panel:download-action", (_e, { runId, id, action }) => browserPanel.downloadAction(runId, id, action));
-ipcMain.handle("panel:new-tab", (_e, { runId, url }) => browserPanel.personTab(runId, { url }));
-ipcMain.handle("panel:close-tab", async (_e, { runId, tabId }) => { await browserPanel.closeTab(runId, tabId); return true; });
+ipcMain.handle("panel:new-tab", (_e, { runId, url }) => (browserPanel.demoLocked() ? false : browserPanel.personTab(runId, { url })));
+ipcMain.handle("panel:close-tab", async (_e, { runId, tabId }) => { if (!browserPanel.demoLocked()) await browserPanel.closeTab(runId, tabId); return true; });
 ipcMain.handle("panel:close-run", async (_e, { runId }) => { await browserPanel.closeRun(runId); return true; });
-ipcMain.handle("panel:navigate", (_e, { runId, tabId, action, url }) => browserPanel.navigate(runId, tabId, { action, url }));
+ipcMain.handle("panel:navigate", (_e, { runId, tabId, action, url }) => (browserPanel.demoLocked() ? false : browserPanel.navigate(runId, tabId, { action, url })));
 ipcMain.handle("panel:available", () => Boolean(process.env.CONXA_HOST_BROWSER_CDP && process.env.CONXA_HOST_CONTROL_URL));
 
 ipcMain.handle("dialog:save-installer", async (_e, srcPath) => {

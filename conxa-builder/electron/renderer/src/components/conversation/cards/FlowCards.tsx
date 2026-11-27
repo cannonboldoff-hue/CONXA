@@ -171,6 +171,7 @@ export function RecordingCard({ threadId, item }: CardProps) {
 
   return (
     <CardShell
+      tour={live ? 'recording-card' : undefined}
       glyph={glyph}
       title={title}
       meta={meta}

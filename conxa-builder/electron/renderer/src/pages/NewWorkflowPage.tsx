@@ -70,7 +70,8 @@ export function NewWorkflowPage() {
 
   useEffect(() => {
     if (groupId) return
-    const byDraft = draft?.group ? groups.find((g) => g.group.name === draft.group) : undefined
+    const byDraft = draft?.group_id ? groups.find((g) => g.group.id === draft.group_id)
+      : draft?.group ? groups.find((g) => g.group.name === draft.group) : undefined
     if (byDraft) setGroupId(byDraft.group.id)
     else if (groups[0]) setGroupId(groups[0].group.id)
   }, [groups, groupId, draft])
