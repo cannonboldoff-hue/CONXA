@@ -69,6 +69,7 @@ Each is explained in full in `docs/TRD.md`.
 - The cloud never records, compiles or executes.
 - Auth files (`auth/auth.json`, storageState, credentials) never enter build output; `skill_package_builder.py` enforces it.
 - All API routes live under `/api/v1`. The only exception is the bare `/api/tracking/{company}/events` alias for already-installed runtimes. Do not add others.
+- A practice demo (a workflow that starts on a `/practice` page) never calls a model, uploads a video, reaches the cloud or spends a credit, outside a `CONXA_PRACTICE_CAPTURE=1` run (`replay.model_blocked`, `LLMProxyClient(blocked=True)`). It cannot be approved or published. Never add a fallback to the model for it.
 - One workspace has one skill pack and one installer. `workspace_id` is the only identity key; never reintroduce a separately owned slug. The installer's domain name is cosmetic only.
 - The installer stages only `pack.json`; skills arrive later through `runtime/sync.js` delta sync.
 - Only the runtime (`register-mcp` / `unregister-mcp`) edits an agent host's MCP config. The NSIS installer just calls it.

@@ -6,7 +6,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 81 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed) |
+| BUILD — Build Studio | 83 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120 |
 | EXEC — Execution & Recovery | 36 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67 |
 | CLOUD — Cloud | 12 | CLOUD-6, 9, 10, 11, 13, 15, 19, 20, 22, 25, 27 |
 | RT — Runtime | 15 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18 |
@@ -20,11 +20,11 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | COMPILE — Compiler Correctness | 2 | COMPILE-3, 4 |
 | UPD — Auto Updates | 1 | UPD-5 |
 | OPS — Operations | 1 | OPS-1 |
-| **Total** | **184** | |
+| **Total** | **186** | |
 
 ---
 
-## BUILD — Build Studio (81 done)
+## BUILD — Build Studio (83 done)
 
 ### BUILD-4 — Wire the "Current identity" summary into Pick Element; show pruned signals in Review Selectors — **Resolved 2026-07-10 (partially by design)
 **Resolved:** 2026-07-10 (partially by design)
@@ -985,8 +985,31 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 
 **Done when (as written):** **BUILD-117:** each of (1), (2), (3), (5), (9), (10), (11) is fixed or filed as its own item with a repro; (4) and (8)'s owner decisions are put to the owner, not decided.
 
+### BUILD-118 — Practice demos: the other three stored-answer bundles and the tour's answer hints
+**Resolved:** 2026-11-27
+
+**Fix:** `replays/onboarding.json`, `billing.json` and `leave.json` were captured live (Studio with `CONXA_PRACTICE_CAPTURE=1`, the practice site, real model calls once each) next to `support.json`, and `lib/tourScripts.ts` now has an `answerHint` for all four demos. Each demo was then recorded a second time with capture off: same questions, no video sent, compile in 17 to 45 s instead of minutes (leave and billing also ran while the dev cloud backend was not answering, so they asked it for nothing). Two bugs that stopped the leave demo were fixed on the way: (1) the row-lock question and the outcome-check question each refused the other's answer on an irreversible step (`editor/patch_gate.py`: a patch that only adds the outcome check now passes before the row is confirmed; publish still blocks an unconfirmed row); (2) the outcome question is now asked before the row question (`conversation/clarify.py::_PRIORITY`, `done_when` 5 to 2.1).
+**Tests:** `test_practice_replay.py` (every shipped bundle is whole, every demo has one), `test_patch_gate.py::test_a_patch_can_add_the_outcome_check_before_the_row_is_confirmed`, `test_unknowns.py::test_the_outcome_question_comes_before_locking_an_irreversible_step_to_a_row`.
+**Not done:** see BUILD-119 in `TODO.md`.
+
+### BUILD-120 — Practice demos: no model, no cloud, no credit, and an air-tight guide
+**Resolved:** 2026-11-27
+
+**Fix:** a workflow that starts on a practice page is a demo and can no longer reach a model, the video service, the cloud or a compile credit (`replay.model_blocked`, `LLMProxyClient(blocked=True)`, no credit in `cmd_compile`, no video and no entitlement call in `_flow_understand`, no model in the chat turn, a dry test run, no answer memory or app map). It also cannot be approved or published. The guide is air tight: the Studio lock never lifts by itself, the record step is open only at "Finish and save", only the expected answers can be clicked, the browser panel loses every shortcut, menu, tab and address-bar control for the whole tour, the site guide blocks keys, drags and selection too, and the guide's cookie is never saved into a sign-in, and the Studio window cannot be minimized, maximized, resized or closed during the tour. The practice site resets its fake data when a demo starts, so a second run matches the stored answers.
+**Verified live (2026-11-28, cloud backend stopped the whole time):** the leave, billing and onboarding demos were run start to finish in Studio: record, answer, compile (11 to 25 s), test (passed), Approve, the Publish page, the blue closing pop-up. Nothing was signed off or sent. Blocked live: clicks on other controls, Pause/Discard, Ctrl+T/W, Alt+Left, F5, stray typing, wrong answers, an invalid version. Minimize, maximize and restore worked. Bugs found and fixed by the live run: the lock dropped while a card was loading; the host lock swallowed all typing; the tour never said to click "Test it"; the practice data (now per tab) leaked from the recording into the test. The support demo was fixed and re-run live the same way: its test failed because three "Open" links looked identical (now each link has its own name, `aria-label`), so it was recaptured with the model once; the replay then matched, compiled in 11 s, tested, approved and published. A match now also accepts the same demo done slightly differently (an extra click on a drop-down, repeated date-box picks): `fingerprint(loose=True)`, stored as `fingerprint_loose` in each bundle.
+**Earlier check:** the compile and the understand phase of the leave, billing and onboarding recordings were run with the network made fatal: replay served, no quota event, no error. Not run live: the click-through of every escape (see BUILD-119).
+**Later the same day:** the window's minimize, maximize and close stay usable during the tour (an added window lock was removed). The tour now runs on after the test: Approve (pretend, nothing signed off), the sidebar's Publish, the Publish page (a pretend one while touring: version, note, Publish; nothing is sent) and a blue closing pop-up telling the person to ask their admin to release the workflows so they reach the users.
+**Tests:** `test_practice_demo_airgap.py`, `test_practice_replay.py`, `tour.test.mjs`, `browser_panel.test.js`.
+
 ## EXEC — Execution & Recovery (36 done)
 
+
+### BUILD-119 (part) — Practice demos: a demo no longer reads this machine's saved answers
+**Resolved:** 2026-11-28
+
+**Fix:** the write side of the saved-answers memory was already skipped for a demo (`compile_flow.py`), but the read side was not: `question_plan.apply_scoring` looked up saved answers for any workflow. It now takes `use_memory`, and both compile-time callers in `compile_flow.py` pass `not self._demo_blocked(...)`. Also found stale: BUILD-119 (7) said `support.json` has no `compile_recap`; all four bundles have one.
+**Tests:** `test_practice_demo_airgap.py::test_a_demo_ignores_what_this_machine_has_saved_but_other_workflows_use_it`.
+**Not done:** the rest of BUILD-119 stays in `TODO.md` (live recapture, live Ctrl+L, stale-bundle detection, dev backend stall).
 ### EXEC-1 — Conditional / branch steps in the skill format
 **Resolved:** 2026-07-09
 - **Status:** Foundation shipped 2026-07-09 — schema (`SkillStep.branch`), the three action kinds (`if_present`, `try_dismiss`, `wait_for_one_of`) registered end-to-end (`events.py` `ActionKind`, `action_policy.py`, `action_registry.py`), the runtime executor (`runtime/run.js`: `probePresent`, `runBranchBody`, `resolvableBranchStep`, the three `HANDLERS`), the build-serializer passthrough (`plugin_builder_saved_skill.py`, recursive over nested step bodies), unit tests (`runtime/test/test_branch.js`, `conxa-cloud/tests/test_plugin_builder.py::TestBranchStepSerialization`), and a CI execution-gate fixture (`runtime/test/gate-skill/` — an `if_present` dismisses a real DOM cookie-banner overlay before the gate click; verified directly against a real Chromium page, since `gate_replay.js`'s packed-exe path needs a full pkg build). **Editor authoring shipped 2026-07-10** (the Human Edit vs. Skill Package redesign — `research-analysis/Human-Edit-vs-Skill-Package.md`): `if_present`/`try_dismiss`/`wait_for_one_of` are now insertable from Human Edit's Add-action menu (`action_registry.py`'s `INSERTABLE_ACTIONS`); `if_present`'s nested body is fully authorable — add/remove/reorder via new `cmd_insert_branch_step`/`cmd_delete_branch_step`/`cmd_reorder_branch_steps` RPCs (`handlers/workflow_editor.py`) backed by `workflow_mutations.py::insert_branch_step`/`delete_branch_step`/`reorder_branch_steps`, and per-nested-step field edits via `cmd_patch_step`'s new `path` parameter (`"branch.steps[N]"`), validated by `patch_gate.py::validate_editor_patch(..., in_branch_body=True)` which specifically forbids `recovery`/`validation` patches on nested steps (best-effort bodies never enter Tier 1-4 recovery). Frontend: `BranchSubList.tsx` (read-only preview in the step list), `BranchBodyEditor.tsx` (the authoring surface, mounted in `InlineRetargetFlow.tsx` for `if_present` steps). **try_dismiss/wait_for_one_of get read-only summary badges only** (`candidates`/`options` counts) — their backend patch validation exists (`_validate_branch_patch`) but no authoring UI was built for editing candidate lists or per-option nested bodies; tracked as a follow-up below. **Still not done:** the recorder does not yet emit these step types from a live recording — that's RT-2 below, still unblocked but open. `plugin_builder_output.py`'s `CONXA_REQUIRED_RUNTIME` floor was confirmed NOT yet bumpable — the branch-executor commit (`45896e7`) is not an ancestor of any tagged `app-vX.Y.Z` release as of 2026-07-10 (`git merge-base --is-ancestor 45896e7 app-v1.3.4` fails); the code comment in `plugin_builder_output.py` now names the exact commit so a future release can act on it precisely.

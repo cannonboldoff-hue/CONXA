@@ -100,7 +100,7 @@ sequenceDiagram
 
 ### 1a. Beginner first-run tour (BUILD-79)
 
-On first launch the person chooses "I'm new" or "I've done this before". New people pick one of four practice processes (customer onboarding, support triage, monthly report + invoice, leave request) and a locked spotlight walks them: New group → name → add the practice company → sign in → New workflow → record on the practice site → answer every question → first test. Experienced people see the normal first-launch page. Replay: Settings → About. Progress is stored locally only.
+On first launch the person chooses "I'm new" or "I've done this before". New people pick one of four practice processes (customer onboarding, support triage, monthly report + invoice, leave request) and a locked spotlight walks them: New group → name → add the practice company → sign in → New workflow → record on the practice site → answer every question → first test. Experienced people see the normal first-launch page. While recording, the spotlight stays on the Recording card (left) and the practice site draws blue notes in the browser that say what to click or type next; every other click, in the app or the browser, does nothing, so every person records the same steps. Those identical recordings are compiled from stored model answers when they match the demo (no wait, no model cost); anything different uses the model as usual (BUILD-118). Replay: Settings → About. Progress is stored locally only.
 
 ## 3. Create a Workflow
 

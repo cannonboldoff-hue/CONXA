@@ -29,13 +29,13 @@ Counts are still-open items only.
 | Tier | When | Remaining |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 1 |
-| PILOT — P1 · Should fix | Before pilot | 39 |
+| PILOT — P1 · Should fix | Before pilot | 40 |
 | PILOT — P2 · Verify live & polish | Before pilot | 37 |
 | LAUNCH — P1 · Required | Before launch | 12 |
 | LAUNCH — P2 · Should have | Before launch | 53 |
 | AFTER LAUNCH | After launch | 35 |
 | PARKED | Only if it starts to hurt | 18 |
-| **Total** | | **196** |
+| **Total** | | **197** |
 
 ---
 
@@ -71,7 +71,7 @@ All 13 original items below are kept word for word; this block only groups them,
 
 
 
-## PILOT — P1: Should fix before the pilot (39 remaining)
+## PILOT — P1: Should fix before the pilot (40 remaining)
 
 Real bugs and gaps a pilot customer is likely to hit in the first week, plus the legal and signing items a pilot installer needs. Do these once P0 is done.
 
@@ -82,6 +82,13 @@ Real bugs and gaps a pilot customer is likely to hit in the first week, plus the
 - **Dependencies:** (3) needs founder/legal wording; do it with PROD-17.
 - **Complexity:** S–M.
 - **Success criteria:** the booking button books; a monitored support address is shown; the privacy policy names the video upload and the outside processors; no sentence on the site goes beyond `docs/Homepage-Strategy.md` §2.
+
+### BUILD-119 — Practice demos: what BUILD-118 and BUILD-120 left open (2026-11-27)
+- **Category:** Builder / Cloud
+- **Description:** Left for a person at the machine (no code change can close these). (1) Recapture all four bundles on a machine with nothing saved: empty `answer_memory.json` in the Studio data folder, run Studio with `CONXA_PRACTICE_CAPTURE=1`, record each demo, copy `sessions/<id>/practice_capture.json` into `conxa_compile/practice/replays/<demo>.json` (no script does the copy), then check each `answerHint` in `lib/tourScripts.ts` against the questions actually asked. The bundles were captured on a machine whose saved answers held other work, so a clean machine may ask one question more or fewer (billing asked "Which orders should go on the invoice each time?" in a second run, so its hint names it). (2) Not run live: the sign-in step's Ctrl+L (unit-tested only, `browser_panel.test.js`). A recording that differs from the demo by more than a drop-down or date-box variation gets no stored answers and falls back to the code's own wording, so the questions can differ from the hint; the hints say "if you are asked". (3) The sign-in step of the tour is locked only by the browser panel (no shortcuts, no popups); the page itself is the real sign-in form. (4) Swapping the order of two events was checked by unit tests only (`test_practice_replay.py`). (5) Redo a bundle whenever a model prompt changes (`timeline_understanding`, `workflow_review`, `clarify_question_copy`, `compile_recap`); nothing detects a stale bundle. (6) The dev cloud backend stopped answering twice in one session after long video work (port still open, no replies); not reproduced. Read-only look found no blocking call on the event loop (`/analyze` is async over httpx; the LLM routes are plain `def`, so their `time.sleep` in `router.py` ties up a worker thread, not the loop); suspect the worker-thread pool filling up, unverified.
+- **Dependencies:** BUILD-118, BUILD-120 (done).
+- **Complexity:** S.
+- **Success criteria:** on a machine with nothing saved, all four demos ask exactly the questions their hint names, compile offline, and no escape works.
 
 ### BUILD-22b — Reintroduce search-result-follows-input rebinding, gated correctly
 - **Category:** Builder
