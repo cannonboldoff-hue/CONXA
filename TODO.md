@@ -31,11 +31,11 @@ Counts are still-open items only.
 | PILOT — P0 · Must fix | Before pilot | 1 |
 | PILOT — P1 · Should fix | Before pilot | 40 |
 | PILOT — P2 · Verify live & polish | Before pilot | 37 |
-| LAUNCH — P1 · Required | Before launch | 12 |
+| LAUNCH — P1 · Required | Before launch | 15 |
 | LAUNCH — P2 · Should have | Before launch | 53 |
-| AFTER LAUNCH | After launch | 35 |
+| AFTER LAUNCH | After launch | 33 |
 | PARKED | Only if it starts to hurt | 18 |
-| **Total** | | **197** |
+| **Total** | | **198** |
 
 ---
 
@@ -784,9 +784,27 @@ Residue from the E2E campaigns and the "what X left open" lists: mostly checks t
 
 </details>
 
-## LAUNCH — P1: Required before public launch (12 remaining)
+## LAUNCH — P1: Required before public launch (15 remaining)
 
 Billing and limits, update signing and hosting, security hardening, onboarding and support. A paying, unsupervised customer needs these.
+
+### CLOUD-30 — Switch Studio workspace sync on
+- **Category:** Cloud / Build Studio
+- **Description:** Sync is built and off. Before `SKILL_STUDIO_SYNC_ENABLED=true`: review and publish `backend/app/legal/privacy-draft-2026-11-28.md` (steps at its end), update the home page privacy answer, move the database off Render's free plan.
+- **Complexity:** S (mostly a decision) `[DECISION]`
+- **Success criteria:** every Builder accepted the new policy and two computers share a workflow on the live service.
+
+### CLOUD-31 — Live verification of people, billing and sign-in
+- **Category:** Cloud
+- **Description:** Not yet tried against real services: Clerk organization and application invitations (email+password on, member limits), session revocation, Cashfree yearly plans and cancel-on-upgrade in sandbox, the device-code sign-in with a real installer (needs a new host build for sign-in during install), a customer S3 bucket.
+- **Complexity:** M
+- **Success criteria:** the verification list in the plan runs end to end on the live service.
+
+### CLOUD-32 — Measure real model cost and compile quality
+- **Category:** Cloud
+- **Description:** Margins rest on an unmeasured reasoning factor (`docs/cost_model.md` §5.3). Compile now asks for low reasoning effort and Moonshot AI is the fallback; check compile quality, the provider split and cost per compile from `compile_usage`. Business and Enterprise lose money in a worst month at the raised allowances.
+- **Complexity:** S
+- **Success criteria:** the cost model's tables are replaced with measured figures.
 
 ### CLOUD-3 — Real enforcement for Free's 1-install cap — Reopened 2026-08-09
 - **Category:** Cloud / Billing
@@ -1126,6 +1144,7 @@ Scale, hygiene, test coverage, documentation and the second wave of reliability 
 - **Success criteria:** a dead session is caught and surfaced before a scheduled run begins, not mid-run; at least one design-partner vendor has configured a longer-lived session for their own automation traffic.
 
 ### MCP-1 — `ServerBackend` seam + entitlement-filtered `list_skills`
+- **Update 2026-11-28:** what a computer downloads is now filtered by the person's group permissions, so `list_skills` shows only those. The `ServerBackend` seam is still open.
 - **Category:** MCP
 - **Description:** Refactor `runtime/server.js` (currently a large single file) into the harness/registry/backend-seam architecture described in the research corpus (`04-architecture/subsystems/mcp.md`), and extend the existing capability-filtering pattern into true entitlement filtering — `list_skills` should advertise only skills the calling company is actually licensed for.
 - **Why required:** confirmed unbuilt via grep (no `ServerBackend` references anywhere in `runtime/`). As the runtime's MCP surface grows (more tools, more skill types), an undifferentiated single file becomes harder to evolve safely, and licensing-by-convention (rather than by enforced filtering) is a governance gap for a paid product.
@@ -1411,11 +1430,12 @@ Scale, hygiene, test coverage, documentation and the second wave of reliability 
 
 ---
 
-## AFTER LAUNCH (35 remaining)
+## AFTER LAUNCH (33 remaining)
 
 Enterprise plumbing, platform and strategy bets, large refactors and anything that needs real customer data first.
 
 ### CLOUD-1 — RBAC / SSO / tenant isolation (enterprise plumbing)
+- **Update 2026-11-28:** roles, group permissions and workspace isolation for them are built (TRD §16). Still open: SSO/SAML, a read-only analyst role, per-workflow permissions.
 - **Category:** Cloud
 - **Description:** Extend the current partial RBAC (`require_admin` enforced only on publish, plugin create/delete, and bundle-release routes) to per-skill ACLs and a read-only analyst role; add SSO/SAML (currently unbuilt — Clerk JWT only); replace `workspace_id` string-filtering in shared KV namespaces with real tenant isolation (Postgres row-level security or equivalent). This is the item that carries Conxa's enterprise-readiness work more broadly, alongside PROD-9/PROD-10.
 - **Why required:** this is explicitly Phase 3 "Enterprise Readiness" scope per `docs/Implementation-Plan.md`, and enterprise buyers routinely require SSO and demonstrable tenant isolation as contractual/compliance gates, not nice-to-haves.
@@ -1426,29 +1446,8 @@ Enterprise plumbing, platform and strategy bets, large refactors and anything th
 - **Complexity:** XL — SSO/SAML integration, per-skill ACL model, and a real tenant-isolation migration are each substantial on their own.
 - **Success criteria:** a read-only analyst role exists and is enforced; SSO/SAML login works end-to-end for at least one major IdP; tenant data isolation is enforced at the data layer, not just by application-level filtering convention.
 
-### CLOUD-16 — Group-level access control: who can see/edit which Workflow Group in Build Studio
-- **Category:** Cloud / Build Studio
-- **Description:** Today any employee signed into Build Studio can see and edit every Workflow Group in the workspace. Add per-group membership so, for example, only Sales employees are added to (and can open/record/compile into) the "Sales" group, while a Support employee can't see it at all. Needs a group-membership model on the cloud side (which user belongs to which group(s)) plus enforcement in Build Studio's group list/open/save calls — not just hiding the group in the UI.
-- **Why required:** companies onboarding multiple departments onto Conxa need department-scoped editing today, not just department-scoped execution (see CLOUD-17) — an org where Sales and Support share one workspace currently has no way to keep each team out of the other's workflows.
-- **Business value:** removes a blocker for any customer with more than one department building workflows; today the workaround is "give every team the whole workspace," which larger customers won't accept.
-- **Technical value:** this is the natural extension of CLOUD-1's per-skill ACL work, scoped to groups instead of individual skills — likely shares the same permission model and should be designed together with CLOUD-1 rather than as a second, parallel ACL system.
-- **Dependencies:** CLOUD-1 (RBAC model) — build the group-membership check on top of whatever role/permission primitive that item establishes, don't build a second one.
-- **Suggested order:** after or alongside CLOUD-1; before CLOUD-17, since execution-time enforcement needs the same membership data this item creates.
-- **Complexity:** L — group-membership schema + enforcement in every Build Studio group read/write path.
-- **Success criteria:** a user assigned only to the Sales group cannot list, open, or edit any other group's workflows via Build Studio, enforced server-side (not just hidden client-side).
-
-### CLOUD-17 — Employee-scoped execution: who can run which workflow group at runtime, gated by installer login
-- **Category:** Cloud / Runtime
-- **Description:** Right now the installer identifies a *company*, not an *employee* — anyone with the installer and a machine can execute every skill pack it downloads. Add an employee-identity layer: the installer/runtime authenticates the individual (email + password, or SSO once CLOUD-1 lands) before it will sync or execute skill packs, and execution is filtered to the workflow groups that employee's account is a member of (same membership model as CLOUD-16) — a Sales employee's runtime can execute Sales-group skills but not Support-group ones, and skill packs outside their groups are never even synced to their machine.
-- **Why required:** without this, any customer employee (or anyone who gets hold of a company's installer) can execute every workflow the company has ever published, regardless of role — a real problem once CLOUD-16 lets companies scope *editing* by group, since execution would still be wide open.
-- **Business value:** this is likely a hard requirement for the same enterprise buyers CLOUD-1 targets — least-privilege execution, not just least-privilege editing, is a standard ask once a company has more than one department on the platform.
-- **Technical value:** changes what the installer authenticates as (today: company-level static token in `pack.json`) to what it authenticates as *plus who's logged in on this machine* — touches `runtime/auth_manager.js` (per-company token today, needs a per-employee session on top) and `runtime/sync.js` (delta-sync needs to filter by the logged-in employee's group membership, not just company).
-- **Dependencies:** CLOUD-1 (identity/RBAC model) and CLOUD-16 (group-membership data) — this is the runtime-enforcement half of the same access model, not a separate one.
-- **Suggested order:** after CLOUD-16, since it reuses that item's group-membership data; both should be designed in the same pass as CLOUD-1 to avoid ending up with three divergent permission models (cloud dashboard, Build Studio, runtime).
-- **Complexity:** XL — new employee-identity auth flow in the installer/runtime (login UI or CLI prompt, credential storage, session refresh), plus sync/execution filtering by group membership, plus the "Auth files never enter build output" invariant (see CLAUDE.md) needs revisiting for what *is* allowed to persist locally for a logged-in employee session.
-- **Success criteria:** a fresh install of the installer requires an employee to log in before any skill pack executes; an employee's runtime only ever syncs and can only ever execute skills belonging to workflow groups they're a member of; revoking a group membership on the cloud side stops that employee's local runtime from executing that group's skills on next sync.
-
 ### CLOUD-18 — New Build Studio install: authenticate as employee, auto-import (read-only) the groups they belong to
+- **Update 2026-11-28:** built through workspace sync (view-only people cannot send changes), but sync is off until CLOUD-30.
 - **Category:** Cloud / Build Studio
 - **Description:** When a new employee installs Build Studio and logs in (same employee auth as CLOUD-17), Build Studio should look up which Workflow Groups the cloud says they belong to and, for any group that already has published workflows, pull those workflows' *published* skill packages down into the local Build Studio so the employee can see and test-run them immediately — without waiting for someone to hand them a file or re-record from scratch. The catch: the underlying recording/session data (`data/sessions/<id>/events.jsonl`, screenshots) only ever lived on the machine that recorded it and was never uploaded to the cloud (recording/compiling is local-only, per this repo's core architecture). So the import is necessarily the *compiled, published skill package* — enough to view, test-run, and understand the workflow — not the original recording, so it can't be re-compiled or edited on the new machine. Editing still requires either the original recorder's machine or a fresh re-recording.
 - **Why required:** today a new hire on an existing team (e.g. the second Sales employee) starts from zero in Build Studio even though their team's workflows already exist and are published — they have to ask around for context or re-record something that's already built. This is a rough first-week experience and duplicates work.

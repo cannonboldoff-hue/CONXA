@@ -31,6 +31,9 @@ This document is the detailed reference for known security gaps across all three
 | [SG-06](#sg-06-telemetry-payload-unbounded) | Telemetry payload unbounded — no event count or field size cap | Cloud API | Medium ✅ Fixed | `app/api/tracking_routes.py` |
 | [SG-07](#sg-07-installer-download-is-fully-public) | Installer download is fully public | Distribution | Medium ✅ Fixed | `app/api/publish_routes.py` |
 | [SG-08](#sg-08-sync-token-is-a-shared-installer-secret) | Sync token is a shared installer secret | Distribution | Low | `app/api/skillpack_update_routes.py`, `runtime/sync.js` |
+| SG-29 | Group permissions and the admin boundary | Cloud API | Medium (residual limits) | `app/services/access.py` |
+| SG-30 | Agent device sign-in | Runtime | Low | `app/services/agent_auth.py`, `runtime/app/agent_signin.js` |
+| SG-31 | Studio workspace sync stores recorded work | Cloud API | Medium (off by default) | `app/api/studio_sync_routes.py` |
 | [SG-09](#sg-09-no-code-signing-on-self-update-binary) | No code signing on self-update binary | Runtime | High ⚠️ Partially Fixed | `runtime/manifest_manager.js` |
 | [SG-10](#sg-10-update-bat-uses-mathrandom-for-temp-filename) | Update `.bat` uses `Math.random()` for temp filename | Runtime | Low ✅ Resolved (mechanism removed) | `runtime/manifest_manager.js` |
 | [SG-11](#sg-11-plaintext-session-fallback-is-silent) | Plaintext session fallback is silent on keytar failure | Runtime | Medium ✅ Fixed | `runtime/auth_manager.js` |
@@ -905,3 +908,12 @@ never compared it with the caller's own workspace, so any signed-in user of comp
 - An installer may already sit in the shared `v2`/`v1` slot on a deployed server, and customers sent a
   `/installers/v2` link may have received another company's file. Ops must check and remove it (TODO).
 - SG-21's statement stays true: a video job result is readable only by the workspace that started it.
+
+## SG-29 — Group Permissions And The Admin Boundary (2026-11-28)
+Roles and group permissions are enforced server-side (`app/services/access.py`); desktop-app tokens are never admin; run analytics and the audit log are admin only. **Limits:** recording and editing happen on the person's computer, so the cloud enforces at sync, publish, compile reservation and the model proxy, not on local files. Conxa Execute's list filter is a courtesy; the boundary is the filtered workflow download. Cloud workflow and skill-pack metadata reads are still visible to any organization member.
+
+## SG-30 — Agent Device Sign-in (2026-11-28)
+Closes SG-13 where `require_agent_sign_in` is on. A person can be tricked into confirming a stranger's code, so `/connect` shows the computer name and code and needs a click. Tokens are stored hashed in the cloud and in a user-only file on the computer (not the OS keychain). Offline machines keep their last workflows. Code requests are capped per company. The installer's shared token (SG-08) still downloads everything while the setting is off.
+
+## SG-31 — Studio Workspace Sync (2026-11-28)
+Recorded steps, page details and chats are stored in the cloud, unencrypted in the database. Off by default; do not enable until the privacy draft is published and the database is off the free plan. A file is served only through a bundle the caller can see; someone who already knows a file's SHA-256 could attach it to their own bundle. The Enterprise bucket secret is encrypted with the BYOK key, and storage addresses must be public HTTPS.

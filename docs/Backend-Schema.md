@@ -3382,3 +3382,28 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 ### `clarify.json` additions (BUILD-65)
 
 `ledger` (`{slot: {qid, kind, facet, phase, status, choice?}}`: what answered or skipped questions settled, kept apart from `questions`), `ledger_report` (stage / rule / `{count, example}`: what the vacuity check and slot dedupe found), `limits` (`{kind: n}`: places past a per-kind cap; `understanding.json` also carries `limits.rows` / `limits.candidates`), `assumptions` (`[{qid, kind, title, default}]`, scoring `on`), `notes_routed`. Each question may carry `unknown` (`{facet, slot, found_at, safety_floor}`), `decision` (`{action, p, cost, score, reason, default}`), `memory` (`{choice: n}`), `assumed`, and a `deferred` status. `workflows/<id>/clarify_events.jsonl`: one value-free event per line (`shown`, `answered`, `skipped`, `reopened`, `test_failed`). `data/answer_memory.json`: `{host|kind|label: {choice: n}}`.
+
+## 11. Access, Approval, Usage and Sync (2026-11-28)
+
+### KV namespaces
+`{ws}` is the workspace folder name.
+
+| Namespace | Key | Holds |
+|---|---|---|
+| `org_people__{ws}` | email | roster row: roles, status, `ai_monthly_limit`, `channel_limits` |
+| `org_person_by_user__{ws}` | user id | email |
+| `group_access__{ws}` | group id | `{members:{email:[perms]}}` |
+| `org_settings` | ws | `migrated_at`, `require_agent_sign_in`, `channel_limits`, `sync_mode`, `bucket` |
+| `skillpack_known_groups` (extended) | `{slug}:{group}` | `status`, `pending_name`, `reason`, `submitted_by`, `reviewed_by`, `rev` |
+| version rows (extended) | | `status` adds `rejected`, `withdrawn`, `superseded`; `workflow_id` |
+| `agent_device_codes`, `agent_user_codes`, `agent_code_starts`, `agent_tokens` | hashes | device sign-in |
+| `ai_usage__{ws}` | `{period}\|{person}` | `by_channel`, `by_workflow`, `by_group` |
+| `compile_usage__{ws}` | reservation id | per-compile token record |
+| `studio_bundle__{ws}`, `studio_file__{ws}` | bundle id, sha256 | sync |
+
+### Endpoints (under `/api/v1`)
+- Any signed-in: `GET /me`, `GET /execute/catalog`, `GET|POST /agent-auth/pending|approve`.
+- Public: `POST /agent-auth/start`, `POST /agent-auth/token`.
+- Admin (dashboard): `GET|POST /people`, `PATCH /people/{email}`, `POST /people/{email}/revoke|reinvite|reassign`, `GET|DELETE /people/{email}/devices`, `GET|PUT /groups/{id}/access`, `GET /groups/{id}/delete-impact`, `DELETE /groups/{id}`, `POST /groups/{id}/restore`, `GET /approvals`, `POST /approvals/groups/{id}`, `POST /workflows/{gen}/releases/{v}/reject`, `PUT /access/settings`, `GET|PUT /access/storage`, `POST /access/storage/test`, `GET /usage/breakdown`.
+- Builder: `GET /me/submissions`, `POST /workflows/{gen}/releases/{v}/withdraw`, `GET /usage/compiles[/{id}]`, `GET /studio-sync/status|manifest|files/{sha}`, `POST /studio-sync/files[/target]`, `POST /studio-sync/bundles/{id}/commit`.
+- Changed: publish takes `workflow_id`; compile reserve takes `group_id`; subscription create takes `interval`; run analytics and audit events are admin only.

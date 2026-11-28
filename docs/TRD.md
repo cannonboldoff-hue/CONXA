@@ -576,7 +576,7 @@ Skills can run on a schedule with no chat app open. Per `docs/PRD.md` §14.5, wo
 | Runtime → Cloud | Installer-embedded `sync_token` / tracking token | `pack.json` | Conxa Cloud |
 | Runtime → target platforms | Playwright storageState per app | AES-256-GCM files, key in OS keychain | The platform itself |
 
-End users never sign in to Conxa. They sign in only to their own target platforms.
+End users sign in to their own target platforms. Where a company requires it, each person also signs in once per computer so that only their groups' workflows download (§16.5).
 
 ### 5.2 Build Studio Login & Legal Gate
 
@@ -616,6 +616,7 @@ A **WorkflowGroup** (`conxa_core.models.workflow.WorkflowGroup`, `storage/group_
 
 - Every workflow belongs to exactly one group (`Workflow.group_id`); the workspace's `Default` group catches ungrouped ones (`workflow_store._migrate_workspace` assigns on read).
 - Auth is captured **once per app, per group**. A group with no apps is valid: its skills run ungated.
+- **A group is also the unit of permission and approval** (§16).
 - **A group is the unit of sign-in.** A skill runs only when every app in its group is signed in. There is no per-skill subset (`required_apps` was removed; an older manifest's field is ignored).
 
 `pack.json` carries:
@@ -766,7 +767,7 @@ Neither token grants more than read access to the workspace's released skills or
 
 **Per-skill versions.** 1 workflow = 1 skill = 1 independent version history and release. Publishing, releasing, or rolling back a skill never touches another skill.
 
-**Publishing is not deploying.** Build Studio can only publish; only a Clerk-authenticated cloud admin (`require_admin`) can release.
+**Publishing is not deploying.** Build Studio can only send a version for approval (a Builder with `submit` on the group); only an admin in the dashboard can release it. A version number is never overwritten (§16.3).
 
 ```mermaid
 sequenceDiagram
@@ -2456,3 +2457,37 @@ The recorder numbers events, and Conxa numbers timeline rows, in an order that s
 **Practice demos never cost anything (BUILD-120).** A workflow that starts on one of the four demo pages is a demo (`replay.is_demo`; `model_blocked` is true outside a `CONXA_PRACTICE_CAPTURE=1` run). For it: `Backend._install_proxy_router(workflow=...)` installs an `LLMProxyClient(blocked=True)`, which returns a stored answer or `None` and never sends a request (`_asked` and `_post`), so a missing answer is answered by the code's own default; `cmd_compile` reserves, commits and refunds no compile credit and `_flow_understand` makes no entitlement call and uploads no video (`run_track_a(no_video=True)`); the chat harness makes no model call and posts no suggested change (`harness._is_demo_thread`); the test run is a plain dry run; answer memory and the app map neither feed nor learn from it (`compile_flow.py`); the workflow cannot be approved or published (`practice_workflow`, `cmd_sign_off_workflow`, `cmd_publish_skill_pack`). The guide's cookie is stripped before a recording's session is written back to a saved sign-in (`replay.without_guide_cookie`). The practice site resets its fake data when a guided demo starts (`app/practice/_data/store.ts`), so ids and counters are the same on every run. Tests: `test_practice_demo_airgap.py` (network made fatal; no credit; no video; blocked client).
 
 **Air-tight guide (BUILD-120).** Studio: `TourLayer.tsx` locks a step whether or not its control is measured yet (a transparent full-window blocker until it is), never lifts the lock on its own, blocks Tab and every key outside the target, and offers "Leave the tour" after 15 s of a missing control. `window.conxa.tourLock(true)` tells the main process to run the browser panel locked (`browser_panel.js::setDemoLock`): shortcuts swallowed in `_shortcut`, no context menu, popups denied, and `panel:new-tab`, `panel:navigate`, `panel:close-tab`, `panel:select-tab` refused in `main.js`; a test run is never locked. The practice site's guide (`_guide.tsx`) blocks pointer, key, keyup, keypress, beforeinput, drag, drop, select and submit events outside the target, also after the last step. Answers: `ClarifyQuestionCard` greys out every option that is not in the demo's `answers` list (`tourScripts.ts`, `isAllowedAnswer`) and fixes the tick boxes. The tour continues past the test: `cmd_flow_approve` returns a pretend approval for a demo (`practice: true`, no sign-off, no build, no release count), `PublishPage` renders `PracticePublishPage` while a tour runs (version, note, a Publish button that only waits; nothing is sent), and the closing step is a blue pop-up in the tour's colour. The window itself is never locked: minimize, maximize, resize, move and close always work during the tour (`WindowTitleBar.tsx` buttons sit above the blocker).
+
+## 16. Access, Approvals, Licensing and Sync (2026-11-28)
+
+### 16.1 Who is who
+- Identity stays Clerk. Invitations are Clerk emails; Conxa never stores or sends a password.
+- `Principal.client` is derived from the verified token: no `client_id` is `dashboard`; the Studio and Execute OAuth client ids give `studio` / `execute`; any other is `unknown`. **A token with a `client_id` is never admin** (`rbac.require_admin`).
+- The roster (`services/access.py`) holds one row per person per workspace, keyed by email: roles `builder` (a seat), `execute` (a licence), `agent` (neither), status `invited|active|revoked`.
+- Group permissions: `view, create, edit, submit, run`. `create/edit/submit` imply `view`. The admin implies all. Every Builder may use the shared `_default` group.
+- A revoked person gets 401 `account_revoked` on every request through `current_principal`; their sessions are revoked and their organization membership removed.
+- First access migrates a workspace once: existing members become Builders (even above the cap), keep their groups, Execute grants become Execute rows with `run`, existing groups count as approved, and Enterprise keeps unlimited compiles through an override.
+
+### 16.2 Licences
+Builder seats come from the plan; Execute licences are 10 per seat (Trial: 1). Builders use Execute without a licence. External AI agent users are unlimited.
+
+### 16.3 Approval
+- A new group, or a new name for an approved one, waits for the admin. `released_group_id` on a skill is written at release and is what permissions follow.
+- Publish: `workflow_id` stops two workflows sharing one skill name; a submitted version number is immutable (an identical retry succeeds); a newer submission supersedes the one waiting.
+- Release is approval; `reject` (with a reason) and `withdraw` close a submission. Release needs the group approved.
+- Delete group: preview (`delete-impact`) returns a `state_hash`; delete needs the typed name and that hash. It is soft: skills are archived with `archived_reason=group:<id>`, pending versions withdrawn; `restore` undoes exactly that.
+
+### 16.4 AI tokens and usage
+- The plan allowance (`human_edit_tokens`) covers questions, edits and Execute chat. Compile uses compile credits; its tokens are recorded, not deducted.
+- The proxy meters the provider's reported usage, and estimates only when none is reported. Channel comes from the calling app. Admin limits per person and per app are checked before each call.
+- `services/usage_reports.py` keeps monthly rollups by person, channel, group and workflow, and one record per compile (video, screenshot and text tokens, models, estimated cost). Studio labels calls with `X-Conxa-Workflow`, `-Group`, `-Compile`.
+- Models: Kimi K3 on every pool, providers tried in the order `llm_kimi_providers`; reasoning effort `llm_compile_reasoning_effort` for compile calls.
+
+### 16.5 External agent sign-in
+Device flow: the runtime asks for a code with the installer's sync token, the person confirms it at `/connect`, the runtime stores a token for that machine (`app/agent_signin.js`). The delta and artifact routes then serve only groups where that person has `run`. A revoked person is answered with an empty list so the machine empties. `require_agent_sign_in` makes the shared installer token download nothing; it starts on for new organizations and off for existing ones. A machine that stays offline keeps its last workflows.
+
+### 16.6 Studio workspace sync
+- Off unless `SKILL_STUDIO_SYNC_ENABLED`. Mode per workspace: `conxa`, `local` (Enterprise default) or `customer_bucket` (Enterprise; SigV4 presigned URLs, secret encrypted with the BYOK key).
+- One bundle per workflow, group and person (private). `conxa_core/studio_sync_files.py` is the allowlist both sides enforce: no video, screenshots, downloads or sign-ins.
+- A commit names its base revision (409 on conflict). Chat logs merge line by line; otherwise the cloud copy wins and the local copy is set aside for the person to choose.
+- A recording folder that arrived without video cannot be built again: `derive_lifecycle` withholds `compile`/`rebuild` with "The recording is on another computer".

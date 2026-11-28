@@ -1050,3 +1050,14 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 | Skill update | Cloud admin releases a "ready" version | Build Studio (publish), Cloud (release), Runtime (next sync) | <15s sync after release |
 | Runtime update | Cold start check | Runtime, Cloud | Background |
 | Entitlement gate | Every compile/LLM/installer call | Build Studio, Cloud | <200ms |
+
+## 18. People, Approval, Sign-in and Sync (2026-11-28)
+
+1. **Invite.** Admin → People → email and roles. The person gets a Clerk email, sets a password and lands on `/welcome`.
+2. **Give access.** Admin → a group → "Who has access": see, create, edit, send for approval, run.
+3. **Build.** A Builder signs in to Build Studio (no seat: a plain "ask your admin" screen), syncs their groups, records and tests, then "Send for approval".
+4. **Approve.** Admin → Approvals: approve the group, then "Approve and release" each workflow, or reject with a reason the Builder sees.
+5. **Run through an AI agent.** The installer, or the agent's first workflow list, shows a code; the person confirms it at `/connect`; their groups' workflows download.
+6. **Run in Conxa Execute.** Only workflows the person may run are listed.
+7. **Remove.** Admin → People → Remove access: signed out at once; their computers empty at the next sync.
+8. **Delete a group.** Admin → group → Delete: shows what stops and who loses it; type the name. It can be restored.

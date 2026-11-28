@@ -85,11 +85,18 @@ Each is explained in full in `docs/TRD.md`.
 - Iframe chain is kept verbatim from recording to execution; bounding boxes are page-level. `frame_enter`/`frame_exit` get `no_recovery_block`.
 - An app map (`app_graph/`) stores app shape, never data (all text through `scrub.py`), uses no LLM, and is always rebuilt, never edited.
 
+**Access, approval and sync** (`docs/TRD.md` §16)
+- A token with a `client_id` (Build Studio, Execute) is never admin. The admin is the dashboard only.
+- Roles and group permissions come from `services/access.py`, never from what a client says; permissions follow a skill's `released_group_id`.
+- Nothing is released without the admin. A submitted version number is never overwritten.
+- A revoked agent sign-in is answered with an empty skill list, never an error, so the machine empties.
+- Studio sync moves only what `conxa_core/studio_sync_files.py` allows. Never video, screenshots, downloads or saved sign-ins.
+
 **Questions and chat (Build Studio)**
 - The understanding check labels meaning only; code does every rewrite (`parameterize_literal`, and `parameterize_click_text` only on a person's explicit act).
 - Code decides which questions to ask (`conversation/unknowns.py`, `scoring.py`). Popups, irreversible steps and unsafe guesses always ask.
 - Every asked question must be answered: no skip, no defer. An unanswered question blocks test, approve, publish and Build Installer.
-- `derive_lifecycle` is the only workflow state, and every read of it closes Confirm cards whose action it no longer allows (`expire_stale_cards`); a compiled workflow can always be built again (`rebuild`) unless something is running.
+- `derive_lifecycle` is the only workflow state, and every read of it closes Confirm cards whose action it no longer allows (`expire_stale_cards`); a compiled workflow can always be built again (`rebuild`) unless something is running, or its recording is on another computer (it arrived by sync without video).
 - Chat can only run actions in `lifecycle.allowed_actions`; anything with a side effect waits for a Confirm card (`conversation/actions.py`, mirrored in renderer `lib/actions.ts`).
 
 **Runtime**

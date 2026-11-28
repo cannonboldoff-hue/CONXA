@@ -8,7 +8,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 |---|---|---|
 | BUILD — Build Studio | 83 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120 |
 | EXEC — Execution & Recovery | 36 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67 |
-| CLOUD — Cloud | 12 | CLOUD-6, 9, 10, 11, 13, 15, 19, 20, 22, 25, 27 |
+| CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
 | RT — Runtime | 15 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18 |
 | PROD — Product | 5 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3) |
 | ARCH — Architecture | 3 | ARCH-1, 2, 3 |
@@ -20,7 +20,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | COMPILE — Compiler Correctness | 2 | COMPILE-3, 4 |
 | UPD — Auto Updates | 1 | UPD-5 |
 | OPS — Operations | 1 | OPS-1 |
-| **Total** | **186** | |
+| **Total** | **188** | |
 
 ---
 
@@ -1467,7 +1467,7 @@ https://claude.ai/code/artifact/eb3fdd7c-d73e-46fa-b146-18c8e491829c
 **Resolved:** 2026-11-24
 **Fix:** phases 5 and 6 were already shipped in `e470c6af`; phase 4 was missing the trimmed ancestor chain, now added to each step's `recorded_context` at build time (6 nearest ancestors, no `outer_html`, personal data scrubbed, no text on record-bound steps). Tests added in `test_skill_package_builder.py` and `test_recovery_embed.js`; TRD §10 and Backend-Schema updated. Unverified live: older workflows get ancestors only after a rebuild.
 
-## CLOUD — Cloud (12 done)
+## CLOUD — Cloud (14 done)
 
 ### CLOUD-6 — Settings UI: BYOK panel, machine device list, billing add-on control, trial banner
 **Resolved:** 2026-08-22
@@ -1539,6 +1539,32 @@ https://claude.ai/code/artifact/eb3fdd7c-d73e-46fa-b146-18c8e491829c
 - **Resolution (2026-08-19):** split publish and deploy into two separate, differently-authorized actions. Build Studio's publish only ever uploads an immutable snapshot and leaves a version row `status="ready"`; a new Cloud-only, `require_admin`-gated `POST .../releases/{version}/release` endpoint is the sole thing that moves the mutable mirror, `component_versions`, and the stable channel. Build Studio's Publish page no longer renders release history, deployment status, rollback, or an audit log at all — those, plus the new Release/Deploy action, moved to Conxa Cloud under Skill Packages → Group → Workflow. See `docs/App-Flow.md` §8/§8.1/§8.1a, `docs/TRD.md` §5.5, `docs/Backend-Schema.md` §5.1/§5.1d.
 - **Why required:** an enterprise customer's compliance/change-management expectations don't tolerate "the builder's laptop is the deploy button" — a distinct review-and-approve step, with its own audit trail, is table stakes.
 - **Success criteria (met):** publishing a version never changes what a runtime receives; only an explicit Release/Deploy call does. Verified by `conxa-cloud/tests/test_release_channel.py::test_publish_alone_leaves_the_version_ready_and_never_moves_stable` and `test_runtime_desired_version_follows_release_not_publish`.
+
+### CLOUD-16 — Group-level access control: who can see/edit which Workflow Group in Build Studio
+**Resolved:** 2026-11-28
+- **Fix:** per-group see/create/edit/send/run permissions set by the admin and enforced server-side (`services/access.py`, TRD §16).
+- **Category:** Cloud / Build Studio
+- **Description:** Today any employee signed into Build Studio can see and edit every Workflow Group in the workspace. Add per-group membership so, for example, only Sales employees are added to (and can open/record/compile into) the "Sales" group, while a Support employee can't see it at all. Needs a group-membership model on the cloud side (which user belongs to which group(s)) plus enforcement in Build Studio's group list/open/save calls — not just hiding the group in the UI.
+- **Why required:** companies onboarding multiple departments onto Conxa need department-scoped editing today, not just department-scoped execution (see CLOUD-17) — an org where Sales and Support share one workspace currently has no way to keep each team out of the other's workflows.
+- **Business value:** removes a blocker for any customer with more than one department building workflows; today the workaround is "give every team the whole workspace," which larger customers won't accept.
+- **Technical value:** this is the natural extension of CLOUD-1's per-skill ACL work, scoped to groups instead of individual skills — likely shares the same permission model and should be designed together with CLOUD-1 rather than as a second, parallel ACL system.
+- **Dependencies:** CLOUD-1 (RBAC model) — build the group-membership check on top of whatever role/permission primitive that item establishes, don't build a second one.
+- **Suggested order:** after or alongside CLOUD-1; before CLOUD-17, since execution-time enforcement needs the same membership data this item creates.
+- **Complexity:** L — group-membership schema + enforcement in every Build Studio group read/write path.
+- **Success criteria:** a user assigned only to the Sales group cannot list, open, or edit any other group's workflows via Build Studio, enforced server-side (not just hidden client-side).
+
+### CLOUD-17 — Employee-scoped execution: who can run which workflow group at runtime, gated by installer login
+**Resolved:** 2026-11-28
+- **Fix:** each person signs in once per computer by device code; only the groups they may run download (`runtime/app/agent_signin.js`). Where the company has not switched sign-in on, the installer key still works.
+- **Category:** Cloud / Runtime
+- **Description:** Right now the installer identifies a *company*, not an *employee* — anyone with the installer and a machine can execute every skill pack it downloads. Add an employee-identity layer: the installer/runtime authenticates the individual (email + password, or SSO once CLOUD-1 lands) before it will sync or execute skill packs, and execution is filtered to the workflow groups that employee's account is a member of (same membership model as CLOUD-16) — a Sales employee's runtime can execute Sales-group skills but not Support-group ones, and skill packs outside their groups are never even synced to their machine.
+- **Why required:** without this, any customer employee (or anyone who gets hold of a company's installer) can execute every workflow the company has ever published, regardless of role — a real problem once CLOUD-16 lets companies scope *editing* by group, since execution would still be wide open.
+- **Business value:** this is likely a hard requirement for the same enterprise buyers CLOUD-1 targets — least-privilege execution, not just least-privilege editing, is a standard ask once a company has more than one department on the platform.
+- **Technical value:** changes what the installer authenticates as (today: company-level static token in `pack.json`) to what it authenticates as *plus who's logged in on this machine* — touches `runtime/auth_manager.js` (per-company token today, needs a per-employee session on top) and `runtime/sync.js` (delta-sync needs to filter by the logged-in employee's group membership, not just company).
+- **Dependencies:** CLOUD-1 (identity/RBAC model) and CLOUD-16 (group-membership data) — this is the runtime-enforcement half of the same access model, not a separate one.
+- **Suggested order:** after CLOUD-16, since it reuses that item's group-membership data; both should be designed in the same pass as CLOUD-1 to avoid ending up with three divergent permission models (cloud dashboard, Build Studio, runtime).
+- **Complexity:** XL — new employee-identity auth flow in the installer/runtime (login UI or CLI prompt, credential storage, session refresh), plus sync/execution filtering by group membership, plus the "Auth files never enter build output" invariant (see CLAUDE.md) needs revisiting for what *is* allowed to persist locally for a logged-in employee session.
+- **Success criteria:** a fresh install of the installer requires an employee to log in before any skill pack executes; an employee's runtime only ever syncs and can only ever execute skills belonging to workflow groups they're a member of; revoking a group membership on the cloud side stops that employee's local runtime from executing that group's skills on next sync.
 
 ### CLOUD-19 — `start.sh` sets no `--timeout-keep-alive`; a known Render edge-502 source, distinct from CLOUD-11's application 502s
 **Resolved:** 2026-08-23
