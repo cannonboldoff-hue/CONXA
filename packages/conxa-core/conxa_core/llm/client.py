@@ -1354,6 +1354,8 @@ def _iter_sse_text_deltas(response: Any, *, observed: dict[str, Any] | None = No
             obj = json.loads(data)
         except (json.JSONDecodeError, ValueError):
             continue
+        if observed is not None and isinstance(obj, dict) and isinstance(obj.get("usage"), dict):
+            observed["usage"] = obj["usage"]  # the final chunk carries the real token counts
         choices = obj.get("choices") if isinstance(obj, dict) else None
         if not isinstance(choices, list) or not choices:
             continue
@@ -1418,6 +1420,8 @@ def _iter_sse_deltas(response: Any, *, observed: dict[str, Any] | None = None) -
             obj = json.loads(data)
         except (json.JSONDecodeError, ValueError):
             continue
+        if observed is not None and isinstance(obj, dict) and isinstance(obj.get("usage"), dict):
+            observed["usage"] = obj["usage"]  # the final chunk carries the real token counts
         choices = obj.get("choices") if isinstance(obj, dict) else None
         if not isinstance(choices, list) or not choices:
             continue

@@ -12,6 +12,7 @@ rather than CORS.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import logging
 import queue
@@ -26,9 +27,11 @@ from conxa_core.config import settings
 from app.api.deps import current_principal, entitlement_http_error
 from app.api.machine_binding import register_request_machine
 from app.llm import decisions
+from app.llm.router import usage_report
 from app.llm.router import get_router
-from app.services import llm_metering
+from app.services import access, usage_reports, llm_metering
 from app.services.byok import byok_pool_entry_for
+from app.services.saas import Principal
 from app.services.entitlements import (
     ALLOWED_USAGE_CLASSES,
     EntitlementError,
@@ -124,6 +127,68 @@ def _resolve_execute_chat_workspace(principal, body: ProxyBody) -> str:
     return target
 
 
+def _gate(request: Request, principal: Principal, usage_class: str, org_id: str, input_tokens: int) -> dict[str, str]:
+    """Everything that can refuse a call, shared by the blocking and streaming paths.
+    Returns the attribution the usage record needs."""
+    channel = "compile" if usage_class == "compile" else ("execute" if usage_class == "execute_chat" else "studio")
+    # The app that is calling decides the channel, not a label it chose for itself.
+    if (principal.client == "execute") != (usage_class == "execute_chat") and principal.client in ("execute", "studio"):
+        raise HTTPException(status_code=400, detail="invalid_usage_class")
+    try:
+        if usage_class == "execute_chat":
+            if not access.may_use_execute(principal, org_id):
+                raise EntitlementError("execute_context_not_available", 403)
+        else:
+            access.require_builder(principal)
+        who = principal.user_id if access.is_local(principal) else (access.email_for(principal) or principal.user_id)
+        if usage_class == "compile":
+            quota = settings.llm_proxy_monthly_token_quota or access.limits_for(org_id).get("compile_token_backstop")
+            if quota and llm_metering.quota_exceeded(org_id, int(quota)):
+                raise HTTPException(status_code=429, detail="quota_exceeded")
+        else:
+            if usage_class == "execute_chat":
+                ensure_execute_pool_available(org_id, estimated_tokens=input_tokens)
+            else:
+                ensure_ai_credits_available(principal, estimated_tokens=input_tokens, usage_class=usage_class)
+            usage_reports.ensure_ai_allowed(org_id, who, channel, input_tokens)
+    except EntitlementError as exc:
+        raise entitlement_http_error(exc) from exc
+    header = lambda name: request.headers.get(name, "").strip()[:128]  # noqa: E731
+    return {
+        "who": who, "channel": channel, "workflow_id": header("x-conxa-workflow"),
+        "group_id": header("x-conxa-group"), "compile_id": header("x-conxa-compile"),
+    }
+
+
+def _record(
+    principal: Principal, body: "ProxyBody", usage_class: str, org_id: str, who: dict[str, str],
+    reported: list[dict[str, Any]], estimate: tuple[int, int], *, vision: bool,
+) -> None:
+    """Meter what the provider says it used; fall back to the estimate when it says nothing."""
+    if reported:
+        input_tokens = sum(r["input_tokens"] for r in reported)
+        output_tokens = sum(r["output_tokens"] for r in reported)
+    else:
+        input_tokens, output_tokens = estimate
+    if usage_class == "compile":  # the backstop guards compile only; other classes have their own pools
+        llm_metering.record_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
+    if usage_class == "execute_chat":
+        record_execute_pool_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
+    else:
+        record_llm_usage(principal, usage_class=usage_class, input_tokens=input_tokens, output_tokens=output_tokens)
+    usage_reports.record(
+        org_id, who["who"], who["channel"], input_tokens=input_tokens, output_tokens=output_tokens,
+        workflow_id=who["workflow_id"], group_id=who["group_id"],
+    )
+    if usage_class == "compile" and who["compile_id"]:
+        usage_reports.add_compile_call(
+            org_id, who["compile_id"], "multimodal" if vision else "text",
+            model=reported[-1]["model"] if reported else "", input_tokens=input_tokens,
+            output_tokens=output_tokens, reasoning_tokens=sum(r["reasoning_tokens"] for r in reported),
+            estimated=not reported, workflow_id=who["workflow_id"], group_id=who["group_id"], who=who["who"],
+        )
+
+
 def _meter_and_call(
     request: Request, body: ProxyBody, *, vision: bool, invoke: Callable[[], dict[str, Any] | None] | None = None
 ) -> dict[str, Any]:
@@ -149,20 +214,10 @@ def _meter_and_call(
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
 
-    if usage_class == "compile" and llm_metering.quota_exceeded(org_id, settings.llm_proxy_monthly_token_quota):
-        raise HTTPException(status_code=429, detail="quota_exceeded")
-
     input_tokens = llm_metering.estimate_request_tokens(body.payload)
-    if usage_class == "execute_chat":
-        try:
-            ensure_execute_pool_available(org_id, estimated_tokens=input_tokens)
-        except EntitlementError as exc:
-            raise entitlement_http_error(exc) from exc
-    elif usage_class in ("ai_credits", "human_edit"):
-        try:
-            ensure_ai_credits_available(principal, estimated_tokens=input_tokens, usage_class=usage_class)
-        except EntitlementError as exc:
-            raise entitlement_http_error(exc) from exc
+    who = _gate(request, principal, usage_class, org_id, input_tokens)
+    reported: list[dict[str, Any]] = []
+    usage_report.set(reported)
 
     try:
         _acquire_workspace_slot(org_id)
@@ -209,19 +264,11 @@ def _meter_and_call(
             detail={"message": "llm_all_providers_failed", "error_detail": error_detail[:8]},
         )
 
-    output_tokens = llm_metering.estimate_response_tokens(result)
-    if usage_class == "compile":  # the backstop guards compile only; other classes have their own pools
-        llm_metering.record_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
     try:
-        if usage_class == "execute_chat":
-            record_execute_pool_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
-        else:
-            record_llm_usage(
-                principal,
-                usage_class=usage_class,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-            )
+        _record(
+            principal, body, usage_class, org_id, who, reported,
+            (input_tokens, llm_metering.estimate_response_tokens(result)), vision=vision,
+        )
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
     return result
@@ -272,20 +319,10 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
 
-    if usage_class == "compile" and llm_metering.quota_exceeded(org_id, settings.llm_proxy_monthly_token_quota):
-        raise HTTPException(status_code=429, detail="quota_exceeded")
-
     input_tokens = llm_metering.estimate_request_tokens(body.payload)
-    if usage_class == "execute_chat":
-        try:
-            ensure_execute_pool_available(org_id, estimated_tokens=input_tokens)
-        except EntitlementError as exc:
-            raise entitlement_http_error(exc) from exc
-    elif usage_class in ("ai_credits", "human_edit"):
-        try:
-            ensure_ai_credits_available(principal, estimated_tokens=input_tokens, usage_class=usage_class)
-        except EntitlementError as exc:
-            raise entitlement_http_error(exc) from exc
+    who = _gate(request, principal, usage_class, org_id, input_tokens)
+    reported: list[dict[str, Any]] = []
+    usage_report.set(reported)
 
     try:
         _acquire_workspace_slot(org_id)
@@ -334,7 +371,7 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
         finally:
             chunks.put(_STREAM_DONE)
 
-    threading.Thread(target=_worker, daemon=True).start()
+    threading.Thread(target=contextvars.copy_context().run, args=(_worker,), daemon=True).start()
 
     is_tool_calling_task = body.task == "execute_chat"
 
@@ -394,16 +431,11 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
                 return
 
             output_tokens = llm_metering.estimate_response_tokens({"text": full_text + "".join(tool_text_parts)})
-            if usage_class == "compile":  # the backstop guards compile only; other classes have their own pools
-                llm_metering.record_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
             try:
-                if usage_class == "execute_chat":
-                    record_execute_pool_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
-                else:
-                    record_llm_usage(
-                        principal, usage_class=usage_class,
-                        input_tokens=input_tokens, output_tokens=output_tokens,
-                    )
+                _record(
+                    principal, body, usage_class, org_id, who, reported,
+                    (input_tokens, output_tokens), vision=vision,
+                )
             except Exception:  # noqa: BLE001 — the reply already streamed to the client; headers
                 # are long committed by this point, so an entitlement-recording failure here can
                 # only be logged, never turned into an HTTP error the way _meter_and_call does.
@@ -442,4 +474,5 @@ def proxy_usage(request: Request) -> dict[str, Any]:
         entitlements = current_entitlements(principal)
     except Exception:
         entitlements = None
-    return {"org_id": org_id, "usage": usage, "quota": settings.llm_proxy_monthly_token_quota, "entitlements": entitlements}
+    quota = settings.llm_proxy_monthly_token_quota or access.limits_for(org_id).get("compile_token_backstop")
+    return {"org_id": org_id, "usage": usage, "quota": quota or 0, "entitlements": entitlements}

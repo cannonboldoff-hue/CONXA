@@ -170,4 +170,6 @@ def _parse_task(task: dict[str, Any]) -> dict[str, Any]:
         "segments": segments,
         "duration_s": float(duration) if isinstance(duration, (int, float)) else None,
         "truncated": result.get("finish_reason") == "length",
+        "usage": result.get("usage") or task.get("usage"),
+        "output_chars": len(raw),
     }

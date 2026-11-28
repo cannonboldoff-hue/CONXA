@@ -69,7 +69,8 @@ def skillpack_known_skills_ns() -> str:
 
 
 def record_known_skill(
-    slug: str, skill_slug: str, *, group_id: str = "", group_name: str = "", workflow_name: str = ""
+    slug: str, skill_slug: str, *, group_id: str = "", group_name: str = "", workflow_name: str = "",
+    workflow_id: str = "",
 ) -> None:
     """Upsert this skill into the company's known-skills registry. Called once
     per publish (never removed — a skill's presence here just means "has been
@@ -87,6 +88,8 @@ def record_known_skill(
         row["group_name"] = group_name
     if workflow_name:
         row["workflow_name"] = workflow_name
+    if workflow_id:
+        row["workflow_id"] = workflow_id
     row.setdefault("first_published_at", time.time())
     db_set(skillpack_known_skills_ns(), key, row)
 
@@ -124,6 +127,17 @@ def record_known_group(slug: str, group_id: str, group_name: str = "") -> None:
         row["group_name"] = group_name
     row.setdefault("created_at", time.time())
     db_set(skillpack_known_groups_ns(), key, row)
+
+
+def group_status(row: dict[str, Any] | None) -> str:
+    """"pending" | "approved" | "rejected" | "deleted". A row from before approvals existed is approved."""
+    return str((row or {}).get("status") or "approved")
+
+
+def save_known_group(row: dict[str, Any]) -> dict[str, Any]:
+    row["rev"] = int(row.get("rev") or 0) + 1
+    db_set(skillpack_known_groups_ns(), f"{row['slug']}:{row['group_id']}", row)
+    return row
 
 
 def list_known_groups(slug: str) -> list[dict[str, Any]]:

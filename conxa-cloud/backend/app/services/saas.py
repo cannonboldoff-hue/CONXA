@@ -50,6 +50,9 @@ class Principal:
     identity_source: str = "local"
     proxy_identity_trusted: bool = False
     proxy_identity_status: str = "backend_secret_missing"
+    # Which app is calling: "dashboard", "studio", "execute" or "unknown" (some other OAuth app).
+    # Derived from the verified token, never from a header the caller can set.
+    client: str = "dashboard"
 
     def public_user(self) -> dict[str, Any]:
         return {
@@ -310,6 +313,18 @@ def _trusted_proxy_identity(request: Request, subject: str = "") -> tuple[dict[s
     )
 
 
+def client_kind(claims: dict[str, Any]) -> str:
+    """Browser session tokens carry no ``client_id``; the desktop apps' OAuth tokens do."""
+    client_id = str(claims.get("client_id") or "")
+    if not client_id:
+        return "dashboard"
+    if client_id in [c.strip() for c in settings.clerk_studio_client_ids.split(",")]:
+        return "studio"
+    if client_id in [c.strip() for c in settings.clerk_execute_client_ids.split(",")]:
+        return "execute"
+    return "unknown"
+
+
 def principal_from_request(request: Request) -> Principal:
     auth = getattr(request.state, "auth", None)
     proxy_identity, proxy_identity_status = _trusted_proxy_identity(request)
@@ -366,6 +381,7 @@ def principal_from_request(request: Request) -> Principal:
         identity_source=identity_source,
         proxy_identity_trusted=bool(proxy_identity),
         proxy_identity_status=proxy_identity_status,
+        client=client_kind(claims),
     )
 
 

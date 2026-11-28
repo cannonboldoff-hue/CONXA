@@ -147,7 +147,7 @@ def test_analyze_video_parses_segments_and_deletes_asset(monkeypatch):
     calls: list = []
     _mock_twelvelabs(monkeypatch, _handler(calls))
     out = asyncio.run(twelvelabs.analyze_video(b"v"))
-    assert out == {"segments": SEGMENTS, "duration_s": 12.5, "truncated": False}
+    assert (out["segments"], out["duration_s"], out["truncated"]) == (SEGMENTS, 12.5, False)
     assert ("DELETE", "/v1.3/assets/asset1") in calls
 
 
@@ -187,6 +187,6 @@ def test_tier_has_one_multimodal_model_and_video_env_aliases(monkeypatch):
     s = Settings(_env_file=None)
     pro = [p for p in s.enabled_llm_providers() if p.pool == "pro"]
     assert [(p.text_model, p.vision_model, p.fallback_vision_model) for p in pro] == [
-        ("claude-sonnet-5", "claude-sonnet-5", "claude-opus-5-5")
+        ("moonshotai/kimi-k3", "moonshotai/kimi-k3", "")
     ]
     assert (s.twelvelabs_api_key, s.video_fallback_model) == ("old-name-key", "pegasus-b")

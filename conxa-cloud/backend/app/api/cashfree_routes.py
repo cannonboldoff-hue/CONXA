@@ -25,7 +25,7 @@ from app.services.entitlements import (
     grant_credit_wallet,
 )
 from app.services.rbac import require_admin
-from app.services.saas import Principal, upsert_billing
+from app.services.saas import Principal, billing_for_workspace, upsert_billing
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
@@ -64,12 +64,15 @@ def _plan_features(tier: str) -> list[str]:
 
     def _tokens(n: int | None) -> str:
         if n is None:
-            return "Unlimited AI credits/month"
-        if n == 0:
-            return "Contracted AI credits reserve"
+            return "Unlimited AI tokens/month"
         if n >= 1_000_000:
-            return f"{n // 1_000_000}M AI credits/month"
-        return f"{n // 1_000}K AI credits/month"
+            return f"{n // 1_000_000}M AI tokens/month"
+        return f"{n // 1_000}K AI tokens/month"
+
+    def _execute(n: int | None) -> str:
+        if n is None:
+            return "Unlimited Conxa Execute licences"
+        return f"{n} Conxa Execute licence" + ("s" if n != 1 else "")
 
     def _distribution(dist: str, white_label: bool) -> str:
         if dist != "external":
@@ -87,7 +90,9 @@ def _plan_features(tier: str) -> list[str]:
         return "No analytics retention" if n == 0 else f"{n}-day analytics retention"
 
     features = [
-        _seat(limits.get("seats")),
+        _seat(limits.get("seats")).replace("seat", "Builder seat"),
+        _execute(limits.get("execute_seats")),
+        "Unlimited users through Claude and other AI agents",
         _machine(limits.get("machines")),
         _credits(limits.get("compile_credits")),
         _tokens(limits.get("human_edit_tokens")),
@@ -95,41 +100,37 @@ def _plan_features(tier: str) -> list[str]:
         _ops(str(limits.get("ops_tier") or "none")),
         _retention(limits.get("analytics_retention_days")),
     ]
+    features.append("Group permissions and admin approval")
     if limits.get("byok"):
         features.append("Bring your own key (Azure OpenAI)")
+        features.append("Keep workflow data local, or in your own S3-compatible storage")
     return features
 
 
-TIER_INFO = {
-    "free": {
-        "name": "Free",
-        "amount": 0,
-        "currency": "INR",
-        "period": None,
-        "features": _plan_features("free"),
-    },
-    "starter": {
-        "name": "Starter",
-        "amount": 19_999,  # INR (Cashfree uses actual rupees, not paise)
-        "currency": "INR",
-        "period": "monthly",
-        "features": _plan_features("starter"),
-    },
-    "pro": {
-        "name": "Pro",
-        "amount": 49_999,  # INR
-        "currency": "INR",
-        "period": "monthly",
-        "features": _plan_features("pro"),
-    },
-    "enterprise": {
-        "name": "Enterprise",
-        "amount": 99_999,  # INR — floor of a negotiated, custom price
-        "currency": "INR",
-        "period": "monthly",
-        "features": _plan_features("enterprise"),
-    },
+# INR (Cashfree uses actual rupees, not paise). Annual is ten monthly payments.
+# Internal keys stay free/starter/pro/enterprise; "name" is what customers see.
+_TIER_PRICES = {
+    "free": ("Trial", 0, 0),
+    "starter": ("Team", 19_999, 199_990),
+    "pro": ("Business", 49_999, 499_990),
+    "enterprise": ("Enterprise", 149_999, 1_499_990),  # floor of a negotiated price
 }
+TIER_INFO = {
+    tier: {
+        "name": name,
+        "amount": monthly,
+        "annual_amount": annual,
+        "currency": "INR",
+        "period": "monthly" if monthly else None,
+        "features": _plan_features(tier),
+    }
+    for tier, (name, monthly, annual) in _TIER_PRICES.items()
+}
+INTERVALS = ("monthly", "annual")
+
+
+def _amount(tier: str, interval: str) -> int:
+    return TIER_INFO[tier]["annual_amount" if interval == "annual" else "amount"]
 
 
 def _normalize_tier(tier: str) -> str:
@@ -158,13 +159,14 @@ def _cf_request(method: str, path: str, **kwargs: Any) -> httpx.Response:
         return client.request(method, url, headers=_cf_headers(), **kwargs)
 
 
-def _configured_plan_id(tier: str) -> str:
-    if tier == "starter":
-        return settings.cashfree_starter_plan_id.strip()
-    if tier == "pro":
-        return settings.cashfree_pro_plan_id.strip()
+def _configured_plan_ids() -> dict[tuple[str, str], str]:
     # Add-on packs are one-time Payment Link purchases — no plan IDs involved.
-    return ""
+    return {
+        ("starter", "monthly"): settings.cashfree_starter_plan_id.strip(),
+        ("pro", "monthly"): settings.cashfree_pro_plan_id.strip(),
+        ("starter", "annual"): settings.cashfree_starter_annual_plan_id.strip(),
+        ("pro", "annual"): settings.cashfree_pro_annual_plan_id.strip(),
+    }
 
 
 def _plan_store_path() -> Path:
@@ -190,9 +192,8 @@ def _write_plan_store(store: dict[str, str]) -> None:
         pass
 
 
-def _plan_store_key(tier: str) -> str:
-    info = TIER_INFO[tier]
-    return f"{tier}:{info['currency']}:{info['amount']}"
+def _plan_store_key(tier: str, interval: str = "monthly") -> str:
+    return f"{tier}:{TIER_INFO[tier]['currency']}:{_amount(tier, interval)}"
 
 
 def _tier_from_plan_store_key(key: str) -> str:
@@ -202,11 +203,7 @@ def _tier_from_plan_store_key(key: str) -> str:
 def _tier_for_plan_id(plan_id: str) -> str | None:
     if not plan_id:
         return None
-    configured = {
-        "starter": settings.cashfree_starter_plan_id.strip(),
-        "pro": settings.cashfree_pro_plan_id.strip(),
-    }
-    for tier, configured_plan_id in configured.items():
+    for (tier, _interval), configured_plan_id in _configured_plan_ids().items():
         if configured_plan_id and plan_id == configured_plan_id:
             return tier
     for key, stored_plan_id in _read_plan_store().items():
@@ -247,12 +244,34 @@ def _exception_detail(exc: Exception) -> str:
     return exc.__class__.__name__
 
 
-def _ensure_plan(tier: str) -> str:
+def _interval_for_plan_id(plan_id: str) -> str:
+    for (_tier, interval), configured_plan_id in _configured_plan_ids().items():
+        if configured_plan_id and plan_id == configured_plan_id:
+            return interval
+    return "annual" if str(plan_id).endswith("_annual") else "monthly"
+
+
+def _cancel_replaced_subscription(workspace_id: str, new_reference_id: str) -> None:
+    """After a plan change the old subscription must stop charging. Best effort: a failure
+    is logged loudly for support, and never blocks the new plan."""
+    old = str(billing_for_workspace(workspace_id).get("subscription_id") or "")
+    if not old or old == new_reference_id or not settings.cashfree_app_id:
+        return
+    try:
+        resp = _cf_request("POST", f"/api/v2/subscriptions/{old}/cancel")
+        if resp.status_code not in (200, 201):
+            logger.error("cashfree_old_subscription_not_cancelled workspace_id=%s id=%s response=%s",
+                         workspace_id, old, resp.text[:300])
+    except Exception:  # noqa: BLE001
+        logger.exception("cashfree_old_subscription_not_cancelled workspace_id=%s id=%s", workspace_id, old)
+
+
+def _ensure_plan(tier: str, interval: str = "monthly") -> str:
     """Create or retrieve Cashfree plan ID for tier. Returns plan_id."""
     tier = _normalize_tier(tier)
     if tier not in TIER_INFO or tier == "free":
         raise HTTPException(status_code=400, detail=f"invalid tier: {tier}")
-    configured_plan_id = _configured_plan_id(tier)
+    configured_plan_id = _configured_plan_ids().get((tier, interval), "")
     if configured_plan_id:
         return configured_plan_id
     if settings.auth_required:
@@ -261,20 +280,20 @@ def _ensure_plan(tier: str) -> str:
             detail=f"Cashfree {tier} plan ID not configured",
         )
     store = _read_plan_store()
-    plan_key = _plan_store_key(tier)
+    plan_key = _plan_store_key(tier, interval)
     if plan_key in store:
         return store[plan_key]
     info = TIER_INFO[tier]
-    plan_id = f"conxa_{tier}_monthly"
+    plan_id = f"conxa_{tier}_{interval}"
     try:
         resp = _cf_request("POST", "/api/v2/subscription-plans", json={
             "planId": plan_id,
-            "planName": f"Conxa {info['name']} Plan",
+            "planName": f"Conxa {info['name']} Plan ({interval})",
             "type": "PERIODIC",
-            "recurringAmount": info["amount"],
-            "maxAmount": info["amount"],
+            "recurringAmount": _amount(tier, interval),
+            "maxAmount": _amount(tier, interval),
             "intervals": 1,
-            "intervalType": "MONTH",
+            "intervalType": "YEAR" if interval == "annual" else "MONTH",
         })
         body = resp.json() if resp.content else {}
         if resp.status_code not in (200, 201) and body.get("status") != "OK":
@@ -318,9 +337,13 @@ async def create_subscription(
     tier = _normalize_tier(body.get("tier", ""))
     if tier not in ("starter", "pro"):
         raise HTTPException(status_code=400, detail="tier must be 'starter' or 'pro'")
+    interval = str(body.get("interval") or "monthly").strip().lower()
+    if interval not in INTERVALS:
+        raise HTTPException(status_code=400, detail="interval must be 'monthly' or 'annual'")
     try:
-        plan_id = _ensure_plan(tier)
+        plan_id = _ensure_plan(tier, interval)
         info = TIER_INFO[tier]
+        amount = _amount(tier, interval)
         sub_id = f"conxa_{principal.workspace_id}_{tier}_{int(time.time())}"
         # The frontend never sends customer_email/customer_phone today (see
         # cashfreeApi.ts's single-argument createCashfreeSubscription call) — every
@@ -340,7 +363,7 @@ async def create_subscription(
         resp = _cf_request("POST", "/api/v2/subscriptions/nonSeamless/subscription", json={
             "subscriptionId": sub_id,
             "planId": plan_id,
-            "authAmount": info["amount"],
+            "authAmount": amount,
             "customerEmail": customer_email,
             "customerPhone": customer_phone,
             "customerName": principal.workspace_id,
@@ -363,14 +386,16 @@ async def create_subscription(
         db_set("cashfree_sub_workspace", sub_reference_id, {
             "workspace_id": principal.workspace_id,
             "tier": tier,
+            "interval": interval,
         })
         return {
             "subscription_id": sub_reference_id,
             "auth_link": data.get("authLink", ""),
             "plan_id": plan_id,
-            "amount": info["amount"],
+            "amount": amount,
             "currency": info["currency"],
             "tier": tier,
+            "interval": interval,
         }
     except HTTPException:
         raise
@@ -420,8 +445,10 @@ async def verify_subscription(
             raise HTTPException(status_code=400, detail="unknown_plan")
         if status != "ACTIVE":
             raise HTTPException(status_code=400, detail="subscription_not_active")
+        _cancel_replaced_subscription(principal.workspace_id, subscription_id)
         upsert_billing(principal.workspace_id, {
             "plan": tier,
+            "billing_interval": _interval_for_plan_id(plan_id),
             "status": "active",
             "subscription_id": subscription_id,
             "current_period_end": _parse_next_charge(subscription),
@@ -453,7 +480,7 @@ def list_addons() -> dict[str, Any]:
                 "period": "one-time",
                 "features": [
                     f"+{info['compile_credits']} compile credits (never expire)",
-                    f"+{info['human_edit_tokens']:,} AI credits (never expire)",
+                    f"+{info['human_edit_tokens']:,} AI tokens (never expire)",
                     "Used after your monthly allowance runs out",
                 ],
             }
@@ -641,17 +668,22 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
     mapping = db_get("cashfree_sub_workspace", sub_reference_id) or {}
     workspace_id = mapping.get("workspace_id", "")
 
-    if event_type in ("SUBSCRIPTION_STATUS_CHANGE", "SUBSCRIPTION_NEW_PAYMENT"):
-        if workspace_id and sub_reference_id and (
-            event_type == "SUBSCRIPTION_NEW_PAYMENT" or status == "ACTIVE"
-        ):
+    activated = event_type == "SUBSCRIPTION_NEW_PAYMENT" or (
+        event_type == "SUBSCRIPTION_STATUS_CHANGE" and status == "ACTIVE"
+    )
+    if activated:
+        if workspace_id and sub_reference_id:
             try:
                 tier = _tier_for_plan_id(plan_id) or _normalize_tier(mapping.get("tier", ""))
                 if tier and tier != "free":
+                    current = str(billing_for_workspace(workspace_id).get("subscription_id") or "")
+                    if current and current != sub_reference_id:
+                        _cancel_replaced_subscription(workspace_id, sub_reference_id)
                     upsert_billing(
                         workspace_id,
                         {
                             "plan": tier,
+                            "billing_interval": mapping.get("interval") or _interval_for_plan_id(plan_id),
                             "status": "active",
                             "subscription_id": sub_reference_id,
                             "current_period_end": _parse_next_charge(payload),
@@ -672,7 +704,11 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
     elif event_type == "SUBSCRIPTION_PAYMENT_CANCELLED" or (
         event_type == "SUBSCRIPTION_STATUS_CHANGE" and status in ("CANCELLED", "EXPIRED", "ONHOLD")
     ):
-        if workspace_id:
+        current = str(billing_for_workspace(workspace_id).get("subscription_id") or "") if workspace_id else ""
+        if current and current != sub_reference_id:
+            # The cancel of a subscription this workspace already replaced: nothing to downgrade.
+            logger.info("cashfree_stale_cancel_ignored workspace_id=%s id=%s", workspace_id, sub_reference_id)
+        elif workspace_id:
             try:
                 upsert_billing(
                     workspace_id,

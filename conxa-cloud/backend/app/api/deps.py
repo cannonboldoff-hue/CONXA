@@ -10,8 +10,9 @@ from fastapi import HTTPException, Request
 
 from conxa_core.workspace import workspace_dir_slug
 
-from app.services.entitlements import EntitlementError, ensure_seats_available
-from app.services.saas import Principal, ensure_principal, is_known_member, principal_from_request
+from app.services import access
+from app.services.entitlements import EntitlementError
+from app.services.saas import Principal, ensure_principal, principal_from_request
 
 
 def current_principal(request: Request) -> Principal:
@@ -20,16 +21,13 @@ def current_principal(request: Request) -> Principal:
     Usable both as a FastAPI dependency (``Depends(current_principal)``) and as
     a plain helper (``current_principal(request)``).
 
-    A (user, workspace) pair not yet seen would be turned into a new
-    membership row by ``ensure_principal`` below — check the seat cap first
-    so an over-the-limit new member never gets persisted as a member at all.
+    A person the admin revoked is refused on every request, before anything is
+    written. Seats are enforced where a seat is used (``access.require_builder``
+    and the invite itself), not on simply signing in.
     """
     principal = principal_from_request(request)
-    if not is_known_member(principal.user_id, principal.workspace_id):
-        try:
-            ensure_seats_available(principal)
-        except EntitlementError as exc:
-            raise entitlement_http_error(exc) from exc
+    if access.is_revoked(principal):
+        raise HTTPException(status_code=401, detail="account_revoked")
     ensure_principal(principal)
     return principal
 
@@ -40,6 +38,21 @@ def own_workspace_slug(principal: Principal, path_value: str) -> str:
     if path_value not in (principal.workspace_id, own):
         raise HTTPException(status_code=403, detail="workspace_forbidden")
     return own
+
+
+def check_builder(principal: Principal) -> None:
+    """Builder seat (or dashboard admin), as an HTTP error."""
+    try:
+        access.require_builder(principal)
+    except EntitlementError as exc:
+        raise entitlement_http_error(exc) from exc
+
+
+def check_group_perm(principal: Principal, group_id: str, perm: str) -> None:
+    try:
+        access.require_group_perm(principal, group_id, perm)
+    except EntitlementError as exc:
+        raise entitlement_http_error(exc) from exc
 
 
 def entitlement_http_error(exc: Exception) -> HTTPException:

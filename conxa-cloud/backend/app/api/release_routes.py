@@ -20,19 +20,21 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from conxa_core.db import db_get, db_list, db_list_kv, db_set
+from conxa_core.workspace import workspace_dir_slug
 
-from app.api.deps import current_principal
+from app.api.deps import check_builder, check_group_perm, current_principal
 from app.api.product_ownership import (
     validate_installer_version,
 )
 from app.api.publish_routes import PublishFile, _validate_rel_path, _validate_slug, _SEMVER_RE
 from app.api.skillpack_storage import (
     get_known_group,
+    group_status,
     list_known_groups,
     list_known_skills,
     read_pack_json_mirror,
     read_release_snapshot,
-    record_known_group,
+    save_known_group,
     skillpack_known_skills_ns,
     skillpack_versions_ns,
     write_mutable_mirror_files,
@@ -41,7 +43,7 @@ from app.api.skillpack_storage import (
 from conxa_core.storage.skill_pack_store import get_skill_pack, get_or_create_skill_pack
 from app.api.skillpack_update_routes import _STALE_RUNTIME_DAYS
 from app.api.updates_routes import _COMPONENT_VERSIONS_NS, _MANIFEST_NS, _compose_manifest
-from app.services import release_channel, release_diff
+from app.services import access, release_channel, release_diff
 from app.services.rbac import require_admin
 from app.services.saas import add_audit_event
 
@@ -58,6 +60,11 @@ class ReleasePreviewBody(BaseModel):
 class UpsertGroupBody(BaseModel):
     group_name: str = Field(..., min_length=1, max_length=128)
     company_name: str = Field(default="", max_length=128)
+    display_name: str = Field(default="", max_length=128)  # what Build Studio sends
+
+
+class RejectBody(BaseModel):
+    reason: str = Field(default="", max_length=500)
 
 
 def _skill_dir_group(slug: str, group_id: str) -> str:
@@ -68,7 +75,7 @@ def _skill_dir_group(slug: str, group_id: str) -> str:
     Studio's own group_store.create_group uses for its local slug, so two groups sharing a
     name still get distinct directories. Falls back to the raw id if the name isn't known yet
     (e.g. a pre-Groups publish, or a group Studio never upserted via PUT .../groups/{id})."""
-    if not group_id:
+    if not group_id or group_id == access.DEFAULT_GROUP_ID:
         return group_id
     name = (get_known_group(slug, group_id) or {}).get("group_name", "").strip()
     if not name:
@@ -78,12 +85,25 @@ def _skill_dir_group(slug: str, group_id: str) -> str:
 
 
 def _require_owned_slug(request: Request):
-    """Shared read-path guard for release routes: admin role + derive slug from
-    authenticated workspace_id. No path parameter needed."""
+    """Guard for admin actions: dashboard admin + the slug from the authenticated
+    workspace_id. No path parameter needed."""
     principal = current_principal(request)
     require_admin(principal)
-    from conxa_core.workspace import workspace_dir_slug
+    return principal, workspace_dir_slug(principal.workspace_id)
+
+
+def _skill_group_id(slug: str, skill_slug: str) -> str:
+    row = _known_skill_row(slug, skill_slug) or {}
+    return str(row.get("released_group_id") or row.get("group_id") or "")
+
+
+def _require_builder_slug(request: Request, skill_slug: str):
+    """Guard for what a Builder may read about a workflow: ``view`` on its group."""
+    principal = current_principal(request)
+    check_builder(principal)
     slug = workspace_dir_slug(principal.workspace_id)
+    if skill_slug and _known_skill_row(slug, skill_slug) is not None:
+        check_group_perm(principal, _skill_group_id(slug, skill_slug), "view")
     return principal, slug
 
 
@@ -138,7 +158,7 @@ def post_release_preview(installer_version: str, body: ReleasePreviewBody, reque
     diff, previous version, and duplicate/no-op checks are all against that
     skill's own history only."""
     validate_installer_version(installer_version)
-    principal, slug = _require_owned_slug(request)
+    principal, slug = _require_builder_slug(request, body.skill_slug.strip())
     skill_slug = body.skill_slug.strip()
     if not skill_slug:
         raise HTTPException(status_code=400, detail="skill_slug_required")
@@ -186,7 +206,7 @@ def get_release_events(installer_version: str, skill_slug: str, request: Request
     # registration order, and a single-segment static path here would
     # otherwise always lose to {version} capturing "events" as a version string.
     validate_installer_version(installer_version)
-    _principal, slug = _require_owned_slug(request)
+    _principal, slug = _require_builder_slug(request, skill_slug)
     return {"slug": slug, "skill_slug": skill_slug, "events": release_channel.list_release_events(slug, skill_slug)}
 
 
@@ -195,7 +215,7 @@ def get_release_detail(
     installer_version: str, version: str, skill_slug: str, request: Request
 ) -> dict[str, Any]:
     validate_installer_version(installer_version)
-    _principal, slug = _require_owned_slug(request)
+    _principal, slug = _require_builder_slug(request, skill_slug)
     row = _version_row(slug, skill_slug, version)
     if row is None:
         raise HTTPException(status_code=404, detail="release_not_found")
@@ -224,7 +244,7 @@ def get_release_diff(
     change what "the previous release" means for a version that's already
     published). A sibling skill's releases are never part of this scan."""
     validate_installer_version(installer_version)
-    _principal, slug = _require_owned_slug(request)
+    _principal, slug = _require_builder_slug(request, skill_slug)
     row = _version_row(slug, skill_slug, version)
     if row is None:
         raise HTTPException(status_code=404, detail="release_not_found")
@@ -279,7 +299,6 @@ def post_release_rollback(
     validate_installer_version(installer_version)
     principal = current_principal(request)
     require_admin(principal)
-    from conxa_core.workspace import workspace_dir_slug
     slug = workspace_dir_slug(principal.workspace_id)
     version = str(version or "").strip()
     skill_slug = str(skill_slug or "").strip()
@@ -310,6 +329,8 @@ def post_release_rollback(
     release_channel.set_stable_version(
         slug, skill_slug, version, set_by=principal.user_id, reason="rollback", from_version=current_stable_version
     )
+
+    _set_released_group(slug, skill_slug, str(target_row.get("group_id") or ""))
 
     # 2. Restore the mutable "currently live" mirror from the immutable snapshot —
     #    no artifact is copied into a new location or rebuilt, just re-served.
@@ -376,7 +397,6 @@ def post_release_release(
     validate_installer_version(installer_version)
     principal = current_principal(request)
     require_admin(principal)
-    from conxa_core.workspace import workspace_dir_slug
     slug = workspace_dir_slug(principal.workspace_id)
     version = str(version or "").strip()
     skill_slug = str(skill_slug or "").strip()
@@ -389,6 +409,9 @@ def post_release_release(
         raise HTTPException(status_code=404, detail="release_not_found")
     if target_row.get("status") != "ready":
         raise HTTPException(status_code=400, detail="release_not_ready")
+    target_group = str(target_row.get("group_id") or "")
+    if target_group and group_status(get_known_group(slug, target_group)) != "approved":
+        raise HTTPException(status_code=409, detail="group_not_approved")
 
     current_stable_version = release_channel.get_stable_version(slug, skill_slug)
     snapshot = read_release_snapshot(slug, skill_slug, version)
@@ -439,6 +462,9 @@ def post_release_release(
             slug, skill_slug, version, set_by=principal.user_id, reason="release", from_version=current_stable_version
         )
 
+        # Permissions follow the group of what is live, not of what is merely submitted.
+        _set_released_group(slug, skill_slug, target_group)
+
         # 5. Flip this row to "published" / is_latest within this skill's own
         #    version history.
         target_row["status"] = "published"
@@ -474,6 +500,54 @@ def post_release_release(
     return {"slug": slug, "skill_slug": skill_slug, "released": version, "previous_stable": current_stable_version}
 
 
+def _set_released_group(slug: str, skill_slug: str, group_id: str) -> None:
+    row = _known_skill_row(slug, skill_slug)
+    if row is not None:
+        row["released_group_id"] = group_id
+        db_set(skillpack_known_skills_ns(), f"{slug}:{skill_slug}", row)
+
+
+def _close_submission(slug: str, skill_slug: str, version: str, status: str, **extra: Any) -> dict[str, Any]:
+    row = _version_row(slug, skill_slug, version)
+    if row is None:
+        raise HTTPException(status_code=404, detail="release_not_found")
+    if row.get("status") != "ready":
+        raise HTTPException(status_code=400, detail="release_not_ready")
+    row.update(status=status, **extra)
+    db_set(skillpack_versions_ns(slug, skill_slug), version, row)
+    return row
+
+
+@router.post("/{installer_version}/releases/{version}/reject")
+def post_release_reject(
+    installer_version: str, version: str, skill_slug: str, body: RejectBody, request: Request
+) -> dict[str, Any]:
+    """The admin's "no", with a reason the Builder sees. The live version is untouched."""
+    validate_installer_version(installer_version)
+    principal, slug = _require_owned_slug(request)
+    _close_submission(
+        slug, skill_slug, version, "rejected",
+        reason=body.reason.strip(), reviewed_by=principal.user_id, reviewed_at=time.time(),
+    )
+    add_audit_event(
+        principal, "release_reject", resource_type="skill_pack", resource_id=slug,
+        metadata={"skill_slug": skill_slug, "version": version},
+    )
+    return {"slug": slug, "skill_slug": skill_slug, "rejected": version}
+
+
+@router.post("/{installer_version}/releases/{version}/withdraw")
+def post_release_withdraw(installer_version: str, version: str, skill_slug: str, request: Request) -> dict[str, Any]:
+    """The submitter takes back a version that is still waiting."""
+    validate_installer_version(installer_version)
+    principal, slug = _require_builder_slug(request, skill_slug)
+    row = _version_row(slug, skill_slug, version)
+    if row is not None and row.get("owner_user_id") != principal.user_id and not access.is_admin(principal):
+        raise HTTPException(status_code=403, detail="group_permission_denied")
+    _close_submission(slug, skill_slug, version, "withdrawn")
+    return {"slug": slug, "skill_slug": skill_slug, "withdrawn": version}
+
+
 @router.post("/{installer_version}/skills/archive")
 def post_skill_archive(installer_version: str, skill_slug: str, request: Request) -> dict[str, Any]:
     """Take a published skill out of pack.json's skills/skill_groups union so
@@ -493,8 +567,16 @@ def post_skill_archive(installer_version: str, skill_slug: str, request: Request
     if row.get("archived"):
         raise HTTPException(status_code=400, detail="already_archived")
 
+    archive_skill(principal, slug, row)
+    return {"slug": slug, "skill_slug": skill_slug, "archived": True}
+
+
+def archive_skill(principal: Any, slug: str, row: dict[str, Any], *, reason: str = "") -> None:
+    """Take one skill out of the runtime-facing union. ``reason`` lets a group restore undo only its own."""
+    skill_slug = row["skill_slug"]
     row["archived"] = True
     row["archived_at"] = time.time()
+    row["archived_reason"] = reason
     db_set(skillpack_known_skills_ns(), f"{slug}:{skill_slug}", row)
 
     existing_pack = read_pack_json_mirror(slug)
@@ -503,7 +585,6 @@ def post_skill_archive(installer_version: str, skill_slug: str, request: Request
     write_pack_json_mirror(slug, {"skills": remaining_skills, "skill_groups": remaining_groups})
 
     release_channel.record_release_event(principal, slug, skill_slug, release_channel.EVT_SKILL_ARCHIVED)
-    return {"slug": slug, "skill_slug": skill_slug, "archived": True}
 
 
 @router.post("/{installer_version}/skills/unarchive")
@@ -524,9 +605,19 @@ def post_skill_unarchive(installer_version: str, skill_slug: str, request: Reque
         raise HTTPException(status_code=404, detail="skill_not_found")
     if not row.get("archived"):
         raise HTTPException(status_code=400, detail="not_archived")
+    reason = str(row.get("archived_reason") or "")
+    if reason.startswith("group:") and group_status(get_known_group(slug, reason[6:])) == "deleted":
+        raise HTTPException(status_code=409, detail="group_deleted")
 
+    restored = unarchive_skill(principal, slug, row)
+    return {"slug": slug, "skill_slug": skill_slug, "archived": False, "restored": restored}
+
+
+def unarchive_skill(principal: Any, slug: str, row: dict[str, Any]) -> bool:
+    skill_slug = row["skill_slug"]
     row["archived"] = False
     row.pop("archived_at", None)
+    row.pop("archived_reason", None)
     db_set(skillpack_known_skills_ns(), f"{slug}:{skill_slug}", row)
 
     stable_version = release_channel.get_stable_version(slug, skill_slug)
@@ -536,38 +627,73 @@ def post_skill_unarchive(installer_version: str, skill_slug: str, request: Reque
         if skill_slug not in existing_skills:
             existing_skills.append(skill_slug)
         existing_skill_groups = dict(existing_pack.get("skill_groups") or {})
-        group_id = str(row.get("group_id") or "")
+        group_id = str(row.get("released_group_id") or row.get("group_id") or "")
         if group_id:
             existing_skill_groups[skill_slug] = _skill_dir_group(slug, group_id)
         write_pack_json_mirror(slug, {"skills": existing_skills, "skill_groups": existing_skill_groups})
 
     release_channel.record_release_event(principal, slug, skill_slug, release_channel.EVT_SKILL_UNARCHIVED)
-    return {"slug": slug, "skill_slug": skill_slug, "archived": False, "restored": bool(stable_version)}
+    return bool(stable_version)
 
 
 @router.put("/{installer_version}/groups/{group_id}")
 def put_group(
     installer_version: str, group_id: str, body: UpsertGroupBody, request: Request
 ) -> dict[str, Any]:
-    """Build Studio group create/rename: record this group's id+name on Cloud
-    so Skill Packages can show the folder before any workflow is published."""
+    """Build Studio group create/rename. A new group, and a new name for an approved one,
+    wait for the admin. Studio repeats this call for every local group, so sending an
+    unchanged name changes nothing."""
     validate_installer_version(installer_version)
-    principal, slug = _require_owned_slug(request)
+    principal = current_principal(request)
+    check_builder(principal)
+    slug = workspace_dir_slug(principal.workspace_id)
     gid = _validate_slug(group_id)
+    name = body.group_name.strip()
     if get_skill_pack(principal.workspace_id) is None:
-        name = body.company_name.strip() or principal.workspace_name or slug
-        get_or_create_skill_pack(principal.workspace_id, display_name=name)
-    record_known_group(slug, gid, body.group_name.strip())
-    return {"slug": slug, "group_id": gid, "group_name": body.group_name.strip()}
+        display = body.company_name.strip() or body.display_name.strip() or principal.workspace_name or slug
+        get_or_create_skill_pack(principal.workspace_id, display_name=display)
+
+    row = get_known_group(slug, gid)
+    if group_status(row) == "deleted":
+        raise HTTPException(status_code=410, detail="group_deleted")
+    if row is None:
+        is_default = gid == access.DEFAULT_GROUP_ID
+        row = save_known_group({
+            "slug": slug, "group_id": gid, "group_name": name, "created_at": time.time(),
+            "submitted_by": principal.user_id, "status": "approved" if is_default else "pending",
+        })
+        creator = access.email_for(principal) if not access.is_local(principal) else ""
+        if creator and not is_default:
+            access.grant(principal.workspace_id, gid, creator, ["view", "create", "edit", "submit"])
+    elif gid != access.DEFAULT_GROUP_ID and name != (row.get("pending_name") or row.get("group_name")):
+        check_group_perm(principal, gid, "edit")
+        if group_status(row) == "approved" and row.get("group_name"):
+            if name == row["group_name"]:
+                row.pop("pending_name", None)
+            else:
+                row["pending_name"] = name
+        else:
+            row.update(group_name=name, status="pending")
+            row.pop("reason", None)
+        row["submitted_by"] = principal.user_id
+        row = save_known_group(row)
+    return {
+        "slug": slug, "group_id": gid, "group_name": row.get("group_name", name),
+        "status": group_status(row), "pending_name": row.get("pending_name", ""),
+    }
 
 
 @router.get("/{installer_version}/groups")
 def get_groups(installer_version: str, request: Request) -> dict[str, Any]:
     """Cloud's Skill Packages → Group → Workflow navigation. Unions Studio-synced
     groups (possibly empty) with every skill ever published (from the publish-time
-    skill registry, not the runtime-facing pack.json mirror)."""
+    skill registry, not the runtime-facing pack.json mirror). A Builder sees only the
+    groups they hold ``view`` on; deleted groups are listed for the admin to restore."""
     validate_installer_version(installer_version)
-    _principal, slug = _require_owned_slug(request)
+    principal = current_principal(request)
+    check_builder(principal)
+    slug = workspace_dir_slug(principal.workspace_id)
+    visible = access.visible_group_ids(principal, "view")
 
     groups: dict[str, dict[str, Any]] = {}
     for row in list_known_groups(slug):
@@ -577,14 +703,20 @@ def get_groups(installer_version: str, request: Request) -> dict[str, Any]:
         groups[group_id] = {
             "group_id": group_id,
             "group_name": str(row.get("group_name") or ""),
+            "status": group_status(row),
+            "pending_name": str(row.get("pending_name") or ""),
+            "reason": str(row.get("reason") or ""),
             "workflows": [],
         }
     for row in list_known_skills(slug):
         skill_slug = str(row.get("skill_slug") or "")
         if not skill_slug:
             continue
-        group_id = str(row.get("group_id") or "")
-        group = groups.setdefault(group_id, {"group_id": group_id, "group_name": "", "workflows": []})
+        group_id = str(row.get("released_group_id") or row.get("group_id") or "")
+        group = groups.setdefault(group_id, {
+            "group_id": group_id, "group_name": "", "status": "approved", "pending_name": "", "reason": "",
+            "workflows": [],
+        })
         if not group["group_name"] and row.get("group_name"):
             group["group_name"] = row["group_name"]
 
@@ -605,7 +737,11 @@ def get_groups(installer_version: str, request: Request) -> dict[str, Any]:
             }
         )
 
-    return {"slug": slug, "groups": list(groups.values())}
+    shown = [
+        g for g in groups.values()
+        if (visible is None or g["group_id"] in visible) and (principal.client == "dashboard" or g["status"] != "deleted")
+    ]
+    return {"slug": slug, "groups": shown}
 
 
 @router.get("/{installer_version}/deployments")

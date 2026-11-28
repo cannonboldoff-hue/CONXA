@@ -16,10 +16,10 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 
 from conxa_core.config import settings
-from app.api.deps import current_principal, entitlement_http_error
+from app.api.deps import check_builder, current_principal, entitlement_http_error
 from app.api.llm_proxy_routes import _require_known_client
 from app.api.machine_binding import register_request_machine
-from app.services import llm_metering, twelvelabs
+from app.services import access, llm_metering, twelvelabs, usage_reports
 from app.services.entitlements import ensure_trial_active
 from app.services.jobs import enqueue_job, job_store
 
@@ -45,7 +45,10 @@ async def post_analyze(request: Request) -> dict[str, Any]:
         ensure_trial_active(principal)
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
-    if llm_metering.video_quota_exceeded(principal.workspace_id, settings.video_monthly_quota_seconds):
+    # Video is analysed only while compiling, by a Builder.
+    check_builder(principal)
+    quota = settings.video_monthly_quota_seconds or access.limits_for(principal.workspace_id).get("video_seconds")
+    if quota and llm_metering.video_quota_exceeded(principal.workspace_id, int(quota)):
         raise HTTPException(status_code=429, detail="video_quota_exceeded")
 
     max_bytes = settings.video_analyze_max_bytes
@@ -61,9 +64,25 @@ async def post_analyze(request: Request) -> dict[str, Any]:
     workspace_id = principal.workspace_id
     claimed_s = _duration_param(request)
 
+    compile_id = request.headers.get("x-conxa-compile", "").strip()
+    workflow_id = request.headers.get("x-conxa-workflow", "").strip()[:128]
+    who = principal.user_id if access.is_local(principal) else (access.email_for(principal) or principal.user_id)
+
     async def _run() -> dict[str, Any]:
         result = await twelvelabs.analyze_video(body)
-        llm_metering.record_video_usage(workspace_id, seconds=result.get("duration_s") or claimed_s)
+        seconds = result.get("duration_s") or claimed_s
+        llm_metering.record_video_usage(workspace_id, seconds=seconds)
+        usage = result.pop("usage", None)
+        output_chars = result.pop("output_chars", 0)
+        reported = usage if isinstance(usage, dict) else {}
+        if compile_id:
+            usage_reports.add_compile_call(
+                workspace_id, compile_id, "video", model=settings.video_model,
+                input_tokens=int(reported.get("input_tokens") or 0),
+                output_tokens=int(reported.get("output_tokens") or output_chars // 4),
+                seconds=float(seconds or 0), estimated=not reported.get("output_tokens"),
+                workflow_id=workflow_id, who=who,
+            )
         return result
 
     # resource_id carries the owning workspace so GET can enforce ownership

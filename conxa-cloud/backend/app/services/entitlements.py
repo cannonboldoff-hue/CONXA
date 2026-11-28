@@ -8,12 +8,9 @@ import re
 import secrets
 import threading
 import time
-import urllib.error
-import urllib.request
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any, Iterator
-from urllib.parse import quote
 
 from sqlalchemy import text
 
@@ -76,13 +73,18 @@ logger = logging.getLogger(__name__)
 # "skill_pack_slots" and was removed 2026-08-08 (see docs/Implementation-Plan.md);
 # a company slug is just a named group of workflows, not a rationed slot. Reach is
 # gated by `distribution` (internal vs. external) instead of a count.
+# "human_edit_tokens" is the monthly AI token allowance (chat, workflow edits, Execute). Compile
+# has its own credits; "compile_token_backstop" and "video_seconds" only bound runaway use.
+# See docs/cost_model.md section 6.
 PLAN_LIMITS: dict[str, dict[str, Any]] = {
     "free": {
         "seats": 1,
         "machines": 1,
         "execute_seats": 1,
         "compile_credits": 25,
-        "human_edit_tokens": 500_000,
+        "human_edit_tokens": 5_000_000,
+        "compile_token_backstop": 4_000_000,
+        "video_seconds": 3_600,
         "trial_days": 30,
         "distribution": "internal",
         "white_label": False,
@@ -95,9 +97,11 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
     "starter": {
         "seats": 3,
         "machines": 3,
-        "execute_seats": 25,
+        "execute_seats": 30,
         "compile_credits": 200,
-        "human_edit_tokens": 2_500_000,
+        "human_edit_tokens": 20_000_000,
+        "compile_token_backstop": 30_000_000,
+        "video_seconds": 20_000,
         "trial_days": None,
         "distribution": "external",
         "white_label": False,
@@ -112,7 +116,9 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
         "machines": 10,
         "execute_seats": 100,
         "compile_credits": 500,
-        "human_edit_tokens": 10_000_000,
+        "human_edit_tokens": 60_000_000,
+        "compile_token_backstop": 75_000_000,
+        "video_seconds": 45_000,
         "trial_days": None,
         "distribution": "external",
         "white_label": False,
@@ -122,15 +128,17 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
         "byok": False,
         "vision_fallback_on_exhaustion": False,
     },
-    # Enterprise numeric limits start at Pro's numbers (a floor, so a fresh Enterprise
-    # workspace is usable); a contract number is set with entitlement_overrides on the
-    # admin billing route. The capability flags below are Enterprise's own.
+    # Enterprise numbers are the floor of a contract; a bigger or smaller contract is set with
+    # entitlement_overrides on the admin billing route. Workspaces that had unlimited compiles
+    # keep them the same way (access.ensure_migrated).
     "enterprise": {
-        "seats": 10,
-        "machines": 10,
-        "execute_seats": 100,
-        "compile_credits": None,
-        "human_edit_tokens": 10_000_000,
+        "seats": 25,
+        "machines": 25,
+        "execute_seats": 250,
+        "compile_credits": 1_500,
+        "human_edit_tokens": 300_000_000,
+        "compile_token_backstop": 225_000_000,
+        "video_seconds": 135_000,
         "trial_days": None,
         "distribution": "external",
         "white_label": True,
@@ -150,6 +158,8 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
         "execute_seats": None,
         "compile_credits": None,
         "human_edit_tokens": None,
+        "compile_token_backstop": None,
+        "video_seconds": None,
         "trial_days": None,
         "distribution": "external",
         "white_label": True,
@@ -306,8 +316,21 @@ def _positive_epoch(value: Any) -> int | None:
     return timestamp if timestamp > 0 else None
 
 
+def _months_before(moment: datetime, months: int) -> datetime:
+    total = moment.year * 12 + (moment.month - 1) - months
+    year, month = divmod(total, 12)
+    return moment.replace(year=year, month=month + 1, day=min(moment.day, 28))
+
+
 def usage_window_for_billing(billing: dict[str, Any]) -> tuple[str, str]:
     current_period_end = _positive_epoch(billing.get("current_period_end"))
+    if current_period_end is not None and billing.get("billing_interval") == "annual":
+        # Allowances are monthly even when payment is yearly: slice the year into months.
+        end = datetime.fromtimestamp(current_period_end, UTC)
+        for back in range(1, 13):
+            if _months_before(end, back) <= _now():
+                window_end = end if back == 1 else _months_before(end, back - 1)
+                return f"billing:{int(window_end.timestamp())}", _iso(window_end)
     if current_period_end is not None:
         reset_at = datetime.fromtimestamp(current_period_end, UTC)
         return f"billing:{current_period_end}", _iso(reset_at)
@@ -350,6 +373,8 @@ _QUOTA_ALIASES = {
     "monthly_compile_credits": "compile_credits",
     "human_edit_tokens": "human_edit_tokens",
     "monthly_human_edit_tokens": "human_edit_tokens",
+    "compile_token_backstop": "compile_token_backstop",
+    "video_seconds": "video_seconds",
 }
 
 def _limits_from_billing(billing: dict[str, Any]) -> dict[str, Any]:
@@ -378,6 +403,12 @@ def _limits_from_billing(billing: dict[str, Any]) -> dict[str, Any]:
                 "invalid_entitlement_override key=%s value=%r target=%s", raw_key, raw_value, target_key
             )
             continue
+
+    # Execute licences follow Builder seats 10:1 unless the contract names its own number.
+    seats = limits.get("seats")
+    if (plan != "free" and seats is not None and {"seats", "seat_limit"} & overrides.keys()
+            and not {"execute_seats", "execute_seat_limit"} & overrides.keys()):
+        limits["execute_seats"] = 10 * int(seats)
 
     # analytics_retention_days shares the "None = unlimited/forever" sentinel
     # with the quota keys above but isn't a compile/seat quota, so it's kept
@@ -687,7 +718,7 @@ def list_execute_grants(workspace_id: str) -> list[dict[str, Any]]:
     return rows
 
 
-def create_execute_grant(principal: Principal, email: str) -> dict[str, Any]:
+def create_execute_grant(principal: Principal, email: str, *, check_limit: bool = True) -> dict[str, Any]:
     """Invite a person (by email, independent of Clerk org membership) to
     claim one of the workspace's Conxa Execute seats. Idempotent on a repeat
     invite to the same still-pending email — resending an invite link should
@@ -708,7 +739,8 @@ def create_execute_grant(principal: Principal, email: str) -> dict[str, Any]:
             if row.get("status") == "claimed":
                 raise EntitlementError("execute_grant_already_claimed", 409)
         used = len(_workspace_execute_grants(store, workspace_id))
-        if settings.entitlements_enforce_execute_seats and limit is not None and used >= int(limit):
+        if (check_limit and settings.entitlements_enforce_execute_seats
+                and limit is not None and used >= int(limit)):
             raise EntitlementError("execute_seat_limit_exceeded", 402)
         now_iso = _iso(_now())
         grant_id = secrets.token_urlsafe(32)
@@ -924,28 +956,6 @@ def ensure_trial_active(principal: Principal) -> None:
         raise EntitlementError("trial_expired", 402)
 
 
-def ensure_seats_available(principal: Principal) -> None:
-    """Blocks a brand-new member's first request once the workspace is
-    already at its seat cap (docs/PRD.md §11). Existing members are
-    unaffected even if a later downgrade puts the workspace over its new
-    limit — same soft-lock shape as ensure_workflow_publishable. Uses
-    billing_for_workspace (read-only) rather than billing_for, which would
-    itself create the very membership row this check needs to run before.
-    Clerk's live member count already includes the arriving member by the
-    time they can authenticate, so the gate is `count > limit`, not `>=`."""
-    billing = billing_for_workspace(principal.workspace_id)
-    limit = _limits_from_billing(billing)["seats"]
-    if limit is None or not settings.entitlements_enforce_seats:
-        return
-    count = _clerk_org_member_count(principal)
-    if count is None:
-        # Clerk lookup unavailable (local dev, transient API failure) — fail
-        # open rather than lock everyone out of a workspace we can't measure.
-        return
-    if count > int(limit):
-        raise EntitlementError("seat_limit_exceeded", 402)
-
-
 def _meter(used: int, limit: int | None, *, reserved: int = 0) -> dict[str, Any]:
     if limit is None:
         return {"used": used, "limit": None, "remaining": None, "unlimited": True}
@@ -953,33 +963,10 @@ def _meter(used: int, limit: int | None, *, reserved: int = 0) -> dict[str, Any]
     return {"used": used, "limit": int(limit), "remaining": remaining, "unlimited": False}
 
 
-def _clerk_org_member_count(principal: Principal) -> int | None:
-    if principal.auth_provider != "clerk" or not principal.workspace_id.startswith("org_"):
-        return None
-    secret = str(settings.clerk_secret_key or "").strip()
-    if not secret:
-        return None
-    req = urllib.request.Request(
-        f"https://api.clerk.com/v1/organizations/{quote(principal.workspace_id, safe='')}/memberships?limit=1"
-    )
-    req.add_header("Authorization", f"Bearer {secret}")
-    req.add_header("Accept", "application/json")
-    try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
-        return None
-    if isinstance(payload, dict):
-        try:
-            return max(1, int(payload.get("total_count")))
-        except (TypeError, ValueError):
-            data = payload.get("data")
-            if isinstance(data, list):
-                return max(1, len(data))
-    return None
-
-
 def current_entitlements(principal: Principal) -> dict[str, Any]:
+    from app.services import access  # access builds on this module
+
+    access.ensure_migrated(principal.workspace_id, principal)
     billing = billing_for(principal)
     plan = normalize_plan(billing)
     limits = _limits_from_billing(billing)
@@ -1006,12 +993,13 @@ def current_entitlements(principal: Principal) -> dict[str, Any]:
         # "human_edit_tokens" key — see the meters block above for why.
         "wallet": {**_wallet(billing), "ai_usage_credits": _wallet(billing)["human_edit_tokens"]},
         "meters": {
+            # Before anyone is on the roster (local development), count the members we have seen.
             "seats": _meter(
-                _clerk_org_member_count(principal) or membership_count_for(workspace_id),
+                access.builder_count(workspace_id) or membership_count_for(workspace_id),
                 limits["seats"],
             ),
             "machines": _meter(machine_count(workspace_id), limits["machines"]),
-            "execute_seats": _meter(execute_grant_count(workspace_id), limits["execute_seats"]),
+            "execute_seats": _meter(access.execute_license_count(workspace_id), limits["execute_seats"]),
             "compile_credits": _meter(
                 int(usage.get("compile_credits_used") or 0),
                 limits["compile_credits"],

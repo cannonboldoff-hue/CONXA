@@ -25,7 +25,8 @@ from pydantic import BaseModel, Field
 from conxa_core.config import settings
 from conxa_core.db import db_get, db_set, db_list, db_list_kv, using_database
 from app.api.product_ownership import validate_installer_version
-from app.api.skillpack_storage import skill_packs_dir, skillpack_files_ns
+from app.api.skillpack_storage import list_known_skills, skill_packs_dir, skillpack_files_ns
+from app.services import access, agent_auth
 from app.services.saas import principal_from_request, ensure_principal
 from app.services.rbac import require_admin
 
@@ -108,6 +109,36 @@ def _verify_sync_token(workspace_id: str, token: str | None) -> None:
         raise HTTPException(status_code=401, detail="sync_token_not_configured")
     if not token or not secrets.compare_digest(str(stored["token"]), token):
         raise HTTPException(status_code=401, detail="invalid_sync_token")
+
+
+def _authorize_sync(slug: str, token: str | None) -> tuple[set[str] | None, bool]:
+    """``(group ids this caller may download, sign_in_required)``; ``None`` means every group.
+
+    A signed-in person's agent token is limited to the groups they may run. The installer's
+    shared token still works unless the workspace requires sign-in, and then it gets nothing.
+    A revoked person is answered with an empty list, never an error: on an error the runtime
+    keeps what it has, on an empty list it removes the workflows.
+    """
+    agent = agent_auth.lookup(token)
+    if agent is not None:
+        if agent.get("slug") != slug:
+            raise HTTPException(status_code=401, detail="invalid_sync_token")
+        agent_auth.touch(token or "")
+        return agent_auth.allowed_group_ids(agent), False
+    _verify_sync_token(slug, token)
+    stored = db_get("sync_tokens", slug)
+    workspace_id = str(stored.get("workspace_id") or "") if isinstance(stored, dict) else ""
+    if workspace_id and access.get_settings(workspace_id).get("require_agent_sign_in"):
+        return set(), True
+    return None, False
+
+
+def _skills_in_groups(slug: str, group_ids: set[str]) -> set[str]:
+    """Workflows whose *released* group is one of ``group_ids``."""
+    return {
+        r["skill_slug"] for r in list_known_skills(slug)
+        if (r.get("released_group_id") or r.get("group_id") or access.DEFAULT_GROUP_ID) in group_ids
+    }
 
 
 def _ensure_skill_pack_on_disk(workspace_id: str) -> None:
@@ -208,7 +239,7 @@ def _skill_version(workspace_id: str, slug: str) -> str:
     return _pack_version(workspace_id)
 
 
-def _build_delta(workspace_id: str, since_map: dict[str, str]) -> dict[str, Any]:
+def _build_delta(workspace_id: str, since_map: dict[str, str], allowed: set[str] | None = None) -> dict[str, Any]:
     """Per-skill delta: each skill in the pack is compared independently against the
     client's last-known version for that specific skill, so only the skills that
     actually changed are shipped — never the whole workspace just because one skill
@@ -223,6 +254,8 @@ def _build_delta(workspace_id: str, since_map: dict[str, str]) -> dict[str, Any]
 
     skills_out: list[dict[str, Any]] = []
     for slug in pack.get("skills", []):
+        if allowed is not None and slug not in allowed:
+            continue
         current_version = _skill_version(workspace_id, slug)
         client_version = since_map.get(slug, "0")
         group_id = skill_groups.get(slug) or "_default"
@@ -277,9 +310,11 @@ def _delta_impl(workspace_id: str, since: str, request: Request) -> dict[str, An
     Rate limited: 1 request per 5 minutes per token.
     """
     token = _extract_token(request) if request else None
-    _verify_sync_token(workspace_id, token)
+    group_ids, sign_in_required = _authorize_sync(workspace_id, token)
     if token:
-        _check_rate_limit(token)
+        # The installer token is shared by every machine of a company: pace each machine.
+        install = (request.headers.get("x-conxa-install", "") if request else "").strip()[:96]
+        _check_rate_limit(f"{token}:{install}")
     try:
         since_map = json.loads(since) if since else {}
         if not isinstance(since_map, dict):
@@ -292,7 +327,10 @@ def _delta_impl(workspace_id: str, since: str, request: Request) -> dict[str, An
         # still worth knowing about: it means something wrote bad state.
         logger.warning("skillpack_delta_since_unparseable workspace_id=%s since=%r", workspace_id, since)
         since_map = {}
-    return _build_delta(workspace_id, {str(k): str(v) for k, v in since_map.items()})
+    allowed = None if group_ids is None else _skills_in_groups(workspace_id, group_ids)
+    if allowed is not None and not allowed:
+        return {"skills": [], "sign_in_required": sign_in_required}
+    return _build_delta(workspace_id, {str(k): str(v) for k, v in since_map.items()}, allowed)
 
 
 @router.get("/{workspace_id}/delta")
@@ -352,7 +390,9 @@ def get_skill_artifacts(
     """
     validate_installer_version(installer_version)
     token = _extract_token(request) if request else None
-    _verify_sync_token(workspace_id, token)
+    group_ids, _sign_in_required = _authorize_sync(workspace_id, token)
+    if group_ids is not None and slug not in _skills_in_groups(workspace_id, group_ids):
+        raise HTTPException(status_code=404, detail=f"Skill not found: {slug}")
 
     _ensure_skill_pack_on_disk(workspace_id)
     packs_dir = skill_packs_dir(workspace_id)

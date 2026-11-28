@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import contextvars
 import json
 import logging
 import threading
@@ -38,26 +39,45 @@ logger = logging.getLogger(__name__)
 _VISION_TASK_NAMES = VISION_TASKS
 
 
-# Request fields a particular model needs that the generic OpenAI-compatible body does not carry.
-# One row per (endpoint host, model name) pair: add a row here rather than a special case in routing.
-# ponytail: Kimi K3's reasoning_details isn't echoed back across execute_chat turns; add if multi-turn
-# tool chains lose their thread.
-_MODEL_REQUEST_EXTRAS: tuple[tuple[str, str, dict[str, Any]], ...] = (
-    # Kimi K3 on OpenRouter is pinned to one provider, with reasoning on and no fallbacks.
-    ("openrouter.ai", "kimi-k3", {
-        "reasoning": {"enabled": True},
-        "provider": {"only": ["sail-research/fp4"], "allow_fallbacks": False},
-    }),
-)
+# Filled by the proxy route that wants the provider's own token counts for this request.
+usage_report: contextvars.ContextVar[list | None] = contextvars.ContextVar("llm_usage_report", default=None)
+
+# Tasks a person is waiting on in a chat. Everything else is compile work, where hidden
+# reasoning is kept short (settings.llm_compile_reasoning_effort).
+_INTERACTIVE_TASK_PREFIXES = ("execute_chat", "copilot_", "studio_chat", "chat_", "thread_")
 
 
-def _model_request_extras(endpoint: str, model: str) -> dict[str, Any]:
+def _model_request_extras(endpoint: str, model: str, task: str = "") -> dict[str, Any]:
+    """Request fields a particular (endpoint, model) needs that the generic body does not carry."""
     endpoint, model = endpoint.lower(), model.lower()
-    out: dict[str, Any] = {}
-    for host, model_part, extras in _MODEL_REQUEST_EXTRAS:
-        if host in endpoint and model_part in model:
-            out.update(extras)
+    if "openrouter.ai" not in endpoint or "kimi-k3" not in model:
+        return {}
+    reasoning: dict[str, Any] = {"enabled": True}
+    effort = settings.llm_compile_reasoning_effort.strip()
+    if effort and task and not task.startswith(_INTERACTIVE_TASK_PREFIXES):
+        reasoning["effort"] = effort
+    providers = [p.strip() for p in settings.llm_kimi_providers.split(",") if p.strip()]
+    out: dict[str, Any] = {"reasoning": reasoning}
+    if providers:
+        # Only these, in this order: the next one is tried when the one before it fails.
+        out["provider"] = {"only": providers, "order": providers, "allow_fallbacks": len(providers) > 1}
     return out
+
+
+def _report_usage(model: str, usage: Any) -> None:
+    sink = usage_report.get()
+    if sink is None or not isinstance(usage, dict):
+        return
+    details = usage.get("completion_tokens_details")
+    try:
+        sink.append({
+            "model": str(model),
+            "input_tokens": int(usage.get("prompt_tokens") or 0),
+            "output_tokens": int(usage.get("completion_tokens") or 0),
+            "reasoning_tokens": int((details or {}).get("reasoning_tokens") or 0),
+        })
+    except (TypeError, ValueError, AttributeError):
+        pass  # a provider with an odd usage block: the caller falls back to its estimate
 
 
 @dataclass
@@ -614,13 +634,15 @@ class LLMRouter:
             # Streaming never uses json_object mode — the model would produce raw JSON text one
             # token at a time, which reads as garbage mid-stream (see route_text's docstring).
             body_dict = _openai_body_dict(task, payload_with_model, json_mode=on_delta is None)
-            body_dict.update(_model_request_extras(entry.endpoint, str(body_dict.get("model", ""))))
+            body_dict.update(_model_request_extras(entry.endpoint, str(body_dict.get("model", "")), task))
             # OpenRouter groups requests sharing a session_id (Execute sends one per chat).
             chat_session_id = str(payload_with_model.get("session_id") or "").strip()[:128]
             if chat_session_id and "openrouter.ai" in entry.endpoint:
                 body_dict["session_id"] = chat_session_id
             if on_delta is not None:
                 body_dict["stream"] = True
+                if "openrouter.ai" in entry.endpoint:
+                    body_dict["usage"] = {"include": True}
             raw_body = json.dumps(body_dict).encode("utf-8")
             # Guarded on has_active_job_sink() — the proxy path never opens a job
             # scope, so this used to build a full redacted preview (including a
@@ -676,6 +698,7 @@ class LLMRouter:
                 entry.consecutive_transient_failures = 0
                 duration_ms = round((time.perf_counter() - started) * 1000, 2)
                 full_text = "".join(full_text_parts)
+                _report_usage(model, observed.get("usage"))
                 _debug_log(f"router: response_ok(stream) req_id={req_id} provider={entry.provider}")
                 if has_active_job_sink():
                     append_current_job_event(
@@ -767,6 +790,8 @@ class LLMRouter:
                 if error_detail is not None:
                     error_detail.append(f"provider_error: {prov_msg}")
                 return None
+
+            _report_usage(model, data_raw.get("usage"))
 
             # BUILD-33 (non-streaming twin of the check above, line 647-672): a reasoning-
             # capable model can spend the whole completion budget on hidden chain-of-thought,

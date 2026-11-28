@@ -9,10 +9,12 @@ from typing import Any
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app.api.deps import current_principal, entitlement_http_error
+from app.api.deps import check_builder, current_principal, entitlement_http_error
 from app.api.machine_binding import register_request_machine
 from app.api.updates_routes import _require_admin
+from app.services import access, usage_reports
 from app.services.entitlements import (
+    EntitlementError,
     _limits_from_billing,
     auto_claim_pending_grants_for,
     claim_execute_grant,
@@ -49,6 +51,7 @@ class ReserveCompileBody(BaseModel):
     reservation_id: str = Field(..., min_length=1, max_length=256)
     workflow_id: str = Field(default="", max_length=128)
     session_id: str = Field(default="", max_length=128)
+    group_id: str = Field(default="", max_length=64)
 
 
 class ReservationBody(BaseModel):
@@ -85,6 +88,44 @@ class AssignPlanBody(BaseModel):
     entitlement_overrides: dict[str, Any] | None = None
 
 
+def _who(principal: Any) -> str:
+    if access.is_local(principal):
+        return principal.user_id
+    return access.email_for(principal) or principal.user_id
+
+
+# ── usage reports ───────────────────────────────────────────────────────────
+
+
+@router.get("/usage/breakdown")
+def get_usage_breakdown(request: Request, by: str = "user", period: str = "") -> dict[str, Any]:
+    principal = current_principal(request)
+    require_admin(principal)
+    if by not in ("user", "group", "workflow", "channel"):
+        raise HTTPException(status_code=400, detail="invalid_breakdown")
+    return usage_reports.breakdown(principal.workspace_id, by, period or None)
+
+
+@router.get("/usage/compiles")
+def get_usage_compiles(request: Request, workflow_id: str = "", group_id: str = "", who: str = "") -> dict[str, Any]:
+    """What each compile used: video, screenshot and text tokens. A Builder sees their own."""
+    principal = current_principal(request)
+    if not access.is_admin(principal):
+        check_builder(principal)
+        who = _who(principal)
+    return {"compiles": usage_reports.compiles(principal.workspace_id, workflow_id=workflow_id, group_id=group_id, who=who)}
+
+
+@router.get("/usage/compiles/{compile_id}")
+def get_usage_compile(compile_id: str, request: Request) -> dict[str, Any]:
+    principal = current_principal(request)
+    check_builder(principal)
+    row = usage_reports.get_compile(principal.workspace_id, compile_id)
+    if row is None or (not access.is_admin(principal) and row.get("who") != _who(principal)):
+        raise HTTPException(status_code=404, detail="compile_not_found")
+    return row
+
+
 @router.get("/entitlements/current")
 def get_current_entitlements(request: Request) -> dict[str, Any]:
     try:
@@ -97,13 +138,21 @@ def get_current_entitlements(request: Request) -> dict[str, Any]:
 def post_compile_reserve(body: ReserveCompileBody, request: Request) -> dict[str, Any]:
     try:
         principal = current_principal(request)
+        access.require_builder(principal)
+        if body.group_id:
+            access.require_group_perm(principal, body.group_id, "edit")
         register_request_machine(request, principal)
-        return reserve_compile_credit(
+        out = reserve_compile_credit(
             principal,
             reservation_id=body.reservation_id,
             workflow_id=body.workflow_id,
             session_id=body.session_id,
         )
+        usage_reports.start_compile(
+            principal.workspace_id, body.reservation_id, who=_who(principal),
+            workflow_id=body.workflow_id, group_id=body.group_id, session_id=body.session_id,
+        )
+        return out
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
 
@@ -111,7 +160,10 @@ def post_compile_reserve(body: ReserveCompileBody, request: Request) -> dict[str
 @router.post("/usage/compile/commit")
 def post_compile_commit(body: ReservationBody, request: Request) -> dict[str, Any]:
     try:
-        return commit_compile_credit(current_principal(request), body.reservation_id)
+        principal = current_principal(request)
+        out = commit_compile_credit(principal, body.reservation_id)
+        usage_reports.finish_compile(principal.workspace_id, body.reservation_id, "commit")
+        return out
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
 
@@ -119,7 +171,10 @@ def post_compile_commit(body: ReservationBody, request: Request) -> dict[str, An
 @router.post("/usage/compile/release")
 def post_compile_release(body: ReservationBody, request: Request) -> dict[str, Any]:
     try:
-        return release_compile_credit(current_principal(request), body.reservation_id)
+        principal = current_principal(request)
+        out = release_compile_credit(principal, body.reservation_id)
+        usage_reports.finish_compile(principal.workspace_id, body.reservation_id, "release")
+        return out
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
 
@@ -132,7 +187,10 @@ def post_compile_refund(body: ReservationBody, request: Request) -> dict[str, An
     deliberately narrower than release (which only handles reserved ->
     released, before any credit was ever spent)."""
     try:
-        return refund_compile_credit(current_principal(request), body.reservation_id)
+        principal = current_principal(request)
+        out = refund_compile_credit(principal, body.reservation_id)
+        usage_reports.finish_compile(principal.workspace_id, body.reservation_id, "refund")
+        return out
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
 
@@ -173,7 +231,11 @@ def post_create_execute_grant(body: CreateExecuteGrantBody, request: Request) ->
     principal = current_principal(request)
     require_admin(principal)
     try:
-        return create_execute_grant(principal, body.email)
+        email = body.email.strip().lower()
+        if any(g.get("email") == email and g.get("status") == "claimed" for g in list_execute_grants(principal.workspace_id)):
+            raise EntitlementError("execute_grant_already_claimed", 409)
+        access.invite(principal, email, roles={"execute": True})
+        return create_execute_grant(principal, email, check_limit=False)
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
 
@@ -182,7 +244,13 @@ def post_create_execute_grant(body: CreateExecuteGrantBody, request: Request) ->
 def post_revoke_execute_grant(body: RevokeExecuteGrantBody, request: Request) -> dict[str, Any]:
     principal = current_principal(request)
     require_admin(principal)
+    email = next(
+        (g.get("email") for g in list_execute_grants(principal.workspace_id) if g.get("grant_id") == body.grant_id), ""
+    )
     revoke_execute_grant(principal, body.grant_id)
+    row = access.get_person(principal.workspace_id, email or "")
+    if row is not None:
+        access.update_person(principal, email, {"roles": {"execute": False}})
     return {"grant_id": body.grant_id, "revoked": True}
 
 
@@ -241,6 +309,10 @@ def get_execute_contexts(request: Request) -> dict[str, Any]:
             continue  # already have Execute via full membership — no need to also show the grant
         contexts[ws_id] = {"workspace_id": ws_id, "workspace_name": workspace_name_for(ws_id), "kind": "grant"}
 
+    for ws_id in list(contexts):
+        if not access.may_use_execute(principal, ws_id, contexts[ws_id]["kind"]):
+            del contexts[ws_id]
+
     for ctx in contexts.values():
         try:
             ctx["credits_remaining"] = execute_pool_status(ctx["workspace_id"])["remaining"]
@@ -263,14 +335,14 @@ def get_installer_domain_route(request: Request) -> dict[str, Any]:
     """Unverified, workspace-supplied domain. Any plan may set it (cosmetic only); paid plans use it
     to name the installer, Free ignores it — see docs/PRD.md §11 and TODO.md PROD-6."""
     principal = current_principal(request)
-    require_admin(principal)
+    check_builder(principal)
     return {"domain": get_installer_domain(principal.workspace_id)}
 
 
 @router.post("/entitlements/installer-domain")
 def post_installer_domain(body: InstallerDomainBody, request: Request) -> dict[str, Any]:
     principal = current_principal(request)
-    require_admin(principal)
+    check_builder(principal)
     try:
         domain = set_installer_domain(principal, body.domain)
     except Exception as exc:  # noqa: BLE001

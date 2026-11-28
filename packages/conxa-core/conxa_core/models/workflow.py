@@ -62,6 +62,10 @@ class WorkflowGroup(BaseModel):
     name: str
     workspace_id: str = ""
     apps: list["GroupApp"] = Field(default_factory=list)
+    # What Conxa Cloud last said about this group: "" (never reached it), "pending",
+    # "approved", "rejected" or "deleted"; and a new name still waiting for the admin.
+    cloud_status: str = ""
+    cloud_pending_name: str = ""
     created_at: float = 0.0
     updated_at: float = 0.0
 

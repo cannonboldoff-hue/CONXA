@@ -34,6 +34,10 @@ PUBLIC_PATHS = {
     # themselves and fail closed (503 with no secret set, 400 on a missing/bad signature).
     "/api/v1/subscriptions/webhooks/cashfree",
     "/api/v1/subscriptions/webhooks/cashfree-orders",
+    # Runtime device sign-in: an installed runtime has no session yet. start checks the
+    # installer's sync token; token needs the secret device code (see people_routes).
+    "/api/v1/agent-auth/start",
+    "/api/v1/agent-auth/token",
 }
 
 # Runtime telemetry ingestion uses its own package token; tracking reads stay behind Clerk.
@@ -116,6 +120,8 @@ def _body_limit_for_path(path: str, request: Request | None = None) -> int:
         return settings.build_artifact_upload_max_bytes
     if normalized == BUG_REPORT_UPLOAD_PATH:
         return BUG_REPORT_UPLOAD_MAX_BYTES
+    if normalized == "/api/v1/studio-sync/files":
+        return 12 * 1024 * 1024  # one file of studio_sync_files.MAX_FILE_BYTES, base64
     if normalized == "/api/v1/video/analyze":
         return settings.video_analyze_max_bytes
     if normalized == "/api/v1/llm/proxy/vision":

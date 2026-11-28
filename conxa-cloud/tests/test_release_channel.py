@@ -79,6 +79,8 @@ def _publish(
 def _release(slug: str, skill_slug: str, version: str):
     """Activate an already-"ready" version — the only thing that moves the
     stable channel and makes it runtime-visible."""
+    for group in client.get("/api/v1/approvals").json()["groups"]:
+        client.post(f"/api/v1/approvals/groups/{group['group_id']}", json={"decision": "approve"})
     return client.post(f"/api/v1/workflows/v2/releases/{version}/release?skill_slug={skill_slug}")
 
 
@@ -176,12 +178,14 @@ def test_published_version_cannot_be_overwritten():
     assert r.json()["detail"] == "skill_pack_version_exists"
 
 
-def test_ready_version_can_be_republished_before_release():
-    """Retrying the same version number is safe as long as it was never
-    activated — this is what makes a crashed/interrupted publish retryable."""
+def test_ready_version_can_be_retried_but_never_overwritten():
+    """An interrupted publish can be retried with the same files. Different files
+    under a submitted version number are refused: what was reviewed is what ships."""
     _publish("wrk_local", "deploy", "1.0.0", "v1")
-    r = _publish("wrk_local", "deploy", "1.0.0", "v1-retry")
-    assert r.status_code == 200, r.text
+    assert _publish("wrk_local", "deploy", "1.0.0", "v1").status_code == 200
+    changed = _publish("wrk_local", "deploy", "1.0.0", "v1-changed")
+    assert changed.status_code == 409
+    assert changed.json()["detail"] == "skill_pack_version_exists"
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +305,7 @@ def test_unauthorized_user_cannot_publish(monkeypatch):
         },
     )
     assert r.status_code == 403
-    assert r.json()["detail"] == "admin_role_required"
+    assert r.json()["detail"] == "builder_seat_required"
 
 
 def test_unauthorized_user_cannot_release(monkeypatch):
@@ -547,7 +551,9 @@ def test_put_group_shows_up_empty_on_get_and_rename_updates_name():
         json={"group_name": "Sales", "company_name": "Acme"},
     )
     assert r.status_code == 200, r.text
-    assert r.json() == {"slug": "wrk_local", "group_id": gid, "group_name": "Sales"}
+    assert r.json() == {
+        "slug": "wrk_local", "group_id": gid, "group_name": "Sales", "status": "pending", "pending_name": "",
+    }
 
     listed = client.get("/api/v1/workflows/v2/groups")
     assert listed.status_code == 200, listed.text

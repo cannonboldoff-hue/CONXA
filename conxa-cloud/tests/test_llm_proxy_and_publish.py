@@ -694,6 +694,7 @@ def test_org_dashboard_sees_same_user_personal_publish(monkeypatch, tmp_path):
         "x-conxa-proxy-secret": "proxy-secret",
         "x-conxa-user-id": "user_same",
         "x-conxa-org-id": "org_same",
+        "x-conxa-org-role": "org:admin",  # run reports are the admin's
     }
 
     pub = client.post(
@@ -774,7 +775,7 @@ def test_org_member_without_a_role_is_not_admin(monkeypatch, tmp_path):
         },
     )
     assert pub.status_code == 403, pub.text
-    assert pub.json()["detail"] == "admin_role_required"
+    assert pub.json()["detail"] == "builder_seat_required"
 
 
 def test_org_dashboard_cannot_see_other_user_personal_publish(monkeypatch, tmp_path):

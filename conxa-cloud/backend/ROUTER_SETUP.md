@@ -1,5 +1,7 @@
 # Multi-Provider LLM Router Setup
 
+> **2026-11-28:** every tier now runs `moonshotai/kimi-k3` through OpenRouter, so **`LLM_PRO_API_KEYS` must be OpenRouter keys**. Providers are tried in order (`SKILL_LLM_KIMI_PROVIDERS`, default `sail-research/fp4,moonshotai`); compile calls use reasoning effort `SKILL_LLM_COMPILE_REASONING_EFFORT` (default `low`). The per-tier tables below describe the earlier mix.
+
 ## Summary
 
 The router manages a pool of (provider, endpoint, key, model) tuples with automatic failover

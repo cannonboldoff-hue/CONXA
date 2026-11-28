@@ -36,7 +36,7 @@ from conxa_core.storage.skill_pack_store import (
     save_skill_pack,
 )
 from conxa_core.models.workflow import SkillPackBuild, SkillPackInstaller
-from app.api.deps import current_principal, entitlement_http_error, own_workspace_slug
+from app.api.deps import check_builder, check_group_perm, current_principal, entitlement_http_error, own_workspace_slug
 from app.api.installer_storage import (
     installer_dir,
     installer_version_dir,
@@ -51,7 +51,11 @@ from app.api.product_ownership import (
 )
 from app.api.skillpack_storage import (
     read_pack_json_mirror,
+    get_known_group,
+    group_status,
     record_known_skill,
+    save_known_group,
+    skillpack_known_skills_ns,
     skill_packs_dir,
     skillpack_versions_ns,
     write_pack_json_mirror,
@@ -67,6 +71,7 @@ from app.services.entitlements import (
     normalize_plan,
     record_published_workflow,
 )
+from app.services import access
 from app.services.rbac import require_admin
 from app.services.saas import add_audit_event, billing_for
 from app.services import release_channel
@@ -103,6 +108,8 @@ class PublishBody(BaseModel):
     slug: str = Field(default="", max_length=64)  # Deprecated — ignored, workspace_id derived from principal
     skill_slug: str = Field(..., min_length=1, max_length=64)
     group_id: str = Field(default="", max_length=64)
+    # The Studio workflow this came from: two different workflows must not share one skill name.
+    workflow_id: str = Field(default="", max_length=128)
     # Display-only names for Cloud's Skill Packages → Group → Workflow
     # navigation — Build Studio already has both on its Group/Workflow
     # entities. Falls back to the slug/group_id itself when absent (an older
@@ -295,14 +302,27 @@ def _publish_skill_pack_impl(
     decoded_files = _decode_publish_files(body.files)
     artifact_sha256 = _artifact_sha256(decoded_files)
 
-    # A given semver is an immutable release. The one exception: a row left
-    # behind by a publish attempt that's still "ready" (uploaded, awaiting a
-    # Cloud admin's Release/Deploy decision) or that crashed before even
-    # reaching "ready" (legacy "pending") — neither was ever activated, so
-    # retrying the same version number is safe and expected, not an overwrite.
+    group_id = body.group_id.strip() or access.DEFAULT_GROUP_ID
+    known = db_get(skillpack_known_skills_ns(), f"{slug}:{skill_slug}")
+    known = known if isinstance(known, dict) else {}
+    if body.workflow_id and known.get("workflow_id") and known["workflow_id"] != body.workflow_id:
+        raise HTTPException(status_code=409, detail="skill_slug_taken")
+    check_builder(principal)
+    check_group_perm(principal, group_id, "submit")
+    old_group = str(known.get("released_group_id") or known.get("group_id") or "")
+    if old_group and old_group != group_id:
+        check_group_perm(principal, old_group, "edit")  # moving a workflow out of a group
+    group_row = get_known_group(slug, group_id)
+    if group_status(group_row) == "deleted":
+        raise HTTPException(status_code=410, detail="group_deleted")
+
+    # What was submitted for review is what gets released: a version number is never
+    # overwritten. Two exceptions: a publish that crashed before reaching "ready"
+    # (legacy "pending"), and a retry that uploads byte-identical files.
     existing_row = db_get(skillpack_versions_ns(slug, skill_slug), skill_pack_version)
-    if isinstance(existing_row, dict) and existing_row.get("status", "published") not in ("ready", "pending"):
-        raise HTTPException(status_code=409, detail="skill_pack_version_exists")
+    if isinstance(existing_row, dict) and existing_row.get("status", "published") != "pending":
+        if not (existing_row.get("status") == "ready" and existing_row.get("artifact_sha256") == artifact_sha256):
+            raise HTTPException(status_code=409, detail="skill_pack_version_exists")
 
     # Publishing an artifact byte-identical to what's already live is almost
     # always a mistake (forgot to rebuild, re-ran a stale script) — reject it
@@ -356,7 +376,8 @@ def _publish_skill_pack_impl(
             "skill_slug": skill_slug,
             "version": skill_pack_version,
             "release_notes": body.release_notes.strip(),
-            "group_id": body.group_id.strip(),
+            "group_id": group_id,
+            "workflow_id": body.workflow_id,
             "tests_passed": body.tests_passed,
             "workspace_id": principal.workspace_id,
             "owner_user_id": principal.user_id,
@@ -370,6 +391,18 @@ def _publish_skill_pack_impl(
             "is_latest": False,
         }
         db_set(skillpack_versions_ns(slug, skill_slug), skill_pack_version, history_row)
+        # One submission waits for review at a time: the newest.
+        for _key, older in db_list_kv(skillpack_versions_ns(slug, skill_slug)):
+            if isinstance(older, dict) and older.get("status") == "ready" and older.get("version") != skill_pack_version:
+                db_set(skillpack_versions_ns(slug, skill_slug), older["version"], {**older, "status": "superseded"})
+        # A group the admin has not seen yet goes into the approval queue with its first workflow.
+        if group_row is None:
+            save_known_group({
+                "slug": slug, "group_id": group_id,
+                "group_name": body.group_name.strip() or ("Default" if group_id == access.DEFAULT_GROUP_ID else ""),
+                "created_at": time.time(), "submitted_by": principal.user_id,
+                "status": "approved" if group_id == access.DEFAULT_GROUP_ID else "pending",
+            })
         release_channel.record_release_event(
             principal, slug, skill_slug, release_channel.EVT_VERSION_CREATED, metadata={"version": skill_pack_version}
         )
@@ -397,7 +430,8 @@ def _publish_skill_pack_impl(
         _upsert_published_skill_pack(body, slug, skill_pack_version, principal.workspace_id)
         record_known_skill(
             slug, skill_slug,
-            group_id=body.group_id.strip(), group_name=body.group_name.strip(), workflow_name=body.workflow_name.strip(),
+            group_id=group_id, group_name=body.group_name.strip(), workflow_name=body.workflow_name.strip(),
+            workflow_id=body.workflow_id,
         )
         record_published_workflow(principal.workspace_id, skill_slug)
         seed_recorded_baseline(principal.workspace_id, skill_slug, body.recording_duration_seconds)
@@ -444,7 +478,6 @@ def post_publish(body: PublishBody, request: Request) -> dict[str, Any]:
     ``post_publish_v2`` for the versioned equivalent, and docs/TRD.md §3.3
     for why this can never be removed."""
     principal = current_principal(request)
-    require_admin(principal)
     slug = workspace_dir_slug(principal.workspace_id)
     return _publish_skill_pack_impl(slug, body, principal, request, installer_version=None)
 
@@ -454,7 +487,6 @@ def post_publish_v2(
     installer_version: str, body: PublishBody, request: Request
 ) -> dict[str, Any]:
     principal = current_principal(request)
-    require_admin(principal)
     installer_version = validate_installer_version(installer_version)
     slug = workspace_dir_slug(principal.workspace_id)
     return _publish_skill_pack_impl(slug, body, principal, request, installer_version=installer_version)
@@ -465,7 +497,6 @@ def get_skill_pack_versions_v2(
     installer_version: str, skill_slug: str, request: Request
 ) -> dict[str, Any]:
     principal = current_principal(request)
-    require_admin(principal)
     slug = workspace_dir_slug(principal.workspace_id)
     return _skill_pack_versions_impl(slug, skill_slug, request)
 
@@ -476,8 +507,11 @@ def _skill_pack_versions_impl(slug: str, skill_slug: str, request: Request) -> d
     Every skill has its own independent history; a sibling skill's versions
     never appear here."""
     principal = current_principal(request)
-    require_admin(principal)
+    check_builder(principal)
     slug = _validate_slug(slug)
+    known = db_get(skillpack_known_skills_ns(), f"{slug}:{skill_slug}")
+    if isinstance(known, dict):
+        check_group_perm(principal, str(known.get("released_group_id") or known.get("group_id") or ""), "view")
 
     versions = [
         row
@@ -684,7 +718,7 @@ async def post_installer_upload_v2(request: Request) -> dict[str, Any]:
     principal, so there is nothing for ``{installer_version}``/``{slug}`` to
     disambiguate. See docs/TRD.md's back-compat table."""
     principal = current_principal(request)
-    require_admin(principal)
+    check_builder(principal)
     slug = workspace_dir_slug(principal.workspace_id)
     return await _upload_installer_impl(slug, request)
 

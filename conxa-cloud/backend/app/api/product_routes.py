@@ -107,6 +107,7 @@ def list_audit_events(
     """Audit log visibility is a "basic"+ ops_tier capability — Free has none,
     Starter gets read-only, Pro/Enterprise get full (export is a documented
     follow-up, see TODO.md; there's no separate export endpoint to gate yet)."""
+    require_admin(principal)
     try:
         ensure_ops_tier(principal, "basic")
     except Exception as exc:  # noqa: BLE001

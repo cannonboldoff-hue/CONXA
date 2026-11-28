@@ -104,7 +104,10 @@ async def ingest_events_v2(installer_version: str, workspace_id: str, request: R
 
 def _ensure_dashboard_access(principal: Principal) -> None:
     """Free's ops_tier is "none" — the pilot feedback's own reasoning for why:
-    Free has zero analytics retention, so there'd be nothing to show anyway."""
+    Free has zero analytics retention, so there'd be nothing to show anyway.
+
+    Admin only: runs cover every group, and a Builder sees only their own groups."""
+    require_admin(principal)
     try:
         ensure_ops_tier(principal, "basic")
     except Exception as exc:  # noqa: BLE001
@@ -205,6 +208,7 @@ def tracking_drift_queue(
     always an explicit admin action, never automatic. Drift detection is a "full"
     ops_tier capability (Pro/Enterprise) — see docs/PRD.md §11's capability ladder.
     """
+    require_admin(principal)
     try:
         ensure_ops_tier(principal, "full")
     except Exception as exc:  # noqa: BLE001
@@ -274,6 +278,7 @@ def tracking_reconcile(
     rather than silently vanishing. Gated at the same "full" ops_tier as /drift — this is
     an audit capability, not a basic metric.
     """
+    require_admin(principal)
     try:
         ensure_ops_tier(principal, "full")
     except Exception as exc:  # noqa: BLE001

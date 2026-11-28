@@ -25,6 +25,9 @@ from app.api.entitlement_routes import router as entitlement_router
 from app.api.errors import http_error_handler, unhandled_error_handler
 from app.api.app_graph_routes import router as app_graph_router
 from app.api.legal_routes import router as legal_router
+from app.api.approval_routes import router as approval_router
+from app.api.people_routes import router as people_router
+from app.api.studio_sync_routes import router as studio_sync_router
 from app.api.llm_proxy_routes import router as llm_proxy_router
 from app.api.video_routes import router as video_router
 from app.api.workflow_routes import router as workflow_router
@@ -198,6 +201,9 @@ app.include_router(tracking_versioned_router, prefix="/api/v1")
 app.include_router(public_tracking_router)  # package-token ingest endpoint for runtimes
 app.include_router(updates_router, prefix="/api/v1")
 app.include_router(legal_router, prefix="/api/v1")
+app.include_router(people_router, prefix="/api/v1")
+app.include_router(approval_router, prefix="/api/v1")
+app.include_router(studio_sync_router, prefix="/api/v1")
 
 
 @app.get("/")

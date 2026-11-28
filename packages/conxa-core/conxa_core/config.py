@@ -294,7 +294,8 @@ class Settings(BaseSettings):
     video_fallback_model: str = Field(default="", validation_alias=_provider_env("LLM_VIDEO_FALLBACK_MODEL"))
     video_analyze_max_bytes: int = 200 * 1024 * 1024
     # Seconds of recording video one workspace may analyze per month. 0 disables.
-    video_monthly_quota_seconds: int = 7200
+    # 0 = the plan's own value (entitlements.PLAN_LIMITS "video_seconds").
+    video_monthly_quota_seconds: int = 0
 
     # Root logging level. Nothing configures Python's root logger otherwise, so the
     # effective level defaults to WARNING and every logger.info()/logger.warning()
@@ -318,7 +319,8 @@ class Settings(BaseSettings):
     # (input + output tokens of compile calls only; AI-credit and Execute use have their
     # own pools and never count here). 0 disables enforcement. The proxy only accepts
     # requests carrying the X-Conxa-Client header below.
-    llm_proxy_monthly_token_quota: int = 5_000_000
+    # 0 = the plan's own backstop (entitlements.PLAN_LIMITS "compile_token_backstop").
+    llm_proxy_monthly_token_quota: int = 0
     llm_proxy_client_header: str = "build-studio"
     # Concurrent in-flight /llm/proxy/* calls a single workspace may hold at once.
     # Without this, one workspace's compile burst can drain the shared provider
@@ -336,6 +338,15 @@ class Settings(BaseSettings):
     entitlements_enforce_machines: bool = True
     entitlements_enforce_seats: bool = True
     entitlements_enforce_execute_seats: bool = True
+    # Builder seats and per-group permissions (app/services/access.py).
+    entitlements_enforce_access: bool = True
+    # Build Studio workspace sync. Off until the database can hold it and the privacy policy
+    # that describes it is published (docs/cost_model.md section 7, docs/Security.md).
+    studio_sync_enabled: bool = False
+    # OAuth client ids of the two desktop apps, comma separated. A token from either one is
+    # never treated as the dashboard admin.
+    clerk_studio_client_ids: str = "Z7O8UdIVowd3Aegx"
+    clerk_execute_client_ids: str = "Pas7EoTMro1jNvR0"
     entitlements_reservation_ttl_secs: int = 30 * 60
 
     # Production backing services. The local MVP still has file-backed fallbacks.
@@ -394,7 +405,7 @@ class Settings(BaseSettings):
     )
     llm_free_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_FREE_API_KEYS"))
     llm_free_multimodal_model: str = Field(
-        default="qwen/qwen3-vl-235b-a22b-instruct", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_MODEL")
+        default="moonshotai/kimi-k3", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_MODEL")
     )
     llm_free_multimodal_fallback_model: str = Field(
         default="", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_FALLBACK_MODEL")
@@ -411,6 +422,12 @@ class Settings(BaseSettings):
         default="openai/gpt-6-luna-decisions", validation_alias=_provider_env("LLM_DECISIONS_MODEL")
     )
     llm_decisions_api_key: str = Field(default="", validation_alias=_provider_env("LLM_DECISIONS_API_KEY"))
+
+    # Kimi K3 on OpenRouter: providers in order of preference. The second is the fallback when
+    # the first fails. Reasoning effort for compile calls ("" = the provider's own default);
+    # hidden reasoning is billed as output, the dearest token there is.
+    llm_kimi_providers: str = "sail-research/fp4,moonshotai"
+    llm_compile_reasoning_effort: str = "low"
 
     # Router behavior
     llm_router_cooldown_secs: int = 60
@@ -434,26 +451,25 @@ class Settings(BaseSettings):
     )
     llm_starter_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_STARTER_API_KEYS"))
     llm_starter_multimodal_model: str = Field(
-        default="qwen/qwen3-vl-235b-a22b-instruct", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_MODEL")
+        default="moonshotai/kimi-k3", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_MODEL")
     )
     llm_starter_multimodal_fallback_model: str = Field(
         default="", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_FALLBACK_MODEL")
     )
 
-    # Pro runs direct against Anthropic's OpenAI-compatible endpoint (Bearer auth, no OpenRouter
-    # fee). Verify model-id strings against Anthropic's live catalog before deploy.
+    # Every tier runs Kimi K3 through OpenRouter, so the keys here are OpenRouter keys.
     llm_pro_provider: str = Field(
-        default="anthropic", validation_alias=_provider_env("LLM_PRO_PROVIDER")
+        default="openrouter", validation_alias=_provider_env("LLM_PRO_PROVIDER")
     )
     llm_pro_endpoint: str = Field(
-        default="https://api.anthropic.com/v1", validation_alias=_provider_env("LLM_PRO_ENDPOINT")
+        default="https://openrouter.ai/api/v1", validation_alias=_provider_env("LLM_PRO_ENDPOINT")
     )
     llm_pro_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_PRO_API_KEYS"))
     llm_pro_multimodal_model: str = Field(
-        default="claude-sonnet-5", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_MODEL")
+        default="moonshotai/kimi-k3", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_MODEL")
     )
     llm_pro_multimodal_fallback_model: str = Field(
-        default="claude-opus-5-5", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_FALLBACK_MODEL")
+        default="", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_FALLBACK_MODEL")
     )
 
     # Cashfree payment gateway. These intentionally do not use the SKILL_ prefix.
@@ -462,6 +478,9 @@ class Settings(BaseSettings):
     cashfree_webhook_secret: str = Field(default="", validation_alias="CASHFREE_WEBHOOK_SECRET")
     cashfree_starter_plan_id: str = Field(default="", validation_alias="CASHFREE_STARTER_PLAN_ID")
     cashfree_pro_plan_id: str = Field(default="", validation_alias="CASHFREE_PRO_PLAN_ID")
+    # Yearly plans (two months free). Optional: without them annual checkout is unavailable.
+    cashfree_starter_annual_plan_id: str = Field(default="", validation_alias="CASHFREE_STARTER_ANNUAL_PLAN_ID")
+    cashfree_pro_annual_plan_id: str = Field(default="", validation_alias="CASHFREE_PRO_ANNUAL_PLAN_ID")
     # Note: compile add-on packs are one-time purchases via Cashfree Payment
     # Links — they need no plan IDs, only the app id / secret key above.
     cashfree_env: str = Field(default="TEST", validation_alias="CASHFREE_ENV")  # TEST | PROD

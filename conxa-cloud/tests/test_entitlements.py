@@ -34,7 +34,7 @@ def test_basic_plan_maps_to_starter(monkeypatch, tmp_path):
     assert body["meters"]["seats"]["limit"] == 3
     assert body["meters"]["machines"]["limit"] == 3
     assert body["meters"]["compile_credits"]["limit"] == 200
-    assert body["meters"]["human_edit_tokens"]["limit"] == 2_500_000
+    assert body["meters"]["human_edit_tokens"]["limit"] == 20_000_000
     assert body["capabilities"]["distribution"] == "external"
     assert body["capabilities"]["white_label"] is False
     assert body["capabilities"]["ops_tier"] == "basic"
@@ -469,71 +469,25 @@ def test_machine_limit_blocks_new_device_but_allows_known_one(monkeypatch, tmp_p
     assert again["used"] == 1
 
 
-def test_seat_limit_blocks_new_member_but_allows_known_one(monkeypatch, tmp_path):
+def test_builder_seat_limit_counts_the_roster_not_everyone_who_signs_in(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "entitlements_enforce_seats", True)
-    import app.services.entitlements as entitlements_mod
-    from app.services.entitlements import EntitlementError, ensure_seats_available
-    from app.services.saas import is_known_member
+    from app.services import access
+    from app.services.entitlements import EntitlementError
 
     upsert_billing("org_seat_test", {"plan": "free"})  # free's seat limit is 1
-
-    founder = Principal(
+    admin = Principal(
         user_id="u_founder", workspace_id="org_seat_test", workspace_slug="seat-test",
-        workspace_name="Seat Test", role="owner", email=None, name=None, auth_provider="clerk",
+        workspace_name="Seat Test", role="admin", email="founder@x.test", auth_provider="clerk",
     )
-    newcomer = Principal(
-        user_id="u_newcomer", workspace_id="org_seat_test", workspace_slug="seat-test",
-        workspace_name="Seat Test", role="member", email=None, name=None, auth_provider="clerk",
-    )
-
-    # Founder is the workspace's only member so far — Clerk reports 1.
-    monkeypatch.setattr(entitlements_mod, "_clerk_org_member_count", lambda principal: 1)
-    ensure_seats_available(founder)  # does not raise
-
-    # A second member has already been invited in Clerk (count now 2) but has
-    # no local membership row yet — over the free plan's 1-seat cap.
-    assert is_known_member("u_newcomer", "org_seat_test") is False
-    monkeypatch.setattr(entitlements_mod, "_clerk_org_member_count", lambda principal: 2)
+    access.invite(admin, "one@x.test", roles={"builder": True})
     with pytest.raises(EntitlementError) as exc_info:
-        ensure_seats_available(newcomer)
+        access.invite(admin, "two@x.test", roles={"builder": True})
     assert exc_info.value.code == "seat_limit_exceeded"
 
-    # Enterprise's seat count starts at Pro's floor of 10 (see PLAN_LIMITS) —
-    # only an explicit "unlimited" override lifts the cap beyond it.
-    upsert_billing(
-        "org_seat_test",
-        {"plan": "enterprise", "entitlement_overrides": {"seats": "unlimited"}},
-    )
-    monkeypatch.setattr(entitlements_mod, "_clerk_org_member_count", lambda principal: 500)
-    ensure_seats_available(newcomer)  # does not raise
-
-
-def test_current_principal_maps_seat_limit_to_http_error_not_500(monkeypatch, tmp_path):
-    """A brand-new (user, workspace) pairing over the seat cap must surface as a
-    well-formed HTTPException, not an unhandled EntitlementError that FastAPI
-    turns into a bare 500 — see FIX.md 2026-09-17."""
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    monkeypatch.setattr(settings, "entitlements_enforce_seats", True)
-    import app.api.deps as deps_mod
-    import app.services.entitlements as entitlements_mod
-    from fastapi import HTTPException
-
-    upsert_billing("org_deps_seat_test", {"plan": "free"})  # free's seat limit is 1
-
-    newcomer = Principal(
-        user_id="u_deps_newcomer", workspace_id="org_deps_seat_test", workspace_slug="deps-seat-test",
-        workspace_name="Deps Seat Test", role="member", email=None, name=None, auth_provider="clerk",
-    )
-    monkeypatch.setattr(deps_mod, "principal_from_request", lambda request: newcomer)
-    monkeypatch.setattr(entitlements_mod, "_clerk_org_member_count", lambda principal: 2)
-
-    with pytest.raises(HTTPException) as exc_info:
-        deps_mod.current_principal(request=None)
-    assert exc_info.value.status_code == 402
-    assert exc_info.value.detail == "seat_limit_exceeded"
+    upsert_billing("org_seat_test", {"entitlement_overrides": {"seats": "unlimited"}})
+    access.invite(admin, "two@x.test", roles={"builder": True})  # does not raise
 
 
 def test_trial_expired_blocks_compile_but_not_sync(monkeypatch, tmp_path):
@@ -657,7 +611,7 @@ def test_execute_chat_shares_pool_with_human_edit_but_counts_separately(monkeypa
     monkeypatch.setattr(settings, "database_url", "")
     from app.services.entitlements import record_llm_usage
 
-    _set_plan("free")  # 500_000 human_edit_tokens/mo
+    _set_plan("free")  # 5_000_000 human_edit_tokens/mo
     principal = Principal(
         user_id="u1", workspace_id="wrk_local", workspace_slug="local", workspace_name="Local",
         role="owner", email=None, name=None, auth_provider="local",
@@ -684,12 +638,12 @@ def test_execute_chat_exhausts_shared_pool_gate(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "entitlements_enforce_human_edit", True)
     from app.services.entitlements import EntitlementError, record_llm_usage
 
-    _set_plan("free")  # 500_000 human_edit_tokens/mo
+    _set_plan("free")  # 5_000_000 human_edit_tokens/mo
     principal = Principal(
         user_id="u1", workspace_id="wrk_local", workspace_slug="local", workspace_name="Local",
         role="owner", email=None, name=None, auth_provider="local",
     )
-    record_llm_usage(principal, usage_class="human_edit", input_tokens=500_000, output_tokens=0)
+    record_llm_usage(principal, usage_class="human_edit", input_tokens=5_000_000, output_tokens=0)
     with pytest.raises(EntitlementError) as exc_info:
         record_llm_usage(principal, usage_class="execute_chat", input_tokens=1, output_tokens=0)
     assert exc_info.value.code == "human_edit_pool_exceeded"
@@ -968,8 +922,8 @@ def test_enterprise_without_overrides_is_usable_and_admin_can_raise_limits(monke
         role="owner", email=None, name=None, auth_provider="clerk",
     )
     meters = current_entitlements(principal)["meters"]
-    assert meters["seats"]["limit"] == 10 and meters["machines"]["limit"] == 10
-    assert meters["execute_seats"]["limit"] == 100 and meters["human_edit_tokens"]["limit"] == 10_000_000
+    assert meters["seats"]["limit"] == 25 and meters["machines"]["limit"] == 25
+    assert meters["execute_seats"]["limit"] == 250 and meters["human_edit_tokens"]["limit"] == 300_000_000
 
     monkeypatch.setattr("app.api.updates_routes._ADMIN_TOKEN", "adm")
     r = client.post(
@@ -980,27 +934,3 @@ def test_enterprise_without_overrides_is_usable_and_admin_can_raise_limits(monke
     assert r.status_code == 200, r.text
     assert r.json()["limits"]["seats"] == 99
     assert current_entitlements(principal)["meters"]["seats"]["limit"] == 99
-
-
-def test_over_seat_new_member_gets_402_not_503_on_wrapped_routes(monkeypatch, tmp_path):
-    """entitlements/current and usage/compile/* wrap current_principal in try/except; the
-    mapper must pass its 402 through instead of turning it into "entitlements_unavailable"."""
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    monkeypatch.setattr(settings, "entitlements_enforce_seats", True)
-    import app.api.deps as deps_mod
-    import app.services.entitlements as entitlements_mod
-
-    upsert_billing("org_over_seat", {"plan": "free"})  # free's seat limit is 1
-    newcomer = Principal(
-        user_id="u_over_seat", workspace_id="org_over_seat", workspace_slug="over-seat",
-        workspace_name="Over Seat", role="member", email=None, name=None, auth_provider="clerk",
-    )
-    monkeypatch.setattr(deps_mod, "principal_from_request", lambda request: newcomer)
-    monkeypatch.setattr(entitlements_mod, "_clerk_org_member_count", lambda principal: 2)
-
-    current = client.get("/api/v1/entitlements/current")
-    reserve = client.post("/api/v1/usage/compile/reserve", json={"reservation_id": "cmp_over_seat"})
-    for res in (current, reserve):
-        assert res.status_code == 402, res.text
-        assert res.json()["detail"] == "seat_limit_exceeded"
