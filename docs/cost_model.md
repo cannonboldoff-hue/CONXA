@@ -155,8 +155,6 @@ One chat turn is planned at about 3 model requests and **18,000 tokens**.
 | 60M (Business) | about 3,300 |
 | 300M (Enterprise) | about 16,600 |
 
-Execute form mode calls no model.
-
 ### 5.5 Recovery during a run
 
 | Outcome | Tokens |

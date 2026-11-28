@@ -96,7 +96,7 @@ This table is the guardrail. **If a sentence on the page is not backed here, it 
 | For important steps it looks for proof, and says so when it cannot confirm. | Tested (WF-6). Some checks still open (PROOF-1). |
 | It can pause and hand you the browser. | Tested on a stand-in page (WF-18) |
 | Ask your assistant for a preview that does everything except the step that can't be undone. | Built (`docs/TRD.md` §9.7) |
-| Run from your AI assistant, or from the Conxa Execute app with a form or chat. | Tested (WF-16, WF-19) with test clients and mock sign-in |
+| Run from your AI assistant, or from the Conxa Execute app by chat. | Tested (WF-16, WF-19) with test clients and mock sign-in |
 | Run on a schedule on your own computer, with no chat app open. | Built and checked once (PROD-5). Re-check before featuring it. |
 | Publish versions, release them, roll back, and see run results on a dashboard. | Built |
 | Saved sign-ins are encrypted on your computer and never packaged into a workflow. | Built and enforced |
@@ -108,7 +108,7 @@ This table is the guardrail. **If a sentence on the page is not backed here, it 
 
 | Topic | The limit to state |
 |---|---|
-| "Repairs itself" | Small problems are fixed automatically with no AI. A moved or renamed button needs your AI assistant to pick it, and Conxa checks the pick. Scheduled runs and Conxa Execute form runs have no assistant to ask, so they stop. Fixes are not saved back into the workflow. |
+| "Repairs itself" | Small problems are fixed automatically with no AI. A moved or renamed button needs your AI assistant to pick it, and Conxa checks the pick. Scheduled runs have no assistant to ask, so they stop. Fixes are not saved back into the workflow. |
 | "Runs on your computer" | True when it runs. Building uses cloud AI, including a copy of the recording video. |
 | "Works with MCP assistants" | The installer sets up many assistants. Claude Desktop has been used live. Check each one before showing its logo. |
 | "Share with customers" | Works as an installer. Windows will warn "unknown publisher" until installers are signed. White-label is Enterprise only. |
@@ -370,7 +370,7 @@ Label it "Illustration". On phones the three parts stack.
 
 ### 6.4 When things change
 
-- **Three repair scenes:** (1) "Fixes small things itself": a banner is cleared. "Waits, banners, scrolling. No AI." (2) "Asks your AI, then checks": a button moves and is picked out. "Not on scheduled or form runs." (3) "Still unsure? Stops": two identical Delete buttons. "And says why, in plain words."
+- **Three repair scenes:** (1) "Fixes small things itself": a banner is cleared. "Waits, banners, scrolling. No AI." (2) "Asks your AI, then checks": a button moves and is picked out. "Not on scheduled runs." (3) "Still unsure? Stops": two identical Delete buttons. "And says why, in plain words."
 - **A real quote from the app:** "It tried for a few seconds, then stopped rather than guess."
 - **Three safety scenes:** only the right row; proof before "Done"; hands you the browser.
 
@@ -494,8 +494,8 @@ Plain answers.
 3. **Is this a macro recorder?** It starts like one. But it asks what changes between runs, finds buttons by what they are rather than where they sit, checks results, and stops when unsure.
 4. **How is it different from asking my AI to use the browser?** A browsing agent works out each click at run time. Conxa runs the steps you recorded, and only asks the AI when something has moved.
 5. **Which apps does it work with?** Websites you use in a browser. Not desktop programs, remote desktops, drawing canvases or drag-and-drop.
-6. **Which AI assistants? Do I need one?** Assistants that can plug in tools on your computer through a standard called MCP, such as Claude Desktop. The installer also sets up others, including Cursor and VS Code. No assistant? Use the Conxa Execute app and fill in a form. Forms need no AI key. You sign in to Conxa.
-7. **What if the app changes?** Small changes are handled automatically. If a button moved or was renamed, your assistant picks it and Conxa checks the pick. If it still isn't sure, it stops and tells you. Scheduled runs and form runs stop sooner because there is no assistant to ask.
+6. **Which AI assistants? Do I need one?** Assistants that can plug in tools on your computer through a standard called MCP, such as Claude Desktop. The installer also sets up others, including Cursor and VS Code. No assistant? Use the Conxa Execute app and ask in chat. You sign in to Conxa.
+7. **What if the app changes?** Small changes are handled automatically. If a button moved or was renamed, your assistant picks it and Conxa checks the pick. If it still isn't sure, it stops and tells you. Scheduled runs stop sooner because there is no assistant to ask.
 8. **Can it do the wrong thing?** It is built to stop rather than guess, and to check important results. No automation is perfect: test first, and preview anything you can't undo.
 9. **What leaves my computer?** While you build: a copy of the recording video (password boxes blurred) goes through Conxa Cloud to a video-analysis service, and page details go to AI model providers. While it runs: whether steps worked, plus your computer and user name. Saved sign-ins never leave. A chat in Conxa Execute with its built-in AI passes through Conxa to an AI provider.
 10. **Where are my passwords?** Sign-ins are saved encrypted on your computer and are never put into a workflow. Password boxes are blurred in recording videos.

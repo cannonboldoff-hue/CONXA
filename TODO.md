@@ -75,6 +75,78 @@ All 13 original items below are kept word for word; this block only groups them,
 
 Real bugs and gaps a pilot customer is likely to hit in the first week, plus the legal and signing items a pilot installer needs. Do these once P0 is done.
 
+### P1 backlog organisation (2026-11-28) — one backlog = one OpusPlan session
+
+The 40 original items below are kept word for word. This block groups their open parts into 15 session backlogs and 4 person-only tasks, and gives each an objective, owned code and a done-when line. The item text below stays the full requirement; where this block and an item differ, the item wins.
+
+**Owner decisions (2026-11-28):** sessions run as background Claude Code sessions on `opusplan`, starting in plan mode; only wave 1 starts now; all three large features are built in P1 (Proof of Done stage 5, compiler `group_steps`, the "item is missing" step); the website session drafts legal wording for the owner's approval and keeps booking by email; all sessions work in the one shared folder.
+
+**Rules for every session**
+1. Plan first. Ask the owner whenever a product, design or trade-off question could change what is built; pause that part until answered.
+2. Edit only the files your row owns (plus their tests). Needing another backlog's file means stop and tell the main session. Re-read a file before editing it; never revert changes you did not make.
+3. No commits, no `git stash`, no `git checkout` / `restore`. No edits to `TODO.md`, `Done.md`, `FIX.md` or the memory folder; the main session owns them.
+4. Check each item still reproduces before fixing it; some parts are already built (see "Check first").
+5. Report to the main session: changed files, tests run with results, what is only unit-proven, what needs a live run, new open work.
+6. A part whose own text asks for a live run is not done on unit tests alone. Nothing moves to `Done.md` until its fix is verified.
+
+| Backlog | Items and parts it takes | Owns | Kind | Wave | Waits for | Status |
+|---|---|---|---|---|---|---|
+| P1-A Website truth and legal | CLOUD-30, PROD-17 (wording and links) | `conxa-cloud/frontend` (marketing pages, `content/publicDocs.ts`, `lib/contact.ts`), `backend/app/legal/`, `services/legal.py`, `test_legal_acceptance.py` | Fix + draft | 1 | none | Plan ready 2026-11-28, waiting for owner approval, session `8c6bd4d9`. **Do not commit or deploy the legal files until the owner approves the wording.** The plan deletes `backend/app/legal/privacy-draft-2026-11-28.md`, which the LAUNCH sync item points to |
+| P1-B Recorder capture | BUILD-47, COMPILE-1, EXEC-26, BUILD-110 (7) | `recorder/session.py`, `recorder/bridge.js`, `compiler/date_picker.py`, Studio record and sign-in panes | Fix | 1 | none | Planning, session `8f5f6160` (2026-11-28) |
+| P1-C Questions, chat, Human Edit | BUILD-32 (a)(b)(d)(e), BUILD-74, BUILD-95 (4), BUILD-104 (6) + Human Edit leftovers, BUILD-108, BUILD-110 (rename, pasted secret box), BUILD-111 (3), BUILD-116 (3) | `conversation/*`, `handlers/compile_flow.py`, `handlers/copilot.py`, `handlers/workflow_editor.py`, `editor/*`, `entity_binding.py`, renderer question cards; `build.py` / `state_validation.py` only for BUILD-95 (4) and the BUILD-110 pasted secret box | Fix + feature | 1 | none | Planning, session `a487ee6e` (2026-11-28) |
+| P1-D Recovery from page changes | EXEC-28, EXEC-31, EXEC-29a, BUILD-106 (3) = BUILD-112 (3) | `runtime/app/cascade.js`, `resolver.js`, `resolution.js`, `locators.js`, `recovery.js`, `recovery_log.js`, hover handler in `handlers.js`, recovery fixtures and runbook | Fix | 1 | none | Planning, session `417fceed` (2026-11-28) |
+| P1-E Conxa Execute follow-ups | EXEC-74 (a)–(f) | `conxa-execute/`, `api/entitlement_routes.py` | Fix | 1 | none | **Built 2026-11-28, stays open for live checks**, session `bd2c6aaf`. All of (a)–(f) fixed with tests; main session re-ran Execute 62/62 and the two entitlement test files 36 passed; uncommitted. Unit-proven only: `main.js` wiring (a, d) and renderer changes (a, c) have no test. Live checks: (a) sign in on a parked form run, card and Runs row update; (b) one `conxa-runtime` process; (c) × mid-run hides, run finishes, toggle brings it back; (d) New chat mid-run keeps the old chat in Recents; (e) real Clerk seat name. `docs/UI-UX-Brief.md` §11 updated |
+| P1-F Build cache and CI | TEST-4, Workflow Groups CI gate, the two unreliable cloud tests named in PROOF-1 | `conxa_runtime.py` (build pickers), `installer_builder.py`, `runtime/test/gate-skill/`, `test/e2e/gate_replay.js`, `test_test_flow.py`, `test_llm_router_backoff.py` | Fix | 1 | none | Planning, session `359d43d0` (2026-11-28) |
+| P1-G Compiler meaning and wording (incl. `group_steps`) | BUILD-22b, BUILD-25 (f) + routing, BUILD-78, BUILD-104 (1), BUILD-111 (2)(4)(6), BUILD-113 (6), BUILD-116 (1)(10) | `compiler/build.py`, `action_semantics.py`, `validation_planner.py`, `second_opinion.py`, `workflow_semantics.py`, `conxa_core/llm/client.py`, `stable_hash.py` | Feature + fix | 2 | P1-B, P1-C | Not started |
+| P1-H Proof of Done and run honesty | PROOF-1 (stage 5, `partly_done`, transport template, live proof picker), BUILD-107 (1), BUILD-110 (blur rewrite, send inside a loop), BUILD-116 (2)(8) | `runtime/app/run.js`, `assertions.js`, `result_probes.js`, `effect_probes.js`, `failure_response.js`, `proof_picker.py`, `proof_gates.py`, `state_validation.py` | Feature + fix | 2 | P1-C, P1-D | Not started |
+| P1-I Studio test run and status | BUILD-96 (3), BUILD-107 (4), BUILD-112 (5), BUILD-116 (6)(11), RT-19 (2)(3) | `runtime_tool.py`, `handlers/workflows.py`, `test_flow.py`, renderer test cards, group wizard, Settings | Fix | 2 | P1-C, P1-F | Not started |
+| P1-J Privacy leftovers | BUILD-112 (4)(6), BUILD-116 (5)(7) | `skill_package_builder*`, `signin_names.py`, `selector_filters.py` | Fix | 2 | P1-B | Not started |
+| P1-K Files, uploads, form controls | EXEC-56, RT-19 (1)(4), BUILD-116 (4) | upload / radio / checkbox parts of `handlers.js`, `filechooser` handling in `server.js` | Investigate + fix | 3 | P1-H | Not started |
+| P1-L Popups, dialogs, hand-over, site locks | BUILD-106 (1) = BUILD-112 (1) leftovers, BUILD-113 (1)–(5), BUILD-111 (5), RT-21, EXEC-73 (a)–(e) | `server.js`, `handover.js`, `fork_pause.js`, `host_lock.js`, `host/bootstrap.js` | Fix | 4 | P1-K | Not started |
+| P1-M "The item is missing" step | BUILD-32 (c) | new step kind across compiler, runtime and questions | Feature (design first) | 5 | P1-C, P1-L | Not started |
+| P1-N Live browser checks and input shield | EXEC-53, EXEC-59, RT-SHIELD-1, RT-CHROMIUM-1 | `runtime/browser.js`, `runtime/app/browser.js`, Studio and Execute test browser | Live check + spike + decision | 5 | P1-L | Not started |
+| P1-O Final live pass, demos, legacy sites | BUILD-119 (2)–(6), TEST-16 | `compiler/practice/`, `lib/tourScripts.ts`, `docs/testing/` | Live testing | 6 | all above | Not started |
+
+**New work found by the sessions (not yet given a backlog)**
+- From P1-E (2026-11-28): closing a tab the runtime is driving, when it is not the last one, still breaks that step.
+- From P1-E (2026-11-28): a run whose `run_end` never arrives can only be hidden, not closed, until Conxa Execute restarts.
+- From P1-E (2026-11-28, not checked by the main session): the stored workspace name is overwritten by Build Studio sign-ins (`azp` / "Workspace") and by the dashboard proxy sending the org slug; it affects every use of `workspace_name_for`.
+
+**Person-only tasks (no session)**
+
+| Task | Item | What the owner does | Blocks |
+|---|---|---|---|
+| P1-P1 | UPD-2 | Buy a Windows code-signing certificate and set `CONXA_SIGN_CERT_SHA1` | signed installer for the pilot |
+| P1-P2 | CLOUD-23 | Verify a sending domain in Resend and set `SKILL_BUG_REPORT_FROM_EMAIL` | bug reports to a team inbox |
+| P1-P3 | PROD-17, CLOUD-30 (3) | Founder / lawyer sign-off on the wording P1-A drafts | closing both items |
+| P1-P4 | BUILD-111 (1), BUILD-119 (1) | Redeploy the cloud backend; recapture the four practice demos on a clean machine | BUILD-111 (2) word-list removal; closing BUILD-119 |
+
+**Objective and done-when**
+- **P1-A.** Nothing public is untrue; the licence terms are published and linked. Done when every point of CLOUD-30 (1)–(6) is fixed or recorded as already fixed, the privacy policy names the video upload and every outside processor, both items' success criteria hold, and the owner has the draft to approve.
+- **P1-B.** The same actions record the same way every time. Done when the BUILD-47 download and popup order is fixed with a test of each race; the COMPILE-1 success criteria hold; a sign-in dialog is shown to the person or written down as a known limit (EXEC-26); drawing-area keys and drags are recorded or the limit is written down.
+- **P1-C.** Chat, questions and Human Edit ask clearly and enforce the same safety rules. Done when each listed part has a test; the row-style and date questions offer only choices the compiler already produced; a Copilot edit is checked with `next_step`; every asked question can be answered.
+- **P1-D.** Ordinary page changes heal without a model. Done when the EXEC-28 and EXEC-31 success criteria hold, `/hovers` is reproduced first and then replays clean, destructive steps still halt, and slow re-tries are measured before any stage is skipped.
+- **P1-E.** Done when each of EXEC-74 (a)–(f) is fixed or shown not to happen, with a test.
+- **P1-F.** The newest build is always the one picked, and CI exercises group sign-in. Done when TEST-4's success criteria hold, the gate fixture has one group with one app and replays green, and both named tests pass five runs in a row.
+- **P1-G.** Done when a searched result follows the input (BUILD-22b success criteria); `group_steps` keeps steps and events aligned, with a test and a before / after eval number; plain wording uses `display_text` in the four named places; the listed BUILD-111 / 113 / 116 parts are fixed or decided by the owner.
+- **P1-H.** A run never says "Done" for something it did not prove. Done when later-step, per-item and final checks work with tests, the proof picker has been seen against a real page and a real model reply, and no existing check is loosened without an owner yes.
+- **P1-I.** Done when a paused test survives the stated pause time, a test that could not be confirmed is not stored as "Failed", and the listed warnings show on screen in plain words.
+- **P1-J.** Done when no typed or sign-in name reaches a shipped package in the listed cases, or the residual is written into `docs/Security.md`.
+- **P1-K.** Done when the missed Drive upload is explained with evidence, a failed attach ends the upload step, a large upload waits long enough for its size, and label-covered radios and checkboxes click.
+- **P1-L.** Done when each listed part is fixed or decided; an unrecorded popup is still never answered by the runtime.
+- **P1-M.** Done when the owner has approved the design, and a missing item stops or pauses as the person chose, with the question asked in plain words.
+- **P1-N.** Done when the agent span and both shields have had a real-person check, the shield spike is reported, and the Chromium download decision is recorded.
+- **P1-O.** Done when the BUILD-119 and TEST-16 success criteria hold and the earlier "unit-proven only" fixes from waves 1–5 have been seen live.
+
+**Check first (looked at 2026-11-28, not fully verified)**
+- TEST-4: `conxa_runtime.py` and `installer_builder.py::_find_studio_cache_runtime_dir` already say a local build wins; verify, add the test, close.
+- CLOUD-30 (2): the support address is now `founder@conxa.in`; (1) the booking button is a pre-filled email; (5) no "forever" text was found in `frontend/src`.
+- BUILD-74: still open (`copilot_proposals.py` calls `validate_editor_patch` without `next_step`).
+- BUILD-112 (4) and (6): the sign-in name scrub and locked sign-in files were built on 2026-11-21 (see `Done.md` delegation tables); confirm what is left before building.
+- Workflow Groups CI gate: the fixture now has a `groups` block, but its `apps` list is empty.
+
+**Waves and shared files.** Wave 1 (P1-A to P1-F) runs at once and owns separate files. Later waves are serial where they share: `handlers.js` (D → H → K → M), `server.js` (K → L), `run.js` (H → L → M), `session.py` (B → J), `build.py` (C → G). Only one live Build Studio can be driven at a time, so a session asks the main session before taking it.
+
 ### CLOUD-30 — The live website says things that are untrue or broken (found 2026-11-26)
 - **Category:** Cloud / Frontend / Legal
 - **Description:** Found while planning the homepage redesign (`docs/Homepage-Strategy.md` §1). (1) The homepage "Book a demo" button links to the video; there is no booking tool. (2) `SUPPORT_EMAIL` is `noreplay@conxa.in`. (3) The privacy policy does not say that every recording video is uploaded and processed by TwelveLabs (`docs/Security.md` SG-21), nor name the decision model (SG-26), while the homepage says "Your data does not go to Conxa". (4) The self-repair picture shows a repair Conxa cannot make without AI (see EXEC-28). (5) The pricing page says Free is "forever" (it is a 30-day trial), shows 2M Starter AI credits (the backend gives 2.5M), and its model wording does not match the sample production settings. (6) The homepage claims "any software" and "any agent" and never says Windows.
@@ -586,6 +658,7 @@ Real bugs and gaps a pilot customer is likely to hit in the first week, plus the
 ### EXEC-74 — Conxa Execute follow-ups from the WF-019 test (left out of the first fix)
 - **Category:** Execute / Runtime
 - **Items:** (a) *F7, a form run parked on sign-in is never followed:* the card stays "Waiting for sign-in" and the history row stays `awaiting_auth` after the run ended; only chat runs are followed (`main.js::followRun` needs a history-only branch and a push to the form card). (b) *F10, two `conxa-runtime` processes per launch:* `mcp_client.js::ensureEngine` has no in-flight promise so two first calls both spawn; no leak seen. (c) *F11, closing the browser panel mid-run is not confirmed or explained:* the page disappears and the chat says nothing until the step times out ~34 s later. (d) *F12, the chat that is running a skill is missing from Recents until its turn ends:* after "New chat" the person cannot get back to it mid-run. (e) *F13, a seat workspace is named "Workspace" in the picker:* re-check on real Clerk first (the mock admin token carried no `org_name`). (f) *Solo Personal row has no `credits_remaining`:* `entitlement_routes.py::get_execute_contexts` adds it after the credits loop.
+- **Note (2026-11-28):** the form run path was removed from Conxa Execute, so (a)'s form case no longer applies.
 - **Why required:** found by the WF-019 test (`docs/testing/workflow-handoffs/WF-019.md`); none blocks a run now that the page-size and tool-only-reply bugs are fixed.
 - **Complexity:** M (each item is S-M on its own).
 

@@ -2182,6 +2182,13 @@ Owner purged `data/installers/v1/`, `data/installers/v2/` and the `installer_ver
 
 ## Backlog organisation log
 
+### 2026-11-28 PILOT — P1 backlogs — organised and delegated
+**Resolved:** 2026-11-28 (organisation and wave-1 delegation only; none of the 40 items is implemented by this, so none moves out of `TODO.md`)
+- **What was done:** the 40 open P1 items were regrouped into 15 session backlogs `P1-A`..`P1-O` and four person-only tasks `P1-P1`..`P1-P4` in a block at the top of the P1 section of `TODO.md`, with the parts each takes, owned code, kind, wave, dependency, objective and done-when line, plus a "check first" list of items that look partly built. Every original item text is unchanged.
+- **Delegation:** wave 1 started as six background `opusplan` sessions in plan mode, sharing one folder: P1-A `8c6bd4d9`, P1-B `8f5f6160`, P1-C `a487ee6e`, P1-D `417fceed`, P1-E `bd2c6aaf`, P1-F `359d43d0`. Waves 2 to 6 are not started.
+- **Owner decisions:** background `opusplan` sessions; wave 1 only for now; build all three large features (Proof of Done stage 5, `group_steps`, the "item is missing" step); website session drafts legal wording for approval and keeps booking by email; one shared folder.
+- **Rule for the sessions:** plan first, ask the owner when unsure, edit only owned files, no commits, no edits to `TODO.md` / `Done.md` / `FIX.md`; the main session records results and moves finished items here.
+
 ### 2026-11-24 PILOT — P0 backlogs — organised and delegated
 **Resolved:** 2026-11-24 (organisation only; none of the 13 items is implemented yet, so none moves out of `TODO.md`)
 - **What was done:** the 13 open P0 items (SHIP-1, OPS-1, UPD-5, AUTH-26, BUILD-23, BUILD-24, BUILD-22, EXEC-67, RECOV-2, BUILD-117, TEST-11, TEST-12, EXEC-10) were regrouped into eight session backlogs `P0-1`..`P0-8` plus three person-only tasks `P0-H1`..`P0-H3` (UPD-5, OPS-1, AUTH-26) in a table at the top of the P0 section of `TODO.md`, with owned code, kind, wave and dependency. Items that had no "done when" line got one. Every original item text is unchanged.
