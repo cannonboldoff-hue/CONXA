@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 from handlers.protocol import _CommandError, _event_sink, _safe_id, _skill_response
-from handlers.test_flow import last_test_inputs
+from handlers.test_flow import _secret_not_held, last_test_inputs
 
 
 def _keep_address_keys(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any] | None:
@@ -599,6 +599,11 @@ class CopilotMixin:
                 if step.get("consequence") == "irreversible"
             ]
             return {"status": "confirm_required", "irreversible_count": len(irreversible), "irreversible_steps": irreversible}
+
+        # BUILD-116 (3): secrets live only in memory, so after a restart a run would go ahead without them.
+        if _secret_not_held(workflow.id, last_test_inputs(workflow)):
+            raise _CommandError("inputs_required", "Studio doesn’t keep a password or other secret after it restarts. "
+                                "Test this workflow from its conversation and type it again, then check the fix.")
 
         sink = _event_sink(rid)
 

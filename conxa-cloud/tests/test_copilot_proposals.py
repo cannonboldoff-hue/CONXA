@@ -99,3 +99,18 @@ def test_resolve_step_index_raises_when_the_step_was_deleted():
         assert False, "expected ProposalError"
     except ProposalError as exc:
         assert exc.code == "proposal_stale"
+
+
+def test_an_edit_the_gate_would_refuse_because_of_the_next_step_is_never_offered():
+    """BUILD-74: the gate was not told the neighbour, so chat offered a card that Accept then refused."""
+    span = {"action": {"action": "agent_span"}, "intent": "Check", "value": "Is it saved?", "agent_span_allowed": [],
+            "agent_span_answer_schema": {"type": "object", "required": ["saved"], "properties": {"saved": {"type": "boolean"}}},
+            "agent_span_output_name": "saved"}
+    delete = _click("h2", intent="Delete the record", signals={"semantic": {"is_destructive": True}})
+    edit = [{"step_key": None, "field": "value", "patch": "Is the record saved?"}]
+    for after, offered in ((delete, 0), (_click("h2"), 1)):
+        doc = _doc([dict(span), after])
+        from conxa_compile.compiler.step_key import step_keys
+
+        edit[0]["step_key"] = step_keys(doc["skills"][0]["steps"])[0]
+        assert len(gate_proposals(doc, edit)) == offered

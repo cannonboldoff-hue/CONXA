@@ -130,10 +130,11 @@ def gate_proposals(doc: dict[str, Any], raw_proposals: list[Any]) -> list[dict[s
         if refuses_sign_in(kind, target_step, patch):
             continue
         previous_step = steps[step_index - 1] if step_index > 0 and not path else None
+        next_step = steps[step_index + 1] if step_index + 1 < len(steps) and not path else None
         try:
             validate_editor_patch(
                 target_step, patch, policy, in_branch_body=in_branch_body, previous_step=previous_step,
-                earlier_steps=None if path else steps[:step_index],
+                next_step=next_step, earlier_steps=None if path else steps[:step_index],
             )
         except ValueError:
             continue

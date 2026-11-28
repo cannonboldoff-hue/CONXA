@@ -188,3 +188,29 @@ def test_cancelled_run_writes_no_verdict(backend, monkeypatch, tmp_path):
     assert result["status"] == "cancelled"
     verifications = [e for e in read_edits(skill_id) if e.get("command") == "copilot_verify"]
     assert verifications == []
+
+
+def test_verify_asks_for_a_secret_studio_no_longer_holds_instead_of_running_without_it(backend, monkeypatch, tmp_path):
+    """BUILD-116 (3): after a restart the password is gone from memory; verify must not build or run without it."""
+    from conxa_core.config import settings
+    from conxa_core.storage.json_store import read_skill, write_skill
+    from handlers import test_flow
+    from handlers.protocol import _CommandError
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "database_url", "")
+    monkeypatch.setattr(test_flow, "_secret_test_inputs", {})
+    b, _out = backend
+    skill_id = "skill_verify_secret"
+    _write_skill(skill_id, [dict(_click("h1"), value="{{user_password}}")])
+    doc = read_skill(skill_id)
+    doc["inputs"] = [{"id": "user_password", "type": "text"}]
+    write_skill(skill_id, doc)
+    _save_workflow(skill_id)
+
+    with patch.object(b, "cmd_build_skill_package") as build, patch.object(b, "cmd_test_workflow") as test:
+        with pytest.raises(_CommandError) as err:
+            b.cmd_copilot_verify({"skill_id": skill_id, "step_key": "h1#1", "confirmed": True}, "rid1")
+    assert err.value.code == "inputs_required"
+    build.assert_not_called()
+    test.assert_not_called()
