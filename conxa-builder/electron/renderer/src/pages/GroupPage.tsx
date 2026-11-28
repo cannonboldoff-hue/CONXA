@@ -7,6 +7,7 @@ import {
   addGroupApp,
   checkGroupAppAuth,
   fetchGroup,
+  groupReviewLabel,
   type GroupApp,
 } from '@/api/groupsApi'
 import { fetchSkillPack, updateWorkflow, type SkillPackBuild, type Workflow } from '@/api/workflowsApi'
@@ -430,6 +431,7 @@ export function GroupPage() {
       <PageHeader
         title={group.name}
         description={[
+          groupReviewLabel(group),
           `${auth.apps_verified} of ${auth.apps_total} app${auth.apps_total === 1 ? '' : 's'} signed in`,
           `${workflows.length} workflow${workflows.length === 1 ? '' : 's'}`,
           auth.ready ? null : 'sign in to start recording',

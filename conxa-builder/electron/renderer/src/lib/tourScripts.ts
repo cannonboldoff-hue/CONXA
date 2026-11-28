@@ -146,7 +146,7 @@ export function stepsFor(demo: Demo): TourStep[] {
     { id: 'publish', lock: true, target: ['nav-publish'], advance: { click: 'nav-publish' },
       text: 'Now send it to your team. Click Publish on the left.' },
     { id: 'publish-fill', lock: true, patient: true, target: ['practice-version', 'practice-notes', 'practice-publish'], advance: { click: 'practice-publish' },
-      text: 'Type a version number, for example 1.0.0, and a short note. Then click Publish. This is practice: nothing is really published.' },
+      text: 'Type a version number, for example 1.0.0, and a short note. Then click Send for approval. This is practice: nothing is really published.' },
     { id: 'done', lock: false, advance: { button: 'Finish tour' },
       text: 'In real life, ask your admin to release the workflows so they reach your users. You can replay a demo any time in Settings → About.' },
   ]

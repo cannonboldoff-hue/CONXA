@@ -8,7 +8,7 @@ import { getDemo } from '@/lib/tourScripts'
 import { useTourStore } from '@/store/tourStore'
 
 /**
- * The Publish page as a demo shows it. It looks and reads like the real one (a version, a note, a Publish button) but
+ * The Publish page as a demo shows it. It looks and reads like the real one (a version, a note, a Send for approval button) but
  * it is not connected to anything: pressing Publish only waits a moment, then the tour goes on. Nothing is sent
  * anywhere and nothing is released.
  */
@@ -45,7 +45,7 @@ export function PracticePublishPage() {
         </label>
         <Button variant="brand" data-tour="practice-publish" disabled={!valid || busy} onClick={() => setBusy(true)}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Rocket className="size-4" />}
-          {busy ? 'Publishing…' : 'Publish'}
+          {busy ? 'Sending…' : 'Send for approval'}
         </Button>
       </div>
     </div>

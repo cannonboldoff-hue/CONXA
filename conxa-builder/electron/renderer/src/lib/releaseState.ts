@@ -162,9 +162,12 @@ export function diffHeadline(diff: ReleaseDiffLike, previousVersion: string | nu
 
 // --- Version history badges ---------------------------------------------
 
-export type ReleaseRowLike = { version: string; status?: 'ready' | 'pending' | 'published' }
+export type ReleaseRowLike = {
+  version: string
+  status?: 'ready' | 'pending' | 'published' | 'rejected' | 'withdrawn' | 'superseded'
+}
 
-export type ReleaseBadge = 'stable' | 'ready' | 'superseded' | 'pending' | 'failed'
+export type ReleaseBadge = 'stable' | 'ready' | 'superseded' | 'pending' | 'failed' | 'rejected' | 'withdrawn'
 
 /** "Failed" here means an orphaned legacy "pending" row from a publish
  * attempt that crashed before ever reaching "ready" — see publish_routes.py's
@@ -175,15 +178,18 @@ export function releaseBadge(row: ReleaseRowLike, currentStableVersion: string |
   if (row.version === currentStableVersion) return 'stable'
   if (row.status === 'ready') return 'ready'
   if (row.status === 'pending') return 'failed'
+  if (row.status === 'rejected' || row.status === 'withdrawn') return row.status
   return 'superseded'
 }
 
 const BADGE_LABELS: Record<ReleaseBadge, string> = {
   stable: 'Published · Stable',
-  ready: 'Ready for Release',
+  ready: 'Waiting for approval',
   superseded: 'Superseded',
   pending: 'Pending',
   failed: 'Failed',
+  rejected: 'Rejected',
+  withdrawn: 'Withdrawn',
 }
 
 export function releaseBadgeLabel(badge: ReleaseBadge): string {

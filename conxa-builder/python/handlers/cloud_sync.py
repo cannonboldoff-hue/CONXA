@@ -1,0 +1,66 @@
+"""Workspace sync and "what am I allowed to do" — the Studio side of the cloud's access rules."""
+
+from __future__ import annotations
+
+import threading
+from typing import Any
+
+from handlers.protocol import _CommandError, _event_sink
+
+# One sync at a time: two would write the same files.
+_SYNC_LOCK = threading.Lock()
+
+
+class CloudSyncMixin:
+    def cmd_access_me(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Roles and group permissions of the signed-in person, as the cloud holds them."""
+        return {"me": self._cloud_json("/api/v1/me")}
+
+    def cmd_my_submissions(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Review status of what was sent: waiting, rejected (with the reason) or live."""
+        return self._cloud_json("/api/v1/me/submissions")
+
+    def cmd_compile_usage(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """What each compile of one workflow used (video, screenshot and text tokens)."""
+        from urllib.parse import quote
+
+        workflow_id = str(payload.get("workflow_id") or "").strip()
+        return self._cloud_json(f"/api/v1/usage/compiles?workflow_id={quote(workflow_id)}")
+
+    def _studio_sync(self):
+        from services.studio_sync import StudioSync
+
+        identity = self._auth_service().current_identity() or {}
+        return StudioSync(self._cloud_json, str(identity.get("user_id") or ""))
+
+    def cmd_sync_status(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        status = self._cloud_json("/api/v1/studio-sync/status")
+        return {**status, "conflicts": self._studio_sync().conflicts()}
+
+    def cmd_sync_now(self, _payload: dict[str, Any], rid: str) -> dict[str, Any]:
+        sink = _event_sink(rid)
+
+        def progress(done: int, total: int, label: str) -> None:
+            sink({"phase": "sync_progress", "done": done, "total": total, "label": label})
+
+        if not _SYNC_LOCK.acquire(blocking=False):
+            return {"state": "busy"}
+        try:
+            # Anything that writes the same files must not be running underneath the sync.
+            return {"state": "done", **self._studio_sync().run(progress)}
+        except _CommandError as exc:
+            if exc.code in ("cloud_unreachable", "cloud_auth_required"):
+                return {"state": "offline"}  # local work stays; the next sync sends it
+            if exc.code in ("sync_disabled", "sync_local_only"):
+                return {"state": "off", "reason": exc.code}
+            raise
+        finally:
+            _SYNC_LOCK.release()
+
+    def cmd_sync_resolve(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        bundle_id = str(payload.get("bundle_id") or "")
+        keep = str(payload.get("keep") or "")
+        try:
+            return self._studio_sync().resolve(bundle_id, keep)
+        except ValueError as exc:
+            raise _CommandError("invalid_input", str(exc)) from exc

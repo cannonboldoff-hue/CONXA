@@ -131,6 +131,8 @@ class VideoAnalysisClient:
         if data is not None:
             req.add_header("Content-Type", "application/octet-stream")
         req.add_header("X-Conxa-Client", self._client_header)
+        for name, value in getattr(self, "extra_headers", {}).items():
+            req.add_header(name, value)
         req.add_header("Authorization", f"Bearer {self._token_provider()}")
         machine_hash = get_machine_id_hash()
         if machine_hash:

@@ -15,9 +15,11 @@ import { NewGroupDialog } from '@/components/NewGroupDialog'
 import { GroupMenu } from '@/components/GroupMenu'
 import { WorkflowMenu } from '@/components/WorkflowMenu'
 import { chatList } from '@/api/conversationApi'
+import { groupReviewLabel } from '@/api/groupsApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { useShellData, type ShellGroup } from '@/hooks/useShellData'
 import { ConnectionDot } from '@/components/shell/ConnectionStates'
+import { SyncStatus } from '@/components/shell/SyncStatus'
 import { useShellStore } from '@/store/shellStore'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { useConnectionStore } from '@/store/connectionStore'
@@ -89,6 +91,9 @@ function GroupBlock({ g, rail }: { g: ShellGroup; rail: boolean }) {
         </button>
         <NavLink to={`/groups/${g.group.id}`} className={cn('flex min-w-0 flex-1 items-center gap-2 outline-none', FOCUS)}>
           <span className="truncate">{g.group.name}</span>
+          {groupReviewLabel(g.group) && (
+            <span className="shrink-0 text-[11px] text-amber-300/90">{groupReviewLabel(g.group)}</span>
+          )}
         </NavLink>
         {attention > 0 && (
           <span className="flex items-center gap-1 text-[0.6875rem] font-medium text-[#8e8e8e]">
@@ -272,13 +277,14 @@ export function Sidebar({ rail }: { rail: boolean }) {
             </>
           )}
         </button>
+        {!rail && <SyncStatus />}
         {!rail && (
           <div className="px-2.5 pt-1 text-xs text-[#8e8e8e]">
             {(compile || aiPct !== null) && (
               <p className="truncate">
                 {compile && compile.remaining != null ? `${compile.remaining} compile credits` : null}
                 {compile && compile.remaining != null && aiPct !== null ? ' · ' : null}
-                {aiPct !== null ? `AI credits ${aiPct}% used` : null}
+                {aiPct !== null ? `AI tokens ${aiPct}% used` : null}
               </p>
             )}
           </div>

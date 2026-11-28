@@ -7,6 +7,8 @@ const VARIANT: Record<ReturnType<typeof releaseBadge>, 'success' | 'outline' | '
   superseded: 'outline',
   pending: 'warning',
   failed: 'destructive',
+  rejected: 'destructive',
+  withdrawn: 'outline',
 }
 
 /** One badge, one source of truth for "what is this release's state" — used by

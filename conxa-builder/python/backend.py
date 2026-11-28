@@ -61,6 +61,7 @@ from handlers.visual import VisualMixin  # noqa: E402
 from handlers.skill_packages import SkillPackagesMixin  # noqa: E402
 from handlers.runs import RunsMixin  # noqa: E402
 from handlers.legal import LegalMixin  # noqa: E402
+from handlers.cloud_sync import CloudSyncMixin  # noqa: E402
 from handlers.copilot import CopilotMixin  # noqa: E402
 from handlers.conversation import ConversationMixin  # noqa: E402
 from handlers.workflow_flow import WorkflowFlowMixin  # noqa: E402
@@ -172,6 +173,7 @@ class Backend(
     SkillPackagesMixin,
     RunsMixin,
     LegalMixin,
+    CloudSyncMixin,
     CopilotMixin,
     ConversationMixin,
     WorkflowFlowMixin,
@@ -196,6 +198,8 @@ class Backend(
         self._redo_stacks: dict[str, list] = {}
         self._installer_generation_cache: str | None = None
         self._synced_company_slug: str | None = None
+        # workflow id -> the compile credit reservation its model calls are reported under
+        self._compile_ids: dict[str, str] = {}
 
     # -- undo / redo helpers -------------------------------------------------
 
@@ -243,12 +247,17 @@ class Backend(
             if sink is not None:
                 sink({"phase": "api_call", **info})
 
+        from services import attribution
+
+        workflow_id = attribution.workflow_id_of(workflow)
+        compile_id = self._compile_ids.get(workflow_id, "") if usage_class == "compile" else ""
         client = LLMProxyClient(
             self._cloud_api,
             token_provider=lambda: self._auth_service().get_token(),
             client_header=os.environ.get("CONXA_PROXY_CLIENT", "build-studio"),
             usage_class=usage_class,
             on_api_call=_on_api_call,
+            extra_headers=attribution.headers_for(workflow_id, compile_id),
             blocked=self._demo_blocked(workflow),
         )
         core_llm.set_router(client)
@@ -363,6 +372,13 @@ class Backend(
             "invalid_usage_class": "Invalid LLM usage class.",
             "legal_version_mismatch": "The Terms and Privacy Policy changed while you were reading them. Reopen Build Studio to see the current version.",
             "legal_acceptance_required": "Accept the Conxa Terms and Privacy Policy to continue.",
+            "account_revoked": "Your access was removed. Ask your workspace admin.",
+            "builder_seat_required": "You need a Builder seat to do that. Ask your workspace admin.",
+            "group_permission_denied": "You don't have permission for this group. Ask your workspace admin.",
+            "group_deleted": "Your admin removed this group.",
+            "skill_slug_taken": "Another workflow already uses this name. Rename this one and send it again.",
+            "ai_user_limit_exceeded": "You've reached your personal AI limit for this month. Ask your admin.",
+            "ai_channel_limit_exceeded": "The company's AI limit for Build Studio is used up for this month. Ask your admin.",
         }
         return messages.get(code, code)
 
@@ -377,15 +393,24 @@ class Backend(
         workflow_id: str,
         session_id: str,
     ) -> dict[str, Any]:
-        return self._cloud_json(
+        from services import attribution
+
+        group_id = ""
+        if workflow_id:
+            headers = attribution.headers_for(workflow_id)
+            group_id = headers.get("X-Conxa-Group", "")
+        reply = self._cloud_json(
             "/api/v1/usage/compile/reserve",
             method="POST",
             body={
                 "reservation_id": reservation_id,
                 "workflow_id": workflow_id,
                 "session_id": session_id,
+                "group_id": group_id,
             },
         )
+        self._compile_ids[workflow_id] = reservation_id
+        return reply
 
     def _commit_compile_credit(self, reservation_id: str) -> dict[str, Any]:
         return self._cloud_json(
@@ -479,6 +504,7 @@ class Backend(
         workflow_name: str = "",
         tests_passed: bool = False,
         recording_duration_seconds: float | None = None,
+        workflow_id: str = "",
         sink: Callable[[dict[str, Any]], None],
     ) -> dict[str, Any]:
         """Publish ONE skill's built files and rewrite local pack.json with cloud
@@ -523,6 +549,7 @@ class Backend(
         body = json.dumps(
             {
                 "skill_slug": skill_slug,
+                "workflow_id": workflow_id,
                 "group_id": group_id,
                 "group_name": group_name,
                 "workflow_name": workflow_name,
@@ -565,6 +592,10 @@ class Backend(
                     f"Nothing changed since the current stable release of {company_slug} — "
                     "this exact skill pack is already published. Make a change before republishing.",
                 ) from exc
+            for code in ("builder_seat_required", "group_permission_denied", "group_deleted", "skill_slug_taken",
+                         "account_revoked"):
+                if f'"{code}"' in body_text:
+                    raise _CommandError(code, self._entitlement_error_message(code)) from exc
             if exc.code == 409:
                 raise _CommandError(
                     "skill_pack_version_exists",

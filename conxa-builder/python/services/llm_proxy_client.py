@@ -106,7 +106,9 @@ class LLMProxyClient:
         usage_class: str = "compile",
         on_api_call: Callable[[dict[str, Any]], None] | None = None,
         blocked: bool = False,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
+        self._extra_headers = extra_headers or {}
         # A practice demo: only stored answers come back, nothing is ever sent (conxa_compile/practice).
         self._blocked = blocked
         self._cloud_api = cloud_api.rstrip("/")
@@ -200,6 +202,8 @@ class LLMProxyClient:
         req = urllib.request.Request(url, data=body, method="POST")
         req.add_header("Content-Type", "application/json")
         req.add_header("X-Conxa-Client", self._client_header)
+        for name, value in self._extra_headers.items():
+            req.add_header(name, value)
         req.add_header("Authorization", f"Bearer {self._token_provider()}")
         machine_hash = get_machine_id_hash()
         if machine_hash:

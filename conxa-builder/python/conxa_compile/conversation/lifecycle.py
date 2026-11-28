@@ -13,6 +13,8 @@ reads and calls it.
 
 from __future__ import annotations
 
+from conxa_core.config import settings
+
 from typing import Any
 
 STAGES = ("describe", "configure", "record", "understand", "compile", "clarify", "edit", "test", "approve")
@@ -25,6 +27,18 @@ def _g(wf: Any, name: str, default: Any = None) -> Any:
     if isinstance(wf, dict):
         return wf.get(name, default)
     return getattr(wf, name, default)
+
+
+RECORDING_ELSEWHERE = "The recording is on another computer"
+# Written by workspace sync into a recording folder that arrived without its video.
+SYNCED_MARKER = "synced_from_cloud"
+
+
+def _recording_elsewhere(session_id: Any) -> bool:
+    if not session_id:
+        return False
+    folder = settings.data_dir / "sessions" / str(session_id)
+    return (folder / SYNCED_MARKER).is_file() and not (folder / "recording.webm").is_file()
 
 
 def derive_lifecycle(
@@ -93,6 +107,8 @@ def derive_lifecycle(
             stage, substate, glyph, note, actions = "configure", "sign_in_expired", WARN, "Sign-in expired", ["sign_in"]
         elif rt.get("recording_discarded"):
             stage, substate, glyph, note, actions = "record", "discarded", NONE, "Recording discarded", ["record"]
+    elif not compiled and _recording_elsewhere(session_id):
+        stage, substate, glyph, note, actions = "compile", "recording_elsewhere", WARN, RECORDING_ELSEWHERE, ["re_record"]
     elif not compiled:
         stage = "compile"
         if rt.get("compiling"):
@@ -155,7 +171,9 @@ def derive_lifecycle(
 
     # A compiled workflow can always be built again from its recording, unless something is running right now.
     # (An unanswered question does not stop it: the new build replaces those questions.)
-    if compiled and recorded and not any(rt.get(k) for k in (
+    # Building again needs the video and screenshots, which stay on the computer that recorded them.
+    elsewhere = recorded and _recording_elsewhere(session_id)
+    if compiled and recorded and not elsewhere and not any(rt.get(k) for k in (
         "compiling", "queued", "understanding", "watching", "testing", "investigating", "recording", "signing_in", "replying",
     )):
         actions = actions + ["rebuild"]
@@ -179,6 +197,7 @@ def derive_lifecycle(
         "glyph": glyph,
         "note": note,
         "allowed_actions": actions,
+        "recording_note": RECORDING_ELSEWHERE if elsewhere else "",
         "rev": lifecycle_rev(stage, substate, actions),
         "rows": _rows(wf, auth_missing, rt, cl, recorded, compiled, last_test, signed_off, warnings, open_q),
     }

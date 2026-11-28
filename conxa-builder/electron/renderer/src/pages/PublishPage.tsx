@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { DiffPanel } from '@/components/release/DiffPanel'
 import { ReleaseStatusBadge } from '@/components/release/ReleaseStatusBadge'
+import { accessMe, maySubmit, mySubmissions } from '@/api/accessApi'
 import {
   canPublish,
   derivePublishUiState,
@@ -102,6 +103,10 @@ function RealPublishPage() {
   const notesValue = releaseNotes.trim()
   const versionValid = isValidSemver(versionValue)
 
+  const accessQ = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 })
+  const submissionsQ = useQuery({ queryKey: ['my-submissions'], queryFn: mySubmissions, retry: false })
+  const submission = Object.values(submissionsQ.data?.workflows ?? {}).find((s) => s.skill_slug === selectedSkillSlug)
+
   const previewQ = useQuery({
     queryKey: ['release-preview', selectedSkillSlug, versionValue],
     queryFn: () => previewRelease(selectedSkillSlug, versionValue),
@@ -119,10 +124,8 @@ function RealPublishPage() {
     versionAvailable,
     notesValid,
     publishing,
-    // Build Studio is a single-operator local tool with no client-visible role
-    // concept today — publish/rollback are enforced server-side (require_admin)
-    // regardless of what this UI shows, so this never widens the real gate.
-    canManage: true,
+    // Sending needs a Builder seat and permission for the group; the cloud checks both.
+    canManage: maySubmit(accessQ.data),
   })
 
   const uiState = derivePublishUiState({ publishing, publishError, publishDone })
@@ -398,17 +401,26 @@ function RealPublishPage() {
                   {publishing ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />
-                      Publishing…
+                      Sending…
                     </>
                   ) : (
                     <>
                       <Rocket className="size-4" />
-                      Publish {versionValid ? `v${versionValue}` : ''}
+                      Send for approval {versionValid ? `v${versionValue}` : ''}
                     </>
                   )}
                 </Button>
               </div>
             </div>
+
+            {submission?.latest_status === 'rejected' && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/5 px-5 py-3 text-sm">
+                <p className="font-medium text-red-300">Your admin did not approve v{submission.latest_version}</p>
+                <p className="text-xs text-muted-foreground">
+                  {submission.reason || 'No reason was given.'} Make a change and send a new version.
+                </p>
+              </div>
+            )}
 
             {/* Section 2 — What Will Change */}
             {preview && versionValid && <DiffPanel diff={preview.diff} previousVersion={preview.previous_version} />}
@@ -418,13 +430,13 @@ function RealPublishPage() {
             <div className="rounded-lg border border-dashed border-border px-5 py-4">
               <div className="mb-3 flex items-baseline gap-2.5">
                 <CloudUpload className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
-                <p className="text-sm font-semibold text-foreground">Publishing does not deploy</p>
+                <p className="text-sm font-semibold text-foreground">Nothing goes live until your admin approves</p>
                 <p className="text-xs text-muted-foreground">
-                  v{versionValid ? versionValue : '…'} is immutable and waits for a Cloud admin.
+                  v{versionValid ? versionValue : '…'} is kept exactly as you send it.
                 </p>
               </div>
               <ol className="flex flex-wrap items-center gap-2.5 text-xs text-foreground">
-                {['Publish from Studio', 'Ready for Release', 'Admin releases in Conxa Cloud'].map((label, i) => (
+                {['Send from Studio', 'Waiting for approval', 'Admin approves in Conxa Cloud'].map((label, i) => (
                   <li key={label} className="flex items-center gap-2.5">
                     {i > 0 && <ArrowRight className="size-4 text-muted-foreground" aria-hidden />}
                     <span className="rounded-md border border-border-subtle bg-card px-2.5 py-1">{label}</span>
@@ -470,7 +482,7 @@ function RealPublishPage() {
                   <p className="text-sm font-semibold text-emerald-300">Uploaded to Conxa Cloud</p>
                 </div>
                 <p className="text-xs text-emerald-300/90">
-                  v{publishResult.version} is Ready for Release. A Cloud admin must review and release it — open
+                  v{publishResult.version} is waiting for approval. A Cloud admin must review and approve it — open
                   Skill Packages in Conxa Cloud to deploy it to customer machines.
                 </p>
               </div>

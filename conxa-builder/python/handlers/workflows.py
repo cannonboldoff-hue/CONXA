@@ -816,6 +816,7 @@ class WorkflowsMixin:
         Skill-scoped: publishes only the one workflow named by skill_slug. A
         sibling workflow's compile/test/sign-off status is never checked and
         its files are never uploaded."""
+        from services import attribution
         from conxa_core.storage.skill_pack_store import get_skill_pack
         from conxa_core.workspace import workspace_dir_slug
 
@@ -867,7 +868,8 @@ class WorkflowsMixin:
             skill_slug=skill_slug,
             version=version,
             release_notes=release_notes,
-            group_id=workflow.group_id or "_default",
+            group_id=attribution.cloud_group_id(workflow.group_id),
+            workflow_id=workflow.id,
             group_name=group.name if group else "",
             workflow_name=workflow.name,
             tests_passed=workflow.last_test_status == "passed",

@@ -154,10 +154,15 @@ class UnderstandFlowMixin:
                                 elapsed_s=info.get("elapsed_s", 0), reason=str(info.get("reason") or ""))
 
         job = video_job.VideoJob(session_dir)   # the saved cloud job id, attempts and next try (C2)
+        from services import attribution
         try:
             client = VideoAnalysisClient(
                 self._cloud_api_base(), lambda: self._auth_service().get_token(),
                 client_header=os.environ.get("CONXA_PROXY_CLIENT", "build-studio"), on_wait=on_wait)
+            # The video is analysed before a compile credit is reserved: file it under the recording,
+            # and the cloud folds it into that recording's compile record.
+            client.extra_headers = attribution.headers_for(
+                attribution.workflow_id_of(workflow), f"rec_{session_dir.name}")
             demo = replay.model_blocked(workflow)   # a practice demo: no cloud call at all, not even this setting
             blur_all = False if demo else self._blur_all_typed_values()
             while True:

@@ -1,0 +1,37 @@
+import { cmd } from '@/lib/ipc'
+
+export type Me = {
+  status: 'active' | 'invited' | 'revoked' | 'none'
+  roles: { builder: boolean; execute: boolean; agent: boolean }
+  is_admin: boolean
+  all_groups: boolean
+  groups: Record<string, string[]>
+}
+
+export type Submission = {
+  skill_slug: string
+  latest_version: string
+  latest_status: 'ready' | 'published' | 'rejected' | 'withdrawn' | 'superseded' | 'pending'
+  reason: string
+  live_version: string | null
+}
+
+export type SyncConflict = { bundle_id: string; name: string; changed: string[] }
+
+export type SyncResult = {
+  state: 'done' | 'offline' | 'off' | 'busy'
+  downloaded?: number
+  uploaded?: number
+  conflicts?: SyncConflict[]
+  failed?: { bundle_id: string; error: string }[]
+}
+
+export const accessMe = () => cmd<{ me: Me }>('access_me').then((r) => r.me)
+export const mySubmissions = () => cmd<{ workflows: Record<string, Submission> }>('my_submissions')
+export const syncNow = () => cmd<SyncResult>('sync_now')
+export const syncResolve = (bundle_id: string, keep: 'mine' | 'theirs') => cmd('sync_resolve', { bundle_id, keep })
+
+/** True when this person may send a workflow for approval somewhere. The server checks the group. */
+export function maySubmit(me: Me | undefined): boolean {
+  return !me || me.is_admin || me.roles.builder
+}

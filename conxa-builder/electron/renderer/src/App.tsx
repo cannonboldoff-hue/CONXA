@@ -11,6 +11,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { BootstrapScreen } from '@/pages/BootstrapScreen'
 import { UpdateRequiredScreen } from '@/pages/UpdateRequiredScreen'
 import { LegalGateScreen, type LegalStatus } from '@/pages/LegalGateScreen'
+import { accessMe } from '@/api/accessApi'
 import { fetchWorkflow } from '@/api/workflowsApi'
 import { useShellStore } from '@/store/shellStore'
 
@@ -83,6 +84,34 @@ function LegalGate({ children }: { children: React.ReactNode }) {
         await cmd('legal_accept', { ...payload, app_version })
         setAccepted(true)
       }}
+    />
+  )
+}
+
+/**
+ * Only a person with a Builder seat uses Build Studio. The cloud refuses everything else on its
+ * side; this says why in plain words. Offline is let through: the work on this computer is theirs.
+ */
+function AccessGate({ children, onSignOut }: { children: React.ReactNode; onSignOut: () => void }) {
+  const q = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 })
+
+  if (q.isPending) return <SplashScreen />
+  const removed = (q.error as { code?: string } | null)?.code === 'account_revoked' || q.data?.status === 'revoked'
+  const noSeat = q.data && !q.data.is_admin && !q.data.roles.builder
+  if (!removed && !noSeat) return <>{children}</>
+
+  return (
+    <BlockingNotice
+      title={removed ? 'Your access was removed' : "You don't have a Builder seat yet"}
+      body={
+        removed
+          ? 'Your workspace admin removed your access to Build Studio.'
+          : 'Ask your workspace admin to give you a Builder seat, then try again.'
+      }
+      detail="If you belong to a company workspace, sign in again and choose your company."
+      actionLabel="Sign out"
+      onAction={onSignOut}
+      disabled={false}
     />
   )
 }
@@ -295,6 +324,7 @@ export function App() {
       <ErrorBoundary>
         <AppChrome>
           <LegalGate>
+          <AccessGate onSignOut={() => void logout()}>
           <DeepLinkHandler />
           <Routes>
             <Route path="/" element={<DefaultRedirect />} />
@@ -315,6 +345,7 @@ export function App() {
             <Route path="/settings" element={<OpenSettings />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>
+          </AccessGate>
           </LegalGate>
         </AppChrome>
       </ErrorBoundary>

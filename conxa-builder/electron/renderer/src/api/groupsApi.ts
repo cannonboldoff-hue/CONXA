@@ -19,6 +19,8 @@ export type Group = {
   name: string
   workspace_id: string
   apps: GroupApp[]
+  cloud_status?: string
+  cloud_pending_name?: string
   created_at: number
   updated_at: number
 }
@@ -34,6 +36,9 @@ export type GroupSummary = {
   /** The first few workflows in the group, so a group card can show its contents.
    * Capped server-side (WORKFLOW_PREVIEW_LIMIT); `workflow_count` holds the total. */
   workflow_preview: { id: string; name: string; stage: WorkflowStage }[]
+  /** What Conxa Cloud last said: "", "pending", "approved", "rejected" or "deleted". */
+  cloud_status?: string
+  cloud_pending_name?: string
   apps_total: number
   apps_authenticated: number
   ready: boolean
@@ -156,4 +161,13 @@ export function cancelGroupAppAuth(sessionId: string): Promise<{ ok: boolean }> 
  * "Check now" on the Group page. Omit appId to check every captured app in the group. */
 export function checkGroupAppAuth(groupId: string, appId?: string): Promise<{ group: Group; auth: GroupAuthStatus }> {
   return cmd('check_group_app_auth', appId ? { group_id: groupId, app_id: appId } : { group_id: groupId })
+}
+
+/** A short plain word for a group the admin has not approved, or has removed. "" when there is nothing to say. */
+export function groupReviewLabel(group: { cloud_status?: string; cloud_pending_name?: string }): string {
+  if (group.cloud_status === 'pending') return 'Waiting for approval'
+  if (group.cloud_status === 'rejected') return 'Not approved'
+  if (group.cloud_status === 'deleted') return 'Removed by your admin'
+  if (group.cloud_pending_name) return 'New name waiting'
+  return ''
 }

@@ -195,10 +195,10 @@ def group_auth_status(group) -> dict[str, Any]:
 
 
 class GroupsMixin:
-    def _sync_group_to_cloud(self, group, workspace_id: str = "") -> bool:
-        """Best-effort upsert of this group onto Cloud's Skill Packages index.
-        Returns True if Cloud accepted the write. Local CRUD must never fail
-        because Cloud is down or the user is signed out."""
+    def _sync_group_to_cloud(self, group, workspace_id: str = "", problems: list | None = None) -> bool:
+        """Send this group to Cloud, where a new group (or a new name) waits for the admin.
+        Returns False only when the cloud could not be reached, so a caller can stop trying.
+        Local CRUD never fails because of this; a refusal is added to ``problems``."""
         from urllib.parse import quote
 
         from conxa_core.storage.skill_pack_store import get_skill_pack
@@ -213,9 +213,12 @@ class GroupsMixin:
         if not display_name:
             display_name = "Local workspace"
 
+        # The admin removed it: sending it again would be refused every time.
+        if getattr(group, "cloud_status", "") == "deleted" or group.name == DEFAULT_GROUP_NAME:
+            return True
         try:
             generation = self._installer_generation()
-            self._cloud_json(
+            answer = self._cloud_json(
                 # No workspace segment: Cloud takes the workspace from the signed-in principal
                 # (release_routes.py::put_group). A slug here is a 404.
                 f"/api/v1/workflows/{generation}/groups/{quote(group.id)}",
@@ -225,9 +228,25 @@ class GroupsMixin:
                     "display_name": display_name,
                 },
             )
+        except _CommandError as exc:
+            if problems is not None:
+                problems.append({"code": exc.code, "message": exc.message})
+            if exc.code == "group_deleted":
+                self._remember_cloud_state(group, "deleted", "")
+            return exc.code != "cloud_unreachable" and exc.code != "cloud_auth_required"
         except Exception:
             return False
+        if isinstance(answer, dict) and answer.get("status"):
+            self._remember_cloud_state(group, str(answer["status"]), str(answer.get("pending_name") or ""))
         return True
+
+    def _remember_cloud_state(self, group, status: str, pending_name: str) -> None:
+        from conxa_core.storage.group_store import save_group
+
+        if (group.cloud_status, group.cloud_pending_name) == (status, pending_name):
+            return
+        group.cloud_status, group.cloud_pending_name = status, pending_name
+        save_group(group)
 
     def cmd_list_groups(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_core.storage.group_store import list_groups
@@ -273,6 +292,8 @@ class GroupsMixin:
                 "workflow_count": counts.get(g.id, 0),
                 "stages": stages.get(g.id, {}),
                 "workflow_preview": previews.get(g.id, []),
+                "cloud_status": g.cloud_status,
+                "cloud_pending_name": g.cloud_pending_name,
                 "apps_total": status["apps_total"],
                 "apps_authenticated": status["apps_authenticated"],
                 "ready": status["ready"],
@@ -318,8 +339,9 @@ class GroupsMixin:
             raise _CommandError("invalid_input", "name is required")
         workspace_id = str(payload.get("workspace_id") or "").strip() or LOCAL_WORKSPACE_ID
         group = create_group(name, workspace_id=workspace_id)
-        self._sync_group_to_cloud(group, workspace_id)
-        return {"group": group.model_dump(mode="json")}
+        problems: list = []
+        self._sync_group_to_cloud(group, workspace_id, problems)
+        return {"group": group.model_dump(mode="json"), "cloud_problem": problems[0] if problems else None}
 
     def cmd_rename_group(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_core.storage.group_store import get_group, save_group
@@ -333,8 +355,9 @@ class GroupsMixin:
             raise _CommandError("group_not_found", f"No group {group_id}")
         group.name = name
         group = save_group(group)
-        self._sync_group_to_cloud(group, group.workspace_id)
-        return {"group": group.model_dump(mode="json")}
+        problems: list = []
+        self._sync_group_to_cloud(group, group.workspace_id, problems)
+        return {"group": group.model_dump(mode="json"), "cloud_problem": problems[0] if problems else None}
 
     def cmd_delete_group(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Delete a group, reassigning its workflows to Default rather than
@@ -349,6 +372,11 @@ class GroupsMixin:
             raise _CommandError("group_not_found", f"No group {group_id}")
         if group.name == "Default":
             raise _CommandError("cannot_delete_default", "The Default group cannot be deleted.")
+        if group.cloud_status == "approved":
+            raise _CommandError(
+                "ask_admin_to_delete",
+                "Your company shares this group, so only your admin can delete it, from the Conxa dashboard.",
+            )
 
         default_group = ensure_default_group(group.workspace_id)
         for wf in list_workflows(group.workspace_id):
