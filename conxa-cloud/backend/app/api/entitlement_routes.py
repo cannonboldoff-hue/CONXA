@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
+import urllib.parse
+import urllib.request
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from conxa_core.config import settings
 from app.api.deps import check_builder, current_principal, entitlement_http_error
 from app.api.machine_binding import register_request_machine
 from app.api.updates_routes import _require_admin
@@ -267,6 +271,23 @@ def post_claim_execute_grant(body: ClaimExecuteGrantBody, request: Request) -> d
         raise entitlement_http_error(exc) from exc
 
 
+def _clerk_org_name(org_id: str) -> str | None:
+    """The organisation's real name. The stored one is whatever the last sign-in wrote, and a desktop
+    sign-in token has no organisation name, so a seat holder would see "Workspace" (EXEC-74 e)."""
+    secret = settings.clerk_secret_key.strip()
+    if not secret or not org_id.startswith("org_"):
+        return None
+    req = urllib.request.Request(f"https://api.clerk.com/v1/organizations/{urllib.parse.quote(org_id, safe='')}")
+    req.add_header("Authorization", f"Bearer {secret}")
+    req.add_header("Accept", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return str(json.loads(resp.read().decode("utf-8")).get("name") or "").strip() or None
+    except Exception:  # noqa: BLE001
+        logger.warning("clerk_org_name_failed workspace_id=%s", org_id, exc_info=True)
+        return None
+
+
 @router.get("/execute/contexts")
 def get_execute_contexts(request: Request) -> dict[str, Any]:
     """Conxa Execute's personal/team context switcher: every workspace this
@@ -307,11 +328,16 @@ def get_execute_contexts(request: Request) -> dict[str, Any]:
         ws_id = grant["workspace_id"]
         if ws_id in contexts:
             continue  # already have Execute via full membership — no need to also show the grant
-        contexts[ws_id] = {"workspace_id": ws_id, "workspace_name": workspace_name_for(ws_id), "kind": "grant"}
+        name = _clerk_org_name(ws_id) or workspace_name_for(ws_id)
+        contexts[ws_id] = {"workspace_id": ws_id, "workspace_name": name, "kind": "grant"}
 
     for ws_id in list(contexts):
         if not access.may_use_execute(principal, ws_id, contexts[ws_id]["kind"]):
             del contexts[ws_id]
+
+    if not contexts:
+        # Solo user with no team or grant: their own workspace is the only one left.
+        contexts[personal_id] = {"workspace_id": personal_id, "workspace_name": "Personal", "kind": "member"}
 
     for ctx in contexts.values():
         try:
@@ -322,10 +348,6 @@ def get_execute_contexts(request: Request) -> dict[str, Any]:
             # that's been silently failing for a workspace was invisible.
             logger.warning("execute_pool_status_failed workspace_id=%s", ctx["workspace_id"], exc_info=True)
             ctx["credits_remaining"] = None
-
-    if not contexts:
-        # Solo user with no team or grant: their own workspace is the only one left.
-        contexts[personal_id] = {"workspace_id": personal_id, "workspace_name": "Personal", "kind": "member"}
 
     return {"contexts": list(contexts.values()), "active_workspace_id": principal.workspace_id}
 
