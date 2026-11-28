@@ -141,4 +141,13 @@ function makeChatCompletion({ targetWorkspaceId, sessionId, timeoutMs, onDelta }
   };
 }
 
-module.exports = { getContexts, makeChatCompletion, baseUrl };
+/** { all, skills: [slug] } — what this person may run in one workspace. */
+async function getCatalog(workspaceId) {
+  const resp = await authedFetch(`/api/v1/execute/catalog?workspace_id=${encodeURIComponent(workspaceId)}`, {
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!resp.ok) throw Object.assign(new Error(`execute_api_http_${resp.status}`), { status: resp.status });
+  return resp.json();
+}
+
+module.exports = { getContexts, getCatalog, makeChatCompletion, baseUrl };
