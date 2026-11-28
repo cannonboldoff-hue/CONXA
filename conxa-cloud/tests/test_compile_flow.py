@@ -1629,3 +1629,30 @@ def test_an_unticked_completion_check_is_retired_through_the_answer_path(env):
     effect = read_skill(skill_id)["skills"][0]["steps"][3]["validation"]["effect"]
     assert effect["checks"][0]["calibrated"] is False and effect["checks"][0]["calibration_basis"] == ["author_unticked"]
     assert not has_real_proof(effect)
+
+
+def test_approve_first_is_kept_when_a_rebuild_judges_the_step_undoable_and_no_longer_asks(env, monkeypatch):
+    # BUILD-111 (3): the person's "yes" lives on the step; a rebuild whose model says "can be undone" cannot drop it.
+    from conxa_compile.conversation import clarify
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    b, wf, _out = env
+    _fake_compile(b, wf)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
+    card = _cards(wf.id, "clarify_question")[0]
+    assert b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": card["card_id"], "action": "choose",
+                              "payload": {"choice": "yes"}}, "r")["ok"]
+
+    def guarded_step():
+        steps = read_skill(get_workflow(wf.id).skill_id)["skills"][0]["steps"]
+        marked = [i for i, s in enumerate(steps)
+                  if ((s.get("signals") or {}).get("semantic") or {}).get("effect_judgement", {}).get("person") == "irreversible"]
+        assert len(marked) == 1 and steps[marked[0]]["consequence"] == "irreversible"
+        assert "agent_span" in str(steps[marked[0] - 1]["action"])
+
+    guarded_step()
+    real = clarify.generate_questions
+    monkeypatch.setattr(clarify, "generate_questions", lambda *a, **k: [q for q in real(*a, **k) if q["kind"] != "confirm"])
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid2")
+    guarded_step()

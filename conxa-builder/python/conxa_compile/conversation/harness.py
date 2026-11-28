@@ -587,22 +587,24 @@ def _proposal_title(p: dict[str, Any]) -> str:
 # ── the extra model calls ───────────────────────────────────────────────────────────────────
 
 
-def map_free_text_to_choice(card: dict[str, Any], text: str) -> str | None:
-    """Free text → one of the card's allowed choice ids, or None for "unclear". An exact id or
-    label match needs no model; otherwise one short ``chat_map_answer`` call decides, and any id
+def map_free_text_to_choice(card: dict[str, Any], text: str) -> str | list[str] | None:
+    """Free text → one of the card's allowed choice ids (a list of them for a tick-list), or None for "unclear". An
+    exact id or label match needs no model; otherwise one short ``chat_map_answer`` call decides, and any id
     not on the card is treated as unclear."""
     choices = [c for c in card.get("choices") or [] if isinstance(c, dict) and c.get("id")]
     allowed = {str(c["id"]) for c in choices}
     needle = text.strip().lower()
+    multi = bool(card.get("multi"))
     for c in choices:
         if needle in (str(c["id"]).lower(), str(c.get("label") or "").strip().lower()):
-            return str(c["id"])
+            return [str(c["id"])] if multi else str(c["id"])
     from conxa_compile.llm.client import call_llm
 
     payload = {"user_text": (
         f"Question: {card.get('title')}\n"
         f"Allowed choices: {[{'id': c['id'], 'label': c.get('label'), 'detail': c.get('detail')} for c in choices]}\n"
         f"The person replied: {text}"
+        + ("\nThis is a tick-list: they may mean several. Put every one they mean in \"choice\" as a JSON array of ids." if multi else "")
     )}
     try:
         data = call_llm("chat_map_answer", payload, min(30_000, _timeout()))
@@ -612,7 +614,12 @@ def map_free_text_to_choice(card: dict[str, Any], text: str) -> str | None:
         if type(exc).__name__ in ("QuotaExceeded", "EntitlementBlocked"):
             raise
         return None
-    pick = str((data or {}).get("choice") or "").strip() if isinstance(data, dict) else ""
+    raw = (data or {}).get("choice") if isinstance(data, dict) else None
+    if multi:
+        # All or nothing: one id that is not on the card makes the whole answer unclear.
+        picks = [str(p).strip() for p in (raw if isinstance(raw, list) else [raw]) if p]
+        return picks if picks and all(p in allowed for p in picks) else None
+    pick = str(raw or "").strip()
     return pick if pick in allowed else None
 
 

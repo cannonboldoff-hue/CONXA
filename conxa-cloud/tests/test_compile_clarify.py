@@ -297,9 +297,10 @@ def test_answers_become_only_existing_mutations():
     assert plan_answer(_q(doc, "popup"), {"choice": "dismiss"}, doc)[0] == [{"op": "confirm_optional", "step_key": keys[4], "keep_as_step": False}]
     assert plan_answer(_q(doc, "popup"), {"choice": "once"}, doc)[0][0]["keep_as_step"] is True
 
-    # confirm: yes inserts a review before the step; no does nothing
+    # confirm: yes keeps the person's answer on the step and inserts a review before it; no does nothing
     ops, receipt = plan_answer(_q(doc, "confirm"), {"choice": "yes"}, doc)
-    assert ops[0]["op"] == "insert_review" and ops[0]["before_step_key"] == keys[5] and receipt == "Someone approves it first"
+    assert ops[0] == {"op": "effect_person", "step_key": keys[5]}
+    assert ops[1]["op"] == "insert_review" and ops[1]["before_step_key"] == keys[5] and receipt == "Someone approves it first"
     assert plan_answer(_q(doc, "confirm"), {"choice": "no"}, doc)[0] == []
 
 
@@ -1075,3 +1076,66 @@ def test_a_recorded_suggestion_row_becomes_an_inert_contains_binding_and_a_plain
     row = {"tag": "li", "classes": ["r"], "outer_html": "<li class='r'><span>Carol Ann</span></li>"}
     plain = _searched_row_binding({"ancestors": [row, {"tag": "ul", "classes": [], "outer_html": "<ul></ul>"}]}, ["Carol"])
     assert plain.match == "whole" and plain.self_target is False
+
+
+def test_words_after_a_route_change_inside_the_same_page_stay_ticked():
+    # BUILD-95 (4): saucedemo's "Thank you for your order!" arrives on a route change inside one page.
+    doc = _doc([_step("click", "finish_order", state={"after": {"document": "same"}}, validation={"assertions": [
+        {"type": "text_present", "target": "Thank you for your order!", "required": False},
+        {"type": "url_pattern", "target": r"^https://shop\.example/done", "required": False}]})])
+    done = next(q for q in generate_questions(doc) if q["kind"] == "done_when")
+    assert next(c for c in done["choices"] if "Thank you" in c["label"])["selected"] is True
+
+
+def test_different_every_time_brings_the_date_input_back_after_it_was_fixed():
+    # BUILD-32 (b): unticked in "which of these change?" first, the date answer then did nothing and its receipt was untrue.
+    import datetime
+
+    from conxa_compile.conversation.clarify import plan_answer
+
+    doc = _date_doc()
+    q = next(q for q in generate_questions(doc, today=datetime.date(2026, 10, 24), limit=None) if q["kind"] == "relative_date")
+    doc["skills"][0]["steps"][0].update(value="2026-10-31", input_binding=None)
+    ops, _ = plan_answer(q, {"choice": "fixed_input"}, doc)
+    assert ops == [{"op": "patch", "step_key": q["step_keys"][0], "patch": {"value": "{{due_date}}"}}]
+
+
+def test_a_row_question_offers_only_what_the_compiler_bound():
+    # BUILD-32 (a): text rows only. The answer confirms the compiled binding or changes nothing; no positional choice.
+    doc = _doc([_step("click", "delete_row", consequence="irreversible",
+                      entity_binding={"container_selector": "tbody > tr", "identifier": "PO-1", "match": "exact"})])
+    q = next(q for q in generate_questions(doc, limit=None) if q["kind"] == "confirm_row")
+    assert [c["id"] for c in q["choices"]] == ["yes", "no"] and "PO-1" in q["title"]
+    ops, _ = plan_answer(q, {"choice": "yes"}, doc)
+    assert ops == [{"op": "patch", "step_key": q["step_keys"][0], "patch": {"entity_binding": {"confirmed": True}}}]
+    assert plan_answer(q, {"choice": "no"}, doc)[0] == []
+
+
+def test_free_words_can_tick_several_boxes_but_never_one_that_is_not_on_the_card(monkeypatch):
+    # BUILD-32 (d)
+    from conxa_compile.conversation import harness
+    from conxa_compile.llm import client
+
+    card = {"multi": True, "title": "Which change?", "choices": [{"id": "po", "label": "PO"}, {"id": "desc", "label": "Description"}]}
+    monkeypatch.setattr(client, "call_llm", lambda *a, **k: {"choice": ["po", "desc"]})
+    assert harness.map_free_text_to_choice(card, "the order one and what it says") == ["po", "desc"]
+    monkeypatch.setattr(client, "call_llm", lambda *a, **k: {"choice": ["po", "made_up"]})
+    assert harness.map_free_text_to_choice(card, "the order one") is None
+    assert harness.map_free_text_to_choice(card, "description") == ["desc"]
+
+
+def test_always_the_same_pick_on_a_step_that_cannot_be_undone_locks_to_the_recorded_name():
+    # BUILD-108: "No" changed nothing, so publish stayed blocked until someone opened Human Edit.
+    doc = _doc([_step("click", "pick_employee", consequence="irreversible",
+                      identity_bundle={"fingerprint": {"inner_text": "Amelia Brown"}},
+                      entity_binding={"container_selector": '[role="listbox"] > [role="option"]', "identifier": "{{employee}}",
+                                      "match": "contains", "self_target": True})], inputs=[{"id": "employee"}])
+    q = next(q for q in generate_questions(doc, limit=None) if q["kind"] == "pick_match")
+    assert "Amelia Brown" in q["choices"][1]["detail"]
+    ops, _ = plan_answer(q, {"choice": "no"}, doc)
+    assert ops[0]["patch"]["entity_binding"] == {"identifier": "Amelia Brown", "match": "whole", "confirmed": True,
+                                                 "recorded_matches": 0}
+    # a step that can be undone keeps what it did before: nothing changes, it finds the pick the way it was recorded
+    doc["skills"][0]["steps"][0]["consequence"] = "reversible"
+    q = next(q for q in generate_questions(doc, limit=None) if q["kind"] == "pick_match")
+    assert plan_answer(q, {"choice": "no"}, doc)[0] == []

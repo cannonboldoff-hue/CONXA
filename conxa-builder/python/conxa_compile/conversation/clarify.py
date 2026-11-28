@@ -155,12 +155,12 @@ def _question(kind: str, qid: str, title: str, body: str, choices: list[dict[str
 
 
 def unsupported_sentence(dropped: list[dict[str, Any]] | None) -> str:
-    """The plain line for drawing the recording could not keep ('' when there was none). Code-written, so a summary
-    can never claim the drawing is in the workflow (WF-8 8.12)."""
+    """The plain line for drawing and dragging the recording could not keep ('' when there was none). Code-written, so a
+    summary can never claim they are in the workflow (WF-8 8.12, BUILD-110 (7))."""
     n = sum(1 for d in dropped or [] if isinstance(d, dict) and d.get("pass") == "unsupported")
     if not n:
         return ""
-    return (f"Drawing, or clicking in a drawing area, can’t be recorded yet, so "
+    return (f"Dragging, and drawing, clicking or pressing keys in a drawing area, can’t be recorded yet, so "
             f"{'this action was' if n == 1 else f'these {n} actions were'} left out. The workflow won’t do them.")
 
 
@@ -522,7 +522,9 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
         # A step that landed on another page (its landing is a url_pattern) was last seen on the page it left: words
         # from that moment are often a search box's suggestions, gone once it works. Offered, never ticked for the
         # person (WF-4 Leg C: ticked, they failed every run). An unticked check cannot fail a run.
-        landed = any(isinstance(a, dict) and a.get("type") == "url_pattern" for a in assertions)
+        # A route change inside the same page is not a landing: those words are still on screen (BUILD-95 (4)).
+        landed = (any(isinstance(a, dict) and a.get("type") == "url_pattern" for a in assertions)
+                  and ((steps[i].get("state") or {}).get("after") or {}).get("document") != "same")
         for j, a in enumerate(assertions):
             if isinstance(a, dict) and a.get("type") in _ASSERTION_TYPES and not a.get("required") and _offerable(doc, steps[i], a, memo):
                 checks.append({"id": f"{keys[i]}#{j}", "step_key": keys[i], "assertion": a, "landed": landed})
@@ -841,7 +843,7 @@ def generate_questions(
                     {"id": "yes", "label": "Yes, ask for approval first", "detail": "One yes or no question before the list starts."},
                     {"id": "no", "label": "No, just do it", "detail": "It goes ahead without asking."},
                 ],
-                step_keys_=[keys[i]], step_name=name,
+                step_keys_=[keys[i]], step_name=name, cannot_undo=True,
                 prompt=f"About to go through every row of the list, each ending with “{name}”, which can’t be undone. "
                        "Should it go ahead?",
             ))
@@ -853,7 +855,7 @@ def generate_questions(
                 {"id": "yes", "label": "Yes, ask for approval first", "detail": f"A yes or no question appears before “{name}”."},
                 {"id": "no", "label": "No, just do it", "detail": "It goes ahead without asking."},
             ],
-            step_keys_=[keys[i]], step_name=name,
+            step_keys_=[keys[i]], step_name=name, cannot_undo=True,
         ))
 
     # 2b ─ a step that can't be undone and acts on one row of a list: is it the right row? The publish gate and the
@@ -904,6 +906,11 @@ def generate_questions(
         if not (isinstance(eb, dict) and eb.get("match") == "contains" and eb.get("container_selector") and m) or eb.get("confirmed"):
             continue
         name, label = step_name(s), _humanize(m.group(1)).lower()
+        # A step that can't be undone cannot stay without a row guard, so "No" locks it to the suggestion recorded.
+        fp = (s.get("identity_bundle") or {}).get("fingerprint") or {}
+        picked = str(fp.get("inner_text") or "").strip() if s.get("consequence") == "irreversible" else ""
+        same = (f"Only ever picks the suggestion that reads “{picked[:60]}”. If none or several do, it stops."
+                if picked else f"Always picks “{name}”, whatever is typed.")
         out.append(_question(
             "pick_match", f"pick_match:{keys[i]}", f"When this runs with another {label}, should it pick the suggestion that shows it?",
             f"While recording, you typed a {label} and then picked “{name}” from the list that appeared. If you say yes, each "
@@ -911,9 +918,9 @@ def generate_questions(
             f"instead of guessing.{_twin_rows_sentence(eb, doc)}",
             [
                 {"id": "yes", "label": "Yes, pick the one that shows it", "detail": "Follows the value each run is given."},
-                {"id": "no", "label": "No, always pick the same one", "detail": f"Always picks “{name}”, whatever is typed."},
+                {"id": "no", "label": "No, always pick the same one", "detail": same},
             ],
-            step_keys_=[keys[i]], step_name=name,
+            step_keys_=[keys[i]], step_name=name, picked_text=picked,
         ))
 
     # 2d ─ a captured value whose words change every run sits in a list: always the Nth result? Same kind and answer as
@@ -1576,6 +1583,7 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
 
     ``{"op": "patch", "step_key", "patch"}``        — ``cmd_patch_step`` (the gated mutation)
     ``{"op": "insert_review", "before_step_key", "prompt", "title"}`` — insert + configure a confirm-only (question-only) agent span
+    ``{"op": "effect_person", "step_key"}``         — the person's "this can't be undone", stored on the step
     ``{"op": "confirm_optional", "step_key", "keep_as_step"}``
     ``{"op": "drop_inputs", "ids"}``                — remove inputs nothing references any more
     ``{"op": "delete_step", "step_key"}``           — ``cmd_delete_step`` (an extract the person decided not to report)
@@ -1645,6 +1653,12 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
             if question.get("binding"):
                 ops.append({"op": "drop_inputs", "ids": [question["binding"]]})
             return ops, "Always the date you picked"
+        # "Which of these change?" is asked first and may have fixed this date already: make it an input again.
+        if question.get("binding"):
+            token = "{{%s}}" % question["binding"]
+            steps = _steps(doc)
+            if any(key == keys[0] and str(steps[i].get("value") or "") != token for i, key in enumerate(step_keys(steps))):
+                ops.append({"op": "patch", "step_key": keys[0], "patch": {"value": token}})
         return ops, "Whoever uses it still fills it in"
 
     if kind == "skip_when_empty":
@@ -1706,6 +1720,11 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
     if kind == "confirm":
         if answer.get("choice") == "yes":
             name = question.get("step_name") or "this step"
+            # The person's "ask first" is kept on the step, so a rebuild's model cannot talk it away (BUILD-111 (3)).
+            # "No, just do it" writes nothing: not wanting to be asked does not mean it can be undone.
+            # Not for "check first" asked before the build on a step nothing judged irreversible (replay.py).
+            if question.get("cannot_undo"):
+                ops.append({"op": "effect_person", "step_key": keys[0]})
             ops.append({"op": "insert_review", "before_step_key": keys[0], "title": f"Confirm before “{name}”",
                         "prompt": question.get("prompt") or f"About to run “{name}”, which can’t be undone. Should it go ahead?"})
             return ops, "Someone approves it first"
@@ -1722,6 +1741,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         if answer.get("choice") == "yes":
             ops.append({"op": "patch", "step_key": keys[0], "patch": {"entity_binding": {"confirmed": True}}})
             return ops, f"Always reads the {nth} result" if nth else "Picks the suggestion that shows what it is given"
+        if not nth and question.get("picked_text"):
+            ops.append({"op": "patch", "step_key": keys[0], "patch": {"entity_binding": {
+                "identifier": question["picked_text"], "match": "whole", "confirmed": True, "recorded_matches": 0}}})
         return ops, "Finds it the way it was recorded" if nth else "Always picks the same suggestion"
 
     if kind == "fork_then":

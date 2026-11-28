@@ -143,7 +143,8 @@ def test_a_repeated_step_that_cannot_be_undone_is_approved_once_before_it_starts
     confirms = [q for q in clarify.generate_questions(out, limit=None) if q["kind"] == "confirm"]
     assert len(confirms) == 1 and "before it starts" in confirms[0]["title"]
     ops, _ = clarify.plan_answer(confirms[0], {"choice": "yes"}, out)
-    assert ops[0]["op"] == "insert_review" and "every row of the list" in ops[0]["prompt"]
+    assert [o["op"] for o in ops] == ["effect_person", "insert_review"]
+    assert "every row of the list" in ops[1]["prompt"]
 
 
 def test_same_entries_also_fixes_a_check_elsewhere_that_names_a_value():

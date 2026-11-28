@@ -434,6 +434,7 @@ class CompileFlowMixin:
         # What the person already settled before this rebuild (a pencil on an earlier question) is not asked again
         # while the question is the same one; the answer is replayed onto the new document instead.
         questions, carried_steps = self._flow_carry_settled(workflow_id, questions, result["skill_id"])
+        carried_steps += self._flow_keep_approvals(workflow_id, questions, result["skill_id"], seq_by_key)
         replayed_steps += carried_steps
         doc_now = read_skill(result["skill_id"]) or doc_now
         # Worth a person's attention? Shadow mode only records the decision; "on" lets the compiler's default
@@ -621,6 +622,35 @@ class CompileFlowMixin:
                 continue
             q.update(status="answered", answer=prev["answer"], receipt=receipt, carried=True)
         return questions, added
+
+    def _flow_keep_approvals(self, workflow_id: str, questions: list[dict[str, Any]], skill_id: str,
+                             seq_by_key: dict[str, Any]) -> int:
+        """An earlier "yes, ask for approval first" holds even when the rebuild no longer asks (its model now says the
+        step can be undone). Returns the steps added."""
+        import uuid
+
+        from conxa_compile.conversation import clarify, clarify_store
+
+        asked = {(q.get("unknown") or {}).get("slot") for q in questions}
+        added = 0
+        for slot, prev in ((clarify_store.load(workflow_id) or {}).get("ledger") or {}).items():
+            if (slot in asked or prev.get("kind") != "confirm" or prev.get("status") != "answered"
+                    or (prev.get("answer") or {}).get("choice") != "yes"):
+                continue
+            # By recorded event, which survives a rebuild; a step with no recorded event is named by its key.
+            events = set(slot.partition(":")[2].split(","))
+            named = str(prev.get("qid") or "").partition(":")[2]
+            key = next((k for k, seq in seq_by_key.items() if seq is not None and str(seq) in events), None) or (
+                named if named in seq_by_key else None)
+            if key is None:
+                continue
+            question = {"kind": "confirm", "step_keys": [key], "cannot_undo": True}
+            try:
+                ops, _receipt = clarify.plan_answer(question, prev["answer"], {})
+                added += self._run_clarify_ops(skill_id, ops, f"approval_{uuid.uuid4().hex[:8]}")
+            except Exception:  # noqa: BLE001 -- the step is gone or cannot take it: nothing to keep
+                continue
+        return added
 
     def _flow_reevaluate_safe(self, workflow_id: str) -> None:
         try:
@@ -1110,12 +1140,16 @@ class CompileFlowMixin:
         try:
             from conxa_compile.conversation import clarify
 
-            if not question.get("multi") and not clarify.is_safety_question(question):
-                # The model may say the wish is an option after all, but only one that holds every word of it.
+            if not clarify.is_safety_question(question):
+                # The model may say the wish is an option (or, on a tick-list, some options) after all, but only
+                # when they hold every word of it.
                 pick = harness.map_free_text_to_choice(question, text)
-                choice = next((c for c in question.get("choices") or [] if c.get("id") == pick), None)
-                if choice is not None and clarify.adds_nothing(text, choice):
-                    return self._card_clarify_question(thread_id, card, "choose", {"choice": pick}, rid, sink)
+                ids = pick if isinstance(pick, list) else [pick]
+                chosen = [c for c in question.get("choices") or [] if c.get("id") in ids]
+                held = {k: " ".join(str(c.get(k) or "") for c in chosen) for k in ("label", "detail")}
+                if chosen and clarify.adds_nothing(text, held):
+                    answer = {"selected": pick} if isinstance(pick, list) else {"choice": pick}
+                    return self._card_clarify_question(thread_id, card, "choose", answer, rid, sink)
             from conxa_core.storage.json_store import read_skill
 
             doc = read_skill(ctx["skill_id"]) or {}
@@ -1443,6 +1477,21 @@ class CompileFlowMixin:
                 self.cmd_patch_step({"skill_id": skill_id, "step_index": index_of(parent_key), "patch": op["patch"],
                                      **({"path": body_path} if body_path else {})}, rid)
                 self._log_edit("patch_step", skill_id, before, source="clarify", proposal_id=None)
+            elif kind == "effect_person":
+                # Written straight to the skill: the edit gate refuses `signals`, and only a person's answer gets here.
+                doc = read_skill(skill_id) or {}
+                step = doc["skills"][0]["steps"][index_of(op["step_key"])]
+                # shortcut: in a repeat, only inner steps already marked irreversible; none after a rebuild that judged
+                # them all undoable (the approval before the repeat is still re-added).
+                body = (step.get("for_each") or {}).get("steps") or [] if isinstance(step.get("for_each"), dict) else None
+                for target in [step] if body is None else [b for b in body if b.get("consequence") == "irreversible"]:
+                    signals = target.setdefault("signals", {})
+                    semantic = signals.setdefault("semantic", {})
+                    semantic["effect_judgement"] = {**(semantic.get("effect_judgement") or {}), "person": "irreversible"}
+                    target["consequence"] = "irreversible"
+                    if isinstance(target.get("identity_bundle"), dict):
+                        target["identity_bundle"]["destructive"] = True
+                write_skill(skill_id, doc)
             elif kind == "insert_review":
                 i = index_of(op["before_step_key"])
                 if i <= 0:
