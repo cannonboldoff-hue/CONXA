@@ -6,6 +6,7 @@ import { formatAmount, formatPeriod, formatPrice, normalizePlan } from '@/billin
 import { SectionHeader } from '../primitives/SectionHeader'
 import { Reveal } from '../primitives/Reveal'
 import { GlowButton } from '../primitives/GlowButton'
+import { BOOKING_HREF } from '../home/ui'
 
 /**
  * Static mirror of the backend's TIER_INFO (cashfree_routes.py) — prices and
@@ -113,7 +114,7 @@ export const TIER_CTA: Record<string, { label: string; href: string }> = {
   free: { label: 'Start for free', href: '/sign-up' },
   starter: { label: 'Start on Team', href: '/sign-up' },
   pro: { label: 'Start on Business', href: '/sign-up' },
-  enterprise: { label: 'Talk to us', href: '/docs/support' },
+  enterprise: { label: 'Talk to us', href: BOOKING_HREF },
 }
 
 function TierCard({ plan, highlighted }: { plan: Plan; highlighted: boolean }) {
@@ -234,10 +235,10 @@ export function PricingTable({ compact = false }: { compact?: boolean } = {}) {
             </p>
           </div>
           <div>
-            <p className="text-sm font-medium text-[#f4f5f7]">Same model on every plan</p>
+            <p className="text-sm font-medium text-[#f4f5f7]">AI models</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Plans differ by people, volume and controls, not by model quality. BYOK is an Enterprise option, for
-              teams that need their own key for compliance or cost control.
+              The AI model can differ between plans. Enterprise can use its own AI account for building; the
+              recording video and run reports still go through Conxa.
             </p>
           </div>
           <div>

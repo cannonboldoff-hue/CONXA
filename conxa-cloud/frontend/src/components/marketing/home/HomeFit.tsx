@@ -37,6 +37,13 @@ export function HomeFit() {
           </Icon>
           Forms, lists and files
         </li>
+        <li className={`${TILE} border-[1.5px] border-[#4ade80]`}>
+          <Icon color="#4ade80">
+            <rect x="3" y="4" width="18" height="12" rx="1.5" />
+            <path d="M8 20h8M12 16v4" />
+          </Icon>
+          On a Windows computer
+        </li>
       </ul>
       <ul aria-label="Not a fit today" className={`${GRID} mt-3 text-[#9ba3af]`}>
         <li className={`${TILE} border-[1.5px] border-dashed border-[#f87171]/60`}>

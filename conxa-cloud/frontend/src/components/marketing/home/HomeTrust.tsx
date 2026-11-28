@@ -33,7 +33,7 @@ export function HomeTrust() {
           <span style={{ position: "absolute", left: "calc(8% + 122px)", top: "154px", animation: "hx-pop72 6s infinite" }}><svg width="28" height="28" viewBox="0 0 16 16" fill="none" stroke="#16a34a" strokeWidth="2.4"><path d="M3 8.5 6.5 12 13 4.5"></path></svg></span>
         </div>
         <h3 style={{ margin: "6px 0 0", fontSize: "20px" }}>2. Asks your AI, then checks</h3>
-        <p style={{ margin: "0", color: "#9ba3af" }}>For a moved button. Not when it runs on a schedule or from a form.</p>
+        <p style={{ margin: "0", color: "#9ba3af" }}>For a moved button. Not when it runs on a schedule.</p>
       </li>
       <li style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         <div role="img" aria-label="Animation: two identical Delete buttons, so it stops and says why instead of choosing one" style={{ position: "relative", height: "220px", overflow: "hidden", borderRadius: "14px", background: "#f8fafc", color: "#111827", fontFamily: "system-ui, sans-serif", fontSize: "13px" }}>

@@ -1,5 +1,6 @@
 import { Reveal } from '../primitives/Reveal'
 import { GlowButton } from '../primitives/GlowButton'
+import { BOOKING_HREF } from '../home/ui'
 
 export function FinalCta() {
   return (
@@ -23,8 +24,8 @@ export function FinalCta() {
         <Reveal delay={0.16}>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <GlowButton href="/sign-up">Start for free</GlowButton>
-            <GlowButton href="/docs/support" variant="ghost">
-              Book a demo
+            <GlowButton href={BOOKING_HREF} variant="ghost">
+              Book a walkthrough
             </GlowButton>
           </div>
         </Reveal>

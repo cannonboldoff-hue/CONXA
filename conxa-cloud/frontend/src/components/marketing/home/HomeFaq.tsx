@@ -11,7 +11,7 @@ const FAQ = [
   ],
   [
     'Which AI assistants work with it?',
-    'Assistants that can use tools on your computer, such as Claude Desktop. They connect through a standard called MCP. The installer also connects Conxa to others, such as Cursor and VS Code. No assistant? Fill in a simple form in the Conxa Execute app instead (you sign in to Conxa).',
+    'Assistants that can use tools on your computer, such as Claude Desktop. They connect through a standard called MCP. The installer also connects Conxa to others, such as Cursor and VS Code. No assistant? Use the Conxa Execute app and ask in chat (you sign in to Conxa).',
   ],
   [
     'Can it do the wrong thing?',

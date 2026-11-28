@@ -305,8 +305,9 @@ function ByokForm({ existing, onDone }: { existing?: ByokKeyStatus; onDone: () =
         />
       </div>
       <p className="text-xs leading-5 text-zinc-500">
-        Compiles run against your own Azure OpenAI deployment — no screenshot of your systems ever
-        leaves your tenancy. The key is AES-256-GCM encrypted and never sent back to the browser.
+        Compile AI calls go to your own Azure OpenAI deployment. The recording video, run reports and
+        some other AI checks still go through Conxa. The key is AES-256-GCM encrypted and never sent back
+        to the browser.
       </p>
       <div className="flex justify-end gap-2">
         {existing?.configured ? (

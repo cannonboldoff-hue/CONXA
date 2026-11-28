@@ -12,7 +12,13 @@ const ROWS: { q: string; cells: Cell[] }[] = [
   { q: 'Do the same steps every time', cells: ['y', 'y', 'y', 'n', 'y'] },
   {
     q: 'Keep working when screens change',
-    cells: ['y', ['p', 'Partly, some can fix themselves with AI'], 'n', 'y', ['y', "Yes, they don't use screens"]],
+    cells: [
+      ['p', 'Partly, small changes on its own, bigger ones with your AI'],
+      ['p', 'Partly, some can fix themselves with AI'],
+      'n',
+      'y',
+      ['y', "Yes, they don't use screens"],
+    ],
   },
   { q: 'Work without AI choosing every click', cells: ['y', 'y', 'y', 'n', 'y'] },
   {
