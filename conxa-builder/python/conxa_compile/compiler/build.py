@@ -21,6 +21,7 @@ from conxa_compile.compiler.step_events import events_for_steps
 from conxa_compile.compiler.video_context import apply_video_context
 from conxa_compile.compiler.commit_ordering import lint_commit_ordering
 from conxa_compile.compiler.entity_binding import (
+    unify_panel_scopes,
     collect_input_literal_values,
     detect_entity_binding,
     POSITIONAL_ENGINES,
@@ -1403,6 +1404,9 @@ def _build_step(
     intent = normalize_compiler_intent(ev, llm_raw, policy)
     state_before = capture_state_snapshot(ev, before=True)
     state_after = capture_state_snapshot(ev, before=False)
+    if (ev.get("post_condition") or {}).get("document") == "same":
+        # A route change inside one page: the address changed but the page was not left (the done-when question reads this).
+        state_after["document"] = "same"
     state_diff = compare_state(state_before, state_after)
     state_diff = merge_dom_diff_evidence(ev, state_diff)
     ev_with_intent = dict(ev)
@@ -2113,6 +2117,7 @@ def compile_skill_package(
     # above) can now be upgraded to a run-input reference — this needs the full, deduplicated
     # set of declared inputs across the workflow, which only exists after the two calls above.
     upgrade_entity_binding_identifiers(steps, collect_input_literal_values(cleaned_events, pol))
+    unify_panel_scopes(steps, _recorded_page)
     # A run of clicks made inside one decision popup ("file already exists: Replace / Keep both /
     # Cancel") becomes ONE outcome_fork step instead of a replayed click or a try_dismiss. After
     # bindings (the fork copies finished steps) and before the report, the second opinion and the

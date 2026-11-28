@@ -443,6 +443,22 @@ def _scope_to_panel(container: str, above: list[dict[str, Any]], dom_html: str |
     return container
 
 
+def unify_panel_scopes(steps: list[Any], page_of: Any) -> None:
+    """Edit, typing and Save on one row each read their own saved page, so one can be scoped to its panel and another
+    not: the "item is missing" question was asked twice and the unscoped step refused on twin panels (BUILD-108).
+    Steps of one recorded page and identifier whose list differs only by that panel prefix all take the scoped one."""
+    # shortcut: lists that differ by more than a prefix (the row's classes change in edit mode) are left apart.
+    bound = [(page_of(s), s.entity_binding) for s in steps if s.entity_binding and s.entity_binding.identifier]
+    for page, eb in bound:
+        wider = [o for p, o in bound
+                 if p == page and o.identifier == eb.identifier
+                 and o.container_selector.endswith(" " + eb.container_selector)
+                 and " " not in o.container_selector[: -len(eb.container_selector) - 1]]
+        # Two different panels claim the same plain list: nothing says which one this step used.
+        if len({o.container_selector for o in wider}) == 1:
+            eb.container_selector, eb.recorded_matches = wider[0].container_selector, wider[0].recorded_matches
+
+
 def _is_suggestion_row(row: dict[str, Any], parent: dict[str, Any], segments: list[str], value: str) -> bool:
     """A list item the page offers as a choice (role option / menuitem, or inside a listbox / menu) whose words go beyond
     the typed value: picking it is "the suggestion that shows what was typed", not "this exact text"."""

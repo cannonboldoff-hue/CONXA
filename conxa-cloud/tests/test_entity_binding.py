@@ -701,3 +701,24 @@ def test_no_place_binding_without_a_saved_page_one_list_or_a_value():
     label = _price_capture()
     label["target"]["inner_text"] = "Price"                                                 # a label, not a value
     assert detect_entity_binding(label, dom_html=page).position == 0  # found by its words as before, never by place
+
+
+def test_steps_on_one_row_all_take_the_panel_scope():
+    """BUILD-108: Edit read a page with both panels, Save one with only its own: one list, one question, no twin refusal."""
+    from types import SimpleNamespace
+
+    from conxa_compile.compiler.entity_binding import unify_panel_scopes
+    from conxa_core.models.skill_spec import EntityBinding
+
+    def step(page, selector, ident="{{name}}"):
+        return SimpleNamespace(page=page, entity_binding=EntityBinding(container_selector=selector, identifier=ident))
+
+    plain, scoped = step("a", "tbody > tr"), step("a", "#results tbody > tr")
+    other_page, other_row = step("b", "tbody > tr"), step("a", "tbody > tr", ident="{{other}}")
+    unify_panel_scopes([plain, scoped, other_page, other_row], lambda s: s.page)
+    assert plain.entity_binding.container_selector == "#results tbody > tr"
+    assert other_page.entity_binding.container_selector == other_row.entity_binding.container_selector == "tbody > tr"
+    # two panels claim it: left alone, the runtime refuses rather than guess
+    plain = step("a", "tbody > tr")
+    unify_panel_scopes([plain, step("a", "#results tbody > tr"), step("a", "#recent tbody > tr")], lambda s: s.page)
+    assert plain.entity_binding.container_selector == "tbody > tr"
