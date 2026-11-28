@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -842,17 +843,22 @@ def test_on_dialog_does_not_auto_accept_it_holds_and_asks(monkeypatch) -> None:
     assert sess._pending_dialog[0] == request_id
 
 
-def test_on_dialog_in_auth_mode_still_auto_accepts() -> None:
-    """The login-capture browser's own pump loop never drains _pending_dialog (see
-    _run_sync_recorder's auth_mode gate), so holding a dialog there would hang that page
-    forever. Deliberately out of scope for this fix — preserve the old behavior in auth_mode."""
+def test_a_sign_in_box_is_held_for_the_person_and_cancelled_if_nobody_answers() -> None:
+    """EXEC-26: never answered on the person's behalf. Left unanswered it is Cancelled, never OK'd, and a sign-in
+    records nothing either way."""
     sess = RecordingSession(session_id="dialog-auth-mode", auth_mode=True)
-    dialog = _FakeDialog("alert", "Please sign in first")
+    asked: list[str] = []
+    sess.on_js_dialog_request = lambda request_id, dialog_type, message, default: asked.append(message)
+    dialog = _FakeDialog("confirm", "Sign out your other sessions?")
 
     sess._on_dialog(dialog)
+    assert asked == ["Sign out your other sessions?"]
+    assert dialog.accepted_with == [] and dialog.dismissed is False
 
-    assert dialog.accepted_with == [""]
-    assert sess._pending_dialog is None
+    sess._pending_dialog = (*sess._pending_dialog[:4], -1e9, None)  # long past the time limit
+    sess._drain_js_dialog_sync()
+    assert dialog.dismissed is True and dialog.accepted_with == []
+    assert sess._pending_dialog is None and sess._pending_payloads.empty()
 
 
 def test_resolve_js_dialog_is_queued_not_applied_directly() -> None:
@@ -1764,3 +1770,31 @@ def test_build_117_merged_typing_gives_its_number_back_and_a_cleared_box_says_so
     events = sess.snapshot_events()
     assert [e["extras"]["sequence"] for e in events] == [1, 2]
     assert events[1]["extras"]["cleared"] is True and "cleared" not in events[0]["extras"]
+
+
+def test_the_sign_in_handler_hands_a_pages_box_to_studio_marked_as_a_sign_in(monkeypatch, tmp_path):
+    """EXEC-26: without these callbacks the box is held with nobody told. A sign-in has no recording card, so the
+    event says `sign_in` for the renderer to show it."""
+    from types import SimpleNamespace
+
+    from conxa_core.storage import group_store
+    from handlers import groups
+
+    sent: list[dict] = []
+    sess = SimpleNamespace(session_id="signin-1", embedded=False, start=lambda: None)
+    app = SimpleNamespace(id="a1", name="CRM", login_url="https://x.example/login", success_url="")
+    monkeypatch.setattr(group_store, "get_group", lambda _gid: SimpleNamespace(apps=[app]))
+    monkeypatch.setattr(groups, "_pending_auth_path", lambda *_a: tmp_path / "state.pending")
+    monkeypatch.setattr(groups, "_recorder_registry", SimpleNamespace(create=lambda **_k: sess))
+    monkeypatch.setattr(groups, "_emit_event", lambda _rid, **fields: sent.append(fields))
+    host = SimpleNamespace(_rec_lock=threading.Lock(), _active_recording=None, _loop=SimpleNamespace(run=lambda _c: None))
+    owner = next(v for v in vars(groups).values() if isinstance(v, type) and "cmd_start_group_app_auth" in vars(v))
+
+    owner.cmd_start_group_app_auth(host, {"group_id": "g1", "app_id": "a1"}, "rid")
+    sess.on_js_dialog_request("q1", "confirm", "Continue?", "")
+    sess.on_js_dialog_resolved("q1")
+    sess.on_js_dialog_cancelled("q1")
+
+    assert [e["action"] for e in sent] == ["js_dialog_request", "js_dialog_resolved", "js_dialog_cancelled"]
+    assert all(e["sign_in"] is True and e["session_id"] == "signin-1" for e in sent)
+    assert sent[0]["message"] == "Continue?" and sent[0]["dialog_type"] == "confirm"

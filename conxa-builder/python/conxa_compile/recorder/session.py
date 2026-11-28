@@ -11,6 +11,7 @@ import time
 import uuid
 import zipfile
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from typing import Any, Literal
@@ -413,6 +414,13 @@ def check_group_sessions_sync(
     return results
 
 
+def _event_time(event: RecordedEvent) -> datetime:
+    try:
+        return datetime.fromisoformat(str(event.action.timestamp).replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
 @dataclass
 class RecordingSession:
     """
@@ -480,6 +488,9 @@ class RecordingSession:
     # or body, so nothing the person typed. Written as requests.json; the compiler reads which step sent work to the app
     # (an upload whose file pick sent nothing and whose Upload button did, compiler/effects.py::choose_file_presses).
     _mutating_requests: list[dict] = field(default_factory=list)
+    # Page-load requests not yet answered with a page, by URL: one of them may turn out to be a download
+    # (see _download_started_at).
+    _nav_requests: dict[str, Any] = field(default_factory=dict)
     # Wall-clock (monotonic) of each frame's most recent attach/navigate event, keyed by Python
     # object identity (stable for the frame's lifetime, unlike its URL which is empty mid-
     # transition). Used to defer bridge-install checks away from the exact instant a frame is
@@ -923,6 +934,7 @@ class RecordingSession:
             # A sign-in records nothing; it only notes the user name typed, as hashes (signin_names.py).
             page.expose_binding(signin_names.BINDING, self._on_sign_in_name_sync)
             page.add_init_script(signin_names.SCRIPT)
+            self._attach_dialog_listener(page)
             return
         page.expose_binding("__skillReport", self._binding_sink_sync)
         page.add_init_script(self._bridge_script)
@@ -1810,6 +1822,10 @@ class RecordingSession:
         self._on_frame_ready(frame)
 
     def _on_frame_navigated(self, frame: Any) -> None:
+        try:
+            self._nav_requests.pop(frame.url, None)  # it loaded a page, so it was not a download
+        except Exception:  # noqa: BLE001
+            pass
         self._frame_last_transition_ts[id(frame)] = time.monotonic()
         self._log_frame_lifecycle("navigated", frame)
         self._on_frame_ready(frame)
@@ -2131,7 +2147,14 @@ class RecordingSession:
                 event.extras["sequence"] = prev.extras.get("sequence", event.extras.get("sequence"))
                 self._materialized[-1] = event
             else:
-                self._materialized.append(event)
+                index = len(self._materialized)
+                if event.action.action == "download_observed":
+                    # It is queued once the file is saved, which can be after later actions. The compiler reads "the
+                    # step after this click is a download" as "this click downloads", so it goes where it started.
+                    started = _event_time(event)
+                    while index and _event_time(self._materialized[index - 1]) > started:
+                        index -= 1
+                self._materialized.insert(index, event)
         self._rewrite_events_jsonl(session_dir)
         metrics.inc("events_captured")
         hook = self.event_hook
@@ -2647,16 +2670,22 @@ class RecordingSession:
         }
 
     def _enqueue_synthetic(
-        self, kind: str, value_str: str, src_page: Any | None = None, tab_key: int | None = None
+        self, kind: str, value_str: str, src_page: Any | None = None, tab_key: int | None = None, at: str = ""
     ) -> None:
         """`tab_key` is id(page) for a page whose tab id is NOT yet assigned at enqueue time —
         a popup, which Playwright reports from inside its own event callback, a tick before
         _register_new_pages_sync gets to name it. Stashing the raw object key (no Playwright
         call, so it is safe from inside that callback) defers the lookup to the pump-loop
         drain, which runs after registration. Without it the event is stamped with the OPENER's
-        tab and the new tab never appears in the event stream at all."""
+        tab and the new tab never appears in the event stream at all.
+
+        `at` replaces the event's time with an earlier one the caller knows better (a download's start)."""
+        if self.auth_mode:
+            return  # a sign-in records nothing
         try:
             payload = self._make_synthetic_payload(kind, value_str, src_page)
+            if at:
+                payload["action"]["timestamp"] = at
             if tab_key is not None:
                 payload["_tab_key"] = tab_key
             if self._paused:
@@ -2772,9 +2801,30 @@ class RecordingSession:
             except Exception:  # noqa: BLE001 — the page closed: just wait
                 time.sleep(0.05)
 
+    def _download_started_at(self, url: str) -> str:
+        """When the person's action asked for this file, in the bridge's timestamp form. The download event arrives
+        only when the server starts answering, which can be after later clicks (BUILD-47), so the page request's own
+        start time is used.
+
+        shortcut: a link with the `download` attribute and a blob: file make no page request, so they get the time
+        the event arrived; a slow server there can still put the download after a later click."""
+        stamp = datetime.now(timezone.utc)
+        request = self._nav_requests.pop(url, None)
+        try:
+            while request is not None and request.redirected_from is not None:
+                request = request.redirected_from
+            started_ms = float(request.timing["startTime"]) if request is not None else 0.0
+            if started_ms > 0:
+                stamp = datetime.fromtimestamp(started_ms / 1000, timezone.utc)
+        except Exception:  # noqa: BLE001 -- the page went away: the event's time stands
+            pass
+        return stamp.isoformat().replace("+00:00", "Z")
+
     def _on_download(self, download: Any, src_page: Any | None = None) -> None:
+        started_at = ""
         try:
             began = time.monotonic()
+            started_at = self._download_started_at(download.url)
             zip_members: list[str] | None = None
             if self._downloads_dir is not None:
                 name = self._unique_download_name(
@@ -2808,7 +2858,7 @@ class RecordingSession:
             if zip_members is not None:
                 payload["zip_members"] = zip_members
             self._pump_until_grace(began, src_page)
-            self._enqueue_synthetic("download_observed", json.dumps(payload), src_page=src_page)
+            self._enqueue_synthetic("download_observed", json.dumps(payload), src_page=src_page, at=started_at)
         except Exception as exc:  # noqa: BLE001
             self.binding_errors.append(f"download_event_error: {exc!s}")
             # A download that did not land is still a download the author triggered: record it with
@@ -2826,6 +2876,7 @@ class RecordingSession:
                         "reason": str(exc)[:300],
                     }),
                     src_page=src_page,
+                    at=started_at,
                 )
             except Exception as exc2:  # noqa: BLE001
                 self.binding_errors.append(f"download_failure_event_error: {exc2!s}")
@@ -2906,23 +2957,13 @@ class RecordingSession:
         self._file_pick_results.put((request_id, paths))
 
     def _on_dialog(self, dialog: Any, src_page: Any | None = None) -> None:
-        # Deliberately NOT accepted/dismissed here (outside auth_mode). Merely registering this
+        # Deliberately NOT accepted/dismissed here. Merely registering this
         # listener already stops Chromium from rendering the native alert/confirm/prompt box at
         # all (Playwright intercepts Page.javascriptDialogOpening over CDP) — so auto-accepting
         # immediately, as this used to do unconditionally, made every dialog vanish before a
         # human could ever see or answer it, and a prompt() was always accepted with empty text.
         # Instead: stash it and ask the Studio; the pump loop (_drain_js_dialog_sync) resolves it
-        # once the human answers.
-        if self.auth_mode:
-            # The login-capture browser has its own separate pump loop that never drains
-            # _pending_dialog (see _run_sync_recorder's `if not self.auth_mode:` gate), so
-            # holding a dialog here would hang that page forever with no way to answer it.
-            # Out of scope for this fix (see TODO.md) — preserve the old auto-accept behavior.
-            try:
-                dialog.accept()
-            except Exception:  # noqa: BLE001
-                pass
-            return
+        # once the human answers. A sign-in window's box goes the same way (EXEC-26).
         try:
             if self._pending_dialog is not None:
                 # A second dialog can only fire once the first is resolved (the renderer is
@@ -3072,6 +3113,15 @@ class RecordingSession:
         except Exception:  # noqa: BLE001
             pass
 
+    def _close_unanswered_dialog(self, dialog: Any) -> None:
+        """A box nobody answered is closed so nothing stays blocked: OK in a recording (the step it belongs to must
+        not turn into a refusal), Cancel in a sign-in, where OK could confirm something such as "sign out my other
+        sessions"."""
+        if self.auth_mode:
+            dialog.dismiss()
+        else:
+            dialog.accept("")
+
     def _drain_js_dialog_sync(self) -> None:
         """Runs once per pump tick while a dialog is pending. Resolves it from the Studio's
         answer if one has arrived, otherwise auto-accepts past _JS_DIALOG_TIMEOUT_S so a
@@ -3135,7 +3185,7 @@ class RecordingSession:
         if time.monotonic() - opened_at > _JS_DIALOG_TIMEOUT_S:
             self._pending_dialog = None
             try:
-                dialog.accept("")
+                self._close_unanswered_dialog(dialog)
             except Exception as exc:  # noqa: BLE001
                 self.binding_errors.append(f"dialog_timeout_error: {exc!s}")
             self._bring_dialog_page_to_front_sync(src_page)
@@ -3201,12 +3251,15 @@ class RecordingSession:
         # pump loop (CDP round-trips are unsafe inside Playwright event callbacks).
         self._queue_nav_history_check(page)
 
+    def _attach_dialog_listener(self, page: Any) -> None:
+        page.on("dialog", lambda dialog: self._on_dialog(dialog, page))
+
     def _attach_page_listeners(self, page: Any) -> None:
         # Bind `page` — the tab this listener is attached to — into each handler, so the event
         # is stamped with the tab that actually fired it rather than whatever tab happens to be
         # _active_page_sync() when the pump loop later drains it (see _make_synthetic_payload).
         page.on("download", lambda download: self._on_download(download, page))
-        page.on("dialog", lambda dialog: self._on_dialog(dialog, page))
+        self._attach_dialog_listener(page)
         page.on("popup", lambda popup: self._on_popup(popup, page))
         # Intercepts the native OS file picker (see _on_file_chooser) so the Studio can show
         # its own dialog pre-pointed at the download folder instead. set_files() on the
@@ -3227,6 +3280,14 @@ class RecordingSession:
             method = str(request.method or "").upper()
         except Exception:  # noqa: BLE001
             return
+        try:
+            if request.is_navigation_request():
+                self._nav_requests.pop(request.url, None)  # newest last
+                self._nav_requests[request.url] = request
+                if len(self._nav_requests) > 100:
+                    self._nav_requests.pop(next(iter(self._nav_requests)))
+        except Exception:  # noqa: BLE001
+            pass
         if method in self._MUTATING_METHODS and len(self._mutating_requests) < 5000:
             self._mutating_requests.append({"t": int(time.time() * 1000), "method": method})
 
@@ -3316,6 +3377,7 @@ class RecordingSession:
                     # A sign-in only notes the user name typed, as hashes (signin_names.py).
                     self._context.expose_binding(signin_names.BINDING, self._on_sign_in_name_sync)
                     self._context.add_init_script(signin_names.SCRIPT)
+                    self._context.on("page", self._attach_dialog_listener)  # every tab, sign-in popups included
                     self._page = self._context.new_page()
             try:
                 if not self.adopt:  # an adopted page is already where the recording picks up
@@ -3428,7 +3490,7 @@ class RecordingSession:
                     for page in self._open_pages_sync():
                         self._remember_page_url_sync(page)
                     self._log_bridge_attempt("<pump>", "tick_page_url_sweep_done")
-                if self.wait_for_url and not self.reached_wait_url:
+                if self.wait_for_url and not self.reached_wait_url and self._pending_dialog is None:
                     try:
                         for page in self._open_pages_sync():
                             current_url = page.url
@@ -3472,7 +3534,7 @@ class RecordingSession:
                 # then close the window" a reliable success path instead of a silent loss.
                 # Guarded to at most one save per distinct URL so a page that keeps
                 # navigating post-login doesn't reintroduce timer-like autosave flicker.
-                if self.auth_mode and not self.reached_wait_url:
+                if self.auth_mode and not self.reached_wait_url and self._pending_dialog is None:
                     try:
                         start_base = self.start_url.split("?")[0].split("#")[0]
                         for page in self._open_pages_sync():
@@ -3601,7 +3663,7 @@ class RecordingSession:
                 _, dialog, dtype, message, _opened_at, src_page = self._pending_dialog
                 self._pending_dialog = None
                 try:
-                    dialog.accept("")
+                    self._close_unanswered_dialog(dialog)
                 except Exception:  # noqa: BLE001
                     pass
                 self._enqueue_synthetic(

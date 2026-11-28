@@ -83,7 +83,10 @@ def describe_event(event: dict[str, Any]) -> dict[str, Any]:
     elif kind_raw == "keyboard_shortcut":
         kind, text = "type", "Pressed a key"
     elif kind_raw == "unsupported_gesture":
-        text = "Drew or clicked in a drawing area (can’t be recorded yet, so it will be left out)"
+        did = next((words for gesture, words in (('"drag"', "Dragged something on the page"),
+                                                 ('"canvas_key"', "Pressed keys in a drawing area"))
+                    if gesture in str(value)), "Drew or clicked in a drawing area")
+        text = f"{did} (can’t be recorded yet, so it will be left out)"
     elif kind_raw in ("select", "select_option"):
         kind = "select"
         shown_value = _clip(str(value or ""), 40) or None

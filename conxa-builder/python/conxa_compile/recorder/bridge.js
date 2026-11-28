@@ -2663,28 +2663,61 @@
   // click on whatever wraps the canvas (WF-8 8.12: a drawn rectangle became 4 clicks on the board that drew nothing).
   let _canvasPress = null;
   const _isCanvas = (el) => !!el && el.nodeType === 1 && String(el.tagName || "").toUpperCase() === "CANVAS";
-  function _emitCanvasGesture(el, moved) {
-    try { finalizeState(serializeTarget(el, "unsupported_gesture", JSON.stringify({ kind: "canvas", moved: !!moved }))); } catch (_e) {}
+  function _emitUnsupported(el, value) {
+    try { finalizeState(serializeTarget(el, "unsupported_gesture", JSON.stringify(value))); } catch (_e) {}
+  }
+  // The same goes for a drag anywhere else (a custom slider, a sortable list) and for keys pressed while a drawing area
+  // is being used: both are said to the person, never replayed (BUILD-110 (7)).
+  let _dragFrom = null; // {el, x, y} of a press that would be a drag if it moved
+  let _swallowClick = false; // the click that ends a drag is not a click
+  let _drawingOn = null; // the canvas last pressed, until a press somewhere else
+  let _drawingKeysSaid = false;
+  // Presses whose drag means something we do record, or nothing: text boxes (selecting text), native sliders and
+  // dropdowns, and a scroll bar.
+  // Asked of the element itself and what it sits in, never of what it holds (resolveEditableTarget also looks inside).
+  const _isTextBox = (el) => el.isContentEditable || !!(el.closest && el.closest("input, select, textarea"));
+  function _dragIsOrdinary(el, ev) {
+    if (_isTextBox(el)) return true;
+    const scrolls = el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
+    return scrolls && (ev.offsetX >= el.clientWidth || ev.offsetY >= el.clientHeight);
   }
   onDoc(
     "pointerup",
     (ev) => {
       const c = _canvasPress;
       _canvasPress = null;
-      if (c) _emitCanvasGesture(c.el, Math.abs(ev.clientX - c.x) + Math.abs(ev.clientY - c.y) > 4);
+      if (c) _emitUnsupported(c.el, { kind: "canvas", moved: Math.abs(ev.clientX - c.x) + Math.abs(ev.clientY - c.y) > 4 });
+      const d = _dragFrom;
+      _dragFrom = null;
+      if (!d || Math.abs(ev.clientX - d.x) + Math.abs(ev.clientY - d.y) <= 10) return;
+      const selection = window.getSelection && window.getSelection();
+      if (selection && !selection.isCollapsed && String(selection).trim()) return; // selecting page text
+      _pressed = null; // a list that re-renders under the drag must not turn it back into a click
+      _swallowClick = true;
+      setTimeout(() => { _swallowClick = false; }, 0); // the click, if any, is dispatched with this release
+      _emitUnsupported(d.el, { kind: "drag", moved: true });
     },
     true
   );
+  // A native drag-and-drop (recorded by "dragstart"/"drop") or a scroll takes the pointer away.
+  onDoc("pointercancel", () => { _dragFrom = null; }, true);
   onDoc(
     "pointerdown",
     (ev) => {
       _pressed = null;
       if (_captureNext || ev.button !== 0) return;
       const el = eventTargetFromPath(ev);
+      _dragFrom = null;
       if (_isCanvas(el)) {
         flushPendingInput();
         _canvasPress = { el, x: ev.clientX, y: ev.clientY };
+        _drawingOn = el;
+        _drawingKeysSaid = false;
         return;
+      }
+      _drawingOn = null;
+      if (el && el.nodeType === 1 && ev.pointerType !== "touch" && !_dragIsOrdinary(el, ev)) {
+        _dragFrom = { el, x: ev.clientX, y: ev.clientY };
       }
       const resolved = el && el.nodeType === 1 ? resolveMeaningfulTarget(el) : null;
       if (!resolved) return;
@@ -2731,6 +2764,7 @@
       let el = eventTargetFromPath(ev);
       if (!el || el.nodeType !== 1) return;
       if (_isCanvas(el) && !_captureNext) return; // its press was recorded as a canvas gesture
+      if (_swallowClick && !_captureNext) return; // the end of a drag, already recorded as one
       flushPendingInput();
       if (_captureNext) {
         ev.preventDefault();
@@ -2869,7 +2903,8 @@
       const focusEl = eventTargetFromPath(ev);
       rememberEditableBaseline(focusEl);
       const editable = resolveEditableTarget(focusEl);
-      if (editable) _lastFocusedEditableForDate = editable;
+      // A dropdown is never a date field; a calendar's own month/year one would replace the field it belongs to.
+      if (editable && editable.tagName !== "SELECT") _lastFocusedEditableForDate = editable;
     },
     true
   );
@@ -3516,6 +3551,16 @@
     (ev) => {
       const hasModifier = ev.ctrlKey || ev.metaKey || ev.altKey;
       _pressing = null; // a press that never ended (released outside the page) does not outlast the next key
+      // A key pressed while a drawing area has the focus (or nothing else does) acts on the drawing. Tab leaves it.
+      const focus = document.activeElement;
+      if (_drawingOn && ev.key !== "Tab" && !["Control", "Meta", "Alt", "Shift"].includes(ev.key)
+          && (!focus || (focus.contains(_drawingOn) && !_isTextBox(focus)))) {
+        if (!_drawingKeysSaid) {
+          _drawingKeysSaid = true;
+          _emitUnsupported(_drawingOn, { kind: "canvas_key" });
+        }
+        return;
+      }
       if (ev.key === "Enter" && !hasModifier) _lastEnterAt = Date.now();
       if (!hasModifier && !_KEY_ALLOWLIST[ev.key]) return;
       if (ev.key === "Control" || ev.key === "Meta" || ev.key === "Alt" || ev.key === "Shift") return;
@@ -3552,6 +3597,17 @@
   window.addEventListener("pagehide", function () { window.__SKILL_BRIDGE_V1__ = false; }, true);
   // Back from the back-forward cache: this bridge is alive again, so no second one may be installed.
   window.addEventListener("pageshow", function (ev) { if (ev.persisted) window.__SKILL_BRIDGE_V1__ = true; }, true);
+  // window.open() starts a popup on a blank page whose window the real page then reuses without running this script
+  // again. The listeners were on the blank page's document, so nothing done in the popup was recorded. These window
+  // listeners survive the swap and attach them to the new document, at the latest on the person's first touch.
+  function _newDocument() {
+    if (document.__SKILL_BRIDGE_DOC_V1__) return;
+    window.__SKILL_BRIDGE_V1__ = true;
+    installDocumentListeners();
+  }
+  for (const type of ["DOMContentLoaded", "pageshow", "pointerdown", "keydown"]) {
+    window.addEventListener(type, _newDocument, true);
+  }
   window.addEventListener("beforeunload", function () {
     _leaving = true;
     flushPendingInput();

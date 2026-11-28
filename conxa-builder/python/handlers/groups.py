@@ -17,7 +17,7 @@ from typing import Any
 from conxa_compile.recorder.session import registry as _recorder_registry
 from conxa_core.storage.group_store import DEFAULT_GROUP_NAME
 from conxa_core.workspace import LOCAL_WORKSPACE_ID
-from handlers.protocol import _CommandError, _safe_id
+from handlers.protocol import _CommandError, _emit_event, _safe_id
 
 # How many workflow names a group summary carries, so a group card can show
 # what's inside it. Three plus a "+N more" line is what fits a folder card
@@ -504,6 +504,18 @@ class GroupsMixin:
                 label=app.name,
                 # False from a caller with nowhere to draw the panel's view (a dialog).
                 in_panel=payload.get("in_panel") is not False,
+            )
+            # A page's own OK/Cancel box during sign-in goes to the person, as in a recording (EXEC-26). `sign_in`
+            # tells the renderer to show it: a sign-in has no recording card watching it.
+            sess.on_js_dialog_request = lambda request_id, dialog_type, message, default_value: _emit_event(
+                None, action="js_dialog_request", session_id=sess.session_id, sign_in=True, request_id=request_id,
+                dialog_type=dialog_type, message=message, default_value=default_value,
+            )
+            sess.on_js_dialog_cancelled = lambda request_id: _emit_event(
+                None, action="js_dialog_cancelled", session_id=sess.session_id, sign_in=True, request_id=request_id,
+            )
+            sess.on_js_dialog_resolved = lambda request_id: _emit_event(
+                None, action="js_dialog_resolved", session_id=sess.session_id, sign_in=True, request_id=request_id,
             )
             try:
                 self._loop.run(sess.start())

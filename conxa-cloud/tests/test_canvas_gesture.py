@@ -102,3 +102,13 @@ def test_the_video_stretch_of_a_drawing_is_never_pinned_on_the_next_action():
     assert set(events) == {1, 3}                          # the drawing is never a row
     assert events[1]["segment"]["visible_target"] == "rectangle tool"
     assert events[3]["segment"] is None                   # the drawing's words are not the Selection click's
+
+
+def test_the_live_list_says_which_kind_of_action_cannot_be_repeated():
+    """BUILD-110 (7): the person hears of a drag, or of keys in a drawing area, while still recording."""
+    def text(kind: str) -> str:
+        return describe_event(_ev(1, "unsupported_gesture", "div", "", json.dumps({"kind": kind})))["text"]
+
+    assert text("drag").startswith("Dragged something") and "left out" in text("drag")
+    assert text("canvas_key").startswith("Pressed keys in a drawing area") and "left out" in text("canvas_key")
+    assert text("canvas").startswith("Drew or clicked in a drawing area")

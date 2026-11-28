@@ -65,7 +65,8 @@ def _empty_reason(events: list[dict[str, Any]], login_drops: int = 0) -> str | N
     acts = [e for e in events if by_person(e)]
     kind = lambda e: (e.get("action") or {}).get("action") if isinstance(e.get("action"), dict) else e.get("action")  # noqa: E731
     if acts and all(isinstance(e, dict) and kind(e) == "unsupported_gesture" for e in acts):
-        return "Drawing, or clicking in a drawing area, can’t be recorded yet, so nothing in this recording can be repeated."
+        return ("Dragging, and drawing, clicking or pressing keys in a drawing area, can’t be recorded yet, "
+                "so nothing in this recording can be repeated.")
     return None
 
 

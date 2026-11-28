@@ -1159,6 +1159,25 @@ def test_calendar_day_cell_click_is_recorded(page: Page) -> None:
     assert events[0]["target"]["role"] == "gridcell"
 
 
+def test_a_day_picked_after_the_year_dropdown_still_knows_its_date_field(page: Page) -> None:
+    # COMPILE-1: focusing the calendar's own year <select> replaced the remembered date field, so the pick had no
+    # field: the field click stayed a separate step and the second pick got a second, differently named input.
+    html = _calendar_html().replace(
+        '<div class="header">March 2007</div>',
+        '<div class="header">March 2007</div><select class="year-select" id="yr"><option>2006</option><option selected>2007</option></select>',
+    )
+    _install_bridge(page, html)
+    page.click("#dob")
+    page.focus("#yr")
+    page.keyboard.press("ArrowUp")
+    page.click("#target")
+    page.wait_for_timeout(300)
+
+    dc = _action_events(page, "click")[-1]["date_context"]
+    assert dc["role"] == "day"
+    assert dc["field"] == "#dob"
+
+
 def test_calendar_day_click_carries_the_parsed_date(page: Page) -> None:
     # aria-label prose + an ordinal suffix ("15th") both defeat a bare Date.parse.
     _install_bridge(page, _calendar_html())
@@ -2135,6 +2154,80 @@ def test_a_press_or_drag_on_a_canvas_is_recorded_as_an_unsupported_gesture_not_a
     assert [e["action"]["action"] for e in events] == ["unsupported_gesture", "unsupported_gesture", "click"]
     assert [json.loads(e["action"]["value"])["moved"] for e in events[:2]] == [True, False]
     assert events[0]["target"]["tag"] == "canvas"
+
+
+def _drag(page: Page, selector: str, dx: int, dy: int = 0) -> None:
+    box = page.locator(selector).bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + dx, y + dy, steps=4)
+    page.mouse.up()
+    page.wait_for_timeout(80)
+
+
+def _recorded(page: Page) -> list[tuple[str, str]]:
+    """(action, gesture kind) of what the person did."""
+    return [
+        (e["action"]["action"], json.loads(e["action"]["value"])["kind"] if e["action"]["action"] == "unsupported_gesture" else "")
+        for e in _events(page)
+    ]
+
+
+def test_dragging_a_custom_slider_or_list_item_is_said_to_be_unrepeatable_not_recorded_as_a_click(page: Page) -> None:
+    """BUILD-110 (7): a drag off a drawing area was lost, or kept as a click on the thing dragged."""
+    _install_bridge(
+        page,
+        '<div id="thumb" role="slider" tabindex="0" aria-label="Price" style="width:40px;height:20px;user-select:none">|</div>'
+        '<ul><li id="item" style="width:200px;user-select:none">Second task</li></ul>',
+    )
+    _drag(page, "#thumb", 90)
+    _drag(page, "#item", 0, -40)
+    assert _recorded(page) == [("unsupported_gesture", "drag"), ("unsupported_gesture", "drag")]
+
+
+def test_a_shaky_click_selecting_text_and_a_native_slider_are_not_drags(page: Page) -> None:
+    _install_bridge(
+        page,
+        '<button id="ok" style="width:120px">OK</button>'
+        '<input id="name" style="width:300px" value="some words to select">'
+        '<p id="para" style="width:300px">A paragraph of ordinary page text to select.</p>'
+        '<input id="vol" type="range" min="0" max="10" value="0" style="width:200px">',
+    )
+    _drag(page, "#ok", 3)
+    _drag(page, "#name", 80)
+    _drag(page, "#para", 100)
+    _drag(page, "#vol", 70)
+    assert "unsupported_gesture" not in [a for a, _ in _recorded(page)]
+    assert ("click", "") in _recorded(page)
+
+
+def test_a_native_drag_and_drop_is_still_recorded_as_one(page: Page) -> None:
+    _install_bridge(
+        page,
+        '<div id="src" draggable="true" style="width:80px;height:30px">Card</div>'
+        '<div id="dst" style="width:120px;height:80px" ondragover="event.preventDefault()" '
+        'ondrop="event.preventDefault()">Done</div>',
+    )
+    page.drag_and_drop("#src", "#dst")
+    page.wait_for_timeout(100)
+    assert [a for a, _ in _recorded(page)] == ["drag_drop"]
+
+
+def test_keys_pressed_in_a_drawing_area_are_said_once_and_typing_elsewhere_is_untouched(page: Page) -> None:
+    """BUILD-110 (7): Delete and letter shortcuts on a drawing board were dropped without a word."""
+    _install_bridge(page, '<canvas id="c" width="300" height="200"></canvas><input id="name">')
+    page.click("#c")
+    page.keyboard.press("Delete")
+    page.keyboard.press("r")
+    page.keyboard.press("Control+z")
+    page.wait_for_timeout(80)
+    assert _recorded(page) == [("unsupported_gesture", "canvas"), ("unsupported_gesture", "canvas_key")]
+
+    page.click("#name")
+    page.keyboard.type("hi")
+    page.wait_for_timeout(120)
+    assert [a for a, _ in _recorded(page)][2:] == ["click", "type"]
 
 
 def test_words_that_appear_after_a_click_are_recorded_as_the_result_not_the_control(page: Page) -> None:

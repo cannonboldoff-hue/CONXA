@@ -8,22 +8,20 @@ import { useRecordingStore } from '@/store/recordingStore'
 type Pending = { sessionId: string; requestId: string; dialogType: string; message: string; defaultValue: string }
 
 /**
- * While a recording is on screen in a conversation, the page can ask for things only the
- * Studio can answer: a native file picker (suppressed in the recorder's browser) and
- * alert/confirm/prompt dialogs. Same behaviour as the old record dialog, answered only for
- * sessions a recording card is watching so the two never answer the same request twice.
+ * While a recording is on screen in a conversation, or a sign-in is open, the page can ask
+ * for things only the Studio can answer: a native file picker (suppressed in the recorder's
+ * browser) and alert/confirm/prompt dialogs. Same behaviour as the old record dialog: a
+ * recording is answered only when a recording card is watching it, so the two never answer
+ * the same request twice.
  */
 export function RecordingDialogs() {
-  const watching = useRecordingStore((s) => s.watching)
   const [pending, setPending] = useState<Pending | null>(null)
   const [text, setText] = useState('')
-  const active = Object.keys(watching).length > 0
-
+  // A sign-in has no recording card: its events say `sign_in` instead, and this is its only listener.
   useEffect(() => {
-    if (!active) return
     return window.conxa.onEvent(async (event) => {
       const sessionId = String(event.session_id ?? '')
-      if (!sessionId || !useRecordingStore.getState().watching[sessionId]) return
+      if (!sessionId || !(event.sign_in || useRecordingStore.getState().watching[sessionId])) return
       if (event.action === 'file_picker_request') {
         const picked = await window.conxa.pickFile({
           defaultPath: event.default_dir as string,
@@ -46,7 +44,7 @@ export function RecordingDialogs() {
         window.conxa.raiseWindow(false)
       }
     })
-  }, [active])
+  }, [])
 
   const answer = async (accepted: boolean) => {
     if (!pending) return

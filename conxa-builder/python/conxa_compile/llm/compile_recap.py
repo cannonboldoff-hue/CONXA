@@ -23,8 +23,8 @@ _NAMESPACE = "compile_recap"
 _CACHE_VERSION = 4
 _MIN_CHARS, _MAX_CHARS = 40, 900
 _ATTEMPTS = 3
-# The reason given for drawing the recording could not keep (handlers/compile_flow.py puts it in ``left_out``).
-DRAWING_LEFT_OUT = "drawing, or clicking in a drawing area, can't be recorded yet"
+# The reason given for dragging and drawing the recording could not keep (handlers/compile_flow.py puts it in ``left_out``).
+DRAWING_LEFT_OUT = "dragging, and drawing, clicking or pressing keys in a drawing area, can't be recorded yet"
 HUMAN_CHECK_LEFT_OUT = "a robot check can't be done automatically; only a person may do it"
 LOST_LEFT_OUT = "they could not be kept in the workflow; the person is asked about them"   # BUILD-23/24
 # A message must not claim the workflow does what the person did, or gets past a robot check, when one of these

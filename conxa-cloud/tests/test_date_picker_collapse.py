@@ -209,3 +209,23 @@ def test_the_recorded_event_keeps_the_calendar_fields_through_the_model():
     hints = out[0].handler_hints.date_picker
     assert hints["display_format"] == "MM/DD/YYYY"
     assert hints["month_select"] == ".react-datepicker__month-select" and hints["year_select"] == ".react-datepicker__year-select"
+
+
+def test_one_field_picked_twice_with_another_field_between_is_two_date_picks_and_nothing_else():
+    """COMPILE-1: the shape a real double pick records (arrows first, then the year dropdown). The bridge half, that
+    the second day still names its field, is test_recorder_bridge_js.py's year-dropdown test."""
+    arrow = {"action": {"action": "click"}, "target": {"tag": "button"},
+             "selectors": {"css": ".react-datepicker__navigation--previous"},
+             "date_context": {"role": "nav", "nav": "prev", "grid": ".react-datepicker"}}
+    other = {"action": {"action": "type"}, "target": {"tag": "input", "label_text": "First name"},
+             "selectors": {"css": "#firstName"}, "date_context": None}
+    year = {"action": {"action": "select"}, "target": {"tag": "select"}, "selectors": {"css": ".year-select"},
+            "date_context": {"role": "year_select", "grid": ".react-datepicker", "select": ".year-select", "value": "2007"}}
+    events = [_open_event(), arrow, _day_event(iso_date="2026-09-06"), other,
+              _open_event(), year, _day_event(iso_date="2007-09-12")]
+    names = ["open", "arrow", "day", "name", "open", "year", "day"]
+    actions = ["focus", "click", "click", "type", "focus", "select", "click"]
+
+    out = collapse_date_picker_runs([_step(a, n) for a, n in zip(actions, names)], events, {})
+
+    assert [s.action for s in out] == ["date_pick", "type", "date_pick"]
