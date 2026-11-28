@@ -55,6 +55,8 @@ async function run(CONXA_DIR, APP_ROOT, versionManager, hostVersion) {
       // open or be killed halfway through. Nothing is lost: the artifacts are only read
       // when a step fails, and server.js's startup sync on first launch collects them.
       artifacts: false,
+      // The person installing is here, so this is the moment to sign in if the company asks for it.
+      interactive: true,
     });
     process.stdout.write("[bootstrap] sync: install-time skill sync complete\n");
   } catch (e) {

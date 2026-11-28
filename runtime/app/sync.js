@@ -6,6 +6,8 @@ const httpClient = require("./http_client");
 const artifactStore = require("./artifact_store");
 const { ARTIFACT_INDEX_FILE } = artifactStore;
 const { noteAccess } = require("./access_refused");
+const agentSignin = require("./agent_signin");
+const { loadInstallId } = require("./install_identity");
 
 // Prefer the host-bridged instance (bootstrap.js sets this) so every layer shares one
 // implementation of the junction-handling logic; fall back to a local copy for direct
@@ -16,8 +18,11 @@ const versionManager = require("./host_bridge").versionManager();
 // defaults these functions used to hardcode (3s JSON / 8s download, optional
 // Bearer token, 304 → empty file list, lenient status handling on downloads).
 function _fetchJSON(url, token, timeoutMs) {
+  const dataDir = process.env.CONXA_DATA_DIR;
   return httpClient.fetchJSON(url, {
     token,
+    // Every machine of a company ships the same installer key, so the cloud paces each machine.
+    headers: dataDir ? { "X-Conxa-Install": loadInstallId(dataDir) } : null,
     onNotModified: { files: [] },
     timeoutMs: timeoutMs || 3000,
   });
@@ -54,7 +59,9 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   const syncEndpoint = pack.sync_endpoint;
   if (!syncEndpoint) return;
 
-  const token = pack.sync_token || null;
+  // A person signed in on this computer downloads their own workflows; otherwise the installer's key.
+  const personToken = agentSignin.readToken(workspace_id);
+  let token = personToken || pack.sync_token || null;
   if (!token) {
     log(`[sync:warn] ${workspace_id} no sync_token in pack.json — skipping sync (pack may need to be republished)`);
     return;
@@ -106,6 +113,11 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
         break;
       } catch (e) {
         lastErr = e;
+        if (e.message === "HTTP 401" && personToken && token === personToken && pack.sync_token) {
+          // The cloud no longer knows this sign-in: forget it and ask as the installer.
+          agentSignin.clearToken(workspace_id);
+          token = pack.sync_token;
+        }
       }
     }
     if (lastErr) {
@@ -133,6 +145,9 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   // reach skill_loader.js's registry, which reads pack.skills off disk rather than
   // scanning the directory tree itself — a thin installer starts with pack.skills
   // empty, so without this, no skill would ever become visible after install.
+  const signInRequired = delta.sign_in_required === true;
+  agentSignin.noteSyncAnswer(workspace_id, packPath, signInRequired);
+  if (signInRequired) log(`[sync:signin] ${workspace_id} sign-in required before workflows can be downloaded`);
   const serverSkillNames = (delta.skills || []).map((s) => s.name).filter(Boolean);
   const changed = (delta.skills || []).filter((s) => s.action === "update");
 
@@ -213,7 +228,9 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   for (const s of delta.skills || []) {
     if (s.name) pack.skill_groups[s.name] = s.group || "_default";
   }
-  pack.last_synced = new Date().toISOString();
+  // Not rested while a sign-in is wanted: the next ask must reach the cloud.
+  if (signInRequired) delete pack.last_synced;
+  else pack.last_synced = new Date().toISOString();
   pack.last_sync_errors = syncErrors;
   const packTmp = packPath + ".tmp";
   fs.writeFileSync(packTmp, JSON.stringify(pack, null, 2));
@@ -374,7 +391,8 @@ async function _doSync(skillPacksDir, log, artifactTasks = null) {
 // `artifacts: false` skips pass two entirely. The install-time `sync` subcommand passes it: that
 // process exists to exit, and leaving background work running would either hold the installer
 // open or be killed halfway. Nothing is lost — the server's own startup sync picks them up.
-async function syncSkillPacks(skillPacksDir, { timeoutMs = 4000, log = console.error, artifacts = true } = {}) {
+async function syncSkillPacks(skillPacksDir, options = {}) {
+  const { timeoutMs = 4000, log = console.error, artifacts = true, interactive = false } = options;
   let timer;
   // Collected by reference rather than returned, so whatever pass one managed to finish is still
   // usable when the race below times out on an unrelated workspace.
@@ -399,6 +417,19 @@ async function syncSkillPacks(skillPacksDir, { timeoutMs = 4000, log = console.e
     if (artifactTasks && artifactTasks.length) {
       _syncArtifacts(skillPacksDir, artifactTasks, log)
         .catch((e) => log(`[sync:artifacts:warn] pass failed — ${e.message}`));
+    }
+  }
+  // Only when a person is watching (the installer): open the browser, wait for the confirmation,
+  // then download what they are allowed. Server starts and scheduled runs never come here.
+  if (!interactive) return;
+  for (const workspaceId of agentSignin.needed()) {
+    try {
+      const entry = await agentSignin.begin(workspaceId, { open: true });
+      if (!entry) continue;
+      log(`[sync:signin] ${agentSignin.signInMessage(entry)}`);
+      if (await entry.done) await syncSkillPacks(skillPacksDir, { ...options, interactive: false });
+    } catch (e) {
+      log(`[sync:signin] ${workspaceId} sign-in not completed — ${e.message}`);
     }
   }
 }

@@ -10,6 +10,7 @@ const { loadInstallId } = require("./install_identity");
 const { installedSkillVersions } = require("./installed_versions");
 const { collectSyncErrors } = require("./sync_errors");
 const accessRefused = require("./access_refused");
+const agentSignin = require("./agent_signin");
 const pageScripts = require("./page_scripts");
 const pageStatus = require("./page_status");
 const { plainCause } = require("./errors");
@@ -815,6 +816,13 @@ async function _handleToolCall(name, args, extra) {
 
   // ── list_skills ──────────────────────────────────────────────────────────────
   if (name === "list_skills") {
+    // A company may require each person to sign in before their workflows download.
+    const signIn = await agentSignin.notice(args.workspace_id ? String(args.workspace_id) : null, {
+      onSignedIn: async () => {
+        await require("./sync").syncSkillPacks(SKILL_PACKS_DIR, { timeoutMs: 20000, log: (m) => log("info", m) });
+        skillIndex = skillLoader.loadSkillRegistry(SKILL_PACKS_DIR, CACHE_DIR);
+      },
+    });
     _refreshSkillIndex();
     const filterWorkspace = args.workspace_id ? String(args.workspace_id) : null;
     const skills = Object.values(skillIndex)
@@ -831,7 +839,8 @@ async function _handleToolCall(name, args, extra) {
       }));
     // A workspace whose key was refused may list no skills at all, so this does not hang off a skill.
     const refused = accessRefused.refusedWorkspaces().some((w) => !filterWorkspace || w === filterWorkspace);
-    return text(JSON.stringify({ skills, total: skills.length, ...(refused ? { notice: accessRefused.REFUSED_MESSAGE } : {}) }));
+    const notice = [refused ? accessRefused.REFUSED_MESSAGE : null, signIn].filter(Boolean).join(" ");
+    return text(JSON.stringify({ skills, total: skills.length, ...(notice ? { notice } : {}) }));
   }
 
   // ── get_skill_inputs ─────────────────────────────────────────────────────────

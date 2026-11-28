@@ -53,6 +53,8 @@
     { "name": "policy_gate.js",      "profile": "default",
       "_note": "server.js requires this: local policy/hours/origin gates before a run starts." },
     { "name": "install_identity.js",  "profile": "default" },
+    { "name": "agent_signin.js",      "profile": "default",
+      "_note": "sync.js and server.js require this: per-person sign-in for workflow downloads (device code)." },
     { "name": "installed_versions.js","profile": "default" },
     { "name": "recovery.js",          "profile": "default" },
     { "name": "resolve_adapter.js",   "profile": "default" },
