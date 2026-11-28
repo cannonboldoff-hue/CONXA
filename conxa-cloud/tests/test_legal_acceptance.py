@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from app.legal import CURRENT_LEGAL_VERSION, DOCUMENT_HASHES
+from app.legal import _DIR, CURRENT_LEGAL_VERSION, DOCUMENT_HASHES
 from app.main import app
 from app.services import legal
 from conxa_core.config import settings
@@ -33,6 +33,23 @@ def _accept_body(**overrides):
     }
     body.update(overrides)
     return body
+
+
+def test_current_text_names_the_video_upload_and_every_outside_processor():
+    privacy = (_DIR / f"privacy-{CURRENT_LEGAL_VERSION}.md").read_text(encoding="utf-8")
+    terms = (_DIR / f"terms-{CURRENT_LEGAL_VERSION}.md").read_text(encoding="utf-8")
+
+    assert "recording video" in privacy
+    # first column of every table row, which is where the processor table names companies
+    named = " ".join(line.split("|")[1] for line in privacy.splitlines() if line.startswith("| "))
+    for company in (
+        "Render", "Vercel", "Clerk", "Cashfree", "Resend", "TwelveLabs", "OpenRouter",
+        "DeepSeek", "Z.ai", "Anthropic", "OpenAI", "GitHub", "Microsoft", "SourceForge", "Google",
+    ):
+        assert company in named, company
+    assert "Razorpay" not in privacy + terms
+    for banned in ("reverse-engineer", "modify", "resell"):
+        assert banned in terms.lower(), banned
 
 
 def test_current_serves_version_and_document_hashes():

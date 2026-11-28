@@ -11,7 +11,8 @@
     "build": "next build",
     "lint": "eslint .",
     "start": "next start",
-    "test:release-state": "node --experimental-strip-types --test test/releaseState.test.mjs"
+    "test:release-state": "node --experimental-strip-types --test test/releaseState.test.mjs",
+    "test:legal": "node --experimental-strip-types test/legalSnapshot.test.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.3.0",

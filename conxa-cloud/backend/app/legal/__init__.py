@@ -18,7 +18,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-CURRENT_LEGAL_VERSION = "2026-08-29"
+CURRENT_LEGAL_VERSION = "2026-11-28"
 
 _DIR = Path(__file__).resolve().parent
 _SITE = "https://www.conxa.in"

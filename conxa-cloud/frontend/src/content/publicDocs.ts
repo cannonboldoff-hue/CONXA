@@ -67,9 +67,9 @@ export const SUPPORT_PHONE_DISPLAY =
 export const SUPPORT_PHONE_TEL =
   process.env.NEXT_PUBLIC_SALES_PHONE_TEL ?? SUPPORT_PHONE_DISPLAY.replace(/[^\d+]/g, '')
 
-export const PUBLIC_DOCS_LAST_MODIFIED = '2026-08-29'
+export const PUBLIC_DOCS_LAST_MODIFIED = '2026-11-28'
 const LAST_UPDATED = 'June 11, 2026'
-const TERMS_LAST_UPDATED = 'August 29, 2026'
+const UPDATED = 'November 28, 2026'
 
 export const publicDocs = [
   {
@@ -79,7 +79,7 @@ export const publicDocs = [
     eyebrow: 'Product docs',
     description:
       'How Conxa turns recorded software workflows into local MCP skills that AI tools can execute reliably.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '8 min read',
     summary: [
       'Conxa has three surfaces: Build Studio for recording and compiling, Conxa Cloud for coordination, and the customer runtime for local execution.',
@@ -149,7 +149,7 @@ export const publicDocs = [
             items: [
               'A builder signs in and creates a workflow in the Build Studio.',
               'The builder records the workflow in a controlled browser session and reviews the captured steps.',
-              'The Build Studio compiles the workflow locally into a skill package, using Conxa Cloud only for authorized compile-time LLM proxy calls when needed.',
+              'The Build Studio compiles the workflow into a skill package. While it does, a copy of the recording video and details of the recorded pages go through Conxa Cloud to AI services.',
               'The builder publishes the data-only package and a branded installer to Conxa Cloud.',
               'The end user installs the runtime, which registers with Claude Desktop or another MCP-capable client.',
               'The runtime syncs skill packages from Conxa Cloud, executes skills locally, and sends compact telemetry back for observability.',
@@ -291,11 +291,12 @@ export const publicDocs = [
     eyebrow: 'Product docs',
     description:
       'How builders record, edit, compile, test, and package workflows before publishing them to Conxa Cloud.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '9 min read',
     summary: [
       'Build Studio is the local authoring environment for workflow recording and compilation.',
       'Recording, auth capture, compilation, package building, and installer generation happen on the builder machine.',
+      'Compiling also sends a copy of the recording video and details of the recorded pages through Conxa Cloud to AI services.',
       'Cloud services may be contacted for login, entitlement checks, package upload, billing, telemetry, and compile-time LLM proxy calls.',
     ],
     sections: [
@@ -324,7 +325,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Build Studio launches a controlled browser session and injects a capture bridge into pages and frames. The bridge records user actions such as clicks, typing, selection changes, navigation, uploads, scrolling, tabs, popups, and frame transitions.',
-              'The recorder captures more than coordinates. It keeps element signals, surrounding context, URL information, iframe chain information, timestamps, and visual references where available. This gives the compiler enough context to produce a workflow that can survive normal interface changes.',
+              'The recorder captures more than coordinates. It keeps element signals, surrounding context, URL information, iframe chain information, timestamps, and visual references where available. This gives the compiler enough context to produce a workflow that can cope with small interface changes.',
             ],
           },
           {
@@ -356,6 +357,7 @@ export const publicDocs = [
             items: [
               'Compilation turns recorded events into a structured skill package. The compiler normalizes actions, removes duplicate noise, enriches events with context, selects stable element identities, creates assertions, and builds a recovery policy for the runtime.',
               'When AI assistance is enabled, compile-time prompts may include workflow context, selected element information, screenshots, or DOM-derived signals needed to understand the workflow. The goal is to create execution metadata, not to run the customer task in the cloud.',
+              'A copy of the recording video, with password boxes blurred, is also sent through Conxa Cloud to a video-analysis service. The Privacy Policy explains what that copy contains.',
             ],
           },
         ],
@@ -397,7 +399,7 @@ export const publicDocs = [
     eyebrow: 'Product docs',
     description:
       'A plain-language walkthrough of installing Build Studio, recording an automation, reviewing it, and publishing it to your team, plus troubleshooting and FAQ.',
-    lastUpdated: 'August 22, 2026',
+    lastUpdated: UPDATED,
     readingTime: '11 min read',
     summary: [
       'Recording, compiling, reviewing, and publishing an automation is one continuous flow inside a single group page.',
@@ -494,6 +496,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Compiling turns a saved recording into a structured automation, typically in under a minute to a few minutes depending on the length of the recording, with a progress view while it works.',
+              'To do this, a copy of the recording video (with password boxes blurred) and details of the pages you recorded are sent through Conxa to AI services.',
               'A first compile uses one of your compile credits. Re-compiling an automation you have already compiled uses a compile credit too. Questions and edits use your AI token allowance. Both are visible on screen.',
             ],
           },
@@ -644,7 +647,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Small changes, like a moved button or a renamed label, are adapted to automatically. A bigger redesign may need a human to look at it again; that is flagged the same way a failed run is, rather than failing silently and repeatedly.',
+              'Small things such as slow pages, cookie banners and scrolling are handled automatically. If a button has been renamed and moved, your AI assistant picks it and Conxa checks the pick. Scheduled runs have no assistant to ask, so they stop and say why. A bigger redesign needs a person to look at the automation again.',
             ],
           },
         ],
@@ -671,7 +674,7 @@ export const publicDocs = [
     eyebrow: 'Product docs',
     description:
       'What the cloud dashboard and backend coordinate for published skill packages, billing, teams, telemetry, and updates.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '8 min read',
     summary: [
       'Conxa Cloud is the hosted coordination layer for package hosting, installer distribution, billing, teams, LLM proxying, and telemetry.',
@@ -699,8 +702,8 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'A workspace publishes one skill package per company, bundling every signed-off workflow for that company into a single hosted installer. There is no limit on how many distinct company skill packages a workspace can publish — what the plan controls is who the installer can reach: an internal-only build on Free and Starter, or a distributable build on Pro and Enterprise, white-labeled on Enterprise.',
-              'Uploading a new version for the same company slug is treated as an update to that same hosted release.',
+              'A workspace has one skill package, bundling its released workflows, and one hosted installer. What the plan controls is who the installer can reach: internal use only on Trial, outside your company with Conxa branding on Team and Business, and white-label on Enterprise.',
+              'Uploading a new version is treated as an update to that same hosted release.',
             ],
           },
         ],
@@ -713,7 +716,8 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Build Studio can use the cloud as an authenticated LLM proxy during compilation and Human Edit repair. The proxy centralizes provider keys, entitlement checks, and metering so individual builders do not need to configure every provider locally.',
-              'LLM usage is for build-time interpretation and repair. Runtime step execution is not moved into the cloud just because compile-time AI assistance is available.',
+              'LLM usage is for build-time interpretation and repair, and for chat in Conxa Execute. Runtime step execution is not moved into the cloud just because AI assistance is available.',
+              'Build Studio also uploads a copy of each recording video through the cloud to a video-analysis service.',
             ],
           },
         ],
@@ -725,7 +729,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Runtime telemetry helps builders understand whether installed skills are working. Telemetry can include run status, timestamps, skill identifiers, recovery attempts, duration, and compact failure information.',
+              'Runtime telemetry helps builders understand whether installed skills are working. Telemetry can include run status, timestamps, skill identifiers, recovery attempts, duration, and compact failure information. The runtime also reports the computer name, the signed-in operating system user name and the system version.',
               'Telemetry is not a substitute for full session replay. Runtime step content and local browser session state remain local unless a customer explicitly shares logs or files for support.',
             ],
           },
@@ -756,11 +760,11 @@ export const publicDocs = [
     eyebrow: 'Product docs',
     description:
       'How the installed runtime exposes local browser workflow automation to Claude Desktop or another MCP client and executes skills locally.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '8 min read',
     summary: [
       'The runtime is a local MCP server installed on the customer machine.',
-      'It syncs data-only skill packages, launches browser automation locally, and reports compact telemetry.',
+      'It syncs data-only skill packages, launches browser automation locally, and reports compact telemetry, including the computer name and user name.',
       'Runtime browser sessions and target-application credentials are stored locally and are not part of published skill packages.',
     ],
     sections: [
@@ -772,7 +776,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'The runtime installs on the end user machine and registers as an MCP server. MCP clients can list available skills, request input schemas, execute a skill, inspect execution status, cancel execution, refresh skill packages, and read skill metadata where permitted.',
-              'Because it runs locally, the runtime can operate the user browser session without sending the live UI state to a remote execution service.',
+              'Because it runs locally, the runtime can operate the user browser session without a remote execution service. The AI assistant you connect receives the values a run reads and, when a run needs help, details and a picture of the page.',
             ],
           },
         ],
@@ -861,7 +865,7 @@ export const publicDocs = [
     eyebrow: 'Trust and security',
     description:
       'Security boundaries, local execution guarantees, auth handling, token storage, and practical operational limits.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '10 min read',
     summary: [
       'Conxa separates build-time AI assistance, cloud coordination, and local runtime execution.',
@@ -942,7 +946,7 @@ export const publicDocs = [
               ],
               [
                 'Telemetry scope',
-                'Telemetry is compact operational metadata rather than full runtime browser replay.',
+                'Telemetry is compact operational metadata, including computer name and user name, rather than full runtime browser replay.',
               ],
             ],
           },
@@ -996,11 +1000,12 @@ export const publicDocs = [
     eyebrow: 'Legal',
     description:
       'How CONXA collects, uses, stores, shares, and protects information across the website, dashboard, Build Studio, cloud services, and runtime telemetry.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '14 min read',
     summary: [
       'CONXA collects account, workspace, billing, product usage, package, support, and telemetry information needed to provide the service.',
-      'Build Studio is a desktop app: recordings, screenshots, and built packages stay on your machine unless you publish, upload, or send them.',
+      'Build Studio is a desktop app. Saved sign-ins stay on your machine, but building a workflow sends a copy of the recording video and details of the recorded pages to AI services through CONXA.',
+      'When your company has workspace sync switched on, workflows, recorded steps and chats are also copied to storage for authorized people in your company.',
       'Target-site browser session files are local-only runtime or Build Studio state and are not intended to be uploaded in skill packages.',
       'CONXA does not sell personal information or use advertising cookies by default.',
     ],
@@ -1038,7 +1043,7 @@ export const publicDocs = [
               ],
               [
                 'Build and compile information',
-                'Recorded workflow metadata, step descriptions, selected screenshots, DOM-derived signals, validation settings, and compile logs where submitted for compile-time assistance.',
+                'A copy of the recording video, recorded workflow metadata, step descriptions, selected screenshots, DOM-derived signals, your answers to questions about a workflow, validation settings, and compile logs where submitted for AI assistance.',
                 'Generate and improve skill packages, troubleshoot build failures, and meter compile usage.',
               ],
               [
@@ -1048,17 +1053,27 @@ export const publicDocs = [
               ],
               [
                 'Telemetry information',
-                'Skill identifiers, run status, timestamps, recovery counts, duration, compact errors, runtime version, and package version.',
+                'Skill identifiers, run status, timestamps, recovery counts, duration, compact errors, runtime version, package version, installed workflow versions, update errors, computer name, operating system user name, system version and processor type, and an installation identifier. If an unexpected pop-up appears, the words in its title and the names of its buttons, with numbers, email addresses and quoted text removed. A report can carry a short label from the page, such as the name of a window that showed progress. Reports about a run do not include screenshots or typed values.',
                 'Provide observability, diagnose failures, improve reliability, and measure product health.',
               ],
               [
+                'Device and network information',
+                'A hashed identifier of the computer used for Build Studio, and the IP address of requests.',
+                'Enforce plan limits on machines, secure the service, and investigate abuse.',
+              ],
+              [
+                'Chat information',
+                'Messages you type into Build Studio chat or Conxa Execute chat, the replies, and the results of actions the chat ran.',
+                'Answer you and carry out what you ask.',
+              ],
+              [
                 'Legal acceptance records',
-                'Your user ID, email, name, workspace, and role; the version and content hashes of the Terms and Privacy Policy you accepted; the server timestamp; your IP address at that moment; the Build Studio version; and the machine identifier described above.',
+                'Your user ID, email, name, workspace, and role; the version and content hashes of the Terms and Privacy Policy you accepted; the server timestamp; your IP address at that moment; the Build Studio version; and a hashed identifier of the computer.',
                 'Record and evidence your agreement to the CONXA terms, and establish which version of each document you accepted. Retained for as long as needed to evidence the agreement.',
               ],
               [
                 'Support information',
-                'Messages, screenshots, logs, attachments, contact details, and diagnostic context that you choose to send.',
+                'Messages, bug reports, screenshots, logs, attachments, contact details, and diagnostic context that you choose to send.',
                 'Respond to support requests and investigate incidents.',
               ],
             ],
@@ -1085,9 +1100,23 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Build Studio is a desktop application. Workflow recordings, page snapshots, screenshots, compiled skill packages, and built installers are written to your own machine and stay there unless you publish, upload, or send them to CONXA.',
-              'Your Build Studio sign-in tokens are stored in the operating system credential store, not in ordinary files. Your acceptance of the Terms and this policy is recorded on CONXA servers against your signed-in account, so the app does not ask again and so CONXA holds a record of the agreement — see the legal acceptance records row above.',
-              'Content leaves your machine only for actions you take: signing in, compile-time assistance that calls a model provider through CONXA, publishing a skill package, uploading an installer, sending support material, and the product and telemetry events described above.',
+              'Build Studio is a desktop application. Workflow recordings, page snapshots, screenshots, compiled skill packages, and built installers are written to your own machine. Parts of your work leave it when you build, publish, upload or send them, or through workspace sync, as described below.',
+              'Your Build Studio sign-in tokens are stored in the operating system credential store, not in ordinary files. Your acceptance of the Terms and this policy is recorded on CONXA servers against your signed-in account, so the app does not ask again and so CONXA holds a record of the agreement (see the legal acceptance records row above).',
+              'Content leaves your machine when you sign in, when you ask Build Studio to compile or repair a workflow or answer in chat, when you publish a skill package or upload an installer, when you send support material, through workspace sync, and as the product and telemetry events described above.',
+            ],
+          },
+        ],
+      },
+      {
+        id: 'recording-video',
+        title: 'Your recording video',
+        blocks: [
+          {
+            type: 'paragraphs',
+            items: [
+              'To understand a recording, Build Studio makes a copy of the recording video and uploads it through CONXA Cloud to TwelveLabs, a video-analysis company.',
+              'Password boxes are blurred in that copy. The blur follows where a box was on screen, so it can miss a box that moves. Everything else visible in the recording is sent as recorded, which can include names, amounts, messages and other information on the pages you open. Record with test data where you can.',
+              'When the analysis ends, CONXA asks TwelveLabs to delete its copy. Practice demos inside Build Studio do not upload a video.',
             ],
           },
         ],
@@ -1100,8 +1129,8 @@ export const publicDocs = [
             type: 'bullets',
             items: [
               'Provide, secure, and operate the website, dashboard, Build Studio, cloud APIs, and runtime update services.',
-              'Authenticate users, manage workspace membership, and enforce plan entitlements.',
-              'Compile and repair workflows when you request compile-time AI assistance.',
+              'Authenticate users, manage workspace membership, and enforce plan entitlements and the limits your admin sets.',
+              'Compile and repair workflows, and answer in chat, when you ask for AI assistance.',
               'Host skill packages and installers and deliver updates to installed runtimes.',
               'Process payments and maintain subscription records.',
               'Send service messages, security notices, support responses, and operational updates.',
@@ -1113,14 +1142,61 @@ export const publicDocs = [
       },
       {
         id: 'llm-processing',
-        title: 'Compile-time LLM processing',
+        title: 'AI model processing',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'CONXA may route compile-time prompts to third-party LLM providers or model infrastructure when you request compilation, semantic repair, selector repair, visual anchor generation, or related Human Edit assistance.',
-              'The information sent to an LLM provider depends on the feature. It may include workflow descriptions, selected DOM context, element metadata, validation goals, or selected screenshots. It should not include target-site browser session files or passwords.',
-              'Runtime execution of an already compiled skill is separate from compile-time LLM assistance. The cloud does not execute your target workflow merely because a build-time model was used to create the skill package.',
+              'CONXA sends requests to outside AI model providers when Build Studio compiles or repairs a workflow, asks you questions about it, or answers in chat, and when you chat in Conxa Execute with its built-in AI.',
+              'What is sent depends on the feature. It can include screenshots, details of the page and its elements, step descriptions, your answers, your chat messages and the results of chat actions. It should not include saved sign-in files or passwords.',
+              'At the date of this policy, requests for Trial and Team go through OpenRouter to models from DeepSeek and Z.ai. Requests for Business and Enterprise go to Anthropic (Claude), with a Z.ai model through OpenRouter as a backup. OpenRouter may send a request to any hosting company that serves the model, in any country.',
+              'For steps that start work, such as sending or saving, a short description of the step is also sent through OpenRouter to an OpenAI model that helps choose how to check the result. It is not sent typed values, file names, web addresses or screenshots. A name written in plain words inside a description can still be included.',
+              'An Enterprise workspace that connects its own Azure OpenAI account has its compile AI requests sent there, still through CONXA Cloud. The recording video, run reports and the step-check model described above are not covered by that choice.',
+            ],
+          },
+        ],
+      },
+      {
+        id: 'workspace-sync',
+        title: 'Workspace sync',
+        blocks: [
+          {
+            type: 'paragraphs',
+            items: [
+              'Workspace sync applies only when it is switched on for your company. While it is on, Build Studio copies the following so that another person your admin has authorized for the same group can continue your work:',
+            ],
+          },
+          {
+            type: 'bullets',
+            items: [
+              'Workflows and compiled skills.',
+              'Recorded steps and page details captured while recording (what you clicked and typed into pages, with passwords left out), and the model description of the recording.',
+              'The questions asked about a workflow, your answers and your chat history.',
+              'Group settings, without any saved sign-in.',
+              'Your general chats and remembered answers, visible only to you.',
+            ],
+          },
+          {
+            type: 'paragraphs',
+            items: [
+              'Sync never copies screen video, screenshots, downloaded files, saved sign-ins and cookies, or the values you typed into a test.',
+              'Where synced files are stored depends on your plan. On Trial, Team and Business they are stored on CONXA Cloud. On Enterprise they stay on your computers unless your admin connects your company storage, in which case file contents go to that storage and CONXA keeps only the list of files, who changed them and who may see them.',
+              'People your admin gives permission to the group, and your admin, can see synced work. Deleting a workflow in Build Studio removes it from sync. Ask your admin, or contact us, to have stored copies erased.',
+            ],
+          },
+        ],
+      },
+      {
+        id: 'running-workflows',
+        title: 'When workflows run',
+        blocks: [
+          {
+            type: 'paragraphs',
+            items: [
+              'Workflows run on your computer. The runtime reports to CONXA whether steps worked, and the computer details listed above.',
+              'The AI assistant you connect, such as Claude Desktop, receives the values a run reads from the page and, when a run needs help, details and a picture of the page. You or your organization choose that assistant, and its own privacy terms apply.',
+              'Your company may require you to sign in once on a computer before workflows are downloaded to it. CONXA then stores your email, the computer name and an installation identifier, and your admin can see and remove that computer.',
+              'To enforce limits your admin sets, CONXA records AI token use by person, workflow, group and app. Your admin can see these totals.',
             ],
           },
         ],
@@ -1132,7 +1208,32 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA shares information with service providers that help deliver the product. These may include identity providers, hosting providers, payment processors, LLM providers, email/support tools, analytics or logging tools, and security infrastructure.',
+              'CONXA uses the outside companies below to deliver the product. Each receives only what its job needs, and each has its own terms and privacy policy.',
+            ],
+          },
+          {
+            type: 'table',
+            columns: ['Company', 'What it receives', 'Why'],
+            rows: [
+              ['Render', 'The information stored on CONXA servers.', 'Hosts the CONXA Cloud service and database.'],
+              ['Vercel', 'Website visits and dashboard traffic, including IP address.', 'Hosts the website and dashboard.'],
+              ['Clerk', 'Name, email, organization, role, sign-in activity and sign-in cookies.', 'Sign-in, teams and invitations.'],
+              ['Cashfree', 'Email, workspace identifier, plan and amount. Payment details are entered with Cashfree.', 'Payments.'],
+              ['Resend', 'Bug report text, attachments, contact email, workspace and page address.', 'Delivers bug reports by email.'],
+              ['TwelveLabs', 'A copy of the recording video.', 'Video analysis while building.'],
+              ['OpenRouter', 'AI requests: screenshots, page details, descriptions, answers and chat messages.', 'Passes requests to AI models.'],
+              ['DeepSeek and Z.ai (models used through OpenRouter)', 'AI requests.', 'AI assistance.'],
+              ['Anthropic', 'AI requests.', 'AI assistance.'],
+              ['OpenAI (through OpenRouter)', 'Short step descriptions, button labels and input names.', 'Helps choose how to check a step.'],
+              ['GitHub', 'IP address and request details.', 'Delivers installer, runtime and app downloads and updates.'],
+              ['Microsoft', 'IP address and request details.', 'Delivers the browser engine download.'],
+              ['SourceForge', 'IP address and request details.', 'Delivers the installer-building tool to Build Studio.'],
+              ['Google', 'IP address when Conxa Execute loads its fonts. Words typed into the Build Studio browser address bar that are not a web address.', 'Fonts and web search.'],
+            ],
+          },
+          {
+            type: 'paragraphs',
+            items: [
               'CONXA may disclose information when required by law, to protect users or the service, to investigate abuse, in connection with a business transaction, or with your direction or consent.',
             ],
           },
@@ -1188,7 +1289,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA may process information in countries other than your own through hosting, identity, support, payment, and LLM service providers. Where required, transfer safeguards should be addressed through customer agreements, subprocessors, or applicable statutory mechanisms.',
+              'CONXA processes information in countries other than your own through the companies listed above. The companies that make some of the AI models used, including DeepSeek and Z.ai, are based in China. Where required, transfer safeguards should be addressed through customer agreements, subprocessors, or applicable statutory mechanisms.',
             ],
           },
         ],
@@ -1229,7 +1330,7 @@ export const publicDocs = [
     eyebrow: 'Legal',
     description:
       'Terms for using CONXA websites, dashboard, Build Studio, cloud APIs, package hosting, installers, and runtime services, including the Build Studio software licence.',
-    lastUpdated: TERMS_LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '16 min read',
     summary: [
       'These terms apply to use of CONXA unless a signed agreement or order form says otherwise.',
@@ -1330,7 +1431,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'You retain ownership of workflow recordings, workflow names, step descriptions, screenshots, skill package metadata, package content, support materials, and other content you submit or create through CONXA.',
-              'You grant CONXA the rights needed to host, process, transmit, analyze, compile, package, update, support, secure, and operate that content for the service. This includes using authorized service providers and LLM providers for requested build-time features.',
+              'You grant CONXA the rights needed to host, process, transmit, analyze, compile, package, update, support, secure, and operate that content for the service. This includes using the service providers, AI model providers and video-analysis provider named in the Privacy Policy.',
               'You represent that you have the rights and permissions needed to record workflows, automate the target application, publish packages, distribute installers, and process any data involved in those workflows.',
             ],
           },
@@ -1356,8 +1457,8 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Paid plans are subscription services unless an order form says otherwise. Self-serve paid checkout may use Razorpay or another payment provider. Enterprise plans may use custom procurement, invoicing, and written commercial terms.',
-              'Plan limits may include seats, machines/devices, Conxa Execute seats, monthly compile credits, and AI Usage Credits pools, along with which capabilities a plan unlocks — internal or external distribution, dashboard and audit-log depth, and bring-your-own-key. CONXA may enforce these limits automatically through the dashboard, Build Studio, backend APIs, or support processes.',
+              'Paid plans are subscription services unless an order form says otherwise. Self-serve paid checkout uses Cashfree or another payment provider. Enterprise plans may use custom procurement, invoicing, and written commercial terms.',
+              'Plan limits may include seats, machines/devices, Conxa Execute seats, monthly compile credits, and AI token allowances, along with which capabilities a plan unlocks — internal or external distribution, dashboard and audit-log depth, and bring-your-own-key. CONXA may enforce these limits automatically through the dashboard, Build Studio, backend APIs, or support processes.',
               'Taxes, payment fees, foreign exchange costs, and bank charges may apply depending on the payment method, jurisdiction, and customer setup.',
             ],
           },
@@ -1466,7 +1567,7 @@ export const publicDocs = [
     eyebrow: 'Legal',
     description:
       'How CONXA uses essential cookies and similar technologies for authentication, checkout, security, and service operation.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '6 min read',
     summary: [
       'CONXA uses cookies and similar browser storage primarily for essential website, authentication, security, and checkout functions.',
@@ -1507,7 +1608,7 @@ export const publicDocs = [
               [
                 'Checkout cookies',
                 'Support payment checkout and fraud prevention.',
-                'Cookies or scripts used by Razorpay during checkout flows.',
+                'Cookies or scripts used by Cashfree during checkout flows.',
               ],
               [
                 'Local preferences',
@@ -1565,11 +1666,11 @@ export const publicDocs = [
     eyebrow: 'Billing',
     description:
       'Plans, visible meters, checkout behavior, cancellations, refunds, failed payments, and enterprise billing defaults.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '9 min read',
     summary: [
       'Four plans: Trial, Team, Business and Enterprise. Each has visible limits for Builder seats, Conxa Execute licences, machines, compile credits and AI tokens. People who run workflows through AI agents such as Claude are not limited.',
-      'Self-serve checkout may use Razorpay. Enterprise customers can use custom procurement and written order forms.',
+      'Self-serve checkout uses Cashfree. Enterprise customers can use custom procurement and written order forms.',
       'Refunds are reviewed case by case unless mandatory law or a signed agreement requires a different result.',
     ],
     sections: [
@@ -1598,7 +1699,7 @@ export const publicDocs = [
               ],
               [
                 'Enterprise',
-                'A SaaS vendor or consultancy shipping to its own customers — white-label installers, bring-your-own-key, SSO, custom seats, support, and usage overrides.',
+                'A SaaS vendor or consultancy shipping to its own customers — white-label installers, bring-your-own-key, custom seats, support, and usage overrides.',
                 'Custom annual or contract terms.',
               ],
             ],
@@ -1635,7 +1736,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Self-serve paid plans may use Razorpay Checkout or another payment provider. The checkout provider may collect payment details, fraud signals, billing identifiers, tax information, and transaction metadata under its own terms and privacy policy.',
+              'Self-serve paid plans use Cashfree checkout or another payment provider. The checkout provider may collect payment details, fraud signals, billing identifiers, tax information, and transaction metadata under its own terms and privacy policy.',
               'A paid subscription is active only after payment authorization and CONXA-side verification succeed. If checkout is unavailable, the dashboard may show plan and meter information while paid plan activation remains disabled.',
             ],
           },
@@ -1800,7 +1901,7 @@ export const publicDocs = [
     eyebrow: 'Legal',
     description:
       'Plain-language explanation of customer and CONXA data roles, subprocessors, local-only data, deletion requests, and enterprise DPA expectations.',
-    lastUpdated: LAST_UPDATED,
+    lastUpdated: UPDATED,
     readingTime: '10 min read',
     summary: [
       'Customers usually control the workflows they record, publish, and distribute.',
@@ -1836,7 +1937,7 @@ export const publicDocs = [
               ],
               [
                 'Compilation',
-                'Workflow metadata, screenshots, DOM-derived context, validation intent, logs.',
+                'A copy of the recording video, workflow metadata, screenshots, DOM-derived context, validation intent, logs.',
                 'Create and repair skill packages requested by the customer.',
               ],
               [
@@ -1846,7 +1947,7 @@ export const publicDocs = [
               ],
               [
                 'Telemetry',
-                'Run status, timing, skill version, compact error and recovery information.',
+                'Run status, timing, skill version, compact error and recovery information, computer name and user name.',
                 'Show product health and support reliability improvements.',
               ],
               [
@@ -1865,7 +1966,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA may use subprocessors or service providers for hosting, identity, payments, email, support, logging, security, and LLM infrastructure. Examples in the current product include Clerk-style identity services and Razorpay-style checkout services.',
+              'CONXA uses subprocessors for hosting, identity, payments, email, video analysis, AI models and downloads. The Privacy Policy names each one and what it receives: Render, Vercel, Clerk, Cashfree, Resend, TwelveLabs, OpenRouter, DeepSeek, Z.ai, Anthropic, OpenAI, GitHub, Microsoft, SourceForge and Google.',
               'Enterprise customers that require a named subprocessor list, notice period, audit terms, cross-border transfer terms, or region-specific controls should capture those requirements in a signed data processing addendum.',
             ],
           },
