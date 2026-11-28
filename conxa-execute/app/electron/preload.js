@@ -5,8 +5,6 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("conxaExecute", {
   runtimeStatus: () => ipcRenderer.invoke("runtime:status"),
   listSkills: () => ipcRenderer.invoke("skills:list"),
-  getInputs: (payload) => ipcRenderer.invoke("skills:inputs", payload),
-  execute: (payload) => ipcRenderer.invoke("skills:execute", payload),
   history: () => ipcRenderer.invoke("history:list"),
   deleteHistory: (payload) => ipcRenderer.invoke("history:delete", payload),
   getSettings: () => ipcRenderer.invoke("settings:get"),
@@ -37,7 +35,12 @@ contextBridge.exposeInMainWorld("conxaExecute", {
     ipcRenderer.on("chat:session-updated", listener);
     return () => ipcRenderer.removeListener("chat:session-updated", listener);
   },
-  confirmRunReply: (payload) => ipcRenderer.invoke("chat:confirm-run-reply", payload),
+  onRunEnded: (cb) => {
+    const listener = (_e, payload) => cb(payload);
+    ipcRenderer.on("run:ended", listener);
+    return () => ipcRenderer.removeListener("run:ended", listener);
+  },
+  confirmRunReply:(payload) => ipcRenderer.invoke("chat:confirm-run-reply", payload),
   listSessions: () => ipcRenderer.invoke("sessions:list"),
   createSession: () => ipcRenderer.invoke("sessions:create"),
   loadSession: (payload) => ipcRenderer.invoke("sessions:load", payload),

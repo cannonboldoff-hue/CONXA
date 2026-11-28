@@ -9,13 +9,6 @@ import { RunCard } from "./RunCard";
 import { RunsPage, SearchPage, SkillsPage } from "./Pages";
 import { BrandMark, Button, Icon, MsgActions, paths } from "./ui";
 
-function statusLabel(status: string) {
-  if (status === "completed") return "Done";
-  if (status === "busy") return "Busy";
-  if (status === "awaiting_auth") return "Waiting for sign-in";
-  return "Failed";
-}
-
 function userDisplayName(identity: Identity | null, signedIn: boolean) {
   const full = [identity?.first_name, identity?.last_name].filter(Boolean).join(" ").trim();
   if (full) return full;
@@ -36,43 +29,6 @@ function greeting(name: string) {
   const first = name === "Account" ? "" : name.split(/\s+/)[0];
   return first ? `Good ${part}, ${first}` : `Good ${part}`;
 }
-
-type Field = {
-  name: string;
-  description: string;
-  required: boolean;
-  options?: string[]; // select (enum) or multiselect (array of enum'd items)
-  columns?: string[]; // a table input: one row per repeat of a loop, a text value for each column
-  multi: boolean;
-  date: boolean;
-  secret: boolean;
-  default: string | string[];
-};
-
-// get_skill_inputs returns the compiler's shape: { inputs: [{ name, type, description, enum, items,
-// format, default, optional, sensitive }] }. Required = not optional and no default (server.js gate).
-function fieldList(schema: Record<string, unknown>): Field[] {
-  const raw = Array.isArray(schema.inputs) ? (schema.inputs as Record<string, any>[]) : [];
-  return raw.filter((f) => f && f.name).map((f) => {
-    const columns: string[] | undefined = f.type === "array" && Array.isArray(f.columns) && f.columns.length ? f.columns.map(String) : undefined;
-    const multi = f.type === "array" && !columns;
-    const options: string[] | undefined = multi ? f.items?.enum : f.enum;
-    const hasDefault = f.default !== undefined && f.default !== null && String(f.default).trim() !== "";
-    return {
-      name: String(f.name),
-      description: String(f.description || ""),
-      required: !f.optional && !hasDefault,
-      options: Array.isArray(options) && options.length ? options : undefined,
-      columns,
-      multi,
-      date: f.format === "date",
-      secret: Boolean(f.sensitive),
-      default: columns ? [] : hasDefault ? (multi && !Array.isArray(f.default) ? String(f.default).split(",").map((s) => s.trim()) : f.default) : multi ? [] : "",
-    };
-  });
-}
-
-const inputCls = "mt-1.5 h-11 w-full rounded-xl border border-line bg-bg-elevated px-3.5 text-[14.5px] outline-none transition-colors focus:border-brand/50";
 
 // Confirm card shows what is about to run, but never echoes a secret back onto the screen.
 const SECRET_NAME = /pass|secret|token|key|pin\b/i;
@@ -138,15 +94,6 @@ export function App() {
   const [runtimeOk, setRuntimeOk] = useState<boolean | null>(null);
   const [runtimeMsg, setRuntimeMsg] = useState("");
   const [skills, setSkills] = useState<SkillRow[]>([]);
-  const [selected, setSelected] = useState<SkillRow | null>(null);
-  const [schema, setSchema] = useState<Record<string, unknown>>({});
-  const [inputsError, setInputsError] = useState("");
-  const [values, setValues] = useState<Record<string, string | string[] | Record<string, string>[]>>({});
-  const [busy, setBusy] = useState(false);
-  const [formMsg, setFormMsg] = useState("");
-  const [formOk, setFormOk] = useState(true);
-  const [formDetail, setFormDetail] = useState("");
-  const [formDetailsOpen, setFormDetailsOpen] = useState(false);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [view, setView] = useState<View>("chat");
   const [showSettings, setShowSettings] = useState(false);
@@ -168,18 +115,18 @@ export function App() {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
 
-  // Back/forward history of (view, chat, selected skill). Recorded by watching state,
+  // Back/forward history of (view, chat). Recorded by watching state,
   // so every navigation path is covered; navGo moves navPos first so replays aren't re-pushed.
-  const navHist = useRef<{ view: View; sessionId: string | null; selected: SkillRow | null }[]>([]);
+  const navHist = useRef<{ view: View; sessionId: string | null }[]>([]);
   const navPos = useRef(-1);
   const [navTick, setNavTick] = useState(0);
   useEffect(() => {
     const cur = navHist.current[navPos.current];
-    if (cur && cur.view === view && cur.sessionId === sessionId && cur.selected === selected) return;
-    navHist.current = [...navHist.current.slice(0, navPos.current + 1), { view, sessionId, selected }];
+    if (cur && cur.view === view && cur.sessionId === sessionId) return;
+    navHist.current = [...navHist.current.slice(0, navPos.current + 1), { view, sessionId }];
     navPos.current = navHist.current.length - 1;
     setNavTick((n) => n + 1);
-  }, [view, sessionId, selected]);
+  }, [view, sessionId]);
   void navTick; // re-render so canGoBack/canGoForward refresh
   const sessionRef = useRef<string | null>(null);
   sessionRef.current = sessionId;
@@ -278,6 +225,11 @@ export function App() {
     await refreshSessions();
   }), [api, refreshHistory, refreshSessions]);
 
+  // A run that was waiting for sign-in ended: update the Runs list.
+  useEffect(() => api.onRunEnded(async () => {
+    await refreshHistory();
+  }), [api, refreshHistory]);
+
   const refreshAccount = useCallback(async () => {
     const status = await api.authStatus();
     setSignedIn(status.signedIn);
@@ -345,43 +297,6 @@ export function App() {
   // Switching chats (or starting a new one) parks the other chats' browser views; they keep running.
   useEffect(() => { void api.panel.setChat({ chatId: sessionId }); }, [api, sessionId]);
 
-  useEffect(() => {
-    // The result of one skill's form run must never show under another skill.
-    setFormMsg("");
-    setFormDetail("");
-    setFormOk(true);
-    setFormDetailsOpen(false);
-    if (!selected) {
-      setSchema({});
-      setValues({});
-      setInputsError("");
-      return;
-    }
-    let cancelled = false;
-    setInputsError("");
-    api.getInputs({ skill: selected.skill, workspace_id: selected.workspace_id })
-      .then((r) => {
-        if (cancelled) return;
-        if (!r.ok) {
-          setInputsError(r.message || "Could not load this skill's inputs.");
-          return;
-        }
-        const sc = (r.schema || {}) as Record<string, unknown>;
-        setSchema(sc);
-        const fields = fieldList(sc);
-        const next: Record<string, string | string[] | Record<string, string>[]> = {};
-        for (const f of fields) next[f.name] = f.default;
-        setValues(next);
-      })
-      .catch(() => {
-        if (!cancelled) setInputsError("Could not load this skill's inputs.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [api, selected]);
-
-  const fields = useMemo(() => fieldList(schema), [schema]);
   const items = useMemo(() => threadItems(chatLog), [chatLog]);
   const historyByRun = useMemo(() => new Map(history.filter((h) => h.run_id).map((h) => [h.run_id!, h])), [history]);
   const skillName = useCallback((slug?: string) => skills.find((s) => s.skill === slug)?.name || slug || "Skill", [skills]);
@@ -389,7 +304,7 @@ export function App() {
   // as soon as an Execute context (personal or team) has resolved.
   const chatReady = Boolean(activeWorkspaceId);
   const activeContext = contexts.find((c) => c.workspace_id === activeWorkspaceId);
-  const onChat = view === "chat" && !selected;
+  const onChat = view === "chat";
   const emptyChatHome = onChat && items.length === 0;
   const displayName = userDisplayName(identity, signedIn);
   const initials = userInitials(displayName);
@@ -397,27 +312,6 @@ export function App() {
   const runAgainText = lastUserText && lastUserText.kind === "user" ? msgText(lastUserText.m).trim() : "";
   const lastAssistantIdx = [...items].reverse().find((i) => i.kind === "assistant");
   const currentTitle = onChat && !emptyChatHome ? sessions.find((s) => s.id === sessionId)?.title || null : null;
-
-  async function runForm() {
-    if (!selected || busy) return;
-    const missing = fields.filter((f) => f.required && !String(values[f.name] ?? "").trim());
-    if (missing.length) {
-      setFormOk(false);
-      setFormDetail("");
-      setFormMsg(`Fill in: ${missing.map((f) => f.name).join(", ")}`);
-      return;
-    }
-    setBusy(true);
-    setFormMsg("");
-    setFormDetail("");
-    setFormDetailsOpen(false);
-    const r = await api.execute({ skill: selected.skill, workspace_id: selected.workspace_id, inputs: values });
-    setBusy(false);
-    setFormOk(Boolean(r.ok));
-    setFormMsg(!r.ok ? (r.message || "Run failed") : statusLabel(r.status || "failed"));
-    setFormDetail(r.ok ? r.text || "" : "");
-    await refreshHistory();
-  }
 
   async function addFiles(files: FileList | null) {
     if (!files) return;
@@ -534,8 +428,6 @@ export function App() {
   }
 
   async function goHome() {
-    setSelected(null);
-    setFormMsg("");
     setView("chat");
     if (sessionId && chatLog.length === 0) {
       setEditingIndex(null);
@@ -561,13 +453,11 @@ export function App() {
       const s = sessions.find((x) => x.id === t.sessionId);
       if (s) void pickSession(s);
     }
-    setSelected(t.selected);
     setView(t.view);
     setNavTick((n) => n + 1);
   }
 
   async function pickSession(s: SessionSummary) {
-    setSelected(null);
     setView("chat");
     setSessionId(s.id);
     setEditingIndex(null);
@@ -682,8 +572,6 @@ export function App() {
       onCaptureBrowser={() => void addCapture(api.panel.capture, "browser-panel.jpg")}
       editing={editingIndex !== null}
       onCancelEdit={() => { setEditingIndex(null); setChatInput(""); }}
-      mode="chat"
-      onMode={(m) => { if (m === "form") setView("skills"); }}
       permission={runPermission}
       onPermission={changeRunPermission}
       contexts={contexts}
@@ -746,8 +634,8 @@ export function App() {
           collapsed={collapsed}
           resizing={resizing}
           onResizeStart={startResize}
-          view={selected ? "skills" : view}
-          onNav={(v) => { setSelected(null); setView(v); if (v === "runs") void refreshHistory(); }}
+          view={view}
+          onNav={(v) => { setView(v); if (v === "runs") void refreshHistory(); }}
           onNewChat={() => void goHome()}
           sessions={sessions}
           sessionId={sessionId}
@@ -766,86 +654,11 @@ export function App() {
             <div className="border-b border-err/30 bg-err-bg px-5 py-2 text-sm text-err-fg">{runtimeMsg}</div>
           )}
 
-          {selected && (
-            <div className="theme-scroll min-h-0 flex-1 overflow-auto px-10 py-12">
-              <div className="mx-auto w-full max-w-[520px]">
-                <h1 className="m-0 text-[26px] font-medium tracking-[-0.02em]">{selected.name || selected.skill}</h1>
-                {selected.description && <p className="mt-2 text-[14px] leading-relaxed text-fg-muted">{selected.description}</p>}
-                <div className="mt-8 space-y-4">
-                  {inputsError && <p className="text-sm text-err">{inputsError}</p>}
-                  {!inputsError && fields.map((f) => f.columns ? (
-                    <div key={f.name} className="block text-sm">
-                      <span className="text-fg-soft">{f.name}{f.required ? " *" : ""}</span>
-                      <div className="mt-1.5 space-y-2">
-                        {((values[f.name] as Record<string, string>[]) || []).map((row, n) => (
-                          <div key={n} className="flex gap-2">
-                            {f.columns!.map((c) => (
-                              <input key={c} className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-bg-elevated px-3 text-[14.5px] outline-none focus:border-brand/50" placeholder={c} aria-label={`${c}, row ${n + 1}`} value={row[c] ?? ""} disabled={!runtimeOk}
-                                onChange={(e) => setValues((v) => ({ ...v, [f.name]: ((v[f.name] as Record<string, string>[]) || []).map((r, k) => (k === n ? { ...r, [c]: e.target.value } : r)) }))} />
-                            ))}
-                            <button type="button" className="h-11 rounded-xl border border-line px-3 text-sm text-fg-muted hover:text-fg" aria-label={`Remove row ${n + 1}`} disabled={!runtimeOk}
-                              onClick={() => setValues((v) => ({ ...v, [f.name]: ((v[f.name] as Record<string, string>[]) || []).filter((_, k) => k !== n) }))}>Remove</button>
-                          </div>
-                        ))}
-                        <button type="button" className="h-9 rounded-xl border border-line px-4 text-sm text-fg-soft hover:text-fg" disabled={!runtimeOk}
-                          onClick={() => setValues((v) => ({ ...v, [f.name]: [...((v[f.name] as Record<string, string>[]) || []), Object.fromEntries(f.columns!.map((c) => [c, ""]))] }))}>Add a row</button>
-                      </div>
-                      {f.description && <span className="mt-1 block text-xs text-fg-dim">{f.description}</span>}
-                    </div>
-                  ) : (
-                    <label key={f.name} className="block text-sm">
-                      <span className="text-fg-soft">{f.name}{f.required ? " *" : ""}</span>
-                      {f.multi && f.options ? (
-                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1.5">
-                          {f.options.map((o) => {
-                            const cur = (values[f.name] as string[]) || [];
-                            return (
-                              <label key={o} className="flex items-center gap-1.5 text-[14px]">
-                                <input type="checkbox" checked={cur.includes(o)} disabled={!runtimeOk}
-                                  onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.checked ? [...cur, o] : cur.filter((x) => x !== o) }))} />
-                                {o}
-                              </label>
-                            );
-                          })}
-                        </div>
-                      ) : f.options ? (
-                        <select className={inputCls} value={String(values[f.name] ?? "")} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} disabled={!runtimeOk}>
-                          <option value="" />
-                          {f.options.map((o) => <option key={o} value={o}>{o}</option>)}
-                        </select>
-                      ) : (
-                        <input className={inputCls} type={f.secret ? "password" : f.date ? "date" : "text"} value={String(values[f.name] ?? "")} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} disabled={!runtimeOk} />
-                      )}
-                      {f.description && <span className="mt-1 block text-xs text-fg-dim">{f.description}</span>}
-                    </label>
-                  ))}
-                  {!inputsError && fields.length === 0 && <p className="text-sm text-fg-muted">This skill has no declared inputs.</p>}
-                  <button type="button" className="h-10 rounded-[10px] bg-brand px-5 text-sm font-semibold text-bg hover:bg-brand/90 disabled:opacity-40" disabled={!runtimeOk || busy || Boolean(inputsError)} onClick={runForm}>
-                    {busy ? "Running…" : "Run"}
-                  </button>
-                  {formMsg && (
-                    <div className="text-sm">
-                      <p className={formOk ? "text-fg-muted" : "text-err"}>{formMsg}</p>
-                      {formDetail && (
-                        <>
-                          <button type="button" className="mt-1 text-xs text-fg-dim underline" onClick={() => setFormDetailsOpen((v) => !v)}>
-                            {formDetailsOpen ? "Hide details" : "Show details"}
-                          </button>
-                          {formDetailsOpen && <pre className="mt-1 whitespace-pre-wrap text-xs text-fg-dim">{formDetail}</pre>}
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+          {view === "search" && <SearchPage onOpen={openSessionById} />}
+          {view === "skills" && (
+            <SkillsPage skills={skills} runtimeOk={runtimeOk} onAskChat={(s) => void askInChat(s)} />
           )}
-
-          {!selected && view === "search" && <SearchPage onOpen={openSessionById} />}
-          {!selected && view === "skills" && (
-            <SkillsPage skills={skills} runtimeOk={runtimeOk} onRunForm={setSelected} onAskChat={(s) => void askInChat(s)} />
-          )}
-          {!selected && view === "runs" && (
+          {view === "runs" && (
             <RunsPage
               items={history}
               skillName={skillName}
@@ -864,7 +677,7 @@ export function App() {
                 </div>
                 {!chatReady && (
                   <p className="m-0 rounded-xl border border-warn/40 bg-warn-bg px-4 py-2 text-sm text-warn-fg">
-                    Waiting for Execute access — forms on the Skills page still run skills without chat.
+                    Waiting for Execute access.
                   </p>
                 )}
                 {composer("home")}
@@ -897,7 +710,7 @@ export function App() {
             <div className="flex min-h-0 flex-1 flex-col">
               {!chatReady && (
                 <p className="mx-auto mt-4 max-w-[720px] rounded-xl border border-warn/40 bg-warn-bg px-4 py-2 text-sm text-warn-fg">
-                  Waiting for Execute access — forms on the Skills page still run skills without chat.
+                  Waiting for Execute access.
                 </p>
               )}
               <div className="theme-scroll flex min-h-0 flex-1 flex-col overflow-auto px-10 pt-8">
@@ -1028,6 +841,7 @@ export function App() {
           hidden={browserHidden}
           onRunCount={setBrowserRuns}
           onWantsShow={() => setBrowserHidden(false)}
+          onHide={() => setBrowserHidden(true)}
         />
 
         <SettingsModal

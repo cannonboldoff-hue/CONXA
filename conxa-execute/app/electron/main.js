@@ -12,7 +12,7 @@ const path = require("path");
 const mcp = require("./mcp_client");
 const { resolveRuntimeCommand } = require("./runtime_path");
 const { classifyRunResult, extractRunId } = require("./classify");
-const { waitForRunEnd, TERMINAL, FOLLOW_UP_PREFIX } = require("./run_follow");
+const { followToEnd, TERMINAL, FOLLOW_UP_PREFIX } = require("./run_follow");
 const settings = require("./settings");
 const history = require("./history");
 const account = require("./account");
@@ -199,25 +199,6 @@ handle("skills:list", async () => {
   return { ...listed, skills, total: skills.length };
 });
 
-handle("skills:inputs", (_e, payload) => mcp.getSkillInputs(payload.skill, payload.workspace_id));
-
-handle("skills:execute", async (_e, payload) => {
-  if (!(await catalog.allows(payload.skill, payload.workspace_id))) throw new Error(NOT_ALLOWED);
-  const startedAt = Date.now();
-  const result = await mcp.executeSkill(payload);
-  history.pushHistory({
-    at: new Date(startedAt).toISOString(),
-    duration_ms: Date.now() - startedAt,
-    via: "form",
-    skill: payload.skill,
-    workspace_id: payload.workspace_id || null,
-    status: result.status,
-    run_id: result.run_id,
-    message: String(result.text || "").trim().slice(0, 300),
-  });
-  return result;
-});
-
 ipcMain.handle("history:list", () => ({ ok: true, items: history.loadHistory() }));
 
 handle("history:delete", (_e, payload) => ({ ok: true, items: history.deleteHistoryEntry(payload.at) }));
@@ -357,8 +338,7 @@ ipcMain.handle("panel:select-tab", (_e, payload) => {
 ipcMain.handle("panel:close-tab", async (_e, payload) => {
   const { runId, tabId } = payload || {};
   if (!runId || !tabId) return { ok: false };
-  await browserPanel.closeTab(runId, tabId);
-  return { ok: true };
+  return browserPanel.userCloseTab(runId, tabId);
 });
 
 ipcMain.handle("panel:navigate", (_e, payload) => {
@@ -398,8 +378,7 @@ Rules:
 - To get sign-in out of the way before a run, call authenticate for that skill: it opens the sign-in tab(s) and waits while the user signs in. If it returns status "waiting", tell the user to finish signing in and call authenticate again; when it returns "signed_in", call execute_skill. Never ask the user for their password.`;
 
 // A chat run never starts on the model's say-so alone: the renderer shows a confirm card and
-// the tool call waits here for the answer. The form path has its own explicit Run button, so
-// only chat goes through this.
+// the tool call waits here for the answer.
 const pendingConfirms = new Map(); // confirmId -> resolve(boolean)
 
 function confirmRun(requestId, args) {
@@ -455,22 +434,16 @@ function withSessionLock(sessionId, fn) {
   return run;
 }
 
-// A chat run that detached to wait for sign-in ends long after its turn did. Follow it, then wake
-// the model once (no tools, so it cannot re-run anything) to tell the user how it went.
+// A run that detached to wait for sign-in ends long after its call did. Follow it; for a chat run,
+// then wake the model once (no tools, so it cannot re-run anything) to tell the user how it went.
 const following = new Set(); // runIds
 async function followRun(sessionId, runId, skill) {
   if (following.has(runId)) return;
   following.add(runId);
   try {
-    const st = await waitForRunEnd(runId, mcp.callTool);
-    const state = st.state === "unknown" ? "failed" : st.state;
-    const summary = String(st.summary || "").trim();
-    const started = Date.parse((history.loadHistory().find((e) => e.run_id === runId) || {}).at);
-    history.updateRun(runId, {
-      status: state,
-      message: summary.slice(0, 300),
-      duration_ms: Number.isNaN(started) ? null : Date.now() - started,
-    });
+    const { state, summary } = await followToEnd(runId, { callTool: mcp.callTool, history });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("run:ended", { runId, state, summary });
+    if (!sessionId) return;
     await withSessionLock(sessionId, async () => {
       let stored;
       try {
@@ -521,6 +494,7 @@ async function chatSend(payload) {
 
   const detached = new Map(); // runId -> skill: runs parked on sign-in that this turn did not see end
   const tools = await mcp.listChatTools();
+  await sessionsStore.nameSession(sessionId, nextMessages); // listed in Recents while the turn is still running
   const requestId = payload.requestId;
   let reasoning = "";
   const onDelta = requestId
@@ -581,6 +555,8 @@ async function chatSend(payload) {
     },
   });
   if (!result.ok) {
+    // A first turn that failed saved no messages: unlist the chat again rather than leave an empty one.
+    if (!stored.length) await sessionsStore.renameSession(sessionId, "New chat");
     // The server sometimes answers with a bare code (execute_context_not_available, ...): say it in words.
     const err = String(result.error || "");
     return fail("model_error", /^[a-z][a-z0-9_]*$/.test(err) ? humanMessage(err) : err);

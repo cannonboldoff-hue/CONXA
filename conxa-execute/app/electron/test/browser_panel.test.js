@@ -214,6 +214,20 @@ test("closeTab on a two-tab run closes only that view and promotes the survivor"
   assert.deepStrictEqual(cleared, [], "the run's partition must not be wiped while a tab remains");
 });
 
+test("the X on a run's last tab keeps the page and asks for the panel to be hidden", async () => {
+  const before = removed.length;
+  assert.deepStrictEqual(await panel.userCloseTab("run-a", last.tabs[0].id), { ok: true, hidden: true });
+  assert.strictEqual(removed.length, before, "no view removed: the workflow is still driving it");
+  assert.deepStrictEqual(cleared, []);
+});
+
+test("the X on one of two tabs closes only that tab", async () => {
+  const extra = panel.newTab("run-a", { label: "Extra" });
+  assert.deepStrictEqual(await panel.userCloseTab("run-a", extra.tabId), { ok: true, hidden: false });
+  assert.strictEqual(last.tabs.length, 1);
+  assert.strictEqual(last.tabs[0].label, "GitHub");
+});
+
 test("closeTab on the last tab runs the full run-end cleanup", async () => {
   const only = last.tabs[0].id;
   await panel.closeTab("run-a", only);

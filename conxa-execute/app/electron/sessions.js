@@ -41,19 +41,22 @@ async function loadSession(id) {
   return { ...record, messages };
 }
 
-async function saveSessionMessages(id, messages) {
-  await storage.write(["message", id], messages);
+// Titles an untitled chat from its first message. Called when a turn starts too, because untitled
+// chats are not listed: without it a chat running a skill is missing from Recents.
+async function nameSession(id, messages) {
   await storage.update(["session", id], (draft) => {
     draft.updatedAt = new Date().toISOString();
     if (draft.title === "New chat") {
       const first = messages.find((m) => m.role === "user");
-      const text = first && (typeof first.content === "string"
-        ? first.content
-        : (first.content || []).map((p) => p.text || "").join(" "));
-      const title = String(text || "").replace(/\s+/g, " ").trim().slice(0, 40);
+      const title = String((first && _text(first)) || "").replace(/\s+/g, " ").trim().slice(0, 40);
       if (title) draft.title = title;
     }
   });
+}
+
+async function saveSessionMessages(id, messages) {
+  await storage.write(["message", id], messages);
+  await nameSession(id, messages);
 }
 
 async function deleteSession(id) {
@@ -101,4 +104,4 @@ async function searchSessions(query, limit = 30) {
   return hits;
 }
 
-module.exports = { listSessions, createSession, loadSession, saveSessionMessages, deleteSession, renameSession, searchSessions };
+module.exports = { listSessions, createSession, loadSession, saveSessionMessages, nameSession,deleteSession, renameSession, searchSessions };

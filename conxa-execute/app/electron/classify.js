@@ -1,5 +1,5 @@
 "use strict";
-/** Copied from runtime/app/scheduler_daemon.js so form history matches scheduled runs. */
+/** Copied from runtime/app/scheduler_daemon.js so run history matches scheduled runs. */
 
 /** Chat path: Conxa MCP tools only. No bash, write, or OpenCode default tools. */
 // get_execution_status is read-only: it is how the chat follows a run that is waiting for sign-in.

@@ -28,6 +28,15 @@ test("searchSessions matches titles and message text, skipping hidden run notes"
   assert.equal((await sessions.searchSessions("  ")).length, 0);
 });
 
+test("a chat is named and listed as soon as its first message is sent, before the turn ends", async () => {
+  const c = await sessions.createSession();
+  await sessions.nameSession(c.id, [{ role: "user", content: "  Run the   invoice skill " }]);
+  const listed = (await sessions.listSessions()).find((s) => s.id === c.id);
+  assert.equal(listed.title, "Run the invoice skill");
+  await sessions.nameSession(c.id, [{ role: "user", content: "Another thing" }]);
+  assert.equal((await sessions.loadSession(c.id)).title, "Run the invoice skill");
+});
+
 test("renameSession trims and rejects empty names", async () => {
   const s = await sessions.createSession();
   assert.equal(await sessions.renameSession(s.id, "  Expense   run "), "Expense run");

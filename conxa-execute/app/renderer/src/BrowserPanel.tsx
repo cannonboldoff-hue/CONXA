@@ -66,11 +66,13 @@ export function BrowserPanel({
   hidden = false,
   onRunCount,
   onWantsShow,
+  onHide,
 }: {
   sessionId: string | null;
   hidden?: boolean;
   onRunCount?: (count: number) => void;
   onWantsShow?: () => void;
+  onHide: () => void;
 }) {
   const [allRuns, setRuns] = useState<RunEntry[]>([]);
   // Only the current chat's runs (plus runs started outside any chat) are shown; the rest keep
@@ -185,16 +187,11 @@ export function BrowserPanel({
     if (rect) void window.conxaExecute.panel.selectTab({ runId: activeRun.runId, tabId, rect });
   }
 
-  function closeTab(tabId: string) {
+  // A run's last tab is never closed from here: the main process answers `hidden` and the panel hides instead.
+  async function closeTab(tabId: string) {
     if (!activeRun) return;
-    void window.conxaExecute.panel.closeTab({ runId: activeRun.runId, tabId });
-  }
-
-  function closeRun() {
-    if (!activeRun) return;
-    // Closing the last tab makes the main process end the run's panel, so closing them in turn
-    // covers the whole run without a separate run-close op.
-    for (const t of activeRun.tabs) closeTab(t.id);
+    const r = await window.conxaExecute.panel.closeTab({ runId: activeRun.runId, tabId });
+    if (r.hidden) onHide();
   }
 
   function nav(action: "back" | "forward" | "reload" | "stop" | "load", url?: string) {
@@ -338,7 +335,7 @@ export function BrowserPanel({
           <IconButton label={expanded ? "Shrink panel" : "Expand panel"} onClick={() => setExpanded((v) => !v)}>
             <Icon d={expanded ? paths.restore : paths.expand} size={14} />
           </IconButton>
-          <IconButton label="Close browser" onClick={closeRun}>
+          <IconButton label="Hide browser (the workflow keeps running)" onClick={onHide}>
             <Icon d={paths.x} size={14} />
           </IconButton>
         </div>

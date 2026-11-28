@@ -23,7 +23,7 @@ const { resolveRuntimeCommand } = require("./runtime_path");
 // runId -> { partition, tabs: [{ id, view, markerUrl }], activeTabId }
 const _runs = new Map();
 
-// runId -> chat (session) id that started the run. Runs started outside a chat (the form) have
+// runId -> chat (session) id that started the run. Runs started outside a chat have
 // no entry and stay visible in every chat.
 const _chatOf = new Map();
 
@@ -431,6 +431,15 @@ async function closeTab(runId, tabId) {
   _emitTabsChanged(runId);
 }
 
+// The person's ×. A run stays in the panel only while it is live, so closing its last tab would pull the page out
+// from under the workflow: keep it and have the renderer hide the panel instead (EXEC-74 c).
+async function userCloseTab(runId, tabId) {
+  const run = _runs.get(runId);
+  if (run && run.tabs.length === 1 && run.tabs[0].id === tabId) return { ok: true, hidden: true };
+  await closeTab(runId, tabId);
+  return { ok: true, hidden: false };
+}
+
 // Address-bar behaviour for a typed string: a bare host gets https://, anything with a
 // scheme is left alone. No search fallback — this is an automation browser.
 function _normalizeUrl(raw) {
@@ -599,4 +608,4 @@ function setVisibleChat(chatId) {
   }
 }
 
-module.exports = { init, tagRun, chatOf, newView, newTab, closeTab, navigate, runEnd, setActiveBounds, setVisibleChat, hideAll, captureVisible, capture, loginDone, saveDownload, ensureGeometry, setInputOpen, setMinimized };
+module.exports = { init, tagRun, chatOf, newView, newTab, closeTab, userCloseTab, navigate, runEnd, setActiveBounds, setVisibleChat, hideAll, captureVisible, capture, loginDone, saveDownload, ensureGeometry, setInputOpen, setMinimized };

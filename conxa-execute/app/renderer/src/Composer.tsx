@@ -81,8 +81,6 @@ type Props = {
   onCaptureBrowser: () => void;
   editing: boolean;
   onCancelEdit: () => void;
-  mode: "chat" | "form";
-  onMode: (m: "chat" | "form") => void;
   permission: Permission;
   onPermission: (p: Permission) => void;
   contexts: ExecuteContext[];
@@ -201,20 +199,6 @@ export function Composer(p: Props) {
                 <PermissionOption active={p.permission === "auto"} icon={paths.shield} iconClass="text-ok" title="Auto-approve" desc="Run skills without asking" onClick={() => p.onPermission("auto")} />
               </div>
             )}
-          </div>
-
-          <div role="group" aria-label="Input mode" className="flex rounded-[10px] border border-line bg-bg p-0.5">
-            {(["chat", "form"] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={p.mode === m}
-                onClick={() => p.onMode(m)}
-                className={`h-[26px] rounded-lg px-3 text-[12.5px] capitalize ${p.mode === m ? "bg-bg-active font-medium text-fg" : "text-fg-dim hover:text-fg"}`}
-              >
-                {m}
-              </button>
-            ))}
           </div>
 
           <button

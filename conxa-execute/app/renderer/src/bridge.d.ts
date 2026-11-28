@@ -69,8 +69,6 @@ export type UpdateStatus =
 export type Bridge = {
   runtimeStatus: () => Promise<{ ok: boolean; command?: string; message?: string }>;
   listSkills: () => Promise<{ ok: boolean; skills?: SkillRow[]; message?: string }>;
-  getInputs: (p: { skill: string; workspace_id?: string }) => Promise<{ ok: boolean; schema?: Record<string, unknown>; message?: string }>;
-  execute: (p: { skill: string; workspace_id?: string; inputs: Record<string, string | string[] | Record<string, string>[]> }) => Promise<{ ok: boolean; status?: string; run_id?: string | null; text?: string; message?: string }>;
   history: () => Promise<{ ok: boolean; items?: HistoryRow[] }>;
   deleteHistory: (p: { at: string }) => Promise<{ ok: boolean; items?: HistoryRow[]; message?: string }>;
   getSettings: () => Promise<{ ok: boolean; activeWorkspaceId?: string; runPermission?: "ask" | "auto"; error?: string }>;
@@ -85,6 +83,7 @@ export type Bridge = {
   onChatDelta: (cb: (p: ChatDelta) => void) => () => void;
   onConfirmRun: (cb: (p: ConfirmRun) => void) => () => void;
   onSessionUpdated: (cb: (p: { sessionId: string }) => void) => () => void;
+  onRunEnded: (cb: (p: { runId: string; state: string; summary: string }) => void) => () => void;
   confirmRunReply: (p: { id: string; approved: boolean }) => Promise<{ ok: boolean }>;
   listSessions: () => Promise<{ ok: boolean; sessions?: SessionSummary[]; message?: string }>;
   createSession: () => Promise<{ ok: boolean; session?: SessionSummary; message?: string }>;
@@ -104,7 +103,7 @@ export type Bridge = {
     setBounds: (p: { runId: string; tabId: string; rect: PanelRect }) => Promise<{ ok: boolean }>;
     setChat: (p: { chatId: string | null }) => Promise<{ ok: boolean }>;
     selectTab: (p: { runId: string; tabId: string; rect?: PanelRect }) => Promise<{ ok: boolean }>;
-    closeTab: (p: { runId: string; tabId: string }) => Promise<{ ok: boolean }>;
+    closeTab: (p: { runId: string; tabId: string }) => Promise<{ ok: boolean; hidden?: boolean }>;
     navigate: (p: { runId: string; tabId: string; action: PanelNavAction; url?: string }) => Promise<{ ok: boolean }>;
     newTab: (p: { runId: string }) => Promise<{ ok: boolean }>;
     loginDone: (p: { runId: string; tabId: string }) => Promise<{ ok: boolean; error?: string }>;

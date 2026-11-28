@@ -92,10 +92,9 @@ export function SearchPage({ onOpen }: { onOpen: (sessionId: string) => void }) 
   );
 }
 
-export function SkillsPage({ skills, runtimeOk, onRunForm, onAskChat }: {
+export function SkillsPage({ skills, runtimeOk, onAskChat }: {
   skills: SkillRow[];
   runtimeOk: boolean | null;
-  onRunForm: (s: SkillRow) => void;
   onAskChat: (s: SkillRow) => void;
 }) {
   const [filter, setFilter] = useState("");
@@ -105,7 +104,7 @@ export function SkillsPage({ skills, runtimeOk, onRunForm, onAskChat }: {
   }, [skills, filter]);
 
   return (
-    <Page title="Skills" subtitle="Everything Conxa can run on this computer. Fill a form yourself, or ask in chat.">
+    <Page title="Skills" subtitle="Everything Conxa can run on this computer. Ask in chat to run one.">
       {skills.length > 6 && <SearchBox value={filter} onChange={setFilter} placeholder="Filter skills" />}
       {runtimeOk === false && <Empty>The Conxa runtime isn't installed, so there are no skills to show yet.</Empty>}
       {runtimeOk !== false && skills.length === 0 && <Empty>No skills are installed for this workspace yet.</Empty>}
@@ -121,8 +120,7 @@ export function SkillsPage({ skills, runtimeOk, onRunForm, onAskChat }: {
               </div>
             </div>
             <div className="mt-auto flex gap-2">
-              <button type="button" onClick={() => onRunForm(s)} className="h-8 rounded-[9px] bg-brand px-3 text-[13px] font-semibold text-bg hover:bg-brand/90">Run with form</button>
-              <button type="button" onClick={() => onAskChat(s)} className="h-8 rounded-[9px] border border-line px-3 text-[13px] text-fg-soft hover:bg-bg-hover hover:text-fg">Ask in chat</button>
+              <button type="button" onClick={() => onAskChat(s)} className="h-8 rounded-[9px] bg-brand px-3 text-[13px] font-semibold text-bg hover:bg-brand/90">Ask in chat</button>
             </div>
           </div>
         ))}
@@ -143,7 +141,7 @@ const PILL: Record<string, string> = {
   awaiting_auth: "bg-warn/12 text-warn",
   busy: "bg-warn/12 text-warn",
 };
-const PILL_LABEL: Record<string, string> = { completed: "Done", awaiting_auth: "Waiting for sign-in", busy: "Busy", cancelled: "Cancelled" };
+const PILL_LABEL: Record<string, string> = { completed: "Done", awaiting_auth: "Waiting for sign-in", busy: "Busy", cancelled: "Cancelled", paused: "Waiting for your answer" };
 
 export function RunsPage({ items, skillName, canOpenChat, onOpenChat, onDelete }: {
   items: HistoryRow[];
@@ -157,7 +155,7 @@ export function RunsPage({ items, skillName, canOpenChat, onOpenChat, onDelete }
   const shown = items.filter((r) => filter === "all" || (filter === "failed" ? !["completed", "awaiting_auth"].includes(r.status) : r.status === filter));
 
   return (
-    <Page title="Runs" subtitle="The latest skill runs on this computer, from chat and from forms.">
+    <Page title="Runs" subtitle="The latest skill runs on this computer.">
       <div role="group" aria-label="Filter runs" className="flex gap-1.5">
         {RUN_FILTERS.map((f) => (
           <button
@@ -171,7 +169,7 @@ export function RunsPage({ items, skillName, canOpenChat, onOpenChat, onDelete }
           </button>
         ))}
       </div>
-      {shown.length === 0 && <Empty>{items.length ? "No runs match this filter." : "No runs yet. Ask Conxa to run a skill, or use a form."}</Empty>}
+      {shown.length === 0 && <Empty>{items.length ? "No runs match this filter." : "No runs yet. Ask Conxa to run a skill."}</Empty>}
       {shown.length > 0 && (
         <div className="overflow-hidden rounded-[14px] border border-line bg-bg-sidebar">
           {shown.map((r, i) => {

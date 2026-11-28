@@ -21,4 +21,18 @@ async function waitForRunEnd(runId, callTool, { intervalMs = 3000 } = {}) {
   }
 }
 
-module.exports = { waitForRunEnd, TERMINAL, FOLLOW_UP_PREFIX };
+/** Waits for the run to end and closes its history row. Returns how it ended. */
+async function followToEnd(runId, { callTool, history, intervalMs }) {
+  const st = await waitForRunEnd(runId, callTool, { intervalMs });
+  const state = st.state === "unknown" ? "failed" : st.state;
+  const summary = String(st.summary || "").trim();
+  const started = Date.parse((history.loadHistory().find((e) => e.run_id === runId) || {}).at);
+  history.updateRun(runId, {
+    status: state,
+    message: summary.slice(0, 300),
+    duration_ms: Number.isNaN(started) ? null : Date.now() - started,
+  });
+  return { state, summary };
+}
+
+module.exports = { waitForRunEnd, followToEnd, TERMINAL, FOLLOW_UP_PREFIX };

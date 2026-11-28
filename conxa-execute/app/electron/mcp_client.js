@@ -1,6 +1,6 @@
 "use strict";
 /**
- * Form-path MCP client — same Client + StdioClientTransport pattern as
+ * MCP client — same Client + StdioClientTransport pattern as
  * runtime/app/scheduler_daemon.js. Spawns the *installed* runtime exe, never
  * Electron's process.execPath. watch: true for a person at the desk — the browser it
  * opens renders in this app's own panel (CONXA_HOST_BROWSER_CDP / CONXA_HOST_CONTROL_URL,
@@ -10,7 +10,7 @@
 
 const { connectStdio, toolText } = require("../vendor/opencode/mcp/stdio");
 const { resolveRuntimeCommand } = require("./runtime_path");
-const { classifyRunResult, extractRunId, CHAT_TOOLS } = require("./classify");
+const { CHAT_TOOLS } = require("./classify");
 
 let engine = null; // { client, transport }
 
@@ -22,8 +22,15 @@ function runtimeMissingError() {
   return err;
 }
 
-async function ensureEngine() {
-  if (engine && engine.client) return engine.client;
+let starting = null; // the one start in flight, so two first calls share a runtime process
+
+function ensureEngine() {
+  if (engine && engine.client) return Promise.resolve(engine.client);
+  starting = starting || startEngine().finally(() => { starting = null; });
+  return starting;
+}
+
+async function startEngine() {
   const cmd = resolveRuntimeCommand();
   if (!cmd) throw runtimeMissingError();
   const env = { ...process.env };
@@ -73,7 +80,7 @@ async function callTool(name, args) {
 }
 
 function badReplyError(toolName, text) {
-  // A non-JSON reply from list_skills/get_skill_inputs means the runtime hit
+  // A non-JSON reply from list_skills means the runtime hit
   // a protocol error, not that there are zero skills / zero inputs — treating
   // it as "empty" would show the user a confident wrong answer (e.g. "no
   // skills installed" when the runtime actually failed to respond sanely).
@@ -94,33 +101,6 @@ async function listSkills() {
   return { ok: true, skills: parsed.skills || [], total: parsed.total || 0 };
 }
 
-async function getSkillInputs(skill, workspace_id) {
-  const text = await callTool("get_skill_inputs", {
-    skill,
-    ...(workspace_id ? { workspace_id } : {}),
-  });
-  try {
-    return { ok: true, schema: JSON.parse(text) };
-  } catch {
-    throw badReplyError("get_skill_inputs", text);
-  }
-}
-
-async function executeSkill({ skill, workspace_id, inputs }) {
-  const text = await callTool("execute_skill", {
-    skill,
-    ...(workspace_id ? { workspace_id } : {}),
-    inputs: inputs || {},
-    watch: true,
-  });
-  return {
-    ok: true,
-    text,
-    status: classifyRunResult(text),
-    run_id: extractRunId(text),
-  };
-}
-
 async function listChatTools() {
   const client = await ensureEngine();
   const listed = await client.listTools();
@@ -136,7 +116,5 @@ module.exports = {
   stopEngine,
   callTool,
   listSkills,
-  getSkillInputs,
-  executeSkill,
   listChatTools,
 };
