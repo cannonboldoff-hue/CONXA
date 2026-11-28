@@ -95,7 +95,7 @@ export function UpgradeRequired() {
       <div>
         <p className="text-sm font-medium text-zinc-200">Operations analytics isn&apos;t on your plan</p>
         <p className="mx-auto mt-1.5 max-w-md text-[11px] leading-relaxed text-zinc-500">
-          Health, reliability, and recovery data across your deployed workflows is a Starter-plan
+          Health, reliability, and recovery data across your deployed workflows is a Team-plan
           feature. Your workflows keep running either way — execution is local and unaffected.
         </p>
       </div>

@@ -109,8 +109,16 @@ function FolderContents({ group }: { group: Group }) {
  * Mirrors the Workflows page folder cards in Build Studio. */
 function FolderCard({ group }: { group: Group }) {
   const visible = group.workflows.filter((w) => !w.archived)
-  const released = visible.filter((w) => w.has_ready_version).length
-  const summary = visible.length === 0 ? 'No workflows yet' : `${released} of ${visible.length} published`
+  const released = visible.filter((w) => w.current_stable_version).length
+  const counted = visible.length === 0 ? 'No workflows yet' : `${released} of ${visible.length} published`
+  const summary =
+    group.status === 'deleted'
+      ? 'Deleted'
+      : group.status === 'pending' || group.pending_name
+        ? 'Waiting for your approval'
+        : group.status === 'rejected'
+          ? 'Not approved'
+          : counted
 
   return (
     <Link

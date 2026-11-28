@@ -494,7 +494,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Compiling turns a saved recording into a structured automation, typically in under a minute to a few minutes depending on the length of the recording, with a progress view while it works.',
-              'A first compile uses one of your compile credits. Re-compiling an automation you have already compiled draws from a separate, smaller AI Usage Credits pool instead. Both meters are visible at the top of the screen.',
+              'A first compile uses one of your compile credits. Re-compiling an automation you have already compiled uses a compile credit too. Questions and edits use your AI token allowance. Both are visible on screen.',
             ],
           },
         ],
@@ -598,7 +598,7 @@ export const publicDocs = [
                 "Open the step's reliability details in review; it usually shows the recorded element could not be found the same way anymore. Fix how it is found in the step's details, or re-record from that step, then re-test.",
               ],
               [
-                'Out of compile credits or AI Usage Credits.',
+                'Out of compile credits or AI tokens.',
                 'Check the usage meters at the top of the screen for what is left and when they reset. Editing steps directly does not use quota; only AI-assisted actions like re-generating a selector do.',
               ],
               [
@@ -1151,7 +1151,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'CONXA keeps information for as long as needed to provide the service, maintain business records, comply with legal obligations, resolve disputes, enforce agreements, and protect the service.',
-              'Retention may vary by plan and data type. Telemetry is not retained on the free trial tier, is kept 90 days on Starter and 1 year on Pro, and follows contract terms on Enterprise. Support records and billing records may be kept longer when needed for accounting, tax, fraud prevention, or legal reasons.',
+              'Retention may vary by plan and data type. Telemetry is not retained on the free trial tier, is kept 90 days on Team and 1 year on Business, and follows contract terms on Enterprise. Support records and billing records may be kept longer when needed for accounting, tax, fraud prevention, or legal reasons.',
             ],
           },
         ],
@@ -1568,7 +1568,7 @@ export const publicDocs = [
     lastUpdated: LAST_UPDATED,
     readingTime: '9 min read',
     summary: [
-      'CONXA is a capability ladder: Free proves it works, Starter and Pro run it across your organization, and Pro and Enterprise can ship it to your own customers. Every tier has visible meters for seats, machines, Conxa Execute seats, compile credits, and AI Usage Credits.',
+      'Four plans: Trial, Team, Business and Enterprise. Each has visible limits for Builder seats, Conxa Execute licences, machines, compile credits and AI tokens. People who run workflows through AI agents such as Claude are not limited.',
       'Self-serve checkout may use Razorpay. Enterprise customers can use custom procurement and written order forms.',
       'Refunds are reviewed case by case unless mandatory law or a signed agreement requires a different result.',
     ],
@@ -1582,19 +1582,19 @@ export const publicDocs = [
             columns: ['Plan', 'Typical fit', 'Commercial model'],
             rows: [
               [
-                'Free',
+                'Trial',
                 'A 30-day trial to prove the product works, on one machine, before bringing it to a team.',
                 'No paid subscription required.',
               ],
               [
-                'Starter',
+                'Team',
                 'One product team automating its own processes internally.',
-                'Monthly self-serve subscription where checkout is available.',
+                'Monthly or yearly self-serve subscription where checkout is available.',
               ],
               [
-                'Pro',
-                'An enterprise running its own cross-system processes, or a team scaling as a distribution channel — more seats, Conxa Execute seats, compile volume, and AI Usage Credits, plus external distribution and the full dashboard.',
-                'Monthly self-serve subscription where checkout is available.',
+                'Business',
+                'An enterprise running its own cross-system processes, or a team scaling as a distribution channel — more Builder seats, Execute licences, compile volume and AI tokens, plus the full dashboard.',
+                'Monthly or yearly self-serve subscription where checkout is available.',
               ],
               [
                 'Enterprise',
@@ -1612,11 +1612,12 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Seats: people who can use the dashboard or Build Studio for the workspace.',
+              'Builder seats: people who build and edit workflows in Build Studio. Your admin assigns them and decides which groups each one may use.',
               'Machines: distinct devices a workspace can build from — the control that keeps a trial from becoming a free seat.',
-              'Conxa Execute seats: people the workspace has granted access to Conxa Execute, independent of Build Studio membership.',
+              'Conxa Execute licences: ten for each Builder seat (one on the trial). Builders use Execute without taking one.',
+              'AI agent users: people who run workflows through Claude or another AI agent are unlimited and need no licence. They still need your admin’s permission.',
               'Compile credits: monthly fresh workflow compiles.',
-              'AI Usage Credits: monthly LLM-assisted repair, recompile, selector repair, semantic repair, visual re-anchor, screenshot/bbox anchor regeneration, or Conxa Execute chat usage under a granted seat.',
+              'AI tokens: a monthly allowance used by questions, workflow edits, repairs and Conxa Execute chat. Your admin can set limits per person and per app.',
             ],
           },
           {

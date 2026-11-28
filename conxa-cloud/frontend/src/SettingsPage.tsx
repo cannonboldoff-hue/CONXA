@@ -20,6 +20,7 @@ import {
   type MeResponse,
   type ProxyIdentityStatus,
 } from '@/api/productApi'
+import { WorkspaceAccessSettings } from '@/components/access/WorkspaceAccessSettings'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/product/ProductPrimitives'
 import { Badge } from '@/components/ui/badge'
@@ -459,11 +460,13 @@ function SettingsBody({ me }: { me: MeResponse }) {
 
       <SettingsCard title="Administration" icon={Users}>
         <div className="grid gap-3 md:grid-cols-3">
-          <AdminLink href="/team" icon={Users} title="Team" detail="Manage workspace members and access." />
+          <AdminLink href="/people" icon={Users} title="People" detail="Invite people and manage their access." />
           <AdminLink href="/billing" icon={CreditCard} title="Billing" detail="Review plan, usage, and subscription state." />
           <AdminLink href="/audit" icon={ClipboardCheck} title="Audit" detail="Inspect workspace activity and export evidence." />
         </div>
       </SettingsCard>
+
+      <WorkspaceAccessSettings />
 
       <MachineDeviceList />
 

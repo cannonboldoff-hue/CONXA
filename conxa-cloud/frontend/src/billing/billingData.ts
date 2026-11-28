@@ -6,13 +6,20 @@ export function normalizePlan(plan?: string | null) {
   return tier === 'basic' ? 'starter' : tier
 }
 
+// Internal plan keys stay free/starter/pro/enterprise; these are the names people see.
+const PLAN_NAMES: Record<string, string> = { free: 'Trial', starter: 'Team', pro: 'Business', enterprise: 'Enterprise' }
+
 export function displayPlanName(plan?: string | null) {
   const normalized = normalizePlan(plan)
-  return normalized.charAt(0).toUpperCase() + normalized.slice(1)
+  return PLAN_NAMES[normalized] ?? normalized.charAt(0).toUpperCase() + normalized.slice(1)
+}
+
+export function formatAmount(amount: number) {
+  return `₹${amount.toLocaleString('en-IN')}`
 }
 
 export function formatPrice(plan: Plan) {
-  if (normalizePlan(plan.tier) === 'enterprise') return 'Custom'
+  if (normalizePlan(plan.tier) === 'enterprise') return plan.amount ? `From ${formatAmount(plan.amount)}` : 'Custom'
   if (!plan.amount) return 'Free'
   if (!plan.currency) {
     // No currency default here — silently assuming INR would show the wrong
@@ -25,8 +32,8 @@ export function formatPrice(plan: Plan) {
 }
 
 export function formatPeriod(plan: Plan) {
-  if (normalizePlan(plan.tier) === 'enterprise') return 'contract'
-  if (!plan.amount) return 'forever'
+  if (normalizePlan(plan.tier) === 'enterprise') return plan.amount ? 'month' : 'contract'
+  if (!plan.amount) return '30 days'
   return plan.period || 'month'
 }
 

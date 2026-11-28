@@ -3,8 +3,8 @@ import { BAND, WRAP } from './ui'
 const CHIPS = [
   'Undo an update',
   'See what ran and what it fixed',
-  'Download a full activity record (Pro)',
-  'Share outside your company (Starter and up)',
+  'Download a full activity record (Business)',
+  'Share outside your company (Team and up)',
 ]
 
 export function HomeShare() {

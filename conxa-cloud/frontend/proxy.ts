@@ -9,13 +9,16 @@ const isPublic = createRouteMatcher([
   '/llms.txt',
   '/docs(.*)',
   '/claim(.*)',
+  // Invitation links land here before the person has an account.
+  '/welcome(.*)',
   '/sign-in(.*)',
   '/sign-up(.*)',
   '/__clerk(.*)',
   '/api/v1/webhooks/(.*)',
 ])
 // The Build Studio tour's practice company needs a Conxa sign-in, but not a workspace.
-const isPractice = createRouteMatcher(['/practice(.*)'])
+// Connecting a computer needs a sign-in too: an agent-only person belongs to no organization.
+const isPractice = createRouteMatcher(['/practice(.*)', '/connect(.*)'])
 const isOnboarding = createRouteMatcher(['/onboarding(.*)'])
 
 export default clerkMiddleware(async (auth, req) => {

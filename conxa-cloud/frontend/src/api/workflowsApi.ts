@@ -711,7 +711,13 @@ export type GroupWorkflowSummary = {
   archived: boolean
 }
 
-export type Group = { group_id: string; group_name: string; workflows: GroupWorkflowSummary[] }
+export type Group = {
+  group_id: string
+  group_name: string
+  status?: 'pending' | 'approved' | 'rejected' | 'deleted'
+  pending_name?: string
+  workflows: GroupWorkflowSummary[]
+}
 
 export type GroupsResponse = { slug: string; groups: Group[] }
 

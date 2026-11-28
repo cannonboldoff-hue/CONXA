@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { fetchGroups } from '@/api/workflowsApi'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { GroupAdminPanel } from '@/components/access/GroupAdminPanel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -110,6 +111,7 @@ export function GroupPage({ groupId }: { groupId: string }) {
               ))}
           </div>
         )}
+        {group && <GroupAdminPanel groupId={groupId} status={group.status} />}
       </main>
     </div>
   )

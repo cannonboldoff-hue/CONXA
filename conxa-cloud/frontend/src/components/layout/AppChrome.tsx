@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import {
+  BadgeCheck,
+  Gauge,
   Bug,
   ChevronLeft,
   ChevronRight,
@@ -37,6 +39,7 @@ const operateNavGroup = {
   items: [
     { to: '/dashboard', label: 'Dashboard', icon: Home },
     { to: '/packages', label: 'Skill Packages', icon: PackageCheck },
+    { to: '/approvals', label: 'Approvals', icon: BadgeCheck },
     { to: '/audit', label: 'Audit', icon: ClipboardCheck },
     { to: '/fleet', label: 'Fleet', icon: Server },
   ],
@@ -45,7 +48,8 @@ const operateNavGroup = {
 const manageNavGroup = {
   label: 'Manage',
   items: [
-    { to: '/team', label: 'Team', icon: Users },
+    { to: '/people', label: 'People', icon: Users },
+    { to: '/usage', label: 'Usage', icon: Gauge },
     { to: '/billing', label: 'Billing', icon: CreditCard },
     { to: '/settings', label: 'Settings', icon: Settings },
     { to: '/report-bug', label: 'Report a bug', icon: Bug },

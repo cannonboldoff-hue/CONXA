@@ -1,6 +1,7 @@
 import { apiFetch, json } from '@/lib/apiBase'
 
 export type Plan = {
+  annual_amount?: number
   tier: string
   name: string
   amount: number
@@ -54,11 +55,12 @@ export function createCashfreeSubscription(
   tier: CheckoutTier,
   customer_email?: string,
   customer_phone?: string,
+  interval: 'monthly' | 'annual' = 'monthly',
 ): Promise<CreateSubscriptionResponse> {
   return apiFetch('/subscriptions/create', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tier, customer_email, customer_phone }),
+    body: JSON.stringify({ tier, interval, customer_email, customer_phone }),
   }).then((r) => json<CreateSubscriptionResponse>(r))
 }
 

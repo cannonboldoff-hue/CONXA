@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import type { Plan } from '@/api/cashfreeApi'
-import { formatPeriod, formatPrice, normalizePlan } from '@/billing/billingData'
+import { formatAmount, formatPeriod, formatPrice, normalizePlan } from '@/billing/billingData'
 import { SectionHeader } from '../primitives/SectionHeader'
 import { Reveal } from '../primitives/Reveal'
 import { GlowButton } from '../primitives/GlowButton'
@@ -16,71 +16,84 @@ import { GlowButton } from '../primitives/GlowButton'
 export const STATIC_PLANS: Plan[] = [
   {
     tier: 'free',
-    name: 'Free',
+    name: 'Trial',
     amount: 0,
+    annual_amount: 0,
     currency: 'INR',
     period: null,
     features: [
-      '1 seat',
+      '1 Builder seat',
+      '1 Conxa Execute licence',
+      'Unlimited users through Claude and other AI agents',
       '1 machine',
-      '1 Conxa Execute seat',
       '25 compile credits/month',
-      '500K AI Usage Credits/month',
+      '5M AI tokens/month',
       'Internal distribution only',
       'No ops dashboard',
       'No analytics retention',
+      'Group permissions and admin approval',
     ],
   },
   {
     tier: 'starter',
-    name: 'Starter',
+    name: 'Team',
     amount: 19999,
+    annual_amount: 199990,
     currency: 'INR',
     period: 'monthly',
     features: [
-      '3 seats',
+      '3 Builder seats',
+      '30 Conxa Execute licences',
+      'Unlimited users through Claude and other AI agents',
       '3 machines',
-      '25 Conxa Execute seats',
       '200 compile credits/month',
-      '2M AI Usage Credits/month',
+      '20M AI tokens/month',
       'External distribution, Conxa-branded',
       'Basic dashboard',
       '90-day analytics retention',
+      'Group permissions and admin approval',
     ],
   },
   {
     tier: 'pro',
-    name: 'Pro',
+    name: 'Business',
     amount: 49999,
+    annual_amount: 499990,
     currency: 'INR',
     period: 'monthly',
     features: [
-      '10 seats',
+      '10 Builder seats',
+      '100 Conxa Execute licences',
+      'Unlimited users through Claude and other AI agents',
       '10 machines',
-      '100 Conxa Execute seats',
       '500 compile credits/month',
-      '10M AI Usage Credits/month',
+      '60M AI tokens/month',
       'External distribution, Conxa-branded',
       'Full dashboard, drift detection, audit export',
       '365-day analytics retention',
+      'Group permissions and admin approval',
     ],
   },
   {
     tier: 'enterprise',
     name: 'Enterprise',
-    amount: 99999,
+    amount: 149999,
+    annual_amount: 1499990,
     currency: 'INR',
     period: 'monthly',
     features: [
-      'Seats agreed per contract',
-      'Machines agreed per contract',
-      'Conxa Execute seats agreed per contract',
-      'Unlimited compile credits/month',
-      'Contracted AI Usage Credits reserve',
+      '25 Builder seats',
+      '250 Conxa Execute licences',
+      'Unlimited users through Claude and other AI agents',
+      '25 machines',
+      '1500 compile credits/month',
+      '300M AI tokens/month',
       'External distribution, white-label',
       'Full dashboard, drift detection, audit export',
       'Custom analytics retention',
+      'Group permissions and admin approval',
       'Bring your own key (Azure OpenAI)',
+      'Keep workflow data local, or in your own S3-compatible storage',
     ],
   },
 ]
@@ -98,8 +111,8 @@ const TIER_RUNG: Record<string, string> = {
 
 export const TIER_CTA: Record<string, { label: string; href: string }> = {
   free: { label: 'Start for free', href: '/sign-up' },
-  starter: { label: 'Start on Starter', href: '/sign-up' },
-  pro: { label: 'Start on Pro', href: '/sign-up' },
+  starter: { label: 'Start on Team', href: '/sign-up' },
+  pro: { label: 'Start on Business', href: '/sign-up' },
   enterprise: { label: 'Talk to us', href: '/docs/support' },
 }
 
@@ -131,6 +144,9 @@ function TierCard({ plan, highlighted }: { plan: Plan; highlighted: boolean }) {
         <span className="text-3xl font-semibold tabular-nums text-[#f4f5f7]">{formatPrice(plan)}</span>
         <span className="text-sm text-[#6b7280]">/ {formatPeriod(plan)}</span>
       </p>
+      {plan.annual_amount ? (
+        <p className="mt-1 text-xs text-[#6b7280]">or {formatAmount(plan.annual_amount)} a year (2 months free)</p>
+      ) : null}
 
       <ul className="mt-7 flex flex-1 flex-col gap-3">
         {plan.features.map((feature) => {
@@ -218,18 +234,17 @@ export function PricingTable({ compact = false }: { compact?: boolean } = {}) {
             </p>
           </div>
           <div>
-            <p className="text-sm font-medium text-[#f4f5f7]">Model access by tier</p>
+            <p className="text-sm font-medium text-[#f4f5f7]">Same model on every plan</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Free runs on a Conxa-hosted open model at no cost. Starter and Pro compile on managed premium models we
-              pay for and include in the price. BYOK is an Enterprise option, for teams that need their own key for
-              compliance or cost control.
+              Plans differ by people, volume and controls, not by model quality. BYOK is an Enterprise option, for
+              teams that need their own key for compliance or cost control.
             </p>
           </div>
           <div>
-            <p className="text-sm font-medium text-[#f4f5f7]">Human Edit credit</p>
+            <p className="text-sm font-medium text-[#f4f5f7]">AI tokens</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Token pool for selector repair, semantic repair, and re-anchoring after a compile — separate from the
-              compile credit that creates the workflow in the first place.
+              Used by questions, workflow edits and Conxa Execute chat, separate from compile credits. AI agents such
+              as Claude use your own AI subscription, not these tokens.
             </p>
           </div>
         </div>

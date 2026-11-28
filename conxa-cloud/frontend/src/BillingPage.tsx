@@ -77,9 +77,9 @@ const ENTERPRISE_PLAN: Plan = {
   currency: 'INR',
   period: 'custom',
   features: [
-    'Custom seats and installer slots',
+    'Custom Builder seats and 10 Execute licences each',
     'Custom compile credits',
-    'Custom AI Usage Credits',
+    'Custom AI tokens',
     'Dedicated onboarding and support',
     'Security review and procurement support',
   ],
@@ -88,8 +88,8 @@ const ENTERPRISE_PLAN: Plan = {
 const METER_CONFIGS: UsageMeterConfig[] = [
   {
     key: 'seats',
-    label: 'Seats',
-    description: 'Workspace members',
+    label: 'Builder seats',
+    description: 'People who build in Build Studio',
     icon: Users,
   },
   {
@@ -100,8 +100,8 @@ const METER_CONFIGS: UsageMeterConfig[] = [
   },
   {
     key: 'execute_seats',
-    label: 'Execute Seats',
-    description: 'People with Conxa Execute access',
+    label: 'Execute licences',
+    description: '10 per Builder seat; Builders use it free',
     icon: Bot,
   },
   {
@@ -112,7 +112,7 @@ const METER_CONFIGS: UsageMeterConfig[] = [
   },
   {
     key: 'ai_usage_credits',
-    label: 'AI Usage Credits',
+    label: 'AI tokens',
     description: 'LLM-assisted recovery, edits, and Execute chat usage',
     icon: Wand2,
   },
@@ -122,6 +122,7 @@ const METER_CONFIGS: UsageMeterConfig[] = [
 export function BillingPage() {
   const queryClient = useQueryClient()
   const [processingTier, setProcessingTier] = useState<string | null>(null)
+  const [yearly, setYearly] = useState(false)
 
   const plansQuery = useQuery({
     queryKey: queryKeys.billingPlans,
@@ -227,7 +228,12 @@ export function BillingPage() {
 
     setProcessingTier(normalizedTier)
     try {
-      const order = await createCashfreeSubscription(normalizedTier as CheckoutTier)
+      const order = await createCashfreeSubscription(
+        normalizedTier as CheckoutTier,
+        undefined,
+        undefined,
+        yearly ? 'annual' : 'monthly',
+      )
       if (!order.auth_link) {
         setProcessingTier(null)
         toast.error('Cashfree checkout link not received. Please try again.')
@@ -340,6 +346,10 @@ export function BillingPage() {
                 Upgrade limits without changing local workflow creation.
               </p>
             </div>
+            <label className="flex items-center gap-2 text-xs text-zinc-300">
+              <input type="checkbox" checked={yearly} onChange={(event) => setYearly(event.target.checked)} />
+              Pay yearly (2 months free)
+            </label>
           </div>
 
           {plansQuery.isLoading ? (
@@ -496,7 +506,7 @@ function CompileCreditAddonPanel({
               {wallet.compile_credits > 0 || wallet.ai_usage_credits > 0 ? (
                 <span className="ml-1 text-emerald-300/90">
                   Wallet balance: {wallet.compile_credits.toLocaleString()} compiles ·{' '}
-                  {formatTokens(wallet.ai_usage_credits)} AI Usage Credits.
+                  {formatTokens(wallet.ai_usage_credits)} AI tokens.
                 </span>
               ) : null}
             </p>
@@ -783,7 +793,7 @@ function PaymentOperationsPanel({
         <div className="rounded-md border border-white/8 bg-black/20 p-2.5">
           <p className="text-sm font-medium text-cyan-300">Metering policy</p>
           <p className="mt-1.5 text-xs text-zinc-500">
-            Workflow creation and recording stay unlimited. Only seats, installer slots, compile credits, Execute seats, and AI Usage Credits are customer-visible meters.
+            Workflow creation and recording stay unlimited. Only Builder seats, Execute licences, machines, compile credits and AI tokens are limited. AI agent users are unlimited.
           </p>
         </div>
       </CardContent>
