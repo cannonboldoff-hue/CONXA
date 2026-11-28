@@ -64,7 +64,62 @@ def _structural_refusal(exc: ValueError, fallback: str) -> _CommandError:
     return _CommandError(code, SPAN_BEFORE_IRREVERSIBLE if code == "agent_span_cannot_directly_precede_a_destructive_step" else fallback)
 
 
+def _page_text_check_words(step: dict[str, Any], patch: dict[str, Any]) -> str:
+    """The words of a "the page shows this text" check step with no element: such a step fails every run (it reads its
+    words off an element, BUILD-104 (6)), so the words belong on the step before it. "" for anything else."""
+    from conxa_compile.compiler.action_semantics import action_name
+
+    if (action_name(step) not in ("check", "assert") or not {"check_kind", "check_text"} & set(patch)
+            or str(step.get("check_kind") or "").strip().lower() != "text"
+            or str((step.get("target") or {}).get("primary_selector") or "").strip()):
+        return ""
+    return str(step.get("check_text") or "").strip()
+
+
+def _follow_renamed_input(steps: list[Any], old: str, new: str) -> None:
+    """A box that was pasted into holds ``{{first box}}`` with no input of its own (compiler ``link_pasted_values``),
+    so renaming the first box's input left it on the old name and a run asked for both (BUILD-110)."""
+    from conxa_compile.compiler.second_opinion import rewrite_placeholder
+    from conxa_compile.editor.step_path import walk_steps
+
+    if not old or not new or old == new or any(s.get("input_binding") == old for s in walk_steps(steps)):
+        return
+    token = "{{%s}}" % old
+    for s in walk_steps(steps):
+        if s.get("input_binding") or str(s.get("value") or "").strip() != token:
+            continue
+        s["value"] = "{{%s}}" % new
+        if isinstance(s.get("action"), dict) and "value" in s["action"]:
+            s["action"] = {**s["action"], "value": s["value"]}
+        for a in (s.get("validation") or {}).get("assertions") or []:
+            for key in ("target", "expected"):
+                if key in a:
+                    a[key] = rewrite_placeholder(a[key], old, new)
+
+
 class WorkflowEditorMixin:
+    def _move_text_check(self, skill_id: str, doc: dict[str, Any], steps: list[Any], index: int, step: dict[str, Any],
+                         words: str) -> dict[str, Any]:
+        """The same edit chat makes for "add a check": the words become a check on the step before, and the check step
+        that could never pass is removed."""
+        from conxa_compile.editor.workflow_mutations import delete_step_at
+
+        if index == 0:
+            raise _CommandError("text_check_needs_a_step_before",
+                                "There is no step before this check to put it on. Move the check after a step, then save.")
+        previous = dict(steps[index - 1])
+        kept = list((previous.get("validation") or {}).get("assertions") or [])
+        moved = [a for a in (step.get("validation") or {}).get("assertions") or [] if a not in kept]
+        steps[index - 1] = self._apply_step_patch(
+            previous, {"validation": {"assertions": kept + moved + [{"type": "text_present", "target": words, "required": True}]}},
+            previous_step=steps[index - 2] if index > 1 else None, next_step=steps[index + 1] if index + 1 < len(steps) else None,
+            earlier_steps=steps[: index - 1])
+        doc["skills"][0]["steps"] = steps
+        try:
+            return delete_step_at(doc, index)
+        except ValueError as exc:
+            raise _structural_refusal(exc, "That check couldn't be saved. Please try again.") from exc
+
     def _apply_step_patch(
         self,
         step: dict[str, Any],
@@ -183,6 +238,10 @@ class WorkflowEditorMixin:
             # see validate_editor_patch's docstring), so it must NOT set in_branch_body=True: that
             # would wrongly reject the Validation phase's own recovery/validation patches.
             merged_nested = self._apply_step_patch(nested_step, patch, in_branch_body=is_best_effort_body(parent_step, nested_path))
+            if _page_text_check_words(merged_nested, patch):
+                raise _CommandError("text_check_needs_element",
+                                    "A check for words on the page can't be a step of its own here. Add “Text appears” "
+                                    "to the checks of the step before it instead.")
             try:
                 step = with_nested_step(parent_step, nested_path, merged_nested)
             except StepPathError as exc:
@@ -194,6 +253,14 @@ class WorkflowEditorMixin:
             step = self._apply_step_patch(parent_step, patch, in_branch_body=False, previous_step=previous_step,
                                           next_step=following, earlier_steps=steps[:step_index])
             revalidation_target = step
+            words = _page_text_check_words(step, patch)
+            if words:
+                doc = self._move_text_check(skill_id, doc, steps, step_index, step, words)
+                self._push_undo(skill_id, snapshot)
+                write_skill(skill_id, doc)
+                result = _skill_response(skill_id, doc, revalidate_step(doc["skills"][0]["steps"][step_index - 1]))
+                result.update(self._history_flags(skill_id))
+                return result
             if _patch_is_noop(parent_step, patch):
                 # "Save step" with nothing edited: no write, so no new version, no reset test or approval, and the
                 # step's address keeps its exact form (re-deriving turned a bare "navigate" into {"action", "url"}
@@ -203,6 +270,11 @@ class WorkflowEditorMixin:
                 return result
 
         steps[step_index] = step
+        if "value" in patch:
+            before = nested_step if nested_path is not None else parent_step
+            steps = copy.deepcopy(steps)
+            _follow_renamed_input(steps, str(before.get("input_binding") or ""),
+                                  str(revalidation_target.get("input_binding") or ""))
         block["steps"] = steps
         skills[0] = block
         doc["skills"] = skills

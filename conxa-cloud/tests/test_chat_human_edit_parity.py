@@ -273,3 +273,47 @@ def test_human_edit_refuses_a_step_that_opens_a_sign_in_page_but_saves_one_alrea
     same = {"semantic_description": "Open the page", "url": "https://a.test/auth/login",
             "action": {"action": "navigate", "url": "https://a.test/auth/login"}}
     assert _by_human_edit(backend, 1, same)["type"] == "result"
+
+
+# ── BUILD-104 (6): a Human Edit text check with no element; BUILD-110: renaming a pasted-into box's input ──────
+
+
+def _save(backend, step_index, patch):
+    return backend("patch_step", {"skill_id": "s_p1c", "step_index": step_index, "patch": patch})
+
+
+def test_a_text_check_step_with_no_element_moves_onto_the_step_before_it(backend):
+    from conxa_core.storage.json_store import read_skill, write_skill
+
+    check = {"action": {"action": "check"}, "url": HOME, "check_kind": "url", "value": "", "target": {},
+             "validation": {"assertions": []}}
+    write_skill("s_p1c", _doc([_click(), check]))
+    out = _save(backend, 1, {"action": {"action": "check"}, "check_kind": "text", "check_text": "Saved"})
+    steps = read_skill("s_p1c")["skills"][0]["steps"]
+    assert len(steps) == 1, out
+    assert steps[0]["validation"]["assertions"] == [
+        {"type": "url_changed", "required": False}, {"type": "text_present", "target": "Saved", "required": True}]
+
+
+def test_a_text_check_with_no_step_before_it_is_refused_in_plain_words(backend):
+    from conxa_core.storage.json_store import read_skill, write_skill
+
+    check = {"action": {"action": "check"}, "url": HOME, "check_kind": "url", "value": "", "target": {}}
+    write_skill("s_p1c", _doc([check, _click()]))
+    out = _save(backend, 0, {"action": {"action": "check"}, "check_kind": "text", "check_text": "Saved"})
+    assert "no step before this check" in str(out)
+    assert len(read_skill("s_p1c")["skills"][0]["steps"]) == 2
+
+
+def test_renaming_the_first_box_input_takes_the_pasted_into_box_with_it(backend):
+    from conxa_core.storage.json_store import read_skill, write_skill
+
+    first = dict(_type("{{email}}"), input_binding="email")
+    pasted = dict(_type("{{email}}"), input_binding=None, validation={"assertions": [
+        {"type": "value_equals", "expected": "{{email}}"}]})
+    write_skill("s_p1c", dict(_doc([first, pasted]), inputs=[{"id": "email", "type": "text"}]))
+    out = _save(backend, 0, {"value": "{{work_email}}"})
+    assert out.get("ok", True), out
+    steps = read_skill("s_p1c")["skills"][0]["steps"]
+    assert [s["value"] for s in steps] == ["{{work_email}}", "{{work_email}}"]
+    assert steps[1]["input_binding"] is None and steps[1]["validation"]["assertions"][0]["expected"] == "{{work_email}}"

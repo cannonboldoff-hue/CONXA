@@ -1,4 +1,5 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useState } from 'react'
+import { changedOnly } from '../lib/stepPatch'
 import { FormProvider, useForm, useFormState, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import type { StepEditorDTO, WorkflowResponse } from '../types/workflow'
@@ -381,6 +382,282 @@ function StepValidationPanel({ step, assertions, onChange }: StepValidationPanel
   )
 }
 
+class FieldError extends Error {
+  field: keyof FormValues
+  constructor(field: keyof FormValues, message: string) {
+    super(message)
+    this.field = field
+  }
+}
+
+/** The whole patch this step's form stands for. Pure: Save runs it on the typed values and on the saved ones, and
+ * sends only the difference (lib/stepPatch.ts). */
+function buildStepPatch(step: StepEditorDTO, values: FormValues): Record<string, unknown> {
+  const editable = step.editable_fields
+  const canEditField = (key: string) => editable[key] !== false
+  const actionKind = stepActionKind(step)
+  const isCheckStep = actionKind === 'check' || actionKind === 'assert'
+  const isNavigateStep = actionKind === 'navigate'
+  if (isNavigateStep) {
+    const url = values.url.trim()
+    if (!/^https?:\/\//i.test(url)) {
+      throw new FieldError('url', 'Navigate URL must start with http:// or https://')
+    }
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      url,
+      action: {
+        action: 'navigate',
+        url,
+      },
+      validation: {
+        wait_for: { type: 'url_change', target: url, timeout: 60000 },
+        success_conditions: { url },
+      },
+    }
+    if (canEditField('validation')) {
+      patch.validation = { ...(patch.validation as Record<string, unknown>), assertions: values.assertions }
+    }
+    return patch
+  }
+  if (actionKind === 'call_workflow') {
+    const callee = values.value.trim()
+    const given = linesToMap(values.call_inputs_text)
+    const asked = linesToMap(values.call_outputs_text)
+    const problem = !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(callee)
+      ? 'Say which workflow to call (its id: letters, numbers, - and _)'
+      : given === null
+        ? 'Inputs: use one `name = value` per line'
+        : asked === null || Object.values(asked).some((v) => !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(v))
+          ? 'Results: use one `name_in_that_workflow = your_name` per line (your name: letters, numbers, _)'
+          : ''
+    if (problem) {
+      throw new FieldError('value', problem)
+    }
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      value: callee,
+      action: { action: 'call_workflow', value: callee },
+      call_workflow_inputs: given,
+      call_workflow_outputs: asked,
+      ...conditionPatch(step, values),
+    }
+    return patch
+  }
+  if (actionKind === 'clipboard_write' || actionKind === 'clipboard_read') {
+    const what = values.value.trim()
+    if (!what || (actionKind === 'clipboard_read' && !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(what))) {
+      throw new FieldError('value', actionKind === 'clipboard_read'
+        ? 'Use a name made of letters, numbers and underscores, starting with a letter'
+        : 'Say what text to copy')
+    }
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      value: what,
+      action: { action: actionKind, value: what },
+      ...conditionPatch(step, values),
+    }
+    return patch
+  }
+  if (actionKind === 'agent_span') {
+    const goal = values.value.trim()
+    const untilType = values.agent_span_until_type
+    const untilTarget = values.agent_span_until_target.trim()
+    const actions = Number(values.agent_span_actions)
+    const seconds = Number(values.agent_span_seconds)
+    type SpanField = 'value' | 'agent_span_until_target' | 'agent_span_actions' | 'agent_span_seconds' | 'agent_span_allowed' | 'agent_span_answer_json' | 'agent_span_default_value'
+    const fail = (field: SpanField, message: string): never => {
+      throw new FieldError(field, message)
+    }
+    if (!goal) fail('value', 'Say what the agent should get done')
+    let answerSchema: Record<string, unknown> | null = null
+    const answerText = values.agent_span_answer_preset === 'none' ? '' : (values.agent_span_answer_json ?? '').trim()
+    if (answerText) {
+      try {
+        const parsed = JSON.parse(answerText) as unknown
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
+        answerSchema = parsed as Record<string, unknown>
+      } catch {
+        fail('agent_span_answer_json', 'The expected answer must be valid JSON (an object)')
+      }
+    }
+    if (!values.agent_span_allowed.length && !answerSchema) fail('agent_span_allowed', 'Allow at least one action, or ask for an answer')
+    const needsTarget = untilType !== 'none' && untilType !== 'state_changed' && untilType !== 'url_changed'
+    if (needsTarget && !untilTarget) fail('agent_span_until_target', 'Say how to tell the goal is reached')
+    if (!Number.isInteger(actions) || actions < 1 || actions > 100) fail('agent_span_actions', 'Actions must be a whole number from 1 to 100')
+    if (!Number.isFinite(seconds) || seconds < 10 || seconds > 1800) fail('agent_span_seconds', 'Time must be between 10 and 1800 seconds')
+    const onFailure = values.agent_span_on_failure
+    if (answerSchema && onFailure === 'use_default' && !values.agent_span_default_value.trim()) {
+      fail('agent_span_default_value', 'A default value is required when "Use a default value" is selected')
+    }
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      value: goal,
+      action: { action: 'agent_span', value: goal },
+      agent_span_allowed: values.agent_span_allowed,
+      agent_span_until: untilType === 'none' ? null : needsTarget ? { type: untilType, target: untilTarget } : { type: untilType },
+      agent_span_budget: { actions, seconds: Math.round(seconds) },
+      agent_span_on_budget: 'fail',
+      agent_span_answer_schema: answerSchema,
+      agent_span_output_name: values.agent_span_output_name.trim(),
+      agent_span_on_failure: onFailure,
+      agent_span_attach: values.agent_span_attach.split(',').map((n) => n.trim()).filter(Boolean),
+    }
+    if (answerSchema && onFailure === 'use_default') {
+      // A default value is free-form: an author typing `{"answer":"no"}` gets a real object
+      // bound back into inputs on failure; plain text (e.g. `no`) is kept as a string.
+      let defaultValue: unknown = values.agent_span_default_value
+      try { defaultValue = JSON.parse(values.agent_span_default_value) } catch { /* keep raw string */ }
+      patch.agent_span_default_value = defaultValue
+    }
+    return patch
+  }
+  if (actionKind === 'wait_until') {
+    const what = values.value.trim()
+    if (!what) {
+      throw new FieldError('value', 'Say what to wait for')
+    }
+    const seconds = Number(values.wait_until_timeout_s)
+    if (!Number.isFinite(seconds) || seconds < 1 || seconds > 120) {
+      throw new FieldError('wait_until_timeout_s', 'Wait time must be between 1 and 120 seconds')
+    }
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      value: what,
+      action: { action: 'wait_until', value: what },
+      wait_until_kind: values.wait_until_kind,
+      wait_until_timeout_ms: Math.round(seconds * 1000),
+      wait_until_on_timeout: values.wait_until_on_timeout,
+      ...conditionPatch(step, values),
+    }
+    return patch
+  }
+  if (actionKind === 'wait') {
+    const rawMs = values.value.trim() || '1000'
+    if (!/^\d+$/.test(rawMs)) {
+      throw new FieldError('value', 'Wait milliseconds must be a non-negative whole number')
+    }
+    const ms = Number.parseInt(rawMs, 10)
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      value: String(ms),
+      action: {
+        action: 'wait',
+        ms,
+        value: String(ms),
+      },
+    }
+    if (canEditField('validation')) patch.validation = { assertions: values.assertions }
+    return patch
+  }
+  if (actionKind === 'screenshot') {
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      action: {
+        action: 'screenshot',
+      },
+    }
+    if (canEditField('validation')) patch.validation = { assertions: values.assertions }
+    return patch
+  }
+  if (isCheckStep) {
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      action: {
+        action: actionKind,
+      },
+      check_kind: values.check_kind,
+    }
+    if (URL_CHECK_KINDS.has(values.check_kind)) {
+      patch.check_pattern = values.check_pattern
+      patch.signals = { anchors: [] }
+      patch.recovery = { anchors: [] }
+    }
+    else if (values.check_kind === 'snapshot') patch.check_threshold = Number(values.check_threshold)
+    else if (values.check_kind === 'selector') patch.check_selector = values.check_selector
+    else if (values.check_kind === 'text') patch.check_text = values.check_text
+    if (canEditField('validation')) patch.validation = { assertions: values.assertions }
+    return patch
+  }
+  if (actionKind === 'extract') {
+    const name = values.value.trim()
+    if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(name)) {
+      throw new FieldError('value', 'The result name must start with a letter and use only letters, numbers and underscores')
+    }
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      value: name,
+      extract: {
+        source: values.extract_source,
+        ...(values.extract_source === 'attribute' ? { attribute: values.extract_attribute.trim() } : {}),
+        ...(values.extract_pattern.trim() ? { pattern: values.extract_pattern.trim() } : {}),
+      },
+      ...conditionPatch(step, values),
+    }
+    if (canEditField('validation')) patch.validation = { assertions: values.assertions }
+    return patch
+  }
+  if (step.flags.is_scroll) {
+    const patch: Record<string, unknown> = {
+      semantic_description: values.intent,
+      action: {
+        action: 'scroll',
+      },
+    }
+    if (values.scroll_mode === 'scroll_to_locate') {
+      const selector = values.scroll_selector.trim()
+      if (!selector) {
+        throw new FieldError('scroll_selector', 'Scroll target selector is required')
+      }
+      patch.action = {
+        action: 'scroll',
+        selector,
+      }
+    } else {
+      const scrollAmount = parseScrollAmount(values.scroll_amount)
+      patch.action = {
+        action: 'scroll',
+        delta: scrollAmount,
+      }
+    }
+    if (canEditField('validation')) patch.validation = { assertions: values.assertions }
+    return patch
+  }
+  const selectors = values.selectors
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const primarySelector = selectors[0] || ''
+  const fallbackSelectors = selectors.slice(1)
+  const anchors = parseAnchorRows(values.anchors)
+  // Only what was edited is sent, so a value or name edit writes exactly what chat's same edit writes; sending the
+  // untouched address fields too turned `action` into an object and re-derived recovery (BUILD-105 (2)).
+  const shown = defaultsFromStep(step)
+  const edited = (...keys: (keyof FormValues)[]) => keys.some((k) => JSON.stringify(values[k]) !== JSON.stringify(shown[k]))
+  const addressEdited = edited('selectors', 'css', 'aria', 'text_based', 'xpath', 'anchors')
+  const patch: Record<string, unknown> = {}
+  if (edited('intent')) patch.semantic_description = values.intent
+  if (addressEdited) {
+    patch.action = { action: actionKind }
+    patch.target = { primary_selector: primarySelector, fallback_selectors: fallbackSelectors }
+    patch.signals = {
+      selectors: {
+        css: values.css || primarySelector,
+        aria: values.aria,
+        text_based: values.text_based,
+        xpath: values.xpath,
+      },
+      anchors,
+    }
+  }
+  if (canEditField('value') && edited('value')) {
+    patch.value = values.value
+    if (addressEdited) patch.action = { action: actionKind, value: values.value }
+  }
+  if (canEditField('validation') && edited('assertions')) patch.validation = { assertions: values.assertions }
+  if (edited('run_if_input', 'run_if_op', 'run_if_value', 'on_missing')) Object.assign(patch, conditionPatch(step, values))
+  return patch
+}
+
 // memo: its parent re-renders on unrelated editor state changes — memo stops this form
 // (react-hook-form + several child cards) from re-rendering when none of its own props changed.
 export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
@@ -415,438 +692,40 @@ export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
     async (values: FormValues, options?: { silentToast?: boolean }) => {
       if (!step) return
       const silent = options?.silentToast ?? false
-      const editable = step.editable_fields
-      const canEditField = (key: string) => editable[key] !== false
       const actionKind = stepActionKind(step)
-      const isMarkerStep = actionSpecFlag(step, 'marker')
-      const isCheckStep = actionKind === 'check' || actionKind === 'assert'
-      const isNavigateStep = actionKind === 'navigate'
-      if (isMarkerStep) return
-      if (isNavigateStep) {
-        const url = values.url.trim()
-        if (!/^https?:\/\//i.test(url)) {
-          const err = new Error('Navigate URL must start with http:// or https://')
-          methods.setError('url', { message: err.message })
-          if (!silent) toast.error(err.message)
-          throw err
-        }
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          url,
-          action: {
-            action: 'navigate',
-            url,
-          },
-          validation: {
-            wait_for: { type: 'url_change', target: url, timeout: 60000 },
-            success_conditions: { url },
-          },
-        }
-        if (canEditField('validation')) {
-          patch.validation = { ...(patch.validation as Record<string, unknown>), assertions: values.assertions }
-        }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (actionKind === 'call_workflow') {
-        const callee = values.value.trim()
-        const given = linesToMap(values.call_inputs_text)
-        const asked = linesToMap(values.call_outputs_text)
-        const problem = !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(callee)
-          ? 'Say which workflow to call (its id: letters, numbers, - and _)'
-          : given === null
-            ? 'Inputs: use one `name = value` per line'
-            : asked === null || Object.values(asked).some((v) => !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(v))
-              ? 'Results: use one `name_in_that_workflow = your_name` per line (your name: letters, numbers, _)'
-              : ''
-        if (problem) {
-          const err = new Error(problem)
-          methods.setError('value', { message: err.message })
-          if (!silent) toast.error(err.message)
-          throw err
-        }
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          value: callee,
-          action: { action: 'call_workflow', value: callee },
-          call_workflow_inputs: given,
-          call_workflow_outputs: asked,
-          ...conditionPatch(step, values),
-        }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (actionKind === 'clipboard_write' || actionKind === 'clipboard_read') {
-        const what = values.value.trim()
-        if (!what || (actionKind === 'clipboard_read' && !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(what))) {
-          const err = new Error(actionKind === 'clipboard_read'
-            ? 'Use a name made of letters, numbers and underscores, starting with a letter'
-            : 'Say what text to copy')
-          methods.setError('value', { message: err.message })
-          if (!silent) toast.error(err.message)
-          throw err
-        }
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          value: what,
-          action: { action: actionKind, value: what },
-          ...conditionPatch(step, values),
-        }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (actionKind === 'agent_span') {
-        const goal = values.value.trim()
-        const untilType = values.agent_span_until_type
-        const untilTarget = values.agent_span_until_target.trim()
-        const actions = Number(values.agent_span_actions)
-        const seconds = Number(values.agent_span_seconds)
-        type SpanField = 'value' | 'agent_span_until_target' | 'agent_span_actions' | 'agent_span_seconds' | 'agent_span_allowed' | 'agent_span_answer_json' | 'agent_span_default_value'
-        const fail = (field: SpanField, message: string): never => {
-          const err = new Error(message)
-          methods.setError(field, { message })
-          if (!silent) toast.error(message)
-          throw err
-        }
-        if (!goal) fail('value', 'Say what the agent should get done')
-        let answerSchema: Record<string, unknown> | null = null
-        const answerText = values.agent_span_answer_preset === 'none' ? '' : (values.agent_span_answer_json ?? '').trim()
-        if (answerText) {
-          try {
-            const parsed = JSON.parse(answerText) as unknown
-            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
-            answerSchema = parsed as Record<string, unknown>
-          } catch {
-            fail('agent_span_answer_json', 'The expected answer must be valid JSON (an object)')
-          }
-        }
-        if (!values.agent_span_allowed.length && !answerSchema) fail('agent_span_allowed', 'Allow at least one action, or ask for an answer')
-        const needsTarget = untilType !== 'none' && untilType !== 'state_changed' && untilType !== 'url_changed'
-        if (needsTarget && !untilTarget) fail('agent_span_until_target', 'Say how to tell the goal is reached')
-        if (!Number.isInteger(actions) || actions < 1 || actions > 100) fail('agent_span_actions', 'Actions must be a whole number from 1 to 100')
-        if (!Number.isFinite(seconds) || seconds < 10 || seconds > 1800) fail('agent_span_seconds', 'Time must be between 10 and 1800 seconds')
-        const onFailure = values.agent_span_on_failure
-        if (answerSchema && onFailure === 'use_default' && !values.agent_span_default_value.trim()) {
-          fail('agent_span_default_value', 'A default value is required when "Use a default value" is selected')
-        }
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          value: goal,
-          action: { action: 'agent_span', value: goal },
-          agent_span_allowed: values.agent_span_allowed,
-          agent_span_until: untilType === 'none' ? null : needsTarget ? { type: untilType, target: untilTarget } : { type: untilType },
-          agent_span_budget: { actions, seconds: Math.round(seconds) },
-          agent_span_on_budget: 'fail',
-          agent_span_answer_schema: answerSchema,
-          agent_span_output_name: values.agent_span_output_name.trim(),
-          agent_span_on_failure: onFailure,
-          agent_span_attach: values.agent_span_attach.split(',').map((n) => n.trim()).filter(Boolean),
-        }
-        if (answerSchema && onFailure === 'use_default') {
-          // A default value is free-form: an author typing `{"answer":"no"}` gets a real object
-          // bound back into inputs on failure; plain text (e.g. `no`) is kept as a string.
-          let defaultValue: unknown = values.agent_span_default_value
-          try { defaultValue = JSON.parse(values.agent_span_default_value) } catch { /* keep raw string */ }
-          patch.agent_span_default_value = defaultValue
-        }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (actionKind === 'wait_until') {
-        const what = values.value.trim()
-        if (!what) {
-          const err = new Error('Say what to wait for')
-          methods.setError('value', { message: err.message })
-          if (!silent) toast.error(err.message)
-          throw err
-        }
-        const seconds = Number(values.wait_until_timeout_s)
-        if (!Number.isFinite(seconds) || seconds < 1 || seconds > 120) {
-          const err = new Error('Wait time must be between 1 and 120 seconds')
-          methods.setError('wait_until_timeout_s', { message: err.message })
-          if (!silent) toast.error(err.message)
-          throw err
-        }
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          value: what,
-          action: { action: 'wait_until', value: what },
-          wait_until_kind: values.wait_until_kind,
-          wait_until_timeout_ms: Math.round(seconds * 1000),
-          wait_until_on_timeout: values.wait_until_on_timeout,
-          ...conditionPatch(step, values),
-        }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (actionKind === 'wait') {
-        const rawMs = values.value.trim() || '1000'
-        if (!/^\d+$/.test(rawMs)) {
-          const err = new Error('Wait milliseconds must be a non-negative whole number')
-          methods.setError('value', { message: err.message })
-          if (!silent) toast.error(err.message)
-          throw err
-        }
-        const ms = Number.parseInt(rawMs, 10)
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          value: String(ms),
-          action: {
-            action: 'wait',
-            ms,
-            value: String(ms),
-          },
-        }
-        if (canEditField('validation')) patch.validation = { assertions: values.assertions }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (actionKind === 'screenshot') {
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          action: {
-            action: 'screenshot',
-          },
-        }
-        if (canEditField('validation')) patch.validation = { assertions: values.assertions }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (isCheckStep) {
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          action: {
-            action: actionKind,
-          },
-          check_kind: values.check_kind,
-        }
-        if (URL_CHECK_KINDS.has(values.check_kind)) {
-          patch.check_pattern = values.check_pattern
-          patch.signals = { anchors: [] }
-          patch.recovery = { anchors: [] }
-        }
-        else if (values.check_kind === 'snapshot') patch.check_threshold = Number(values.check_threshold)
-        else if (values.check_kind === 'selector') patch.check_selector = values.check_selector
-        else if (values.check_kind === 'text') patch.check_text = values.check_text
-        if (canEditField('validation')) patch.validation = { assertions: values.assertions }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (actionKind === 'extract') {
-        const name = values.value.trim()
-        if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(name)) {
-          const err = new Error('The result name must start with a letter and use only letters, numbers and underscores')
-          methods.setError('value', { message: err.message })
-          if (!silent) toast.error(err.message)
-          throw err
-        }
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          value: name,
-          extract: {
-            source: values.extract_source,
-            ...(values.extract_source === 'attribute' ? { attribute: values.extract_attribute.trim() } : {}),
-            ...(values.extract_pattern.trim() ? { pattern: values.extract_pattern.trim() } : {}),
-          },
-          ...conditionPatch(step, values),
-        }
-        if (canEditField('validation')) patch.validation = { assertions: values.assertions }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      if (step.flags.is_scroll) {
-        const patch: Record<string, unknown> = {
-          semantic_description: values.intent,
-          action: {
-            action: 'scroll',
-          },
-        }
-        if (values.scroll_mode === 'scroll_to_locate') {
-          const selector = values.scroll_selector.trim()
-          if (!selector) {
-            const err = new Error('Scroll target selector is required')
-            methods.setError('scroll_selector', { message: err.message })
-            if (!silent) toast.error(err.message)
-            throw err
-          }
-          patch.action = {
-            action: 'scroll',
-            selector,
-          }
-        } else {
-          const scrollAmount = parseScrollAmount(values.scroll_amount)
-          patch.action = {
-            action: 'scroll',
-            delta: scrollAmount,
-          }
-        }
-        if (canEditField('validation')) patch.validation = { assertions: values.assertions }
-        try {
-          const res = await patchStep(skillId, patchIndex, patch, false, path)
-          onWorkflowUpdated(res.workflow)
-          if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
-          const next = findUpdatedStep(res.workflow, step.id)
-          if (next) methods.reset(defaultsFromStep(next))
-          if (!silent) toast.success('Step saved')
-          return
-        } catch (e) {
-          const msg = errorMessage(e, 'Save failed')
-          methods.setError('root', { message: msg })
-          if (!silent) toast.error(msg)
-          throw e
-        }
-      }
-      const selectors = values.selectors
-        .map((s) => s.trim())
-        .filter(Boolean)
-      const primarySelector = selectors[0] || ''
-      const fallbackSelectors = selectors.slice(1)
-      const anchors = parseAnchorRows(values.anchors)
-      // Only what was edited is sent, so a value or name edit writes exactly what chat's same edit writes; sending the
-      // untouched address fields too turned `action` into an object and re-derived recovery (BUILD-105 (2)).
+      if (actionSpecFlag(step, 'marker')) return
       const shown = defaultsFromStep(step)
-      const edited = (...keys: (keyof FormValues)[]) => keys.some((k) => JSON.stringify(values[k]) !== JSON.stringify(shown[k]))
-      const addressEdited = edited('selectors', 'css', 'aria', 'text_based', 'xpath', 'anchors')
-      const patch: Record<string, unknown> = {}
-      if (edited('intent')) patch.semantic_description = values.intent
-      if (addressEdited) {
-        patch.action = { action: actionKind }
-        patch.target = { primary_selector: primarySelector, fallback_selectors: fallbackSelectors }
-        patch.signals = {
-          selectors: {
-            css: values.css || primarySelector,
-            aria: values.aria,
-            text_based: values.text_based,
-            xpath: values.xpath,
-          },
-          anchors,
-        }
+      let patch: Record<string, unknown>
+      try {
+        patch = buildStepPatch(step, values)
+      } catch (e) {
+        const msg = errorMessage(e, 'Save failed')
+        methods.setError(e instanceof FieldError ? e.field : 'root', { message: msg })
+        if (!silent) toast.error(msg)
+        throw e
       }
-      if (canEditField('value') && edited('value')) {
-        patch.value = values.value
-        if (addressEdited) patch.action = { action: actionKind, value: values.value }
+      let saved: Record<string, unknown> = {}
+      try {
+        saved = buildStepPatch(step, shown)
+      } catch {
+        // the saved step itself would not pass the form's rules: send everything the person now has
       }
-      if (canEditField('validation') && edited('assertions')) patch.validation = { assertions: values.assertions }
-      if (edited('run_if_input', 'run_if_op', 'run_if_value', 'on_missing')) Object.assign(patch, conditionPatch(step, values))
-      if (Object.keys(patch).length === 0) {
+      const changed = changedOnly(patch, saved)
+      const isTextCheck = (actionKind === 'check' || actionKind === 'assert') && values.check_kind === 'text'
+      // A text check is always sent whole: saving it is how an old one gets moved onto the step before it.
+      if (isTextCheck) Object.assign(changed, { check_kind: patch.check_kind, check_text: patch.check_text })
+      if (Object.keys(changed).length === 0) {
         methods.reset(shown) // nothing differs from the saved step: nothing to write
         return
       }
+      if (step.flags.is_scroll) changed.action = patch.action // the backend needs how to scroll with any scroll edit
       try {
-        const res = await patchStep(skillId, patchIndex, patch, false, path)
+        const res = await patchStep(skillId, patchIndex, changed, false, path)
         onWorkflowUpdated(res.workflow)
         if (res.can_undo !== undefined) onHistoryUpdate?.(res.can_undo, res.can_redo ?? false)
         const next = findUpdatedStep(res.workflow, step.id)
         if (next) methods.reset(defaultsFromStep(next))
-        if (!silent) toast.success('Step saved')
+        if (!silent) toast.success(!next && isTextCheck ? 'Check added to the step before this one' : 'Step saved')
       } catch (e) {
         const msg = errorMessage(e, 'Save failed')
         methods.setError('root', { message: msg })

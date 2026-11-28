@@ -20,7 +20,8 @@
     "test:shell": "node --experimental-strip-types --test test/panels.test.mjs test/status.test.mjs test/thread.test.mjs",
     "test:app-map": "node --experimental-strip-types --test test/appMapLayout.test.mjs",
     "test:tour": "node --experimental-strip-types --test test/tour.test.mjs",
-    "test": "npm run test:bridge && npm run test:panel && npm run test:release-state && npm run test:shell && npm run test:app-map && npm run test:tour"
+    "test:step-patch": "node --experimental-strip-types --test test/stepPatch.test.mjs",
+    "test": "npm run test:bridge && npm run test:panel && npm run test:release-state && npm run test:shell && npm run test:app-map && npm run test:tour && npm run test:step-patch"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
