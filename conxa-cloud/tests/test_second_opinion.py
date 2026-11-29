@@ -270,9 +270,11 @@ class SecondOpinionCompileTests(unittest.TestCase):
 
         # Two different model answers about reversibility differ only in `signals.semantic.effect_judgement`.
         self.assertNotEqual(dumps(said_yes, True)[-1]["signals"], dumps(said_no, True)[-1]["signals"])
-        # (`consequence` follows the judgement by design; it is not an address.)
+        # (`consequence` follows the judgement by design, and so do the step's checks and waits, built again by code
+        # from it: owner decision 2026-11-29, BUILD-111 (4). None of them is an address.)
         def no_consequence(pkg):
-            return [{k: v for k, v in d.items() if k != "consequence"} for d in dumps(pkg)]
+            return [{k: v for k, v in d.items() if k not in ("consequence", "validation", "confidence_protocol")}
+                    for d in dumps(pkg)]
 
         self.assertEqual(no_consequence(said_yes), no_consequence(said_no))
         self.assertEqual(no_consequence(said_yes), no_consequence(declined))

@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from conxa_compile.compiler.outcome_fork import message_tokens
+from conxa_compile.display_text import clean_name
 
 _URL = re.compile(r"https?://\S+", re.IGNORECASE)
 _EMAIL = re.compile(r"\S+@\S+")
@@ -68,7 +69,7 @@ def safe_element_name(step: dict[str, Any]) -> str | None:
     value = step.get("value")
     literal = value.strip().lower() if isinstance(value, str) and "{{" not in value else ""
     for raw in sources:
-        name = scrub_label(raw)
+        name = scrub_label(clean_name(raw))   # without a shortcut hint or "(File)" tail first (BUILD-78)
         if not name:
             continue
         if literal and literal in name.lower():

@@ -326,7 +326,10 @@ def infer_success_conditions(
             for t in candidates:
                 if t and t not in out:
                     out.append(t)
-        if isinstance(policy, dict) and source_step and destructive_compiler_step(source_step, policy):
+        # A model judged this step: only what it called a delete is expected to say "deleted" afterwards (BUILD-111 (4)).
+        judgement = ((source_step or {}).get("semantic") or {}).get("effect_judgement")
+        not_a_delete = isinstance(judgement, dict) and judgement.get("kind") not in (None, "deletes")
+        if isinstance(policy, dict) and source_step and not not_a_delete and destructive_compiler_step(source_step, policy):
             val = policy.get("validation") if isinstance(policy.get("validation"), dict) else {}
             lex = val.get("destructive_confirm_expected_tokens")
             if isinstance(lex, list):

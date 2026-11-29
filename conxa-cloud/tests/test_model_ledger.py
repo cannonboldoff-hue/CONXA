@@ -63,7 +63,7 @@ def test_second_opinion_guard_counts_each_rule_and_keeps_its_decision():
     raw = [
         {"step_key": "k1", "kind": "rename_binding", "current": "email_2", "proposed": "sender_email", "why": "ok"},
         {"step_key": "ghost", "kind": "rename_binding", "proposed": "x"},
-        {"step_key": "k1", "kind": "group_steps", "proposed": "x"},
+        {"step_key": "k1", "kind": "reorder_steps", "proposed": "x"},
         {"step_key": "k1", "kind": "suggest_optional", "proposed": "x"},   # the recorder never flagged k1
         {"step_key": "k1", "kind": "label_phase", "proposed": "not-a-phase"},
         "not an object",

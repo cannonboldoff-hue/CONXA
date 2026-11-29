@@ -28,6 +28,7 @@ from urllib.parse import unquote, urlsplit
 
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.conversation.clarify import _action_name, _steps, step_name
+from conxa_compile.display_text import clean_name
 
 MAX_CANDIDATES = 12
 MAX_CLICK_CANDIDATES = 6
@@ -106,7 +107,9 @@ def extract_candidates(doc: dict[str, Any]) -> list[dict[str, Any]]:
                 # the rest (no text signal names the item) stay as recorded and are only reported.
                 from conxa_compile.editor.workflow_mutations import click_text_templatable  # noqa: PLC0415
 
-                add("click", keys[i], s, label, label, click_text_templatable(s) and not s.get("entity_binding"))
+                # shown without the page's extras; matched and replaced by the recorded words (BUILD-78)
+                add("click", keys[i], s, clean_name(label), label,
+                    click_text_templatable(s) and not s.get("entity_binding"))
 
     out: list[dict[str, Any]] = []
     clicks = 0

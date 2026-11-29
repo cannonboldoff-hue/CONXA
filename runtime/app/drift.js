@@ -13,7 +13,7 @@
 const { scoreCandidate } = require("./resolver");
 const pageScripts = require("./page_scripts");
 const { toLocator } = require("./resolve_adapter");
-const { evalOn, EVAL_TIMED_OUT } = require("./page_eval");
+const { evalOn, countOn, EVAL_TIMED_OUT } = require("./page_eval");
 
 const PRESENCE_THRESHOLD = 0.5;      // per-landmark agreement below this = "missing"
 const DRIFT_RATIO_THRESHOLD = 0.5;   // fraction of missing landmarks that trips drift
@@ -94,14 +94,31 @@ async function _gatherForLandmark(page, lm, cap) {
   return descriptors;
 }
 
+// Every landmark of a pack: the named ones, plus form boxes known only by the caption tied to them (BUILD-116 (1)).
+// The captioned ones have their own key so a runtime that cannot look a caption up never sees (and never misses) them.
+function landmarksOf(structuralFingerprint) {
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const fp = structuralFingerprint || {};
+  return [...list(fp.landmarks), ...list(fp.label_landmarks)];
+}
+
+// A captioned box is there when the page still ties that caption to a control; nothing else about it is known.
+async function _captionPresent(page, lm) {
+  try {
+    const n = await countOn(page.getByLabel(lm.label_text, { exact: false }));
+    // A page too busy to answer is not a page that lost the box.
+    return n === EVAL_TIMED_OUT || n > 0 ? 1 : 0;
+  } catch (_) { return 0; }
+}
+
 // Page-driven entry point. Returns the drift verdict (see assessDrift). Never throws.
 async function detectPreExecDrift(page, structuralFingerprint, opts = {}) {
-  const landmarks = structuralFingerprint && Array.isArray(structuralFingerprint.landmarks)
-    ? structuralFingerprint.landmarks : [];
+  const landmarks = landmarksOf(structuralFingerprint);
   if (!landmarks.length) return { drift: false, total: 0, missing: 0, driftRatio: 0, missingIntents: [] };
   const cap = typeof opts.perLandmarkCap === "number" ? opts.perLandmarkCap : PER_LANDMARK_CAP;
   const scores = [];
   for (const lm of landmarks) {
+    if (lm && lm.label_text) { scores.push(await _captionPresent(page, lm)); continue; }
     let descriptors = [];
     try { descriptors = await _gatherForLandmark(page, lm, cap); } catch (_) { descriptors = []; }
     scores.push(bestLandmarkScore(lm, descriptors));
@@ -111,6 +128,7 @@ async function detectPreExecDrift(page, structuralFingerprint, opts = {}) {
 
 module.exports = {
   detectPreExecDrift,
+  landmarksOf,
   assessDrift,
   bestLandmarkScore,
   landmarkFingerprint,

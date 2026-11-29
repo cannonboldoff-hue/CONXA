@@ -18,12 +18,14 @@ pass adds or removes a step.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
 from conxa_compile.compiler.date_format import detect_date_format
 from conxa_compile.compiler.input_binding import derive_input_binding
 from conxa_compile.compiler.step_events import events_for_steps
+from conxa_compile.compiler.step_key import step_keys
 from conxa_core.models.skill_spec import Assertion, HandlerHints, SkillStep, ValidationBlock
 
 _TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$")
@@ -367,6 +369,106 @@ def _left_field_unchanged(event: dict[str, Any]) -> bool:
     the date already in the field also reads as unchanged and stays a plain click: it fails closed."""
     dc = _date_context(event)
     return "field_display_value_after" in dc and dc["field_display_value_after"] == dc.get("field_display_value")
+
+
+GROUPABLE_STEP_ACTIONS = frozenset({"click", "dblclick", "focus", "select", "select_option", "date_pick"})
+
+
+def _action_of(step: SkillStep) -> str:
+    action = step.action
+    return str(action.get("action") or "") if isinstance(action, dict) else str(action or "")
+
+
+def _join_group(
+    steps: list[SkillStep], events: list[dict[str, Any]], first: int, last: int, policy: dict[str, Any],
+) -> tuple[SkillStep, list[dict[str, Any]]] | None:
+    """One ``date_pick`` step for ``steps[first..last]`` and the events it absorbs, or None when anything is doubtful.
+
+    The model only said these steps belong together. What makes the join safe is checked here, from the recording:
+    exactly one day click the recorder itself recognised and that changed the field; the group starts at the date box
+    or inside the calendar; nothing was typed, no page was left and no step that cannot be undone is inside; and
+    nothing but a time choice happens after the day (an "Apply" press would be lost)."""
+    chunk = steps[first:last + 1]
+    if len(chunk) < 2 or any(
+        _action_of(s) not in GROUPABLE_STEP_ACTIONS or s.consequence == "irreversible" or s.branch for s in chunk
+    ):
+        return None
+    if len({str(s.tab.get("id") or "") for s in chunk}) > 1:
+        return None
+    position = {(e.get("extras") or {}).get("sequence"): i for i, e in enumerate(events)}
+    start = position.get(chunk[0].source_event)
+    end = len(events) if last + 1 >= len(steps) else position.get(steps[last + 1].source_event)
+    if chunk[0].source_event is None or start is None or end is None:
+        return None
+    span = events[start:end]
+    names = [str((e.get("action") or {}).get("action") or "") for e in span]
+    if any(n not in GROUPABLE_STEP_ACTIONS and n not in ("hover", "scroll") for n in names):
+        return None
+    # shortcut: one day only; a range is two picks on one field, which the plain collapse already reads. Widen when a
+    # broken range run is actually seen.
+    days = [k for k, e in enumerate(span)
+            if _date_context(e).get("role") == "day" and _date_context(e).get("iso_date") and not _left_field_unchanged(e)]
+    if len(days) != 1:
+        return None
+    day = days[0]
+    if len({str((e.get("page") or {}).get("url") or "") for e in span[:day + 1]}) > 1:
+        return None
+    if any(_date_context(e).get("role") != "time" and names[k] not in ("hover", "scroll")
+           for k, e in enumerate(span) if k > day):
+        return None
+    field = str(_date_context(span[day]).get("field") or "")
+    selectors = span[0].get("selectors") or {}
+    starts_at_box = bool(field) and field in (str(selectors.get("aria") or ""), str(selectors.get("css") or ""))
+    if not (starts_at_box or _date_context(span[0]).get("role")):
+        return None
+    by_source = {s.source_event: s for s in chunk}
+    prior = next((s for s in chunk if _action_of(s) == "date_pick"), None)
+    for s in chunk:
+        ev = span[position[s.source_event] - start] if s.source_event in position else {}
+        if s.input_binding and s is not prior and _date_context(ev).get("role") not in ("year_select", "month_select"):
+            return None  # a pick-list that asks for a value of its own is not part of choosing a date
+    aligned = [by_source.get((e.get("extras") or {}).get("sequence"), prior or chunk[-1]) for e in span]
+
+    def role_at(role: str) -> int | None:
+        return next((k for k, e in enumerate(span) if _date_context(e).get("role") == role), None)
+
+    made = _collapse_one(
+        aligned, span, [day], role_at("time"), role_at("year_select"), role_at("month_select"),
+        aligned[0] if starts_at_box else None, span[0] if starts_at_box else None, policy,
+    )[0]
+    made.step_id = chunk[0].step_id
+    if prior is not None and prior.input_binding:
+        made.value, made.input_binding = prior.value, prior.input_binding  # the name other steps may already use
+    absorbed = [{**e, "merged_into": made.source_event} for e, name in zip(span, names)
+                if name not in ("hover", "scroll") and (e.get("extras") or {}).get("sequence") not in (None, made.source_event)]
+    return made, absorbed
+
+
+def apply_date_groups(
+    steps: list[SkillStep], events: list[dict[str, Any]], findings: list[dict[str, Any]], policy: dict[str, Any],
+) -> tuple[list[SkillStep], list[dict[str, Any]], list[dict[str, Any]]]:
+    """BUILD-25 (f): apply the second opinion's ``group_steps`` findings (llm/workflow_semantics.py gates their shape).
+    Returns (steps, findings applied, events now carried by a joined step, each with ``merged_into``)."""
+    steps = list(steps)
+    applied: list[dict[str, Any]] = []
+    merged: list[dict[str, Any]] = []
+    for item in findings:
+        try:
+            last_key = str(json.loads(item.get("proposed") or "")["last_step_key"])
+        except (ValueError, TypeError, KeyError):
+            continue
+        keys = step_keys(steps)
+        first_key = str(item.get("step_key") or "")
+        if first_key not in keys or last_key not in keys:
+            continue
+        first, last = keys.index(first_key), keys.index(last_key)
+        joined = _join_group(steps, events, first, last, policy)
+        if joined is None:
+            continue
+        steps[first:last + 1] = [joined[0]]
+        merged.extend(joined[1])
+        applied.append(item)
+    return steps, applied, merged
 
 
 def collapse_date_picker_runs(

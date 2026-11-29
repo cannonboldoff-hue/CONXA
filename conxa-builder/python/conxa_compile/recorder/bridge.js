@@ -1095,7 +1095,10 @@
       if (els.length >= 120) break;
     }
     return els.map(el => {
-      const tag = el.tagName.toLowerCase();
+      // A div that is a button or link is written as one: it appears whether or not a click worked, so the compiler
+      // must not take it for a result (state_validation.py::merge_dom_diff_evidence).
+      const role = el.getAttribute("role");
+      const tag = role === "button" ? "button" : role === "link" ? "a" : el.tagName.toLowerCase();
       const tid = el.getAttribute("data-testid") || el.getAttribute("data-test-id") || "";
       const al  = el.getAttribute("aria-label") || "";
       const txt = (el.innerText || el.value || "").replace(/\s+/g, " ").trim().slice(0, 60);

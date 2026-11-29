@@ -8,6 +8,7 @@ from typing import Any
 
 from conxa_compile.compiler.action_semantics import action_name
 from conxa_compile.compiler.intent_access import get_effective_intent_from_skill_step
+from conxa_compile.display_text import display_label
 
 
 def _visible_label(step: dict[str, Any]) -> str:
@@ -16,9 +17,7 @@ def _visible_label(step: dict[str, Any]) -> str:
     target = step.get("target") if isinstance(step.get("target"), dict) else {}
     semantic = signals.get("semantic") if isinstance(signals.get("semantic"), dict) else {}
     text = str(dom.get("inner_text") or target.get("inner_text") or semantic.get("normalized_text") or "").strip()
-    if len(text) > 72:
-        return text[:69] + "…"
-    return text
+    return display_label(text, 72)
 
 
 def _selector_has_template(sel: str) -> bool:

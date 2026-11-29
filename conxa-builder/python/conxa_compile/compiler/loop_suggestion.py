@@ -225,10 +225,20 @@ def _primary_selector(step: Step) -> str:
     return str(sel or "")
 
 
-def repeat_signature(steps: list[Step]) -> list[tuple[str, str, str]]:
+def _caption(step: Step) -> str:
+    """The words beside the step's element. Never its place on the page: copies of one form sit at different
+    heights and must still match."""
+    bundle = step.get("identity_bundle") if isinstance(step, dict) else getattr(step, "identity_bundle", None)
+    fp = bundle.get("fingerprint") if isinstance(bundle, dict) else getattr(bundle, "fingerprint", None)
+    text = fp.get("label_text") if isinstance(fp, dict) else getattr(fp, "label_text", "")
+    return " ".join(str(text or "").split()).lower()
+
+
+def repeat_signature(steps: list[Step]) -> list[tuple[str, str, str, str]]:
     """What each step does to which element, without its values: two copies of a form give the same sequence.
-    The selector is part of it because two plain inputs (a name box, an email box) can share an element hash."""
-    return [(_step_action(s), legacy_base(s), _primary_selector(s)) for s in steps]
+    The selector and the caption are part of it because two plain inputs (a name box, an email box) can share an
+    element hash, and with no id, name or placeholder they share a selector shape too (BUILD-104 (1))."""
+    return [(_step_action(s), legacy_base(s), _primary_selector(s), _caption(s)) for s in steps]
 
 
 def _column_name(step: Step, taken: set[str]) -> str:

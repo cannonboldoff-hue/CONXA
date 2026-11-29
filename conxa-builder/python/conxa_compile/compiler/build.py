@@ -13,7 +13,8 @@ from typing import Any
 from conxa_compile.compiler.action_policy import no_recovery_block, recovery_enabled_for_action
 from conxa_compile.editor.action_registry import MARKER_ACTIONS
 from conxa_compile.compiler.decision_layer import rank_merged_anchors
-from conxa_compile.compiler.action_semantics import commit_intent_hit, is_editable_field_click
+from conxa_compile.display_text import has_machine_words, person_text
+from conxa_compile.compiler.action_semantics import commit_intent_hit, is_editable_field_click, judged_irreversible
 from conxa_compile.compiler.destructive_semantics import classify_consequence, destructive_compiler_step
 from conxa_compile.compiler.effects import build_effect
 from conxa_compile.compiler.proof_picker import add_page_side_proof, run_proof_picker
@@ -21,6 +22,8 @@ from conxa_compile.compiler.step_events import events_for_steps
 from conxa_compile.compiler.video_context import apply_video_context
 from conxa_compile.compiler.commit_ordering import lint_commit_ordering
 from conxa_compile.compiler.entity_binding import (
+    _NON_IDENTIFYING_TOKENS,
+    _outer_role,
     unify_panel_scopes,
     collect_input_literal_values,
     detect_entity_binding,
@@ -32,7 +35,7 @@ from conxa_compile.compiler.entity_binding import (
 )
 from conxa_compile.compiler.input_binding import derive_input_binding
 from conxa_compile.compiler.choice import collapse_choice_group_runs, derive_choice
-from conxa_compile.compiler.date_picker import collapse_date_picker_runs, convert_typed_date_steps
+from conxa_compile.compiler.date_picker import apply_date_groups, collapse_date_picker_runs, convert_typed_date_steps
 from conxa_compile.compiler.navigation_effects import decided_by as nav_decided_by
 from conxa_compile.compiler.navigation_effects import fold_action_caused_navigations, generalize_url_pattern
 from conxa_compile.compiler.upload_binding import apply_bindings_to_compiled_steps
@@ -811,7 +814,7 @@ def _build_assertions(
         action == "click"
         and not is_editable_field_click(ev)
         and (commit_intent_hit(ev, policy) or destructive_compiler_step(ev, policy))
-    )
+    ) or (action in _KEYED_PRESSES and judged_irreversible(ev) is True)
     # Uploads never get a wait_for/success_conditions match above (a file input rarely moves the
     # URL or visible DOM on its own — most sites don't react until a later, separate submit), so
     # without this they'd compile with zero assertions. Folded into the same evidence-less-commit
@@ -882,12 +885,19 @@ def _page_key(url: Any) -> str:
     return f"{u.scheme}://{u.netloc}{u.path}".rstrip("/") if u.scheme and u.netloc else ""
 
 
-def _build_structural_fingerprint(steps: list[SkillStep]) -> dict[str, Any]:
+def _build_structural_fingerprint(steps: list[SkillStep], events: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Fingerprint the first 3 interactive steps for pre-execution drift detection.
 
     The runtime checks these against the page the run STARTS on, before any step runs. A step on a later page
     (after a click that navigated, or in another tab) cannot be on that page yet, so it is never a landmark:
-    its element being "missing" at start would be a false "the app was redesigned" warning."""
+    its element being "missing" at start would be a false "the app was redesigned" warning.
+
+    A form box with no name of its own but a caption tied to it by the page's markup (never one only guessed from
+    nearby text) goes in ``label_landmarks`` (BUILD-116 (1), owner rule 2026-11-29): its own key, so an installed
+    runtime that cannot look a caption up ignores it instead of reporting it missing."""
+    tied = {(e.get("extras") or {}).get("sequence") for e in events or []
+            if (e.get("target") or {}).get("label_nearby") is False}
+    captions: dict[str, dict[str, Any]] = {}
     landmarks: list[dict[str, Any]] = []
     seen: set[Any] = set()
     first_tab = (getattr(steps[0], "tab", None) or {}) if steps else {}
@@ -911,6 +921,8 @@ def _build_structural_fingerprint(steps: list[SkillStep]) -> dict[str, Any]:
         # One element is one landmark: a box that is focused, typed into and pressed Enter on is still one element,
         # and three copies of it read as "3/3 landmarks missing" when only that element broke (BUILD-90).
         element = primary or (fp.data_testid, fp.aria_label, fp.inner_text[:60], fp.tag)
+        if "{{" in f"{primary}{fp.aria_label}{fp.inner_text}":
+            continue  # found by a run input (BUILD-22b): the start page cannot be asked for it
         if (fp.data_testid or fp.aria_label or fp.inner_text) and element not in seen:
             seen.add(element)
             # No model wording in here: the same recording must fingerprint the same on every compile.
@@ -921,9 +933,15 @@ def _build_structural_fingerprint(steps: list[SkillStep]) -> dict[str, Any]:
                 "inner_text": fp.inner_text[:60],
                 "tag": fp.tag,
             })
+        elif not (fp.data_testid or fp.aria_label or fp.inner_text) and fp.label_text and step.source_event in tied \
+                and fp.tag in ("input", "textarea", "select") and "{{" not in fp.label_text:
+            captions.setdefault(fp.label_text, {"label_text": fp.label_text[:60], "tag": fp.tag})
         if len(landmarks) >= 3:
             break
-    return {"landmarks": landmarks, "landmark_count": len(landmarks)}
+    found = {"landmarks": landmarks, "landmark_count": len(landmarks)}
+    if captions and len(landmarks) < 3:
+        found["label_landmarks"] = list(captions.values())[: 3 - len(landmarks)]
+    return found
 
 
 def _read_environment_sidecar(session_root: Path) -> dict[str, Any]:
@@ -1221,6 +1239,97 @@ def _build_validation(ev: dict[str, Any], state_diff: dict[str, Any], policy: di
         success_conditions=dynamic.get("success_conditions") or {},
     )
 
+def _proof_for(
+    ev_with_intent: dict[str, Any], validation: ValidationBlock, policy: dict[str, Any], target: dict[str, Any],
+    value: Any, consequence: str,
+) -> ValidationBlock:
+    """``validation`` with the checks and the effect checklist the recording supports for this step. Used when the step
+    is first built and again when a model's judgement changes what kind of action it is (``follow_judgement``)."""
+    assertions = _build_assertions(ev_with_intent, validation, policy, target, value)
+    # Proof of Done: a step that starts work (an upload, a send, a delete, a long job) is not done when its button
+    # was pressed. Give it a checklist of what must be true afterwards, built only from what the recording showed.
+    destructive = destructive_compiler_step(ev_with_intent, policy)
+    judgement = (ev_with_intent.get("semantic") or {}).get("effect_judgement")
+    if isinstance(judgement, dict) and judgement.get("kind") not in (None, "deletes"):
+        destructive = False  # judged to send, save or pay: its proof is never "what you removed is gone"
+    kind = None
+    if str((ev_with_intent.get("action") or {}).get("action") or "") in _KEYED_PRESSES \
+            and judged_irreversible(ev_with_intent) is True:
+        # classify_kind reads button words; a key or a drag has none, so the judgement names the work.
+        kind = {"saves": "save", "deletes": "delete"}.get((judgement or {}).get("kind"), "send")
+    effect = build_effect(
+        ev_with_intent,
+        consequence=consequence,
+        is_commit=action_name_is_click(ev_with_intent) and commit_intent_hit(ev_with_intent, policy),
+        destructive=destructive,
+        kind=kind,
+    )
+    if not assertions and effect is None:
+        return validation
+    return ValidationBlock(wait_for=validation.wait_for, success_conditions=validation.success_conditions,
+                           assertions=assertions, effect=effect)
+
+
+def _flag_weak_evidence(protocol: dict[str, Any], validation: ValidationBlock) -> dict[str, Any]:
+    """A synthesized state_changed assertion (the fallback for a consequential click with no other evidence: no address
+    change, no recorded page change) means there was nothing real to verify against, only "something happened". Shown
+    in the compile report, the same way a weak fingerprint is, instead of being found out at run time."""
+    warnings = dict(protocol.get("compile_warnings") or {})
+    warnings.pop("weak_evidence", None)
+    if any(a.type == "state_changed" for a in validation.assertions):
+        warnings["weak_evidence"] = True
+    if not warnings and "compile_warnings" not in protocol:
+        return protocol
+    return {**protocol, "compile_warnings": warnings}
+
+
+def follow_judgement(
+    steps: list[SkillStep], events: list[dict[str, Any]], policy: dict[str, Any], rebinds: list[dict[str, Any]],
+) -> int:
+    """BUILD-111 (4), owner rule 2026-11-29: where a model's "can this be undone?" disagrees with what the button's words
+    suggested when the step was built, the step's wait and proof are built again from the judgement. Code builds them;
+    the model writes neither. How the element is found is never touched. Returns how many steps changed."""
+    from conxa_compile.compiler.destructive_semantics import destructive_compiler_step as is_destructive  # noqa: PLC0415
+    from conxa_compile.editor.workflow_mutations import _template_assertion_targets  # noqa: PLC0415
+
+    by_seq = {(e.get("extras") or {}).get("sequence"): e for e in events}
+    changed = 0
+    for i, step in enumerate(steps):
+        semantic = (step.signals or {}).get("semantic")
+        ev = by_seq.get(step.source_event)
+        if (ev is None or not isinstance(semantic, dict) or not isinstance(semantic.get("effect_judgement"), dict)
+                or _step_action_name(step) not in _REJUDGED_ACTIONS or step.handler_hints.control_kind
+                or step.extract or step.branch or step.outcome_fork):
+            continue
+        judged = {**ev, "semantic": semantic}
+        unjudged = {**ev, "semantic": {k: v for k, v in semantic.items() if k != "effect_judgement"}}
+
+        def big(candidate: dict[str, Any]) -> bool:
+            return commit_intent_hit(candidate, policy) or is_destructive(candidate, policy)
+
+        if _step_action_name(step) in _KEYED_PRESSES:
+            if judged_irreversible(judged) is not True:
+                continue  # these never had a proof from the words: only a "cannot be undone" adds one
+        elif big(judged) == big(unjudged):
+            continue
+        before = capture_state_snapshot(ev, before=True)
+        after = capture_state_snapshot(ev, before=False)
+        if (ev.get("post_condition") or {}).get("document") == "same":
+            after["document"] = "same"
+        validation = _build_validation(judged, merge_dom_diff_evidence(ev, compare_state(before, after)), policy)
+        validation = _proof_for(judged, validation, policy, step.target, step.value, step.consequence)
+        # A result found by a run input (BUILD-22b) keeps its checks worded with that input.
+        for rebind in rebinds:
+            if any(s.source_event == rebind["event"] for s in steps[:i + 1]):
+                data = {"validation": validation.model_dump(mode="json")}
+                _template_assertion_targets([data], rebind["literal"], "{{" + rebind["input"] + "}}")
+                validation = ValidationBlock.model_validate(data["validation"])
+        step.validation = validation
+        step.confidence_protocol = _flag_weak_evidence(step.confidence_protocol, validation)
+        changed += 1
+    return changed
+
+
 def _build_step(
     ev: dict[str, Any],
     bundle: PolicyBundle,
@@ -1514,16 +1623,6 @@ def _build_step(
         cw = dict(confidence_protocol.get("compile_warnings") or {})
         cw["selector_confidence"] = sel_conf
         confidence_protocol = {**confidence_protocol, "compile_warnings": cw}
-    assertions = _build_assertions(ev_with_intent, validation, policy, target, value)
-    # A synthesized state_changed assertion (build.py's own fallback for a consequential click
-    # with zero other evidence — no URL change, no post_condition, no recorded DOM diff) means the
-    # compiler had nothing real to verify against and fell back to "something happened". That was
-    # previously silent; surface it the same way weak_fingerprint/selector_confidence already are,
-    # so a human can see it in the compile report instead of only finding out at runtime.
-    if any(a.type == "state_changed" for a in assertions):
-        cw = dict(confidence_protocol.get("compile_warnings") or {})
-        cw["weak_evidence"] = True
-        confidence_protocol = {**confidence_protocol, "compile_warnings": cw}
     # A recorded frame level lacking fingerprint.signals is silently dropped from
     # identity_bundle.frame_chain (see _build_identity_bundle) — without this warning the runtime
     # then treats the whole chain as absent (rootCandidates -> [page], see runtime/run.js) with no
@@ -1534,21 +1633,8 @@ def _build_step(
         cw = dict(confidence_protocol.get("compile_warnings") or {})
         cw["frame_chain_incomplete"] = True
         confidence_protocol = {**confidence_protocol, "compile_warnings": cw}
-    # Proof of Done: a step that starts work (an upload, a send, a delete, a long job) is not done when its button
-    # was pressed. Give it a checklist of what must be true afterwards, built only from what the recording showed.
-    effect = build_effect(
-        ev_with_intent,
-        consequence=consequence,
-        is_commit=action_name_is_click(ev_with_intent) and commit_intent_hit(ev_with_intent, policy),
-        destructive=destructive_compiler_step(ev_with_intent, policy),
-    )
-    if assertions or effect is not None:
-        validation = ValidationBlock(
-            wait_for=validation.wait_for,
-            success_conditions=validation.success_conditions,
-            assertions=assertions,
-            effect=effect,
-        )
+    validation = _proof_for(ev_with_intent, validation, policy, target, value, consequence)
+    confidence_protocol = _flag_weak_evidence(confidence_protocol, validation)
     snapshot = ev.get("snapshot") or {}
     # Conditional-state observation (Priority 2): carry the recorder's optional-interstitial hint
     # onto the step verbatim. It changes nothing in this per-step loop (see _build_assertions
@@ -1903,6 +1989,8 @@ def link_upload_picks(steps: list[SkillStep]) -> None:
 
 
 _TYPED_ACTIONS = frozenset({"type", "fill"})
+_KEYED_PRESSES = frozenset({"keyboard_shortcut", "drag_drop"})   # judged since BUILD-111 (6)
+_REJUDGED_ACTIONS = frozenset({"click", "dblclick"}) | _KEYED_PRESSES
 _SENDING_KINDS = frozenset({"send", "save", "delete", "upload", "long_job"})
 
 
@@ -1991,6 +2079,73 @@ def link_pasted_values(steps: list[SkillStep], events: list[dict[str, Any]]) -> 
         ref = str(extras.get("element_ref") or "")
         if ref and not secret(ev, raw):
             typed_on.setdefault(ref, []).append((step, raw))
+
+
+_NOT_A_RESULT_TAGS = frozenset({"input", "textarea", "select", "button"})
+_NAVIGATION_ROLES = frozenset({"navigation", "menubar", "tablist", "toolbar"})
+
+
+def _is_control_not_result(ev: dict[str, Any]) -> bool:
+    """A button, a tab or anything inside the page's navigation: its words are its own, even when they match what was
+    typed (a typed "Admin" must never rewrite the "Admin" menu button)."""
+    target = ev.get("target") or {}
+    if str(target.get("tag") or "").lower() in _NOT_A_RESULT_TAGS or _outer_role(target) in ("button", "tab"):
+        return True
+    return any(str(a.get("tag") or "").lower() in ("nav", "button") or _outer_role(a) in _NAVIGATION_ROLES
+               for a in ev.get("ancestors") or [] if isinstance(a, dict))
+
+
+def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """BUILD-22b (owner rule 2026-11-29): "search, then click the result" follows the input. A click whose own words are
+    exactly what an earlier step typed on the same tab finds its item by that step's input. Code does the rewrite
+    (the one the editor uses for a clicked label); no model, no word of the selector is invented. A row binding named by
+    another value, a secret, a button or a menu item is left as recorded. Returns what was rewritten."""
+    from conxa_compile.editor.workflow_mutations import (  # noqa: PLC0415 -- editor imports the compiler
+        _scrub_recorded_echoes,
+        _template_assertion_targets,
+        _templated_click_step,
+    )
+
+    by_seq = {(e.get("extras") or {}).get("sequence"): e for e in events}
+    typed: dict[tuple[str, str], tuple[str, str]] = {}   # (tab, words) -> (input name, the words as typed)
+    done: list[dict[str, Any]] = []
+    for i in range(len(steps)):
+        step = steps[i]
+        ev = by_seq.get(step.source_event)
+        if ev is None:
+            continue
+        action = _step_action_name(step)
+        tab = str(step.tab.get("id") or "")
+        if action in _TYPED_ACTIONS:
+            literal = " ".join(str((ev.get("action") or {}).get("value") or "").split())
+            secret = ("REDACTED" in literal
+                      or str((ev.get("semantic") or {}).get("input_type") or "").lower() == "password")
+            # shortcut: under 3 characters ("ok", "no") is too little to tell a result from a control.
+            if (not secret and len(literal) >= 3 and literal.lower() not in _NON_IDENTIFYING_TOKENS
+                    and step.input_binding and step.value == "{{" + step.input_binding + "}}"):
+                typed[(tab, literal.lower())] = (step.input_binding, literal)
+            continue
+        if action not in ("click", "dblclick") or step.optional_hint or _is_control_not_result(ev):
+            continue
+        fp = step.identity_bundle.fingerprint
+        label = " ".join(str(fp.inner_text or fp.aria_label or fp.label_text or fp.title or fp.alt or "").split())
+        found = typed.get((tab, label.lower()))
+        if found is None:
+            continue
+        name, literal = found
+        token = "{{" + name + "}}"
+        if step.entity_binding is not None and token not in step.entity_binding.identifier:
+            continue
+        new = _templated_click_step(step.model_dump(mode="json"), literal, token)
+        if new is None:
+            continue
+        # This step and what follows may check for the item by name (a page address, an "Opened X" message).
+        rest = [new] + [s.model_dump(mode="json") for s in steps[i + 1:]]
+        _template_assertion_targets(rest, literal, token)
+        _scrub_recorded_echoes({"skills": [{"steps": rest}]}, literal, token)
+        steps[i:] = [SkillStep.model_validate(d) for d in rest]
+        done.append({"event": step.source_event, "input": name, "literal": literal})
+    return done
 
 
 def _mark_choose_file_presses(events: list[dict[str, Any]], session_root: Path) -> None:
@@ -2118,6 +2273,8 @@ def compile_skill_package(
     # set of declared inputs across the workflow, which only exists after the two calls above.
     upgrade_entity_binding_identifiers(steps, collect_input_literal_values(cleaned_events, pol))
     unify_panel_scopes(steps, _recorded_page)
+    # BUILD-22b: after input names and row bindings are settled, so a clicked result shares the search box's input.
+    search_rebinds = rebind_searched_clicks(steps, cleaned_events)
     # A run of clicks made inside one decision popup ("file already exists: Replace / Keep both /
     # Cancel") becomes ONE outcome_fork step instead of a replayed click or a try_dismiss. After
     # bindings (the fork copies finished steps) and before the report, the second opinion and the
@@ -2203,7 +2360,11 @@ def compile_skill_package(
         loop_candidates=loop_candidates,
         extras_out=review_extras,
         understanding_ctx=understanding_ctx,
+        rejudge=lambda built: follow_judgement(built, cleaned_events, pol, search_rebinds),
     )
+    if review_extras.get("date_groups") and settings.compile_pass("collapse_dates"):
+        steps, compile_report = _join_date_groups(
+            steps, compile_report, cleaned_events, review_extras["date_groups"], pol, drop_ledger)
     if any(d.get("pass") == "unsupported" for d in drop_ledger):
         _describe_without_left_out_drawing(steps)
     if review_extras.get("understanding"):
@@ -2224,6 +2385,10 @@ def compile_skill_package(
     # (those live in the fork step itself and `archived_steps`). Anything else is listed as `unaccounted` (BUILD-23).
     _record_unaccounted(drop_ledger, events, cleaned_events, steps, compile_report.get("archived_steps") or [])
     compile_report["events_total"] = len(events)
+    if search_rebinds:
+        by_event = {s.source_event: s.step_id for s in steps}
+        compile_report["search_rebinds"] = [{"step": by_event.get(r["event"], ""), "input": r["input"]}
+                                            for r in search_rebinds]
     if drop_ledger:
         compile_report["dropped"] = drop_ledger[:200]
     _compile_log(
@@ -2267,7 +2432,7 @@ def compile_skill_package(
     compile_report["for_each_suggestions"] = loop_suggestions
 
     now = datetime.now(timezone.utc).isoformat()
-    structural_fp = _build_structural_fingerprint(steps)
+    structural_fp = _build_structural_fingerprint(steps, cleaned_events)
     meta = SkillMeta(
         id=skill_id,
         version=version,
@@ -2386,6 +2551,12 @@ def _like_steps_words(steps: list[SkillStep]) -> list[set[str]]:
     return out
 
 
+def _readable(words: str) -> str:
+    """The model's words as a person may read them, or "" when they carry a machine's word for a thing."""
+    text = person_text(words, 300)
+    return "" if has_machine_words(text) else text
+
+
 def _apply_workflow_review_to_steps(steps: list[SkillStep], graph: WorkflowIntentGraph) -> int:
     """Write the merged review call's per-step prose onto the already-compiled,
     already-collapsed `steps` list, and backfill `step.intent` from
@@ -2401,6 +2572,10 @@ def _apply_workflow_review_to_steps(steps: list[SkillStep], graph: WorkflowInten
 
     Returns the number of steps whose `intent` was backfilled, so the caller
     knows whether the compile report (built before this ran) needs rebuilding."""
+    # A person reads the goal and these intents: no web address, selector or email gets through (BUILD-78).
+    graph.goal = _readable(graph.goal)
+    for planned in graph.steps:
+        planned.intent = _readable(planned.intent)
     prose_by_index = {s.index: s for s in graph.steps if s.intent}
     own_words = [_step_own_words(st) for st in steps]
     like_words = _like_steps_words(steps)
@@ -2771,6 +2946,7 @@ def _apply_second_opinion(
     loop_candidates: list[dict[str, Any]] | None = None,
     extras_out: dict[str, Any] | None = None,
     understanding_ctx: dict[str, Any] | None = None,
+    rejudge: Any = None,
 ) -> tuple[list[SkillStep], dict[str, Any], WorkflowIntentGraph]:
     """Run the merged workflow-review call (BUILD-25's second opinion merged
     with the workflow-intent graph, BUILD-26 — see llm/workflow_review.py) and
@@ -2842,11 +3018,14 @@ def _apply_second_opinion(
     # empty graph instead of one applying it and the other skipping it. Only
     # the report's `degraded`/`status` fields now tell the two apart.
     backfilled = _apply_workflow_review_to_steps(steps, graph)
+    rejudged = 0
 
     try:
         noise_findings = [f for f in findings if f.get("kind") == "flag_noise"] if settings.compile_pass("flag_noise") else []
-        rewrite_findings = [f for f in findings if f.get("kind") != "flag_noise"]
-        applied = apply_second_opinion(steps, rewrite_findings)
+        rewrite_findings = [f for f in findings if f.get("kind") not in ("flag_noise", "group_steps")]
+        # Joining changes the number of steps, so the caller does it with the recorded events beside it (BUILD-25 f).
+        if extras_out is not None:
+            extras_out["date_groups"] = [f for f in findings if f.get("kind") == "group_steps"]
         if apply_effect_judgements(steps, (extras_out or {}).get("effects") or []):
             # `consequence` was set per step before the model judged anything; read the judgement into it now so
             # the editor, the questions and the dry run all see what the model decided. Never the address.
@@ -2856,6 +3035,16 @@ def _apply_second_opinion(
             for step in steps:
                 if isinstance(step.signals, dict) and isinstance((step.signals.get("semantic") or {}).get("effect_judgement"), dict):
                     step.consequence = classify_consequence(skill_step_for_destructive_check(step.model_dump(mode="json")), policy)
+            if rejudge is not None:
+                rejudged = rejudge(steps)
+        # A click that is part of choosing a date is not also an optional popup or noise: turning it into one first
+        # would block the join (seen with the real model on a saved recording).
+        grouped = _grouped_keys(steps, findings)
+        noise_findings = [f for f in noise_findings if f.get("step_key") not in grouped]
+        rewrite_findings = [f for f in rewrite_findings
+                            if not (f.get("kind") == "suggest_optional" and f.get("step_key") in grouped)]
+        # After the rebuild, so a check the review suggests is added to the new proof and not wiped by it.
+        applied = apply_second_opinion(steps, rewrite_findings)
         steps, archived = archive_flagged_steps(steps, noise_findings, keep_sequences=keep_sequences)
     except Exception as exc:  # noqa: BLE001 — a second, non-primary LLM pass must never fail compile
         applied, archived = [], []
@@ -2864,7 +3053,7 @@ def _apply_second_opinion(
             "reason": "exception",
             "detail": f"{type(exc).__name__}: {exc}",
         })
-    if not applied and not archived and not backfilled and not degraded:
+    if not applied and not archived and not backfilled and not degraded and not rejudged:
         return steps, compile_report, graph
     # Rebuilt, not patched: _build_compile_report is a pure local function over
     # `steps`, so re-running it is cheaper than reasoning about which of its
@@ -2875,6 +3064,54 @@ def _apply_second_opinion(
     if archived:
         fresh["archived_steps"] = archived
     return steps, fresh, graph
+
+
+def _grouped_keys(steps: list[SkillStep], findings: list[dict[str, Any]]) -> set[str]:
+    """The keys of every step inside a proposed ``group_steps`` run (BUILD-25 f)."""
+    if not settings.compile_pass("collapse_dates"):
+        return set()
+    keys = step_keys(steps)
+    out: set[str] = set()
+    for f in findings:
+        if f.get("kind") != "group_steps":
+            continue
+        try:
+            last = keys.index(str(json.loads(f.get("proposed") or "")["last_step_key"]))
+            out.update(keys[keys.index(str(f.get("step_key") or "")):last + 1])
+        except (ValueError, TypeError, KeyError):
+            continue
+    return out
+
+
+def _join_date_groups(
+    steps: list[SkillStep], compile_report: dict[str, Any], events: list[dict[str, Any]],
+    findings: list[dict[str, Any]], policy: dict[str, Any], drop_ledger: list[dict[str, Any]],
+) -> tuple[list[SkillStep], dict[str, Any]]:
+    """Apply the ``group_steps`` findings and keep the books straight: every joined action is on the ledger under the
+    step that now carries it, input names stay unique, and the report is rebuilt for the new list of steps."""
+    try:
+        joined, applied, merged = apply_date_groups(steps, events, findings, policy)
+    except Exception as exc:  # noqa: BLE001 -- advisory pass: a failure here keeps the steps as they were
+        compile_report["degraded"] = [*(compile_report.get("degraded") or []), {
+            "pass": "group_steps", "reason": "exception", "detail": f"{type(exc).__name__}: {exc}"}]
+        return steps, compile_report
+    if not applied:
+        return steps, compile_report
+    carrier = {(e.get("extras") or {}).get("sequence"): e["merged_into"] for e in merged}
+    for entry in drop_ledger:
+        # an earlier collapse may point at a step that has just been joined into this one
+        if entry.get("merged_into") in carrier:
+            entry["merged_into"] = carrier[entry["merged_into"]]
+    listed = {entry.get("sequence") for entry in drop_ledger}
+    _record_drops(drop_ledger, [e for e in merged if (e.get("extras") or {}).get("sequence") not in listed], [],
+                  "date_collapsed")
+    _deduplicate_input_bindings(joined)
+    fresh = _build_compile_report(joined, degraded=list(compile_report.get("degraded") or []))
+    for key in ("second_opinion", "archived_steps"):
+        if key in compile_report:
+            fresh[key] = compile_report[key]
+    fresh["date_groups"] = applied
+    return joined, fresh
 
 
 def _loop_pair(suggestion: dict[str, Any]) -> tuple[str, str]:

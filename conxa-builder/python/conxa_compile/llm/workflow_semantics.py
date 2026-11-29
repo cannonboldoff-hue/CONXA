@@ -30,7 +30,7 @@ retries next compile). Never raises. A failed or disabled call falls back to
 the rules-only compile, which is a different (rules-only) package, not the
 same one — see TODO.md BUILD-25 for why that trade was taken.
 
-Six kinds (BUILD-25's six problem families):
+Seven kinds (BUILD-25's problem families):
   - rename_binding / parameterize_literal — naming is workflow-global; two
     same-typed fields can only be told apart with the whole workflow in view.
   - suggest_optional — the recorder already flags a step optional_hint
@@ -38,8 +38,10 @@ Six kinds (BUILD-25's six problem families):
     it never invents one.
   - label_phase — labels a run of steps login/navigate/act/verify/cleanup.
     Read by runtime/app/failure_response.js's Tier B recovery prompt
-    (BUILD-25 stage e); deliberately distinct from the riskier group_steps
-    kind, which is out of scope here.
+    (BUILD-25 stage e); a label only, unlike group_steps.
+  - group_steps (stage f): "these consecutive steps pick one date". The model
+    names the first and last step; compiler/date_picker.py::apply_date_groups
+    joins them only around a day click the recorder recognised.
   - suggest_assertion (stage d) — a step's real post-condition is only
     visible from a later step. Advisory only (required=False, always) and
     restricted to text/URL/state assertion types — never a selector type,
@@ -70,8 +72,11 @@ from conxa_compile.llm.model_ledger import log as _log
 
 _VALID_KINDS = frozenset({
     "rename_binding", "parameterize_literal", "suggest_optional", "label_phase",
-    "suggest_assertion", "flag_noise",
+    "suggest_assertion", "flag_noise", "group_steps",
 })
+# group_steps (BUILD-25 f): only the one grouping code knows how to check and apply (compiler/date_picker.py).
+_GROUPABLE_ACTIONS = frozenset({"click", "dblclick", "focus", "select", "select_option", "date_pick"})
+_MAX_GROUP_STEPS = 30
 _VALID_PHASES = frozenset({"login", "navigate", "act", "verify", "cleanup"})
 _NAME_KINDS = frozenset({"rename_binding", "parameterize_literal"})
 # Text/URL/state only — never a selector-bearing Assertion type (target would
@@ -159,6 +164,8 @@ def _validate_findings(
     }
     seen_new_names: set[str] = set()
     out: list[dict[str, Any]] = []
+    position = {str(s.get("key") or ""): i for i, s in enumerate(steps_context)}
+    grouped: set[int] = set()
 
     for item in raw_findings:
         if not isinstance(item, dict):
@@ -217,6 +224,22 @@ def _validate_findings(
                     _log(report, "reference", "ungrounded_assertion", step_key)
                     continue
             proposed = json.dumps({"type": a_type, "target": a_target}, sort_keys=True)
+        elif kind == "group_steps":
+            parsed = _parse_json_object(proposed) or {}
+            last_key = str(parsed.get("last_step_key") or "")
+            first, last = position.get(step_key), position.get(last_key)
+            if parsed.get("group") != "date_pick" or first is None or last is None \
+                    or not 0 < last - first < _MAX_GROUP_STEPS:
+                _log(report, "shape", "bad_group", step_key)
+                continue
+            members = steps_context[first:last + 1]
+            if any(str(s.get("action") or "") not in _GROUPABLE_ACTIONS for s in members) \
+                    or len({str(s.get("tab_id") or "") for s in members}) > 1 \
+                    or grouped.intersection(range(first, last + 1)):
+                _log(report, "override", "refused_group", step_key)
+                continue
+            grouped.update(range(first, last + 1))
+            proposed = json.dumps({"group": "date_pick", "last_step_key": last_key}, sort_keys=True)
         elif kind == "flag_noise":
             if proposed not in _VALID_NOISE_CATEGORIES:
                 _log(report, "override", "unobserved_noise", step_key)
@@ -282,6 +305,10 @@ _JUDGED_ACTIONS = frozenset({"click", "dblclick", "double_click", "select", "sel
 _FILL_ONLY_ACTIONS = frozenset({"date_pick", "set_radio", "set_checkbox", "select", "select_option"})
 
 
+def _presses_enter(value: Any) -> bool:
+    return str(value or "").split("+")[-1].strip().lower() == "enter"
+
+
 def _validate_effects(
     raw_effects: Any,
     *,
@@ -294,6 +321,10 @@ def _validate_effects(
     if not isinstance(raw_effects, list):
         raw_effects = []
     actions = {str(s.get("key") or ""): str(s.get("action") or "").lower() for s in steps_context}
+    # Enter (it often sends a form) and drag-and-drop can change data too (BUILD-111 (6)); other shortcuts are not asked about.
+    keyed = {str(s.get("key") or "") for s in steps_context
+             if actions[str(s.get("key") or "")] == "drag_drop"
+             or (actions[str(s.get("key") or "")] == "keyboard_shortcut" and _presses_enter(s.get("value")))}
     out: dict[str, dict[str, Any]] = {}
     for item in raw_effects:
         if not isinstance(item, dict):
@@ -303,7 +334,7 @@ def _validate_effects(
         if key not in actions:
             _log(report, "reference", "unknown_step_key", key)
             continue
-        if actions[key] not in _JUDGED_ACTIONS or key in out:
+        if (actions[key] not in _JUDGED_ACTIONS and key not in keyed) or key in out:
             continue
         reversible = item.get("reversible")
         kind = str(item.get("kind") or "other").strip()

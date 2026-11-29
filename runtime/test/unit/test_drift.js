@@ -150,3 +150,21 @@ test("detectPreExecDrift: primary_selector role= string resolves via getByRole, 
   assert.strictEqual(r.drift, false);
   assert.strictEqual(r.missing, 0);
 });
+
+// ── BUILD-116 (1): a caption tied to its box is a landmark, kept in its own key so older runtimes ignore it ──
+
+const labelPage = (labels) => ({
+  ...fakePage({}),
+  getByLabel: (text) => ({ count: async () => labels.filter((l) => l.toLowerCase().includes(text.toLowerCase())).length }),
+});
+const labelled = { landmarks: [], label_landmarks: [{ label_text: "First Name", tag: "input" }, { label_text: "Last Name", tag: "input" }] };
+
+test("detectPreExecDrift: captioned boxes still there → no drift", async () => {
+  const r = await detectPreExecDrift(labelPage(["First Name *", "Last Name"]), labelled);
+  assert.deepStrictEqual([r.total, r.missing, r.drift], [2, 0, false]);
+});
+
+test("detectPreExecDrift: captioned boxes gone → drift", async () => {
+  const r = await detectPreExecDrift(labelPage(["Search"]), labelled);
+  assert.deepStrictEqual([r.total, r.missing, r.drift], [2, 2, true]);
+});

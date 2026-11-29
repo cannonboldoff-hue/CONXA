@@ -31,7 +31,7 @@ def test_a_name_with_no_foreign_words_is_kept():
 
 def test_shifted_names_fall_back_to_the_steps_own_wording():
     steps = [_step("Add to cart", "Sauce Labs Bolt T-Shirt"), _step("Add to cart", "Sauce Labs Onesie")]
-    graph = SimpleNamespace(steps=[
+    graph = SimpleNamespace(goal="", steps=[
         SimpleNamespace(index=0, intent="Add the bolt t-shirt", intent_token="add_bolt"),
         SimpleNamespace(index=1, intent="Add the bolt t-shirt again", intent_token="add_bolt_again"),
     ])
@@ -50,7 +50,7 @@ def test_a_name_of_another_like_button_is_dropped_even_far_away():
 
     steps = [add("add-to-cart-sauce-labs-bolt-t-shirt"), _step("Open Menu"), _step("Checkout"), _step("Continue"),
              add("add-to-cart-sauce-labs-onesie"), add("add-to-cart-sauce-labs-onesie")]
-    graph = SimpleNamespace(steps=[
+    graph = SimpleNamespace(goal="", steps=[
         SimpleNamespace(index=0, intent="Add the bolt t-shirt to the cart", intent_token=""),
         SimpleNamespace(index=4, intent="Add the bolt t-shirt to the cart", intent_token=""),
         SimpleNamespace(index=5, intent="Add the onesie to the shopping cart again", intent_token=""),
