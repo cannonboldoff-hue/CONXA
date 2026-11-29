@@ -6,25 +6,25 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 83 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120 |
-| EXEC — Execution & Recovery | 36 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67 |
+| BUILD — Build Studio | 87 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29) |
+| EXEC — Execution & Recovery | 39 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
 | RT — Runtime | 15 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18 |
 | PROD — Product | 5 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3) |
 | ARCH — Architecture | 3 | ARCH-1, 2, 3 |
 | MCP — MCP | 1 | MCP-4 |
-| TEST — Testing & Cleanup | 6 | TEST-6, 11, 12, 14, 15, TEST-FLAKE |
+| TEST — Testing & Cleanup | 7 | TEST-6, 11, 12, 14, 15, TEST-FLAKE, 4 (2026-11-29) |
 | REC — Recorder | 1 | REC-STALE-1 |
 | AUTH — Authentication | 24 | AUTH-1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24 (2, 3), 24 (1, 4, 5), 25, 26 |
 | DEAD — Tech debt | 1 | DEAD-1 |
-| COMPILE — Compiler Correctness | 2 | COMPILE-3, 4 |
+| COMPILE — Compiler Correctness | 3 | COMPILE-3, 4, 1 (2026-11-29) |
 | UPD — Auto Updates | 1 | UPD-5 |
 | OPS — Operations | 1 | OPS-1 |
-| **Total** | **188** | |
+| **Total** | **197** | |
 
 ---
 
-## BUILD — Build Studio (83 done)
+## BUILD — Build Studio (87 done)
 
 ### BUILD-4 — Wire the "Current identity" summary into Pick Element; show pruned signals in Review Selectors — **Resolved 2026-07-10 (partially by design)
 **Resolved:** 2026-07-10 (partially by design)
@@ -708,6 +708,14 @@ inferred from `outer_html`, not read directly.
 - **What fixed it:** "Create and start recording" and every sign-in now use a browser drawn inside Studio instead of a separate Chromium window, reversing BUILD-42's "stays in its own window" decision after a proof-first spike (`docs/archive/spikes/in-app-recording-2026-10.md`, Gates A and B). Panel run kinds and a fixed 1280×720 record page (`browser_panel.js`, `browser_control.js`); video rebuilt from CDP screencast frames into the same `recording*.webm` + `videos.json` contract (`recorder/screencast_video.py`); the recorder's embedded mode with per-page bridge/scripts, panel-owned page membership, CDP-session cookies and storage capture, a background-tab LIVE check for learn_auth (`recorder/host_view.py`, `RecordingSession.embedded`); the design's panel states — getting ready, sign-in, recording, paused, tab strip with New badge, widen to a conversation rail, title-bar chip, What-happens-next card (`BrowserPane.tsx`, `useNativeViewRegion.ts`, `browserStore.flow`, `FlowCards.tsx`, `NewWorkflowPage.tsx`, `SignInPane.tsx`). On by default (`SKILL_RECORD_IN_PANEL`); dialogs pass `in_panel: false` and keep the window. Docs: TRD §4.7/§4.7a/§6.1/§6.4, App-Flow, UI-UX-Brief §12.2, Build-Studio-Conversation-Plan, CLAUDE.md.
 - **Verified:** Gate B (same scripted session, launched vs embedded: events, frames, compiled steps equivalent); a real-Electron sign-in run (live check in a background tab, saved state holds the run's cookie + localStorage and nothing from the Studio window, run closed on stop); Gate B re-run three times after the sign-in changes (12/12 events twice; once a slow download hand-off cost a popup click, BUILD-48 item 6); `pytest -q tests` (all pass except the known timing-sensitive `test_llm_router_backoff`, which also flakes when run alone); Electron `npm test` (27), renderer typecheck, lint and production build. **Not exercised:** the whole flow in a running, signed-in Studio — tracked with the known limits as BUILD-48.
 
+### BUILD-47 — Two ordering races in the recorder's event stream (launched and embedded alike)
+**Resolved:** 2026-11-29 — a download is placed by when the browser asked for the file, and a popup is recorded on its own tab (`02d65abe`, `test_recorder_capture_races.py`). Not yet seen in a live Studio.
+- **Category:** Builder / Recorder Correctness
+- **Description:** Found running the same scripted session four times with today's launched recorder (Gate B of BUILD-46, now in `Done.md`): (1) `download_observed` was recorded after the *next* click in 2 of 4 runs — `bridge.js` holds a click's report until the DOM settles (up to `click_settle_max_ms`), and the download event can overtake it; the compiler reads "the step after this click is `download_observed`" as "this click downloads", so the click loses that meaning and a later, unrelated click gains it. The embedded path now waits `_DOWNLOAD_CLICK_GRACE_S` for the click; the launched path does not. (2) The synthetic `popup` event is stamped with the popup's own tab only when the pump has registered that tab before the event is drained (`_tab_key`); otherwise it falls back to the opener — 1 of 4 runs got the popup's tab, and the compiled step order around `tab_open`/`popup` changes with it.
+- **Why required:** recordings of the same actions compile differently from run to run; (1) can attach a download to the wrong click.
+- **Suggested fix:** order synthetic events against bridge payloads by their own timestamps (or hold a synthetic until the page's pending click reports have drained), and resolve the popup's tab deterministically before the `popup` event is materialized.
+- **Complexity:** M.
+
 ### BUILD-49 — Understanding check: follow-ups (clicked items, test → Clarify, pre-record plan)
 **Resolved:** 2026-10-24
 - **Resolution:** a clicked item's visible text can now become a run input (`parameterize_click_text`: text signals and fingerprint text only, signals that would still pin the recorded item are dropped, the runtime fills the fingerprint from the run's inputs); typed values are labelled by the understanding check and pre-decide the `values` question; templated page-address/message checks are rewritten with the literal; a failed test whose input differed from the recording asks a `test_followup` question (steps carry `source_step_key`); a `record_plan` checklist card is posted when recording starts.
@@ -754,6 +762,10 @@ inferred from `outer_html`, not read directly.
 **Resolved:** 2026-11-06
 - **Category:** Builder
 - **Resolution:** No question can end unanswered any more. The skip action is gone (the card has no skip arrow; `skip` is refused), typing your own words counts as the answer (the chat still proposes any change), `defer` is ignored (the question stays open) and a question the harness was sure about is `assumed`, not a question. Questions held back past `MAX_QUESTIONS` come forward on their own before the build / the summary. `clarify_store.summary()["unanswered"]` blocks `test`/`approve`/`publish` in `lifecycle` and in `cmd_flow_compile`, `cmd_flow_approve`, `cmd_publish_skill_pack`, `cmd_build_installer`. An unanswered question is re-asked when the conversation opens (`_reask_unanswered`, never a second card), named after a typed message, and pinned above the composer by `Conversation.tsx`. A recompile or re-watch closes the old round's open cards (`reverted`). The pre/post-compile split stays internal (`phase`); the person sees one stream. Also fixes pre-compile questions past the 5th never being asked.
+
+### BUILD-74 — `editor/copilot_proposals.py` calls `validate_editor_patch` without `next_step`, so a Copilot edit skips the "span in front of a destructive step" and "confirmation guards a destructive step" checks.
+**Resolved:** 2026-11-29 — Copilot edits are now checked against the next step, as Human Edit does (`a7077209`).
+Found 2026-11-06. Pass the neighbour the way `handlers/workflow_editor.py` does.
 
 ### BUILD-76 — chat cannot insert a step inside a `for_each` body, only inside an `if_present` body
 **Resolved:** 2026-11-06
@@ -815,6 +827,10 @@ The size-guard message says the window is minimized and how to bring it back (20
 **Resolved:** 2026-11-21
 (1)/(5) A button whose own words only move forward is not an irreversible step (2026-11-17; for new compiles a model judges it, BUILD-111). (2) The question total counts every question still to answer, the same as the header. (6) "missing required input(s)…", "Skill not found…" and "navigation_error…" read in plain words (`failure_summary.py`). (7) The test card asks for exactly the inputs steps use, declared or not, by one rule shared with the package builder (`workflow_mutations.inputs_a_run_needs`).
 
+### BUILD-95 — left open after the 2026-11-21 backlog run (fixed parts are in `Done.md`).
+**Resolved:** 2026-11-29 — (4), the last open part: the same-page fact is kept on the step, so success words after a same-page route change are ticked (`78b4fd0f`, `9ff190ec`). Old recordings without `doc_id` are unchanged.
+(4) saucedemo's "Thank you for your order!" is still offered unticked on a same-page route change: the question unticks any step with an address check; the same-page fact must reach the compiled step. Old saucedemo recordings have no `doc_id`.
+
 ### BUILD-99 (1, 3) — Row tie decision; "Build again" kept answers
 **Resolved:** 2026-11-21
 (1) Owner decision 2026-11-21: an unconfirmed row tie keeps failing ("refusing to act on a different row"), now with plain wording. (3) "Build again" keeps the approve-before-it and right-row answers while the question and step are the same, and the typed/date answers settled before the build are read after it. Also fixed 2026-11-17 (`entity_binding.py`): a row binding needs a data row, a step that cannot do harm and whose own words name its row gets none, and a recorded value names a row input only as a whole value.
@@ -822,6 +838,10 @@ The size-guard message says the window is minimized and how to bring it back (20
 ### BUILD-100 (1) — A successful build can be built again
 **Resolved:** 2026-11-21
 A compiled workflow can always be built again (action `rebuild`, "Build again", a Confirm card that warns edits are replaced and a new test is needed; also reachable in chat as "build again" / "compile again") (2026-11-18).
+
+### BUILD-108 — left open after the 2026-11-21 backlog run (fixed parts are in `Done.md`).
+**Resolved:** 2026-11-29 — rows of one page share one panel scope, and answering "No" on a step that cannot be undone no longer blocks publish (`78b4fd0f`, `9ff190ec`). Panels told apart only by headings stay refused (known limit).
+The Edit, typing and Save steps on one row read different saved pages, so they could get different scoped lists and `missing_item` could be asked twice; panels told apart only by headings (no fixed id or class) stay refused; an irreversible suggestion pick answered "No" to `pick_match` stays unconfirmed (publish blocked until Human Edit).
 
 ### BUILD-114 (1) — Workflow chat: edit your last message and start a new conversation (WF-12 12.7)
 **Resolved:** 2026-11-20
@@ -1001,7 +1021,7 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 **Later the same day:** the window's minimize, maximize and close stay usable during the tour (an added window lock was removed). The tour now runs on after the test: Approve (pretend, nothing signed off), the sidebar's Publish, the Publish page (a pretend one while touring: version, note, Publish; nothing is sent) and a blue closing pop-up telling the person to ask their admin to release the workflows so they reach the users.
 **Tests:** `test_practice_demo_airgap.py`, `test_practice_replay.py`, `tour.test.mjs`, `browser_panel.test.js`.
 
-## EXEC — Execution & Recovery (36 done)
+## EXEC — Execution & Recovery (39 done)
 
 
 ### BUILD-119 (part) — Practice demos: a demo no longer reads this machine's saved answers
@@ -1172,6 +1192,29 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 - **Success criteria:** a step whose action succeeds but whose post-condition renders late is never dispatched twice; a cascade that has already mutated the page stops rather than continuing to act on pre-cascade assumptions; a step flagged destructive never reaches the fallback-selector, dialog-scope, or fuzzy-text stages; and a blocked dispatch surfaces to the agent (or fails, if destructive) with the ambiguity stated rather than hidden.
 - **Found via:** direct user question during the 2026-08-25 session ("after tier 1 has already clicked on something, tier 2 starts from there"), then verified stage-by-stage against `cascade.js`, `locators.js`, and `handlers.js`.
 
+### EXEC-26 — Native JS dialogs unhandled in the Build Studio auth-capture browser
+**Resolved:** 2026-11-29 — a page's own OK/Cancel box during sign-in goes to the person; unanswered, it is cancelled (`02d65abe`). Not yet seen in a live Studio.
+- **Category:** Execution & Recovery
+- **Description:** Discovered in the same fix as EXEC-25. The separate login-capture browser (`auth_mode=True` recording sessions, used to seed stored auth) still auto-accepts every native `alert`/`confirm`/`prompt` immediately (`session.py::_on_dialog`'s `auth_mode` branch), deliberately left unchanged because that browser's pump loop never drains a pending dialog (`_run_sync_recorder`'s `if not self.auth_mode:` gate) — holding a dialog there today would hang the login page forever with no way to answer it.
+- **Why required:** a login flow that shows a dialog (e.g. a "you're already signed in elsewhere" confirm) is silently auto-accepted with no chance for the human doing the auth capture to choose otherwise.
+- **Business value:** low-to-medium — affects only sites whose login flow itself triggers a native dialog, but a silent wrong answer there can leave stored auth in an unexpected state.
+- **Dependencies:** would need the auth-capture browser's pump loop to gain the same dialog-draining path as the main recording loop, plus a Studio UI surface for the auth-capture window (which today has no equivalent of `RecordWorkflowDialog.tsx`'s live event stream).
+- **Complexity:** M — mostly plumbing an existing pattern into a second, currently-simpler pump loop.
+- **Success criteria:** a login flow's native dialog is surfaced to the human doing auth capture instead of being auto-accepted, or the gap is documented as a known, intentional limitation.
+
+### EXEC-28 — No Tier 1/2 recovery stage can heal an element whose accessible name changed
+**Resolved:** 2026-11-29 — new last recovery stage `recoverByLandmarks` heals renamed elements without a model, never on a step that cannot be undone (`a3a49b3e`, `test_cascade_landmark.js`).
+- **Category:** Execution & Recovery
+- **Description:** Every Tier 1/2 path keys off the **recorded** accessible name. The compiled identity bundle's signals embed it (`internal:role=button[name="Submit"]`, `internal:text="Submit"`), and the a11y stage rebuilds the same thing — `cascade.js::a11yRecoveryName()` returns `fingerprint.inner_text` for any `NAME_FROM_CONTENT_ROLES` element, so `recoverWithA11y` re-probes with the identical selector that just failed. Meanwhile `recovery.json` already carries per-step **anchors** (`{"text": "shapeshifter", "priority": 1}` — stable page landmarks written at compile time precisely because they survive UI drift) and `fingerprint.position_hint`, and **no Tier 1/2 stage reads either**: `grep` for `step.anchors` in `cascade.js`/`resolution.js`/`resolver.js`/`recovery.js` returns nothing. They are consumed only by the Tier 3/4 agent payload (`failure_response.js::stepRecoveryContext`). Net effect: a button that gets relabelled — the single most common real-world UI drift — is unhealable without spending LLM tokens, and in Build Studio Run Test (`CONXA_MAX_RECOVERY_TIER=2`, `runtime_tool.py:320`) it is unhealable at all.
+- **Why required:** "self-healing recovery" is the core product claim, and renaming is the most ordinary form of drift there is. Today the deterministic tiers can heal a *moved* or *reclassed* element but not a *renamed* one, even though the compiler already wrote down exactly the drift-resistant signals needed to do it.
+- **Business value:** every rename currently escalates to a paid LLM round-trip (or, in Studio, to a hard failure). Healing renames at Tier 2 is a direct cost reduction and a direct reliability gain on the most common drift class.
+- **Technical value:** the data is already compiled and shipped in every pack — this is a consumer for `recovery.json` anchors and `position_hint`, not a new compile-time signal. Nothing needs re-compiling.
+- **Careful:** this must NOT become the "find something close" guessing that was deliberately removed on 2026-09-02. An anchor/role/position stage has to resolve through the same pure matcher and uniqueness-margin gate as primary resolution (the pattern `recoverWithA11y` already follows with its synthetic bundle), and it must stay behind the PROD-3 destructive halt — a renamed *Delete* button is exactly the case that should still fail closed.
+- **Dependencies:** none. Reproduces deterministically against `docs/testing/fixtures/mutator.html`.
+- **Suggested order:** after the mega-workflow re-record confirms the rest of the chain is green.
+- **Complexity:** M.
+- **Success criteria:** the mutator fixture's relabelled button heals at Tier 2 with zero LLM tokens (`tier2_*` in `recovery.log`, not `Element not found`); a destructive renamed element still halts; a unit test covers both.
+
 ### EXEC-29 — Native JS dialog steps hang at live replay (WF-1 Leg F)
 **Resolved:** 2026-09-04
 - **Resolution:** Two independent defects, one shared cause: the human's dialog answer was modelled as a free-standing recorded step, sequenced independently of the click that caused it.
@@ -1209,6 +1252,20 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 - **Suggested order:** P2 — after EXEC-28/EXEC-29 land, since it's the same recovery-cascade area.
 - **Complexity:** M.
 - **Success criteria:** a popup not in `KNOWN_DISMISS_SELECTORS` (e.g. a promo modal on a test fixture) gets dismissed via Tier B reasoning and the original step succeeds on retry, with a distinct log/telemetry marker (not conflated with element-recovery Tier B calls); a genuine unrecorded confirm-style dialog is left alone / halts rather than being auto-accepted.
+
+### EXEC-31 — WF-7's Tier 2 fixture variant no longer exercises the a11y recovery cascade
+**Resolved:** 2026-11-29 — new fixture variants reach Tier 2 and the coverage runbook has an R1b row (`a3a49b3e`).
+- **Category:** Execution & Recovery
+- **Description:** Found running `docs/testing/04-COVERAGE-BUMP-RUNBOOK.md`'s R1 row (`?v=t2`) against skill `wf-7-dfe37300`, 2026-09-03. `resolver.js` walks every compiled `identity_bundle.signals` entry durability-ranked *before* `cascade.js`'s Tier 2 ever engages — the cascade only fires on a full resolver miss. The fixture's `t2` variant (`docs/testing/fixtures/recovery-fixture.html`) strips `data-testid`/`aria-label`/text but leaves `id="checkout-btn"` intact, and that id is already compiled in as identity signal #5 (`css-id`, durability 0.4275) in `execution.json`'s `identity_bundle.signals` — so the step resolves at Tier 0/primary and never reaches `cascade.js` at all. `recovery.log` showed zero recovery events for that row.
+- **Why required:** WF-7's stated purpose is proving "the deterministic zero-token recovery tier (Tier A) actually heals real drift" — but under the current architecture, any drift that preserves even one compiled orthogonal signal is absorbed by primary resolution, not recovery. There is currently no fixture variant that exercises Tier 2 a11y recovery specifically: the only full-miss variants (`t3`/`gone`) skip straight past Tier 2 to the agent tier.
+- **Business value:** same as the general "self-healing recovery" claim — if the Tier 2 a11y-only path has no fixture exercising it, a real regression there has no way to be caught before it reaches a customer.
+- **Technical value:** closes a real gap between what the runbook claims to test and what it actually exercises.
+- **Careful:** don't "fix" this by weakening the compiler's structural signal — the `css-id` survival is intentional resilience, working as designed. The fix is a *new* fixture variant that fails everything the compiler bakes in as a primary signal (including structural/css-id) while still leaving an a11y-derivable identity behind — not just relabeling the existing `t2` row.
+- **Dependencies:** `docs/testing/fixtures/recovery-fixture.html`, `docs/testing/04-COVERAGE-BUMP-RUNBOOK.md`.
+- **Suggested order:** whenever recovery-cascade coverage work is revisited; not blocking anything else.
+- **Complexity:** S — one new fixture variant plus a runbook row update, once the right "Tier-2-only" drift shape is designed.
+- **Success criteria:** a fixture variant produces a genuine `tier2_*` entry in `recovery.log` with zero agent tokens, distinct from a primary-resolution success.
+- **Found via:** manual R0–R5 pass of `04-COVERAGE-BUMP-RUNBOOK.md`'s WF-7 recovery drill, 2026-09-03.
 
 ### EXEC-32 — `resume_from` without a matching `step_overrides` entry silently replays from a blank page
 **Resolved:** 2026-09-03
@@ -1917,7 +1974,19 @@ Every recovery stage writes a `recovery_attempt` line with stage, ok, duration a
 
 ---
 
-## TEST — Testing & Cleanup (6 done)
+## TEST — Testing & Cleanup (7 done)
+
+### TEST-4 — Studio deps-cache version picker can select a stale runtime/app-layer build
+**Resolved:** 2026-11-29 — one build picker for test, sandbox and Build Installer: a local build wins, else the highest release (`716ca9d0`, `test_conxa_runtime.py`).
+- **Category:** Testing & Cleanup / Builder
+- **Description:** `_bootstrap_runtime_dir()`/`_bootstrap_app_dir()` in `conxa_compile/conxa_runtime.py` pick the highest-versioned directory under `~/.conxa-build-studio(-dev)/deps/conxa-runtime|conxa-app/` via `_runtime_version_sort_key()`, which tuple-compares the digit groups parsed out of the directory name. This breaks when a real tagged build (e.g. `host-v1.2.3` → `(1,2,3)`) and a local dev build (e.g. `host-v0.0.0-local.20260721135338` → `(0,0,0,20260721135338)`) coexist in the same deps folder: Python tuple comparison stops at the first differing element, so `(1,2,3) > (0,0,0,…)` regardless of the local build's later timestamp — the stale/unrelated `v1.2.3` build silently wins over a just-built local one. Reproduced directly: a `host-v1.2.3` directory (whose bundled `bootstrap.js` predated the `register-mcp`/`unregister-mcp` subcommand) was picked by `_stage_runtime_binary()` for a customer installer build over a same-day local build that had the subcommand, so the resulting install's `conxa-runtime.exe register-mcp` silently did nothing (fell through to launching the full MCP server instead) instead of registering into any AI agent host.
+- **Why required:** silently picking the wrong cached build produces installers/test-sandboxes built from stale runtime code with no error or warning — the failure only surfaces later as a confusing runtime behavior mismatch, as it did here.
+- **Business value:** avoids shipping (or locally testing against) a build that doesn't reflect current `runtime/` source, without the developer realizing it.
+- **Technical value:** narrow, well-isolated fix — `_runtime_version_sort_key()` needs either directory mtime as a tiebreaker/primary key, or to stop mixing tagged semver-style names with the `-local.<timestamp>` naming scheme in the same comparison.
+- **Dependencies:** none.
+- **Suggested order:** opportunistic — low urgency since `build-runtime-local.ps1`/`build-app-local.ps1` already delete every other version dir after a local build, which mostly avoids the collision going forward; only bites when something else (e.g. a real download from "Build Installer") repopulates a second, differently-named version dir alongside a local build.
+- **Complexity:** S.
+- **Success criteria:** `_bootstrap_runtime_dir()`/`_bootstrap_app_dir()` always resolve to the most-recently-built candidate (by mtime, not by name-parsed digit tuple) when multiple version directories are present.
 
 ### TEST-6 — Remove dead `refreshSession()` from `runtime/auth_manager.js`
 **Resolved:** 2026-08-17
@@ -2151,7 +2220,19 @@ recorded State's cities). None of these block a run; all deserve their own item.
 - **Description:** `conxa-builder/python/handlers/protocol.py::_stage_runtime_auth` writes `{company}_groups.json` beside the staged sessions; `runtime/` never reads it (`browser.js::_resolveGroup` reads `pack.json`'s `groups`). Either dead, or the sandbox stages a `pack.json` that makes it redundant. Also `target_hosts.js` reads `manifest.login_url` / `entry_url`, which the builder never writes.
 - **Complexity:** S.
 
-## COMPILE — Compiler Correctness (2 done)
+## COMPILE — Compiler Correctness (3 done)
+
+### COMPILE-1 — `collapse_date_picker_runs` leaves an orphaned raw day-click when the same date field is date-picked twice in one recording
+**Resolved:** 2026-11-29 — focusing a calendar's month/year dropdown no longer drops the date field of the next day picked (`02d65abe`, `test_date_picker_collapse.py`). Not yet seen in a live Studio.
+- **Category:** Compiler Correctness
+- **Description:** Discovered live-testing `mega-workflow` in dev mode. Recording the same date-of-birth field twice in one session (once via calendar prev/next arrows, once via the month/year `<select>` dropdowns), with an unrelated field typed in between the two, produces two clean `date_pick` steps as expected — but also leaves one extra, un-collapsed raw `click` step for the FIRST picked day-cell (`text="6"`, aria-label "Choose Thursday, September 6th, 2007"), positioned *after* the second `date_pick` in execution order. By the time this orphan step runs, the calendar has already been reopened and renavigated by the second `date_pick`, so the cell it targets no longer exists on the currently-displayed month — the runtime correctly reports "Element not found" and requests self-healing recovery. `conxa_compile/compiler/date_picker.py::collapse_date_picker_runs` scans linearly for consecutive events sharing a `date_context.grid` selector; the interleaved unrelated field (no `date_context`) correctly closes the first run, and a second run for the second date-pick opens correctly — but the raw day-click event for the *first* pick, verified present in the raw session recording (`identity_bundle.fingerprint.aria_label` = "Choose Thursday, September 6th, 2007", role `gridcell`, `react-datepicker__day` classes — unambiguously a real day-cell), was not classified with `date_context.role == "day"` at the point the pass scanned it and so fell through to `out.append(steps[i])` (an ordinary click) instead of being absorbed into the first `date_pick`. Root cause of *why* that one event's `date_context` didn't classify as a day-cell (a `bridge.js::buildDateContext`/`_cellIsoDate` question) was not run down — worth tracing with a fresh, minimal repro (two date-picks on one field, unrelated field typed in between) before attempting a fix.
+- **Why required:** any recorded workflow that touches the same date field twice in one session (a natural thing to do while getting a demo recording right, or a legitimate two-step DOB-entry UI) silently compiles a step that will fail on replay, well downstream of the actual date logic — exactly the kind of "genuinely works but needs the real-world proof" gap PROD-1 (above) is about, except this one is a straightforward compiler bug, not an environment-drift question.
+- **Business value:** medium — a workflow that fails deep into a run (72+ steps in, in this case) burns much more of a customer's trust and debugging time than one that fails early or at compile time.
+- **Technical value:** high — `collapse_date_picker_runs` is the sole date-picker collapsing pass; a leftover raw click from it can appear in any workflow with this recording pattern, not just this one.
+- **Dependencies:** none blocking; self-contained to the compiler's date-picker pass and (likely) `bridge.js`'s date-context classification.
+- **Suggested order:** next time compiler/date-picker code is touched, or before this specific mega-workflow session is relied on again — re-recording without the double date-pick pattern is today's practical workaround.
+- **Complexity:** M — requires tracing `buildDateContext`/`_cellIsoDate` against the actual raw event (available in this repo's dev studio data dir, session `9d19890f-554c-49e8-90dd-f1b41e942f9e`, `events.jsonl` line 33) to find why that specific click's date-context classification didn't stick, then either fixing the classification or making `collapse_date_picker_runs` defensively drop/absorb an orphaned day-click whose `aria_label`/`cell` selector duplicates one already consumed by an earlier `date_pick` step in the same compile.
+- **Success criteria:** recording the same date field twice in one session, with an unrelated field typed in between, compiles to exactly two `date_pick` steps and zero leftover raw clicks; a regression test in `conxa-cloud/tests/test_date_picker_collapse.py` covers this exact "field picked twice, interleaved by an unrelated field" pattern.
 
 ### COMPILE-3 — `url_changed` means opposite things in the compiler and the runtime
 **Resolved:** 2026-09-30
@@ -2181,6 +2262,12 @@ Owner set the repo variable `CLOUD_API_URL` (`https://apis.conxa.in`) and the se
 Owner purged `data/installers/v1/`, `data/installers/v2/` and the `installer_versions__v1`/`__v2` rows on production after the SG-28 fix was deployed (P0-H2). Not checked from this session: `GET /api/v1/installers/v1` and `/v2` returning 404 (no network here), and vendor notification, which the owner handles.
 
 ## Backlog organisation log
+
+### 2026-11-29 PILOT — P1 backlogs — plan refreshed, three more sessions delegated
+**Resolved:** 2026-11-29 (organisation and delegation only; no item is implemented by this, so none moves out of `TODO.md`)
+- **What was done:** the P1 organisation block in `TODO.md` was refreshed for the 31 open items: a tracking table with state, session, blocker and verification per backlog; order and parallel rules; one card per backlog with objective, scope and done-when. Wave-1 leftovers got a stated owner, and BUILD-116 (9), which no backlog had, went to `P1-H`. Item texts are unchanged.
+- **Delegation:** three background `opusplan` sessions started in plan mode, sharing one folder: P1-G `56d3bc3e`, P1-H `96d4ee05`, P1-I `bb08a81f`.
+- **Owner decisions:** keep the `P1-A`..`P1-O` grouping; three sessions in total for now; same shared folder.
 
 ### 2026-11-28 PILOT — P1 backlogs — organised and delegated
 **Resolved:** 2026-11-28 (organisation and wave-1 delegation only; none of the 40 items is implemented by this, so none moves out of `TODO.md`)

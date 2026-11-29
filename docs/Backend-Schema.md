@@ -494,7 +494,9 @@ class SkillMeta(BaseModel):
     compiler_policy_version: str
     compiler_policy_hash: str
     structural_fingerprint: dict  # Hash of first 3 steps' landmark selectors
-                                  # Used for drift detection
+                                  # Used for drift detection. {landmarks, landmark_count,
+                                  # label_landmarks?: [{label_text, tag}] (captioned form
+                                  # boxes; absent when none, ignored by older runtimes)}
     environment: dict             # EXEC-36: recording browser's locale, timezone, viewport,
                                   # device_pixel_ratio, date_format_sample, platform — captured
                                   # once at session start (recorder/session.py). Compared
@@ -963,7 +965,7 @@ outcome_fork: dict   # {timeout_ms, unknown_policy: "continue"|"stop", clean, st
 
 - `policy.author_approved` is written **only** by `set_fork_policy`; the compiler always writes `false`. A consequential option under `auto` without it stops the run (never run, never asked about by default).
 - `SkillStep.produces` / `consumes` (both `list[str]`, default empty) are explicit value flow: a `download_observed` step lists the run slots it writes (`downloaded_file_<n>`, plus `downloaded_file` when it is the only download) and an upload bound to one lists the `{{slot}}` names it reads. Filled by `compiler/upload_binding.py::apply_bindings_to_compiled_steps`; no runtime code reads them.
-- `Workflow.last_test_outcome` (`dict | None`: `{outcome, title, step_index, step_key, reason, at}`) records a test that ended without a pass or failure (`ended_at_popup`, `ended_before_irreversible`, `stopped`, `previewed`). `last_test_status` is untouched; a pass, a failure or any edit clears it; the lifecycle shows substate `partial` while it is set.
+- `Workflow.last_test_outcome` (`dict | None`: `{outcome, title, step_index, step_key, reason, at}`) records a test that ended without a pass or failure (`ended_at_popup`, `ended_before_irreversible`, `stopped`, `previewed`). `last_test_status` is untouched; a pass, a failure or any edit clears it; the lifecycle shows substate `partial` while it is set. A run that ended `couldnt_confirm` or `partly_done` (2026-11-29) is stored the same way, `last_test_status: never` with `last_test_outcome: {outcome, at}` and `last_test_error` kept; its substate is `unconfirmed` (actions `investigate`, `edit`, `test`).
 - **Test outcome classes (2026-11-21).** A test ends as a *proven pass* (`last_test_status: passed`), an *unproven pass* or a *couldn't run*. A run that ended `done_please_check` or `submitted` is stored as `last_test_status: never` with `last_test_outcome: {outcome, unproven_steps[], notes[]}` (lifecycle substate `passed_unproven`); `cmd_flow_approve` accepts it only with `checked: true` on the card the outcome came from. A run the runtime flags `_meta["conxa/couldnt_run"]` (today: the test browser was not at its normal size) is not stored at all: `last_test_*` is untouched and the test card shows `outcome: couldnt_run`. A failure to build the test copy before the run shows `outcome: package_build`. The chat digest carries `some_steps_hard_to_find` (from `compile_report.status == "failed"`) and never `compile_status`.
 - **Inputs a run needs.** The test card lists `workflow_mutations.inputs_a_run_needs(doc)`: every declared input some step still mentions plus every `{{name}}` a step uses that was never declared (the package builder applies the same two rules). A card's prefill is `last_test_inputs`, the clarify `recorded` value, the input's `default`, then `source_event.recorded_input_values` (read from the recording; never stored). Recorded `requests.json` sets `extras.sent_mutating_request` on each event at compile; the "app accepted the request" check exists only where it is not `false`.
 - **Run record.** `recovery.log` gets one `step_decision` line per step (`{step_index, type, duration_ms, tab, path, outcome, reason}`; `tab` has no query or fragment).
@@ -1269,13 +1271,16 @@ check is `input_has_files` at rung `accepted` (`required_rung: accepted`), and t
 upload checklist. The runtime keys its rules on the kind, not the step type (`proof.js::effectKind`): an `upload` (or, in a
 pack without effects, an `upload` step) gets the full completion gate and is never repeated; a `choose_files` step is not
 gated and is safe to repeat. Built only when the recorder's request log shows the pick sent nothing and the press sent a
-data-changing request: **`requests.json`** beside `events.jsonl`, `{mutating: [{t: epoch ms, method}]}` for every
-POST/PUT/PATCH/DELETE a recorded page sent, no address or body. A recording without it compiles as before.
+data-changing request: **`requests.json`** beside `events.jsonl`, `{mutating: [{t: epoch ms, method, route?, status?}]}`
+for every POST/PUT/PATCH/DELETE a recorded page sent. `route` is kept only for a request to the page's own site: the
+path with per-run parts as `:id`, no host, query or body. A recording without these compiles as before. The compiler can
+put it on the check as `request_chain.route` ("POST /files/:id"). An assertion may carry `goal: true` (read again at the
+end of the run; TRD, P1-H).
 
 Probe types: `input_has_files` (the file box read back after the pick holds exactly the chosen files; "the step ran" is never a
 "yes", unreadable is `cant_tell`), `request_chain` (a data-changing request answered 2xx without an error body), `failure_signal`
 (a **veto**: its answer "yes" means the failure was seen), `new_text` (value-free words that must appear, taken from the recorder's
-`post_watch`), `download_file` run today (`runtime/app/effect_probes.js`); `fresh_look` (upload only: the file's name appears on a fresh load of the same page, more often than before; lifts `required_rung` only after a clean test saw it work) run today; `url_stays` (`{pattern}`: the page now matches it, did not before the action, and still does), `row_with_identity` (`{key: "{{input}}", delta}`: the value is on the page `delta` more times than before), `value_equals` (`{field_step, value}`: a fresh tab re-reads that earlier step's field) and `later_step` (`{step}`: a later step that consumes what this one made ran) run today and are added only by the proof picker's gates (TRD, compile section); none answers `not_yet`. A check a test run showed to be dead
+`post_watch`), `download_file` run today (`runtime/app/effect_probes.js`); `fresh_look` (upload only: the file's name appears on a fresh load of the same page, more often than before; lifts `required_rung` only after a clean test saw it work) run today; `url_stays` (`{pattern}`: the page now matches it, did not before the action, and still does), `row_with_identity` (`{key: "{{input}}", delta}`: the value is on the page `delta` more times than before), `value_equals` (`{field_step, value}`: a fresh tab re-reads that earlier step's field) and `later_step` (`{step}`: a later step that consumes what this one made ran; or `{row_step, key}`: a later step acted on the row named by `key`, which was not on the page before) run today and are added only by the proof picker's gates (TRD, compile section); none answers `not_yet`. A check a test run showed to be dead
 (`calibrated: false`) no longer counts. An older runtime ignores `effect` (it is carried to `execution.json` by
 `skill_package_builder_saved_skill.py`), and a pack with no `effect` anywhere behaves exactly as before.
 
@@ -1317,7 +1322,7 @@ success. The fixed rules live in `runtime/app/proof.js` (`judge`, `nextMove`, `r
 | `done` | `Done.` | Every step reached the proof it needed |
 | `done_please_check` | `Done, please check.` | Finished, but a low-risk step could not be confirmed (a plain `Please check:` list follows) |
 | `submitted` | `Submitted.` | The app accepted the work and it was still running when the call ran out of time. The page is parked (15 min); `structuredContent.resume_from` and `_meta["conxa/proof_wait"]` name the step. Call `execute_skill` again with that `resume_from` to re-check it (nothing is repeated). Not an error |
-| `partly_done` | `Partly done.` | Some items of a batch were proven and some were not (stage 5) |
+| `partly_done` | `Partly done.` | Some items of a repeated step were proven and some were not. `structuredContent.items`: `[{step, items: [{item, status: done\|not_confirmed\|failed\|not_started\|skipped}], redo: {input: value}\|null}]`. A success result, or an error result when the loop stopped part way |
 | `couldnt_confirm` | `Couldn't confirm.` | A step that cannot be repeated (an upload, a destructive step) ran but could not be confirmed, or nobody was watching (a scheduled run): the run stops. Still an error result |
 | failure | anything else | Unchanged |
 
@@ -1464,7 +1469,8 @@ cleanly disabled pass or one that legitimately found nothing leaves `degraded` a
                         # NEVER step_index (an insert/reorder renumbers every later index —
                         # BUILD-22/BUILD-23)
     "kind": str,        # "rename_binding" | "parameterize_literal" | "suggest_optional" |
-                        # "label_phase" | "suggest_assertion" | "flag_noise"
+                        # "label_phase" | "suggest_assertion" | "flag_noise" (group_steps entries
+                        # are listed in compile_report["date_groups"] instead, BUILD-25 f)
     "current": str,     # the existing binding name / literal value / "" for label_phase,
                         # suggest_assertion, flag_noise
     "proposed": str,    # a valid {{placeholder}} identifier (rename_binding/parameterize_literal),
@@ -1487,9 +1493,14 @@ What each kind writes, and nothing else:
 | `suggest_assertion` (stage d) | additively appends one `Assertion` to `validation.assertions` — always `required=False`; restricted to `text_present`/`text_absent`/`url_changed`/`url_pattern`/`state_changed`, never a selector-bearing type. A no-op if an identical `{type, target}` assertion already exists. |
 | `flag_noise` (stage d) | removes the step from `steps` (never a field-level write) — only when the recorder itself observed `post_condition.classified_effect == "none"` on a `click`/`hover`/`scroll`/`focus` step with no required assertion and no `input_binding`. See §3.9a. |
 
-`target`, `identity_bundle`, `compiled_selectors`, `wait_for`/`success_conditions`, and the
-frame/tab chain are never touched — element identity stays fully deterministic (CLAUDE.md Key
-Invariants). When anything is applied or archived the whole `compile_report` is rebuilt from the
+`target`, `identity_bundle`, `compiled_selectors` and the frame/tab chain are never touched —
+element identity stays fully deterministic (CLAUDE.md Key Invariants). Code (not the model) rebuilds a
+step's checks and waits when its effect judgement disagrees with the button's words (2026-11-29).
+
+Two other compile-report keys (2026-11-29), each absent when empty: `date_groups` (applied
+`group_steps` findings, `{step_key, kind, current, proposed: {"group": "date_pick",
+"last_step_key"}, why}`) and `search_rebinds` (`{step, input}`: clicks rewritten to follow a typed
+input, BUILD-22b). When anything is applied or archived the whole `compile_report` is rebuilt from the
 mutated/filtered steps, because a `suggest_optional` conversion or a `flag_noise` removal changes
 a step's compiled shape (or the step count) after the first report was computed.
 

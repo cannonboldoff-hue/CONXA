@@ -1112,8 +1112,9 @@ All compile-side LLM calls go through `conxa_core.llm.get_router()`. In Build St
 | `suggest_optional` | Converts a step the recorder flagged stochastic (`optional_hint`) into a `try_dismiss` branch via `build_try_dismiss_from_hint`; clears the hint |
 | `suggest_assertion` | Appends one `required=False` assertion of type `text_present`/`text_absent`/`url_changed`/`url_pattern`/`state_changed` only (never a selector-bearing type) |
 | `flag_noise` | Removes a step the recorder observed to have no effect (`post_condition.classified_effect == "none"`), or a `navigate` identical to the previous navigate on the same tab (`duplicate_action`). Archived in full to `compile_report["archived_steps"]` (`{step_key, step, category, why}`), which never ships and has no restore command yet |
+| `group_steps` | Names the first and last of consecutive steps that pick one date. `date_picker.py::apply_date_groups` joins them into one `date_pick` only when the recording holds exactly one recognised day click that changed the field, the group starts at the date box or inside the calendar, nothing was typed, no page changed, no step is irreversible and only a time choice follows the day. Joined actions go on the `dropped` ledger as `date_collapsed` with `merged_into`; applied groups are in `compile_report["date_groups"]`. `suggest_optional` and `flag_noise` are ignored for steps inside a proposed group |
 
-The pass **never** touches `target`, `identity_bundle`, `compiled_selectors`, `wait_for`/`success_conditions`, or the frame/tab chain.
+The pass **never** touches `target`, `identity_bundle`, `compiled_selectors` or the frame/tab chain, and the model writes no wait. Code does rebuild checks and waits from the effect judgement (below).
 
 **Applied, not suggested.** The reviewer sees finished work in Human Review, which is the gate; nothing marks a second-opinion change. Consequences, accepted knowingly:
 - A compile is not byte-identical whether the pass ran or not. Only routes that apply nothing are; the content-hash cache keeps repeat compiles stable.
@@ -1131,7 +1132,8 @@ inputs by name). The four gates: `url_stays` (an advisory landed-address asserti
 address the step began on), `row_with_identity` (a save or send after a value was typed on the same page),
 `value_equals` (a save after such a value; rung `completed`, never `result_exists`, so a form that restores a draft
 cannot meet the bar the recording's absent results raise) and `later_step` (a later step consumes a file this step
-produces). All four are in `_UNTESTED_PROBES`: they never raise `required_rung` until a clean test run saw them
+produces, probe `step`; or, after a save or send, a later step is bound to the row named by a value typed for it, probe
+`row_step` + `key`; that second form needs no model and is added by `add_page_side_proof`). All four are in `_UNTESTED_PROBES`: they never raise `required_rung` until a clean test run saw them
 answer yes, and a `later_step` yes never teaches the checklist (`calibrate_effect`). Every pick and its fate
 (`built`, `already_built`, `gate_rejected`, `no_gate`) is written to `proof_picks.json` beside the session. One
 failure (no key, offline, quota) ends the pass and leaves every step as code built it. Cached by the step facts
@@ -1143,10 +1145,28 @@ ever answers `not_yet` (that would turn "couldn't confirm", which stops the run,
 still matches 600 ms later. `row_with_identity`: the run's value (4+ characters) appears on the page more often than
 before the action (the notebook counts it like an upload's file name). `value_equals`: a fresh tab re-reads the earlier
 field through that step's own identity bundle (`resolution.js::resolveStep`; never a password field) and finds the
-value. `later_step` is settled after the plan ends (`run.js::resolveLaterProofs`): only a step that could not be
-confirmed and may safely be repeated is upgraded, and only when the named later step really ran (not skipped).
+value. `later_step` (`run.js::resolveLaterProofs`) upgrades a step only when the named later step really ran (not
+skipped); a `row_step` check counts only if the name was not on the page before the action. A step that cannot safely
+be done twice and could not be confirmed no longer stops at once when such a step follows: the run goes on only if
+nothing up to it is destructive, an upload, a send or delete, or a step holding other steps (`canWaitForLaterStep`; top
+level, attended, not a dry run), is settled as soon as the later step passes, and ends as "couldn't confirm" on the
+first step on any other ending, pauses included.
 
-**Effect judgement (W10, 2026-11-18).** The same call returns `effects`: one entry per step that can change data (click, select, checkbox, radio, upload, date, dialog answer) with `reversible`, `kind`, `confidence` and a plain `reason`, judged from what the step means in the workflow (summary, what the video saw, field label, dialog words, what follows), never from one word on a button. `workflow_semantics.py::_validate_effects` keeps one answer per known step; `second_opinion.py::apply_effect_judgements` writes it as `signals.semantic.effect_judgement` and never touches a target, selector, wait or address. `action_semantics.py::judged_irreversible` is the only reader: not reversible, or confidence under 0.6, counts as cannot be undone; a stored `person` answer beats the model's. `commit_intent_hit`, `step_has_destructive_intent` and `classify_consequence` return it for a judged step; the older word rules remain only for steps no one judged (packages compiled before this).
+**Items, goal and request address (P1-H, 2026-11-29).** A `for_each` records each item as done, not confirmed, failed,
+not started or skipped; a mix ends `Partly done.` (also when a stopping loop already finished some: no recovery round or
+resume is offered), names every item and hands back the loop input for the failed and not-started ones only. Nothing is
+redone. **Goal:** assertions the person ticked or typed under "How can we tell it worked?" that belong at the end carry
+`goal: true` and are read once more on the final page after the last step (`run.js::checkGoal`); a miss is "couldn't
+confirm". **Request address:** `request_chain` may carry `route` (`"POST /files/:id"`, `effects.py::sent_routes`); the
+transport witness then counts only that method and path. **A quiet screen (owner decision 2026-11-29):** a completion
+wait that ends "done" having seen nothing at all (`completion.js` `quiet`: no indicator, new status words, new address
+or data sent) is "couldn't tell" for a step that cannot safely be done twice; such a step needs another witness.
+
+**Effect judgement (W10, 2026-11-18).** The same call returns `effects`: one entry per step that can change data (click, select, checkbox, radio, upload, date, dialog answer) with `reversible`, `kind`, `confidence` and a plain `reason`, judged from what the step means in the workflow (summary, what the video saw, field label, dialog words, what follows), never from one word on a button. `workflow_semantics.py::_validate_effects` keeps one answer per known step; `second_opinion.py::apply_effect_judgements` writes it as `signals.semantic.effect_judgement` and never touches a target, selector, wait or address. `action_semantics.py::judged_irreversible` is the only reader: not reversible, or confidence under 0.6, counts as cannot be undone; a stored `person` answer beats the model's. `commit_intent_hit`, `step_has_destructive_intent` and `classify_consequence` return it for a judged step; the older word rules remain only for steps no one judged (packages compiled before this). Enter key presses and drag-and-drop are judged too (2026-11-29); a missing answer for those two stays unjudged, so a cloud without the new prompt adds no question.
+
+**Checks and waits follow the judgement (2026-11-29).** A step's wait, assertions and effect are first built from the button's words, before the review call. Where the judgement disagrees (big action or not), `build.py::follow_judgement` builds them again with the judgement in hand; it runs before the other findings are applied, so a suggested assertion survives. `target` and identity are untouched. A judged send, save or payment is never given a delete's proof.
+
+**A searched result follows the input (BUILD-22b, 2026-11-29).** `build.py::rebind_searched_clicks` (no model): a `click`/`dblclick` whose own words equal what an earlier non-secret `type`/`fill` on the same tab typed (3+ characters) has its text signals rewritten to that step's `{{input}}`, including inside a row already bound to that input. Buttons, tabs, anything inside page navigation and rows bound by something else are left as recorded. Listed in `compile_report["search_rebinds"]`.
 
 **Failure and cost.** `SKILL_LLM_SEMANTIC_SUGGESTIONS_ENABLED` (default on) gates findings; the intent graph always generates. `llm/llm_cache.py` caches by content hash of the payload, URLs, and sibling bindings; failed or empty responses aren't cached. Any exception degrades to `(WorkflowIntentGraph(), [])`. The backfill runs outside the findings `try`, so disabled and failed stay identical. `compile_report["second_opinion"]` records what was applied (only when something was), and the report is rebuilt whenever anything was applied, archived, or backfilled.
 
@@ -1538,7 +1558,7 @@ Tests: `test_dry_run.js`, `test_cascade_destructive.js`, `conxa-cloud/tests/test
 
 Both run before step 0, never block, and push plain-language messages into a shared `warnings: string[]` that `server.js` appends to `execute_skill`'s response on success and failure (via `err.warnings`), deduped across an `execute_sequence`.
 
-**Drift gate** (`runtime/app/drift.js::detectPreExecDrift`): the pack's `structural_fingerprint` (~3 interactive landmarks, `_build_structural_fingerprint`, carried into `manifest.json`) is located on the live page (testid → aria-label → primary selector → text) and scored with the pure resolver. If ≥ 50% score below 0.5, it emits `drift_detected`. The cloud aggregates these as `pre_exec` in the `/drift` response.
+**Drift gate** (`runtime/app/drift.js::detectPreExecDrift`): the pack's `structural_fingerprint` (~3 interactive landmarks, `_build_structural_fingerprint`, carried into `manifest.json`) is located on the live page (testid → aria-label → primary selector → text) and scored with the pure resolver. A form box with no name but a caption tied to it by markup is listed separately in `label_landmarks` (older runtimes ignore the key) and counts as present when `getByLabel` finds it. If ≥ 50% score below 0.5, it emits `drift_detected`. The cloud aggregates these as `pre_exec` in the `/drift` response.
 
 **Environment mismatch** (`runtime/app/env_match.js::compareEnvironment`, pure): compares the recorded `environment.json` (§6.1; carried as `SkillMeta.environment` → skill dir → `manifest.json`) with the live `pageScripts.environmentSignature`:
 - **locale:** primary language subtag differs (region-only doesn't warn);
