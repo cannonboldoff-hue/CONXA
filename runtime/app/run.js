@@ -53,7 +53,7 @@ const proof = require("./proof");
 const evidence = require("./evidence");
 const effectProbes = require("./effect_probes");
 const { freshLook } = require("./fresh_look");
-const { runLooks, wantedIdentity } = require("./result_probes");
+const { runLooks, wantedIdentity, wantedValue } = require("./result_probes");
 const { isNonIdempotent, asArray, asObject } = require("./step_utils");
 const { checkRetryBudget: _checkRetryBudget, clearRetryBudget } = require("./retry_budget");
 const {
@@ -76,6 +76,7 @@ const {
   watchedTexts,
   watchedAbsents,
   pollNegative,
+  countTextAcross,
 } = require("./assertions");
 const {
   baseSelector,
@@ -525,6 +526,79 @@ function leftOpenRecord(effect, open) {
   return { title: open.title || "", buttons: fork.probeLabelsRaw(open).slice(0, 8), blocks: open.blocks === false ? false : null };
 }
 
+// The step's later-step check, unless a proven test run showed it dead: `step` (a later step uses the file this one
+// makes) or `row_step` (a later step acts on the row this one made; counts only when the row was new).
+function laterCheckOf(effect) {
+  return asArray(effect && effect.checks).find((c) => c && c.id && c.probe && c.probe.type === "later_step"
+    && (c.probe.step || c.probe.row_step) && !(c.calibrated === false && effectProbes.hasBasis(c))) || null;
+}
+
+// A step that cannot be undone and could not be confirmed may still be followed by the one step that proves it (owner
+// decision 2026-11-29). Only when everything up to and including that step can be done without harm if this one failed:
+// nothing in between is destructive, an upload, a send or delete, or a step that holds other steps; and the proving
+// step itself, for a row, is as harmless. Top level only, someone watching, never in a dry run.
+const HOLDS_STEPS = new Set(["for_each", "for_each_rows", "call_workflow", "outcome_fork", "wait_for_one_of", "agent_span", "handover"]);
+function canWaitForLaterStep(ctx, state, step, i, check) {
+  if (ctx.dryRun || ctx.scheduled || state.loopDepth > 0 || state.forkDepth > 0 || state.proof.pending) return false;
+  const steps = asArray(ctx.steps);
+  if (steps[i] !== step) return false;
+  const key = String(check.probe.step || check.probe.row_step);
+  const at = steps.findIndex((s, n) => n > i && s && s.source_step_key === key);
+  if (at < 0) return false;
+  const harmless = (s) => !!s && proof.safeToRepeat(s) && s.consequence_unknown !== true && !HOLDS_STEPS.has(s.type)
+    && !["send", "delete"].includes(proof.effectKind(s));
+  if (!steps.slice(i + 1, at).every(harmless)) return false;
+  // The file case: the proving step is the upload of what this step downloaded, which cannot happen without the file.
+  return check.probe.row_step ? harmless(steps[at]) && !steps[at].on_missing : steps[at].destructive !== true;
+}
+
+// The goal of the workflow: the checks the person said are true once it has worked (assertion `goal`), read once more on
+// the final page of the tab their step ran on, after the last step. Only reads: a miss is "couldn't confirm", never
+// recovered and never repeated. Top-level steps only; a step this run skipped has no goal.
+async function checkGoal(ctx, state, steps, pages, fallbackPage) {
+  const skipped = new Set([...state.skippedByInput, ...state.dryRunSkipped].map((s) => s.index));
+  for (let i = 0; i < steps.length; i++) {
+    const goals = stepAssertions(asObject(steps[i])).filter((a) => a.goal === true);
+    if (!goals.length || skipped.has(i)) continue;
+    const own = pages[i];
+    const page = own && !(typeof own.isClosed === "function" && own.isClosed()) ? own : fallbackPage;
+    const asked = { ...steps[i], validation: { assertions: goals.map((a) => ({ ...a, required: true })) } };
+    const verdict = await verifyStep(page, asked, state.inputs, null, ctx.dialogQueue);
+    appendRecoveryEvent({ event: "goal_check", slug: ctx.slug, step_index: i, ok: verdict.pass });
+    if (verdict.pass) continue;
+    const words = verdict.channel === "text_present" ? `the words "${interpolate(String(verdict.evidence), state.inputs)}" are not there`
+      : verdict.channel === "url_pattern" ? "it is not at the address it should be" : "something that should be true is not";
+    state.proof.stopped = { index: i };
+    ctx.tracker.emit("step_fail", { si: i, fc: "couldnt_confirm" });
+    const cause = Object.assign(
+      new Error(`Every step ran, but at the end the page did not show that it worked: ${words}. Check it before running this again.`),
+      { fault: true, faultKind: "unconfirmed", actionMayHaveTakenEffect: true },
+    );
+    throw Object.assign(stepFailure(steps[i], i, cause, null, state.warnings), {
+      completionGate: true,
+      couldntConfirm: true,
+      proof: { steps: state.proof.steps.slice(), notes: state.proof.notes.slice() },
+      ...(state.proof.items.length ? { items: state.proof.items.slice() } : {}),
+    });
+  }
+}
+
+// The run stops here: step `i` ran, and nothing confirmed it finished.
+function unconfirmedStop(ctx, state, step, i, preShot, more = "") {
+  state.proof.stopped = { index: i };
+  ctx.tracker.emit("step_fail", { si: i, fc: "couldnt_confirm" });
+  const cause = Object.assign(
+    new Error(`${proof.unconfirmedNote(step, i)} It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. `
+      + `Check it before running this again.${more}`),
+    { fault: true, faultKind: "unconfirmed", actionMayHaveTakenEffect: true },
+  );
+  return Object.assign(stepFailure(step, i, cause, preShot, state.warnings), {
+    completionGate: true,
+    couldntConfirm: true,
+    proof: { steps: state.proof.steps.slice(), notes: state.proof.notes.slice() },
+  });
+}
+
 async function proveStep(ctx, state, step, i, { verify = null, gate = null, recovered = false, preShot = null, notebook = null, filesChosen = null } = {}) {
   const hasReq = hasRequiredAssertion(step);
   const full = (proof.effectKind(step) === "upload" || step === ctx.lastActStep) && !!gate;
@@ -543,7 +617,9 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
     // Recovery re-verifies a required assertion before it reports success; without one nothing was read.
     checks.push({ rung: "accepted", witness: "renderer", role: "support", answer: hasReq ? "yes" : "cant_tell" });
   }
-  const g = gateAnswer(gate);
+  // A quiet screen is not evidence for a step that cannot be undone: a click that did nothing leaves it just as quiet
+  // (owner decision 2026-11-29). Steps that are safe to repeat keep the old reading.
+  const g = gate && gate.quiet && !proof.safeToRepeat(step) ? "cant_tell" : gateAnswer(gate);
   if (g) checks.push({ rung: "completed", witness: "renderer", role: "support", answer: g });
   // A file pick the page keeps for a later press is proven by the box holding the files, read back (handlers.js). It
   // starts no work, so no gate runs for it; the press that sends the files is gated like an upload.
@@ -609,14 +685,17 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
     checks: checks.map(({ id, rung, witness, role, answer }) => ({ ...(id ? { id } : {}), rung, witness, ...(role === "veto" ? { role } : {}), answer })),
   });
 
+  // A later step that needs what this one made can still prove it once it has run (resolveLaterProofs).
+  let later = laterCheckOf(effect);
+  if (later && later.probe.row_step && !(notebook && notebook.rowWasAbsent)) later = null;
+  const holdFor = (note) => state.proof.later.push({
+    at: state.proof.steps.length - 1, key: String(later.probe.step || later.probe.row_step), checkId: later.id, note, checks, required, quorum,
+  });
   if (move.do === "continue") {
     if (move.note) {
       const note = proof.unconfirmedNote(step, i);
       state.proof.notes.push(note);
-      // A later step that needs what this one made can still prove it once it has run (resolveLaterProofs).
-      const later = effect && effect.checks.find((c) => c && c.id && c.probe && c.probe.type === "later_step" && c.probe.step
-        && !(c.calibrated === false && effectProbes.hasBasis(c)));
-      if (later) state.proof.later.push({ at: state.proof.steps.length - 1, key: String(later.probe.step), checkId: later.id, note, checks, required, quorum });
+      if (later) holdFor(note);
     }
     return;
   }
@@ -635,20 +714,26 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
     });
     throw Object.assign(stepFailure(step, i, cause, preShot, state.warnings), { completionGate: true });
   }
+  // Not stopped yet when one later step can still prove it: runPlan runs on to that step only, and anything but its
+  // success ends the run on THIS step (unconfirmedStop). Nothing is ever repeated.
+  if (j.verdict === "couldnt_confirm" && later && canWaitForLaterStep(ctx, state, step, i, later)) {
+    state.proof.pending = { step, index: i, preShot, key: String(later.probe.step || later.probe.row_step), at: state.proof.steps.length - 1 };
+    holdFor(proof.unconfirmedNote(step, i));
+    return;
+  }
   // Anything else fails closed. Today only "couldn't confirm" on a step that is not safe to do twice
   // (an upload, a destructive step) or on a run nobody is watching gets here.
-  state.proof.stopped = { index: i };
-  ctx.tracker.emit("step_fail", { si: i, fc: "couldnt_confirm" });
-  const cause = Object.assign(
-    new Error(`${proof.unconfirmedNote(step, i)} It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. `
-      + "Check it before running this again."),
-    { fault: true, faultKind: "unconfirmed", actionMayHaveTakenEffect: true },
-  );
-  throw Object.assign(stepFailure(step, i, cause, preShot, state.warnings), {
-    completionGate: true,
-    couldntConfirm: true,
-    proof: { steps: state.proof.steps.slice(), notes: state.proof.notes.slice() },
-  });
+  throw unconfirmedStop(ctx, state, step, i, preShot);
+}
+
+// Called after each top-level step that passed while a step waits to be proven: settle it as soon as its proving step
+// has run, and stop the run if that did not prove it.
+function settlePending(ctx, state, ran) {
+  const p = state.proof.pending;
+  if (!p || !ran.has(p.key)) return;
+  resolveLaterProofs(state, ran, { final: false });
+  state.proof.pending = null;
+  if (state.proof.steps[p.at].verdict !== "proven") throw unconfirmedStop(ctx, state, p.step, p.index, p.preShot);
 }
 
 // A step the run could not confirm (and may safely repeat) can still be proven afterwards by a later step that only works
@@ -656,7 +741,7 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
 // keys of the steps that really executed and passed (never a step a dry run or an input condition skipped). The step is
 // judged again by the same rules with that one answer changed to "yes" (so its quorum and the recording's expected
 // results still apply); only when that makes it proven is the "I couldn't confirm" note withdrawn.
-function resolveLaterProofs(state, ran) {
+function resolveLaterProofs(state, ran, { final = true } = {}) {
   const kept = [];
   for (const p of state.proof.later) {
     const entry = state.proof.steps[p.at];
@@ -673,6 +758,7 @@ function resolveLaterProofs(state, ran) {
     if (at >= 0) state.proof.notes.splice(at, 1);
   }
   state.proof.later = kept;
+  if (!final) return; // the "still working" hand-overs are judged once, when the plan has ended
   // A "still working" step handed over to the next one is confirmed only by a later step proven by a check that said
   // yes to more than "it ran" (a recorded popup's answer, the result showing). Otherwise: "please check" for it.
   const confirms = (s) => s.verdict === "proven" && s.checks.some((c) => c.answer === "yes" && c.rung !== "performed" && c.role !== "veto");
@@ -1264,6 +1350,13 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // see its comment in handlers.js).
   const nextStep = steps[i + 1];
   completion.nextStep = nextStep;
+  // "A later step acts on the row this one made" proves nothing if the name was already on the page: look before acting.
+  // Unreadable counts as already there.
+  const row = laterCheckOf(step.validation && step.validation.effect);
+  if (completion.notebook && row && row.probe.row_step) {
+    const name = wantedValue(row.probe.key, state.inputs);
+    completion.notebook.rowWasAbsent = !!name && (await countTextAcross(page, name, false, true).catch(() => null)) === 0;
+  }
   let unarmDialog = null;
   if (nextStep && (nextStep.type === "dialog_accept" || nextStep.type === "dialog_dismiss")) {
     const onDialog = (dialog) => { answerDialog(dialog, nextStep, state.inputs).catch(() => {}); };
@@ -1694,9 +1787,24 @@ async function runForEachStep(ctx, state, step, page, i) {
     for (const n of bodyOutputs) perRow[n] = Array.isArray(resume.perRow && resume.perRow[n]) ? [...resume.perRow[n]] : [];
   }
 
+  // What happened to each item (proof.itemsText). Rows done before a resumed pause are carried with the cursor.
+  const labelOf = (idx) => String(tableRows ? tableRows[idx][step.columns[0]] : rowIds[idx]).replace(/\s+/g, " ").trim().slice(0, 80);
+  const items = rowIds.map((_, idx) => ({ item: labelOf(idx), status: "not_started" }));
+  if (resume && Array.isArray(resume.items)) resume.items.forEach((x, idx) => { if (items[idx] && idx < startIdx) items[idx].status = x.status; });
+  // The report for the result, and the input value that would run only what nothing was done for. A list read off the
+  // page has no input to hand back.
+  const report = () => {
+    const rest = items.map((x, idx) => (x.status === "failed" || x.status === "not_started" ? idx : -1)).filter((n) => n >= 0);
+    const name = step.items_rows || step.items || null;
+    const value = tableRows ? rest.map((n) => tableRows[n]) : rest.map((n) => rowIds[n]).join(", ");
+    return { step: i, items: items.map((x) => ({ ...x })), redo: name && rest.length ? { [name]: value } : null };
+  };
+  const unproven = () => state.proof.notes.length + (state.proof.waits || []).length + state.proof.items.length;
+
   state.loopDepth = (state.loopDepth || 0) + 1; // RT-9: a pause inside the body carries state.loopCursor
   try {
     for (let idx = startIdx; idx < rowIds.length; idx++) {
+      const before = { unproven: unproven(), sent: ctx.sentDataCount || 0, gone: state.skippedByInput.filter((s) => s.input === "record not on the page").length };
       const resumingRow = idx === startIdx && !!resume;
       state.inputs[idKey] = tableRows ? tableRows[idx][step.columns[0]] : rowIds[idx];
       state.inputs[idxKey] = idx;
@@ -1709,18 +1817,32 @@ async function runForEachStep(ctx, state, step, page, i) {
         }
         for (const n of bodyOutputs) if (state.inputs[n] !== undefined) perRow[n].push(state.inputs[n]);
         processed++;
+        items[idx].status = state.skippedByInput.filter((s) => s.input === "record not on the page").length > before.gone
+          ? "skipped" : unproven() > before.unproven ? "not_confirmed" : "done";
       } catch (bodyErr) {
         // Cancellation and a stopped hand-over are never row-level failures — they must always
         // propagate immediately regardless of on_row_error. A hand-over inside the body that outlasts
         // the in-call wait stops the run (waitForPerson): a pause here would lose the row cursor.
         if (bodyErr && bodyErr.guardPause && bodyErr.loop) {
           bodyErr.loop.perRow = JSON.parse(JSON.stringify(perRow));
+          bodyErr.loop.items = items.map((x) => ({ ...x }));
           throw bodyErr;
         }
         if (bodyErr && (bodyErr.cancelled || bodyErr.handoverPause || bodyErr.handoverFailed)) throw bodyErr;
         failed++;
+        // "failed" only when nothing says the app got anything for this item: otherwise it may have happened.
+        items[idx].status = bodyErr.couldntConfirm || bodyErr.actionMayHaveTakenEffect || bodyErr.mayHaveActed
+          || (ctx.sentDataCount || 0) > before.sent ? "not_confirmed" : "failed";
         ctx.tracker.emit("for_each_row_fail", { si: i, row_index: idx, continued: onRowError === "continue" });
-        if (onRowError !== "continue") throw bodyErr;
+        if (onRowError !== "continue") {
+          // Stopped with earlier items proven: that is partly done, not a plain failure. Running the whole list again
+          // would repeat what worked, so no recovery round or resume is offered (failure_response.js, server.js).
+          if (!ctx.dryRun && proof.itemsVerdict(items) === "partly") {
+            state.proof.items.push(report());
+            bodyErr.partlyDone = true;
+          }
+          throw bodyErr;
+        }
       }
     }
   } finally {
@@ -1745,6 +1867,12 @@ async function runForEachStep(ctx, state, step, page, i) {
     state.warnings.push(`Loop at step ${i + 1} found no items to process — "${step.items_rows || step.items || "rows"}" was empty.`);
   } else if (failed > 0) {
     state.warnings.push(`Loop at step ${i + 1}: ${failed} of ${rowIds.length} item(s) failed and were skipped (on_row_error: continue).`);
+  }
+  const verdict = ctx.dryRun ? null : proof.itemsVerdict(items);
+  if (verdict) {
+    state.proof.items.push(report());
+    if (verdict === "partly") state.proof.partly = true;
+    else state.proof.nothingProven = true;
   }
 
   ctx.tracker.emit("for_each_done", { si: i, processed, failed, total: rowIds.length });
@@ -1863,6 +1991,15 @@ async function noteTypedBox(ctx, state, step, page, resolve = resolveStep) {
   } catch (_) { /* the box is then compared with the typed text alone */ }
 }
 
+// Every box any send in this run re-reads, wherever the send sits: top level, a loop body, a branch, a popup option or
+// a called workflow.
+function typedRecheckKeys(node, out = new Set()) {
+  if (!node || typeof node !== "object") return out;
+  for (const k of asArray(asObject(node.handler_hints).recheck_typed)) out.add(k);
+  for (const v of Object.values(node)) typedRecheckKeys(v, out);
+  return out;
+}
+
 async function checkTypedBoxes(ctx, state, step, i, page, resolve = resolveStep) {
   for (const key of asArray(asObject(step.handler_hints).recheck_typed)) {
     const box = state.typedBoxes && state.typedBoxes.get(key);
@@ -1881,6 +2018,8 @@ async function checkTypedBoxes(ctx, state, step, i, page, resolve = resolveStep)
       { fault: true, faultKind: "box_changed" },
     ), null, state.warnings);
   }
+  // The send takes them: in a loop, the next row's send compares only with what that row typed.
+  for (const key of asArray(asObject(step.handler_hints).recheck_typed)) if (state.typedBoxes) state.typedBoxes.delete(key);
 }
 
 // Click a visible dialog button the PERSON chose by its label -- the unknown-popup path, where no
@@ -2464,7 +2603,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     skippedByInput: [],
     // Proof of Done: what each step proved (see proveStep), plain notes for a low-risk step that could
     // not be confirmed, and where the run stopped because a risky one could not be.
-    proof: { steps: [], notes: [], stopped: null, later: [], waits: [] },
+    proof: { steps: [], notes: [], stopped: null, later: [], waits: [], pending: null, items: [], partly: false, nothingProven: false },
   };
   // The record values this run acts on (every bound row's identifier): a text check ending in one must not pass on a
   // longer look-alike ("Saved Carol" in "Saved Carol Ann", assertions.js::endsInBoundValue). Each step gets the list.
@@ -2510,8 +2649,8 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
         // and stopped there, never the user running the skill. Route it through the same
         // warnings channel EXEC-36 adds below so it actually reaches execute_skill's response.
         state.warnings.push(
-          `This app may have been redesigned since this workflow was recorded — ` +
-          `${verdict.missing}/${verdict.total} expected landmarks are missing on the live page.`
+          `This app may have been redesigned since this workflow was recorded: ` +
+          `${verdict.missing} of the ${verdict.total} things this page showed back then are not on it now.`
         );
       }
     } catch (_) { /* advisory gate never affects execution */ }
@@ -2567,9 +2706,8 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     callees: callees || null, // call_workflow: the workflows this one calls, loaded and checked at run start
     callStack: [slug],
     answerPopups: answerPopups === true, // EXEC-49: an MCP client may be asked about an unrecorded question popup
-    // BUILD-110 (1): the boxes a later send re-reads. shortcut: from the plan's own steps only; a send inside a loop body
-    // or popup option is not re-checked. Upgrade if a recorded loop ever sends a form.
-    typedRechecks: new Set(asArray(steps).flatMap((s) => asArray(asObject(asObject(s).handler_hints).recheck_typed))),
+    // BUILD-110 (1): the boxes a later send re-reads.
+    typedRechecks: typedRecheckKeys([steps, Object.values(asObject(callees)).map((c) => c && c.steps)]),
     agentSpans: agentSpans !== false,   // Engine v2 C4: false (a scheduled run) = an agent_span step fails closed
     hostOwned: hostOwned === true, hostRunId: hostRunId ?? runId, // page_geometry.js: who to ask to repair the page size
   };
@@ -2588,12 +2726,15 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
   let endedAt = null;
   let pausedOnBox = false;
   const ran = new Set(); // source_step_key of every step that executed and passed (feeds resolveLaterProofs)
+  const stepPages = []; // the tab each top-level step ended on, for the goal check
   try {
     for (let i = startFrom; i < steps.length; i++) {
       try {
         await raceCancel(executeOneStep(ctx, state, steps, i), ctx.cancelCheck);
         const skipped = [...state.dryRunSkipped, ...state.skippedByInput].some((s) => s.index === i);
         if (steps[i] && steps[i].source_step_key && !skipped) ran.add(steps[i].source_step_key);
+        settlePending(ctx, state, ran);
+        stepPages[i] = state.prevPage;
       } catch (e) {
         // A popup option marked "end" finished the run on purpose: not a failure, and nothing after runs.
         if (e && e.runEnded) {
@@ -2604,7 +2745,22 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
         throw e;
       }
     }
+    // The plan ended before the proving step ran (skipped, or a popup answer ended the workflow).
+    if (state.proof.pending) {
+      const p = state.proof.pending;
+      state.proof.pending = null;
+      throw unconfirmedStop(ctx, state, p.step, p.index, p.preShot);
+    }
   } catch (e) {
+    // Any stop or pause while a step still waits to be proven ends on that step: a pause would lose the wait, and the
+    // resumed call would call the run done. Cancelling stays a cancel.
+    const p = state.proof.pending;
+    if (p && !(e && e.cancelled)) {
+      state.proof.pending = null;
+      throw unconfirmedStop(ctx, state, p.step, p.index, p.preShot, ` Then the run stopped: ${String((e && (e.rawMessage || e.message)) || "").slice(0, 300)}`);
+    }
+    // A failure after (or inside) a half-finished list still says what happened to each item.
+    if (e && typeof e === "object" && state.proof.items.length) e.items = state.proof.items.slice();
     pausedOnBox = !!(e && e.forkPause && e.info && e.info.native);
     throw e;
   } finally {
@@ -2616,11 +2772,16 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
   // The run is not over while an alert nobody answered is still up: the app spoke after the last step.
   if (endedAt === null && steps.length) failOnUnexpectedAlert(ctx, state, steps[steps.length - 1], steps.length - 1, null, null);
   resolveLaterProofs(state, ran);
+  // Not after a dry run (nothing committed) or a popup answer that ended the workflow early.
+  if (endedAt === null && !ctx.dryRun) await checkGoal(ctx, state, steps, stepPages, state.prevPage || startPage);
 
   return {
     recoveredSteps: state.recoveredSteps, warnings: state.warnings, dryRunSkipped: state.dryRunSkipped,
     skippedByInput: state.skippedByInput, outputs: collectOutputs(steps, state.inputs),
-    proof: { steps: state.proof.steps, notes: state.proof.notes },
+    proof: {
+      steps: state.proof.steps, notes: state.proof.notes,
+      ...(state.proof.items.length ? { items: state.proof.items, partly: state.proof.partly, nothingProven: state.proof.nothingProven } : {}),
+    },
     ...(endedAt !== null ? { endedAt } : {}),
   };
 }
@@ -2790,6 +2951,7 @@ module.exports = {
   dismissNativeQuestions,
   noteTypedBox,
   checkTypedBoxes,
+  typedRecheckKeys,
   parkAndRecheck,
   runIfDecision,
   collectOutputs,

@@ -96,6 +96,9 @@ class Assertion(BaseModel):
     # Where a text check's words came from: "result" (words the page showed after the action) or "control" (the label
     # of a button or link that appeared). A control's label is weak proof of a result, so it is never pre-ticked.
     source: str = ""
+    # The workflow's goal: the person ticked or typed it as what is true once it has worked, so a run reads it once more
+    # on the final page after the last step (runtime/app/run.js::checkGoal). Set only by that answer.
+    goal: bool = False
     # `url_pattern` only: the site (scheme://host) the pattern names, when it is the site the recording started on. At
     # run start the runtime swaps it for the site the run actually starts on (runtime/app/start_origin.js), so changing
     # the start page to another site of the app does not fail every landing check. Empty = never swapped.

@@ -39,6 +39,7 @@ import {
   UploadCloud,
   XCircle,
 } from 'lucide-react'
+import { unsureTestLabel } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { PracticePublishPage } from '@/components/tour/PracticePublishPage'
 import { tourActive, useTourStore } from '@/store/tourStore'
@@ -253,9 +254,10 @@ function RealPublishPage() {
                       {passed ? (
                         <CheckCircle2 aria-label="Test passed" className="size-3.5 shrink-0 text-status-ok" />
                       ) : (
-                        <CircleDashed aria-label="Test not passed" className="size-3.5 shrink-0 text-status-warn" />
+                        <CircleDashed aria-label={unsureTestLabel(w) ?? 'Test not passed'} className="size-3.5 shrink-0 text-status-warn" />
                       )}
                       <span className="min-w-0 flex-1 truncate">{w.name}</span>
+                      {unsureTestLabel(w) && <span className="shrink-0 text-[11px] text-status-warn">{unsureTestLabel(w)}</span>}
                     </button>
                   )
                 })}

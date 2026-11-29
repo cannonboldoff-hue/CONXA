@@ -330,8 +330,8 @@ def test_done_when_offers_inputs_and_takes_a_typed_check_and_reads_the_current_d
     (op,) = ops
     assert op["step_key"] == keys[5]
     added = op["patch"]["validation"]["assertions"][-2:]
-    assert added == [{"type": "text_present", "target": "{{po_number}}", "required": True},
-                     {"type": "text_present", "target": "Saved", "required": True}]
+    assert added == [{"type": "text_present", "target": "{{po_number}}", "required": True, "goal": True},
+                     {"type": "text_present", "target": "Saved", "required": True, "goal": True}]
     # a value turned into an input after the compile: the label shows the input, not the recorded text
     doc["skills"][0]["steps"][5]["validation"]["assertions"][0]["target"] = "Invoice {{po_number}} sent"
     fresh = refresh_question(q, doc)
@@ -714,7 +714,7 @@ def test_a_last_step_with_no_proof_still_gets_asked_how_to_tell_it_worked():
     ops, receipt = plan_answer(q, {"selected": [], "custom_text": "Mauris eleifend"}, doc)
     (op,) = ops
     assert op["step_key"] == keys[1]
-    assert op["patch"]["validation"]["assertions"] == [{"type": "text_present", "target": "Mauris eleifend", "required": True}]
+    assert op["patch"]["validation"]["assertions"] == [{"type": "text_present", "target": "Mauris eleifend", "required": True, "goal": True}]
     assert receipt == "You see “Mauris eleifend” on the screen"
     # Already proven: not asked again.
     proven = _doc([_step("navigate", "open_page"),
@@ -1027,7 +1027,7 @@ def test_build_117_an_unticked_landing_stays_as_evidence_for_a_logout():
     (op,), _ = plan_answer(q, {"selected": [f"{key}#2"]}, doc)
     assert op["patch"]["validation"]["assertions"] == [
         {"type": "url_pattern", "target": "^https://h/login", "required": False},
-        {"type": "text_present", "target": "You logged out", "required": True}]
+        {"type": "text_present", "target": "You logged out", "required": True, "goal": True}]
 
 
 # ── a pick from a suggestion list: fixed text, or "the one that shows what was typed" (BUILD-102 (6)) ─────────────
@@ -1139,3 +1139,23 @@ def test_always_the_same_pick_on_a_step_that_cannot_be_undone_locks_to_the_recor
     doc["skills"][0]["steps"][0]["consequence"] = "reversible"
     q = next(q for q in generate_questions(doc, limit=None) if q["kind"] == "pick_match")
     assert plan_answer(q, {"choice": "no"}, doc)[0] == []
+
+
+def test_proof_1_a_ticked_check_is_the_goal_only_when_it_belongs_at_the_end(monkeypatch):
+    """The end of the run reads goal checks again: a check on the last step is one; a check on an earlier step is one
+    only when its words were still on the recording's last page."""
+    from conxa_compile.conversation import clarify
+
+    steps = [_step("click", "save", validation={"assertions": [{"type": "text_present", "target": "Item saved", "required": False}]}),
+             _step("click", "close_panel", validation={"assertions": [{"type": "url_pattern", "target": "^https://h/list", "required": False}]})]
+    doc = _doc(steps)
+    first, last = step_keys(doc["skills"][0]["steps"])
+    q = {"id": "q", "kind": "done_when", "choices": [{"id": f"{first}#0", "label": "a"}, {"id": f"{last}#0", "label": "b"}], "step_keys": [first, last]}
+
+    def marks(on_final_page):
+        monkeypatch.setattr(clarify, "words_on_final_page", lambda d, w: on_final_page)
+        ops, _ = plan_answer(q, {"selected": [f"{first}#0", f"{last}#0"]}, doc)
+        return {op["step_key"]: [a.get("goal") for a in op["patch"]["validation"]["assertions"]] for op in ops}
+
+    assert marks(False) == {first: [None], last: [True]}, "words gone by the end are not read again"
+    assert marks(True) == {first: [True], last: [True]}

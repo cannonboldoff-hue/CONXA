@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from queue import Empty, SimpleQueue
 from typing import Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 if os.environ.get("SKILL_ENVIRONMENT") == "production" or os.environ.get("RENDER"):
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", "0")
@@ -28,6 +28,7 @@ from conxa_core.models.events import RecordedEvent, SnapshotRef
 from conxa_core.models.workflow import GroupApp
 from conxa_core.redact import scrub_urls
 from conxa_core.site import same_host
+from conxa_compile.compiler.navigation_effects import route_template
 from conxa_compile import auth_learning, signin_names
 from conxa_compile.saved_session import read_state, write_state
 from conxa_compile.policy.bundle import get_policy_bundle
@@ -484,10 +485,13 @@ class RecordingSession:
     # _frame_snapshots, which only sees a frame if it's still around at the ~1s sample tick.
     # This catches a frame that attaches and detaches faster than any polling interval.
     _frame_lifecycle: list[dict] = field(default_factory=list)
-    # When each data-changing request (POST/PUT/PATCH/DELETE) left a recorded page: {"t": epoch ms, "method"}. No address
-    # or body, so nothing the person typed. Written as requests.json; the compiler reads which step sent work to the app
-    # (an upload whose file pick sent nothing and whose Upload button did, compiler/effects.py::choose_file_presses).
+    # When each data-changing request (POST/PUT/PATCH/DELETE) left a recorded page: {"t": epoch ms, "method"}, plus, for
+    # one sent to the page's own site, "route" ("/files/:id": the path with every per-run part replaced; no host, query or
+    # body) and "status" once answered. Written as requests.json; the compiler reads which step sent work to the app
+    # (an upload whose file pick sent nothing and whose Upload button did, compiler/effects.py::choose_file_presses) and
+    # which address the app answered on (effects.py::sent_routes).
     _mutating_requests: list[dict] = field(default_factory=list)
+    _unanswered_mutations: dict[Any, dict] = field(default_factory=dict)
     # Page-load requests not yet answered with a page, by URL: one of them may turn out to be a download
     # (see _download_started_at).
     _nav_requests: dict[str, Any] = field(default_factory=dict)
@@ -3269,6 +3273,7 @@ class RecordingSession:
         page.on("framenavigated", lambda frame: self._on_page_navigated(page, frame))
         if not self.auth_mode:
             page.on("request", self._on_request)
+            page.on("response", self._on_mutation_response)
             page.on("frameattached", self._on_frame_attached)
             page.on("framenavigated", self._on_frame_navigated)
             page.on("framedetached", self._on_frame_detached)
@@ -3289,7 +3294,22 @@ class RecordingSession:
         except Exception:  # noqa: BLE001
             pass
         if method in self._MUTATING_METHODS and len(self._mutating_requests) < 5000:
-            self._mutating_requests.append({"t": int(time.time() * 1000), "method": method})
+            entry = {"t": int(time.time() * 1000), "method": method}
+            self._mutating_requests.append(entry)
+            try:
+                if same_host(request.url, request.frame.url):
+                    entry["route"] = route_template(unquote(scrub_urls(request.url, self._secret_hashes)))
+                    self._unanswered_mutations[request] = entry
+            except Exception:  # noqa: BLE001 — no frame to compare with: the time and method are still kept
+                pass
+
+    def _on_mutation_response(self, response: Any) -> None:
+        try:
+            entry = self._unanswered_mutations.pop(response.request, None)
+            if entry is not None:
+                entry["status"] = int(response.status)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _on_context_page(self, page: Any) -> None:
         self._page = page

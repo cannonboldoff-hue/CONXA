@@ -195,7 +195,11 @@ async function waitForCompletion(page, o) {
           // A step that is only quiet, with an indicator that never moved, is not shown to have finished: `still` tells
           // the caller to count this as "couldn't tell", never as a yes.
           const seenEnd = sawOpenRequest || (sawBusy && !c.busy);
+          // `quiet`: nothing at all showed that the app took the step (no indicator, no new words, same address, no
+          // data sent). A short wait may still end "done" like that; it must not prove a step that cannot be undone.
+          const quiet = !started && !(nb ? nb.mutationStarted() : pageStatus.mutationStarted(page, sinceMs));
           return out("done", {
+            ...(quiet ? { quiet: true } : {}),
             ...(c.busy && stalled && !seenEnd ? { still: true, busyWhat: sample.busyWhat || "" } : {}),
             ...(leftOpen ? { leftOpen } : {}),
             ...(sawPendingGrace ? { warning: "The app was still sending data in the background when this step ended." } : {}),

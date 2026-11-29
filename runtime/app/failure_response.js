@@ -339,6 +339,17 @@ function haltReasonNoteText(err) {
       `element here risks acting on the wrong record. Fix the root cause (page structure, ` +
       `permissions, or the recorded selector) and re-run; do not attempt a candidate override.`;
   }
+  if (err.partlyDone) {
+    return `\n\nThe run stopped part way through a list. Some items are already done, so do not run the whole list again ` +
+      `and do not attempt a candidate override. Tell the user which items are left.`;
+  }
+  if (err.entityNotFound && err.entityPlace) {
+    return `
+
+Recovery stopped deliberately: this step always uses item number ${err.entityPlace} in a list, and the page ` +
+      `does not show one list with that many items. Check that the list loaded and has that many entries, then re-run; ` +
+      `do not attempt a candidate override.`;
+  }
   if (err.entityNotFound) {
     return `\n\nRecovery stopped deliberately: this step is bound to a specific record (a row ` +
       `identified by recorded or run-input text), and that record could not be uniquely located ` +
@@ -600,7 +611,7 @@ async function buildFailureResponse(page, err, resolvedEntry, runTracker, steps,
 
   // PROD-3 — fail closed, same shape as the ceiling-reached terminal branch above: no digest, no
   // candidate list, no resumable park (server.js's `parkable` check excludes both flags too).
-  if (err.destructiveHalt || err.entityNotFound || err.forkDecisionNeeded || err.badInput || err.fault || err.handoverFailed) {
+  if (err.destructiveHalt || err.entityNotFound || err.forkDecisionNeeded || err.badInput || err.fault || err.handoverFailed || err.partlyDone) {
     // destructiveHalt is already logged at the moment cascade.js stops (destructive_recovery_halted);
     // entityNotFound has no earlier emit site (resolution.js is pure/sync-agnostic of the log), so
     // it's recorded here instead.

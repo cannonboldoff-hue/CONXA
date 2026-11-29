@@ -374,18 +374,22 @@ def set_workflow_test_outcome(workflow_id: str, outcome: dict) -> Workflow | Non
 
 
 def set_workflow_test_error(
-    workflow_id: str, error: str, *, inputs: dict | None = None, run_id: str | None = None
+    workflow_id: str, error: str, *, inputs: dict | None = None, run_id: str | None = None,
+    outcome: str | None = None,
 ) -> Workflow | None:
-    """Persist a test failure error message, keeping the inputs the user entered."""
+    """Persist a test failure error message, keeping the inputs the user entered.
+
+    ``outcome`` ("couldnt_confirm" | "partly_done") says the run could not be judged: the work may have happened, so
+    it is stored as neither a pass nor a failure (BUILD-107 (4)), with the message kept for chat and the evidence."""
     workflow = get_workflow(workflow_id)
     if workflow is None:
         return None
-    workflow.last_test_status = "failed"
+    workflow.last_test_status = "never" if outcome else "failed"
     workflow.last_test_at = time.time()
     if inputs is not None:
         workflow.last_test_inputs = dict(inputs)
     workflow.last_test_error = error[:2000]
-    workflow.last_test_outcome = None
+    workflow.last_test_outcome = {"outcome": outcome, "at": time.time()} if outcome else None
     # BUILD-26 (a2): the pointer the copilot's evidence bundle resolves
     # runs/{run_id}/_evidence/ under (handlers/workflows.py learns run_id from the run's own
     # test_phase log lines). Not cleared by invalidate_workflow_test_by_skill below — a reviewer

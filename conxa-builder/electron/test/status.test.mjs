@@ -34,6 +34,18 @@ test("stage -> glyph", () => {
   assert.equal(workflowGlyph({ stage: "something-new" }).kind, "none");
 });
 
+test("a test that could not be judged is never shown as failed", async () => {
+  const { interimProgress, unsureTestLabel } = await import("../renderer/src/lib/status.ts");
+  for (const [outcome, label] of [["couldnt_confirm", "Couldn’t confirm"], ["partly_done", "Partly done"]]) {
+    const wf = { stage: "needs_test", session_id: "s", skill_id: "k", status: "ready", last_test_status: "never", last_test_outcome: { outcome } };
+    assert.equal(unsureTestLabel(wf), label);
+    assert.deepEqual(workflowGlyph(wf), { kind: "warn", note: label });
+    const row = interimProgress(wf).find((r) => r.label === "Test");
+    assert.deepEqual([row.kind, row.note], ["warn", label]);
+  }
+  assert.equal(unsureTestLabel({ last_test_outcome: { outcome: "ended_at_popup" } }), null);
+});
+
 test("a group's glyph is its worst child", () => {
   assert.equal(worstStatus(["ok", "warn", "none"]), "warn");
   assert.equal(worstStatus(["ok", "fail", "warn"]), "fail");

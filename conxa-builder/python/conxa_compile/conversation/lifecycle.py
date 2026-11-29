@@ -157,6 +157,12 @@ def derive_lifecycle(
             # It ran to the end but not every step's result was proven. Only the person can say it is right, on the test
             # card's "I checked" button, so no Approve is offered here and it is not a pass.
             stage, substate, glyph, note, actions = "test", "passed_unproven", WARN, "Test ran — your check is needed before approving", ["test", "edit"]
+        elif isinstance(_g(wf, "last_test_outcome"), dict) and _g(wf, "last_test_outcome").get("outcome") in ("couldnt_confirm", "partly_done"):
+            # The run could not be judged: not a pass, and not "failed" either, because the work may have happened.
+            stage, substate, glyph, actions = "test", "unconfirmed", WARN, ["investigate", "edit", "test"]
+            lead = ("The last test only partly finished" if _g(wf, "last_test_outcome")["outcome"] == "partly_done"
+                    else "Couldn’t confirm the last test")
+            note = f"{lead} — look at the result in the app, then test again"
         elif isinstance(_g(wf, "last_test_outcome"), dict) and _g(wf, "last_test_outcome").get("outcome"):
             # A test that ended partway is not "never tested", and not a pass either.
             where = str(_g(wf, "last_test_outcome").get("title") or "").strip()

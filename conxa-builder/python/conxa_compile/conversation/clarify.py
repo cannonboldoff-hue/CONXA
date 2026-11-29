@@ -1163,6 +1163,7 @@ def generate_questions(
         out.append(_question(
             "done_when", "done_when", "How can we tell it worked?",
             "At the end of your recording I noticed these. Tick the ones that should be true when it works. If a ticked one is not true, it counts as failed. "
+            "What should be on the screen at the end is also checked again once the whole run has finished. "
             "You can also type your own below.",
             done_choices, multi=True, step_keys_=done_keys, needs_proof=bool(irreversible_without_proof(doc)),
             # What each input was when recorded: if a later answer fixes it ("nothing changes"), a ticked
@@ -1175,6 +1176,7 @@ def generate_questions(
         out.append(_question(
             "done_when", "done_when", "How can we tell it worked?",
             "Type a few words you see on the screen once it has worked, like a heading or a message. "
+            "Words still on the screen at the end are checked again once the whole run has finished. "
             "If you leave this empty, a test can only say it ran, not that it worked.",
             [], multi=True, step_keys_=[unproven_end], needs_proof=bool(irreversible_without_proof(doc)),
         ))
@@ -1284,6 +1286,45 @@ def _shown_after(events: list[dict[str, Any]], i: int, needle: str) -> bool:
     return bool(rd.get("next_page")) or not _left_the_page(events[i])
 
 
+def _visible_text(html: str) -> str:
+    """The words on a saved page, as a person saw them."""
+    from conxa_compile.compiler.selector_filters import _parse_soup
+
+    soup = _parse_soup(html)
+    # A dropdown's options are choices, not words on the screen (ParaBank's account type list read as "you see the
+    # account type", BUILD-99 (5)); its chosen value is the person's own input, never a result.
+    for tag in soup(["script", "style", "noscript", "template", "select", "datalist"]):
+        tag.decompose()
+    # A result panel kept hidden until the step shows it (ParaBank's "Transfer Complete!"): not on the screen yet.
+    for tag in soup.find_all(lambda t: t.has_attr("hidden") or t.get("aria-hidden") == "true" or re.search(
+            r"display\s*:\s*none|visibility\s*:\s*hidden", str(t.get("style") or ""), re.I)):
+        if not tag.decomposed:
+            tag.decompose()
+    return _words_in(soup.get_text(" "))
+
+
+def words_on_final_page(doc: dict[str, Any], words: str) -> bool:
+    """Whether the last page the recording saved shows ``words``. False when there is nothing to read."""
+    from conxa_core.storage.session_events import read_session_events
+    from conxa_core.storage.snapshots import read_dom_snapshot
+
+    session = str((doc.get("meta") or {}).get("source_session_id") or "")
+    needle = _words_in(words)
+    if not session or not needle:
+        return False
+    try:
+        events = read_session_events(session)
+    except Exception:  # noqa: BLE001 — no recording to read
+        return False
+    last = next((h for e in reversed(events) if (h := str((e.get("snapshot") or {}).get("dom_hash") or ""))), "")
+    return bool(last) and needle in _visible_text(read_dom_snapshot(session, last) or "")
+
+
+# The kinds of check that can be read again on the final page. "The page changed" and "the address changed" need the page
+# from before an action, which the end of a run does not have.
+_GOAL_TYPES = frozenset({"text_present", "text_absent", "selector_present", "url_pattern"})
+
+
 def step_where_words_appear(doc: dict[str, Any], words: str, memo: dict[str, Any] | None = None) -> str | None:
     """The step after which ``words`` were on the screen while recording (its step key); "" when the saved pages were
     read and none shows them, None when there is no recording to read or no step brought them up, ``ALREADY_SHOWN`` when they
@@ -1305,7 +1346,6 @@ def step_where_words_appear(doc: dict[str, Any], words: str, memo: dict[str, Any
     from conxa_compile.compiler.state_validation import mark_document_changes
     from conxa_core.storage.session_events import read_session_events
     from conxa_core.storage.snapshots import read_dom_snapshot
-    from conxa_compile.compiler.selector_filters import _parse_soup
 
     session = str((doc.get("meta") or {}).get("source_session_id") or "")
     needle = _words_in(words)
@@ -1320,19 +1360,6 @@ def step_where_words_appear(doc: dict[str, Any], words: str, memo: dict[str, Any
     events = memo["events"]
     if events is None:
         return None
-
-    def visible_text(html: str) -> str:
-        soup = _parse_soup(html)
-        # A dropdown's options are choices, not words on the screen (ParaBank's account type list read as "you see the
-        # account type", BUILD-99 (5)); its chosen value is the person's own input, never a result.
-        for tag in soup(["script", "style", "noscript", "template", "select", "datalist"]):
-            tag.decompose()
-        # A result panel kept hidden until the step shows it (ParaBank's "Transfer Complete!"): not on the screen yet.
-        for tag in soup.find_all(lambda t: t.has_attr("hidden") or t.get("aria-hidden") == "true" or re.search(
-                r"display\s*:\s*none|visibility\s*:\s*hidden", str(t.get("style") or ""), re.I)):
-            if not tag.decomposed:
-                tag.decompose()
-        return _words_in(soup.get_text(" "))
 
     def action(i: int) -> str:
         return str((events[i].get("action") or {}).get("action") or "").lower()
@@ -1350,7 +1377,7 @@ def step_where_words_appear(doc: dict[str, Any], words: str, memo: dict[str, Any
     for h in set(hashes) - {""}:
         if h not in texts:
             html = read_dom_snapshot(session, h) or ""
-            texts[h] = visible_text(html) if html else ""
+            texts[h] = _visible_text(html) if html else ""
         shows[h] = bool(texts[h]) and needle in texts[h]
     first = next((i for i, h in enumerate(hashes) if shows.get(h)), None)
     if first is None:
@@ -1915,14 +1942,25 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
             for j in idxs:
                 if j < len(assertions):
                     assertions[j]["required"] = True
+            ticked = [assertions[j] for j in idxs if j < len(assertions)]  # before retiring shifts the positions
             # Where the step landed is kept, still unticked (it can never fail a run): the runtime reads it to tell a
             # recorded "Log out" from a sign-in that expired (run.js::landedAsRecorded, BUILD-117 (10)).
             retired = {j for j in offered.get(key, set()) if j < len(assertions) and not assertions[j].get("required")
                        and assertions[j].get("type") != "url_pattern"}
             assertions = [a for j, a in enumerate(assertions) if j not in retired]
-            assertions += extra_by_step.get(key, [])
+            added = list(extra_by_step.get(key, []))
             if custom and key == custom_key:
-                assertions.append({"type": "text_present", "target": custom, "required": True})
+                added.append({"type": "text_present", "target": custom, "required": True})
+            assertions += added
+            # What was ticked or typed is also the workflow's goal when it belongs at the end: it sits on the last step,
+            # or its words were still on the last page of the recording (a closed panel's words are not).
+            for a in ticked + added:
+                if a.get("type") not in _GOAL_TYPES or key not in top_keys:  # the run reads top-level steps
+                    continue
+                words = re.sub(r"\{\{(\w+)\}\}", lambda m: str((question.get("recorded") or {}).get(m[1]) or m[0]),
+                               str(a.get("target") or ""))
+                if key == end_key or (a.get("type") == "text_present" and words_on_final_page(doc, words)):
+                    a["goal"] = True
             ops.append({"op": "patch", "step_key": key, "patch": {"validation": {"assertions": assertions}}})
         labels = [c["label"] for c in question.get("choices") or [] if c["id"] in selected]
         if already:

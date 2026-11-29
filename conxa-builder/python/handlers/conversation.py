@@ -319,7 +319,9 @@ class ConversationMixin:
             "load_digest": load_digest,
             "load_clarify": lambda: clarify_store.load(workflow.id),
             "gate_proposals": gate,
-            "last_test_failed": workflow.last_test_status == "failed",
+            # A run that couldn't be judged still left a failed step for chat to look at and propose a fix for.
+            "last_test_failed": workflow.last_test_status == "failed"
+            or (workflow.last_test_outcome or {}).get("outcome") in ("couldnt_confirm", "partly_done"),
         }
 
     # ── card actions ────────────────────────────────────────────────────────────────────────

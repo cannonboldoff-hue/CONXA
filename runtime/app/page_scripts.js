@@ -613,13 +613,16 @@ function faultProbe() {
     fields.push({ field: nameOf(el), text: clean(el.validationMessage), native: true });
   }
   // An error written next to a field but not linked to it: only its words can make it a fault (fault_classify.js).
-  for (const el of document.querySelectorAll('form [class*="error" i], form [class*="invalid" i]')) {
+  // Outside a form it counts only when it sits in the wrapper of exactly one field, never a page-wide banner.
+  for (const el of document.querySelectorAll('[class*="error" i], [class*="invalid" i]')) {
     if (invalid.length >= 6) break;
     if (!visible(el) || el.querySelector("input, select, textarea, button")) continue;
+    const beside = el.parentElement ? el.parentElement.querySelectorAll("input:not([type=hidden]), select, textarea") : [];
+    if (!el.closest("form") && beside.length !== 1) continue;
     const t = clean(el.innerText || el.textContent);
     if (!t || t.length > 120 || invalid.includes(t)) continue;
     invalid.push(t);
-    fields.push({ field: nameOf(el.parentElement && el.parentElement.querySelector("input, select, textarea")), text: t });
+    fields.push({ field: nameOf(beside[0]), text: t });
   }
   return { offline: navigator.onLine === false, alerts, invalid, fields };
 }
@@ -1207,14 +1210,26 @@ function noteTypedBox(el) {
 
 // BUILD-110 (1): just before a form is sent, does the box still hold what the run typed? Compared here, in the page, so
 // a secret box's value is never read out: only "same" or "different" comes back (null: not a box). Same when the box
-// shows what it showed right after typing, or the typed text itself (spaces aside).
+// shows what it showed right after typing, or the typed text itself (spaces aside), or the same number written another
+// way: a box that reformats when left ("1000" shows "$1,000.00"). Nothing but separators, a currency sign and trailing
+// zero decimals is ignored, so a changed digit or a lost sign is still "different".
 function typedBoxHolds(el, typed) {
   const tag = (el.tagName || "").toUpperCase();
   const v = tag === "INPUT" || tag === "TEXTAREA" ? el.value : el.isContentEditable ? el.innerText : null;
   if (v == null) return null;
   const norm = (s) => String(s).replace(/\s+/g, " ").trim();
+  const number = (s) => {
+    let t = norm(s).replace(/^([+-]?)\s*\p{Sc}\s*/u, "$1").replace(/\s*\p{Sc}$/u, "");
+    // "1,000.50" (also "1 000.50", "1'000.50", "1,00,000"), or "1.000,50" where the decimal comma settles the dots.
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
+    else if (/^[+-]?(\d{1,3}([, ']\d{3})+|\d{1,2}(,\d{2})*,\d{3}|\d+)(\.\d+)?$/.test(t)) t = t.replace(/[, ']/g, "");
+    else return null;
+    return t.includes(".") ? t.replace(/0+$/, "").replace(/\.$/, "") : t;
+  };
   const kept = globalThis.__conxaTypedBoxes ? globalThis.__conxaTypedBoxes.get(el) : undefined;
-  return String(v) === kept || norm(v) === norm(typed) ? "same" : "different";
+  if (String(v) === kept || norm(v) === norm(typed)) return "same";
+  const asNumber = number(typed);
+  return asNumber !== null && number(v) === asNumber ? "same" : "different";
 }
 
 module.exports = {

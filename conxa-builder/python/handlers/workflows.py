@@ -669,7 +669,8 @@ class WorkflowsMixin:
         pack = get_skill_pack(workspace_id)
         workflows = [
             {"id": wf.id, "name": wf.name, "slug": wf.slug, "skill_id": wf.skill_id,
-             "signed_off": wf.signed_off, "last_test_status": wf.last_test_status}
+             "signed_off": wf.signed_off, "last_test_status": wf.last_test_status,
+             "last_test_outcome": wf.last_test_outcome}
             for wf in list_workflows(workspace_id)
         ]
         return {
@@ -1501,13 +1502,13 @@ class WorkflowsMixin:
                     "status": "cancelled", "message": failure, "company": company,
                     "skill": workflow.slug, "run_id": _test_run_id,
                 }
+            unsure = outcome if outcome in ("couldnt_confirm", "partly_done") else None
             set_workflow_test_error(
                 workflow_id, failure,
                 inputs=_redact_sensitive_test_inputs(workflow.skill_id, inputs),
-                run_id=_test_run_id,
+                run_id=_test_run_id, outcome=unsure,
             )
-            raise _CommandError("workflow_test_failed", failure, run_id=_test_run_id,
-                                outcome=outcome if outcome in ("couldnt_confirm", "partly_done") else None)
+            raise _CommandError("workflow_test_failed", failure, run_id=_test_run_id, outcome=unsure)
 
         # "Submitted" (the app took the work but nothing could show it finished) and "Done, please check" (some step's
         # result was not proven) are not passes: the workflow stays "not tested yet" (Approve stays closed) until the

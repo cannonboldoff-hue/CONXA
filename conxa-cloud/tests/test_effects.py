@@ -262,3 +262,26 @@ def test_the_pick_event_becomes_the_picks_step_id():
     link_upload_picks([pick, press])
     probe = next(c.probe for c in press.validation.effect.checks if c.probe["type"] == "fresh_look")
     assert probe == {"type": "fresh_look", "expect": "file_name", "file_from": "rec7"}
+
+
+def test_proof_1_the_recorded_request_address_is_kept_only_when_it_is_one_steps_own():
+    from conxa_compile.compiler.effects import build_effect, sent_routes
+
+    def ev(second, value=""):
+        return {"action": {"action": "click", "timestamp": f"2026-11-29T10:00:{second:02d}Z", "value": value}}
+
+    events = [ev(0), ev(20), ev(40, "Alpha")]
+    base = sent_routes([ev(0)], {"mutating": []})
+    assert base == {}
+    ms = lambda second: __import__("datetime").datetime(2026, 11, 29, 10, 0, second, tzinfo=__import__("datetime").timezone.utc).timestamp() * 1000
+    req = lambda second, route, status=201: {"t": ms(second), "method": "POST", "route": route, "status": status}
+    assert sent_routes(events, {"mutating": [req(1, "/items")]}) == {0: "POST /items"}
+    assert sent_routes(events, {"mutating": [req(1, "/items", 500)]}) == {}, "never answered with success"
+    assert sent_routes(events, {"mutating": [req(1, "/items"), req(2, "/audit")]}) == {}, "two addresses"
+    assert sent_routes(events, {"mutating": [req(1, "/ping"), req(21, "/ping")]}) == {}, "background traffic"
+    assert sent_routes(events, {"mutating": [req(41, "/items/Alpha")]}) == {}, "holds what was typed"
+    assert sent_routes(events, {"mutating": [{"t": ms(1), "method": "POST"}]}) == {}, "an older recording"
+
+    save = {"action": {"action": "click"}, "target": {"inner_text": "Save"}, "extras": {"sent_route": "POST /items"}}
+    (check,) = [c for c in build_effect(save, is_commit=True).checks if c.probe["type"] == "request_chain"]
+    assert check.probe["route"] == "POST /items" and check.probe["method"] == "mutating"

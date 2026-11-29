@@ -377,7 +377,10 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
         fresh = more;
       }
     } else if (type === "text_absent") {
-      ok = await pollNegative(async () => !(await anyRootHasMatch(roots, textSelector(target))), timeout);
+      // Words that are one whole date are still there when the page writes that date another way (countTextAcross).
+      const date = parseDate(target);
+      ok = await pollNegative(async () => !(await anyRootHasMatch(roots, textSelector(target)))
+        && !(date && (await countTextAcross(page, target)) > 0), timeout);
     } else if (type === "value_equals") {
       const expected = interpolate(String(a.expected ?? ""), inputs);
       const normExpected = normText(expected);
@@ -546,4 +549,5 @@ module.exports = {
   withDeadline,
   parseDate,
   countDates,
+  countTextAcross,
 };

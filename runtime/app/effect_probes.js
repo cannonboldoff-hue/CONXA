@@ -36,10 +36,14 @@ function probeRequestChain(check, nb) {
   if (!nb) return { answer: "cant_tell" };
   if (nb.mutationFailure()) return { answer: "no" };
   const template = String((check.probe && check.probe.template) || "");
+  // `route` ("POST /files/:id", compiler/effects.py::sent_routes): the one address the recording was answered on. The
+  // notebook's template is "https://host/files/*" (route_template.js): same rule, so method and path must match.
+  const route = String((check.probe && check.probe.route) || "");
+  const routeOf = (e) => `${e.m} ${(String(e.t || "").replace(/^https?:\/\/[^/]+/, "") || "/").replace(/\*/g, ":id")}`;
   // Only a request this action could have caused: one to an endpoint the run had already seen talking before the
   // action (a page's own background traffic) would be answered 2xx whether or not the action did anything.
   const answered = nb.entries().some((e) => e.mutation && !e.amb && e.s != null && OK_STATUS(e.s)
-    && !(e.shape && e.shape.error_flag) && (!template || e.t === template));
+    && !(e.shape && e.shape.error_flag) && (!template || e.t === template) && (!route || routeOf(e) === route));
   if (answered) return { answer: "yes" };
   if (nb.pendingMutations() > 0) return { answer: "not_yet" };
   return { answer: "cant_tell" }; // nothing was sent that this notebook could see: that proves nothing either way

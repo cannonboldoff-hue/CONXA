@@ -362,11 +362,15 @@ async function resolveStep(page, step, inputs, scrollState) {
       roots = await entityRoots(frameRoots, step, inputs);
     }
     if (isEntityNotFound(step, roots)) {
+      const place = boundPlace(asObject(step.entity_binding));
       throw Object.assign(
-        new Error(roots.several
-          ? "Bound record matches more than one row on the page — refusing to guess which one to act on"
-          : "Bound record could not be uniquely located on the page — refusing to act on a different row"),
-        { entityNotFound: true, entityAbsent: roots.absent === true, entitySeveral: roots.several === true },
+        new Error(place
+          // "Always the Nth one" (a confirmed place binding): there is no record to name, so say what the list showed.
+          ? `This step always uses item number ${place} in a list, and the page does not show one list with that many items, so nothing was clicked.`
+          : roots.several
+            ? "Bound record matches more than one row on the page — refusing to guess which one to act on"
+            : "Bound record could not be uniquely located on the page — refusing to act on a different row"),
+        { entityNotFound: true, entityAbsent: roots.absent === true, entitySeveral: roots.several === true, ...(place ? { entityPlace: place } : {}) },
       );
     }
   }

@@ -14,8 +14,11 @@ step's own identity bundle.
   value_equals       a save, after such a value was typed: a fresh copy of the page must still hold it. Rung
                      ``completed``, not ``result_exists``: a form that restores a draft shows the value without
                      any save, so it must never meet the bar that "the recorded result is absent" raises.
-  later_step         this step makes a file a later step consumes (``produces`` / ``consumes``): that later step
-                     working proves it. Only ever settles a step the run could not confirm.
+  later_step         a later step only works if this one did: it consumes a file this step makes (``produces`` /
+                     ``consumes``, probe ``step``), or, after a save or send, it acts on the row named by a value typed
+                     for this one (``entity_binding``, probe ``row_step``). A row counts only when the run saw the name
+                     was not on the page before this step (run.js). The row probe has no ``step`` key, so an older
+                     runtime ignores it instead of counting it without that look.
 """
 
 from __future__ import annotations
@@ -106,13 +109,32 @@ def value_equals(steps: list[SkillStep], i: int) -> EffectCheck | None:
 
 def later_step(steps: list[SkillStep], i: int) -> EffectCheck | None:
     made = set(steps[i].produces)
-    if not made:
+    if made:
+        for j in range(i + 1, len(steps)):
+            if made & set(steps[j].consumes):
+                return EffectCheck(rung="completed", witness="later_step",
+                                   probe={"type": "later_step", "step": step_keys(steps)[j]},
+                                   plain="a later step that needs the file this one makes worked")
+    return _later_row(steps, i)
+
+
+def _later_row(steps: list[SkillStep], i: int) -> EffectCheck | None:
+    """The first later step bound to the row named by a value typed for this save or send. Another step that starts work
+    in between ends the search: it, not this one, may be what put the row there."""
+    effect = steps[i].validation.effect
+    if effect is None or effect.kind not in {"save", "send"}:
         return None
+    typed = ["{{" + b + "}}" for b in _typed_in_this_entry(steps, i)]
     for j in range(i + 1, len(steps)):
-        if made & set(steps[j].consumes):
+        row = steps[j].entity_binding
+        # A "contains" binding nobody agreed to is inert at run time (resolution.js::isInertBinding).
+        if (row is not None and row.container_selector and row.identifier in typed
+                and (row.match != "contains" or row.confirmed)):
             return EffectCheck(rung="completed", witness="later_step",
-                               probe={"type": "later_step", "step": step_keys(steps)[j]},
-                               plain="a later step that needs the file this one makes worked")
+                               probe={"type": "later_step", "row_step": step_keys(steps)[j], "key": row.identifier},
+                               plain="a later step that opens what you just made worked")
+        if steps[j].validation.effect is not None:
+            return None
     return None
 
 

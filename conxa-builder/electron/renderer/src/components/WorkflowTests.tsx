@@ -11,6 +11,8 @@ import {
   type Workflow,
 } from '@/api/workflowsApi'
 import { getGroupAuthStatus } from '@/api/groupsApi'
+import { unsureTestLabel } from '@/lib/status'
+import { cn } from '@/lib/utils'
 import { RunGateDialog } from '@/components/RunGateDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -239,6 +241,14 @@ function testStatusBadge(wf: Workflow) {
       </Badge>
     )
   }
+  const unsure = unsureTestLabel(wf)
+  if (unsure) {
+    return (
+      <Badge variant="outline" className="shrink-0 border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-300">
+        ▲ {unsure}
+      </Badge>
+    )
+  }
   return (
     <Badge variant="outline" className="shrink-0 border-zinc-500/30 bg-zinc-500/10 text-[10px] text-zinc-400">
       Not tested yet
@@ -448,8 +458,8 @@ export function WorkflowTestRow({
           {questionsOpen && (
             <p className="mt-0.5 text-xs text-amber-400">Answer Studio’s questions first. Open the workflow’s conversation to answer them.</p>
           )}
-          {wf.last_test_status === 'failed' && wf.last_test_error && !runError && logs.length === 0 && (
-            <p className="mt-0.5 truncate text-xs text-red-300">{formatRuntimeError(wf.last_test_error)}</p>
+          {(wf.last_test_status === 'failed' || unsureTestLabel(wf)) && wf.last_test_error && !runError && logs.length === 0 && (
+            <p className={cn('mt-0.5 truncate text-xs', unsureTestLabel(wf) ? 'text-amber-300' : 'text-red-300')}>{formatRuntimeError(wf.last_test_error)}</p>
           )}
         </div>
 

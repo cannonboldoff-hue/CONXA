@@ -17,7 +17,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const pageScripts = require("../../app/page_scripts");
-const { runPlan, noteTypedBox, checkTypedBoxes, dismissNativeQuestions } = require("../../app/run");
+const { runPlan, noteTypedBox, checkTypedBoxes, typedRecheckKeys, dismissNativeQuestions } = require("../../app/run");
 const { buildForkRequest } = require("../../app/fork_pause");
 
 // ─── BUILD-110 (1): the page functions ─────────────────────────────────────────────────────
@@ -104,6 +104,32 @@ test("a step the compiler did not list is not noted (no cost on workflows withou
   await noteTypedBox(ctx, state, typedStep("other", "x", "X"), null, async () => { asked = true; return null; });
   assert.strictEqual(asked, false);
   assert.ok(!state.typedBoxes);
+});
+
+test("a box that rewrites the same number when left is not a change; a different number still is", () => {
+  const same = [["1000", "1,000.00"], ["1000", "$1,000.00"], ["1234.5", "1.234,50"], ["100000", "1,00,000"], ["-25", "-$25.00"]];
+  for (const [typed, shown] of same) assert.strictEqual(pageScripts.typedBoxHolds(box(shown), typed), "same", `${typed} -> ${shown}`);
+  const changed = [["1000", "1,000.01"], ["1000", "10000"], ["1000", "-1,000"], ["1000", "1.000"], ["007", "7"],
+    ["1000", ""], ["Acme 1000", "Acme 1,000"], ["4111111111111111", "4111 1111 1111 1111"]];
+  for (const [typed, shown] of changed) assert.strictEqual(pageScripts.typedBoxHolds(box(shown), typed), "different", `${typed} -> ${shown}`);
+});
+
+test("sends inside a loop, a popup option or a called workflow name their boxes too; a send takes them", async () => {
+  const send = (k) => sendStep([k]);
+  const keys = typedRecheckKeys([[
+    send("a"),
+    { type: "for_each", steps: [send("b")] },
+    { type: "outcome_fork", states: [{ options: [{ steps: [send("c")] }] }] },
+    { type: "wait_for_one_of", options: [{ steps: [send("d")] }] },
+  ], [[send("e")]]]);
+  assert.deepStrictEqual([...keys].sort(), ["a", "b", "c", "d", "e"]);
+
+  const boxes = { k1: box("Ada") };
+  const { ctx, state } = runState({ name: "Ada" });
+  await noteTypedBox(ctx, state, typedStep("k1", "{{name}}", "Name"), null, fakeFinder(boxes));
+  await checkTypedBoxes(ctx, state, send("k1"), 1, null, fakeFinder(boxes));
+  boxes.k1.value = ""; // the form emptied itself after sending
+  await checkTypedBoxes(ctx, state, send("k1"), 2, null, fakeFinder(boxes)); // a later row that typed nothing
 });
 
 // ─── BUILD-110 (2): the second box reuses the first box's run input ────────────────────────

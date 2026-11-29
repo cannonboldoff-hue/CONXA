@@ -109,3 +109,23 @@ def test_a_delete_on_one_row_gets_what_you_removed_is_gone_whatever_the_model_ra
     assert len(gone) == 1 and gone[0].probe["delta"] == -1 and gone[0].probe["key"] == "Sauce Labs Onesie"
     assert gone[0].rung == "result_exists"
     assert not any(c.probe.get("type") == "row_with_identity" for c in no_row.validation.effect.checks), "no row, no check"
+
+
+def test_a_save_whose_row_a_later_step_opens_is_proven_by_that_step():
+    from conxa_compile.compiler.proof_picker import add_page_side_proof
+    from conxa_core.models.skill_spec import EntityBinding
+
+    row = lambda **kw: SkillStep(action={"action": "click"}, url=FORM, entity_binding=EntityBinding(
+        container_selector="table tr", identifier=kw.pop("identifier", "{{item_title}}"), source="input", **kw))
+    steps = [_typed(), _save(), row()]
+    check = later_step(steps, 1)
+    assert check.probe == {"type": "later_step", "row_step": step_keys(steps)[2], "key": "{{item_title}}"}
+    assert "step" not in check.probe, "an older runtime must ignore it, not count it without the was-it-new look"
+    add_page_side_proof(steps)
+    assert [c.probe["type"] for c in steps[1].validation.effect.checks if c.witness == "later_step"] == ["later_step"]
+
+    assert later_step([_typed(), _save(), row(identifier="{{other}}")], 1) is None, "a row named by something else"
+    assert later_step([_typed(), _save(), row(identifier="Alpha")], 1) is None, "a fixed row, not what was typed"
+    assert later_step([_typed(), _save(), row(match="contains")], 1) is None, "an inert binding"
+    assert later_step([_typed(), _save(), _save(label="Save again"), row()], 1) is None, "another save may have made it"
+    assert later_step([_save(), row()], 0) is None, "nothing typed"

@@ -1381,6 +1381,9 @@ async function _handleToolCall(name, args, extra) {
     // needed (see proof.js / run.js::proveStep). Across every skill in this run.
     const _proofSteps = [];
     const _proofNotes = [];
+    const _proofItems = []; // repeated steps that ended with some items proven and some not (proof.itemsText)
+    let _partly = false;
+    let _nothingProven = false;
     if (_overrideAppliedCount) _runTracker.emit("override_applied", { n: _overrideAppliedCount });
 
     // Signal agent-mediated recovery retry (Tier 3/4) when resuming mid-plan.
@@ -2166,6 +2169,11 @@ async function _handleToolCall(name, args, extra) {
           if (result && result.proof) {
             _proofSteps.push(...result.proof.steps.map((p) => ({ ...p, skill: entry.slug })));
             for (const n of result.proof.notes) if (!_proofNotes.includes(n)) _proofNotes.push(n);
+            if (result.proof.items) {
+              _proofItems.push(...result.proof.items.map((r) => ({ ...r, skill: entry.slug })));
+              _partly = _partly || !!result.proof.partly;
+              _nothingProven = _nothingProven || !!result.proof.nothingProven;
+            }
           }
           if (result && Array.isArray(result.dryRunSkipped) && result.dryRunSkipped.length) {
             _dryRunSkipped.push(...result.dryRunSkipped.map(s => ({ ...s, slug: entry.slug })));
@@ -2257,7 +2265,8 @@ async function _handleToolCall(name, args, extra) {
       }
 
       // The run's outcome from what its steps proved. A dry run withheld its risky steps, so it claims no more.
-      const _outcome = _dryRunSkipped.length ? "done" : proofMod.runOutcome({ notes: _proofNotes.length });
+      const _outcome = _dryRunSkipped.length ? "done"
+        : proofMod.runOutcome({ stopped: _nothingProven && !_partly, partly: _partly, notes: _proofNotes.length });
       _runTracker.emit("wf_ok", {
         dur: Date.now() - _wfStartAt,
         tot: resolved.reduce((n, r) => n + r.steps.length, 0),
@@ -2293,12 +2302,14 @@ async function _handleToolCall(name, args, extra) {
       const skippedNote = _skippedByInput.length
         ? `\n\nSkipped because an input was empty or different:\n${_skippedByInput.map(x => `  - ${x.intent || `step ${x.index + 1}`} (${x.input})`).join("\n")}`
         : "";
-      const content = [{ type: "text", text: `${leadWord} URL: ${url}${downloadNote}${outputNote}${skippedNote}${checkNote}${warningNote}${dryRunNote}\n(run_id: ${_runId})` }];
+      const itemsNote = _proofItems.length ? `\n\n${proofMod.itemsText(_proofItems)}` : "";
+      const content = [{ type: "text", text: `${leadWord} URL: ${url}${itemsNote}${downloadNote}${outputNote}${skippedNote}${checkNote}${warningNote}${dryRunNote}\n(run_id: ${_runId})` }];
       if (shot) content.push({ type: "image", data: shot.toString("base64"), mimeType: "image/png" });
       // `outcome` first for any caller that reads structure, the leading words above for everyone else.
       return { content, structuredContent: {
         outcome: _outcome,
         steps: _proofSteps.slice(0, 200),
+        ...(_proofItems.length ? { items: _proofItems.slice(0, 20) } : {}),
         ...(outputNames.length ? { outputs: { ..._outputs } } : {}),
       } };
 
@@ -2653,6 +2664,18 @@ async function _handleToolCall(name, args, extra) {
           steps: [..._proofSteps, ...((runErr.proof && runErr.proof.steps) || [])].slice(0, 200),
         };
       }
+      // A repeated step that stopped (or was already half done): say what happened to each item. Stopped with earlier
+      // items proven is "Partly done.", still an error result.
+      const _failItems = [..._proofItems, ...(runErr.items || [])];
+      if (failResp && Array.isArray(failResp.content) && _failItems.length) {
+        const partly = _partly || runErr.partlyDone === true;
+        failResp.content.unshift({ type: "text", text: `${partly ? `${proofMod.leadWord("partly_done")} ` : ""}${proofMod.itemsText(_failItems)}` });
+        failResp.structuredContent = {
+          ...(failResp.structuredContent || { steps: _proofSteps.slice(0, 200) }),
+          ...(partly ? { outcome: "partly_done" } : {}),
+          items: _failItems.slice(0, 20),
+        };
+      }
       if (failResp && runErr.fault && runErr.faultKind === "page_size") {
         // The test browser was not showing the page at its normal size (a minimized window): the run could not be
         // trusted, which says nothing about the workflow. Studio reads this and leaves the last test result alone.
@@ -2699,7 +2722,7 @@ async function _handleToolCall(name, args, extra) {
       // would let a step_overrides candidate pick a different (possibly wrong) element or row.
       const parkable = _failedPage && _effAgentEnabled && resolved.length === 1
         && typeof runErr.failedAt === "number" && !runErr.session_expired && !runErr.cancelled
-        && !runErr.destructiveHalt && !runErr.entityNotFound
+        && !runErr.destructiveHalt && !runErr.entityNotFound && !runErr.partlyDone
         && !runErr.forkDecisionNeeded && !runErr.badInput && !runErr.fault && !runErr.agentSpanRefused && !runErr.handoverFailed;
       if (parkable) {
         const timer = setTimeout(() => { _discardPark(_parkKey, "ttl"); }, PARK_TTL_MS);

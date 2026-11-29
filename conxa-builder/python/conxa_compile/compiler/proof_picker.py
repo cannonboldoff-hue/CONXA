@@ -117,14 +117,16 @@ def add_page_side_proof(steps: list[SkillStep]) -> None:
     entered now shows up on the page" unless it already has a check that looks at the page. Its only other proof is
     "the app accepted the request", which a page-only form never sends; a stray ad or analytics request answered it
     by chance (WF-3 A: four Submits "proven" that way, the fifth unconfirmed). A delete on one row of a list gets
-    "what you removed is gone from the page" the same way (WF-3 Leg B: a cart kept in the browser)."""
+    "what you removed is gone from the page" the same way (WF-3 Leg B: a cart kept in the browser). A save or send whose
+    row a later step acts on also gets the later-step check: it needs no model either."""
     for i, step in enumerate(steps):
         effect = step.validation.effect
         if effect is None or effect.kind not in {"save", "send", "delete"}:
             continue
-        if any(c.role != "veto" and c.witness in {"renderer", "fresh_look", "later_step"} for c in effect.checks):
-            continue
-        apply_picks(steps, i, [("row_with_identity", 1.0)])
+        if not any(c.role != "veto" and c.witness in {"renderer", "fresh_look", "later_step"} for c in effect.checks):
+            apply_picks(steps, i, [("row_with_identity", 1.0)])
+        if effect.kind != "delete":
+            apply_picks(steps, i, [("later_step", 1.0)])
 
 
 def run_proof_picker(steps: list[SkillStep], session_root: Path | None = None) -> dict[str, Any]:

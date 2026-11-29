@@ -200,7 +200,11 @@ def _mine_checks(ev: dict[str, Any], kind: str) -> list[EffectCheck]:
         # Layer 1 of the design, true on any website: the app was sent a data-changing request and answered it. Only
         # offered for a step the recorder saw one after (a page that sends nothing never gets this check); a recording
         # with no request log leaves the flag unset and keeps it.
-        add(rung="completed", witness="transport", probe={"type": "request_chain", "method": "mutating", "status": "2xx"},
+        # `route` (sent_routes): then only the address the recording was answered on counts. Its own key, so an older
+        # runtime reads the check as before.
+        route = str((ev.get("extras") or {}).get("sent_route") or "")
+        add(rung="completed", witness="transport",
+            probe={"type": "request_chain", "method": "mutating", "status": "2xx", **({"route": route} if route else {})},
             plain="the app accepted the request")
     mine = _own_data_words(ev)
     for words in _final_words(ev):
@@ -297,6 +301,33 @@ def request_evidence(events: list[dict[str, Any]], requests: dict[str, Any] | No
         return None if w is None else any(w[0] <= t < w[1] for t in sent)
 
     return sent_in
+
+
+def sent_routes(events: list[dict[str, Any]], requests: dict[str, Any] | None) -> dict[int, str]:
+    """``{event index: "POST /files/:id"}``: the one data-changing address the app answered with success after that
+    event. Left out, so the check stays "any request was answered", when an event has several, when the same address
+    was also used before the first event or after another one (a page's own background traffic), or when it holds a
+    value the person typed (it would differ every run)."""
+    sent_in = request_evidence(events, requests)
+    if sent_in is None:
+        return {}
+    answered = [(float(r["t"]), f"{r['method']} {r['route']}") for r in requests["mutating"]
+                if isinstance(r, dict) and r.get("route") and isinstance(r.get("t"), (int, float))
+                and 200 <= int(r.get("status") or 0) < 300]
+    times = [_ms(e) for e in events]
+    seen_in: dict[str, set[int]] = {}
+    for t, key in answered:
+        before = [i for i, t0 in enumerate(times) if t0 is not None and t0 <= t]
+        # The last event before the request; -1 = before anything the person did. More than 10 s after it: nobody's.
+        at = before[-1] if before else -1
+        seen_in.setdefault(key, set()).add(at if at < 0 or t - times[at] < 10_000 else -1)
+    typed = {v for e in events if len(v := str((e.get("action") or {}).get("value") or "").strip().casefold()) >= 3}
+    out: dict[int, str] = {}
+    for i in range(len(events)):
+        keys = [k for k, at in seen_in.items() if i in at]
+        if len(keys) == 1 and seen_in[keys[0]] == {i} and not any(v in keys[0].casefold() for v in typed):
+            out[i] = keys[0]
+    return out
 
 
 def choose_file_presses(events: list[dict[str, Any]], requests: dict[str, Any] | None) -> dict[int, int]:

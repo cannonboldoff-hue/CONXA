@@ -213,3 +213,17 @@ test("assertionRung: a required 'gone' check on a box that was there before is c
   assert.strictEqual(proof.assertionRung({ type: "selector_absent", required: true }), "accepted");
   assert.strictEqual(proof.assertionRung({ type: "selector_absent", required: false, fresh: true }), "accepted");
 });
+
+test("a repeated step's items: partly only when something is proven and something is not", () => {
+  const { itemsVerdict, itemsText } = require("../../app/proof");
+  const of = (...s) => itemsVerdict(s.map((status) => ({ status })));
+  assert.strictEqual(of("done", "failed"), "partly");
+  assert.strictEqual(of("done", "not_confirmed", "not_started"), "partly");
+  assert.strictEqual(of("failed", "failed"), "none");
+  assert.strictEqual(of("done", "done", "skipped"), null);
+  assert.strictEqual(of("not_confirmed", "not_confirmed"), null, "already said as 'please check'");
+  const text = itemsText([{ step: 0, redo: { files: "c" }, items: [{ item: "a", status: "done" }, { item: "b", status: "not_confirmed" }, { item: "c", status: "not_started" }] }]);
+  assert.match(text, /1 of 3 item\(s\) in the repeated step 1 are done/);
+  assert.match(text, /b: not confirmed, check it before doing it again/);
+  assert.match(text, /run again with files = c\./);
+});

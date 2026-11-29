@@ -171,6 +171,38 @@ function outcomeFromText(text) {
   return null;
 }
 
+// ── A repeated step, item by item (PROOF-1) ─────────────────────────────────────────────────
+// An item is "done" (every step for it passed and was proven), "not_confirmed" (it may have happened), "failed" (nothing
+// was sent for it), "not_started", or "skipped" (the author said to skip it). Nothing is ever redone by the runtime.
+const ITEM_WORDS = Object.freeze({
+  done: "done",
+  not_confirmed: "not confirmed, check it before doing it again",
+  failed: "failed",
+  not_started: "not started",
+  skipped: "skipped",
+});
+const UNPROVEN = Object.freeze(["not_confirmed", "failed", "not_started"]);
+
+/** "partly" (some items proven, some not), "none" (something failed and nothing is proven) or null (nothing to add). */
+function itemsVerdict(items) {
+  const has = (s) => items.some((x) => x.status === s);
+  if (has("done")) return items.some((x) => UNPROVEN.includes(x.status)) ? "partly" : null;
+  return has("failed") ? "none" : null;
+}
+
+/** The lines a person reads: every item with what happened to it, and the value that would run only the rest. */
+function itemsText(reports) {
+  return (reports || []).map((r) => {
+    const done = r.items.filter((x) => x.status === "done").length;
+    const lines = r.items.slice(0, 50).map((x) => `  - ${x.item}: ${ITEM_WORDS[x.status] || x.status}`);
+    if (r.items.length > 50) lines.push(`  - and ${r.items.length - 50} more`);
+    const redo = r.redo
+      ? `\nTo do only what was not done, run again with ${Object.entries(r.redo).map(([k, v]) => `${k} = ${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ")}.`
+      : "";
+    return `${done} of ${r.items.length} item(s) in the repeated step ${r.step + 1} are done.\n${lines.join("\n")}${redo}`;
+  }).join("\n\n");
+}
+
 /** Plain-language note for a step that finished without the proof it needed. */
 function unconfirmedNote(step, index) {
   // Only words a person would say: the compiler's own description, else an intent that is already a sentence.
@@ -184,5 +216,5 @@ function unconfirmedNote(step, index) {
 module.exports = {
   ANSWERS, RUNGS, WITNESSES, VERDICTS, OUTCOMES,
   judge, nextMove, effectKind, safeToRepeat, requiredRungFor, assertionRung, runOutcome,
-  leadWord, outcomeFromText, unconfirmedNote,
+  leadWord, outcomeFromText, unconfirmedNote, itemsVerdict, itemsText,
 };

@@ -25,6 +25,8 @@ export type Workflow = {
   last_test_at: number | null
   last_test_status: 'passed' | 'failed' | 'never'
   last_test_error: string | null
+  /** How a test that was neither a pass nor a failure ended (e.g. "couldnt_confirm"). */
+  last_test_outcome?: { outcome?: string } | null
   last_test_inputs: Record<string, unknown>
   signed_off: boolean
   compile_status: 'ok' | 'review_needed' | 'failed' | null
@@ -251,6 +253,7 @@ export type SkillPackStatusWorkflow = {
   skill_id: string | null
   signed_off: boolean
   last_test_status: 'passed' | 'failed' | 'never'
+  last_test_outcome?: { outcome?: string } | null
 }
 
 /** Read-only status for the Publish / Build Installer pages — is the

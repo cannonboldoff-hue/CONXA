@@ -37,6 +37,13 @@ export type WorkflowGlyphInput = {
   stage: string
   session_id?: string | null
   last_test_status?: 'passed' | 'failed' | 'never' | string
+  last_test_outcome?: { outcome?: string } | null
+}
+
+/** A last test that ran but could not be judged: stored as neither passed nor failed, and named as such. */
+export function unsureTestLabel(wf: Pick<WorkflowGlyphInput, 'last_test_outcome'>): "Couldn’t confirm" | 'Partly done' | null {
+  const outcome = wf.last_test_outcome?.outcome
+  return outcome === 'couldnt_confirm' ? "Couldn’t confirm" : outcome === 'partly_done' ? 'Partly done' : null
 }
 
 export type WorkflowGlyph = { kind: StatusKind; note: string }
@@ -62,7 +69,7 @@ export function workflowGlyph(wf: WorkflowGlyphInput): WorkflowGlyph {
     case 'needs_test':
       return wf.last_test_status === 'failed'
         ? { kind: 'fail', note: 'Latest test failed' }
-        : { kind: 'warn', note: 'Needs a test' }
+        : { kind: 'warn', note: unsureTestLabel(wf) ?? 'Needs a test' }
     case 'ready':
       return { kind: 'ok', note: '' }
     case 'error':
@@ -119,8 +126,8 @@ export function interimProgress(wf: ProgressInput): ProgressRow[] {
     },
     {
       label: 'Test',
-      kind: wf.last_test_status === 'passed' ? 'ok' : wf.last_test_status === 'failed' ? 'fail' : 'none',
-      note: wf.last_test_status === 'passed' ? 'Passed' : wf.last_test_status === 'failed' ? 'Failed' : 'Not tested yet',
+      kind: wf.last_test_status === 'passed' ? 'ok' : wf.last_test_status === 'failed' ? 'fail' : unsureTestLabel(wf) ? 'warn' : 'none',
+      note: wf.last_test_status === 'passed' ? 'Passed' : wf.last_test_status === 'failed' ? 'Failed' : unsureTestLabel(wf) ?? 'Not tested yet',
     },
     { label: 'Approve', kind: wf.signed_off ? 'ok' : 'none', note: wf.signed_off ? 'Approved' : 'Not approved' },
   ]
