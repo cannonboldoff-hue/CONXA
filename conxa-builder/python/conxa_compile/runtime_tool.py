@@ -5,7 +5,7 @@ subprocess and drives its stdio MCP protocol. Depends on conxa_runtime.py
 for runtime-directory resolution (RuntimeToolError, _runtime_exe); nothing
 in conxa_runtime.py calls back into this.
 
-The runtime process is cached and reused across calls (keyed by exe + CONXA_DIR)
+The runtime process is cached and reused across calls (keyed by exe, CONXA_DIR and the caller's env)
 instead of being spawned fresh every time — see the module-level `_cache` below.
 The runtime app itself is built for a long-lived process (run registry, host
 locks, its own browser-instance cache all assume many execute_skill calls over
@@ -36,6 +36,16 @@ _ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 # realistic test -> tweak workflow -> retest cadence without leaving a Chromium-
 # holding process alive indefinitely once the user steps away.
 _IDLE_TIMEOUT_S = 300
+
+
+def _idle_timeout_s(env: dict[str, str] | None) -> float:
+    """A run parked on a question has no call in flight, so the idle close must outlast the park window the caller
+    asked the runtime for (BUILD-96 (3)); a minute spare covers an answer arriving at the last moment."""
+    try:
+        park_s = int((env or {}).get("CONXA_RECOVERY_PARK_TTL_MS") or 0) / 1000
+    except ValueError:
+        park_s = 0
+    return max(_IDLE_TIMEOUT_S, park_s + 60 if park_s else 0)
 
 
 class _PersistentRuntimeProcess:
@@ -264,7 +274,7 @@ def call_runtime_tool(
 ) -> dict:
     """Call a tool on the local MCP stdio runtime and return its JSON-RPC result.
 
-    The underlying runtime process is cached per (exe, CONXA_DIR) and reused across
+    The underlying runtime process is cached per (exe, CONXA_DIR, env) and reused across
     calls — see `_cache` above — so a caller making a single call sees identical
     behavior to before (cold spawn, one `initialize`, one `tools/call`), while a
     caller that calls again shortly after skips straight to `tools/call` on the
@@ -324,7 +334,9 @@ def call_runtime_tool(
             or os.environ.get("CONXA_EXECUTION_DEADLINE_MS", "1800000"),
     }
 
-    key = f"{exe}|{effective_conxa_dir}"
+    # A process reads its environment once, at spawn: a caller that asks for different settings needs its own process,
+    # and every call about one run (resume, cancel) must pass the same ``env`` to reach it.
+    key = f"{exe}|{effective_conxa_dir}|{sorted((env or {}).items())}"
     current_version_tag = _staged_version_tag(effective_conxa_dir)
     deadline = time.monotonic() + timeout_s
 
@@ -404,7 +416,7 @@ def call_runtime_tool(
         with _cache_lock:
             entry.active_calls -= 1
             if entry.active_calls <= 0 and _cache.get(key) is entry:
-                timer = threading.Timer(_IDLE_TIMEOUT_S, _teardown_if_idle, args=(key,))
+                timer = threading.Timer(_idle_timeout_s(env), _teardown_if_idle, args=(key,))
                 timer.daemon = True
                 entry.idle_timer = timer
                 timer.start()

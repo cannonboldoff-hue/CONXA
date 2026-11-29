@@ -53,7 +53,7 @@ function useAction(threadId: string) {
   return { busy, run }
 }
 
-type InputSpec = { id: string; label: string; type: string; options: string[]; required: boolean; value: string | number | boolean; suspect?: boolean; columns?: string[]; secret?: boolean }
+type InputSpec = { id: string; label: string; type: string; options: string[]; required: boolean; value: string | number | boolean; suspect?: boolean; columns?: string[]; secret?: boolean; file?: boolean }
 
 /** Test inputs: fill them in the way a real request would, then run. Nothing is published by a test. */
 export function TestInputsCard({ threadId, item }: CardProps) {
@@ -74,6 +74,11 @@ export function TestInputsCard({ threadId, item }: CardProps) {
     const next = cur.slice(0, box.selectionStart ?? cur.length) + text.replace(/\r\n?/g, '\n') + cur.slice(box.selectionEnd ?? cur.length)
     setValues((v) => ({ ...v, [id]: next }))
     setMultiline((m) => ({ ...m, [id]: true }))
+  }
+  // A person should never have to type a full path: pick the file, or a folder to send every file in it.
+  const browse = async (id: string, directory: boolean) => {
+    const picked = await window.conxa.pickFile({ directory })
+    if (picked?.[0]) setValues((v) => ({ ...v, [id]: picked[0] }))
   }
   const state = String(item.state)
   const irreversible = (Array.isArray(item.irreversible) ? item.irreversible : []) as string[]
@@ -117,7 +122,7 @@ export function TestInputsCard({ threadId, item }: CardProps) {
           return (
             <div key={s.id}>
               <label htmlFor={`ti-${s.id}`} className="text-sm text-[var(--text-primary)]">{s.label}</label>
-              <span className="ml-2 text-xs text-[var(--text-meta)]">{s.columns ? 'Table' : s.type === 'date' ? 'Date' : s.options.length ? 'Choice' : s.secret ? 'Hidden' : 'Text'} · {s.required ? 'required' : 'optional'}</span>
+              <span className="ml-2 text-xs text-[var(--text-meta)]">{s.columns ? 'Table' : s.file ? 'File' : s.type === 'date' ? 'Date' : s.options.length ? 'Choice' : s.secret ? 'Hidden' : 'Text'} · {s.required ? 'required' : 'optional'}</span>
               {s.columns ? (
                 <>
                   <textarea
@@ -177,7 +182,16 @@ export function TestInputsCard({ threadId, item }: CardProps) {
                   className="mt-1 font-mono text-sm"
                 />
               )}
-              {bad && <p className="mt-1 text-xs text-status-error">✕ Required — the workflow types this in.</p>}
+              {s.file && (
+                <>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => void browse(s.id, false)}>Choose file</Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void browse(s.id, true)}>Choose folder</Button>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-meta)]">A folder uploads every file in it, where the page accepts many files.</p>
+                </>
+              )}
+              {bad && <p className="mt-1 text-xs text-status-error">✕ Required — the workflow {s.file ? 'uploads this' : 'types this in'}.</p>}
               {s.suspect && <p className="mt-1 text-xs text-[var(--text-meta)]">The last test couldn’t find what this points to — check the value.</p>}
             </div>
           )

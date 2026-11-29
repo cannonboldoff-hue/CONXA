@@ -349,7 +349,7 @@ ipcMain.handle("dialog:save-installer", async (_e, srcPath) => {
 });
 
 ipcMain.handle("dialog:pick-file", async (event, opts) => {
-  const { filters, defaultPath, multiple } = opts ?? {};
+  const { filters, defaultPath, multiple, directory } = opts ?? {};
   // Surface the Studio window above whatever else has focus (e.g. the recording browser
   // window) before showing the dialog — see the file-picker-request flow in
   // RecordWorkflowDialog.tsx.
@@ -376,7 +376,7 @@ ipcMain.handle("dialog:pick-file", async (event, opts) => {
     }
   }
   const dialogOpts = {
-    properties: multiple ? ["openFile", "multiSelections"] : ["openFile"],
+    properties: directory ? ["openDirectory"] : multiple ? ["openFile", "multiSelections"] : ["openFile"],
     ...(Array.isArray(filters) && filters.length ? { filters } : {}),
     ...(resolvedDefaultPath ? { defaultPath: resolvedDefaultPath } : {}),
   };

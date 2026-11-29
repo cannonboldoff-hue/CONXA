@@ -47,6 +47,8 @@ declare global {
         filters?: { name: string; extensions: string[] }[];
         defaultPath?: string;
         multiple?: boolean;
+        /** Pick a folder instead of a file. */
+        directory?: boolean;
       }) => Promise<string[] | null>;
       saveInstaller: (srcPath: string) => Promise<{ ok: boolean; filePath?: string }>;
       raiseWindow: (raise: boolean) => Promise<void>;

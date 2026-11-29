@@ -134,7 +134,10 @@ export const flowAutofixStop = (workflowId: string) => cmd<{ ok: boolean }>('flo
 export const flowInvestigate = (workflowId: string) => cmd<{ ok: boolean }>('flow_investigate', { workflow_id: workflowId })
 
 export type StudioSettings = { autofix_enabled: boolean }
-export const getStudioSettings = () => cmd<{ settings: StudioSettings }>('get_studio_settings')
+/** Settings, plus two things Studio must say on screen: it is running older code than the checkout (developers only),
+ * and how many saved sign-ins could not be locked. */
+export const getStudioSettings = () =>
+  cmd<{ settings: StudioSettings; stale_code?: boolean; unlocked_sign_ins?: number }>('get_studio_settings')
 export const setStudioSettings = (s: Partial<StudioSettings>) => cmd<{ settings: StudioSettings }>('set_studio_settings', s)
 
 /** Run one of the lifecycle's actions by id (the action strip). Same table and commands chat uses. */

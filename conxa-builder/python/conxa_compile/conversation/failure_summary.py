@@ -79,6 +79,39 @@ _DOWNLOAD_OTHER = "The file couldn’t be downloaded."
 _EMPTY_VALUE = re.compile(r"holds no value to extract", re.I)
 _EMPTY_VALUE_SENTENCE = "The value this step reads was empty on the page, so the test stopped instead of using nothing."
 
+# The runtime's other "bad input" stops (handlers.js, run.js, fork.js, resolution.js): each names its own cause instead
+# of the one "one of the values" sentence (RT-19 (2)). First match wins; {0} is the pattern's first group.
+_SETUP = "This step is set up wrongly. Open it in Human Edit, or choose “Build again”."
+_BAD_VALUES: list[tuple[re.Pattern[str], str]] = [(re.compile(p, re.I), s) for p, s in (
+    (r"isn't a valid choice for", "The value that answers a popup isn’t one of its buttons."),
+    (r"is not one of the choices for", "The answer given for a popup isn’t one of its buttons."),
+    (r"The popup changed", "The popup’s buttons have changed since you recorded it, so the chosen answer is no longer there."),
+    (r"is not one of:|is not a valid subset of", "A value you gave isn’t one of the choices the page offers. Pick one of them, then test again."),
+    (r"is not a valid date", "A date you gave couldn’t be read. Write it like 2026-09-25."),
+    (r"accepts only one file", "This upload takes one file, but several were given. Give a single file instead of a folder."),
+    (r"recorded download for this step didn't produce", "There was no file to upload, because the earlier download in this test didn’t produce one."),
+    (r"address refers to .+ which has no value", "The page address needs a value that wasn’t given. Fill in every box on the test card, then run it again."),
+    (r"needs .+, but the value is empty", "This workflow needs a value that wasn’t given. Fill in every box on the test card, then run it again."),
+    (r"Row (\d+) of the table", "Row {0} of the table is missing a value. Fill in every column, then run it again."),
+    (r"table of values for this loop is not a list", "The table of values couldn’t be read. Give one row per line with every column filled in."),
+    (r"does not match the expected pattern", "The value read from the page isn’t in the form this step expects, so the test stopped."),
+    (r"wait_until: waited \d+s", "The test waited for something on the page, but it didn’t happen in time."),
+    (r"Clipboard: (?:there is no text to copy|the clipboard is empty)", "There was nothing to copy or paste at this step."),
+    (r"Clipboard: no valid name", _SETUP),
+    (r"Clipboard:", "The browser wouldn’t let this step use copy and paste on this page."),
+    (r"wait_until:|This drag has no|no valid output name|extract pattern is not a valid|no valid column names|max_iterations"
+     r"|branch step has no options|outcome_fork step has no states|was not loaded for this run|cannot be called from here", _SETUP),
+)]
+
+
+def _bad_value(text: str) -> str:
+    for pattern, sentence in _BAD_VALUES:
+        match = pattern.search(text)
+        if match:
+            return sentence.format(*match.groups())
+    return ""
+
+
 # A part the AI agent did on its own ended without finishing (runtime server.js: "Agent span at step N ended (<code>): ...").
 # The reason is known exactly, so it is said, not hidden behind the generic line (WF-13).
 _SPAN_ENDED = re.compile(r"Agent span at step \d+ ended \((\w+)\):\s*(.*)", re.I | re.S)
@@ -120,6 +153,8 @@ def summarize(message: str, failure_kind: str | None = None, candidates: list[st
         sentence = next((s for p, s in _DOWNLOAD_REASONS if p.search(text)), _DOWNLOAD_OTHER)
     elif _EMPTY_VALUE.search(text):
         sentence = _EMPTY_VALUE_SENTENCE
+    elif failure_kind == "bad_input" and _bad_value(text):
+        sentence = _bad_value(text)
     elif failure_kind in _KIND_FIRST:
         sentence = _BY_KIND[failure_kind]
     elif (failure_kind or "").startswith("fault:"):

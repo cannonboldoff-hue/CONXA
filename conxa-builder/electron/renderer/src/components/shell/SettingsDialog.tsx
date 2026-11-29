@@ -2,6 +2,7 @@ import { tourActive, useTourStore } from '@/store/tourStore'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogOut, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import { getStudioSettings, setStudioSettings } from '@/api/conversationApi'
 import { EntitlementMeters } from '@/components/EntitlementMeters'
 import { Button } from '@/components/ui/button'
@@ -35,6 +36,27 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+const useStudioStatus = () =>
+  useQuery({ queryKey: ['studio-settings'], queryFn: getStudioSettings, retry: false, refetchOnMount: 'always' })
+
+const unlockedSentence = (n: number) =>
+  `${n} saved sign-in${n === 1 ? '' : 's'} couldn’t be locked, so a copy of ${n === 1 ? 'that file' : 'those files'} would work on another computer. Restart Build Studio to try again.`
+
+// One pop-up per start of Studio, however often the shell is remounted.
+let warnedUnlocked = false
+
+function SignInLockRow() {
+  const n = useStudioStatus().data?.unlocked_sign_ins
+  if (n === undefined) return null
+  return (
+    <div className={cn(BOX, 'mt-3')}>
+      <Row label="Saved sign-ins">
+        {n > 0 ? <span className="text-status-warn">▲ {unlockedSentence(n)}</span> : 'Locked to this Windows account.'}
+      </Row>
+    </div>
+  )
+}
+
 function AccountTab() {
   const { identity, setIdentity } = useAuth()
   const [signOutNote, setSignOutNote] = useState<string | null>(null)
@@ -60,6 +82,7 @@ function AccountTab() {
       </Button>
     </div>
     {signOutNote && <p className="mt-2 text-sm text-[var(--text-meta)]">{signOutNote}</p>}
+    <SignInLockRow />
     </>
   )
 }
@@ -67,7 +90,7 @@ function AccountTab() {
 /** The find-the-cause switch: after a failed test, explain why and propose one fix; nothing changes until the person presses Apply. */
 function TestingTab() {
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['studio-settings'], queryFn: getStudioSettings, retry: false })
+  const q = useStudioStatus()
   const m = useMutation({
     mutationFn: (autofix_enabled: boolean) => setStudioSettings({ autofix_enabled }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['studio-settings'] }),
@@ -89,6 +112,7 @@ function TestingTab() {
 
 function AboutTab() {
   const touring = useTourStore((s) => tourActive(s))   // a demo in progress cannot be swapped for another
+  const staleCode = useStudioStatus().data?.stale_code
   const { status, currentVersion, check, startDownload, install } = useUpdater()
   useEffect(() => {
     if (status.phase === 'downloaded') install()
@@ -141,6 +165,11 @@ function AboutTab() {
           Replay a demo
         </Button>
       </Row>
+      {staleCode && (
+        <p className="border-b border-white/8 px-4 py-3 text-sm text-status-warn">
+          ▲ Studio is running older code than this folder. Restart Studio to use your changes.
+        </p>
+      )}
       <p className="px-4 py-3 text-xs text-[var(--text-meta)]">
         Licensed, not sold.{' '}
         <button type="button" onClick={() => void window.conxa.openExternal(TERMS_URL)} className="text-[var(--text-secondary)] underline underline-offset-2 hover:text-white">
@@ -162,6 +191,14 @@ export function SettingsDialog() {
   const tab = useShellStore((s) => s.settingsTab)
   const setOpen = useShellStore((s) => s.setSettingsOpen)
   const current = TABS.find((t) => t.id === tab) ?? TABS[0]
+  // This component is mounted for the whole session, so this is where an unlocked sign-in is said without being asked.
+  const unlocked = useStudioStatus().data?.unlocked_sign_ins ?? 0
+  useEffect(() => {
+    if (unlocked > 0 && !warnedUnlocked) {
+      warnedUnlocked = true
+      toast.warning(unlockedSentence(unlocked), { duration: 12000 })
+    }
+  }, [unlocked])
   return (
     <Dialog open={open} onOpenChange={(o) => setOpen(o)}>
       <DialogContent

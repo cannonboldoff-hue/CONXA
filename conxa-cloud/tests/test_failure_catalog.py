@@ -53,6 +53,32 @@ def test_a_failed_download_names_its_reason_not_a_bad_value(why, expect):
     assert expect in out and "values given" not in out
 
 
-def test_a_real_bad_value_keeps_the_bad_input_sentence():
-    raw = "Step 2 (upload) failed: this upload control accepts only one file, but 3 files were given"
-    assert fs.summarize(raw, "bad_input") == fs._BY_KIND["bad_input"]
+# RT-19 (2): each bad-value stop names its own cause. The raw text is the runtime's own message.
+@pytest.mark.parametrize("why, expect", [
+    ("this upload control accepts only one file, but 3 files were given", "takes one file"),
+    ('Input "plan" = "x" is not one of: a, b', "isn’t one of the choices"),
+    ('Input "tags" = "x" is not a valid subset of: a, b', "isn’t one of the choices"),
+    ('Input "due" = "soon" is not a valid date; send one like 2026-09-25', "date you gave"),
+    ("\"Later\" isn't a valid choice for answer. Valid choices: Yes, or \"ask\".", "answers a popup"),
+    ('"Later" is not one of the choices for the "Save?" popup.', "isn’t one of its buttons"),
+    ('The popup changed: "OK" is no longer one of its buttons.', "buttons have changed"),
+    ("This step's address refers to {{id}}, which has no value, so it was not opened.", "page address needs a value"),
+    ('The workflow "x" needs name, but the value is empty.', "wasn’t given"),
+    ('Row 2 of the table has no value for "email", so the loop was not run.', "Row 2 of the table"),
+    ("The table of values for this loop is not a list of rows. Give one row per line.", "couldn’t be read"),
+    (r'The value found ("ab") does not match the expected pattern \d+.', "isn’t in the form"),
+    ("wait_until: waited 30s for the text, but it did not happen", "didn’t happen in time"),
+    ("wait_until: no element was given to wait for", "set up wrongly"),
+    ("Clipboard: the clipboard is empty.", "nothing to copy or paste"),
+    ("Clipboard: the browser would not let the workflow use the clipboard on this page.", "copy and paste on this page"),
+    ("This drag has no drop target, so nothing was moved.", "set up wrongly"),
+    ("for_each step has no max_iterations — refusing to run an uncapped loop", "set up wrongly"),
+    ("upload step has no file path — the recorded download for this step didn't produce a file", "earlier download"),
+])
+def test_each_bad_value_stop_says_its_own_cause(why, expect):
+    out = fs.summarize(f"Step 2 (x) failed: {why}", "bad_input")
+    assert expect in out and "values given for this test" not in out
+
+
+def test_an_unrecognised_bad_value_keeps_the_bad_input_sentence():
+    assert fs.summarize("Step 2 (x) failed: something new", "bad_input") == fs._BY_KIND["bad_input"]

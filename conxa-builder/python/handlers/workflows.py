@@ -582,7 +582,7 @@ def _cancel_active_test_run(workflow_id: str) -> None:
     try:
         call_runtime_tool(
             tracked["runtime_dir"], "cancel_execution", {"run_id": run_id},
-            conxa_dir=tracked["conxa_dir"],
+            conxa_dir=tracked["conxa_dir"], env=tracked["env"],   # the same process as the run (BUILD-96 (3))
         )
     except Exception:
         pass
@@ -1202,7 +1202,7 @@ class WorkflowsMixin:
                 "workflow_stale",
                 "This workflow was edited after the last build. Rebuild the skill package before testing.",
             )
-        from handlers.test_flow import _built_package_has
+        from handlers.test_flow import STALE_CODE_NOTICE, _built_package_has, stale_studio_code
 
         # Otherwise the runtime answers "Skill not found: <slug>. Call list_skills." (WF-5 5.1).
         if not _built_package_has(pack.build.output_path, workflow.slug):
@@ -1244,6 +1244,8 @@ class WorkflowsMixin:
                 _cancel_active_test_run(workflow_id)
 
         _mark(f"Preparing test for {workflow.name!r}…")
+        if stale_studio_code():
+            _mark(STALE_CODE_NOTICE)
 
         # BUILD-26 (a2): captured from _phase_sink as soon as the run's own test_phase log line
         # reports it — the same run_id the runtime files failure evidence under
@@ -1295,6 +1297,8 @@ class WorkflowsMixin:
             _mark("Preparing test sandbox…")
             app_dir = _bootstrap_app_dir()
             conxa_dir, test_data_dir = ensure_test_sandbox(runtime_dir, app_dir)
+            # One env for every call about this run: runtime_tool keeps one process per env.
+            run_env = {"CONXA_DATA_DIR": str(test_data_dir), **_TEST_RUN_ENV}
             stale = stale_app_layer_files(conxa_dir)
             if stale:
                 # Dev only. The test would run an older engine than the code on this computer, and a pass or fail
@@ -1308,6 +1312,7 @@ class WorkflowsMixin:
                     "cancel_requested": False,
                     "runtime_dir": runtime_dir,
                     "conxa_dir": conxa_dir,
+                    "env": run_env,
                 }
 
             if not (conxa_dir / "conxa-app" / "current" / "server.js").is_file():
@@ -1391,7 +1396,7 @@ class WorkflowsMixin:
             result = call_runtime_tool(
                 runtime_dir, "execute_skill", run_args,
                 conxa_dir=conxa_dir,
-                env={"CONXA_DATA_DIR": str(test_data_dir), **_TEST_RUN_ENV},
+                env=run_env,
                 phase_sink=_phase_sink,
             )
             # No MCP agent is present in a Studio test run to answer an agent span's park/resume
@@ -1402,10 +1407,10 @@ class WorkflowsMixin:
                 result, run_args,
                 call=lambda args: call_runtime_tool(
                     runtime_dir, "execute_skill", args, conxa_dir=conxa_dir,
-                    env={"CONXA_DATA_DIR": str(test_data_dir), **_TEST_RUN_ENV}, phase_sink=_phase_sink),
+                    env=run_env, phase_sink=_phase_sink),
                 cancel_run=lambda run_id: call_runtime_tool(
                     runtime_dir, "cancel_execution", {"run_id": run_id}, conxa_dir=conxa_dir,
-                    env={"CONXA_DATA_DIR": str(test_data_dir), **_TEST_RUN_ENV}),
+                    env=run_env),
                 guard_hook=guard_hook, review_hook=review_hook,
                 guard_requested=guard_requested, previewed=previewed, mark=_mark, fork_hook=fork_hook,
                 answer_popup=popup_answerer,
@@ -1458,7 +1463,7 @@ class WorkflowsMixin:
                     released = call_runtime_tool(
                         runtime_dir, "execute_skill",
                         {k: run_args[k] for k in ("skill", "company", "inputs", "watch", "wait_for_auth")} | {"_handoff_park": True},
-                        conxa_dir=conxa_dir, env={"CONXA_DATA_DIR": str(test_data_dir), **_TEST_RUN_ENV}, phase_sink=_phase_sink)
+                        conxa_dir=conxa_dir, env=run_env, phase_sink=_phase_sink)
                 except (RuntimeToolError, RuntimeError) as exc:
                     raise _CommandError("handoff_failed", f"Could not hand the page over: {exc}") from exc
                 handed_off = _extract_handed_off(released)

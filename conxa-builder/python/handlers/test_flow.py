@@ -18,9 +18,11 @@ every fix needs its own approval. Approving the workflow stays a separate human 
 from __future__ import annotations
 
 import json
+import sys
 import threading
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from conxa_core.redact import MASK, is_secret_input
@@ -180,6 +182,45 @@ def rows_from_text(text: Any, columns: list[str], label: str) -> list[dict[str, 
     return out
 
 
+# When this backend loaded its code (the handlers are imported as it starts).
+_STARTED_AT = time.time()
+STALE_CODE_NOTICE = "Studio is running older code than this folder. Restart Studio to use your changes."
+
+
+def stale_studio_code(repo: Path | None = None) -> bool:
+    """Developer checkout only: a Python file Studio runs was changed after Studio started, so Studio still compiles and
+    tests with the old one until restarted (BUILD-116 (6)). An installed Studio never changes under itself."""
+    if getattr(sys, "frozen", False):
+        return False
+    repo = repo or Path(__file__).resolve().parents[3]
+    python = repo / "conxa-builder" / "python"
+    try:
+        files = [python / "backend.py"]
+        for folder in (python / "conxa_compile", python / "handlers", python / "services", repo / "packages" / "conxa-core" / "conxa_core"):
+            files.extend(folder.rglob("*.py"))
+        return any(f.is_file() and f.stat().st_mtime > _STARTED_AT for f in files)
+    except OSError:  # a file saved while being listed: advisory only
+        return False
+
+
+def _file_inputs(steps: Any) -> set[str]:
+    """Names of the inputs an upload step reads, so the test card can offer a file picker (RT-19 (3)). The value rule is
+    the package builder's own: a recorded file name is not a path, so such a step reads {{file_path}}."""
+    from conxa_compile import skill_package_builder_saved_skill as saved
+
+    if isinstance(steps, list):
+        return set().union(*(_file_inputs(s) for s in steps))
+    if not isinstance(steps, dict):
+        return set()
+    found = set().union(*(_file_inputs(v) for v in steps.values()))
+    if saved._step_action_name(steps) in {"upload", "upload_intent"}:
+        value = saved._action_value_text(steps).strip()
+        if not value or saved._is_recorded_file_metadata(value):
+            value = "{{file_path}}"
+        found.update(saved._PLACEHOLDER_NAME_RE.findall(value))
+    return found
+
+
 def _agent_span_notice(steps: list[Any]) -> str:
     """What the person must know before a test about the parts the AI agent does (WF-13): an unfinished one is left
     out (the build only logged it), and a run stops before the free one over the limit. Empty when nothing to say."""
@@ -263,6 +304,7 @@ class TestFlowMixin:
         # A value the run fills in itself (an agent's answer, a value read off the page) is never asked for (WF-13).
         produced = run_produced_names(steps)
         from_recording = recorded_input_values(doc)
+        files = _file_inputs(steps)
         inputs = []
         for row in inputs_a_run_needs(doc):
             if str(row["id"]).lower() in produced:
@@ -280,6 +322,7 @@ class TestFlowMixin:
                 **({"secret": True} if secret else {}),
                 "options": row.get("options") or [], "required": not row.get("optional", False),
                 **({"columns": columns} if columns else {}),
+                **({"file": True} if rid_ in files else {}),
                 "value": value if isinstance(value, (str, int, float, bool)) else "",
                 **({"suspect": True} if rid_ in suspects else {}),
             })
@@ -972,8 +1015,11 @@ class TestFlowMixin:
 
     def cmd_get_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import studio_settings
+        from conxa_compile.saved_session import unsealed_sessions
+        from conxa_core.config import settings
 
-        return {"settings": studio_settings.load()}
+        return {"settings": studio_settings.load(), "stale_code": stale_studio_code(),
+                "unlocked_sign_ins": len(unsealed_sessions(settings.data_dir))}
 
     def cmd_set_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import studio_settings

@@ -101,18 +101,36 @@ def write_state(path: str | Path, state: dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
+def _session_files(data_dir: str | Path) -> list[Path]:
+    root = Path(data_dir)
+    return [p for p in (*root.glob("groups/*/auth/*"), *root.glob("workflows/*/merged_group_state.json"))
+            if p.is_file() and not p.name.endswith(".tmp")]  # a .tmp is a write that never finished
+
+
+def unsealed_sessions(data_dir: str | Path) -> list[Path]:
+    """Saved sign-ins sitting unlocked on disk right now, whether the lock failed at start or when one was saved, so
+    Studio can say so on screen (BUILD-116 (11)). [] off Windows, where nothing is locked yet."""
+    if sys.platform != "win32":
+        return []
+    plain = []
+    for path in _session_files(data_dir):
+        try:
+            data = json.loads(path.read_bytes())
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and MARK not in data and ("cookies" in data or "origins" in data):
+            plain.append(path)
+    return plain
+
+
 def seal_plain_sessions(data_dir: str | Path) -> list[Path]:
     """Lock every plain saved sign-in under `data_dir` in place. The plain file is replaced only after
     the locked copy on disk reads back identical; on any failure the plain file is kept as it was and a
     warning says so. Returns the files left plain. Run before any command is served (no writer races)."""
     if sys.platform != "win32":
         return []
-    root = Path(data_dir)
     kept: list[Path] = []
-    paths = [*root.glob("groups/*/auth/*"), *root.glob("workflows/*/merged_group_state.json")]
-    for path in paths:
-        if not path.is_file() or path.name.endswith(".tmp"):
-            continue  # a .tmp is a write that never finished; the real file beside it is intact
+    for path in _session_files(data_dir):
         try:
             raw = path.read_bytes()
             data = json.loads(raw)
