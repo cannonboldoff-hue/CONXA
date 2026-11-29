@@ -78,6 +78,35 @@ function contradicts(node, fingerprint) {
   return false;
 }
 
+// Do the recorded neighbour words and the live ones overlap? Short words only count when equal.
+function anchorsAgree(fp, node) {
+  const anchors = Array.isArray(fp.anchor_phrases) ? fp.anchor_phrases.map(norm).filter(textAnchor) : [];
+  const neighbors = Array.isArray(node.anchorNeighbors) ? node.anchorNeighbors.map(norm).filter(Boolean) : [];
+  return anchors.some(a => neighbors.some(n => a === n || (Math.min(a.length, n.length) >= 3 && (n.includes(a) || a.includes(n)))));
+}
+
+// EXEC-28: what a live node still shares with the recording once its name is gone, beyond being the same kind of
+// element. A rename keeps some of these; a different control usually keeps none.
+function corroboratingClues(node, fingerprint) {
+  const fp = fingerprint || {};
+  const out = [];
+  if (norm(fp.data_testid) && norm(node.testid) === norm(fp.data_testid)) out.push("testid");
+  if (str(fp.element_id) && str(fp.element_id) === str(node.elId)) out.push("element_id");
+  if (norm(fp.name) && norm(fp.name) === norm(node.nameAttr)) out.push("field_name");
+  if (norm(fp.section_heading) && norm(fp.section_heading) === norm(node.sectionHeading)) out.push("section_heading");
+  if (anchorsAgree(fp, node)) out.push("anchor");
+  return out;
+}
+
+// A test id or id that is simply gone (or rewritten) is the drift being healed, so it is not charged against the node.
+// A node carrying a DIFFERENT test id is refused before this (contradicts).
+function withoutLostIds(fp, node) {
+  const out = { ...fp };
+  if (norm(out.data_testid) !== norm(node.testid)) delete out.data_testid;
+  if (str(out.element_id) !== str(node.elId)) delete out.element_id;
+  return out;
+}
+
 // Weighted agreement between a candidate node and the recorded fingerprint.
 // Returns a score in [0, 1]. Higher = stronger match.
 // How well a live name/text agrees with the recorded one: the same words count fully, words merely contained in
@@ -190,6 +219,11 @@ function resolve(signals, fingerprint, root, opts) {
 
   if (!root || typeof root.queryAll !== "function") return { miss: true };
 
+  // requireCorroboration (EXEC-28): the signals only name a KIND of element, so a node counts at all only when
+  // something else about it still matches the recording. Same threshold and margin as every other resolution.
+  const strict = !!options.requireCorroboration;
+  const score = (c) => scoreCandidate(c, strict ? withoutLostIds(fingerprint || {}, c) : fingerprint);
+
   const ordered = Array.isArray(signals)
     ? signals.filter(s => s && s.selector).slice().sort((a, b) => (b.durability || 0) - (a.durability || 0))
     : [];
@@ -204,10 +238,11 @@ function resolve(signals, fingerprint, root, opts) {
     } catch (_) {
       continue;
     }
+    if (strict) candidates = candidates.filter(c => !contradicts(c, fingerprint) && corroboratingClues(c, fingerprint).length);
     if (!candidates.length) continue;
 
     if (candidates.length === 1) {
-      const s = scoreCandidate(candidates[0], fingerprint);
+      const s = score(candidates[0]);
       if (s >= confidenceThreshold) {
         return { node: candidates[0], score: s, margin: 1, signalUsed: signal };
       }
@@ -225,7 +260,7 @@ function resolve(signals, fingerprint, root, opts) {
 
     // Multi-match → uniqueness gate via scored margin.
     const scored = candidates
-      .map(c => ({ c, s: scoreCandidate(c, fingerprint), h: stableHashMatch(c, fingerprint) }))
+      .map(c => ({ c, s: score(c), h: stableHashMatch(c, fingerprint) }))
       .sort((a, b) => b.s - a.s);
     const margin = scored[0].s - (scored[1] ? scored[1].s : 0);
     if (margin >= uniqueMargin && scored[0].s >= confidenceThreshold) {
@@ -254,4 +289,4 @@ function resolve(signals, fingerprint, root, opts) {
 
 // Exported (read-only) so tests can pin the exact gate values — a silent drift
 // here would loosen the "never pick candidate[0]" invariant everywhere at once.
-module.exports = { resolve, scoreCandidate, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };
+module.exports = { resolve, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };

@@ -79,11 +79,21 @@ Also grep `server.log`'s `/__log?` lines to confirm which button was actually cl
 | # | Variant | Where to run it | What must happen |
 |---|---|---|---|
 | **R0** | `clean` (no param) | Studio Run Test | Passes, clicked `clean:target`, **zero** recovery events in the log. If anything fired here, the compiled identity is weak — fix that before continuing the drill. |
-| **R1** | `?v=t2` | Studio Run Test (ceiling 2) | Passes, exactly one click on `t2:target` — but **not** via a `tier2_a11y` recovery event. `resolver.js` walks all compiled `identity_bundle.signals` durability-ranked *before* the recovery cascade ever engages, and `t2`'s surviving `id="checkout-btn"` is already compiled in as a `css-id` signal — so this resolves at primary resolution with **zero** recovery events, never reaching `cascade.js` at all. See **EXEC-31** in `TODO.md`: under the current architecture no fixture variant that preserves even one compiled signal can exercise Tier 2 a11y recovery specifically. |
+| **R1** | `?v=t2` | Studio Run Test (ceiling 2) | Passes, exactly one click on `t2:target` — but **not** via a `tier2_a11y` recovery event. `resolver.js` walks all compiled `identity_bundle.signals` durability-ranked *before* the recovery cascade ever engages, and `t2`'s surviving `id="checkout-btn"` is already compiled in as a `css-id` signal — so this resolves at primary resolution with **zero** recovery events, never reaching `cascade.js` at all. See **EXEC-31** in `TODO.md`: under the current architecture no fixture variant that preserves even one compiled signal can exercise Tier 2 a11y recovery specifically. Row **R1b** is the Tier 2 row. |
+| **R1b** | record `?v=l0`, replay `?v=t2l` | Studio Run Test (ceiling 2) | Record one click on **Show details** on `l0`, compile, then point the navigate step at `t2l`. Passes with a `tier2_landmark` line in `recovery.log` (`recovery_method` names the clue, e.g. `landmark:section_heading+anchor`), no model call, and exactly one click on `t2l:target`. Same drill with `mutator.html?still=1` (record) and `mutator.html?renamed=1` (replay). |
 | **R2** | `?v=t3` | Studio Run Test (ceiling 2) | **Fails** deterministically with `recovery_ceiling_reached`, no screenshots taken. This is the negative control — Studio must never spend tokens even when it could theoretically recover further. |
-| **R3** | `?v=t3` | Claude Desktop `execute_skill` | Tier A fails, then `agent_recovery_requested` → Claude replies a `candidate_index` → `agent_override_applied` → run resumes and completes. Server log must show exactly `t3:target` clicked — never a decoy, even though decoys are present (ranking + uniqueness gate must both hold). |
-| **R4** | `?v=gone` | Claude Desktop | Claude either declines honestly or its nomination is rejected (`agent_override_rejected`) → a clean, typed failure naming the step. A "success" here is a ranking/gating regression — file it immediately if you see one. |
-| **R5** | `?v=gone` again, same session | Claude Desktop | Budget/stagnation guards should bite: `retry_budget_exhausted` or `recovery_stagnant_stop` in the log. The failure must stay bounded and never get more expensive. It does not get cheaper: 2026-11-15 measured 21.3 s on every repeat. |
+| **R3** | record `?v=l0`, replay `?v=t3l` | `execute_skill` (ceiling 4) | Tier A fails (the landmark stage refuses: no clue matches), then `agent_recovery_requested` → the agent replies a `candidate_index` → `agent_override_applied` → run resumes and completes. Server log must show exactly `t3l:target` clicked, never a decoy. |
+| **R4** | same recording, `?v=gone` | `execute_skill` (ceiling 4) | The agent declines honestly (`step_overrides` with a `verdict`) → a clean, typed failure naming the step, no click. A wrong `candidate_index` is clicked and the run must then fail on the step's check (`Verification failed`), never end as done. |
+| **R5** | `?v=gone` again, same session | `execute_skill` (ceiling 4) | `retry_budget_exhausted` or `recovery_stagnant_stop` in the log, from the first repeat. The reply gets much smaller (no screenshots); the run time stays about the same (about 10 s on 2026-11-29). |
+
+**R3–R5 need the harmless `l0` recording.** "Buy Now" is judged irreversible, so on that recording a miss
+stops on purpose (`destructive_recovery_halted`): no landmark search, no agent request, no budget guard. Running
+`t3` or `gone` on the Buy Now recording is the negative control for that rule (R2 shows it at ceiling 2).
+Without Claude Desktop, any MCP client against the Studio sandbox runtime with `CONXA_MAX_RECOVERY_TIER=4` runs them.
+
+**By design (owner decision, 2026-11-29):** the agent is the judge of its pick. The runtime checks only that the
+pick is one element with no look-alike. A deliberately wrong `candidate_index` on `gone` or a `t3l` decoy IS clicked;
+the guards are that an irreversible step never reaches the agent, and the step's own check fails the run afterwards.
 
 **R5 gotcha:** to reach it, call `execute_skill` again **plainly** (no `resume_from`) — repeating the
 whole failing step from a fresh navigate is what accumulates recovery rounds toward the stagnation
@@ -130,9 +140,8 @@ params this time, real DOM edits:
 
 **What a full pass proves:** Tier A is a real free self-heal path (not theoretical), the ceiling
 contract holds in both directions (Studio never overspends, MCP can still escalate), Tier B ranks
-honestly even under decoy competition and always closes through the uniqueness gate ("AI
-nominates, runtime verifies" — never "AI clicks"), and failure is bounded (it does not get cheaper on
-repeat, and never more expensive).
+honestly even under decoy competition and every pick passes the single-element gate (which does not judge whether
+the pick is right), and failure is bounded (it never gets more expensive on repeat).
 
 **Where failures go:** `TODO.md` **EXEC-23** (a genuinely missed interactable), **EXEC-4** (Tier B
 handoff shape), or `cascade.js`/`resolution.js` directly — attach the R-number and its log excerpt

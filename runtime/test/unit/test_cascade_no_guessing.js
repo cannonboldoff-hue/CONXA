@@ -28,11 +28,11 @@ const { recoverStep } = cascade;
 function recordingPage(asked) {
   const fail = async () => { throw new Error("no browser in unit test"); };
   const mkLocator = (sel) => {
-    asked.push(sel);
+    if (!sel.endsWith(":visible")) asked.push(sel); // ":visible" is the is-a-popup-box-open probe, not a target
     const l = {
       first: () => l,
       nth: () => l,
-      count: async () => 0,
+      count: async () => (sel.endsWith(":visible") ? 1 : 0),
       click: fail,
       evaluate: fail,
       evaluateAll: async () => [],

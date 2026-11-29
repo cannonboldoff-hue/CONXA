@@ -11,8 +11,8 @@
  *     candidate digest of the live page, plus CUA-style visual grounding (the
  *     failure screenshot, the pre-step screenshot, and the recording-time
  *     reference image when it is actually present on disk). The client nominates
- *     a candidate_index (reflection contract) or a selector, and the runtime
- *     re-verifies that pick against a uniqueness gate before acting.
+ *     a candidate_index (reflection contract) or a selector. The runtime checks that
+ *     the pick is one element with no look-alike, not that it is the right one.
  *
  * EVERY round is armed. This replaced a split where round one was text-only and
  * screenshots were withheld for a separate later round — a token-cost lever that
@@ -714,8 +714,9 @@ async function buildFailureResponse(page, err, resolvedEntry, runTracker, steps,
     `  step_overrides: { "${resumeKey}": { "candidate_index": <index>, "confidence": <0-1>, "why": "<one line>" } }\n` +
     `Rules:\n` +
     `- Nominate an index from the refreshed ranked element list below, or a selector you can ` +
-    `read straight off the image (visible testid/id/label). The runtime re-verifies your pick ` +
-    `against a uniqueness gate before acting — it never blindly trusts it.\n` +
+    `read straight off the image (visible testid/id/label). The runtime only checks that your pick ` +
+    `is a single element with no look-alike. It cannot tell whether it is the RIGHT one: it will act ` +
+    `on a wrong pick, and the step's own check, if it has one, notices only afterwards.\n` +
     `- The screenshot is viewport-only; the target may be off-screen (see scrollY) — the ` +
     `element list proves existence even when the image does not; the images settle appearance ` +
     `and disambiguation.\n` +

@@ -81,7 +81,7 @@ async function withLocator(page, step, inputs, selector, timeout, fn) {
         // clicked). Bailing here would remove the auto-wait this loop exists to provide.
         // Ambiguity / recompile-required / bad input cannot be fixed by waiting — surface
         // immediately rather than re-resolving until the action deadline.
-        if (err && (err.ambiguous || err.recompileRequired || err.badInput || err.clickNotReceived)) throw err;
+        if (err && (err.ambiguous || err.recompileRequired || err.badInput || err.clickNotReceived || err.landmarkRefused)) throw err;
         // BUILD-30: extend the wait once a scroll pass grounded in real evidence has actually
         // run, and only for a miss where no locator was ever produced (mayHaveActed unset) —
         // nothing was acted on, so a longer wait cannot turn a clean failure into a repeated

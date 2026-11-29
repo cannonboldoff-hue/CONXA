@@ -3,7 +3,7 @@
 // primary identity-bundle resolution, the pre-action GATE, the agent-override
 // uniqueness gate, and the frame-scoped DOM inventory used by failure payloads.
 const pageScripts = require("./page_scripts");
-const { resolve: resolveSignals, scoreCandidate, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
+const { resolve: resolveSignals, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
 const { interpolate } = require("./interpolate");
@@ -322,6 +322,20 @@ async function locatorCandidates(page, step, inputs, selector) {
 // Sentinel selector marking "resolve the step's primary target via identity_bundle.signals".
 const PRIMARY = Symbol("primary-target");
 
+// EXEC-28: a landmark search looks at every element of one kind. More than this and the list may be cut off, so a
+// winner could have an unseen twin: refused.
+const LANDMARK_CAP = 40;
+const LANDMARK_NAME_FIELDS = ["aria_label", "alt", "title", "placeholder", "value_label", "inner_text", "label_text", "stable_hash"];
+
+// The recorded element without its name (that is what changed), plus the compiled page landmarks beside it.
+function landmarkFingerprint(fp, step) {
+  const out = { ...fp };
+  for (const f of LANDMARK_NAME_FIELDS) delete out[f];
+  const anchors = asArray(step.anchors).map(a => String((a && a.text) || "").trim()).filter(Boolean);
+  out.anchor_phrases = unique([...asArray(fp.anchor_phrases), ...anchors]);
+  return out;
+}
+
 // Resolve the step's primary target through the pure resolver over the live DOM.
 // Returns a single Playwright locator for the chosen element, or throws a classified error.
 // `scrollState` (optional — see maybeScrollForVirtualization) lets a miss try one scroll pass
@@ -366,17 +380,24 @@ async function resolveStep(page, step, inputs, scrollState) {
     appendRecoveryEvent({ event: "resolve", outcome: "found", signal: "entity_binding.self_target", unique_margin: DEFAULT_UNIQUE_MARGIN, ...frames });
     return roots[0];
   }
-  const fp = bundleFingerprint(bundle, interpolate, inputs);
+  const landmark = step._landmark_recovery === true;
+  let fp = bundleFingerprint(bundle, interpolate, inputs);
+  if (landmark) fp = landmarkFingerprint(fp, step);
+  const cap = landmark ? LANDMARK_CAP + 1 : undefined;
+  const resolveOpts = landmark ? { requireCorroboration: true } : {};
   // Inside the bound row, a recorded absolute XPath is read from that row (BUILD-117 (3)).
   if (roots !== frameRoots) signals = await rowRelativeSignals(roots, signals);
   // The row the run's input names is on the page: a miss below is about the element, never the input (Studio's card).
   const rowFound = roots !== frameRoots && !!eb.identifier && roots.length > 0;
-  let map = await gatherCandidates(roots, signals, interpolate, inputs);
-  let result = resolveSignals(signals, fp, { queryAll: sel => map[sel] || [] }, {});
+  let map = await gatherCandidates(roots, signals, interpolate, inputs, cap);
+  if (landmark && signals.some(s => (map[s.selector] || []).length > LANDMARK_CAP)) {
+    throw Object.assign(new Error("Too many elements of this kind to tell the renamed one apart"), { landmarkRefused: true });
+  }
+  let result = resolveSignals(signals, fp, { queryAll: sel => map[sel] || [] }, resolveOpts);
   if (!(result && result.node && result.node._loc) && !(result && result.ambiguous)) {
     if (await maybeScrollForVirtualization(step, frameRoots, scrollState)) {
-      map = await gatherCandidates(roots, signals, interpolate, inputs);
-      result = resolveSignals(signals, fp, { queryAll: sel => map[sel] || [] }, {});
+      map = await gatherCandidates(roots, signals, interpolate, inputs, cap);
+      result = resolveSignals(signals, fp, { queryAll: sel => map[sel] || [] }, resolveOpts);
     }
   }
   // What the resolver weighed stays on this computer (RT-17): the winner's score and its margin over the
@@ -391,8 +412,11 @@ async function resolveStep(page, step, inputs, scrollState) {
     ...frames,
   });
   if (result && result.node && result.node._loc) {
+    if (landmark) step._landmark_clues = corroboratingClues(result.node, fp);
     return result.node._loc;
   }
+  // The primary attempt already waited for the page: a landmark search with no single winner ends at once.
+  if (landmark) throw Object.assign(new Error("No single element matches the recorded surroundings"), { landmarkRefused: true });
   // How many elements each signal found: tells "matched nothing" from "matched several" on a miss too.
   const signalCounts = signals.map(s => ({ selector: s.selector, matches: (map[s.selector] || []).length }));
   if (result && result.ambiguous) {

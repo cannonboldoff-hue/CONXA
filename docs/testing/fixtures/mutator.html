@@ -18,6 +18,10 @@
   // at any tier (cascade.js) — so it can only ever fail closed, never heal. That makes it
   // useless as an H-1 drift target: this fixture exists to prove the runtime heals a renamed,
   // reclassed, relocated element, which requires a step recovery is allowed to re-resolve.
+  // EXEC-28, two still pages for the same button: `?still=1` never changes (record here), `?renamed=1` has it
+  // renamed, re-id'd and moved once and for good (replay here, by editing the navigate step's URL).
+  const query = new URLSearchParams(location.search);
+  const renamedLabel = 'Dispatch';
   const names = ['tgt-go','cta-go','act-send','do-it'];
   const labels = ['Go','Send','Do It','Proceed'];
   let i = 0;
@@ -25,7 +29,13 @@
     e.preventDefault();
     show();
   });
-  setInterval(() => {
+  if (query.has('renamed')) {
+    document.querySelectorAll('input[id], button[id]').forEach(el => { el.id = el.id + '-v1'; el.className = 'c1'; });
+    const moved = document.querySelector('button');
+    moved.textContent = renamedLabel;
+    document.querySelector('form').appendChild(moved);
+  }
+  if (!query.has('still') && !query.has('renamed')) setInterval(() => {
     i++;
     document.querySelectorAll('[id]').forEach((el, k) => {
       el.id = el.id.replace(/-(v\d+)?$/, '') + '-v' + i;

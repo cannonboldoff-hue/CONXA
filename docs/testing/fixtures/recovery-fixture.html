@@ -33,7 +33,15 @@
       const b = document.createElement("button");
       for (const [k, val] of Object.entries(attrs)) b.setAttribute(k, val);
       b.textContent = label;
-      b.addEventListener("click", () => { log(name); b.textContent += " ✓"; });
+      b.addEventListener("click", () => {
+        log(name);
+        b.textContent += " ✓";
+        // A visible result, like a real app shows: a "the page changed" check needs more than a few characters.
+        // Only the target shows the success words, so a step's check can tell a wrong click from the right one.
+        const done = document.createElement("p");
+        done.textContent = name === "target" ? "Your request was received. Thank you." : "That was a different button.";
+        document.body.appendChild(done);
+      });
       return b;
     }
     const controls = document.getElementById("controls");
@@ -55,6 +63,12 @@
             "Complete Purchase", "target"),
         btn({ class:"ghost" }, "Cancel order", "decoy-cancel"),
       ],
+      // The same Tier-3 case for the harmless `l0` recording (R3-R5): nothing deterministic can find it, two decoys.
+      t3l:   [
+        btn({ class:"ghost" }, "Print page", "decoy-print"),
+        btn({ "data-testid":"cta-x7f", "aria-label":"Open order breakdown" }, "Open order breakdown", "target"),
+        btn({ class:"ghost" }, "Close panel", "decoy-close"),
+      ],
       // Honest-failure case: the target is gone entirely. Recovery should end in a clean typed
       // failure (or a Claude decline) — never a confident wrong click.
       gone:  [btn({ class:"ghost" }, "Nothing to see here", "other")],
@@ -62,7 +76,23 @@
       d1:    [btn({ id:"checkout-btn", "data-testid":"buy-btn", "aria-label":"Buy Now",
                     class:"btn-primary" }, "Confirm Purchase", "target")],
     };
-    if (v === "d2") {
+    if (v === "l0" || v === "t2l") {
+      // EXEC-31: record on `l0`, replay on `t2l`. In `t2l` every compiled signal is dead (id, test id, label,
+      // text, place in the page); only the heading above and the words beside the button are the same. The button
+      // is harmless on purpose: "Buy Now" compiles as irreversible, and recovery never re-identifies those.
+      const section = document.createElement("section");
+      const heading = document.createElement("h2");
+      heading.textContent = "Order summary";
+      const note = document.createElement("span");
+      note.textContent = "3 items in basket";
+      const wrap = document.createElement("div");
+      wrap.append(note, v === "l0"
+        ? btn({ id:"details-btn", "data-testid":"details-btn", "aria-label":"Show details" }, "Show details", "target")
+        : btn({}, "View breakdown", "target"));
+      if (v === "l0") section.append(heading, wrap);
+      else { const deeper = document.createElement("div"); deeper.appendChild(wrap); section.append(heading, deeper); }
+      controls.appendChild(section);
+    } else if (v === "d2") {
       // Suite D.2 — move: identity unchanged (testid/id/aria-label/text all survive), but the
       // button is nested one level deeper than recorded (div#controls > div.wrapper > button
       // instead of div#controls > button) — the recorded parent/index no longer holds. Proves a

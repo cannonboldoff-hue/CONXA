@@ -5,9 +5,10 @@
 // (AGENTS.md Key Invariants) — nothing in this module performs network I/O
 // (CI-guarded by check_recovery_purity.js).
 //
-// Every stage here obeys one rule: it may change WHEN or WHERE it looks, never WHICH element it
-// settles for. A stage either retries the recorded selector (after a wait, scroll, dismissal,
-// hover or dialog scoping) or clears the same uniqueness gate primary resolution uses. Stages
+// Every stage here obeys one rule: it never settles for an element that has not cleared the same
+// uniqueness gate primary resolution uses. A stage either retries the recorded selector (after a wait,
+// scroll, dismissal, hover or dialog scoping) or re-identifies through the matcher: by accessible name,
+// or last, for a renamed element, by what surrounds it (recoverByLandmarks, EXEC-28). Stages
 // that guessed a different element by text affinity and clicked `.first()` ungated used to live
 // here and were deleted: a wrong click mutates the page before the agent tier ever sees it, so
 // they lowered the ceiling of the tier behind them. Identity guessing now happens only where a
@@ -26,7 +27,7 @@ const { executeStep } = require("./handlers");
 const { verifyStep, hasRequiredAssertion, capturePreStepSignature, signatureChanged } = require("./assertions");
 const { dismissKnownOverlay } = require("./dismiss_patterns");
 const learnedDismissals = require("./learned_dismissals");
-const { evalOn } = require("./page_eval");
+const { evalOn, countOn } = require("./page_eval");
 const { capture } = require("./page_geometry");
 const pageScripts = require("./page_scripts");
 const { recordOverlayObservation } = require("./overlay_capture");
@@ -166,36 +167,92 @@ async function recoverWithA11y(page, step, inputs, slug, stepIndex, tracker, bas
   const a11yStep = { ...step, identity_bundle: { ...bundle, signals } };
   delete a11yStep._explicit_selector;  // force the PRIMARY (matcher) path, not string mode
 
-  // This stage calls executeStep directly rather than through recoverWithSelector, so it needs
-  // the same pre-dispatch guard — it is a dispatch like any other (EXEC-24).
+  const outcome = await dispatchReidentified(page, step, a11yStep, inputs, baseline, guard);
+  if (!outcome) return false;
+  const held = outcome === "already-held";
+  appendRecoveryEvent({ event: "tier2_a11y", slug, step_index: stepIndex, recovery_method: held ? outcome : method });
+  if (!held) tracker.emit("tier_ok", { si: stepIndex, tier: "tier2_a11y", sel: method });
+  return true;
+}
+
+// A re-identifying stage calls executeStep directly rather than through recoverWithSelector, so it needs
+// the same pre-dispatch guard (it is a dispatch like any other, EXEC-24) and the same post-condition check.
+// Returns "acted", "already-held" or false.
+async function dispatchReidentified(page, step, syntheticStep, inputs, baseline, guard) {
   const decision = await guardDecision(page, step, inputs, baseline, guard);
   if (decision === "blocked") return false;
-  if (decision === "recovered") {
-    appendRecoveryEvent({ event: "tier2_a11y", slug, step_index: stepIndex, recovery_method: "already-held" });
-    return true;
-  }
-
+  if (decision === "recovered") return "already-held";
   try {
-    await executeStep(page, a11yStep, inputs);
+    await executeStep(page, syntheticStep, inputs);
     if (guard) guard.acted = true;
     if (hasRequiredAssertion(step)) {
       const verdict = await verifyStep(page, step, inputs, baseline, null, { capMs: RECOVERY_VERIFY_CAP_MS });
       if (guard) guard.lastVerify = verdict;
       if (!verdict.pass) return false;
     }
-    appendRecoveryEvent({ event: "tier2_a11y", slug, step_index: stepIndex, recovery_method: method });
-    tracker.emit("tier_ok", { si: stepIndex, tier: "tier2_a11y", sel: method });
-    return true;
+    return "acted";
   } catch (err) {
     if (guard && err && err.mayHaveActed) guard.acted = true;
     return false;
   }
 }
 
+// The kind of element to search for: the recorded ARIA role, else the tag's own role. null when there is none
+// to search by (a plain div, a password or file box).
+const TAG_ROLES = { a: "link", button: "button", select: "combobox", textarea: "textbox" };
+const INPUT_ROLES = {
+  "": "textbox", text: "textbox", email: "textbox", tel: "textbox", url: "textbox", search: "searchbox",
+  number: "spinbutton", checkbox: "checkbox", radio: "radio", button: "button", submit: "button", reset: "button",
+};
+function landmarkRole(fingerprint) {
+  const role = String(fingerprint.role || "").toLowerCase();
+  const tag = String(fingerprint.tag || "").toLowerCase();
+  if (role && role !== tag && role !== "input" && !TAG_ROLES[role]) return role;
+  if (tag === "input" || role === "input") return INPUT_ROLES[String(fingerprint.input_type || "").toLowerCase()] || null;
+  return TAG_ROLES[tag] || TAG_ROLES[role] || null;
+}
+
+// EXEC-28: the recorded element is gone by every name it had (a relabelled button). Look at every element of the
+// same kind and take one only if it still shares a landmark with the recording AND clears the same score and
+// uniqueness margin as primary resolution (resolution.js::resolveStep, _landmark_recovery). Zero-token.
+async function recoverByLandmarks(page, step, inputs, slug, stepIndex, tracker, baseline = null, guard = null) {
+  const bundle = asObject(step.identity_bundle);
+  const role = landmarkRole(asObject(bundle.fingerprint));
+  if (!role || step.type === "drag_drop") return false;
+
+  const landmarkStep = { ...step, _landmark_recovery: true,
+    identity_bundle: { ...bundle, signals: [{ engine: "role", selector: `internal:role=${role}`, durability: 0.5 }] } };
+  delete landmarkStep._explicit_selector;
+
+  const outcome = await dispatchReidentified(page, step, landmarkStep, inputs, baseline, guard);
+  if (!outcome) return false;
+  const held = outcome === "already-held";
+  const method = held ? outcome : `landmark:${(landmarkStep._landmark_clues || []).join("+")}`;
+  appendRecoveryEvent({ event: "tier2_landmark", slug, step_index: stepIndex, recovery_method: method });
+  // "text_anchor" is the bucket the cloud dashboard already counts this kind of heal under.
+  if (!held) tracker.emit("tier_ok", { si: stepIndex, tier: "text_anchor", sel: method });
+  return true;
+}
+
+// The popup-box containers actually on screen. Searching inside one that is not there only waits out the time limit,
+// once per container (BUILD-106 (3): 12-16 s of a click that did nothing). "Cannot tell" still searches it.
+async function openDialogContainers(page, step, inputs) {
+  const roots = await rootCandidates(page, step, inputs);
+  const open = [];
+  for (const container of DIALOG_CONTAINERS) {
+    for (const root of roots) {
+      let n = -1;
+      try { n = await countOn(root.locator(`${container}:visible`)); } catch (_) { /* cannot tell */ }
+      if (n !== 0) { open.push(container); break; }
+    }
+  }
+  return open;
+}
+
 async function recoverWithDialogScope(page, step, inputs, slug, stepIndex, primarySelector, tracker, baseline = null, guard = null) {
   if (step.type !== "click" || !primarySelector) return false;
 
-  for (const container of DIALOG_CONTAINERS) {
+  for (const container of await openDialogContainers(page, step, inputs)) {
     const selector = `${container} ${primarySelector}`;
     const recovered = await recoverWithSelector(page, step, inputs, selector, () => {
       appendRecoveryEvent({ event: "layer_recovered", layer: 3, slug, step_index: stepIndex, mode: "dialog" });
@@ -388,13 +445,17 @@ async function recoverStep(page, step, inputs, slug, stepIndex, primarySelector,
   // Failing the step is still terminal for the agent: run.js marks any unhealed destructive step
   // `destructiveHalt`, which keeps it out of server.js's recovery park — a step_overrides
   // candidate pick is re-identification by another name.
-  if (step.destructive !== true) {
+  if (step.destructive === true) {
+    appendRecoveryEvent({ event: "destructive_reidentify_skipped", slug, step_index: stepIndex });
+    tracker.emit("rec_skip", { si: stepIndex, why: "destructive" });
+  } else if (primaryErr && primaryErr.verifyFail) {
+    // The element was found and acted on; only its result check failed. Searching for it again by name lands on it
+    // again, which the retry below already does (BUILD-106 (3)).
+    appendRecoveryEvent({ event: "stage_skipped", slug, step_index: stepIndex, stage: "a11y", reason: "element-found" });
+  } else {
     bail();
     if (await timed("a11y", () => recoverWithA11y(page, step, inputs, slug, stepIndex, tracker, baseline, g))) return { tier: "L2", method: "a11y" };
     if (stopped()) return fail();
-  } else {
-    appendRecoveryEvent({ event: "destructive_reidentify_skipped", slug, step_index: stepIndex });
-    tracker.emit("rec_skip", { si: stepIndex, why: "destructive" });
   }
 
   bail();
@@ -418,8 +479,7 @@ async function recoverStep(page, step, inputs, slug, stepIndex, primarySelector,
     if (stopped()) return fail();
   }
 
-  // Dialog scope is the last deterministic stage, and it is deliberately the ONLY remaining one
-  // that changes where we look: it re-searches the SAME primary selector inside an open dialog
+  // Dialog scope is the one stage that changes where we look: it re-searches the SAME primary selector inside an open dialog
   // container, so it can never land on a different element. The two stages that used to follow it
   // (a fallback-selector walk and a fuzzy text match) were deleted — both picked a *different*
   // element by text affinity and clicked `.first()` with no uniqueness gate, which is the one
@@ -428,9 +488,21 @@ async function recoverStep(page, step, inputs, slug, stepIndex, primarySelector,
   // wrong click mutates the page before the agent tier ever sees it, and no later tier can undo
   // that. Identity guessing belongs where a wrong guess is caught, not where it is dispatched.
   bail();
-  return (await timed("dialog", () => recoverWithDialogScope(page, step, inputs, slug, stepIndex, primarySelector, tracker, baseline, g)))
-    ? { tier: "L2", method: "dialog" }
-    : fail();
+  if (await timed("dialog", () => recoverWithDialogScope(page, step, inputs, slug, stepIndex, primarySelector, tracker, baseline, g))) {
+    return { tier: "L2", method: "dialog" };
+  }
+  if (stopped()) return fail();
+
+  // Last, so every stage that looks for the recorded element itself has had its turn. Only for an element that was
+  // not found at all (never an ambiguous match, a failed check or a blocked click), and never for a step that
+  // cannot be undone.
+  if (step.destructive !== true && primaryErr && primaryErr.resolveMiss) {
+    bail();
+    if (await timed("landmark", () => recoverByLandmarks(page, step, inputs, slug, stepIndex, tracker, baseline, g))) {
+      return { tier: "L2", method: "landmark" };
+    }
+  }
+  return fail();
 }
 
 async function maybeCapturePreStep(page, step) {
@@ -445,6 +517,8 @@ module.exports = {
   a11yRecoveryName,
   stripKeyboardShortcutTail,
   recoverWithA11y,
+  recoverByLandmarks,
+  landmarkRole,
   recoverWithDialogScope,
   layer1Ladder,
   recoverStep,

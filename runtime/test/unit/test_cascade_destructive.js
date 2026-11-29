@@ -106,7 +106,8 @@ test("control: a NON-destructive step runs the a11y stage (proves the skip above
   const step = { destructive: false, type: "click", handler_hints: {} };
   const tracker = fakeTracker();
 
-  const result = await recoverStep(page, step, {}, "test-slug", 0, "sel", tracker, VERIFY_FAIL_ERR, null, null, null);
+  // Not VERIFY_FAIL_ERR: a failed result check skips the name re-search for every step (BUILD-106 (3)).
+  const result = await recoverStep(page, step, {}, "test-slug", 0, "sel", tracker, null, null, null, null);
 
   assert.strictEqual(result, false);
   assert.ok(!has(tracker, "rec_skip"), "a non-destructive step must never skip re-identification");
