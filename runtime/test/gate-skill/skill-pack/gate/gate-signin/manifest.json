@@ -1,0 +1,18 @@
+{
+  "slug": "gate-signin",
+  "name": "CI Gate Sign-in",
+  "description": "Hermetic group sign-in: the button exists only for a browser seeded with the group app's saved sign-in.",
+  "version": "0.0.1",
+  "required_runtime": ">=1.0.0",
+  "company": "gate",
+  "group_id": "gate_group",
+  "target_url": "",
+  "inputs_required": [
+    "app_url"
+  ],
+  "structural_fingerprint": {
+    "landmarks": [],
+    "landmark_count": 0
+  },
+  "checksum": {}
+}

@@ -1,0 +1,39 @@
+[
+  {
+    "type": "navigate",
+    "url": "{{app_url}}/home"
+  },
+  {
+    "type": "click",
+    "selector": "[data-testid=\"signed-in-btn\"]",
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-testid=\"signed-in-btn\"]",
+          "durability": 0.97,
+          "orthogonality_class": "test-id",
+          "unique_at_compile": true,
+          "source": "manual"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Open account",
+        "data_testid": "signed-in-btn"
+      },
+      "stable_hash": "",
+      "frame_chain": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_pattern",
+          "target": "#account$",
+          "timeout_ms": 5000
+        }
+      ]
+    }
+  }
+]

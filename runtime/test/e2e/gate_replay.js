@@ -4,6 +4,7 @@
 // where the packed runtime's Playwright selector engine is broken (e.g. pkg bytecode
 // corruption): every locator returns 0 elements, so the click step fails — and so does the
 // build. Unlike an MCP-initialize-only gate, this exercises the selector engine end-to-end.
+// Every run also passes Workflow Group sign-in (one group, one app, a saved sign-in).
 //
 // Usage: node gate_replay.js <path-to-host-exe> [app-layer-dir]
 //   <path-to-host-exe>  packed conxa-runtime.exe to test.
@@ -16,6 +17,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const http = require("http");
 const { spawn } = require("child_process");
 const { pathToFileURL } = require("url");
 const fixtureSite = require("../fixture-site/server");
@@ -63,19 +65,32 @@ function activateVersion(componentDir, versionName, populate) {
   fs.symlinkSync(versionDir, currentLink, process.platform === "win32" ? "junction" : "dir");
 }
 
+// The group's one app: a local site that is signed in only with the gate_session cookie.
+// /login redirects to /home when signed in and shows a password form when not.
+const appServer = http.createServer((req, res) => {
+  const signedIn = /(^|;\s*)gate_session=ci(;|$)/.test(req.headers.cookie || "");
+  const page = (body) => { res.writeHead(200, { "Content-Type": "text/html" }); res.end(`<!doctype html><title>Gate App</title>${body}`); };
+  if (req.url === "/login" && signedIn) { res.writeHead(302, { Location: "/home" }); return res.end(); }
+  if (req.url === "/home" && signedIn) return page(`<button data-testid="signed-in-btn" onclick="location.hash='account'">Open account</button>`);
+  return page(`<form><input type="password" name="password"><button>Sign in</button></form>`);
+});
+
+// The saved sign-in, where the runtime keeps one per group app.
+copyDir(path.join(FIXTURE_DIR, "sessions"), sessionsDir);
+
 // skill-packs/<workspace_id>/pack.json stays flat; each skill under it becomes its own
 // versioned component: skill-packs/<workspace_id>/<group_id>/<slug>/<version>/ + current.
-// The fixture's pack.json carries no skill_groups map, so skill_loader.js resolves
-// every skill's group as the "_default" sentinel — mirror that here.
+// pack.json's skill_groups names the group folder, as a synced pack does.
 const skillPacksDir = path.join(conxaDir, "skill-packs");
 for (const workspace_id of fs.readdirSync(SKILL_PACK_SRC)) {
   const workspaceSrc = path.join(SKILL_PACK_SRC, workspace_id);
   const workspaceDst = path.join(skillPacksDir, workspace_id);
   fs.mkdirSync(workspaceDst, { recursive: true });
+  const skillGroups = JSON.parse(fs.readFileSync(path.join(workspaceSrc, "pack.json"), "utf8")).skill_groups;
   for (const e of fs.readdirSync(workspaceSrc, { withFileTypes: true })) {
     if (!e.isDirectory()) { fs.copyFileSync(path.join(workspaceSrc, e.name), path.join(workspaceDst, e.name)); continue; }
     const slug = e.name;
-    activateVersion(path.join(workspaceDst, "_default", slug), GATE_VERSION, (versionDir) => copyDir(path.join(workspaceSrc, slug), versionDir));
+    activateVersion(path.join(workspaceDst, skillGroups[slug], slug), GATE_VERSION, (versionDir) => copyDir(path.join(workspaceSrc, slug), versionDir));
   }
 }
 
@@ -159,12 +174,17 @@ function fail(msg) {
   if (stderrTail.length) console.error("[gate] runtime stderr tail:\n" + stderrTail.join(""));
   try { child.kill(); } catch (_) {}
   if (site) site.close();
+  appServer.close();
   cleanup();
   process.exit(1);
 }
 
 (async () => {
   try {
+    await new Promise((resolve) => appServer.listen(0, "127.0.0.1", resolve));
+    const appUrl = `http://127.0.0.1:${appServer.address().port}`;
+    const packPath = path.join(skillPacksDir, "gate", "pack.json");
+    fs.writeFileSync(packPath, fs.readFileSync(packPath, "utf8").split("__GATE_APP__").join(appUrl));
     await send("initialize", {
       protocolVersion: "2024-11-05",
       capabilities: {},
@@ -184,6 +204,18 @@ function fail(msg) {
     if (resp.error) return fail(`tools/call error: ${JSON.stringify(resp.error)}`);
     if (!/^(Done\.|Done, please check\.)/m.test(texts)) return fail(`replay did not reach 'Done.':\n${texts}`);
     console.log("[gate] PASS: selector engine resolved the fixture element — replay reached 'Done.'");
+
+    // Workflow Groups: the button is only there when the run's browser was seeded with the group
+    // app's saved sign-in, so a runtime that skips or mis-resolves the group fails here.
+    const signinResp = await send("tools/call", {
+      name: "execute_skill",
+      arguments: { skill: "gate-signin", workspace_id: "gate", inputs: { app_url: appUrl }, watch: false },
+    });
+    const signinText = ((signinResp.result && signinResp.result.content) || [])
+      .filter(c => c && c.type === "text").map(c => c.text).join("\n");
+    if (signinResp.error) return fail(`tools/call error (gate-signin): ${JSON.stringify(signinResp.error)}`);
+    if (!/^(Done\.|Done, please check\.)/m.test(signinText)) return fail(`group sign-in run did not reach 'Done.':\n${signinText}`);
+    console.log("[gate] PASS: the group's saved sign-in reached the run — signed-in page clicked, reached 'Done.'");
 
     // EXEC-10 tab round trip: download on one host, upload in a site-opened tab on another host,
     // a user-opened tab, a popup nobody uses, and switches back. Every step names its tab, so a
@@ -228,6 +260,7 @@ function fail(msg) {
     console.log("[gate] PASS: a run parked on its second tab resumed on its own tabs — reached 'Done.'");
     try { child.kill(); } catch (_) {}
     await site.close();
+    appServer.close();
     cleanup();
     process.exit(0);
   } catch (e) {

@@ -5,6 +5,7 @@
   "version": "0.0.1",
   "required_runtime": ">=1.0.0",
   "company": "gate",
+  "group_id": "gate_group",
   "target_url": "",
   "inputs_required": ["base_url", "other_url"],
   "structural_fingerprint": { "landmarks": [], "landmark_count": 0 },

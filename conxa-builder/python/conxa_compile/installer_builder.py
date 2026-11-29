@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -23,7 +22,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from conxa_core.config import settings
-from conxa_compile.conxa_runtime import _bootstrap_app_dir, stage_runtime_payload
+from conxa_compile.conxa_runtime import _bootstrap_app_dir, _pick_build, stage_runtime_payload
 
 SIGNTOOL_PATH     = os.getenv("CONXA_SIGNTOOL_PATH", "signtool.exe")
 SIGN_CERT_SHA1    = os.getenv("CONXA_SIGN_CERT_SHA1", "")
@@ -357,36 +356,15 @@ def _studio_runtime_root() -> Path:
     return Path(os.path.expanduser(base)) / "deps" / "conxa-runtime"
 
 
-def _runtime_version_sort_key(path: Path) -> tuple[int, tuple[int, ...], str]:
-    numbers = tuple(int(part) for part in re.findall(r"\d+", path.name))
-    return (1 if numbers else 0, numbers, path.name)
-
-
 def _find_studio_cache_runtime_dir() -> Path:
-    """Return the latest Build Studio runtime cache directory.
-
-    A local dev build (build-runtime-local.ps1, named "host-v0.0.0-local.<ts>") always
-    wins over a downloaded release. _runtime_version_sort_key() compares numeric tuples,
-    so "host-v1.2.3" -> (1,2,3) outranks the local build's (0,0,0,<timestamp>) on the
-    very first element — shipping an installer built from host code older than the
-    current checkout (see FIX.md 2026-07-30).
-    """
+    """Return the latest Build Studio runtime cache directory, by the same rule the Studio test uses."""
     runtime_root = _studio_runtime_root()
     if not runtime_root.is_dir():
         raise RuntimeError(_STUDIO_RUNTIME_MISSING)
 
-    candidates = [
-        p for p in runtime_root.iterdir()
-        if p.is_dir() and not p.name.startswith(".") and not p.name.endswith(".prev")
-    ]
-    if not candidates:
+    candidate = _pick_build(p for p in runtime_root.iterdir() if p.is_dir())
+    if candidate is None:
         raise RuntimeError(_STUDIO_RUNTIME_MISSING)
-
-    local_builds = [p for p in candidates if "-local." in p.name]
-    candidate = (
-        max(local_builds, key=lambda p: p.name) if local_builds
-        else max(candidates, key=_runtime_version_sort_key)
-    )
     runtime_exe = candidate / "conxa-runtime.exe"
     keytar_node = candidate / "keytar.node"
     if not runtime_exe.is_file():

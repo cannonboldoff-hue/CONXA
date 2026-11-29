@@ -186,6 +186,63 @@ class TestBootstrapAppDir:
         assert result == newer
 
 
+# ─── one picker for every cached build (TEST-4) ────────────────────────────────
+
+def _cached(tmp_path: Path, component: str, *names: str) -> dict[str, Path]:
+    out = {}
+    for name in names:
+        d = tmp_path / "deps" / component / name
+        d.mkdir(parents=True)
+        (d / "conxa-runtime.exe").touch()
+        (d / "keytar.node").touch()
+        out[name] = d
+    return out
+
+
+@pytest.fixture
+def studio_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("CONXA_STUDIO_HOME", str(tmp_path))
+    monkeypatch.delenv("CONXA_RUNTIME_LOCAL_DIR", raising=False)
+    monkeypatch.delenv("CONXA_APP_LOCAL_DIR", raising=False)
+    return tmp_path
+
+
+def test_local_build_beats_the_release_the_deps_bootstrap_points_at(studio_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every Studio start sets CONXA_RUNTIME_LOCAL_DIR to the downloaded release; a test run must not
+    then use older code than Build Installer ships."""
+    dirs = _cached(studio_home, "conxa-runtime", "host-v3.2.2", "host-v0.0.0-local.20261018234324")
+    monkeypatch.setenv("CONXA_RUNTIME_LOCAL_DIR", str(dirs["host-v3.2.2"]))
+
+    from conxa_compile.conxa_runtime import resolve_runtime_dir
+    from conxa_compile.installer_builder import _find_studio_cache_runtime_dir
+
+    assert resolve_runtime_dir() == dirs["host-v0.0.0-local.20261018234324"]
+    assert _find_studio_cache_runtime_dir() == resolve_runtime_dir()
+
+
+def test_release_numbers_compare_as_numbers(studio_home: Path) -> None:
+    host = _cached(studio_home, "conxa-runtime", "host-v1.9.0", "host-v1.10.0")
+    app = _cached(studio_home, "conxa-app", "app-v1.9.0", "app-v1.10.0")
+
+    from conxa_compile.conxa_runtime import _bootstrap_app_dir, resolve_runtime_dir
+    from conxa_compile.installer_builder import _find_studio_cache_runtime_dir
+
+    assert resolve_runtime_dir() == _find_studio_cache_runtime_dir() == host["host-v1.10.0"]
+    assert _bootstrap_app_dir() == app["app-v1.10.0"]
+
+
+def test_rollback_and_half_downloaded_dirs_are_never_picked(studio_home: Path) -> None:
+    names = ("v1.2.3", "v1.2.3.prev", "v9.9.9.prev", "v0.0.0-local.1.prev", ".tmp-1700000000")
+    host = _cached(studio_home, "conxa-runtime", *names)
+    app = _cached(studio_home, "conxa-app", *names)
+
+    from conxa_compile.conxa_runtime import _bootstrap_app_dir, resolve_runtime_dir
+    from conxa_compile.installer_builder import _find_studio_cache_runtime_dir
+
+    assert resolve_runtime_dir() == _find_studio_cache_runtime_dir() == host["v1.2.3"]
+    assert _bootstrap_app_dir() == app["v1.2.3"]
+
+
 # ─── sync_skill_pack ──────────────────────────────────────────────────────────
 
 class TestSyncSkillPack:

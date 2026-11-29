@@ -1,0 +1,9 @@
+{
+  "inputs": [
+    {
+      "name": "app_url",
+      "type": "string",
+      "description": "Base URL of the local sign-in app (injected by the gate runner)"
+    }
+  ]
+}

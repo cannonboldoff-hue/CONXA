@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -37,29 +38,34 @@ def _is_runtime_dir(path: Path) -> bool:
     return (path / "server.js").is_file() and (path / "package.json").is_file()
 
 
+def _release_sort_key(path: Path) -> tuple[tuple[int, ...], str]:
+    return tuple(int(n) for n in re.findall(r"\d+", path.name)), path.name
+
+
+def _pick_build(dirs) -> Path | None:
+    """The one rule for "which cached build": the Studio test, the sandbox and Build Installer all use it.
+
+    Rollback copies (``*.prev``) and half-downloads (``.tmp-*``) are never picked. A local dev build
+    (build-*-local.ps1, "…-v0.0.0-local.<timestamp>") beats any downloaded release, newest timestamp
+    first (see FIX.md 2026-07-30). Otherwise the highest release number: v1.10.0 beats v1.9.0.
+    """
+    builds = [d for d in dirs if not d.name.startswith(".") and not d.name.endswith(".prev")]
+    local_builds = [d for d in builds if "-local." in d.name]
+    if local_builds:
+        return max(local_builds, key=lambda d: d.name)
+    return max(builds, key=_release_sort_key, default=None)
+
+
 def _bootstrap_runtime_dir() -> Path | None:
     """Locate the Studio deps-managed runtime (~/.conxa-build-studio/deps/runtime/<version>/).
 
     Mirrors services.bootstrap._deps_dir(); kept inline so this module stays
-    dependency-free. A local dev build (build-runtime-local.ps1, named
-    "host-v0.0.0-local.<timestamp>") always wins over a downloaded release — otherwise
-    "host-v1.2.3" outranks it lexicographically, shipping code older than the current
-    checkout (see FIX.md 2026-07-30, and the analogous fix to _bootstrap_app_dir()).
-    Absent a local build, returns the highest-versioned dir that holds a packed exe.
+    dependency-free. Picks by _pick_build() among the dirs that hold a packed exe.
     """
     runtime_root = _studio_base() / "deps" / "conxa-runtime"
     if not runtime_root.is_dir():
         return None
-    candidates = [d for d in runtime_root.iterdir() if d.is_dir() and _runtime_exe(d) is not None]
-    if not candidates:
-        return None
-
-    local_builds = [d for d in candidates if "-local." in d.name]
-    if local_builds:
-        return max(local_builds, key=lambda d: d.name)
-
-    candidates.sort(key=lambda d: d.name)
-    return candidates[-1]
+    return _pick_build(d for d in runtime_root.iterdir() if d.is_dir() and _runtime_exe(d) is not None)
 
 
 def _bootstrap_app_dir() -> Path | None:
@@ -70,18 +76,13 @@ def _bootstrap_app_dir() -> Path | None:
     "app-v1.3.4" outranks it (both lexicographically and via $CONXA_APP_LOCAL_DIR,
     which the deps bootstrap points at whatever it just downloaded), silently shipping
     an installer built from stale code instead of the current checkout. Absent a local
-    build, prefers $CONXA_APP_LOCAL_DIR, then the highest-named subdir. Returns None
+    build, prefers $CONXA_APP_LOCAL_DIR, then _pick_build(). Returns None
     when there is no app layer (e.g. a dev checkout with deps never bootstrapped).
     """
     app_root = _studio_base() / "deps" / "conxa-app"
-    candidates = (
-        [d for d in app_root.iterdir() if d.is_dir() and not d.name.startswith(".")]
-        if app_root.is_dir() else []
-    )
-
-    local_builds = [d for d in candidates if "-local." in d.name]
-    if local_builds:
-        return max(local_builds, key=lambda d: d.name)
+    picked = _pick_build(d for d in app_root.iterdir() if d.is_dir()) if app_root.is_dir() else None
+    if picked and "-local." in picked.name:
+        return picked
 
     local = os.environ.get("CONXA_APP_LOCAL_DIR", "").strip()
     if local:
@@ -89,10 +90,7 @@ def _bootstrap_app_dir() -> Path | None:
         if p.is_dir():
             return p
 
-    if not candidates:
-        return None
-    candidates.sort(key=lambda d: d.name)
-    return candidates[-1]
+    return picked
 
 
 def _studio_base() -> Path:
@@ -417,9 +415,11 @@ def resolve_runtime_dir() -> Path | None:
 
     Identical for Dev and Production, deliberately — this is a mirror of the real
     pipeline, not a parallel one:
+      0. A local dev build under deps/conxa-runtime/ — it beats the env var below,
+         which the deps bootstrap points at the downloaded release on every startup.
       1. $CONXA_RUNTIME_LOCAL_DIR — explicit override, set by the deps bootstrap
          after a download (services.bootstrap._configure_dep_env).
-      2. The highest-versioned dir under
+      2. The _pick_build() dir under
          <CONXA_STUDIO_HOME>/deps/conxa-runtime/. In Production this is populated
          by a real download; in Dev, scripts/build-runtime-local.ps1 writes
          straight into this same location instead — same shape, same lookup, same
@@ -429,13 +429,17 @@ def resolve_runtime_dir() -> Path | None:
 
     Returns None if no valid runtime is found.
     """
+    picked = _bootstrap_runtime_dir()
+    if picked and "-local." in picked.name:
+        return picked
+
     local_dir = os.environ.get("CONXA_RUNTIME_LOCAL_DIR", "").strip()
     if local_dir:
         p = Path(local_dir)
         if _is_runtime_dir(p):
             return p
 
-    return _bootstrap_runtime_dir()
+    return picked
 
 
 def resolve_conxa_data_dir() -> Path:

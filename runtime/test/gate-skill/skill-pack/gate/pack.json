@@ -5,7 +5,12 @@
   "required_runtime": ">=1.0.0",
   "target_url": "",
   "protected_url": "",
-  "skills": ["gate-skill", "gate-tabs"],
-  "groups": [{ "id": "gate_group", "name": "Hermetic fixture", "apps": [] }],
+  "skills": ["gate-skill", "gate-tabs", "gate-signin"],
+  "skill_groups": { "gate-skill": "gate_group", "gate-tabs": "gate_group", "gate-signin": "gate_group" },
+  "groups": [{
+    "id": "gate_group",
+    "name": "Hermetic fixture",
+    "apps": [{ "id": "gate_app", "name": "Gate App", "login_url": "__GATE_APP__/login", "success_url": "__GATE_APP__/home" }]
+  }],
   "tracking": { "enabled": false }
 }
