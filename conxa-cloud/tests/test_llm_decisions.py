@@ -19,6 +19,7 @@ def _env(monkeypatch, tmp_path):
     for flag in ("compile", "human_edit", "distribution", "machines"):
         monkeypatch.setattr(settings, f"entitlements_enforce_{flag}", False)
     monkeypatch.setattr(settings, "llm_proxy_monthly_token_quota", 1_000_000)
+    monkeypatch.setattr(settings, "llm_decisions_model", "vendor/decisions-model")
 
 
 def test_questions_are_cleaned():
@@ -58,7 +59,7 @@ def test_decide_sends_the_documented_shape(monkeypatch):
     out = decisions.decide({"input": "facts", "questions": [{"name": "a", "instructions": "q"}]})
     assert out == {"probabilities": {"a": 0.8}}
     assert seen["url"] == "https://openrouter.ai/api/alpha/decisions" and seen["auth"] == "Bearer k"
-    assert seen["body"] == {"model": "openai/gpt-6-luna-decisions", "state": ["facts"], "questions": {
+    assert seen["body"] == {"model": "vendor/decisions-model", "state": ["facts"], "questions": {
         "a": {"type": "noul", "instructions": "q", "criteria": {"true": "Yes", "false": "No"}}}}
 
 

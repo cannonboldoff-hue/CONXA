@@ -26,8 +26,8 @@ _COMPILES = "compile_usage"
 CHANNELS = ("studio", "execute", "compile")
 
 # USD per 1M tokens (input, output) and per video hour, checked 2026-11-28. See docs/cost_model.md.
-_TOKEN_PRICES = {"kimi-k3": (0.364, 17.49), "pegasus": (0.0, 7.50)}
 _DEFAULT_TOKEN_PRICE = (0.364, 17.49)
+_VIDEO_TOKEN_PRICE = (0.0, 7.50)
 _VIDEO_USD_PER_HOUR = 1.75
 
 
@@ -123,10 +123,7 @@ def _estimate_cost(row: dict[str, Any]) -> float:
     total = 0.0
     for part in ("text", "multimodal", "video"):
         bucket = row.get(part) or {}
-        model = str(bucket.get("model") or "")
-        price_in, price_out = next(
-            (price for name, price in _TOKEN_PRICES.items() if name in model), _DEFAULT_TOKEN_PRICE
-        )
+        price_in, price_out = _VIDEO_TOKEN_PRICE if part == "video" else _DEFAULT_TOKEN_PRICE
         total += (bucket.get("input_tokens", 0) * price_in + bucket.get("output_tokens", 0) * price_out) / 1e6
     total += (row.get("video") or {}).get("seconds", 0) * _VIDEO_USD_PER_HOUR / 3600
     return round(total, 4)

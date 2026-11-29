@@ -108,7 +108,7 @@ async def _run_task(client: httpx.AsyncClient, asset_id: str, model: str) -> dic
 
 async def analyze_video(data: bytes, filename: str = "recording.mp4") -> dict[str, Any]:
     """Returns ``{"segments": [{start_time, end_time, metadata}], "duration_s": float | None}``."""
-    if not settings.twelvelabs_api_key:
+    if not settings.twelvelabs_api_key or not settings.video_model:
         raise VideoAnalysisError("video_unavailable", 503)
 
     asset_id: str | None = None

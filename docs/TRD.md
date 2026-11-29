@@ -2501,7 +2501,7 @@ Builder seats come from the plan; Execute licences are 10 per seat (Trial: 1). B
 - The plan allowance (`human_edit_tokens`) covers questions, edits and Execute chat. Compile uses compile credits; its tokens are recorded, not deducted.
 - The proxy meters the provider's reported usage, and estimates only when none is reported. Channel comes from the calling app. Admin limits per person and per app are checked before each call.
 - `services/usage_reports.py` keeps monthly rollups by person, channel, group and workflow, and one record per compile (video, screenshot and text tokens, models, estimated cost). Studio labels calls with `X-Conxa-Workflow`, `-Group`, `-Compile`.
-- Models: Kimi K3 on every pool, providers tried in the order `llm_kimi_providers`; reasoning effort `llm_compile_reasoning_effort` for compile calls.
+- Models: none is named in code; each pool's model comes from the backend env, through OpenRouter. The router sends no model-specific reasoning or provider settings; OpenRouter's own defaults apply.
 
 ### 16.5 External agent sign-in
 Device flow: the runtime asks for a code with the installer's sync token, the person confirms it at `/connect`, the runtime stores a token for that machine (`app/agent_signin.js`). The delta and artifact routes then serve only groups where that person has `run`. A revoked person is answered with an empty list so the machine empties. `require_agent_sign_in` makes the shared installer token download nothing; it starts on for new organizations and off for existing ones. A machine that stays offline keeps its last workflows.

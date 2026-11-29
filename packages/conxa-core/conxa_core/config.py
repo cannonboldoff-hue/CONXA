@@ -290,7 +290,7 @@ class Settings(BaseSettings):
         ),
     )
     # One video model for every plan; the fallback is tried if the primary's analysis fails.
-    video_model: str = Field(default="pegasus1.6", validation_alias=_provider_env("LLM_VIDEO_MODEL"))
+    video_model: str = Field(default="", validation_alias=_provider_env("LLM_VIDEO_MODEL"))
     video_fallback_model: str = Field(default="", validation_alias=_provider_env("LLM_VIDEO_FALLBACK_MODEL"))
     video_analyze_max_bytes: int = 200 * 1024 * 1024
     # Seconds of recording video one workspace may analyze per month. 0 disables.
@@ -405,7 +405,7 @@ class Settings(BaseSettings):
     )
     llm_free_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_FREE_API_KEYS"))
     llm_free_multimodal_model: str = Field(
-        default="moonshotai/kimi-k3", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_MODEL")
+        default="", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_MODEL")
     )
     llm_free_multimodal_fallback_model: str = Field(
         default="", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_FALLBACK_MODEL")
@@ -419,15 +419,9 @@ class Settings(BaseSettings):
     )
     llm_decisions_path: str = Field(default="/decisions", validation_alias=_provider_env("LLM_DECISIONS_PATH"))
     llm_decisions_model: str = Field(
-        default="openai/gpt-6-luna-decisions", validation_alias=_provider_env("LLM_DECISIONS_MODEL")
+        default="", validation_alias=_provider_env("LLM_DECISIONS_MODEL")
     )
     llm_decisions_api_key: str = Field(default="", validation_alias=_provider_env("LLM_DECISIONS_API_KEY"))
-
-    # Kimi K3 on OpenRouter: providers in order of preference. The second is the fallback when
-    # the first fails. Reasoning effort for compile calls ("" = the provider's own default);
-    # hidden reasoning is billed as output, the dearest token there is.
-    llm_kimi_providers: str = "sail-research/fp4,moonshotai"
-    llm_compile_reasoning_effort: str = "low"
 
     # Router behavior
     llm_router_cooldown_secs: int = 60
@@ -451,13 +445,13 @@ class Settings(BaseSettings):
     )
     llm_starter_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_STARTER_API_KEYS"))
     llm_starter_multimodal_model: str = Field(
-        default="moonshotai/kimi-k3", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_MODEL")
+        default="", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_MODEL")
     )
     llm_starter_multimodal_fallback_model: str = Field(
         default="", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_FALLBACK_MODEL")
     )
 
-    # Every tier runs Kimi K3 through OpenRouter, so the keys here are OpenRouter keys.
+    # Every tier goes through OpenRouter, so the keys here are OpenRouter keys.
     llm_pro_provider: str = Field(
         default="openrouter", validation_alias=_provider_env("LLM_PRO_PROVIDER")
     )
@@ -466,7 +460,7 @@ class Settings(BaseSettings):
     )
     llm_pro_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_PRO_API_KEYS"))
     llm_pro_multimodal_model: str = Field(
-        default="moonshotai/kimi-k3", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_MODEL")
+        default="", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_MODEL")
     )
     llm_pro_multimodal_fallback_model: str = Field(
         default="", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_FALLBACK_MODEL")
@@ -657,7 +651,7 @@ class Settings(BaseSettings):
             return self
         if not self.enabled_llm_providers():
             raise ValueError(
-                "No LLM providers enabled. Set at least one LLM_{TIER}_API_KEYS "
+                "No LLM providers enabled. Set at least one LLM_{TIER}_API_KEYS and its LLM_{TIER}_MULTIMODAL_MODEL "
                 "(e.g. LLM_FREE_API_KEYS=sk-or-... for the Free/OpenRouter pool). "
                 "See ROUTER_SETUP.md or .env.example for the full provider list."
             )

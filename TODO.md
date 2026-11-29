@@ -802,7 +802,7 @@ Billing and limits, update signing and hosting, security hardening, onboarding a
 
 ### CLOUD-32 — Measure real model cost and compile quality
 - **Category:** Cloud
-- **Description:** Margins rest on an unmeasured reasoning factor (`docs/cost_model.md` §5.3). Compile now asks for low reasoning effort and Moonshot AI is the fallback; check compile quality, the provider split and cost per compile from `compile_usage`. Business and Enterprise lose money in a worst month at the raised allowances.
+- **Description:** Margins rest on an unmeasured reasoning factor (`docs/cost_model.md` §5.3). Compile no longer sets reasoning effort or a provider order (removed 2026-11-30); check compile quality, the provider split and cost per compile from `compile_usage`. Business and Enterprise lose money in a worst month at the raised allowances.
 - **Complexity:** S
 - **Success criteria:** the cost model's tables are replaced with measured figures.
 

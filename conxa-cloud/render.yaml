@@ -69,19 +69,35 @@ services:
       - key: CASHFREE_PRO_PLAN_ID
         sync: false
       # LLM provider keys (at least one required by the Settings validator).
-      # Free/Starter run on OpenRouter, Pro direct on Anthropic — see
-      # conxa-cloud/backend/ROUTER_SETUP.md.
+      # Every tier runs on OpenRouter. No model name has a default in code: set each one here.
+      # See conxa-cloud/backend/ROUTER_SETUP.md.
       - key: LLM_FREE_API_KEYS
+        sync: false
+      - key: LLM_FREE_MULTIMODAL_MODEL
+        sync: false
+      - key: LLM_FREE_MULTIMODAL_FALLBACK_MODEL
         sync: false
       - key: LLM_STARTER_API_KEYS
         sync: false
+      - key: LLM_STARTER_MULTIMODAL_MODEL
+        sync: false
+      - key: LLM_STARTER_MULTIMODAL_FALLBACK_MODEL
+        sync: false
       - key: LLM_PRO_API_KEYS
+        sync: false
+      - key: LLM_PRO_MULTIMODAL_MODEL
+        sync: false
+      - key: LLM_PRO_MULTIMODAL_FALLBACK_MODEL
         sync: false
       # Recording-video analysis (TwelveLabs) — required in prod.
       - key: LLM_VIDEO_API_KEY
         sync: false
+      - key: LLM_VIDEO_MODEL
+        sync: false
       # Proof-of-Done picker (optional; blank = picker off).
       - key: LLM_DECISIONS_API_KEY
+        sync: false
+      - key: LLM_DECISIONS_MODEL
         sync: false
       - key: SKILL_DATABASE_URL
         fromDatabase:

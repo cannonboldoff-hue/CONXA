@@ -42,28 +42,6 @@ _VISION_TASK_NAMES = VISION_TASKS
 # Filled by the proxy route that wants the provider's own token counts for this request.
 usage_report: contextvars.ContextVar[list | None] = contextvars.ContextVar("llm_usage_report", default=None)
 
-# Tasks a person is waiting on in a chat. Everything else is compile work, where hidden
-# reasoning is kept short (settings.llm_compile_reasoning_effort).
-_INTERACTIVE_TASK_PREFIXES = ("execute_chat", "copilot_", "studio_chat", "chat_", "thread_")
-
-
-def _model_request_extras(endpoint: str, model: str, task: str = "") -> dict[str, Any]:
-    """Request fields a particular (endpoint, model) needs that the generic body does not carry."""
-    endpoint, model = endpoint.lower(), model.lower()
-    if "openrouter.ai" not in endpoint or "kimi-k3" not in model:
-        return {}
-    reasoning: dict[str, Any] = {"enabled": True}
-    effort = settings.llm_compile_reasoning_effort.strip()
-    if effort and task and not task.startswith(_INTERACTIVE_TASK_PREFIXES):
-        reasoning["effort"] = effort
-    providers = [p.strip() for p in settings.llm_kimi_providers.split(",") if p.strip()]
-    out: dict[str, Any] = {"reasoning": reasoning}
-    if providers:
-        # Only these, in this order: the next one is tried when the one before it fails.
-        out["provider"] = {"only": providers, "order": providers, "allow_fallbacks": len(providers) > 1}
-    return out
-
-
 def _report_usage(model: str, usage: Any) -> None:
     sink = usage_report.get()
     if sink is None or not isinstance(usage, dict):
@@ -634,7 +612,6 @@ class LLMRouter:
             # Streaming never uses json_object mode — the model would produce raw JSON text one
             # token at a time, which reads as garbage mid-stream (see route_text's docstring).
             body_dict = _openai_body_dict(task, payload_with_model, json_mode=on_delta is None)
-            body_dict.update(_model_request_extras(entry.endpoint, str(body_dict.get("model", "")), task))
             # OpenRouter groups requests sharing a session_id (Execute sends one per chat).
             chat_session_id = str(payload_with_model.get("session_id") or "").strip()[:128]
             if chat_session_id and "openrouter.ai" in entry.endpoint:

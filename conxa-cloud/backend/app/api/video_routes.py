@@ -38,7 +38,7 @@ def _duration_param(request: Request) -> float:
 async def post_analyze(request: Request) -> dict[str, Any]:
     _require_known_client(request)
     principal = current_principal(request)
-    if not settings.twelvelabs_api_key:
+    if not settings.twelvelabs_api_key or not settings.video_model:
         raise HTTPException(status_code=503, detail="video_unavailable")
     try:
         register_request_machine(request, principal)

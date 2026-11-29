@@ -25,6 +25,7 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "entitlements_enforce_machines", False)
     monkeypatch.setattr(settings, "twelvelabs_api_key", "tl-test")
+    monkeypatch.setattr(settings, "video_model", "test-video-model")
     monkeypatch.setattr(twelvelabs, "POLL_INTERVAL_S", 0)
 
 
@@ -182,11 +183,12 @@ def test_tier_has_one_multimodal_model_and_video_env_aliases(monkeypatch):
     from conxa_core.config import Settings
 
     monkeypatch.setenv("LLM_PRO_API_KEYS", "k1")
+    monkeypatch.setenv("LLM_PRO_MULTIMODAL_MODEL", "vendor/model")
     monkeypatch.setenv("SKILL_TWELVELABS_API_KEY", "old-name-key")
     monkeypatch.setenv("LLM_VIDEO_FALLBACK_MODEL", "pegasus-b")
     s = Settings(_env_file=None)
     pro = [p for p in s.enabled_llm_providers() if p.pool == "pro"]
     assert [(p.text_model, p.vision_model, p.fallback_vision_model) for p in pro] == [
-        ("moonshotai/kimi-k3", "moonshotai/kimi-k3", "")
+        ("vendor/model", "vendor/model", "")
     ]
     assert (s.twelvelabs_api_key, s.video_fallback_model) == ("old-name-key", "pegasus-b")

@@ -59,10 +59,10 @@ OpenRouter lists about 25 providers for Kimi K3 and their prices differ widely. 
 
 ### Routing in the code
 
-All three pools default to `moonshotai/kimi-k3` through OpenRouter. The Pro pool therefore needs **OpenRouter** keys in `LLM_PRO_API_KEYS`, not Anthropic keys. Server environment variables still override the defaults.
+No model has a default in code: each pool's model is set in the backend env (this document costs `moonshotai/kimi-k3`). All pools go through OpenRouter, so `LLM_PRO_API_KEYS` holds **OpenRouter** keys, not Anthropic keys.
 
-- Providers are tried in order: Sail Research, then Moonshot AI (`SKILL_LLM_KIMI_PROVIDERS`).
-- Reasoning effort is `low` for compile calls and the provider default for chat (`SKILL_LLM_COMPILE_REASONING_EFFORT`). The effect on compile quality has not been measured.
+- The router does not pin OpenRouter providers; OpenRouter chooses. The provider prices above are therefore not guaranteed.
+- No reasoning effort is sent; each model's own default applies.
 
 ## 4. Measured usage
 
@@ -137,7 +137,7 @@ Prompt-cache discounts are ignored, so real cost should be lower.
 
 ### 5.3 The unmeasured item: reasoning
 
-The router turns reasoning on for Kimi K3. The provider bills the hidden reasoning as output, at the highest price in the table. Conxa's meter estimates tokens from the visible reply only.
+The router does not set reasoning. A provider bills the hidden reasoning as output, at the highest price in the table. Conxa's meter estimates tokens from the visible reply only.
 
 - **Cost effect.** A fresh 15-step compile moves from about $0.23 to about $0.65 if reasoning is 2x the visible output on top of it. The true factor is unknown.
 - **Meter effect.** Once the meter reads the provider's reported usage, customers will see their allowance drain faster than today.

@@ -61,7 +61,7 @@ def parse_probabilities(data: Any, asked: set[str]) -> dict[str, float]:
 def decide(payload: dict[str, Any], timeout_s: float = 30.0) -> dict[str, Any] | None:
     """``{"probabilities": {name: p}}``, or None when the provider failed. Raises DecisionsUnavailable with no key."""
     key = settings.llm_decisions_api_key.strip()
-    if not key:
+    if not key or not settings.llm_decisions_model.strip():
         raise DecisionsUnavailable("decisions_not_configured")
     questions = clean_questions(payload.get("questions"))
     text = str(payload.get("input") or "")[:MAX_INPUT_CHARS]

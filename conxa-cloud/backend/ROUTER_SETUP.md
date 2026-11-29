@@ -1,6 +1,6 @@
 # Multi-Provider LLM Router Setup
 
-> **2026-11-28:** every tier now runs `moonshotai/kimi-k3` through OpenRouter, so **`LLM_PRO_API_KEYS` must be OpenRouter keys**. Providers are tried in order (`SKILL_LLM_KIMI_PROVIDERS`, default `sail-research/fp4,moonshotai`); compile calls use reasoning effort `SKILL_LLM_COMPILE_REASONING_EFFORT` (default `low`). The per-tier tables below describe the earlier mix.
+> **2026-11-30:** every tier goes through OpenRouter, so all `LLM_{TIER}_API_KEYS` are OpenRouter keys. No model name has a default in code: set `LLM_{FREE,STARTER,PRO}_MULTIMODAL_MODEL`, `LLM_VIDEO_MODEL` (TwelveLabs, not OpenRouter) and `LLM_DECISIONS_MODEL` in the backend env. A tier with no model has no pool; no video model turns video analysis off; no decisions model turns the proof picker off. The tables and Anthropic notes below describe an earlier mix.
 
 ## Summary
 
@@ -113,12 +113,12 @@ Every tier has exactly two model variables; the one multimodal model serves text
 screenshot and Copilot turns alike:
 
 ```env
-LLM_FREE_MULTIMODAL_MODEL=qwen/qwen3-vl-235b-a22b-instruct
+LLM_FREE_MULTIMODAL_MODEL=<openrouter model id>
 LLM_FREE_MULTIMODAL_FALLBACK_MODEL=
-LLM_STARTER_MULTIMODAL_MODEL=qwen/qwen3-vl-235b-a22b-instruct
+LLM_STARTER_MULTIMODAL_MODEL=<openrouter model id>
 LLM_STARTER_MULTIMODAL_FALLBACK_MODEL=
-LLM_PRO_MULTIMODAL_MODEL=claude-sonnet-5
-LLM_PRO_MULTIMODAL_FALLBACK_MODEL=claude-opus-5-5
+LLM_PRO_MULTIMODAL_MODEL=<openrouter model id>
+LLM_PRO_MULTIMODAL_FALLBACK_MODEL=<openrouter model id>
 ```
 
 The old `*_TEXT_MODEL`, `*_VISION_MODEL`, `*_FALLBACK_TEXT_MODEL`, `*_FALLBACK_VISION_MODEL` and
