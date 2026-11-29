@@ -298,7 +298,7 @@ def _write_skill_packs_format(
             # the caller's input, which is silent wrong behavior, not a visible failure. Until an
             # app-vX.Y.Z release containing runtime/app/choice.js is tagged, set
             # CONXA_REQUIRED_RUNTIME explicitly for any pack with a compiled choice step.
-            "required_runtime": required_runtime or os.environ.get("CONXA_REQUIRED_RUNTIME", ">=1.0.3"),
+            "required_runtime": required_runtime or os.environ.get("CONXA_REQUIRED_RUNTIME", ">=1.0.0"),
             "company":          company,
             "target_url":       skill_target_urls.get(slug, target_url),
             "group_id":         group_id,
@@ -365,7 +365,7 @@ def _write_skill_packs_format(
         existing_groups_by_id[g.get("id")] = g
     merged_groups = list(existing_groups_by_id.values())
 
-    _req_rt = required_runtime or os.environ.get("CONXA_REQUIRED_RUNTIME", ">=1.0.3")
+    _req_rt = required_runtime or os.environ.get("CONXA_REQUIRED_RUNTIME", ">=1.0.0")
     pack = {
         "workspace_id":       workspace_id,
         "display_name":       display_name,

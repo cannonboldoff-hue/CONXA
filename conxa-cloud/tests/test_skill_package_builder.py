@@ -1534,6 +1534,15 @@ class TestSavedSkillJsonBuild:
         build_skill_package("wrk_test", company_name="Acme")
         return json.loads((tmp_path / "skill-packs" / "wrk_test" / "grp_sales" / "sync_contact_to_crm" / "manifest.json").read_text())
 
+    def test_default_required_runtime_is_met_by_the_first_released_host(self, tmp_path, monkeypatch):
+        # A default above host-v1.0.0 makes every installed runtime refuse every skill.
+        from types import SimpleNamespace
+
+        monkeypatch.delenv("CONXA_REQUIRED_RUNTIME", raising=False)
+        group = SimpleNamespace(id="grp_sales", name="Sales", apps=[])
+        manifest = self._single_workflow_build(tmp_path, monkeypatch, visited_hosts=[], group=group)
+        assert manifest["required_runtime"] == ">=1.0.0"
+
     def test_unclaimed_visited_hosts_land_in_the_manifest_and_are_omitted_when_none(self, tmp_path, monkeypatch):
         from types import SimpleNamespace
 

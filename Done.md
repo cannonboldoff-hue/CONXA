@@ -6,10 +6,10 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 87 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29) |
+| BUILD — Build Studio | 89 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29) |
 | EXEC — Execution & Recovery | 39 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
-| RT — Runtime | 15 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18 |
+| RT — Runtime | 16 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29) |
 | PROD — Product | 5 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3) |
 | ARCH — Architecture | 3 | ARCH-1, 2, 3 |
 | MCP — MCP | 1 | MCP-4 |
@@ -20,11 +20,11 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | COMPILE — Compiler Correctness | 3 | COMPILE-3, 4, 1 (2026-11-29) |
 | UPD — Auto Updates | 1 | UPD-5 |
 | OPS — Operations | 1 | OPS-1 |
-| **Total** | **197** | |
+| **Total** | **200** | |
 
 ---
 
-## BUILD — Build Studio (87 done)
+## BUILD — Build Studio (89 done)
 
 ### BUILD-4 — Wire the "Current identity" summary into Pick Element; show pruned signals in Review Selectors — **Resolved 2026-07-10 (partially by design)
 **Resolved:** 2026-07-10 (partially by design)
@@ -138,6 +138,24 @@ behavior is gone; such a click now keeps its literal recorded text and falls to 
 cascade on a different input. Reintroducing this safely (gated on the click's own recorded text
 actually equaling the typed value, not merely "some click follows some type") is open work — see
 the new item below this one.
+
+### BUILD-22b — Reintroduce search-result-follows-input rebinding, gated correctly
+**Resolved:** 2026-11-29 — a click whose own words equal what an earlier step typed follows that input, at compile, without a model (`aa9adc00`, `build.py::rebind_searched_clicks`, `test_search_click_rebind.py`). Unit-proven only.
+- **Category:** Builder
+- **Description:** BUILD-22's fix deleted the packager-time rewrite that bound a search-result
+  click's selector to the immediately preceding typed input, because it fired unconditionally with
+  no relatedness check. The underlying feature was real: a workflow that searches for something
+  and clicks the top/matching result should still work when replayed with a different search term.
+  Rebuild it at compile time (where the recorded literal value still exists, unlike in the
+  packager), gated on the click's own recorded text actually equaling the typed literal.
+- **Why required:** without this, "search then click the result" skills only work for the exact
+  value recorded; every other input falls through to the recovery cascade.
+- **Dependencies:** BUILD-22 (resolved 2026-09-04).
+- **Complexity:** S–M.
+- **Success criteria:** a search->click-result skill compiled with a real relatedness check
+  rebinds the click selector to the input when (and only when) the click's own recorded text
+  matches the typed value; an unrelated click (e.g. a Login button after a password field) is
+  never touched.
 
 ### BUILD-26 — Human Review Copilot: a conversational repair agent inside Human Edit, driving the editor commands that already exist
 **Resolved:** 2026-09-10
@@ -557,6 +575,11 @@ inferred from `outer_html`, not read directly.
 - **Tests:** 2 new cases in `conxa-cloud/tests/test_evidence.py` (mismatch nulls the key and explains why; matching hash still resolves); 2 new cases in `runtime/test/unit/test_upload.js` (nonexistent dir, existing-but-empty dir, both `badInput`). Full suites: 1568 Python tests passed, 734 runtime tests passed.
 - **Found via:** direct trace of a user's misdiagnosed copilot session, 2026-09-18.
 
+### BUILD-32 (b, d, e) — Date question, typed answers on tick-lists, "Change"
+**Resolved:** 2026-11-29 — the date question offers today-relative, fixed or ask each run; tick-lists accept typed answers (`9ff190ec`); "Change" re-asks the card (`reopen`).
+(b) the **date** question (fixed date / today / ask each run)
+(d) free-text answers only map onto single-choice questions (a tick-list asks you to tick); (e) "Change" on an answered question opens Human Edit rather than re-asking.
+
 ### BUILD-33 — A reasoning-only LLM stream is indistinguishable from a dead provider
 **Resolved:** 2026-09-16
 - **Category:** Builder
@@ -777,6 +800,10 @@ Found 2026-11-06. Pass the neighbour the way `handlers/workflow_editor.py` does.
 - **Category:** Builder
 - **Resolution:** The `needs_editor` card now carries the step's current `step_index` (found in the digest by its key) and names it ("point step 3 at a new element"). `useOpenEdit` takes an optional step, the card calls it, and `HumanEditPage` selects `?step=N` once on load. It selects the step; it does not auto-open the Pick Element phase. Test in `test_conversation.py`.
 
+### BUILD-78 — Plain wording in the four places that had their own
+**Resolved:** 2026-11-29 — goal and step intents, understanding labels, editor descriptions and the app map use `display_text` (`aa9adc00`, `test_plain_wording.py`).
+BUILD-78 — the plain-words rule (`PLAIN_WORDS`) and `display_text` only cover the pre-compile understanding message, the Studio chat prompts and `clarify._action_title`. Found 2026-11-07. Still on their own wording: the compile-time goal/intent prompts (`client.py`, "plain everyday words"), the post-compile `understanding.py` labels (`_fingerprint_label`), `editor/describe.py::_visible_label` and `app_graph/scrub.py`. Move them onto `display_text` one at a time; do not append `PLAIN_WORDS` to prompts that write step intents (it says "talk to the person as you").
+
 ### BUILD-79 — Guided first-run tour for Beginners: practice company on Conxa Cloud, locked walkthrough, pick-your-demo
 **Resolved:** 2026-11-09
 - **Category:** Builder (Build Studio) + Cloud
@@ -831,6 +858,10 @@ The size-guard message says the window is minimized and how to bring it back (20
 **Resolved:** 2026-11-29 — (4), the last open part: the same-page fact is kept on the step, so success words after a same-page route change are ticked (`78b4fd0f`, `9ff190ec`). Old recordings without `doc_id` are unchanged.
 (4) saucedemo's "Thank you for your order!" is still offered unticked on a same-page route change: the question unticks any step with an address check; the same-page fact must reach the compiled step. Old saucedemo recordings have no `doc_id`.
 
+### BUILD-96 (3) — A paused test died after about 5 minutes
+**Resolved:** 2026-11-29 — the runtime process is cached per env and the idle close outlasts the pause window (`45704537`, `test_studio_test_status.py`). Unit-proven only.
+(3) `CONXA_RECOVERY_PARK_TTL_MS` does govern the guard pause, but Studio closes an idle runtime after 5 minutes (`runtime_tool.py::_IDLE_TIMEOUT_S = 300`) so a paused test dies at about 5 minutes, not 15; and the runtime process cache is keyed on exe and CONXA_DIR, not env, so a process first started without the variable (for example by `cancel_execution`, `workflows.py:569`) keeps the 3-minute pause. Raise or hold the teardown during a paused test and key the cache on the env.
+
 ### BUILD-99 (1, 3) — Row tie decision; "Build again" kept answers
 **Resolved:** 2026-11-21
 (1) Owner decision 2026-11-21: an unconfirmed row tie keeps failing ("refusing to act on a different row"), now with plain wording. (3) "Build again" keeps the approve-before-it and right-row answers while the question and step are the same, and the typed/date answers settled before the build are read after it. Also fixed 2026-11-17 (`entity_binding.py`): a row binding needs a data row, a step that cannot do harm and whose own words name its row gets none, and a recorded value names a row input only as a whole value.
@@ -839,9 +870,30 @@ The size-guard message says the window is minimized and how to bring it back (20
 **Resolved:** 2026-11-21
 A compiled workflow can always be built again (action `rebuild`, "Build again", a Confirm card that warns edits are replaced and a new test is needed; also reachable in chat as "build again" / "compile again") (2026-11-18).
 
+### BUILD-104 (1) — Unlabelled boxes read as a repeat
+**Resolved:** 2026-11-29 — captions tell them apart in `loop_suggestion.repeat_signature` (`aa9adc00`, `test_unlabelled_boxes.py`).
+(1) OrangeHRM's unlabelled boxes (no id, name or placeholder) still hash alike and still read as a repeat: telling them apart needs label text or position in `loop_suggestion.repeat_signature`; the branch splice check (`workflow_mutations.py:1593`) no longer matches an old-hash step with a new-hash step by hash (the selector check still catches identical selectors); the app map may show one box twice while old and new hashes are mixed. Release order: ship the runtime before any pack built with the new hash (an older runtime loses the hash tie-break for form fields, failing safe).
+
+### BUILD-107 (4) — A couldn't-confirm test was stored as "Failed"
+**Resolved:** 2026-11-29 — stored as neither passed nor failed and shown as "Couldn't confirm" or "Partly done" (`abdcf997`).
+(4) the card says "couldn't confirm", but the workflow's stored test status still says "Failed" for any couldn't-confirm result (`workflows.py::set_workflow_test_error`).
+
 ### BUILD-108 — left open after the 2026-11-21 backlog run (fixed parts are in `Done.md`).
 **Resolved:** 2026-11-29 — rows of one page share one panel scope, and answering "No" on a step that cannot be undone no longer blocks publish (`78b4fd0f`, `9ff190ec`). Panels told apart only by headings stay refused (known limit).
 The Edit, typing and Save steps on one row read different saved pages, so they could get different scoped lists and `missing_item` could be asked twice; panels told apart only by headings (no fixed id or class) stay refused; an irreversible suggestion pick answered "No" to `pick_match` stays unconfirmed (publish blocked until Human Edit).
+
+### BUILD-110 — a reformatting box; sends inside a loop or popup option
+**Resolved:** 2026-11-29 — the same number written another way is not a change, and every send re-checks its boxes (`abdcf997`, `integration_proof_honesty.js` on real Chromium). Not seen in a live Studio.
+a box that rewrites its value on blur (currency "1000" becomes "1,000.00") could stop a run falsely when given a new value (needs a live check); a send inside a loop or popup option is not re-checked
+
+### BUILD-111 (4, 6, from W10) — Checks follow the judgement; Enter and drag are judged
+**Resolved:** 2026-11-29 — `build.py::follow_judgement` rebuilds waits and checks where the judgement disagrees with the words (`aa9adc00`, `test_judged_proof.py`). Needs the cloud redeploy in BUILD-111 (1) before real compiles get judgements.
+(4) Compile-time shaping of a step's checks (`validation_planner.py`, `build.py` consequential-click rule) runs before the review call and still uses the word lists.
+(6) The effect is judged only for click, select, checkbox, radio, upload, date and dialog-answer steps.
+
+### BUILD-112 (4, 5, 6) — Username scrub, signed-in address, sign-ins at rest
+**Resolved:** 2026-11-21 (filed 2026-11-29) — built under AUTH-24 (1, 4, 5), see that entry.
+(4) The username typed during sign-in is not yet recorded as account text to scrub (AUTH-24 (4)). (5) The new-group wizard still does not ask for the signed-in address (AUTH-24 (1)). (6) Studio's saved sessions and secret test inputs are not encrypted at rest (AUTH-24 (5), BUILD-110 (9)): owner decision D3 in the plan (recommendation: Electron `safeStorage`).
 
 ### BUILD-114 (1) — Workflow chat: edit your last message and start a new conversation (WF-12 12.7)
 **Resolved:** 2026-11-20
@@ -940,6 +992,13 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 ### BUILD-111 (1, 2, 3, 4, 5, 6, 7, 9) — Compiler honesty loose ends
 **Resolved:** 2026-11-21 (E2E16-5, E2E16-9, E2E16-11)
 (1) The recompile helper works offline with only `SKILL_ALLOW_NO_PROVIDERS=1`. (2) The 0.45 vs 0.315 gap was an old Studio process still running pre-2026-11-18 score code; the helper now calls the same path as `cmd_compile`. (3) A radio hidden under its own label is pressed through that label (`coveringOwnLabel`, `clickWithWitness`). (4) Measured: 1.2 "can't be undone" questions per workflow (about 19% of clicks "unsure") on 43 short recordings. (5) The words the person typed are removed from shipped step words. (6) A date check accepts any way of writing the same whole date. (7) Page text is read once per question. (9) The "you see the name/email" options now come from the step's own recorded results. Part (8) is a site defect.
+
+### BUILD-116 (1, 2, 6, 8 in part, 9, 11) — Landmarks, plain warnings, stale code, place-bound wording
+**Resolved:** 2026-11-29 — captioned boxes are landmarks and the redesign warning is plain; Studio says when it runs older code or a sign-in is unlocked; a place binding that misses says so (`abdcf997`, `aa9adc00`, `45704537`). From (8): a `div role=button` is recorded as a button and a "text is gone" check reads a whole date written another way. Unit-proven only.
+(1) Many form workflows (WF-8, WF-9, WF-11) now have no landmarks, so they get no "redesigned" check; decide whether a tied label should count. (2) The run's "N/M expected landmarks are missing" wording is still technical (`runtime/app/run.js`).
+(6) Studio could warn when its running code is older than the checkout (a running Studio keeps old compile code until restarted).
+(9) A confirmed place-bound capture that misses uses the general "Bound record could not be uniquely located" error with no wording of its own; WF1 B "secure area logout" failed at Logout with that error on a plain link (see EXEC-67 (1)).
+(11) Failed migration or plain-fallback saves of saved sign-ins show nothing on screen (see AUTH-24 (5)).
 
 ### BUILD-117 (1, 2, 3, 4, 6, 7) — Problems found by the live Studio pass
 **Resolved:** 2026-11-22 (unit-proven; not yet seen working live)
@@ -1697,7 +1756,7 @@ https://claude.ai/code/artifact/eb3fdd7c-d73e-46fa-b146-18c8e491829c
 - **Category:** Cloud
 ---
 
-## RT — Runtime (15 done)
+## RT — Runtime (16 done)
 
 ### RT-REFACTOR-1 — Runtime refactor audit follow-up: safety nets, boundary, monolith seams
 **Resolved:** 2026-08-22 (all follow-ups closed)
@@ -1838,6 +1897,19 @@ Every recovery stage writes a `recovery_attempt` line with stage, ok, duration a
 ### RT-18 — Large uploads and failed downloads in a host panel (WF-14 14.8)
 **Resolved:** 2026-11-20
 `host_browser.js` connected to the host with `connectOverCDP` and no `isLocal`, so Playwright read every upload into memory and sent it through CDP: 40 MB outran the 2.5 s action budget, 50 MB or more was refused. It now passes `isLocal` for a loopback endpoint (200 MB attaches in ~20 ms on real Electron). `_controlPost` relays the host's `{error}` instead of "HTTP 500", so an empty or stuck download reaches its own message; `handlers.js` reports a timeout in seconds and Studio's headline (`failure_summary.py`) names the download reason instead of "One of the values given...". Leftover: RT-19 in `TODO.md`.
+
+### RT-19 (2, 3) — Bad-value headlines; file picker on the test card
+**Resolved:** 2026-11-29 — each bad-value stop names its own cause; upload inputs get Choose file and Choose folder (`45704537`).
+(2) Studio's headline for other bad-input stops is still the one sentence "One of the values given for this test isn't one this step can use." (accurate for the folder-to-single-file refusal; check the rest).
+(3) UI notes from the WF-14 handoff: no Browse button for a file input on the Test inputs card, nothing says a folder works for many files, the proof question offers the page's own count text as a check.
+
+### RT-APPFILES-1 — `page_status.js` and `fault_classify.js` missing from the app-layer file list
+**Resolved:** 2026-11-29 — confirmed: both are listed and `node check_app_layer_files.js` passes (93 modules).
+RT-APPFILES-1 — LOOKS FIXED ALREADY (checked 2026-11-22: both files are in `runtime/app-layer-files.json`); confirm and move to `Done.md`. Original report: `runtime/check_app_layer_files.js` already fails on a clean `HEAD`: `page_status.js` and `fault_classify.js` are required by `server.js`/`run.js` but are not in `app-layer-files.json`. Found 2026-11-06. Add them, or the next app-layer build ships without them. (Engine v2 C4 added `agent_span.js` to the list correctly.)
+
+### PROOF-1 (stage 5) — Later-step proof, per-item and final checks
+**Resolved:** 2026-11-29 — built (`abdcf997`, `integration_proof_honesty.js` 15/15). The runtime hands back the unfinished inputs and redoes nothing. The rest of PROOF-1 stays in `TODO.md`.
+Still open: **5** later-step proof (a later step that needs what this one made proves it), and per-item and final checks (`partly_done`, redoing only the unproven items of a loop).
 
 ## PROD — Product (5 done)
 
