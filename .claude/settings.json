@@ -1,5 +1,8 @@
 {
   "env": {
     "CLAUDE_CODE_SUBAGENT_MODEL": "haiku"
+  },
+  "worktree": {
+    "bgIsolation": "none"
   }
 }
