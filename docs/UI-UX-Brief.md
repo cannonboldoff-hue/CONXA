@@ -559,7 +559,7 @@ with a muted dash instead of a cyan tick — a tick beside a negative statement 
 **Outputs:** Group cards (name, workflow count, ready count). Click opens `/packages/{slug}/groups/{groupId}`. Header **Installer** opens `/packages/{slug}` (company-level installer downloads). If the workspace has more than one company slug, each group card shows the company name as a subtitle and each slug gets its own Installer control.
 **User goal:** Open a group and review its workflows / release status.
 
-**Note:** A skill package is still company-scoped (installer + sync live at the slug). Groups are the listing unit because one workspace holds many groups. Empty folders appear as soon as they are created in Build Studio.
+**Note:** A skill package is still company-scoped (installer + sync live at the slug). Groups are the listing unit because one workspace holds many groups. Empty folders appear as soon as they are created in Build Studio. Deleted groups are left out of the grid and the header count; a **Show deleted (n)** link below it lists them dimmed, and opening one offers **Restore group**.
 
 ---
 

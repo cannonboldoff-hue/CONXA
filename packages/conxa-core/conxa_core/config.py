@@ -264,7 +264,11 @@ class Settings(BaseSettings):
     )
 
     # Public API / browser boundary.
-    cors_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # Deploys and docs set SKILL_CORS_ORIGINS; the prefixed field name works too.
+    cors_allowed_origins: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173",
+        validation_alias=AliasChoices("SKILL_CORS_ORIGINS", "SKILL_CORS_ALLOWED_ORIGINS", "cors_allowed_origins"),
+    )
     cors_preview_origin_regex: str = r"https://.*\.vercel\.app"
     max_json_body_bytes: int = 1_000_000
     # A single batched vision anchor request (Stage 4 batching, up to 4 images per

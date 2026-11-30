@@ -152,6 +152,9 @@ async def _lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Conxa Cloud", version="0.1.0", lifespan=_lifespan)
+app.add_middleware(ProductionRequestMiddleware)
+# Added last so it is outermost: it answers preflights (which carry no token) before the
+# auth check, and puts CORS headers on that check's 401/413 replies.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -160,7 +163,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(ProductionRequestMiddleware)
 
 # One error response shape for every route: {"detail", "message", "request_id"}.
 # `detail` is untouched — two shipped clients (the frontend, Build Studio's

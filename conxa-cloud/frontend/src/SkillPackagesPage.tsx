@@ -185,7 +185,11 @@ export function SkillPackagesPage() {
   const [downloadOpen, setDownloadOpen] = useState(false)
   const packQ = useQuery({ queryKey: queryKeys.skillPack, queryFn: fetchSkillPack, staleTime: 10_000 })
   const groupsQ = useQuery({ queryKey: queryKeys.groups, queryFn: fetchGroups, staleTime: 15_000 })
-  const groups = groupsQ.data?.groups ?? []
+  const [showDeleted, setShowDeleted] = useState(false)
+  const allGroups = groupsQ.data?.groups ?? []
+  // Deleted folders stay out of the way; they are only kept so an admin can restore them.
+  const groups = allGroups.filter((g) => g.status !== 'deleted')
+  const deleted = allGroups.filter((g) => g.status === 'deleted')
 
   return (
     <div className="h-full overflow-y-auto">
@@ -261,6 +265,30 @@ export function SkillPackagesPage() {
               <FolderCard key={g.group_id || '_ungrouped'} group={g} />
             ))}
           </div>
+        )}
+
+        {deleted.length > 0 && (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start text-zinc-500 hover:bg-white/10 hover:text-white"
+              aria-expanded={showDeleted}
+              onClick={() => setShowDeleted((v) => !v)}
+            >
+              {showDeleted ? 'Hide' : 'Show'} deleted ({deleted.length})
+            </Button>
+            {showDeleted && (
+              <>
+                <p className="text-xs text-zinc-500">Open a deleted folder to restore it.</p>
+                <div className="folder-grid opacity-60">
+                  {deleted.map((g) => (
+                    <FolderCard key={g.group_id || '_ungrouped'} group={g} />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
         )}
       </div>
 
