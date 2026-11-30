@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from conxa_core.config import settings
 from app.api.deps import current_principal, entitlement_http_error
+from app.services import access
 from app.services.entitlements import ensure_ops_tier
 from app.services.rbac import require_admin
 from app.services.saas import (
@@ -40,7 +41,10 @@ def _require_bundle(bundle_slug: str) -> None:
 
 @router.get("/me")
 def get_me(principal: Principal = Depends(current_principal)) -> dict[str, Any]:
+    """Who is signed in (dashboard) and what they may do here (Build Studio)."""
     return {
+        # One route for both: a second `/me` is silently shadowed by whichever registers first.
+        **access.me(principal),
         "user": principal.public_user(),
         "workspace": principal.public_workspace(),
         "auth_required": settings.auth_required,

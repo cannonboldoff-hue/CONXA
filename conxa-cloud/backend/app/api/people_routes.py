@@ -1,6 +1,6 @@
 """People, roles, licences, group permissions, and agent device sign-in.
 
-Admin routes need the dashboard (``require_admin``). ``/me`` is for any signed-in caller.
+Admin routes need the dashboard (``require_admin``). ``/me`` lives in ``product_routes``.
 The two ``/agent-auth`` start/token routes are public: an installed runtime has no session.
 """
 
@@ -78,12 +78,6 @@ def _run(fn: Any, *args: Any, **kwargs: Any) -> Any:
         return fn(*args, **kwargs)
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
-
-
-@router.get("/me")
-def get_me(request: Request) -> dict[str, Any]:
-    """What the signed-in person may do here. Build Studio and Execute call it after sign-in."""
-    return _run(access.me, current_principal(request))
 
 
 @router.get("/people")

@@ -158,6 +158,13 @@ def test_reassign_moves_the_seat_and_the_group_permissions():
     assert "submit" in access.groups_for_email(ORG, EVE)[SALES]
 
 
+def test_me_answers_both_the_studio_and_the_dashboard():
+    _setup_people()
+    me = client.get("/api/v1/me", headers=BUILDER).json()
+    assert me["roles"]["builder"] is True and me["is_admin"] is False
+    assert me["status"] == "active" and "user" in me and "workspace" in me
+
+
 def test_revoked_person_is_refused_on_every_request():
     _setup_people()
     assert client.get("/api/v1/me", headers=BUILDER).status_code == 200
