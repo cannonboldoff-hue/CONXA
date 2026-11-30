@@ -31,7 +31,12 @@ export function ActionStrip({ workflowId, lifecycle }: { workflowId: string; lif
 
   return (
     <div className="flex flex-wrap items-center gap-2 py-1" role="group" aria-label="Next steps">
-      <span className="text-xs text-[var(--text-meta)]">{lifecycle.note}</span>
+      {lifecycle.substate === 'approved' ? (
+        // Done, so green and not clickable. A change or a new test run brings back the orange Approve.
+        <Button size="sm" disabled className="bg-emerald-600 text-white disabled:opacity-100">✓ Approved</Button>
+      ) : (
+        <span className="text-xs text-[var(--text-meta)]">{lifecycle.note}</span>
+      )}
       {actions.map((id) => (
         <Button key={id} size="sm" variant={ACTION_INFO[id].primary ? 'brand' : 'outline'} disabled={busy} onClick={() => press(id)}>
           {ACTION_INFO[id].label}

@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A new idea is on the to-do list: Conxa spots where judgement is needed — 2026-11-30**
+Today you have to mark by hand the steps where the assistant must think, such as choosing which invoice to open. The idea is for Conxa to find those steps itself and ask you why when it cannot tell. Nothing in the product has changed yet.
+— 2026-11-30
+
+**The Approve button now shows when something is approved — 2026-11-30**
+After approving a workflow, the screen could still say "not approved" and keep offering the button, especially in the practice run. It now turns into a green "Approved" button that cannot be pressed. The orange Approve button comes back after you change the workflow or test it again.
+— 2026-11-30
+
 **"Report a bug" works on the website again — 2026-11-30**
 Sending a bug report from the dashboard failed without reaching us. The server was turning the browser away before it could send anything. This is fixed, and takes effect once the server is updated.
 — 2026-11-30

@@ -48,10 +48,13 @@ def derive_lifecycle(
     clarify: dict[str, Any] | None = None,
     runtime: dict[str, Any] | None = None,
     pending_changes: int = 0,
+    practice_approved: bool = False,
 ) -> dict[str, Any]:
     """Return ``{stage, substate, glyph, note, allowed_actions, rows}``.
 
     ``clarify`` is ``{"open": n, "answered": m}`` (None = no questions generated yet).
+    ``practice_approved``: a practice demo's pretend approval. It only changes what is shown; nothing is
+    signed off and publishing is never offered.
     ``runtime`` is ``runtime_state.get_flags(...)``. ``pending_changes`` is how many proposed chat
     changes (including a fix proposed after a failed test) are still waiting for Apply / Dismiss.
     """
@@ -148,6 +151,8 @@ def derive_lifecycle(
         elif last_test == "passed":
             if signed_off:
                 stage, substate, glyph, note, actions = "approve", "approved", OK, "Approved", ["test", "edit", "publish"]
+            elif practice_approved:
+                stage, substate, glyph, note, actions = "approve", "approved", OK, "Approved", ["test", "edit"]
             else:
                 stage, substate, glyph, note, actions = "approve", "ready", WARN, "Test passed — not yet approved", ["approve", "test", "edit"]
         elif last_test == "failed":
@@ -205,7 +210,8 @@ def derive_lifecycle(
         "allowed_actions": actions,
         "recording_note": RECORDING_ELSEWHERE if elsewhere else "",
         "rev": lifecycle_rev(stage, substate, actions),
-        "rows": _rows(wf, auth_missing, rt, cl, recorded, compiled, last_test, signed_off, warnings, open_q),
+        "rows": _rows(wf, auth_missing, rt, cl, recorded, compiled, last_test,
+                      signed_off or (practice_approved and last_test == "passed"), warnings, open_q),
     }
 
 
@@ -303,6 +309,7 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
     the reply is told what is true once it is in: it said "Testing isn't open right now" while Test it worked
     (BUILD-117 (9))."""
     from conxa_compile.conversation import clarify_store, runtime_state
+    from conxa_compile.practice import replay
 
     try:
         auth_missing = _auth_missing(workflow)
@@ -322,6 +329,7 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
         clarify=clarify,
         runtime={**flags, "replying": False} if own_reply else flags,
         pending_changes=_pending_changes(items),
+        practice_approved=replay.is_demo(workflow) and _last_test_approved(items),
     )
     if not own_reply:  # cards are closed only by what the screen is allowed to offer now
         expire_stale_cards(workflow.id, lc, items)
@@ -335,6 +343,12 @@ def _thread_items(workflow_id: str) -> list[dict[str, Any]]:
         return ts.fold(ts.read_raw(f"wf:{workflow_id}"))
     except Exception:  # noqa: BLE001
         return []
+
+
+def _last_test_approved(items: list[dict[str, Any]]) -> bool:
+    """Was the newest test run approved? A later run replaces that answer."""
+    runs = [i for i in items if i.get("card_type") == "test_run"]
+    return bool(runs and runs[-1].get("approved"))
 
 
 def _pending_changes(items: list[dict[str, Any]]) -> int:

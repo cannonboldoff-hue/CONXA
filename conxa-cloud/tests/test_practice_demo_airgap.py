@@ -154,6 +154,27 @@ def test_approving_a_practice_demo_is_pretend_nothing_is_signed_off(backend, mon
     assert get_workflow(wf.id).signed_off is not True
 
 
+def test_a_pretend_approval_shows_as_approved_until_the_next_test_run(monkeypatch, tmp_path):
+    from conxa_compile.conversation import thread_store as ts
+    from conxa_compile.conversation.lifecycle import lifecycle_for_workflow
+    from conxa_core.config import settings
+    from conxa_core.storage.workflow_store import create_workflow, get_workflow, save_workflow
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "database_url", "")
+    wf = get_workflow(create_workflow("Handle a support request", "https://www.conxa.in/practice/helpdesk/inbox").id)
+    wf.session_id, wf.skill_id, wf.last_test_status = "s1", "skill_demo", "passed"
+    save_workflow(wf)
+
+    ts.append(f"wf:{wf.id}", "card", card_type="test_run", state="passed", approved=True)
+    lc = lifecycle_for_workflow(get_workflow(wf.id))
+    assert lc["substate"] == "approved" and lc["rows"][-1]["note"] == "Approved"
+    assert not {"approve", "publish"} & set(lc["allowed_actions"])
+
+    ts.append(f"wf:{wf.id}", "card", card_type="test_run", state="passed")
+    assert "approve" in lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
+
+
 def test_a_demo_ignores_what_this_machine_has_saved_but_other_workflows_use_it(monkeypatch):
     from conxa_compile.conversation import answer_memory, question_plan, scoring
 

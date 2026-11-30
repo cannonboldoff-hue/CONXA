@@ -33,9 +33,9 @@ Counts are still-open items only.
 | PILOT — P2 · Verify live & polish | Before pilot | 37 |
 | LAUNCH — P1 · Required | Before launch | 15 |
 | LAUNCH — P2 · Should have | Before launch | 53 |
-| AFTER LAUNCH | After launch | 33 |
+| AFTER LAUNCH | After launch | 34 |
 | PARKED | Only if it starts to hurt | 16 |
-| **Total** | | **185** |
+| **Total** | | **186** |
 
 ---
 
@@ -1505,6 +1505,16 @@ Enterprise plumbing, platform and strategy bets, large refactors and anything th
 - **Complexity:** M for the labeling hook; L+ for the eventual model/prompt work once data exists.
 - **Success criteria:** every editor correction to a dedupe/variable/hover decision is captured as a labeled example with its source event sequence; before any model is trained, someone can query "how often does the current heuristic get corrected, and on what event shapes."
 - **Found via:** user discussion (2026-08-30) on whether the compiler should move toward ML/LLM-driven output.
+
+### BUILD-121 — Conxa finds the steps that need thinking, instead of a person placing them by hand
+- **Category:** Builder / Compiler
+- **Description:** Today an agent step (`agent_span`) exists only where a person put it. After one recording, a model should mark each step as fixed, from an input, or needs judgement. Where it is unsure, Studio asks in plain words ("Why did you pick this one?") through the existing question stream. A rule that code can check ("the oldest overdue invoice") compiles to code; only real judgement becomes an agent step. The person sees which steps think.
+- **Why required:** one demonstration cannot show why something was picked (the third row, the oldest overdue one and that exact one all record the same), and nothing places agent steps on its own.
+- **Constraints:** agent-step limits still hold (no scheduled runs, not inside loops, `MAX_AGENT_SPANS_PER_RUN` = 5, not directly before a step that cannot be undone), so prefer a code rule over an agent step. Every asked question must be answered. No LLM writes selectors.
+- **Dependencies:** check first how much of this sorting the current question system (`conversation/unknowns.py`) already does (not checked). No new model or embeddings needed.
+- **Related, not scoped:** a small (2–4B) local model for narrow choices (which numbered element, did the step succeed). Measure an existing one on real element choices before any fine-tuning, and do not train on customer recordings without consent.
+- **Success criteria:** recording a workflow that contains a judgement call yields a code rule or an agent step without anyone placing it by hand.
+- **Found via:** user discussion (2026-11-30).
 
 ### BUILD-31 — Durability scores are hand-set priors, never measured against real page mutations
 - **Category:** Builder / Build Studio
