@@ -68,9 +68,11 @@ export function WorkspaceAccessSettings() {
             type="checkbox"
             className="mt-0.5"
             checked={Boolean(peopleQ.data.settings.require_agent_sign_in)}
-            onChange={(event) =>
-              act.mutate(() => saveAccessSettings({ require_agent_sign_in: event.target.checked }))
-            }
+            onChange={(event) => {
+              // Read now: the save runs later, after React has put the controlled box back.
+              const next = event.target.checked
+              act.mutate(() => saveAccessSettings({ require_agent_sign_in: next }))
+            }}
           />
           <span>
             Ask each person to sign in before their workflows download to a computer
