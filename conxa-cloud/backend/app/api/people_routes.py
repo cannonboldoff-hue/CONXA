@@ -13,13 +13,12 @@ from pydantic import BaseModel, Field
 
 from conxa_core.config import settings
 from conxa_core.db import db_get
-from conxa_core.workspace import workspace_dir_slug
 
 from app.api.deps import current_principal, entitlement_http_error
 from app.services import access, agent_auth
-from app.services.entitlements import EntitlementError, execute_chat_access_for
+from app.services.entitlements import EntitlementError
 from app.services.rbac import require_admin
-from app.services.saas import Principal, principal_from_request
+from app.services.saas import Principal
 
 router = APIRouter(tags=["people"])
 
@@ -163,38 +162,6 @@ def put_group_access(group_id: str, body: GroupAccessBody, request: Request) -> 
 def put_access_settings(body: AccessSettingsBody, request: Request) -> dict[str, Any]:
     principal = _admin(request)
     return access.save_settings(principal.workspace_id, body.model_dump(exclude_unset=True))
-
-
-# ── Execute catalog ─────────────────────────────────────────────────────────
-
-
-@router.get("/execute/catalog")
-def get_execute_catalog(request: Request, workspace_id: str) -> dict[str, Any]:
-    """The workflows this person may run in Conxa Execute for one workspace."""
-    from app.api.skillpack_storage import list_known_skills
-
-    principal = principal_from_request(request)
-    slug = workspace_dir_slug(workspace_id)
-    if principal.auth_provider != "clerk":
-        return {"all": True, "skills": []}
-    own = workspace_id == principal.workspace_id
-    if own and access.is_org_admin(principal):
-        return {"all": True, "skills": []}
-    if not own and not execute_chat_access_for(principal.user_id, workspace_id):
-        raise HTTPException(status_code=403, detail="execute_context_not_available")
-    email = access.email_for(principal)
-    row = access.get_person(workspace_id, email) if email else None
-    if row is None:
-        # No roster yet for this workspace (nothing has been assigned): keep today's behaviour for members.
-        if not access.list_people(workspace_id):
-            return {"all": True, "skills": []}
-        return {"all": False, "skills": []}
-    allowed = {g for g, perms in access.groups_for_email(workspace_id, email).items() if "run" in perms}
-    skills = [
-        r["skill_slug"] for r in list_known_skills(slug)
-        if (r.get("released_group_id") or r.get("group_id") or access.DEFAULT_GROUP_ID) in allowed
-    ]
-    return {"all": False, "skills": sorted(skills)}
 
 
 # ── Agent device sign-in ────────────────────────────────────────────────────

@@ -332,17 +332,6 @@ def test_start_rejects_a_wrong_installer_token():
     assert res.status_code == 401
 
 
-# ── Execute ─────────────────────────────────────────────────────────────────
-
-
-def test_execute_catalog_lists_only_what_the_person_may_run():
-    _live_skill()
-    res = client.get(f"/api/v1/execute/catalog?workspace_id={ORG}", headers=_as(RIA, kind="execute"))
-    assert res.json() == {"all": False, "skills": ["quote"]}
-    none = client.get(f"/api/v1/execute/catalog?workspace_id={ORG}", headers=_as(SAM, kind="execute"))
-    assert none.json() == {"all": False, "skills": []}
-
-
 # ── migration ───────────────────────────────────────────────────────────────
 
 

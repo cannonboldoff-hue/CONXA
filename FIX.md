@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa Execute no longer hides installed workflows — 2026-12-03**
+The Conxa Execute chat could say "no skills are installed" even though a workflow was installed and worked from Claude. Execute ran its own second access check against Conxa Cloud, using the installer's display name, which the cloud does not know, so the cloud said "no access" and the workflow was hidden. That extra check is gone: Execute now shows and runs exactly the workflows this computer received, the same way Claude does, and those were already limited to what the person may run when they arrived.
+— 2026-12-03
+
 **Running a workflow from Claude is smoother and its answer clearer — 2026-12-03**
 When Claude asked to run a workflow by the name it sees in its tool list, Conxa said the workflow did not exist; now either name works. After sign-in, Conxa no longer tells Claude to start the workflow again while it is already starting by itself, so it cannot run twice. Claude can now wait for a run to finish in one request instead of asking every two seconds, the progress reads "step 9 of 9" instead of "step 8 of 9" on the last step, and the final answer says which work was confirmed, such as an upload really landing in Google Drive. A Google Drive upload also no longer loses about 13 seconds searching for the hidden file box it was recorded on.
 — 2026-12-03

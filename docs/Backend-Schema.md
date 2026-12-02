@@ -3413,7 +3413,7 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 | `studio_bundle__{ws}`, `studio_file__{ws}` | bundle id, sha256 | sync |
 
 ### Endpoints (under `/api/v1`)
-- Any signed-in: `GET /me`, `GET /execute/catalog`, `GET|POST /agent-auth/pending|approve`.
+- Any signed-in: `GET /me`, `GET|POST /agent-auth/pending|approve`.
 - Public: `POST /agent-auth/start`, `POST /agent-auth/token`.
 - Admin (dashboard): `GET|POST /people`, `PATCH /people/{email}`, `POST /people/{email}/revoke|reinvite|reassign`, `GET|DELETE /people/{email}/devices`, `GET|PUT /groups/{id}/access`, `GET /groups/{id}/delete-impact`, `DELETE /groups/{id}`, `POST /groups/{id}/restore`, `GET /approvals`, `POST /approvals/groups/{id}`, `POST /workflows/{gen}/releases/{v}/reject`, `PUT /access/settings`, `GET|PUT /access/storage`, `POST /access/storage/test`, `GET /usage/breakdown`.
 - Builder: `GET /me/submissions`, `POST /workflows/{gen}/releases/{v}/withdraw`, `GET /usage/compiles[/{id}]`, `GET /studio-sync/status|manifest|files/{sha}`, `POST /studio-sync/files[/target]`, `POST /studio-sync/bundles/{id}/commit`.

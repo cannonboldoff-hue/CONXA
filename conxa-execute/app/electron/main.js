@@ -19,8 +19,6 @@ const account = require("./account");
 const sessionsStore = require("./sessions");
 const authService = require("./auth_service");
 const executeClient = require("./execute_client");
-const catalog = require("./catalog").createCatalog((workspaceId) => executeClient.getCatalog(workspaceId));
-const NOT_ALLOWED = "Your admin has not given you access to run this workflow.";
 const browserPanel = require("./browser_panel");
 const browserControl = require("./browser_control");
 const compaction = require("../vendor/opencode/session/compaction");
@@ -193,11 +191,7 @@ handle("runtime:status", () => {
   return cmd ? { ok: true, command: cmd.command } : fail("runtime_missing");
 });
 
-handle("skills:list", async () => {
-  const listed = await mcp.listSkills();
-  const skills = await catalog.filter(listed.skills);
-  return { ...listed, skills, total: skills.length };
-});
+handle("skills:list", () => mcp.listSkills());
 
 ipcMain.handle("history:list", () => ({ ok: true, items: history.loadHistory() }));
 
@@ -252,7 +246,6 @@ handle("account:contexts", async () => ({ ok: true, ...(await executeClient.getC
 handle("account:set-context", (_e, payload) => {
   const workspaceId = String(payload?.workspaceId || "").trim();
   if (!workspaceId) return fail("invalid_workspace");
-  catalog.clear();
   return { ok: true, ...settings.saveSettings({ activeWorkspaceId: workspaceId }) };
 });
 
@@ -513,7 +506,6 @@ async function chatSend(payload) {
     chatCompletion: executeClient.makeChatCompletion({ targetWorkspaceId: full.activeWorkspaceId, sessionId, onDelta }),
     executeTool: async (name, args) => {
       if (name === "execute_skill") {
-        if (!(await catalog.allows(args.skill, args.workspace_id))) return NOT_ALLOWED;
         if (!(await confirmRun(requestId, args))) {
           return "The user declined to run this skill. Do not retry it; ask what they would like instead.";
         }
@@ -523,14 +515,7 @@ async function chatSend(payload) {
         args = { ...args, watch: true, _run_id: runId };
       }
       const startedAt = Date.now();
-      let text = await mcp.callTool(name, args);
-      if (name === "list_skills") {
-        try {
-          const listed = JSON.parse(text);
-          const skills = await catalog.filter(listed.skills);
-          text = JSON.stringify({ ...listed, skills, total: skills.length });
-        } catch { /* not JSON: pass the runtime's own message through */ }
-      }
+      const text = await mcp.callTool(name, args);
       if (name === "get_execution_status" && args && args.run_id) {
         // The model already read how this run ended, so no follow-up is needed.
         try { if (TERMINAL.has(JSON.parse(text).state)) detached.delete(String(args.run_id)); } catch { /* not JSON */ }
