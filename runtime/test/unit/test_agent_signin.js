@@ -26,6 +26,9 @@ function cloud() {
       return reply(200, { skills: [], sign_in_required: true });
     }
     if (req.url === "/api/v1/agent-auth/start") {
+      let raw = "";
+      req.on("data", (c) => { raw += c; });
+      req.on("end", () => { state.startSlug = JSON.parse(raw || "{}").slug; });
       return reply(200, {
         device_code: "dc", user_code: "ABCD-EFGH", verify_url: "https://conxa.test/connect?code=ABCD-EFGH",
         expires_in: 60, interval: 0.001,
@@ -82,6 +85,30 @@ test("sign-in: a demanded sign-in hides the workflows and is explained, then the
   } finally {
     server.close();
     agentSignin.clearToken(WS);
+  }
+});
+
+test("sign-in: asks the cloud with the sync URL's slug, not the local folder name", async () => {
+  agentSignin._reset();
+  const { server, state } = await cloud();
+  try {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-packs-"));
+    const packPath = path.join(dir, "openloop", "pack.json");
+    fs.mkdirSync(path.dirname(packPath), { recursive: true });
+    fs.writeFileSync(packPath, JSON.stringify({
+      sync_endpoint: `http://127.0.0.1:${server.address().port}/api/v1/workflows/v2/org_abc/skill-packs/delta`,
+      sync_token: "installer", skills: [],
+    }));
+    agentSignin.noteSyncAnswer("openloop", packPath, true);
+    state.approved = true;
+    const entry = await agentSignin.begin("openloop");
+    assert.ok(entry, "the cloud refused the start");
+    assert.strictEqual(await entry.done, true);
+    assert.strictEqual(state.startSlug, "org_abc");
+  } finally {
+    server.close();
+    agentSignin.clearToken("openloop");
+    agentSignin._reset();
   }
 });
 

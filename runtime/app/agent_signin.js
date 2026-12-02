@@ -99,9 +99,13 @@ async function begin(workspaceId, { open = false, onSignedIn = null, wait = null
   const endpoint = String(pack.sync_endpoint || "");
   const base = endpoint.slice(0, endpoint.indexOf("/api/"));
   if (!base) return null;
+  // The cloud keys the sync token by the slug in the sync URL; the local folder is named after
+  // the installer's domain name, which is cosmetic and need not match.
+  const m = /\/([^/?]+)\/skill-packs\/delta|\/skill-packs\/([^/?]+)\/delta/.exec(endpoint);
+  const cloudSlug = (m && (m[1] || m[2])) || workspaceId;
 
   const started = await _post(`${base}/api/v1/agent-auth/start`, {
-    slug: workspaceId,
+    slug: cloudSlug,
     sync_token: pack.sync_token || "",
     install_id: loadInstallId(_dataDir()),
     device_name: os.hostname().slice(0, 128),
