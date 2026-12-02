@@ -156,6 +156,7 @@ const CORE_TOOL_DEFS = [
       type: "object",
       properties: {
         run_id: { type: "string", description: "Check one run (from execute_skill's response text). Omit to list everything." },
+        wait_seconds: { type: "number", description: "With run_id: wait up to this many seconds (max 300) for the run to finish before answering, instead of calling again and again. Returns as soon as it ends." },
       },
       required: [],
     },

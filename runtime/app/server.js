@@ -614,6 +614,14 @@ function _resolveSkill(skillSlug, workspace_id) {
   return _refreshSkillIndex() ? _resolveSkillInIndex(skillSlug, workspace_id) : null;
 }
 
+// Does `normalSlug` (dashes made underscores) name skill `v`? Its slug, or its own tool name
+// (skill_<workspace>_<slug>, see _skillToolDefinitions) with or without "skill_": agents pass either.
+function _namesSkill(v, normalSlug) {
+  const n = v.slug.replace(/-/g, "_");
+  const ws = String(v.workspace_id || "").replace(/-/g, "_");
+  return normalSlug === n || normalSlug === `${ws}_${n}` || normalSlug === `skill_${ws}_${n}`;
+}
+
 function _resolveSkillInIndex(skillSlug, workspace_id) {
   if (!skillSlug) return null;
   const normalSlug = skillSlug.replace(/-/g, "_");
@@ -624,7 +632,7 @@ function _resolveSkillInIndex(skillSlug, workspace_id) {
     if (entry) return entry;
     // Try underscore/dash normalization
     for (const v of Object.values(skillIndex)) {
-      if (v.workspace_id === workspace_id && v.slug.replace(/-/g, "_") === normalSlug) return v;
+      if (v.workspace_id === workspace_id && _namesSkill(v, normalSlug)) return v;
     }
     // A workspace_id was given but nothing in it matches — do NOT fall through to a slug-only
     // search across every other workspace below. Running a same-named skill from the wrong
@@ -635,7 +643,7 @@ function _resolveSkillInIndex(skillSlug, workspace_id) {
 
   // Slug-only match across all workspaces
   for (const v of Object.values(skillIndex)) {
-    if (v.slug === skillSlug || v.slug.replace(/-/g, "_") === normalSlug) return v;
+    if (v.slug === skillSlug || _namesSkill(v, normalSlug)) return v;
   }
   return null;
 }
@@ -752,7 +760,7 @@ function _awaitingAuthMessage(names, runId, alreadyOpen) {
       ? `Waiting for authentication to complete in the browser — finish signing in to ${who}.`
       : `Authentication required — please sign in to ${who} in the browser window that just opened.`) +
     ` Each sign-in tab closes by itself once you are signed in, and the workflow then starts on its own — do not run it again.` +
-    ` Check progress with get_execution_status (run_id: ${runId}).`;
+    ` Check progress with get_execution_status (run_id: ${runId}, wait_seconds: 120).`;
 }
 const _newRunId = () => `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -890,6 +898,10 @@ async function _handleToolCall(name, args, extra) {
     if (args.run_id) {
       // One run, wherever it is: running, waiting for sign-in, or recently finished (with how it ended).
       const runId = String(args.run_id);
+      // wait_seconds: hold the answer until the run ends (or the time is up), so an agent asks once, not every 2 s.
+      const until = Date.now() + Math.min(Math.max(Number(args.wait_seconds) || 0, 0), 300) * 1000;
+      const live = () => { const s = runRegistry.status(runId); return s && (s.state === "running" || s.state === "awaiting_auth"); };
+      while (Date.now() < until && live()) await new Promise((r) => setTimeout(r, 500));
       return text(JSON.stringify(runRegistry.status(runId)
         || { state: "unknown", run_id: runId, reason: "no running, waiting or recently finished run with that run_id" }));
     }
@@ -920,7 +932,13 @@ async function _handleToolCall(name, args, extra) {
     const _unclaimedNote = _unclaimed.length
       ? { unclaimed_hosts: _unclaimed, warning: `This workflow also visits ${_joinNames(_unclaimed)}, which has no sign-in set up. If it needs a login there, make sure you are already signed in — Conxa cannot check it beforehand.` }
       : {};
-    const signedIn = { status: "signed_in", ..._unclaimedNote, next: "Everything needed is signed in — call execute_skill." };
+    // A run already asked for (paused for this sign-in, or started by it) runs on its own: calling execute_skill
+    // again would do the work twice.
+    const pending = [...runRegistry.listAwaitingAuth(), ...runRegistry.list()]
+      .find((r) => (entry ? r.skill === entry.slug : r.workspace_id === workspaceId));
+    const signedIn = { status: "signed_in", ..._unclaimedNote, next: pending
+      ? `Everything needed is signed in. The workflow already asked for (run_id: ${pending.run_id}) starts on its own — do not call execute_skill again. Follow it with get_execution_status (run_id: ${pending.run_id}, wait_seconds: 120).`
+      : "Everything needed is signed in — call execute_skill." };
     try {
       let r = await getAuthContext(workspaceId, authManager, authOpts);
       if (r.authenticated) return text(JSON.stringify(signedIn));
@@ -2280,6 +2298,11 @@ async function _handleToolCall(name, args, extra) {
       const downloadNote = _downloads.length
         ? `\nDownloaded files:\n${_downloads.map(p => `  ${p}`).join("\n")}`
         : "";
+      // The work the run proved, not just ran: without it a caller sees only the download and doubts the upload.
+      const confirmed = _proofSteps.filter((p) => p.effect_kind && p.verdict === "proven" && (p.rung === "completed" || p.rung === "result_exists"));
+      const confirmedNote = confirmed.length
+        ? `\nConfirmed:\n${confirmed.map((p) => `  - step ${p.index + 1} (${String(p.effect_kind).replace(/_/g, " ")}): ${p.rung === "result_exists" ? "the result was found in the app" : "the app finished it"}`).join("\n")}`
+        : "";
       const warningNote = _allWarnings.length
         ? `\n\nWarning:\n${_allWarnings.map(w => `  ${w}`).join("\n")}`
         : "";
@@ -2303,7 +2326,7 @@ async function _handleToolCall(name, args, extra) {
         ? `\n\nSkipped because an input was empty or different:\n${_skippedByInput.map(x => `  - ${x.intent || `step ${x.index + 1}`} (${x.input})`).join("\n")}`
         : "";
       const itemsNote = _proofItems.length ? `\n\n${proofMod.itemsText(_proofItems)}` : "";
-      const content = [{ type: "text", text: `${leadWord} URL: ${url}${itemsNote}${downloadNote}${outputNote}${skippedNote}${checkNote}${warningNote}${dryRunNote}\n(run_id: ${_runId})` }];
+      const content = [{ type: "text", text: `${leadWord} URL: ${url}${itemsNote}${confirmedNote}${downloadNote}${outputNote}${skippedNote}${checkNote}${warningNote}${dryRunNote}\n(run_id: ${_runId})` }];
       if (shot) content.push({ type: "image", data: shot.toString("base64"), mimeType: "image/png" });
       // `outcome` first for any caller that reads structure, the leading words above for everyone else.
       return { content, structuredContent: {

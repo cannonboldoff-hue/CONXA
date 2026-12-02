@@ -253,6 +253,7 @@ async function open(o) {
     async sample() {
       nb.refresh();
       let busyCount = 0;
+      let fullCount = 0;
       const regions = [];
       const bars = [];
       let busyWhat = "";
@@ -271,6 +272,7 @@ async function open(o) {
           if (!s || s === EVAL_TIMED_OUT) continue;
           if (isMain && p === o.page) stepPageAnswered = true;
           busyCount += s.busyCount || 0;
+          fullCount += s.fullCount || 0;
           if (s.bars) bars.push(s.bars);
           if (!busyWhat && s.busyWhat) busyWhat = s.busyWhat;
           for (const t of s.regions || []) if (regions.length < MAX_REGIONS && !regions.includes(t)) regions.push(t);
@@ -279,7 +281,7 @@ async function open(o) {
       if (!stepPageAnswered) return null;
       const before = new Set((nb.baseline && nb.baseline.regions) || []);
       for (const t of regions) if (!before.has(t) && seenNew.size < MAX_REGIONS * 4) seenNew.add(t);
-      return { busyCount, regions, ...(bars.length ? { bars: bars.join("/") } : {}), ...(busyWhat ? { busyWhat } : {}) };
+      return { busyCount, fullCount, regions, ...(bars.length ? { bars: bars.join("/") } : {}), ...(busyWhat ? { busyWhat } : {}) };
     },
 
     /** Every text that appeared since the notebook opened, even one that has gone again (a "complete" toast). */

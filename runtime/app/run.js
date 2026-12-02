@@ -436,6 +436,10 @@ async function confirmCompletedInner(ctx, state, step, i, page, completion, preS
     dialogQueue: ctx.dialogQueue,
   });
   ctx.tracker.emit("completion", { si: i, mode, st: v.status, waited: v.waitedMs, ...(v.still ? { still: 1 } : {}), ...(v.busyWhat ? { bw: v.busyWhat } : {}) });
+  // Same facts on this computer: a 45 s wait after a Drive upload could not be explained from the local logs.
+  appendRecoveryEvent({ event: "completion", mode, status: v.status, waited_ms: v.waitedMs, ...(v.reason ? { reason: v.reason } : {}),
+    ...(v.still ? { still: true } : {}), ...(v.busyWhat ? { busy_what: v.busyWhat } : {}),
+    ...(v.busyText ? { busy_text: String(v.busyText).slice(0, 120) } : {}) }); // page text: local log only, never the tracker
   warn(v.warning);
   if (v.status === "handoff") {
     // A native alert no later step answers is the app speaking, not a popup to hand on: stop on it.

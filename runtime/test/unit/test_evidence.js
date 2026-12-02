@@ -93,7 +93,7 @@ test("a frame that is not on screen says nothing about what the person sees", as
   const page = fakePage({ frames: [hidden] });
   const nb = await evidence.open({ page, pagesOf: () => [page] });
   const s = await nb.sample();
-  assert.deepStrictEqual(s, { busyCount: 0, regions: [] });
+  assert.deepStrictEqual(s, { busyCount: 0, fullCount: 0, regions: [] });
   nb.close();
 });
 

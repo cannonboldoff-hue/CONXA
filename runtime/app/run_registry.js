@@ -47,6 +47,8 @@ function list() {
     workspace_id: exec.workspace_id,
     step: exec.step,
     total: exec.total,
+    // `step` counts from 0; agents read "step 8 of 9" on the last step as one still to go.
+    progress: `step ${(exec.step || 0) + 1} of ${exec.total}`,
     started_at: exec.startedAt,
     elapsed_ms: now - Date.parse(exec.startedAt),
     cancel_requested: !!exec.cancelRequested,

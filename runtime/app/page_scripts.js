@@ -106,7 +106,10 @@ function extractDescriptor(el) {
     else if (tag === "button") role = "button";
     else if (tag === "input") {
       const t = (el.getAttribute("type") || "text").toLowerCase();
-      role = ({ checkbox: "checkbox", radio: "radio", button: "button", submit: "button" })[t] || "textbox";
+      // Same map as the recorder (bridge.js::implicitAriaRole): a file box recorded as "button" read here as "textbox"
+      // scored 0.2 and its one exact match was refused.
+      role = ({ checkbox: "checkbox", radio: "radio", range: "slider", button: "button", submit: "button", reset: "button",
+        file: "button", search: "searchbox", number: "spinbutton" })[t] || "textbox";
     }
     else if (tag === "img") role = "img";
     else if (tag === "textarea") role = "textbox";
@@ -851,7 +854,7 @@ function authDefinitionMarkersProbe() {
 // person and is left to dialogProbe, unless it is really a progress window (a progress bar, or text that says
 // it is still working). Re-parsed standalone
 // in the page realm like every function here, so it closes over nothing.
-// Returns { busyCount, regions: string[] } (at most 8 texts of 300 chars each).
+// Returns { busyCount, fullCount, regions: string[] } (at most 8 texts of 300 chars each). fullCount: indicators at 100%.
 function completionProbe() {
   var busySel = '[aria-busy="true"], [role="progressbar"], progress, .spinner, .loading, .loader, [class*="spinner" i]';
   var regionSel = '[role="status"], [role="alert"], [role="log"], [aria-live]:not([aria-live="off"]), ' +
@@ -863,6 +866,7 @@ function completionProbe() {
     return cs.visibility !== "hidden" && cs.display !== "none";
   }
   var busyCount = 0;
+  var fullCount = 0;
   var bars = [];
   var busyWhat = "";
   var busy = document.querySelectorAll(busySel);
@@ -874,6 +878,12 @@ function completionProbe() {
     // An indeterminate <progress> (no value attribute) reads 0 through .value: it shows no number, so it records none.
     var own = b.tagName === "PROGRESS" && !b.hasAttribute("value") ? "" : b.value;
     bars.push(String(b.getAttribute("aria-valuenow") || b.getAttribute("data-progress") || own || ""));
+    // A bar at its maximum (100%) has finished moving: Drive's done tray keeps one on screen.
+    var now = b.tagName === "PROGRESS" ? (b.hasAttribute("value") ? b.value : NaN)
+      : parseFloat(b.getAttribute("aria-valuenow") || b.getAttribute("data-progress"));
+    var max = b.tagName === "PROGRESS" ? b.max : parseFloat(b.getAttribute("aria-valuemax"));
+    if (!(max > 0)) max = 100;
+    if (now >= max) fullCount++;
     if (!busyWhat) {
       var host = b.closest('[role="dialog"],[role="alertdialog"],[role="status"],[aria-live]');
       busyWhat = (b.tagName.toLowerCase() + (b.getAttribute("role") ? "[" + b.getAttribute("role") + "]" : "") +
@@ -898,7 +908,7 @@ function completionProbe() {
     if (!mt || regions.indexOf(mt) !== -1) continue;
     if (modals[k].querySelector('[role="progressbar"], progress, [aria-busy="true"]') || progressWords.test(mt)) regions.push(mt);
   }
-  return { busyCount: busyCount, regions: regions, bars: bars.slice(0, 8).join("|"), busyWhat: busyWhat };
+  return { busyCount: busyCount, fullCount: fullCount, regions: regions, bars: bars.slice(0, 8).join("|"), busyWhat: busyWhat };
 }
 
 // How many times `needle` appears in the page's visible text (case-insensitive). Used to see whether an uploaded

@@ -145,7 +145,10 @@ async function waitForCompletion(page, o) {
     // Bars that only show a number and never move are let go as well; a spinner or progress words still hold the
     // wait, and a full wait is still held by any open request. `still` keeps it a cant_tell, never a yes.
     const staticBar = staticBarMs > 0 && c.busy && !c.busyText && allDeterminate(sample) && Date.now() - lastChangeAt >= staticBarMs;
-    const stalled = !!(o.stallMs && c.busy && Date.now() - lastChangeAt >= o.stallMs) || staticBar;
+    // Every indicator is a bar at 100% and no words say it is still working: finished moving, so no stall window to
+    // sit out. Still `still` (not proof on its own); an open data request still holds a full wait (pending, below).
+    const fullBars = c.busy && !c.busyText && (sample.busyCount || 0) > 0 && (sample.fullCount || 0) >= sample.busyCount;
+    const stalled = !!(o.stallMs && c.busy && Date.now() - lastChangeAt >= o.stallMs) || staticBar || fullBars;
     if (c.busy) sawBusy = true;
     const urlNow = baseUrl ? pageUrl(page) : null;
     // A first sign the app took the work. Silence before this proves nothing: a tray can open late.
@@ -200,7 +203,7 @@ async function waitForCompletion(page, o) {
           const quiet = !started && !(nb ? nb.mutationStarted() : pageStatus.mutationStarted(page, sinceMs));
           return out("done", {
             ...(quiet ? { quiet: true } : {}),
-            ...(c.busy && stalled && !seenEnd ? { still: true, busyWhat: sample.busyWhat || "" } : {}),
+            ...(c.busy && stalled && !seenEnd ? { still: true, busyWhat: sample.busyWhat || "", busyText: c.busyText || "" } : {}),
             ...(leftOpen ? { leftOpen } : {}),
             ...(sawPendingGrace ? { warning: "The app was still sending data in the background when this step ended." } : {}),
           });

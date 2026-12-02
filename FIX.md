@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Running a workflow from Claude is smoother and its answer clearer — 2026-12-03**
+When Claude asked to run a workflow by the name it sees in its tool list, Conxa said the workflow did not exist; now either name works. After sign-in, Conxa no longer tells Claude to start the workflow again while it is already starting by itself, so it cannot run twice. Claude can now wait for a run to finish in one request instead of asking every two seconds, the progress reads "step 9 of 9" instead of "step 8 of 9" on the last step, and the final answer says which work was confirmed, such as an upload really landing in Google Drive. A Google Drive upload also no longer loses about 13 seconds searching for the hidden file box it was recorded on.
+— 2026-12-03
+
+**Uploads finish about 45 seconds sooner — 2026-12-03**
+After a Google Drive upload, the workflow used to wait 45 seconds because Drive leaves a full progress bar on screen after the upload is done. A progress bar that has reached 100% now counts as finished, so the workflow moves on right away. It still waits while the upload is really sending, and it still checks that the file really arrived.
+— 2026-12-03
+
 **The tester now proves what works, not only what breaks — 2026-12-03**
 The AI tester's instructions now have two kinds of tasks. Six everyday tasks on GitHub, Google Calendar, Google Forms, Wikipedia and Gmail show what Conxa can already do, and nine hard ones on Salesforce, Zoho, ServiceNow, Jira, MakeMyTrip, HubSpot, Notion, Google Sheets and Amazon show where it breaks. The final report now lists both, with proof. The payment-site task was dropped, Salesforce uses our own test account, and Zoho uses its ready-made demo account. The tester may also hand reading jobs to at most three helpers to save effort.
 — 2026-12-03

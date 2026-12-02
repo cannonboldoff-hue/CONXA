@@ -93,9 +93,20 @@ test("(b) a finished tray whose progress bar stays on screen is settled, and is 
   });
 });
 
-test("(b) without a stall window the same page is waited out to the budget (today's behaviour, unchanged)", async () => {
+test("(b) a bar at 100% ends the wait at once, with no stall window to sit out, and is still not a yes", async () => {
   await withGatePage(async (page, baseline) => {
     await page.evaluate((html) => { setTimeout(() => document.body.insertAdjacentHTML("beforeend", html), 80); }, FINISHED_TRAY);
+    const v = await waitForCompletion(page, gateOpts(baseline, { budgetMs: 3000 }));
+    assert.strictEqual(v.status, "done", JSON.stringify(v));
+    assert.strictEqual(v.still, true);
+    assert.ok(v.waitedMs < 1500, `waited ${v.waitedMs}ms`);
+  });
+});
+
+test("(b) a bar stuck short of 100% with no stall window is still waited out to the budget", async () => {
+  await withGatePage(async (page, baseline) => {
+    await page.evaluate((html) => { setTimeout(() => document.body.insertAdjacentHTML("beforeend", html), 80); },
+      FINISHED_TRAY.replace('data-progress="100"', 'data-progress="60"'));
     const v = await waitForCompletion(page, gateOpts(baseline, { budgetMs: 900 }));
     assert.strictEqual(v.status, "timed_out");
   });
