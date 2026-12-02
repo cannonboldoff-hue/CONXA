@@ -8,7 +8,7 @@ All money is estimated in USD. Revenue is charged in INR and converted at an ind
 
 ## 1. Summary
 
-- Every tier runs one model, `moonshotai/kimi-k3`, for text, screenshots and Execute chat. Video is analysed by TwelveLabs Pegasus 1.6, only during compile.
+- Every tier runs one model, `deepseek/deepseek-v4.1-flash-1017`, for text, screenshots and Execute chat. Video is analysed by TwelveLabs Pegasus 1.6, only during compile.
 - Tiers differ by volume, people and governance features, not by model quality.
 - Monthly AI allowances are 5M (Trial), 20M (Team), 60M (Business) and 300M (Enterprise) tokens. These were raised on 2026-11-28 because questions and workflow edits use tokens too.
 - In a typical month a paid tier keeps about **59–64%** net margin on monthly billing and **50–57%** on annual billing at the planning token price. At the measured mix of questions and edits (mostly input) it is **68–69%** and **62–63%**.
@@ -33,7 +33,7 @@ One model for every plan, through OpenRouter.
 
 | Job | Model | When |
 |---|---|---|
-| Text, screenshots, Execute chat | `moonshotai/kimi-k3` | Compile, Build Studio chat, Execute chat |
+| Text, screenshots, Execute chat | `deepseek/deepseek-v4.1-flash-1017` | Compile, Build Studio chat, Execute chat |
 | Recording video | TwelveLabs `pegasus1.6` | Compile only |
 | Proof picker | `openai/gpt-6-luna-decisions` | Compile only, a fraction of a cent per workflow |
 | Enterprise BYOK | The customer's own model and key | Replaces the managed text model |
@@ -44,7 +44,7 @@ Kimi K3 accepts text, image and video input, so it needs no separate vision mode
 
 | Item | List price | With OpenRouter fee | Source |
 |---|---|---|---|
-| Kimi K3 via Sail Research (`fp4`), input | $0.345 / 1M tokens | $0.364 | [OpenRouter endpoints](https://openrouter.ai/api/v1/models/moonshotai/kimi-k3/endpoints) |
+| Kimi K3 via Sail Research (`fp4`), input | $0.345 / 1M tokens | $0.364 | [OpenRouter endpoints](https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints) |
 | Kimi K3 via Sail Research, output | $16.58 / 1M tokens | $17.49 | same |
 | Kimi K3 via Sail Research, cached input | $0.1725 / 1M tokens | $0.18 | same |
 | Kimi K3 via Moonshot AI (first party), input / output | $3.00 / $15.00 | $3.17 / $15.83 | same |
@@ -59,7 +59,7 @@ OpenRouter lists about 25 providers for Kimi K3 and their prices differ widely. 
 
 ### Routing in the code
 
-No model has a default in code: each pool's model is set in the backend env (this document costs `moonshotai/kimi-k3`). All pools go through OpenRouter, so `LLM_PRO_API_KEYS` holds **OpenRouter** keys, not Anthropic keys.
+No model has a default in code: each pool's model is set in the backend env (this document costs `deepseek/deepseek-v4.1-flash-1017`). All pools go through OpenRouter, so `LLM_PRO_API_KEYS` holds **OpenRouter** keys, not Anthropic keys.
 
 - The router does not pin OpenRouter providers; OpenRouter chooses. The provider prices above are therefore not guaranteed.
 - No reasoning effort is sent; each model's own default applies.

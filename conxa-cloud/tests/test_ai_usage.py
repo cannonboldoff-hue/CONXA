@@ -28,7 +28,7 @@ class _Router:
     def route_text(self, task, payload, timeout_ms, **kwargs):
         if self.usage:
             usage_report.get().append(
-                {"model": "moonshotai/kimi-k3", "input_tokens": 1000, "output_tokens": 300, "reasoning_tokens": 200}
+                {"model": "deepseek/deepseek-v4.1-flash-1017", "input_tokens": 1000, "output_tokens": 300, "reasoning_tokens": 200}
             )
         if kwargs.get("on_delta"):
             kwargs["on_delta"]("hello")
@@ -67,7 +67,7 @@ def test_compile_calls_are_recorded_per_compile_and_not_taken_from_the_allowance
     record = usage_reports.get_compile("wrk_local", "cmp_1")
     assert record["workflow_id"] == "wf_9" and record["group_id"] == "grp"
     assert record["text"]["input_tokens"] == 1000 and record["text"]["reasoning_tokens"] == 200
-    assert record["multimodal"]["calls"] == 1 and record["multimodal"]["model"] == "moonshotai/kimi-k3"
+    assert record["multimodal"]["calls"] == 1 and record["multimodal"]["model"] == "deepseek/deepseek-v4.1-flash-1017"
     assert record["est_cost_usd"] > 0 and "includes_estimates" not in record
     assert current_entitlements(ADMIN)["meters"]["ai_usage_credits"]["used"] == 0
     listed = client.get("/api/v1/usage/compiles?workflow_id=wf_9").json()["compiles"]

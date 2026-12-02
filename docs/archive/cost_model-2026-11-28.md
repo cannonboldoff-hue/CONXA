@@ -95,7 +95,7 @@ Pricing checked against provider/OpenRouter docs on September 23, 2026:
 |------------------|-------|--------|------|--------|
 | GLM 5.3 Flash (OpenRouter) | $0.15 / 1M tokens | $0.50 / 1M tokens | List price — the 50% launch promo ended Sept 9, 2026. +5.5% OpenRouter fee applies | [OpenRouter GLM 5.3 Flash](https://openrouter.ai/z-ai/glm-5.3-flash) |
 | Qwen3 VL 235B A22B Instruct (OpenRouter) | $0.20 / 1M tokens | $0.88 / 1M tokens | 262K context, 5 upstream hosts on OpenRouter (DeepInfra, Venice, Parasail, Alibaba Cloud Int., NovitaAI); +5.5% OpenRouter fee applies | [OpenRouter Qwen3 VL 235B A22B Instruct](https://openrouter.ai/qwen/qwen3-vl-235b-a22b-instruct) |
-| Kimi K3 (OpenRouter) | $1.50 / 1M tokens | $7.50 / 1M tokens | Some sources report $3.00/$15.00 instead — re-verify before locking Starter pricing; +5.5% OpenRouter fee applies either way | [OpenRouter Kimi K3](https://openrouter.ai/moonshotai/kimi-k3) |
+| Kimi K3 (OpenRouter) | $1.50 / 1M tokens | $7.50 / 1M tokens | Some sources report $3.00/$15.00 instead — re-verify before locking Starter pricing; +5.5% OpenRouter fee applies either way | [OpenRouter Kimi K3](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1017) |
 | Claude Sonnet 5 | $2.00 / 1M tokens | $10.00 / 1M tokens | Confirmed permanent (2026-09-23 correction, above) — not an introductory rate | [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
 | Claude Opus 5.5 | $4.00 / 1M tokens | $20.00 / 1M tokens | Batch API half price ($2/$10), Fast mode double ($8/$40); cache reads $0.20 / 1M. Replaces GPT-6 Astra and GPT-5.6 Sol on Pro (2026-09-24) | [Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
 
