@@ -2,26 +2,30 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
-**A new idea is on the to-do list: Conxa spots where judgement is needed — 2026-11-30**
-Today you have to mark by hand the steps where the assistant must think, such as choosing which invoice to open. The idea is for Conxa to find those steps itself and ask you why when it cannot tell. Nothing in the product has changed yet.
-— 2026-11-30
+**The tester now proves what works, not only what breaks — 2026-12-03**
+The AI tester's instructions now have two kinds of tasks. Six everyday tasks on GitHub, Google Calendar, Google Forms, Wikipedia and Gmail show what Conxa can already do, and nine hard ones on Salesforce, Zoho, ServiceNow, Jira, MakeMyTrip, HubSpot, Notion, Google Sheets and Amazon show where it breaks. The final report now lists both, with proof. The payment-site task was dropped, Salesforce uses our own test account, and Zoho uses its ready-made demo account. The tester may also hand reading jobs to at most three helpers to save effort.
+— 2026-12-03
 
-**The Approve button now shows when something is approved — 2026-11-30**
-After approving a workflow, the screen could still say "not approved" and keep offering the button, especially in the practice run. It now turns into a green "Approved" button that cannot be pressed. The orange Approve button comes back after you change the workflow or test it again.
-— 2026-11-30
+**The tester now checks updates to workflows and who can do what — 2026-12-03**
+The AI tester's instructions gained two new parts. The first edits a released workflow, sends out a new version and a brand-new workflow, and checks that every customer's computer picks them up without reinstalling, only after the admin approves. The second gives different people different permissions, removes and restores their access, and checks that nobody can do more than they are allowed to from any app. A missing way to undo a bad release, or to see who changed access, is now reported.
+— 2026-12-03
 
-**"Report a bug" works on the website again — 2026-11-30**
-Sending a bug report from the dashboard failed without reaching us. The server was turning the browser away before it could send anything. This is fixed, and takes effect once the server is updated.
-— 2026-11-30
+**The tester's step-by-step plan now lives in its own file — 2026-12-03**
+The list of tests was moved out of the AI tester's instructions into a separate file. The tester now reads one part at a time, right before doing it, and reads it again if it loses track. This keeps the rules it must always follow in front of it all day and stops it from working from a blurry memory of the plan.
+— 2026-12-03
 
-**Deleted folders no longer clutter the Skill Packages page — 2026-11-30**
-Folders you had deleted still sat on the page looking like normal ones. They are now hidden, with a small "Show deleted" link if you want one back.
-— 2026-11-30
+**The tester's tasks now get harder step by step — 2026-12-03**
+The tester's fifteen tasks are no longer split into "easy" and "hard". They now climb five levels, from creating a simple GitHub issue up to the hardest business apps, and the tester works through them in order without stopping when one fails. The final report says how far up the levels Conxa got and where it first broke, so we see both what works and where the limit is.
+— 2026-12-03
 
-**Signing in to Build Studio no longer ends on "Something went wrong" — 2026-11-30**
-After signing in through the browser, Build Studio could show an error screen instead of opening. The server was not telling it what the signed-in person is allowed to do. It does now, so Build Studio opens as normal once the server is updated.
-— 2026-11-30
+**Installed workflows no longer stay empty when sign-in is required — 2026-12-03**
+When a company asks each person to sign in before their workflows download, a freshly installed computer showed no workflows and never offered the sign-in. The computer asked Conxa for a sign-in code using the installer's display name instead of the company's real identity, so Conxa refused. It now uses the company's real identity, so the sign-in page opens and the workflows arrive once the person confirms it.
+— 2026-12-03
 
-**You now choose every AI model in your server settings — 2026-11-30**
-Some AI model choices were fixed inside the product, so changing them meant releasing new software. All of them are now set in the server settings, and every plan uses the same AI marketplace. A setting left empty turns that feature off, so fill them in before updating the server.
-— 2026-11-30
+**The "ask each person to sign in" switch now turns off — 2026-12-03**
+On the dashboard's Settings page, clicking the "Ask each person to sign in before their workflows download" tickbox showed "Saved" but nothing changed, so it could never be turned off or on. The page was saving the box's old state instead of the new one. It now saves what you clicked.
+— 2026-12-03
+
+**The tester leaves the Enterprise plan alone for now — 2026-12-03**
+The AI tester no longer upgrades to the Enterprise plan or checks its extra features, such as your own installer name and icon. It tests only the Trial, Team and Business plans, which are the ones pilot customers will use first.
+— 2026-12-03
