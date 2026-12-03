@@ -22,7 +22,6 @@ import { InspectorPage } from '@/pages/InspectorPage'
 import { HumanEditListPage } from '@/pages/HumanEditListPage'
 import { AppMapPage } from '@/pages/AppMapPage'
 import { PublishPage } from '@/pages/PublishPage'
-import { BuildInstallerPage } from '@/pages/BuildInstallerPage'
 import { ChatPage } from '@/pages/ChatPage'
 import { NewWorkflowPage } from '@/pages/NewWorkflowPage'
 import { FirstLaunchPage } from '@/pages/FirstLaunchPage'
@@ -341,7 +340,6 @@ export function App() {
             <Route path="/human-edit" element={<HumanEditListPage />} />
             <Route path="/app-maps" element={<AppMapPage />} />
             <Route path="/publish" element={<PublishPage />} />
-            <Route path="/build-installer" element={<BuildInstallerPage />} />
             <Route path="/settings" element={<OpenSettings />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>

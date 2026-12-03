@@ -288,7 +288,10 @@ Compile/Re-compile opens a log panel under the workflow's row on the Group Page 
 
 ---
 
-### 2.9 Build Installer Page (`BuildInstallerPage.tsx`)
+### 2.9 Build Installer Page (`BuildInstallerPage.tsx`) — REMOVED 2026-12-04
+
+> The page, its `/build-installer` route and its sidebar entry were deleted from Build Studio. Installers are built by Conxa's cloud workflow, triggered from the dashboard. The text below is history.
+
 
 **Purpose:** Advanced/secondary action — package an already-published skill pack release into a distributable NSIS installer. Most routine updates never need this at all; **Publish Skill Package** (§2.12) is the primary release action.
 **Inputs:** Company slug, logo — no per-workflow selector; the page acts on the workspace's one shared skill pack, fetched via `fetchSkillPack()`. Version and release notes are no longer collected here — they're read from the workspace's latest published skill-pack release (via `fetchSkillPackVersions`).

@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Map as MapIcon,
   MessageSquare,
-  PackageCheck,
   Plus,
   Search,
   UploadCloud,
@@ -196,7 +195,6 @@ export function Sidebar({ rail }: { rail: boolean }) {
             ) : undefined
           }
         />
-        <NavItem to="/build-installer" icon={PackageCheck} label="Build Installer" rail={rail} />
         <NavItem to="/app-maps" icon={MapIcon} label="App maps" rail={rail} />
         <button
           type="button"
