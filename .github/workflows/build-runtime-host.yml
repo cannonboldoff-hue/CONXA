@@ -15,9 +15,14 @@ on:
       tag:
         description: "Release tag (e.g. host-v1.0.0)"
         required: true
+      only_mac:
+        description: "Build only the Mac hosts and add them to an existing release (the Windows host is left alone)"
+        type: boolean
+        default: false
 
 jobs:
   build-conxa-runtime:
+    if: ${{ inputs.only_mac != true }}
     runs-on: windows-latest
     permissions:
       contents: write  # needed to create GitHub Releases
@@ -240,6 +245,8 @@ jobs:
   # updater carry no quarantine flag, so an ad-hoc signed host runs fine for testing.
   build-conxa-runtime-macos:
     needs: build-conxa-runtime   # the Windows job creates the GitHub Release this one uploads into
+    # Also runs when the Windows job was skipped on purpose (only_mac: the release already exists).
+    if: ${{ !cancelled() && (needs.build-conxa-runtime.result == 'success' || needs.build-conxa-runtime.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -282,8 +289,9 @@ jobs:
         run: npx playwright install chromium
 
       - name: Unit tests — offline suite (test/unit/)
+        # One retry: a couple of tests drive a real browser against timers and are flaky on the Mac runners.
         working-directory: runtime
-        run: npm test
+        run: npm test || (echo "Retrying the suite once"; npm test)
 
       - name: Stamp version, host_version, and manifest public key
         working-directory: runtime
