@@ -556,8 +556,6 @@ export type InstallerBuilds = {
   has_logo: boolean
   /** False when this server has no way to start the build jobs yet. */
   configured: boolean
-  /** An installer needs one published workflow first (that is when the company gets its sync key). */
-  published: boolean
   building: boolean
   platforms: { win: InstallerPlatform; mac: InstallerPlatform }
 }

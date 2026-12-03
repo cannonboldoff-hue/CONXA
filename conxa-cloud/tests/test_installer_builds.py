@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from conxa_core.config import settings
 
 from app.api import installer_build_routes as ib
-from app.api.skillpack_storage import write_pack_json_mirror
+from app.api.skillpack_storage import read_pack_json_mirror, write_pack_json_mirror
 from app.main import app
 from app.services.saas import upsert_billing
 
@@ -97,19 +97,18 @@ def test_only_a_dashboard_admin_may_use_the_admin_routes():
     assert client.get("/api/v1/installer-builds", headers=ADMIN).status_code == 200
 
 
-def test_fresh_workspace_shows_nothing_built_and_needs_a_publish():
+def test_fresh_workspace_shows_nothing_built():
     body = client.get("/api/v1/installer-builds", headers=ADMIN).json()
-    assert body["published"] is False and body["configured"] is True and body["building"] is False
+    assert body["configured"] is True and body["building"] is False
     assert {p: v["state"] for p, v in body["platforms"].items()} == {"win": "not_built", "mac": "not_built"}
 
 
-def test_build_needs_a_first_publish_and_a_company_name(dispatched):
-    assert _start().json()["detail"] == "publish_first"
-    _publish()
+def test_build_needs_a_company_name_and_needs_no_publish(dispatched):
     assert _start().json()["detail"] == "company_name_required"
     assert _brand(logo=None).status_code == 200
     assert _start().status_code == 200
     assert len(dispatched) == 1
+    assert read_pack_json_mirror(SLUG).get("sync_token")  # minted by the build itself
 
 
 def test_logo_must_be_a_png_and_needs_the_branding_plan():

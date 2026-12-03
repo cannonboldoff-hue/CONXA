@@ -567,7 +567,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Most routine updates never need this: publishing is enough for anyone who already has Conxa installed. Building an installer is only needed to distribute Conxa to a machine for the first time, and requires that at least one automation has already been published.',
+              'Most routine updates never need this: publishing is enough for anyone who already has Conxa installed. Building an installer is only needed to distribute Conxa to a machine for the first time. You can build one before publishing anything; workflows reach the machine later through updates.',
             ],
           },
         ],
@@ -607,10 +607,6 @@ export const publicDocs = [
               [
                 'Publish failed.',
                 'Build Studio states plainly what did not upload and why, and nothing partial is marked as published. Fix the issue shown and publish again; it is safe to retry.',
-              ],
-              [
-                'Installer build says a skill pack has not been published yet.',
-                'Publish an automation first; the installer packages an already-published release rather than creating one.',
               ],
             ],
           },

@@ -35,12 +35,13 @@ from pydantic import BaseModel, Field
 
 from conxa_core.config import active_environment, settings
 from conxa_core.db import db_get, db_set
+from conxa_core.sync_paths import sync_delta_path
 from conxa_core.workspace import workspace_dir_slug
 
 from app.api.deps import current_principal, entitlement_http_error
 from app.api.installer_storage import sign_installer, verify_installer_signature
-from app.api.skillpack_storage import read_pack_json_mirror
-from app.api import updates_routes
+from app.api.skillpack_storage import read_pack_json_mirror, write_pack_json_mirror
+from app.api import publish_routes, updates_routes
 from app.services.entitlements import ensure_trial_active, ensure_white_label_allowed
 from app.services.rbac import require_admin
 from app.services.saas import add_audit_event
@@ -180,8 +181,6 @@ def get_installer_builds(request: Request) -> dict[str, Any]:
         "display_name": branding.get("display_name") or pack.get("display_name") or "",
         "has_logo": bool(branding.get("logo_base64")),
         "configured": bool(os.environ.get("CONXA_GITHUB_DISPATCH_TOKEN") and updates_routes._ADMIN_TOKEN),
-        # An installer carries the company's sync token, which exists only after a first publish.
-        "published": bool(pack.get("sync_token") and pack.get("sync_endpoint")),
         "building": bool(job and _job_is_active(job)),
         "platforms": {p: _platform_view(slug, p, job, latest) for p in PLATFORMS},
     }
@@ -221,6 +220,30 @@ def put_branding(body: BrandingBody, request: Request) -> dict[str, Any]:
     return {"ok": True, "display_name": body.display_name.strip(), "has_logo": bool(logo_b64)}
 
 
+def _ensure_pack_credentials(slug: str, principal: Any, request: Request) -> None:
+    """An installer carries the company's sync token. Mint it now if nothing was published yet,
+    so the installer can be built first; skills reach it later through delta sync."""
+    pack = read_pack_json_mirror(slug)
+    if pack.get("sync_token") and pack.get("sync_endpoint"):
+        return
+    api_base = publish_routes._api_base(request)
+    ws, uid = principal.workspace_id, principal.user_id
+    write_pack_json_mirror(slug, {
+        "workspace_id": slug,
+        "display_name": pack.get("display_name") or slug,
+        "sync_endpoint": f"{api_base}{sync_delta_path(slug, None)}",
+        "sync_token": publish_routes._sync_token(slug, ws, "installer", uid),
+        "tracking": {
+            "enabled": True,
+            "tracking_url": f"{api_base}/api/tracking/{slug}/events",
+            "tracking_token": publish_routes._tracking_token(slug, ws, "installer", uid),
+            "workspace_id": slug,
+            "schema_version": 1,
+            "protocol_version": 1,
+        },
+    })
+
+
 @router.post("")
 def start_build(body: BuildBody, request: Request) -> dict[str, Any]:
     principal = current_principal(request)
@@ -231,9 +254,7 @@ def start_build(body: BuildBody, request: Request) -> dict[str, Any]:
         raise entitlement_http_error(exc) from exc
     slug = _slug(principal)
 
-    pack = read_pack_json_mirror(slug)
-    if not (pack.get("sync_token") and pack.get("sync_endpoint")):
-        raise HTTPException(status_code=409, detail="publish_first")
+    _ensure_pack_credentials(slug, principal, request)
     branding = db_get(_BRANDING_NS, slug)
     if not (isinstance(branding, dict) and branding.get("display_name")):
         raise HTTPException(status_code=409, detail="company_name_required")

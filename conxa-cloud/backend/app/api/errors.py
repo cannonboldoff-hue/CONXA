@@ -69,7 +69,6 @@ ERROR_MESSAGES: dict[str, str] = {
     "unsupported_installer_version": "That installer generation isn't supported.",
     "installer_not_published": "No installer has been uploaded for this yet.",
     "installer_version_exists": "That version number has already been uploaded.",
-    "publish_first": "Publish at least one workflow first, so the installer knows what to bring to your customers' computers.",
     "company_name_required": "Add your company name first. It is shown when the installer runs.",
     "build_in_progress": "An installer is already being built. It usually takes a few minutes.",
     "build_dispatch_failed": "We couldn't start the build. Please try again in a minute.",

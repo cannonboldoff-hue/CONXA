@@ -126,7 +126,7 @@ export function CloudInstallersCard() {
   }
 
   const everBuilt = data && (data.platforms.win.state !== 'not_built' || data.platforms.mac.state !== 'not_built')
-  const canBuild = !!data && data.configured && data.published && !data.building && shownName.trim().length > 0
+  const canBuild = !!data && data.configured && !data.building && shownName.trim().length > 0
 
   return (
     <Card className="gap-0 border-white/8 bg-white/[0.03] py-0 shadow-none">
@@ -172,11 +172,6 @@ export function CloudInstallersCard() {
               </div>
             </div>
 
-            {!data.published ? (
-              <p className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
-                Publish at least one workflow first. The installer needs it to know what to bring to your customers' computers.
-              </p>
-            ) : null}
             {!data.configured ? (
               <p className="rounded-lg border border-white/8 bg-white/[0.03] px-3 py-2 text-xs text-zinc-400">
                 Installer building isn't set up on this server yet. Contact Conxa support.
