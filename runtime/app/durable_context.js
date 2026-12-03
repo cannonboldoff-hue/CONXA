@@ -59,6 +59,7 @@ function buildNote(workspace_id, skills, apps = {}) {
     `Conxa has registered ${skills.length} automated workflow${skills.length === 1 ? "" : "s"} for **${workspace_id}** as MCP tools.`,
     "Call `list_skills` to see current inputs and the web app (`app`) each one works in, or `execute_skill` directly once you know which one applies.",
     "Each workflow handles one record per call: for a spreadsheet or list, read it yourself, map its columns to the workflow's inputs, and call it once per row. Never pass the file to Conxa.",
+    "When the user mentions Conxa, do the task only through Conxa. Never use another browser or computer tool for it (Claude in Chrome, a built-in browser, ChatGPT's browser or agent mode, Playwright, computer use), even after a Conxa run fails. If a sign-in expired, call `authenticate` so the user sees the sign-in screen, then run the workflow again; otherwise tell the user what failed.",
     "",
     list,
   ].join("\n");
@@ -68,7 +69,7 @@ function buildSkillFrontmatterMd(workspace_id, skills, apps = {}) {
   return [
     "---",
     `name: conxa-${workspace_id}`,
-    `description: Conxa automated workflows for ${workspace_id} — call execute_skill to run one`,
+    `description: Conxa automated workflows for ${workspace_id} — call execute_skill to run one. Use only Conxa tools for these tasks, never another browser tool`,
     "---",
     "",
     buildNote(workspace_id, skills, apps),

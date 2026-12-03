@@ -41,3 +41,7 @@ On the dashboard's Settings page, clicking the "Ask each person to sign in befor
 **The tester leaves the Enterprise plan alone for now — 2026-12-03**
 The AI tester no longer upgrades to the Enterprise plan or checks its extra features, such as your own installer name and icon. It tests only the Trial, Team and Business plans, which are the ones pilot customers will use first.
 — 2026-12-03
+
+**A run whose sign-in expired now asks you to sign in again, and Claude stays with Conxa — 2026-12-03**
+When Google's saved sign-in ran out halfway through a workflow, Conxa's quick check still said "signed in". So no sign-in screen ever appeared, the workflow restarted on an empty page and failed. Claude then finished the job with its own browser tool instead. Now a sign-in that fails during a run always brings back the sign-in screen, and the workflow starts again from the beginning once you are done. Claude, ChatGPT and other assistants are also told to use only Conxa for Conxa tasks: they ask you to sign in or tell you what went wrong, and never take over with another browser tool.
+— 2026-12-03

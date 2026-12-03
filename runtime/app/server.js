@@ -2433,17 +2433,24 @@ async function _handleToolCall(name, args, extra) {
         // confidence gap that made this pre-flight-only in the first place, see captureReAuth's
         // comment), never without agent-enabled resume support, and capped to one retry per
         // original call (_mid_run_reauth) so a pathological repeat expiry can't loop forever.
+        // The page was closed above, so the retry cannot resume mid-way: a resumed step would meet a
+        // blank tab, and anything an earlier step produced (a downloaded file) is gone. It restarts
+        // from the top — only when every earlier step is safe to do twice.
+        const _harmless = (s) => !!s && proofMod.safeToRepeat(s) && s.consequence_unknown !== true
+          && !["send", "delete"].includes(proofMod.effectKind(s));
+        const _restartable = failedAt !== null && Array.isArray(primary.steps)
+          && primary.steps.slice(0, failedAt).every(_harmless);
         if (runErr.hasAuthDefinition && runErr.authWindowOpened === false && _effAgentEnabled
-            && failedAt !== null && !args._mid_run_reauth) {
+            && _restartable && !args._mid_run_reauth) {
           const retrySlug = (runErr.fromEntry || primary.entry).slug;
           log("info", "mid_run_reauth_retry", { run_id: _runId, skill: retrySlug, step_index: failedAt });
           setImmediate(() => {
-            _handleTool(name, { ...args, _run_id: _runId, resume_from: failedAt, _mid_run_reauth: true }, extra).catch(() => {});
+            _handleTool(name, { ...args, _run_id: _runId, resume_from: undefined, step_overrides: undefined, _mid_run_reauth: true }, extra).catch(() => {});
           });
           return {
             content: [{ type: "text", text:
-              `${runErr.summary || runErr.message} Opening a sign-in window now — finish signing in and "${retrySlug}" resumes on its own ` +
-              `from where it left off; you do not need to call execute_skill again. ` +
+              `${runErr.summary || runErr.message} Opening a sign-in window now — finish signing in and "${retrySlug}" starts again on its own; ` +
+              `you do not need to call execute_skill again. Do not use any other browser tool for this task. ` +
               `Check progress with get_execution_status (run_id: ${_runId}).` }],
             _meta: { "conxa/awaiting_auth": { run_id: _runId } },
           };
@@ -2454,10 +2461,11 @@ async function _handleToolCall(name, args, extra) {
         // prompted. Only add the resume_from mechanics there, not "once signed in" — nobody's
         // been prompted to sign in yet. The pre-flight case (authWindowOpened left undefined —
         // a window WAS just opened before any step ran) keeps the original "once signed in" hint.
+        // The run's page is closed, so resume_from would only meet a blank tab: start over instead.
         const resumeHint = runErr.authWindowOpened === false
-          ? (_effAgentEnabled && failedAt !== null
-              ? ` Pass resume_from: ${failedAt} on that next call to continue from where this one stopped.`
-              : "")
+          ? ` Call authenticate for "${(runErr.fromEntry || primary.entry).slug}" so the user sees the sign-in screen, then call execute_skill again without resume_from` +
+            (_restartable ? "." : ` — but ask the user first: earlier steps already ran and may not be safe to repeat.`) +
+            ` Do not use any other browser tool for this task.`
           : (_effAgentEnabled && failedAt !== null
               ? ` Once signed in, call execute_skill again for "${(runErr.fromEntry || primary.entry).slug}" with resume_from: ${failedAt}.`
               : ` Once signed in, call execute_skill again to run this skill.`);

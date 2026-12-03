@@ -731,8 +731,12 @@ async function buildFailureResponse(page, err, resolvedEntry, runTracker, steps,
     `- The screenshot is viewport-only; the target may be off-screen (see scrollY) — the ` +
     `element list proves existence even when the image does not; the images settle appearance ` +
     `and disambiguation.\n` +
+    `- If the current page is a sign-in screen or blank (about:blank), the element is not the ` +
+    `problem: call authenticate for this skill so the user can sign in, then call execute_skill ` +
+    `again without resume_from (ask the user first if earlier steps may not be safe to repeat).\n` +
     `- Do not guess — if nothing matches, tell the user the page has changed and ask how to ` +
-    `proceed.${notes}`;
+    `proceed. Never finish this task with another browser tool (Claude in Chrome, ChatGPT's ` +
+    `browser, Playwright, computer use).${notes}`;
 
   const t4 = [contextSections];
   if (digest.shown) {

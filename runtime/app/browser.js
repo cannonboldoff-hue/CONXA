@@ -333,6 +333,12 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
       return;
     }
     const key = _appKey(workspace_id, app);
+    // A run already met this app's login wall since the session was saved: no probe can overrule
+    // that, so ask the person to sign in again (the window keeps the old cookies as its start).
+    if (authCache.isMarkedExpired(key)) {
+      results.push({ app, stored, sessionPath, valid: false });
+      return;
+    }
     // A cookieless saved session never skips the live check: before AUTH-21 Execute saved sign-ins
     // with 0 cookies yet stamped them valid, and the run then met a signed-out site mid-flow.
     const hasCookies = Array.isArray(stored.cookies) && stored.cookies.length > 0;
@@ -352,7 +358,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   });
   // The `authenticate` tool with nothing to probe and nothing missing: report success without
   // building any browser at all.
-  const missingStored = results.some((r) => !r.stored);
+  const missingStored = results.some((r) => r.valid === false);
   if (opts.authOnly && batch.length === 0 && !missingStored) return { authenticated: true };
 
   // ONE Chromium for the whole session (see browser_session.js). Every stored session is seeded
@@ -1724,7 +1730,7 @@ async function captureReAuth(workspace_id, loginUrl, authManager, sessionsDir, l
       };
     }
     if (logFn) logFn("info", "reauth_app_resolved", { workspace_id, appId: app.id, matchedBy });
-    authCache.clearValidation(_appKey(workspace_id, app));
+    authCache.markExpired(_appKey(workspace_id, app));
     return {
       authPending: false,
       loginUrl: app.login_url,
@@ -1737,15 +1743,13 @@ async function captureReAuth(workspace_id, loginUrl, authManager, sessionsDir, l
       hasAuthDefinition: Boolean(app.auth_definition),
       // The sentence alone, for the auto-retry text that says what happens next in its own words.
       summary: `${app.name}'s saved sign-in expired mid-run.`,
-      message: `${app.name}'s saved sign-in expired mid-run. Call execute_skill again — ` +
-        `you'll be prompted to sign back in to ${app.name}, then can resume from where this left off.`,
+      message: `${app.name}'s saved sign-in expired mid-run.`,
     };
   }
   return {
     authPending: false,
     loginUrl,
-    message: `The saved sign-in for ${workspace_id} expired mid-run. Call execute_skill again — ` +
-      `you'll be prompted to sign back in, then can resume from where this left off.`,
+    message: `The saved sign-in for ${workspace_id} expired mid-run.`,
   };
 }
 

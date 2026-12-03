@@ -47,6 +47,22 @@ module.exports = function authCache(sessionsDir) {
     } catch (_) {}
   }
 
+  // ─── Proven-expired mark ────────────────────────────────────────────────────
+  // A run that met this app's login wall outranks a probe that still says "signed in" (Google's
+  // account page can look signed in while Drive bounces to sign-in). The mark holds until the
+  // saved session file changes — i.e. until the person signs in again.
+  const EXPIRED_FILE = "_auth_expired.json";
+  const newestSessionMtime = (key) => Math.max(...[`${key}_state.json`, `${key}_raw_state.json`]
+    .map((f) => { try { return fs.statSync(path.join(sessionsDir, f)).mtimeMs; } catch (_) { return 0; } }));
+  function markExpired(key) {
+    clearValidation(key);
+    try { update(EXPIRED_FILE, key, newestSessionMtime(key)); } catch (_) {}
+  }
+  function isMarkedExpired(key) {
+    const m = read(EXPIRED_FILE)[key];
+    return typeof m === "number" && Math.abs(newestSessionMtime(key) - m) <= 1;
+  }
+
   // ─── Remembered landing address ─────────────────────────────────────────────
   // The first real stop after a sign-in, kept only as a NAVIGATION HINT for server.js's post-login
   // pre-navigate — it plays no part in sign-in detection. Same shape as the cache above.
@@ -54,5 +70,5 @@ module.exports = function authCache(sessionsDir) {
   const readLanding = (key) => read(LANDING_FILE)[key] || "";
   const writeLanding = (key, origin) => { try { update(LANDING_FILE, key, origin); } catch (_) {} };
 
-  return { AUTH_VALIDATION_TTL_MS, readValidationCache, writeValidationCache, clearValidation, readLanding, writeLanding };
+  return { AUTH_VALIDATION_TTL_MS, readValidationCache, writeValidationCache, clearValidation, markExpired, isMarkedExpired, readLanding, writeLanding };
 };
