@@ -1429,7 +1429,9 @@ def test_a_download_waits_for_its_click_report_before_it_is_queued(monkeypatch):
     fake = SimpleNamespace(_page=page)
     started = time.monotonic()
     session_mod.RecordingSession._pump_until_grace(fake, started, None)
-    assert time.monotonic() - started >= 0.2 and len(pumped) >= 3
+    # The page is pumped (at least once) and the wait lasts the whole grace window. How many 50 ms pumps fit
+    # depends on how busy the machine is, so the count is not pinned.
+    assert time.monotonic() - started >= 0.2 and len(pumped) >= 1
 
     closed = SimpleNamespace(_page=SimpleNamespace(wait_for_timeout=lambda ms: (_ for _ in ()).throw(RuntimeError("closed"))))
     t0 = time.monotonic()

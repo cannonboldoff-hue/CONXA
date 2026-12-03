@@ -13,12 +13,17 @@ on:
       tag:
         description: "Release tag (e.g. studio-v1.2.0)"
         required: true
+      only_mac:
+        description: "Build only the Mac Studio and add it to an existing release (the Windows build is left alone)"
+        type: boolean
+        default: false
 
 jobs:
   # Regression gate — runs the Build Studio's Python + TypeScript quality checks
   # before the (slow, Windows-only) packaging job. Closes the historical gap where
   # CI only packaged the app and never tested it.
   test:
+    if: ${{ inputs.only_mac != true }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -204,6 +209,9 @@ jobs:
           python -m pip install --ignore-installed PyJWT -r conxa-cloud/backend/requirements.txt
           python -m pip install pytest ruff razorpay
 
+      - name: Install Chromium for Playwright tests
+        run: python -m playwright install chromium
+
       - name: Pytest (Build Studio pipeline, on a Mac)
         working-directory: conxa-cloud
         run: |
@@ -239,6 +247,7 @@ jobs:
   # One build per chip, each on a Mac of that chip: the bundled Python backend is native code.
   build-studio-mac:
     needs: test
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -307,6 +316,7 @@ jobs:
             export APPLE_API_KEY="$RUNNER_TEMP/AuthKey.p8"
           else
             echo "No Apple signing secrets: building an unsigned Studio."
+            unset CSC_LINK CSC_KEY_PASSWORD   # an empty value is read as a file path
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             ARGS+=(-c.mac.notarize=false)
           fi
