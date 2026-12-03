@@ -91,10 +91,14 @@ app.on("second-instance", (_event, argv) => {
 });
 
 // macOS: OS fires this when the app is already running and a conxa-studio:// link is opened.
+// On a cold start the event fires before the window exists, so the link is held until the page has loaded.
+let pendingDeepLink = null;
 app.on("open-url", (event, url) => {
   event.preventDefault();
-  if (mainWindow && !mainWindow.isDestroyed()) {
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
     mainWindow.webContents.send("deep-link", url);
+  } else {
+    pendingDeepLink = url;
   }
 });
 const APP_ICON_PATH = path.join(__dirname, "build", "icon.png");
@@ -455,9 +459,10 @@ ipcMain.handle("update:check", async () => {
       return { available: false, currentVersion, error: `Manifest fetch failed: HTTP ${res.status}` };
     }
     const manifest = await res.json();
-    const winUrl = manifest.win_url || "";
+    const isMac = process.platform === "darwin";
+    const winUrl = (isMac ? manifest.mac_url : manifest.win_url) || "";
     if (!winUrl) {
-      return { available: false, currentVersion, error: "Manifest has no win_url" };
+      return { available: false, currentVersion, error: isMac ? "Manifest has no mac_url" : "Manifest has no win_url" };
     }
     // Point electron-updater at the cloud-served latest.yml so the path: field is
     // always in sync with CONXA_STUDIO_WIN_URL. The files[].url in that response
@@ -507,6 +512,8 @@ function createWindow() {
     icon: APP_ICON_PATH,
     title: "Conxa Build Studio",
     frame: false,
+    // macOS: keep the system traffic-light buttons; the page draws its own buttons only on Windows.
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 14 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -526,7 +533,8 @@ function createWindow() {
     mainWindow.webContents.on("before-input-event", (_event, input) => {
       const isToggle =
         input.key === "F12" ||
-        (input.control && input.shift && input.key.toLowerCase() === "i");
+        (input.control && input.shift && input.key.toLowerCase() === "i") ||
+        (input.meta && input.alt && input.key.toLowerCase() === "i");
       if (isToggle) mainWindow.webContents.toggleDevTools();
     });
   }
@@ -558,7 +566,12 @@ function createWindow() {
 // ─── App lifecycle ──────────────────────────────────────────────────────────
 
 app.whenReady().then(async () => {
-  Menu.setApplicationMenu(null);
+  // Windows has its own title bar and no menu. macOS needs the standard menu or Cmd+C/V/X/Z/A/Q/W/H/M do nothing.
+  Menu.setApplicationMenu(
+    process.platform === "darwin"
+      ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }])
+      : null
+  );
 
   if (process.platform === "win32") {
     app.setAppUserModelId("ai.conxa.build-studio");
@@ -614,7 +627,9 @@ app.whenReady().then(async () => {
   createWindow();
 
   // Windows cold-launch: deep link URL is passed as a CLI arg when the app starts fresh.
-  const coldUrl = process.argv.find((a) => a.startsWith("conxa-studio://"));
+  // macOS cold-launch: the open-url event fired earlier and was held in pendingDeepLink.
+  const coldUrl = process.argv.find((a) => a.startsWith("conxa-studio://")) || pendingDeepLink;
+  pendingDeepLink = null;
   if (coldUrl) {
     mainWindow.webContents.once("did-finish-load", () => {
       mainWindow.webContents.send("deep-link", coldUrl);

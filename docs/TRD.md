@@ -2511,3 +2511,27 @@ Device flow: the runtime asks for a code with the installer's sync token, the pe
 - One bundle per workflow, group and person (private). `conxa_core/studio_sync_files.py` is the allowlist both sides enforce: no video, screenshots, downloads or sign-ins.
 - A commit names its base revision (409 on conflict). Chat logs merge line by line; otherwise the cloud copy wins and the local copy is set aside for the person to choose.
 - A recording folder that arrived without video cannot be built again: `derive_lifecycle` withholds `compile`/`rebuild` with "The recording is on another computer".
+
+## 18. macOS support (2026-12-03)
+
+Build Studio, the runtime host and the deps bootstrap run on macOS. Windows behaviour is unchanged; every Mac change sits behind a `darwin` check or is a new file, job or route.
+
+- **Host binary name.** A Mac ships `conxa-runtime` (Windows: `conxa-runtime.exe`). `runtime/package.json` builds `build:mac-arm64` and `build:mac-x64`; CI publishes them as release assets `conxa-runtime-darwin-<arch>` and `keytar-darwin-<arch>.node`.
+- **Per-chip manifest components.** Mac hosts are published to their own components `conxa_runtime_mac_arm64` / `conxa_runtime_mac_x64`, never to `conxa_runtime` (that would give every Windows runtime a Mac binary on its next self-update). `GET /manifest.json` carries those keys only once published; `manifest_manager.js::hostManifestEntry` reads the one for its own chip. `GET /updates/deps-manifest` adds `conxa-runtime-mac-<arch>` entries; `services/bootstrap.py::_host_deps` takes the matching one (installed as `conxa-runtime`) and ignores the Windows-only ones (`nsis`).
+- **Studio packaging.** `electron-builder.yml` has a `mac:` block (dmg for first install, zip for the updater, per chip) and the `conxa-studio://` scheme in `Info.plist`. `GET /updates/studio/latest-mac.yml` proxies the merged update file (`scripts/merge-latest-mac.js` joins the two chips' files); `studio-manifest` returns `mac_url` / `mac_x64_url`.
+- **Saved sign-ins.** `saved_session.py` locks them on a Mac with AES-256-GCM under a random key in the user's Keychain (file field `keychain`; Windows keeps DPAPI, field `dpapi`).
+- **Config paths.** `runtime/app/mcp_hosts.js` finds Claude Desktop, VS Code, Zed and Goose in their Mac folders. Scheduled-run autostart is a LaunchAgent (`ai.conxa.runner`).
+- **Machine id.** On a Mac `X-Conxa-Machine` hashes the hardware UUID (`IOPlatformUUID`).
+- **Signing.** CI signs and notarizes when the `APPLE_*` secrets exist; without them Studio is unsigned and the host binaries are ad-hoc signed.
+- **Not done yet.** Customer installers built in cloud jobs (Windows `.exe` + Mac `.pkg`), the Mac Execute app. See TODO.md MAC-3 and MAC-4.
+
+### 18.1 Customer installers built in cloud jobs (2026-12-03)
+
+An org admin gives the company a name and logo (dashboard, Skill Packages > Installer) and presses Build. Conxa Cloud records a job and starts `.github/workflows/build-installer.yml` (`workflow_dispatch`; the only input is the build id: workflow inputs are visible in the Actions UI, so no secret may travel there). A Windows job and a Mac job fetch their inputs, build, and upload the result straight back; the signing certificates live only in GitHub secrets.
+
+- **Routes** (`conxa-cloud/backend/app/api/installer_build_routes.py`, all under `/api/v1/installer-builds`). Admin (dashboard-only, `require_admin`): `GET /`, `PUT /branding`, `POST /`. CI (server-side admin token `CONXA_ADMIN_TOKEN`, which the middleware lets past the Clerk gate and `updates_routes._require_admin` checks): `GET /ci/{build_id}/inputs`, `POST /ci/{build_id}/result?platform=win|mac&filename=`, `POST /ci/{build_id}/failed`. Public, signed link like the other installers: `GET /download/{slug}/{platform}` (the signature covers `cloud-<platform>`, so a link works for one platform only).
+- **Storage.** Separate from the Studio-built installer upload, which is unchanged. Files: `data/installer_builds/<slug>/<platform>/<name>`; KV namespaces `installer_branding` (name, logo), `installer_build_jobs`, `installer_build_latest`. A rebuild replaces the older file (an installer carries the company's secret sync token). The hosting disk can be wiped on a no-persistent-disk host; the page then shows "Needs to be built again" and Rebuild restores it.
+- **Inputs.** `pack.json` is the existing pack mirror (`read_pack_json_mirror`), so a first publish must have happened (`publish_first`). The installer ships only `pack.json`, as before.
+- **Environment.** `CONXA_GITHUB_DISPATCH_TOKEN` (fine-grained token, Actions: write on this repo only) starts the workflow; `CONXA_ADMIN_TOKEN` is the CI credential. Missing either: `503 installer_builds_not_configured`.
+- **Windows job.** Runs `conxa_compile.installer_ci build --platform win`, which calls the same `installer_builder.build_installer` Build Studio uses, so the `.exe` is identical to a locally built one.
+- **Mac job.** `installer_builder_mac.py` builds one `.pkg` that carries both chips' runtime plus the app layer and `pack.json`. Its postinstall hands the work to the signed-in person (`install-user.sh`: ~/.conxa, no downgrade, `--install-playwright`, `sync`, `register-mcp`) and removes the staged copy. The package asks for the Mac's admin password once (it installs into `/private/tmp` and copies into the person's own folder). `uninstall-<company>.command` is left in ~/.conxa. Signed with the Developer ID Installer certificate and notarized when the Apple secrets exist.

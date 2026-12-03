@@ -90,7 +90,11 @@ function _checkHumanOverride(key) {
 const { RUN_VIEWPORT, runViewport } = require("./page_geometry");
 
 const STEALTH_CONTEXT_OPTIONS = {
-  userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  // The browser says which computer it is on: a Windows string on a Mac would contradict the rest of what
+  // the page can read (fonts, screen, navigator.platform) and is a tell for bot detection.
+  userAgent: process.platform === "darwin"
+    ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   viewport: RUN_VIEWPORT,
   locale: "en-US",
   timezoneId: "America/New_York",

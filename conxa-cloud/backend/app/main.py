@@ -33,6 +33,7 @@ from app.api.video_routes import router as video_router
 from app.api.workflow_routes import router as workflow_router
 from app.api.product_routes import router as product_router
 from app.api.publish_routes import admin_router as publish_admin_router, installers_router, router as publish_router
+from app.api.installer_build_routes import router as installer_build_router
 from app.api.release_routes import router as release_router
 from app.api.cashfree_routes import router as cashfree_router
 from app.api.security import ProductionRequestMiddleware
@@ -194,6 +195,7 @@ app.include_router(publish_router, prefix="/api/v1")
 app.include_router(publish_admin_router, prefix="/api/v1")
 app.include_router(release_router, prefix="/api/v1")
 app.include_router(installers_router, prefix="/api/v1")
+app.include_router(installer_build_router, prefix="/api/v1")
 app.include_router(cashfree_router, prefix="/api/v1")
 app.include_router(skillpack_update_router, prefix="/api/v1")
 app.include_router(skillpack_update_versioned_router, prefix="/api/v1")

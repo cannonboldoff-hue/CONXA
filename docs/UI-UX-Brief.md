@@ -1035,3 +1035,8 @@ A new sidebar entry, **App maps** (`/app-maps`, `AppMapPage`), under Build Insta
 **Build Studio.** Plain blocking screens for "no Builder seat" and "access removed"; a sync line under the account button ("Syncing 3 of 12…", "Offline…"); a "Two people changed the same thing" dialog (Use mine / Keep theirs, file details behind "Details"); group labels "Waiting for approval" / "Not approved" / "Removed by your admin"; the publish button reads "Send for approval" and a rejection shows its reason.
 
 **Approve state in the workflow chat (2026-11-30):** once approved, the next-step row under the chat shows a green, disabled **✓ Approved** button. A change or a new test run brings the orange **Approve** back. A practice demo shows the same state, but nothing is signed off and Publish is not offered.
+
+
+### Installers for your customers (dashboard, Skill Packages > Installer) and Build Studio's Build Installer page, 2026-12-03
+
+Dashboard card "Installers for your customers": company name field, optional PNG logo, two rows (Windows, Mac) each with a status (Not built yet, Building..., Ready, Something went wrong, Needs to be built again) and a Download button when ready, and one Build installers / Build again button. Plain words only; the technical reason for a failure stays in the build log. Admin only: anyone else sees "Only an admin can build installers." Build Studio's Build Installer page gains an "Installers for your customers" note with a link to the dashboard; on a Mac that note is the whole page.

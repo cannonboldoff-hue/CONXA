@@ -1998,3 +1998,11 @@ Kept at the end on purpose. Dead-code cleanups, legacy renames, research chores,
 - **Still not individually mined for action items:** the `research-analysis/04-architecture/00-master-architecture.md` through `09-implementation-blueprint.md` series and its `subsystems/*.md` files (used only as cited backing for existing R-numbered items, not read cover-to-cover for finer-grained specifics), and `research-analysis/05-reliability/framework.md`, `inventory.md`, `matrix.md`, `recovery-patterns.md` (the deeper EC-xx/RP-xx reference material behind `top-50-improvements.md`, sampled lightly rather than fully mined). If a future pass has time, these are the next places to check for anything still missing.
 
 *(These notes are history. Their tier names predate the Pilot / Launch ordering above.)*
+
+## Mac support (opened 2026-12-03)
+
+- **MAC-1 First real-Mac test.** Everything Mac-specific was written on Windows and is untested on a Mac. Ravikant tests record, test run and publish on 4-5 workflows; fix what he finds. Watch the first Keychain prompt, the sign-in return to the app, the title bar, and the CI Mac jobs (`test-mac`, `build-studio-mac`, `build-conxa-runtime-macos`).
+- **MAC-2 Apple account.** Buy the Apple Developer account, make the two certificates and the notarization key, add the secrets listed in the Mac plan. Until then Mac builds are unsigned (right-click, Open).
+- **MAC-3 Customer installers built in the cloud (Windows `.exe` + Mac `.pkg`).** Built 2026-12-03 (dashboard card, `/api/v1/installer-builds`, `build-installer.yml`, `installer_builder_mac.py`); never run end to end. First run: set `CONXA_GITHUB_DISPATCH_TOKEN`, publish once, press Build installers, then install the `.pkg` on a real Mac and check Claude Desktop lists the skills. Not done: company logo inside the Mac installer, a Postgres copy of finished installers (they live on the hosting disk; Rebuild restores them).
+- **MAC-4 Mac Execute app.** `conxa-execute` is still Windows-only (out of scope for now).
+- **MAC-5 Build Installer on a Mac.** The local Build Installer still needs Windows; on a Mac it will point to the cloud installer once MAC-3 exists.

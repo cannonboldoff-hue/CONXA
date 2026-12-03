@@ -14,6 +14,14 @@ _PY_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "conxa-builder", "
 sys.path.insert(0, os.path.abspath(_PY_DIR))
 
 
+@pytest.fixture(autouse=True)
+def _installer_allowed(monkeypatch):
+    """These tests exercise the packing code itself, so they run the same on every system; the Mac guard has its own test."""
+    from handlers import workflows
+
+    monkeypatch.setattr(workflows, "_local_installer_blocked", lambda: False)
+
+
 @pytest.fixture()
 def backend():
     spec = importlib.util.spec_from_file_location(
@@ -1530,3 +1538,13 @@ def test_rebase_to_cloud_keeps_path_and_uses_studios_cloud(backend):
     got = b._rebase_to_cloud("https://apis.conxa.in/api/v1/workflows/3/acme/tracking/events", "http://127.0.0.1:8000/")
     assert got == "http://127.0.0.1:8000/api/v1/workflows/3/acme/tracking/events"
     assert b._rebase_to_cloud("", "http://127.0.0.1:8000") == ""
+
+
+def test_cmd_build_installer_on_a_mac_says_it_needs_windows(backend, monkeypatch):
+    from handlers import workflows
+
+    b, _out = backend
+    monkeypatch.setattr(workflows, "_local_installer_blocked", lambda: True)
+    with pytest.raises(Exception, match="needs a Windows computer"):
+        b.cmd_build_installer({"version": "1.0.0", "release_notes": "n"}, "rid")
+

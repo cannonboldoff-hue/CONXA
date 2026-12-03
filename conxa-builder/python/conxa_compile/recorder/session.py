@@ -6,6 +6,7 @@ import asyncio
 import copy
 import json
 import os
+import sys
 import threading
 import time
 import uuid
@@ -213,7 +214,12 @@ SessionProbe = Literal["ready", "expired", "unverified"]
 # The check must look like the browser a run uses, so a site cannot answer one differently from the
 # other. Mirrors runtime/app/browser.js::STEALTH_CONTEXT_OPTIONS and ::_maskAutomation.
 _STEALTH_CONTEXT_OPTIONS: dict[str, Any] = {
-    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    # Follows the real computer, exactly as the runtime does (a Windows string on a Mac is a bot-detection tell).
+    "user_agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        if sys.platform == "darwin"
+        else "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    ),
     "viewport": {"width": 1280, "height": 720},
     "locale": "en-US",
     "timezone_id": "America/New_York",

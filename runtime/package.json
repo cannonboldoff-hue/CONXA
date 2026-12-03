@@ -8,14 +8,17 @@
   "scripts": {
     "start": "node app/server.js",
     "build:win": "node host/vendor-sdk.js && npx @yao-pkg/pkg@6.22.0 host/bootstrap.js --config package.json --targets node24-win-x64 --output dist/conxa-runtime.exe --public --no-bytecode --public-packages \"*\"",
-    "build:mac": "node host/vendor-sdk.js && npx @yao-pkg/pkg@6.22.0 host/bootstrap.js --config package.json --targets node24-mac-x64 --output dist/conxa-runtime-mac --public --no-bytecode --public-packages \"*\"",
+    "build:mac-x64": "node host/vendor-sdk.js && npx @yao-pkg/pkg@6.22.0 host/bootstrap.js --config package.json --targets node24-mac-x64 --output dist/conxa-runtime-mac-x64 --public --no-bytecode --public-packages \"*\"",
+    "build:mac-arm64": "node host/vendor-sdk.js && npx @yao-pkg/pkg@6.22.0 host/bootstrap.js --config package.json --targets node24-mac-arm64 --output dist/conxa-runtime-mac-arm64 --public --no-bytecode --public-packages \"*\"",
+    "build:mac": "npm run build:mac-x64 && npm run build:mac-arm64",
     "build:all": "npm run build:win && npm run build:mac",
     "test": "node --test \"test/unit/*.js\""
   },
   "pkg": {
     "targets": [
       "node24-win-x64",
-      "node24-mac-x64"
+      "node24-mac-x64",
+      "node24-mac-arm64"
     ],
     "outputPath": "dist/",
     "assets": [

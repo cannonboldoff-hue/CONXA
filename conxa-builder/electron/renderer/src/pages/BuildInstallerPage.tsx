@@ -23,6 +23,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { IS_MAC } from '@/lib/platform'
 
 const ERROR_MESSAGES: Record<string, string> = {
   installer_upload_too_large: 'Installer too large for cloud hosting (max 250 MB). Reduce included assets and retry.',
@@ -35,6 +36,28 @@ function humanizeError(msg: string): string {
     if (msg.includes(code)) return human
   }
   return msg
+}
+
+/** Installers for customers are built by Conxa and downloaded by the company's admin in the dashboard. */
+function DashboardInstallerNote({ className }: { className?: string }) {
+  return (
+    <div className={cn('flex items-start gap-2.5 rounded-lg border border-white/8 bg-white/[0.03] px-4 py-3', className)}>
+      <Download className="mt-0.5 size-4 shrink-0 text-zinc-400" />
+      <div className="text-xs text-zinc-400">
+        <p className="text-sm font-medium text-zinc-200">Installers for your customers</p>
+        <p className="mt-0.5">
+          Your company admin can download ready-made Windows and Mac installers in the Conxa dashboard, under Skill Packages, Installer.{' '}
+          <button
+            type="button"
+            className="font-medium text-zinc-200 underline underline-offset-2 hover:text-white"
+            onClick={() => void window.conxa.openExternal(`${window.conxa.webOrigin}/packages/installer`)}
+          >
+            Open the dashboard
+          </button>
+        </p>
+      </div>
+    </div>
+  )
 }
 
 export function BuildInstallerPage() {
@@ -154,6 +177,19 @@ export function BuildInstallerPage() {
     )
   }
 
+  // Packing a Windows installer needs a Windows computer (the packing tool is Windows-only), so a Mac sends the
+  // person to the dashboard, where Conxa builds both the Windows and the Mac installer.
+  if (IS_MAC) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PageHeader title="Build Installer" description="Installers for your customers are built by Conxa, not on this computer." />
+        <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+          <DashboardInstallerNote />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
@@ -162,6 +198,7 @@ export function BuildInstallerPage() {
       />
 
       <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6">
+        <DashboardInstallerNote className="mb-4 shrink-0" />
         {!pack?.build ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
             <div className="rounded-full border border-white/8 bg-white/[0.03] p-5">

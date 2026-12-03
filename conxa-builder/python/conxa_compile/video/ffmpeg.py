@@ -30,6 +30,8 @@ def find_ffmpeg() -> str | None:
     defaults = ["/opt/pw-browsers", str(Path.home() / ".cache" / "ms-playwright")]
     if os.environ.get("LOCALAPPDATA"):
         defaults.append(str(Path(os.environ["LOCALAPPDATA"]) / "ms-playwright"))
+    # macOS keeps Playwright's browsers under the user's Library/Caches.
+    defaults.append(str(Path.home() / "Library" / "Caches" / "ms-playwright"))
     for default in defaults:
         p = Path(default)
         if p.is_dir() and p not in candidate_roots:

@@ -19,22 +19,29 @@ interface Props {
   onOpenChange: (open: boolean) => void
 }
 
+type Target = 'win' | 'mac_arm64' | 'mac_x64'
+
+const TARGET_NAME: Record<Target, string> = { win: 'Windows', mac_arm64: 'Mac', mac_x64: 'Mac' }
+
 export function StudioDownloadDialog({ open, onOpenChange }: Props) {
   const [downloading, setDownloading] = useState(false)
   const [downloaded, setDownloaded] = useState(false)
+  const [target, setTarget] = useState<Target>('win')
 
-  async function handleDownload() {
+  async function handleDownload(which: Target = target) {
     setDownloading(true)
+    setTarget(which)
     try {
       const manifest = await getStudioManifest()
-      if (manifest.win_url) {
-        window.open(manifest.win_url, '_blank', 'noopener')
+      const url = which === 'win' ? manifest.win_url : which === 'mac_arm64' ? manifest.mac_url : manifest.mac_x64_url
+      if (url) {
+        window.open(url, '_blank', 'noopener')
         setDownloaded(true)
       } else {
-        // Manifest fetched fine but has no Windows build listed — used to
+        // Manifest fetched fine but has no build listed for this computer — used to
         // silently no-op, leaving someone staring at a button that appeared
         // to do nothing.
-        toast.error("No Windows download is available right now. Try again shortly, or contact support.")
+        toast.error(`No ${TARGET_NAME[which]} download is available right now. Try again shortly, or contact support.`)
       }
     } catch (err) {
       // A try/finally with no catch used to let this reach the browser as an
@@ -64,7 +71,7 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
           <DialogDescription>
             {downloaded
               ? 'Run the downloaded installer, then come back here and click "New Workflow" to start recording.'
-              : 'Build Studio is a Windows desktop app where you record and publish workflows. Download it once, then use it to create workflows.'}
+              : 'Build Studio is a desktop app for Windows and Mac where you record and publish workflows. Download it once, then use it to create workflows.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -76,7 +83,11 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
                 <div className="text-xs text-emerald-300 leading-relaxed">
                   <p className="font-medium mb-0.5">Next steps</p>
                   <ol className="list-decimal list-inside space-y-0.5 text-emerald-400">
-                    <li>Run the downloaded <span className="font-mono">.exe</span> installer</li>
+                    {target === 'win' ? (
+                      <li>Run the downloaded <span className="font-mono">.exe</span> installer</li>
+                    ) : (
+                      <li>Open the downloaded <span className="font-mono">.dmg</span> and drag Conxa Build Studio into Applications</li>
+                    )}
                     <li>Launch Conxa Build Studio</li>
                     <li>Come back and click &quot;New Workflow&quot;</li>
                   </ol>
@@ -88,7 +99,7 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
                 variant="outline"
                 size="sm"
                 className="flex-1"
-                onClick={handleDownload}
+                onClick={() => void handleDownload()}
                 disabled={downloading}
               >
                 <Download className="size-3.5" />
@@ -112,12 +123,22 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
             <Button
               className="w-full"
               size="sm"
-              onClick={handleDownload}
+              onClick={() => void handleDownload('win')}
               disabled={downloading}
             >
               <Download className="size-3.5" />
               {downloading ? 'Getting download link…' : 'Download Build Studio for Windows'}
             </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" className="flex-1" onClick={() => void handleDownload('mac_arm64')} disabled={downloading}>
+                <Download className="size-3.5" />
+                Mac (M1 or newer)
+              </Button>
+              <Button variant="outline" size="sm" className="flex-1" onClick={() => void handleDownload('mac_x64')} disabled={downloading}>
+                <Download className="size-3.5" />
+                Mac (Intel)
+              </Button>
+            </div>
           </div>
         )}
       </DialogContent>

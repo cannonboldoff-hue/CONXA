@@ -229,37 +229,168 @@ jobs:
           CLOUD_API_URL:     ${{ vars.CLOUD_API_URL }}
           CLOUD_ADMIN_TOKEN: ${{ secrets.CLOUD_ADMIN_TOKEN }}
 
-  # ── macOS host layer (Phase 2.4) — scaffolding, disabled ────────────────────
-  # Skeleton for producing the macOS host binary + arm64/x64 keytar.node and
-  # publishing them to the signed runtime manifest. Kept inert (`if: false`)
-  # until the external prerequisites exist:
-  #   * an Apple Developer account + Developer ID cert (secrets: APPLE_CSC_LINK,
-  #     APPLE_CSC_KEY_PASSWORD) and notarytool creds (APPLE_ID, APPLE_APP_PASSWORD,
-  #     APPLE_TEAM_ID),
-  #   * a macOS installer format (.pkg/.dmg) — no macOS installer_builder exists yet,
-  #   * runtime/host/bootstrap.js + runtime/app/version_manager.js verified on darwin.
-  # `runtime/package.json` already exposes `build:mac` (pkg node24-mac-x64).
+  # ── macOS host layer ─────────────────────────────────────────────────────────
+  # One binary + keytar.node per chip, built on a runner of that chip (keytar is a native addon).
+  # Published to their OWN manifest components (conxa_runtime_mac_arm64 / _x64): posting a Mac build to
+  # "conxa_runtime" would hand every Windows runtime a Mac binary on its next self-update.
+  #
+  # Signing is optional so the build works before the Apple account exists: with the APPLE_* secrets the
+  # binaries are signed with the Developer ID and notarized; without them they are ad-hoc signed (Apple
+  # Silicon refuses an unsigned binary outright). Programmatic downloads by Studio and the runtime's own
+  # updater carry no quarantine flag, so an ad-hoc signed host runs fine for testing.
   build-conxa-runtime-macos:
-    if: false
-    runs-on: macos-latest
+    needs: build-conxa-runtime   # the Windows job creates the GitHub Release this one uploads into
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: write
     env:
       HOST_VERSION: ${{ inputs.tag || github.ref_name }}
       NODE_VERSION: "24.15.0"
+      ARCH: ${{ matrix.arch }}
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.pw-browsers
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-      - name: Install runtime deps
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: runtime/package-lock.json
+
+      - name: Install runtime dependencies
         working-directory: runtime
         run: npm ci
-      - name: Build macOS host binary
+
+      - name: Guards — package.json deps stubbed, host manifest matches
         working-directory: runtime
-        run: npm run build:mac   # → dist/conxa-runtime-mac
-      # TODO(2.4): stage arm64/x64 keytar.node, codesign + notarize (notarytool),
-      # compute SHA-256, upload release asset, and POST the mac entry to the
-      # signed runtime manifest (mirror the Windows publish step above).
+        run: |
+          node check_pkg_stubs.js
+          node check_host_manifest.js
+
+      - name: Install Chromium (needed by the unit suite and the execution gate)
+        working-directory: runtime
+        run: npx playwright install chromium
+
+      - name: Unit tests — offline suite (test/unit/)
+        working-directory: runtime
+        run: npm test
+
+      - name: Stamp version, host_version, and manifest public key
+        working-directory: runtime
+        env:
+          MANIFEST_PUBLIC_KEY: ${{ vars.CONXA_MANIFEST_PUBLIC_KEY }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = process.env.HOST_VERSION.replace(/^host-v/, "");
+            pkg.host_version = process.env.HOST_VERSION;
+            if (process.env.MANIFEST_PUBLIC_KEY) pkg.ed25519_public_key = process.env.MANIFEST_PUBLIC_KEY;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2));
+          '
+
+      - name: Build the host binary
+        # Same flags as the Windows build (--no-bytecode --public-packages "*", see runtime/package.json):
+        # pkg's bytecode compilation breaks Playwright's selector engine.
+        working-directory: runtime
+        run: npm run build:mac-${{ matrix.arch }}
+
+      - name: Stage release files
+        working-directory: runtime
+        run: |
+          cp "dist/conxa-runtime-mac-${ARCH}" "conxa-runtime-darwin-${ARCH}"
+          cp node_modules/keytar/build/Release/keytar.node "keytar-darwin-${ARCH}.node"
+          chmod +x "conxa-runtime-darwin-${ARCH}"
+
+      - name: Sign (Developer ID when the Apple secrets exist, otherwise ad-hoc) and notarize
+        working-directory: runtime
+        env:
+          APPLE_CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
+          APPLE_CSC_KEY_PASSWORD: ${{ secrets.APPLE_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          FILES=("conxa-runtime-darwin-${ARCH}" "keytar-darwin-${ARCH}.node")
+          if [ -n "$APPLE_CSC_LINK" ]; then
+            KC="$RUNNER_TEMP/build.keychain-db"
+            echo "$APPLE_CSC_LINK" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security create-keychain -p ci "$KC"
+            security set-keychain-settings -lut 21600 "$KC"
+            security unlock-keychain -p ci "$KC"
+            security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$APPLE_CSC_KEY_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
+            security list-keychains -d user -s "$KC" login.keychain-db
+            IDENTITY=$(security find-identity -v -p codesigning "$KC" | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.+)"/\1/')
+            for f in "${FILES[@]}"; do
+              codesign --force --timestamp --options runtime --entitlements host/entitlements.mac.plist --sign "$IDENTITY" "$f"
+            done
+            if [ -n "$APPLE_API_KEY" ]; then
+              echo "$APPLE_API_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+              zip -j "$RUNNER_TEMP/notarize.zip" "${FILES[@]}"
+              xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --key "$RUNNER_TEMP/AuthKey.p8" \
+                --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait
+            fi
+          else
+            echo "No Apple signing secrets: ad-hoc signing."
+            for f in "${FILES[@]}"; do codesign --force --sign - "$f"; done
+          fi
+          for f in "${FILES[@]}"; do codesign --verify --verbose "$f"; done
+
+      - name: Execution gate — real skill replay (selector engine must resolve)
+        working-directory: runtime
+        run: node test/e2e/gate_replay.js "conxa-runtime-darwin-${ARCH}"
+
+      - name: Golden path — templated address, banner, iframe download, upload, two inputs
+        working-directory: runtime
+        run: node test/e2e/golden_path.js
+
+      - name: Compute SHA-256 checksums
+        working-directory: runtime
+        run: |
+          echo "HOST_SHA256=$(shasum -a 256 "conxa-runtime-darwin-${ARCH}" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "KEYTAR_SHA256=$(shasum -a 256 "keytar-darwin-${ARCH}.node" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Upload to the GitHub Release
+        working-directory: runtime
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for i in 1 2 3; do
+            if gh release upload "$HOST_VERSION" "conxa-runtime-darwin-${ARCH}" "keytar-darwin-${ARCH}.node" --clobber; then exit 0; fi
+            echo "upload attempt $i failed, retrying in 10s..."; sleep 10
+          done
+          echo "gh release upload failed after 3 attempts"; exit 1
+
+      - name: Publish this chip's host to the signed manifest
+        # Its own component, so Windows runtimes never see it. Signing happens cloud-side.
+        env:
+          CLOUD_API_URL: ${{ vars.CLOUD_API_URL }}
+          CLOUD_ADMIN_TOKEN: ${{ secrets.CLOUD_ADMIN_TOKEN }}
+        run: |
+          if [ -z "$CLOUD_API_URL" ]; then echo "CLOUD_API_URL not configured — skipping publish"; exit 0; fi
+          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${HOST_VERSION}"
+          BODY=$(node -e '
+            const e = process.env;
+            console.log(JSON.stringify({
+              version: e.HOST_VERSION,
+              released_at: new Date().toISOString(),
+              files: [
+                { filename: "conxa-runtime", url: `${process.argv[1]}/conxa-runtime-darwin-${e.ARCH}`, sha256: e.HOST_SHA256 },
+                { filename: "keytar.node", url: `${process.argv[1]}/keytar-darwin-${e.ARCH}.node`, sha256: e.KEYTAR_SHA256 },
+              ],
+            }));
+          ' "$BASE")
+          curl -fsS -X POST "$CLOUD_API_URL/api/v1/admin/component-versions/conxa_runtime_mac_${ARCH}" \
+            -H "Authorization: Bearer $CLOUD_ADMIN_TOKEN" -H "Content-Type: application/json" -d "$BODY"
+          echo "Manifest posted: conxa_runtime_mac_${ARCH} $HOST_VERSION"

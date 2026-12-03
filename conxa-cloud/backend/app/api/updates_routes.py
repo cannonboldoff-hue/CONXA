@@ -118,6 +118,20 @@ _STUDIO_LATEST_YML_URL = os.environ.get(
     f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/latest.yml",
 )
 
+# macOS builds (dmg for a first install, zip for the in-app updater; one pair per chip).
+_STUDIO_MAC_ARM64_URL = os.environ.get(
+    "CONXA_STUDIO_MAC_ARM64_URL",
+    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Build-Studio-{_STUDIO_BARE_VERSION}-arm64.dmg",
+)
+_STUDIO_MAC_X64_URL = os.environ.get(
+    "CONXA_STUDIO_MAC_X64_URL",
+    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Build-Studio-{_STUDIO_BARE_VERSION}-x64.dmg",
+)
+_STUDIO_LATEST_MAC_YML_URL = os.environ.get(
+    "CONXA_STUDIO_LATEST_MAC_YML_URL",
+    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/latest-mac.yml",
+)
+
 _EXECUTE_VERSION = os.environ.get("CONXA_EXECUTE_VERSION", "execute-v0.1.0")
 _EXECUTE_BARE_VERSION = re.sub(r"^execute-v", "", _EXECUTE_VERSION).lstrip("v")
 _EXECUTE_WIN_URL = os.environ.get(
@@ -188,7 +202,7 @@ def deps_manifest() -> dict:
     app = _component("conxa_app") or {}
     app_version = app.get("version", _APP_VERSION)
     app_zip = f"conxa-app-{app_version}.zip"
-    return {
+    manifest = {
         "manifest_version": 2,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "deps": {
@@ -233,6 +247,19 @@ def deps_manifest() -> dict:
             },
         },
     }
+    # A Mac takes the runtime for its own chip (Build Studio ignores these on Windows). An entry appears only
+    # once CI has published that chip's build, so a Mac is never pointed at a file that does not exist.
+    for arch in ("arm64", "x64"):
+        mac = _component(f"conxa_runtime_mac_{arch}") or {}
+        if mac.get("version") and mac.get("files"):
+            manifest["deps"][f"conxa-runtime-mac-{arch}"] = {
+                "version": mac["version"],
+                "files": [
+                    {"filename": f["filename"], "url": f.get("url", ""), "sha256": f.get("sha256", ""), "action": "copy"}
+                    for f in mac["files"]
+                ],
+            }
+    return manifest
 
 
 def _latest_yml(latest_yml_url: str, win_url: str, sha512: str, bare_version: str) -> Response:
@@ -258,7 +285,7 @@ def _latest_yml(latest_yml_url: str, win_url: str, sha512: str, bare_version: st
             # electron-updater then auto-fetches <absolute_url>.blockmap for differential.
             base = latest_yml_url.rsplit("/", 1)[0]
             content = re.sub(
-                r"(^\s*-\s*url:\s*)(.+\.exe)",
+                r"(^\s*-\s*url:\s*)(.+\.(?:exe|zip|dmg))",
                 lambda m: m.group(1) + base + "/" + m.group(2).strip(),
                 content,
                 flags=re.MULTILINE,
@@ -295,6 +322,11 @@ def studio_latest_yml() -> Response:
     return _latest_yml(_STUDIO_LATEST_YML_URL, _STUDIO_WIN_URL, _STUDIO_WIN_SHA512, _STUDIO_BARE_VERSION)
 
 
+@router.get("/updates/studio/latest-mac.yml", include_in_schema=False)
+def studio_latest_mac_yml() -> Response:
+    return _latest_yml(_STUDIO_LATEST_MAC_YML_URL, _STUDIO_MAC_ARM64_URL, "", _STUDIO_BARE_VERSION)
+
+
 @router.get("/updates/studio-manifest", include_in_schema=False)
 def studio_manifest() -> dict:
     """
@@ -306,6 +338,8 @@ def studio_manifest() -> dict:
         "version": _STUDIO_VERSION,
         "win_url": _STUDIO_WIN_URL,
         "win_sha256": _STUDIO_WIN_SHA256,
+        "mac_url": _STUDIO_MAC_ARM64_URL,
+        "mac_x64_url": _STUDIO_MAC_X64_URL,
     }
 
 
@@ -500,6 +534,12 @@ def _compose_manifest(channel: str = _STABLE_CHANNEL) -> dict:
         "skill_packs": skill_packs,
         "signature": "",
     }
+    # A Mac runtime reads its own chip's entry; Windows runtimes keep reading "conxa_runtime" and never see a
+    # change. An entry appears only once CI has published that chip's build.
+    for arch in ("arm64", "x64"):
+        mac = _component(f"conxa_runtime_mac_{arch}", channel)
+        if mac:
+            manifest[f"conxa_runtime_mac_{arch}"] = mac
 
     signing_key = load_signing_key()
     if signing_key is not None:

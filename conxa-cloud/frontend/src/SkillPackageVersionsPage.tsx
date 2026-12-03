@@ -12,6 +12,7 @@ import {
   type SkillPack,
 } from '@/api/workflowsApi'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { CloudInstallersCard } from '@/components/CloudInstallersCard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -188,6 +189,10 @@ export function SkillPackageVersionsPage() {
                   })}
                 </div>
               )}
+            </section>
+
+            <section>
+              <CloudInstallersCard />
             </section>
 
             <section>

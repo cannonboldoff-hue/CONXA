@@ -36,6 +36,7 @@ export interface UpdateCheckResult {
 declare global {
   interface Window {
     conxa: {
+      platform: string;
       isPackaged: boolean;
       webOrigin: string;
       tourHint: (hint: { target: string; text: string } | null) => Promise<boolean>;

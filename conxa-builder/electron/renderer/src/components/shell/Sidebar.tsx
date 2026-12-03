@@ -24,6 +24,7 @@ import { useShellStore } from '@/store/shellStore'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { useConnectionStore } from '@/store/connectionStore'
 import { cn } from '@/lib/utils'
+import { mod } from '@/lib/platform'
 
 
 const ROW = 'flex items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-sm outline-none transition-colors'
@@ -199,12 +200,12 @@ export function Sidebar({ rail }: { rail: boolean }) {
         <NavItem to="/app-maps" icon={MapIcon} label="App maps" rail={rail} />
         <button
           type="button"
-          title={rail ? 'Search (Ctrl K)' : undefined}
+          title={rail ? mod('Search (Ctrl K)') : undefined}
           onClick={() => setSearchOpen(true)}
           className={cn(ROW, FOCUS, REST, 'w-full', rail && 'justify-center px-0')}
         >
           <Search className="size-4 shrink-0" />
-          {!rail && (<><span>Search</span><Kbd>Ctrl K</Kbd></>)}
+          {!rail && (<><span>Search</span><Kbd>{mod('Ctrl K')}</Kbd></>)}
         </button>
       </nav>
 

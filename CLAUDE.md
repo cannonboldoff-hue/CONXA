@@ -72,6 +72,8 @@ Each is explained in full in `docs/TRD.md`.
 - A practice demo (a workflow that starts on a `/practice` page) never calls a model, uploads a video, reaches the cloud or spends a credit, outside a `CONXA_PRACTICE_CAPTURE=1` run (`replay.model_blocked`, `LLMProxyClient(blocked=True)`). It cannot be approved or published. Never add a fallback to the model for it.
 - One workspace has one skill pack and one installer. `workspace_id` is the only identity key; never reintroduce a separately owned slug. The installer's domain name is cosmetic only.
 - The installer stages only `pack.json`; skills arrive later through `runtime/sync.js` delta sync.
+- Mac runtime builds are published only to their own manifest components (`conxa_runtime_mac_arm64`, `conxa_runtime_mac_x64`), never to `conxa_runtime`: that would give every Windows runtime a Mac binary on its next self-update.
+- Customer installers (Windows `.exe`, Mac `.pkg`) are built only by Conxa's own GitHub Actions (`build-installer.yml`), triggered by an admin in the dashboard; signing keys exist only in GitHub secrets. A finished installer carries the company's sync token: never `upload-artifact` it, never print `pack.json`, and pass only the build id as a workflow input.
 - Only the runtime (`register-mcp` / `unregister-mcp`) edits an agent host's MCP config. The NSIS installer just calls it.
 - Host exe is built `--no-bytecode` (bytecode crashes Playwright). `bootstrap.js` enforces the app layer's `min_host`; never bypass it.
 

@@ -217,20 +217,22 @@ async function updateHostComponent(componentDir, entry, conxaDir, log = () => {}
 
   for (const file of entry.files || []) {
     const buf = await downloadArtifact(file.url, file.sha256, { log });
-    fs.writeFileSync(path.join(versionDir, file.filename), buf);
+    // mode matters off Windows: a file saved without the "may run" permission cannot start.
+    fs.writeFileSync(path.join(versionDir, file.filename), buf, { mode: 0o755 });
   }
   fs.writeFileSync(path.join(versionDir, "version.json"), JSON.stringify({
     host_version: entry.version,
     released_at: entry.released_at || new Date().toISOString(),
   }));
 
-  const exePath = path.join(versionDir, "conxa-runtime.exe");
+  const hostFile = process.platform === "win32" ? "conxa-runtime.exe" : "conxa-runtime";
+  const exePath = path.join(versionDir, hostFile);
   if (fs.existsSync(exePath)) {
     const ok = await _selfcheck(exePath, conxaDir);
     if (!ok) throw new Error(`new host exe failed --selfcheck: ${entry.version}`);
   }
 
-  return versionManager.activate(componentDir, versionDir, { requiredFiles: ["conxa-runtime.exe"], keep: 3 });
+  return versionManager.activate(componentDir, versionDir, { requiredFiles: [hostFile], keep: 3 });
 }
 
 // conxa_app ships as a single zip — download, extract, validate, activate. Called from
@@ -293,6 +295,11 @@ async function updateAppComponent(componentDir, entry, log = () => {}, downloadO
 // transport for skill content; the manifest's skill_packs section carries version/compat
 // metadata only (no files[]), so it never broadcasts one company's proprietary workflow
 // checksums to every other install.
+function hostManifestEntry(manifest) {
+  if (process.platform !== "darwin") return manifest.conxa_runtime;
+  return manifest[`conxa_runtime_mac_${process.arch === "arm64" ? "arm64" : "x64"}`];
+}
+
 async function checkForUpdates(ctx) {
   const {
     apiUrl, conxaDir, installId, publicKeyB64, channel, hostVersion,
@@ -312,13 +319,15 @@ async function checkForUpdates(ctx) {
   if (components.includes("conxa_runtime")) {
     const hostDir = path.join(conxaDir, "conxa-runtime");
     const hostCurrent = versionManager.currentVersion(hostDir);
+    // A Mac takes the host built for its own chip; Windows keeps the one shared entry.
+    const hostEntry = hostManifestEntry(manifest);
     const hostDecision = decideUpdate({
-      componentName: "conxa_runtime", manifestEntry: manifest.conxa_runtime,
+      componentName: "conxa_runtime", manifestEntry: hostEntry,
       currentVersion: hostCurrent, installId, minimumVersion: minimums.conxa_runtime,
     });
     if (hostDecision.update) {
       try {
-        results.conxa_runtime = await updateHostComponent(hostDir, manifest.conxa_runtime, conxaDir, log);
+        results.conxa_runtime = await updateHostComponent(hostDir, hostEntry, conxaDir, log);
         log("info", "host_update_activated", results.conxa_runtime);
       } catch (e) {
         log("warn", "host_update_failed", { error: e.message });
@@ -354,5 +363,6 @@ module.exports = {
   downloadArtifact,
   updateHostComponent,
   updateAppComponent,
+  hostManifestEntry,
   checkForUpdates,
 };

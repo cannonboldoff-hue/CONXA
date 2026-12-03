@@ -126,3 +126,63 @@ def test_test_sandbox_gets_a_plain_copy_for_the_runtime_with_the_saved_files_tim
     assert json.loads(dest.read_text(encoding="utf-8")) == STATE
     assert int(dest.stat().st_mtime) == 1_700_000_000
     assert not (tmp_path / "sandbox" / "cache" / "sessions" / "acme__a2_raw_state.json").exists()
+
+
+# ── macOS: the same lock, with the key kept in the Keychain ────────────────────────────────────────
+# These run on every system: the platform is pretended and the Keychain is a dict.
+
+@pytest.fixture
+def fake_mac(monkeypatch):
+    store: dict = {}
+    fake = SimpleNamespace(
+        get_password=lambda svc, acct: store.get((svc, acct)),
+        set_password=lambda svc, acct, pw: store.__setitem__((svc, acct), pw),
+    )
+    monkeypatch.setitem(sys.modules, "keyring", fake)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    return store
+
+
+def test_mac_write_locks_the_file_and_reads_back(tmp_path, fake_mac):
+    p = tmp_path / "a.json"
+    ss.write_state(p, STATE)
+    body = p.read_text(encoding="utf-8")
+    assert "SECRET" not in body
+    env = json.loads(body)
+    assert env[ss.MARK] == 1 and "keychain" in env and "dpapi" not in env
+    assert ss.read_state(p) == STATE
+    assert len(fake_mac) == 1  # one key, made on first use and reused
+
+
+def test_mac_file_made_with_another_key_reads_as_sign_in_again(tmp_path, fake_mac):
+    p = tmp_path / "a.json"
+    ss.write_state(p, STATE)
+    fake_mac.clear()  # a different Mac / Keychain: the key is gone
+    with pytest.raises(ss.SavedSessionUnreadable, match="Sign in again"):
+        ss.read_state(p)
+
+
+def test_mac_a_windows_locked_file_reads_as_sign_in_again(tmp_path, fake_mac):
+    p = tmp_path / "w.json"
+    p.write_text(json.dumps({ss.MARK: 1, "dpapi": "AAAA"}), encoding="utf-8")
+    with pytest.raises(ss.SavedSessionUnreadable, match="Sign in again"):
+        ss.read_state(p)
+
+
+def test_mac_saved_plain_when_the_keychain_is_unavailable(tmp_path, monkeypatch):
+    def boom(*_a):
+        raise RuntimeError("no keychain")
+    monkeypatch.setitem(sys.modules, "keyring", SimpleNamespace(get_password=boom, set_password=boom))
+    monkeypatch.setattr(sys, "platform", "darwin")
+    p = tmp_path / "a.json"
+    ss.write_state(p, STATE)  # the sign-in the person just made is never lost
+    assert json.loads(p.read_text(encoding="utf-8")) == STATE
+
+
+def test_mac_migration_locks_plain_sign_ins(tmp_path, fake_mac):
+    f = _plain(tmp_path / "groups" / "g1" / "auth" / "app1.json")
+    assert ss.unsealed_sessions(tmp_path) == [f]
+    assert ss.seal_plain_sessions(tmp_path) == []
+    assert ss.MARK in json.loads(f.read_text(encoding="utf-8"))
+    assert ss.read_state(f) == STATE
+    assert ss.unsealed_sessions(tmp_path) == []

@@ -7,6 +7,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("conxa", {
+  /** process.platform of this computer ("win32" | "darwin" | …): the page uses it for Cmd vs Ctrl and window buttons. */
+  platform: process.platform,
+
   /** True when running from the packaged installer; false in `npm run dev`. */
   isPackaged: process.env.CONXA_ELECTRON_IS_PACKAGED === "1",
 

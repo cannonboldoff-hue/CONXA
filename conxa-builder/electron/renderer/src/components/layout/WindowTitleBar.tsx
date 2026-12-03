@@ -8,6 +8,7 @@ import { useShellStore } from '@/store/shellStore'
 import { browserOpen, useBrowserStore } from '@/store/browserStore'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { IS_MAC, mod } from '@/lib/platform'
 
 const logoUrl = new URL('../../assets/conxa-icon.png', import.meta.url).href
 
@@ -128,11 +129,12 @@ export function WindowTitleBar() {
         className="flex h-full shrink-0 items-center gap-1 bg-[var(--bg-sidebar)] px-3"
         // Lines up with the full sidebar below; while the browser is open the sidebar steps aside
         // (or is only its rail), so this shrinks to its content too.
-        style={{ width: navCollapsed || browserOnScreen ? undefined : navWidth }}
+        // On a Mac the system's red/yellow/green buttons sit in the top-left corner, so leave room for them.
+        style={{ width: navCollapsed || browserOnScreen ? undefined : navWidth, ...(IS_MAC ? { paddingLeft: 78 } : {}) }}
       >
         <img src={logoUrl} alt="" className="mr-1 size-5 shrink-0 rounded-[5px]" draggable={false} />
         <span className="mr-2 truncate text-sm font-semibold text-white">Conxa</span>
-        <ChromeIconButton label="Toggle navigation (Ctrl \)" onClick={toggleNav}>
+        <ChromeIconButton label={mod('Toggle navigation (Ctrl \\)')} onClick={toggleNav}>
           <PanelLeft className="size-4" />
         </ChromeIconButton>
         <ChromeIconButton label="Back" onClick={() => navigate(-1)}>
@@ -192,6 +194,7 @@ export function WindowTitleBar() {
       </Button>
 
       {/* Above the practice tour's blocker (z-[9998]), so the window can always be minimized, resized or closed. */}
+      {!IS_MAC && (
       <div className="app-region-no-drag relative z-[10000] flex h-full items-center">
         <WindowButton label="Minimize" onClick={() => void window.conxa.windowControls.minimize()}>
           <Minus className="size-4" />
@@ -207,6 +210,7 @@ export function WindowTitleBar() {
           <X className="size-4" />
         </WindowButton>
       </div>
+      )}
     </div>
   )
 }

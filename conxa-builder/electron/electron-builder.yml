@@ -53,6 +53,28 @@ win:
   # certificateFile: ""        # path to a .pfx (with CSC_KEY_PASSWORD)
   # rfc3161TimeStampServer: http://timestamp.digicert.com
 
+# macOS: dmg for first install, zip for auto-update (Squirrel.Mac cannot update from a dmg).
+# Signing + notarization run only when the Apple secrets exist (CSC_LINK / APPLE_API_KEY…);
+# without them electron-builder produces an unsigned build that opens via right-click → Open.
+mac:
+  icon: build/icon.png
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+    - target: zip
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: true
+  artifactName: "Conxa-Build-Studio-${version}-${arch}.${ext}"
+
+# Register the conxa-studio:// OAuth callback scheme in Info.plist (Windows does it in installer.nsh).
+protocols:
+  - name: Conxa Studio
+    schemes:
+      - conxa-studio
+
 nsis:
   # Per-user install: no UAC prompt, no wizard, silent update via quitAndInstall().
   artifactName: "Conxa-Build-Studio-Setup-${version}.${ext}"

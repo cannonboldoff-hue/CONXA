@@ -100,5 +100,43 @@ class RecordInstalledConcurrencyTests(unittest.TestCase):
                     self.assertEqual(installed[f"dep{i}"]["version"], "1.0")
 
 
+_MANIFEST = {
+    "deps": {
+        "nsis": {"version": "3"},
+        "conxa-runtime": {"version": "1.0.0", "files": [{"filename": "conxa-runtime.exe"}]},
+        "conxa-runtime-mac-arm64": {"version": "1.0.0", "files": [{"filename": "conxa-runtime"}]},
+        "conxa-runtime-mac-x64": {"version": "1.0.0", "files": [{"filename": "conxa-runtime"}]},
+        "conxa-app": {"version": "2.0.0"},
+    }
+}
+
+
+class HostDepsTests(unittest.TestCase):
+    """Each computer takes only the manifest entries that are for it."""
+
+    def test_windows_keeps_its_entries_and_ignores_the_mac_ones(self) -> None:
+        with patch.object(bootstrap.sys, "platform", "win32"):
+            self.assertEqual(set(bootstrap._host_deps(_MANIFEST)), {"nsis", "conxa-runtime", "conxa-app"})
+
+    def test_mac_skips_nsis_and_takes_the_runtime_for_its_chip(self) -> None:
+        for chip, wanted in (("arm64", "conxa-runtime-mac-arm64"), ("x86_64", "conxa-runtime-mac-x64")):
+            with patch.object(bootstrap.sys, "platform", "darwin"),                     patch("platform.machine", return_value=chip):
+                deps = bootstrap._host_deps(_MANIFEST)
+                self.assertEqual(set(deps), {"conxa-runtime", "conxa-app"})
+                self.assertIs(deps["conxa-runtime"], _MANIFEST["deps"][wanted])
+
+    def test_a_downloaded_file_is_made_runnable_off_windows(self) -> None:
+        def fake_download(_url, dest, *_a, **_k):
+            dest.write_bytes(b"binary")
+
+        spec = {"version": "1.0.0", "files": [{"filename": "conxa-runtime", "url": "https://x.test/r", "action": "copy"}]}
+        with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"CONXA_STUDIO_HOME": tmpdir}),                 patch.object(bootstrap, "_download", fake_download):
+            bootstrap.apply_dep_update("conxa-runtime", spec)
+            exe = Path(tmpdir) / "deps" / "conxa-runtime" / "1.0.0" / "conxa-runtime"
+            self.assertTrue(exe.is_file())
+            if sys.platform != "win32":
+                self.assertTrue(os.access(exe, os.X_OK))
+
+
 if __name__ == "__main__":
     unittest.main()

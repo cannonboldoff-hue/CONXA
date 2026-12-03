@@ -180,3 +180,192 @@ jobs:
             conxa-builder/electron/dist/studio/*.exe.blockmap
             conxa-builder/electron/dist/studio/latest*.yml
           retention-days: 30
+
+  # ── macOS ────────────────────────────────────────────────────────────────────
+  # The same checks as `test`, on a Mac: the only place the Mac-specific code paths really run.
+  test-mac:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install packages/conxa-core
+          python -m pip install -r conxa-builder/python/requirements.txt
+          python -m pip install --ignore-installed PyJWT -r conxa-cloud/backend/requirements.txt
+          python -m pip install pytest ruff razorpay
+
+      - name: Pytest (Build Studio pipeline, on a Mac)
+        working-directory: conxa-cloud
+        run: |
+          pytest -q \
+            --ignore=tests/test_conxa_runtime.py \
+            --ignore=tests/test_element_fingerprint.py \
+            --ignore=tests/test_razorpay_routes.py \
+            --ignore=tests/test_product_routes.py \
+            --ignore=tests/test_llm_proxy_and_publish.py
+
+      - name: Build Studio's own Python tests (bootstrap, installer)
+        working-directory: conxa-builder/python
+        run: python -m pytest -q test_bootstrap.py
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: conxa-builder/electron/package-lock.json
+
+      - name: Install Electron dependencies
+        working-directory: conxa-builder/electron
+        run: npm ci
+
+      - name: Typecheck, lint, unit tests
+        working-directory: conxa-builder/electron
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+  # One build per chip, each on a Mac of that chip: the bundled Python backend is native code.
+  build-studio-mac:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    env:
+      STUDIO_VERSION: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: conxa-builder/electron/package-lock.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install packages/conxa-core
+          python -m pip install -r conxa-builder/python/requirements.txt pyinstaller
+
+      - name: Bundle Python backend with PyInstaller
+        run: pyinstaller conxa-builder/pyinstaller.spec --noconfirm --distpath conxa-builder/dist
+
+      - name: Install Electron dependencies
+        working-directory: conxa-builder/electron
+        run: npm ci
+
+      - name: Set Studio package version
+        working-directory: conxa-builder/electron
+        run: npm version "${STUDIO_VERSION#studio-v}" --no-git-tag-version
+
+      - name: Build renderer
+        working-directory: conxa-builder/electron
+        run: npm run build:renderer
+
+      - name: Build Studio for Mac (electron-builder)
+        # Signs and notarizes only when the Apple secrets exist; otherwise the build is unsigned and opens
+        # with right-click > Open. The backend folder's own Mach-O files are signed by electron-builder too.
+        working-directory: conxa-builder/electron
+        env:
+          GH_TOKEN: ""
+          CSC_LINK: ${{ secrets.APPLE_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.APPLE_CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          ARGS=(--config electron-builder.yml --mac "--${{ matrix.arch }}" --publish never)
+          if [ -n "$CSC_LINK" ] && [ -n "$APPLE_API_KEY_CONTENT" ]; then
+            echo "$APPLE_API_KEY_CONTENT" > "$RUNNER_TEMP/AuthKey.p8"
+            export APPLE_API_KEY="$RUNNER_TEMP/AuthKey.p8"
+          else
+            echo "No Apple signing secrets: building an unsigned Studio."
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            ARGS+=(-c.mac.notarize=false)
+          fi
+          npx electron-builder "${ARGS[@]}"
+
+      - name: Upload this chip's files
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-mac-${{ matrix.arch }}
+          path: |
+            conxa-builder/electron/dist/studio/*.dmg
+            conxa-builder/electron/dist/studio/*.zip
+            conxa-builder/electron/dist/studio/*.blockmap
+            conxa-builder/electron/dist/studio/latest-mac.yml
+          retention-days: 7
+
+  # Joins the two chips' update files into one and puts everything on the release.
+  release-studio-mac:
+    needs: [build-studio, build-studio-mac]
+    if: ${{ !cancelled() && needs.build-studio-mac.result == 'success' }}   # the Windows job makes the release first
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      STUDIO_VERSION: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download both chips' files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: studio-mac-*
+          path: mac
+
+      - name: Merge latest-mac.yml
+        working-directory: conxa-builder/electron
+        run: |
+          npm install --no-save js-yaml@4
+          node scripts/merge-latest-mac.js "$GITHUB_WORKSPACE/mac/latest-mac.yml" \
+            "$GITHUB_WORKSPACE/mac/studio-mac-arm64/latest-mac.yml" \
+            "$GITHUB_WORKSPACE/mac/studio-mac-x64/latest-mac.yml"
+
+      - name: Add to the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.STUDIO_VERSION }}
+          name: Build Studio ${{ env.STUDIO_VERSION }}
+          files: |
+            mac/studio-mac-*/*.dmg
+            mac/studio-mac-*/*.zip
+            mac/studio-mac-*/*.blockmap
+            mac/latest-mac.yml
+          prerelease: ${{ contains(env.STUDIO_VERSION, '-dev') || contains(env.STUDIO_VERSION, 'beta') || contains(env.STUDIO_VERSION, '-rc') }}
+          fail_on_unmatched_files: true

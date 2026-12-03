@@ -222,3 +222,33 @@ test("verifyManifestSignature rejects a signature verified against the wrong pub
 
   assert.strictEqual(mm.verifyManifestSignature(manifest, wrongPubB64), false);
 });
+
+// â”€â”€ hostManifestEntry: each computer reads the host built for it â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+test("hostManifestEntry: Windows keeps the shared entry, a Mac reads its own chip's", () => {
+  const manifest = {
+    conxa_runtime: { version: "win" },
+    conxa_runtime_mac_arm64: { version: "arm" },
+    conxa_runtime_mac_x64: { version: "intel" },
+  };
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const arch = Object.getOwnPropertyDescriptor(process, "arch");
+  const set = (p, a) => {
+    Object.defineProperty(process, "platform", { value: p });
+    Object.defineProperty(process, "arch", { value: a });
+  };
+  try {
+    set("win32", "x64");
+    assert.strictEqual(mm.hostManifestEntry(manifest).version, "win");
+    set("darwin", "arm64");
+    assert.strictEqual(mm.hostManifestEntry(manifest).version, "arm");
+    set("darwin", "x64");
+    assert.strictEqual(mm.hostManifestEntry(manifest).version, "intel");
+    // a Mac whose chip has no published build gets no entry (and so no update), never the Windows one
+    assert.strictEqual(mm.hostManifestEntry({ conxa_runtime: { version: "win" } }), undefined);
+  } finally {
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+  }
+});
+

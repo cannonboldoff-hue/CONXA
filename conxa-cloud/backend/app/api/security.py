@@ -64,6 +64,7 @@ PUBLIC_VERSIONED_WORKFLOW_SUFFIXES_POST = ("/tracking/events", "/artifacts")
 # company slug in the path is the only credential and the file is non-sensitive.
 PUBLIC_PATH_PREFIXES = (
     "/api/v1/installers/",
+    "/api/v1/installer-builds/download/",  # cloud-built installers; the signed link is the credential
     "/api/v1/updates/",
 )
 
@@ -118,6 +119,8 @@ def _body_limit_for_path(path: str, request: Request | None = None) -> int:
     normalized = path.rstrip("/") or "/"
     if normalized.endswith(BUILD_ARTIFACT_UPLOAD_PATHS) or normalized == "/api/v1/workflows/publish":
         return settings.build_artifact_upload_max_bytes
+    if normalized.startswith("/api/v1/installer-builds/ci/") and normalized.endswith("/result"):
+        return settings.build_artifact_upload_max_bytes  # a finished installer, uploaded by Conxa's own CI
     if normalized == BUG_REPORT_UPLOAD_PATH:
         return BUG_REPORT_UPLOAD_MAX_BYTES
     if normalized == "/api/v1/studio-sync/files":

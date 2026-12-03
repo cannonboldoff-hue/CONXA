@@ -26,6 +26,12 @@ sys.path.insert(0, str(CORE_PACKAGE_DIR))
 
 block_cipher = None
 
+# macOS: UPX corrupts Mach-O binaries and breaks code signing, so it is off there; the hardened-runtime
+# exceptions the bundled Playwright Node driver needs come from the same plist Studio itself is signed with.
+_MAC = sys.platform == "darwin"
+_UPX = not _MAC
+_ENTITLEMENTS = str(REPO_ROOT / "conxa-builder" / "electron" / "build" / "entitlements.mac.plist") if _MAC else None
+
 
 def _fs_collect(src_root: Path, dest_prefix: str, patterns):
     """Glob for data files directly on the filesystem.
@@ -129,13 +135,13 @@ exe = EXE(  # noqa: F821
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=_UPX,
     console=True,            # backend communicates via stdio; needs a console
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
-    entitlements_file=None,
+    entitlements_file=_ENTITLEMENTS,
     icon=None,
 )
 
@@ -145,7 +151,7 @@ coll = COLLECT(  # noqa: F821
     a.zipfiles,
     a.datas,
     strip=False,
-    upx=True,
+    upx=_UPX,
     upx_exclude=[],
     name="backend",
 )

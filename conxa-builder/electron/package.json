@@ -21,7 +21,8 @@
     "test:app-map": "node --experimental-strip-types --test test/appMapLayout.test.mjs",
     "test:tour": "node --experimental-strip-types --test test/tour.test.mjs",
     "test:step-patch": "node --experimental-strip-types --test test/stepPatch.test.mjs",
-    "test": "npm run test:bridge && npm run test:panel && npm run test:release-state && npm run test:shell && npm run test:app-map && npm run test:tour && npm run test:step-patch"
+    "test:mac-release": "node --test test/mergeLatestMac.test.js",
+    "test": "npm run test:bridge && npm run test:panel && npm run test:release-state && npm run test:shell && npm run test:app-map && npm run test:tour && npm run test:step-patch && npm run test:mac-release"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

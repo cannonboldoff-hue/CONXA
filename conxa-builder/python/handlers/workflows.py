@@ -595,6 +595,12 @@ def _cancel_active_test_run(workflow_id: str) -> None:
 # could be answered long after the test stopped listening. Past 10 minutes the runtime ends the run as "couldn't run".
 _TEST_RUN_ENV = {"CONXA_RECOVERY_PARK_TTL_MS": "900000", "CONXA_HANDOVER_INCALL_MS": "600000", "CONXA_HANDOVER_NO_PARK": "1"}
 
+
+def _local_installer_blocked() -> bool:
+    """True where Build Installer cannot run: a Mac has no installer-packing tool (NSIS) yet."""
+    return sys.platform == "darwin"
+
+
 class WorkflowsMixin:
     def cmd_create_workflow(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_core.storage.group_store import get_group
@@ -962,6 +968,13 @@ class WorkflowsMixin:
         from conxa_core.storage.skill_pack_store import get_skill_pack
         from conxa_core.workspace import workspace_dir_slug
 
+        if _local_installer_blocked():
+            # The packing tool (NSIS) and the Windows runtime it embeds exist only on Windows for now.
+            raise _CommandError(
+                "installer_needs_windows",
+                "Building the installer needs a Windows computer for now. Your workflows are published and safe; "
+                "ask someone on Windows to build the installer.",
+            )
         workspace_id = str(payload.get("workspace_id") or "").strip() or LOCAL_WORKSPACE_ID
         pack = get_skill_pack(workspace_id)
         if pack is None:
@@ -1030,7 +1043,7 @@ class WorkflowsMixin:
         result["installed_runtime_path"] = (
             r"C:\Program Files\Conxa\runtime\conxa-runtime.exe"
             if sys.platform == "win32"
-            else str(Path.home() / ".conxa" / "runtime" / "runtime")
+            else str(Path.home() / ".conxa" / "conxa-runtime" / "current" / "conxa-runtime")
         )
         sink(
             {

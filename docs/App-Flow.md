@@ -1061,3 +1061,12 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 6. **Run in Conxa Execute.** Only workflows the person may run are listed.
 7. **Remove.** Admin → People → Remove access: signed out at once; their computers empty at the next sync.
 8. **Delete a group.** Admin → group → Delete: shows what stops and who loses it; type the name. It can be restored.
+
+
+## Customer installers (Windows and Mac), 2026-12-03
+
+1. The admin signs in to the dashboard, opens Skill Packages > Installer, types the company name and optionally adds a PNG logo.
+2. The admin presses Build installers. The page shows "Building..." and refreshes itself every few seconds.
+3. Conxa's build system makes a Windows `.exe` and a Mac `.pkg`. When each is done its row says Ready with a Download button.
+4. The admin sends the right file to each person. On Windows it runs without a prompt; on a Mac the installer asks for the Mac's password once. Skills then arrive by the normal first sync.
+5. Build Studio's Build Installer page points to this dashboard page. On Windows the older local build stays available under the same page; a Mac never builds installers itself.

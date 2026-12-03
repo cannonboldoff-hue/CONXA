@@ -21,9 +21,10 @@ class RuntimeToolError(RuntimeError):
 def _runtime_exe(path: Path) -> Path | None:
     """Return the packed runtime executable in ``path``, or None.
 
-    Both the customer installer and the Studio deps bootstrap use ``conxa-runtime.exe``.
+    Windows ships ``conxa-runtime.exe``. A Mac ships ``conxa-runtime``, the name the runtime registers itself
+    under; the older ``conxa-runtime-mac`` build name is still accepted.
     """
-    names = ("conxa-runtime.exe",) if sys.platform == "win32" else ("conxa-runtime-mac",)
+    names = ("conxa-runtime.exe",) if sys.platform == "win32" else ("conxa-runtime", "conxa-runtime-mac")
     for name in names:
         exe = path / name
         if exe.is_file():

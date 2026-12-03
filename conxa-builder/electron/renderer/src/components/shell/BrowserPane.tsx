@@ -6,6 +6,7 @@ import { useNativeViewRegion } from '@/components/shell/useNativeViewRegion'
 import { Button } from '@/components/ui/button'
 import { activeTab, useBrowserStore, type FlowControls, type PanelDownload, type PanelRun, type PanelTab } from '@/store/browserStore'
 import { cn } from '@/lib/utils'
+import { mod } from '@/lib/platform'
 import { NEEDS_ACTION_HINT } from '@/lib/errorMessages'
 
 type Phase = 'test' | 'ready' | 'signin' | 'recording' | 'paused'
@@ -88,7 +89,7 @@ function TabStrip({ run, seen, wide, flow, onToggleWide, onClose }: {
           <button
             type="button"
             aria-label={`Close ${t.label || 'tab'}`}
-            title="Close tab (Ctrl+W)"
+            title={mod("Close tab (Ctrl+W)")}
             onClick={(e) => {
               e.stopPropagation()
               void window.conxa.panel.closeTab({ runId: run.runId, tabId: t.id })
@@ -105,7 +106,7 @@ function TabStrip({ run, seen, wide, flow, onToggleWide, onClose }: {
       <button
         type="button"
         aria-label="New tab"
-        title="New tab (Ctrl+T)"
+        title={mod("New tab (Ctrl+T)")}
         onClick={() => void window.conxa.panel.newTab({ runId: run.runId }).then(() => window.dispatchEvent(new Event('conxa:focus-address')))}
         className="mb-1 ml-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--text-meta)] outline-none hover:bg-white/10 hover:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-brand/55"
       >
@@ -241,7 +242,7 @@ function Toolbar({ run, tab, dlOpen, onToggleDownloads }: { run: PanelRun; tab: 
       {tab.loading ? (
         <Button type="button" variant="ghost" size="icon-sm" className="text-[var(--text-meta)]" aria-label="Stop loading" title="Stop" onClick={() => nav('stop')}><X className="size-4" /></Button>
       ) : (
-        <Button type="button" variant="ghost" size="icon-sm" className="text-[var(--text-meta)]" aria-label="Reload" title="Reload (Ctrl+R)" onClick={() => nav('reload')}><RotateCw className="size-4" /></Button>
+        <Button type="button" variant="ghost" size="icon-sm" className="text-[var(--text-meta)]" aria-label="Reload" title={mod("Reload (Ctrl+R)")} onClick={() => nav('reload')}><RotateCw className="size-4" /></Button>
       )}
       <form
         className="ml-1 flex h-7 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#1a1a1a] px-3 focus-within:ring-2 focus-within:ring-brand/55"

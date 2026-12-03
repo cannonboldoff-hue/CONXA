@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Customer installers for Windows and Mac are now built by Conxa, not on your computer — 2026-12-03**
+Until now an installer for your customers had to be built on a Windows computer inside Build Studio, so a Mac could not make one and nobody could make a Mac installer at all. Now the company admin types the company name, adds a logo and presses one button in the Conxa dashboard. Conxa builds a Windows installer and a Mac installer in its own secure build system and the admin downloads both from the same page. The signing keys stay with Conxa, and the old way of building on Windows still works for people who want it.
+— 2026-12-03
+
+**Build Studio can now run on a Mac — 2026-12-03**
+Until now Build Studio only worked on Windows, so a tester with only a Mac could not use it. The app now has a Mac version: the usual keyboard shortcuts such as copy and paste work, the window has the normal Mac buttons, sign-in returns to the app, and shortcut hints say Cmd instead of Ctrl. Saved sign-ins are locked with the Mac's own Keychain, and workflows run with the Mac version of Conxa's engine. Windows works exactly as before, and the Mac build still needs its first test on a real Mac.
+— 2026-12-03
+
 **Conxa Execute no longer hides installed workflows — 2026-12-03**
 The Conxa Execute chat could say "no skills are installed" even though a workflow was installed and worked from Claude. Execute ran its own second access check against Conxa Cloud, using the installer's display name, which the cloud does not know, so the cloud said "no access" and the workflow was hidden. That extra check is gone: Execute now shows and runs exactly the workflows this computer received, the same way Claude does, and those were already limited to what the person may run when they arrived.
 — 2026-12-03

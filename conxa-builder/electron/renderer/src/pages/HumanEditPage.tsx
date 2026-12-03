@@ -63,6 +63,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import type { HelpEntry } from '@/lib/editorHelp'
+import { IS_MAC, mod } from '@/lib/platform'
 
 type ToolPaneKey = 'suggestions' | 'variables' | 'workflowPlan' | 'diagnostics'
 
@@ -283,10 +284,12 @@ export function HumanEditPage() {
         tag === 'textarea' ||
         (document.activeElement as HTMLElement | null)?.isContentEditable
       if (isEditable) return
-      if (e.key === 'z' && !e.shiftKey) {
+      // Shift makes the key a capital Z, so compare in lower case (Cmd+Shift+Z is redo on a Mac).
+      const key = e.key.toLowerCase()
+      if (key === 'z' && !e.shiftKey) {
         e.preventDefault()
         void handleUndo()
-      } else if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) {
+      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
         e.preventDefault()
         void handleRedo()
       }
@@ -834,7 +837,7 @@ export function HumanEditPage() {
                   <Undo2 className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Undo · Ctrl+Z</TooltipContent>
+              <TooltipContent>{mod('Undo · Ctrl+Z')}</TooltipContent>
             </Tooltip>
             <div className="h-5 w-px bg-white/12" />
             <Tooltip>
@@ -851,7 +854,7 @@ export function HumanEditPage() {
                   <Redo2 className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Redo · Ctrl+Y</TooltipContent>
+              <TooltipContent>{mod(IS_MAC ? 'Redo · Ctrl+Shift+Z' : 'Redo · Ctrl+Y')}</TooltipContent>
             </Tooltip>
           </div>
           <Popover>

@@ -12,6 +12,7 @@ import { useUpdater } from '@/hooks/useUpdater'
 import { PRIVACY_URL, TERMS_URL } from '@/pages/LegalGateScreen'
 import { useShellStore, type SettingsTab } from '@/store/shellStore'
 import { cn } from '@/lib/utils'
+import { IS_MAC } from '@/lib/platform'
 
 const TABS: { id: SettingsTab; label: string; blurb: string }[] = [
   { id: 'account', label: 'Account', blurb: 'The account you are signed in with on this machine.' },
@@ -51,7 +52,7 @@ function SignInLockRow() {
   return (
     <div className={cn(BOX, 'mt-3')}>
       <Row label="Saved sign-ins">
-        {n > 0 ? <span className="text-status-warn">▲ {unlockedSentence(n)}</span> : 'Locked to this Windows account.'}
+        {n > 0 ? <span className="text-status-warn">▲ {unlockedSentence(n)}</span> : (IS_MAC ? 'Locked in this Mac’s Keychain.' : 'Locked to this Windows account.')}
       </Row>
     </div>
   )

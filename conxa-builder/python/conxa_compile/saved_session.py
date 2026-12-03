@@ -4,6 +4,9 @@ Each file is locked with Windows' own per-user protection (DPAPI, the store behi
 and Electron's safeStorage): only this Windows account on this machine can open it, and there is no
 key for Conxa to keep. The file keeps its name and stays JSON: ``{"conxa_sealed_session": 1, "dpapi": "<base64>"}``.
 
+On a Mac the file is locked with AES-256-GCM under a random key kept in the user's Keychain (the same
+design as the runtime's saved sign-ins): ``{"conxa_sealed_session": 1, "keychain": "<base64>"}``.
+
 A plain storageState file (written before this existed, or where the lock is unavailable) still reads.
 ``seal_plain_sessions`` converts those at startup, and removes a plain copy only once the locked copy
 has been read back to identical content.
@@ -25,6 +28,9 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
+_KEYCHAIN_SERVICE = "Conxa Studio"
+_KEYCHAIN_ACCOUNT = "saved-session-key"
+
 MARK = "conxa_sealed_session"
 UNREADABLE = "This saved sign-in can't be opened on this computer. Sign in again."
 _ENTROPY = b"conxa-studio-saved-session-v1"
@@ -34,11 +40,45 @@ class SavedSessionUnreadable(ValueError):
     pass
 
 
+def _can_lock() -> bool:
+    """True where Studio has a lock: Windows (DPAPI) and macOS (Keychain). Elsewhere files stay plain."""
+    return sys.platform in ("win32", "darwin")
+
+
+def _keychain_key() -> bytes:
+    """The per-user 32-byte key from the Keychain, made on first use. OSError if the Keychain can't be used."""
+    try:
+        import keyring
+
+        stored = keyring.get_password(_KEYCHAIN_SERVICE, _KEYCHAIN_ACCOUNT)
+        if stored:
+            return base64.b64decode(stored)
+        key = os.urandom(32)
+        keyring.set_password(_KEYCHAIN_SERVICE, _KEYCHAIN_ACCOUNT, base64.b64encode(key).decode("ascii"))
+        return key
+    except Exception as exc:  # keyring raises its own error types; callers only handle OSError
+        raise OSError(f"the Keychain is not available: {exc}") from exc
+
+
+def _keychain(protect: bool, data: bytes) -> bytes:
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    aes = AESGCM(_keychain_key())
+    if protect:
+        nonce = os.urandom(12)
+        return nonce + aes.encrypt(nonce, data, _ENTROPY)
+    try:
+        return aes.decrypt(data[:12], data[12:], _ENTROPY)
+    except InvalidTag as exc:  # made with another Keychain key (another Mac or account), or damaged
+        raise OSError("the locked copy was made on another computer or is damaged") from exc
+
+
 def _dpapi(protect: bool, data: bytes) -> bytes:
+    if sys.platform == "darwin":
+        return _keychain(protect, data)
     if sys.platform != "win32":
-        # shortcut: Studio ships for Windows only, so elsewhere files stay plain; add keyring (Keychain /
-        # Secret Service) holding an AES-256-GCM key, as the runtime does, when a macOS/Linux build ships.
-        raise OSError("Windows protection is not available on this system")
+        raise OSError("No protection is available on this system")
     import ctypes
     from ctypes import wintypes
 
@@ -67,14 +107,15 @@ def _seal(raw: bytes) -> str:
     blob = _dpapi(True, raw)
     if _dpapi(False, blob) != raw:
         raise OSError("the locked copy did not open back to the same sign-in")
-    return json.dumps({MARK: 1, "dpapi": base64.b64encode(blob).decode("ascii")})
+    field = "keychain" if sys.platform == "darwin" else "dpapi"
+    return json.dumps({MARK: 1, field: base64.b64encode(blob).decode("ascii")})
 
 
 def _open(data: Any) -> Any:
     if not (isinstance(data, dict) and MARK in data):
         return data  # a plain storageState
     try:
-        return json.loads(_dpapi(False, base64.b64decode(data["dpapi"])))
+        return json.loads(_dpapi(False, base64.b64decode(data.get("dpapi") or data["keychain"])))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SavedSessionUnreadable(UNREADABLE) from exc
 
@@ -93,7 +134,7 @@ def write_state(path: str | Path, state: dict[str, Any]) -> None:
     try:
         body = _seal(raw)
     except OSError as exc:
-        if sys.platform == "win32":
+        if _can_lock():
             log.warning("A saved sign-in could not be locked, so it was saved unlocked on this computer (%s): %s", exc, path)
         body = raw.decode("utf-8")
     tmp = path.with_name(path.name + ".tmp")
@@ -109,8 +150,8 @@ def _session_files(data_dir: str | Path) -> list[Path]:
 
 def unsealed_sessions(data_dir: str | Path) -> list[Path]:
     """Saved sign-ins sitting unlocked on disk right now, whether the lock failed at start or when one was saved, so
-    Studio can say so on screen (BUILD-116 (11)). [] off Windows, where nothing is locked yet."""
-    if sys.platform != "win32":
+    Studio can say so on screen (BUILD-116 (11)). [] where nothing is locked (not Windows or macOS)."""
+    if not _can_lock():
         return []
     plain = []
     for path in _session_files(data_dir):
@@ -127,7 +168,7 @@ def seal_plain_sessions(data_dir: str | Path) -> list[Path]:
     """Lock every plain saved sign-in under `data_dir` in place. The plain file is replaced only after
     the locked copy on disk reads back identical; on any failure the plain file is kept as it was and a
     warning says so. Returns the files left plain. Run before any command is served (no writer races)."""
-    if sys.platform != "win32":
+    if not _can_lock():
         return []
     kept: list[Path] = []
     for path in _session_files(data_dir):

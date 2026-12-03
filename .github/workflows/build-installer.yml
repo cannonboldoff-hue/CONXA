@@ -1,0 +1,132 @@
+name: Build Customer Installer
+
+# Builds one company's customer installers: a Windows .exe and a Mac .pkg. Started by Conxa Cloud when an org
+# admin presses Build in the dashboard (POST /api/v1/installer-builds -> workflow_dispatch). The only input
+# is the build id: workflow inputs are visible in the Actions UI, so nothing secret may travel there.
+#
+# The jobs fetch the company's settings (including its secret sync token) from Conxa Cloud with the CI
+# credential, build, and upload the finished installer straight back. Deliberately NO upload-artifact and no
+# release asset: a finished installer carries the company's token. Signing keys live only in these secrets.
+#
+# Secrets/vars used: CLOUD_ADMIN_TOKEN (secret, already used by the other build workflows), CLOUD_API_URL (var),
+# and for a signed + notarized Mac installer: APPLE_INSTALLER_CSC_LINK, APPLE_INSTALLER_CSC_KEY_PASSWORD,
+# APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER. Without the Apple ones the .pkg is built unsigned.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: "Installer build id (made by Conxa Cloud)"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  BUILD_ID: ${{ inputs.build_id }}
+  CLOUD_API_URL: ${{ vars.CLOUD_API_URL }}
+  CONXA_ADMIN_TOKEN: ${{ secrets.CLOUD_ADMIN_TOKEN }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    concurrency:
+      group: installer-${{ inputs.build_id }}-win
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install packages/conxa-core
+          python -m pip install -r conxa-builder/python/requirements.txt
+
+      - name: Build the Windows installer
+        id: build
+        working-directory: conxa-builder/python
+        shell: pwsh
+        run: python -m conxa_compile.installer_ci build --platform win --api "$env:CLOUD_API_URL" --build-id "$env:BUILD_ID" --out "$env:RUNNER_TEMP/out"
+
+      - name: Upload it to Conxa Cloud
+        working-directory: conxa-builder/python
+        shell: pwsh
+        run: python -m conxa_compile.installer_ci upload --platform win --api "$env:CLOUD_API_URL" --build-id "$env:BUILD_ID" --file "${{ steps.build.outputs.file }}"
+
+      - name: Tell Conxa Cloud it failed
+        if: failure()
+        working-directory: conxa-builder/python
+        shell: pwsh
+        run: python -m conxa_compile.installer_ci fail --platform win --api "$env:CLOUD_API_URL" --build-id "$env:BUILD_ID" --error "windows job failed (see the Actions log)"
+
+  mac:
+    runs-on: macos-15
+    concurrency:
+      group: installer-${{ inputs.build_id }}-mac
+      cancel-in-progress: false
+    env:
+      PYTHONPATH: ${{ github.workspace }}/conxa-builder/python
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Import the Developer ID Installer certificate (when the Apple secrets exist)
+        env:
+          APPLE_INSTALLER_CSC_LINK: ${{ secrets.APPLE_INSTALLER_CSC_LINK }}
+          APPLE_INSTALLER_CSC_KEY_PASSWORD: ${{ secrets.APPLE_INSTALLER_CSC_KEY_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_INSTALLER_CSC_LINK" ]; then
+            echo "No Apple installer certificate: the .pkg will not be signed."
+            exit 0
+          fi
+          KC="$RUNNER_TEMP/build.keychain-db"
+          echo "$APPLE_INSTALLER_CSC_LINK" | base64 --decode > "$RUNNER_TEMP/installer-cert.p12"
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p ci "$KC"
+          security import "$RUNNER_TEMP/installer-cert.p12" -k "$KC" -P "$APPLE_INSTALLER_CSC_KEY_PASSWORD" -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
+          security list-keychains -d user -s "$KC" login.keychain-db
+          IDENTITY=$(security find-identity -v "$KC" | grep "Developer ID Installer" | head -1 | sed -E 's/.*"(.+)"/\1/')
+          echo "MAC_INSTALLER_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build the Mac installer
+        id: build
+        working-directory: conxa-builder/python
+        run: python -m conxa_compile.installer_ci build --platform mac --api "$CLOUD_API_URL" --build-id "$BUILD_ID" --out "$RUNNER_TEMP/out"
+
+      - name: Notarize (when the Apple secrets exist)
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -z "$APPLE_API_KEY" ] || [ -z "$MAC_INSTALLER_IDENTITY" ]; then
+            echo "Not signed, so not notarized."
+            exit 0
+          fi
+          echo "$APPLE_API_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+          xcrun notarytool submit "${{ steps.build.outputs.file }}" --key "$RUNNER_TEMP/AuthKey.p8" \
+            --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait
+          xcrun stapler staple "${{ steps.build.outputs.file }}"
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Upload it to Conxa Cloud
+        working-directory: conxa-builder/python
+        run: python -m conxa_compile.installer_ci upload --platform mac --api "$CLOUD_API_URL" --build-id "$BUILD_ID" --file "${{ steps.build.outputs.file }}"
+
+      - name: Tell Conxa Cloud it failed
+        if: failure()
+        working-directory: conxa-builder/python
+        run: python -m conxa_compile.installer_ci fail --platform mac --api "$CLOUD_API_URL" --build-id "$BUILD_ID" --error "mac job failed (see the Actions log)"

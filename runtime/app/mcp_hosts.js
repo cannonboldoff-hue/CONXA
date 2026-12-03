@@ -50,7 +50,11 @@ function buildContext() {
   const home = os.homedir();
   return {
     home,
-    appData: process.env.APPDATA || path.join(home, "AppData", "Roaming"),
+    // On a Mac the same per-user app folder is ~/Library/Application Support (Claude Desktop, VS Code).
+    appData: process.env.APPDATA
+      || (process.platform === "darwin"
+        ? path.join(home, "Library", "Application Support")
+        : path.join(home, "AppData", "Roaming")),
     localAppData: process.env.LOCALAPPDATA || path.join(home, "AppData", "Local"),
   };
 }
@@ -91,6 +95,11 @@ function vscodeConfigPaths(ctx) {
     }
   } catch (_) { /* no profiles dir — just the default file */ }
   return paths;
+}
+
+/** Zed keeps its settings in %APPDATA%\Zed on Windows and in ~/.config/zed on a Mac. */
+function zedDir(ctx) {
+  return process.platform === "darwin" ? path.join(ctx.home, ".config", "zed") : path.join(ctx.appData, "Zed");
 }
 
 function clineDataDir(ctx) {
@@ -194,8 +203,8 @@ const HOSTS = [
     id: "zed",
     name: "Zed",
     stability: "stable",
-    detect: (ctx) => dirExists(path.join(ctx.appData, "Zed")),
-    configPaths: (ctx) => [path.join(ctx.appData, "Zed", "settings.json")],
+    detect: (ctx) => dirExists(zedDir(ctx)),
+    configPaths: (ctx) => [path.join(zedDir(ctx), "settings.json")],
     objectPath: ["context_servers"],
     shape: "standard",
   },

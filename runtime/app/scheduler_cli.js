@@ -26,6 +26,24 @@ const STARTUP_LNK = () => path.join(
   "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "Conxa Runner.lnk"
 );
 
+// macOS: a per-user LaunchAgent starts the scheduler when the person signs in (the Windows Startup shortcut's twin).
+const LAUNCH_AGENT = () => path.join(os.homedir(), "Library", "LaunchAgents", "ai.conxa.runner.plist");
+
+function _launchAgentPlist(execPath) {
+  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>ai.conxa.runner</string>
+  <key>ProgramArguments</key>
+  <array><string>${esc(execPath)}</string><string>schedule</string><string>daemon</string></array>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
+`;
+}
+
 // ─── tiny arg parsing ─────────────────────────────────────────────────────────
 
 function _parseArgs(tokens) {
@@ -338,6 +356,19 @@ async function _cmdAutostart(mode) {
       `  ${process.execPath} ${path.join(__dirname, "..", "host", "bootstrap.js")} schedule daemon\n`);
     return mode === "on" ? 1 : 0;
   }
+  if (process.platform === "darwin") {
+    const plist = LAUNCH_AGENT();
+    if (mode === "off") {
+      try { fs.unlinkSync(plist); process.stdout.write(`Removed startup entry (${plist}).\n`); return 0; }
+      catch (_) { process.stdout.write("No startup entry found.\n"); return 0; }
+    }
+    try {
+      fs.mkdirSync(path.dirname(plist), { recursive: true });
+      fs.writeFileSync(plist, _launchAgentPlist(process.execPath), "utf8");
+    } catch (e) { process.stderr.write(`error: could not create startup entry: ${e.message}\n`); return 1; }
+    process.stdout.write(`Startup entry created (${plist}). The scheduler starts when you sign in.\n`);
+    return 0;
+  }
   const lnk = STARTUP_LNK();
   if (mode === "off") {
     try { fs.unlinkSync(lnk); process.stdout.write(`Removed startup entry (${lnk}).\n`); return 0; }
@@ -418,6 +449,7 @@ async function _cmdDoctor() {
   const st = _daemonStatus(dataDir);
   line(null, "scheduler daemon", st.running ? `running (pid ${st.pid})` : "stopped");
   if (process.platform === "win32") line(fs.existsSync(STARTUP_LNK()), "autostart entry", STARTUP_LNK());
+  if (process.platform === "darwin") line(fs.existsSync(LAUNCH_AGENT()), "autostart entry", LAUNCH_AGENT());
 
   // Never-sleep posture (Windows): read-only query of the AC standby timeout.
   if (process.platform === "win32") {
@@ -443,6 +475,12 @@ async function _cmdSetup() {
       "  powercfg /change standby-timeout-ac 0     (never sleep on AC power)\n" +
       "  powercfg /change monitor-timeout-ac 15    (screen off is fine — runs continue headless)\n" +
       "  powercfg /change hibernate-timeout-ac 0   (never hibernate on AC power)\n\n"
+    );
+  }
+  if (process.platform === "darwin") {
+    process.stdout.write(
+      "Recommended for unattended runs: keep this Mac awake while plugged in (System Settings > Battery, or run:\n" +
+      "  sudo pmset -c sleep 0)\n\n"
     );
   }
   process.stdout.write("Health check:\n");

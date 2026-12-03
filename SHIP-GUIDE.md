@@ -468,3 +468,13 @@ curl "https://apis.conxa.in/api/v1/manifest.json"
 ```
 
 For the full technical design, see `docs/TRD.md` → "Dev/Prod Environment Isolation".
+
+
+## macOS (added 2026-12-03)
+
+Order matters: Studio on a Mac needs the Mac runtime to exist first.
+
+1. **Runtime host.** Push a `host-v...` tag. The Windows job runs first, then `build-conxa-runtime-macos` builds `conxa-runtime-darwin-arm64` / `-x64` (plus `keytar-darwin-<arch>.node`), signs them and posts them to the signed manifest as `conxa_runtime_mac_arm64` and `conxa_runtime_mac_x64`. Never post a Mac build to `conxa_runtime`.
+2. **Studio.** Push a `studio-v...` tag. `test-mac` runs the checks on a Mac, `build-studio-mac` builds the dmg and zip for both chips, `release-studio-mac` merges `latest-mac.yml` and adds everything to the release. Then set on Render: `CONXA_STUDIO_MAC_ARM64_URL`, `CONXA_STUDIO_MAC_X64_URL` (the dmg links; defaults assume the standard file names) and, if hosting elsewhere, `CONXA_STUDIO_LATEST_MAC_YML_URL`.
+3. **Installers built by Conxa.** Render env: `CONXA_GITHUB_DISPATCH_TOKEN` (fine-grained token, Actions: write on this repo only). `CONXA_ADMIN_TOKEN` is already the CI credential; GitHub needs the `CLOUD_ADMIN_TOKEN` secret and `CLOUD_API_URL` variable (both already used by the other build workflows).
+4. **Apple signing (optional until the account exists).** GitHub secrets: `APPLE_CSC_LINK`, `APPLE_CSC_KEY_PASSWORD` (Developer ID Application, base64 .p12), `APPLE_INSTALLER_CSC_LINK`, `APPLE_INSTALLER_CSC_KEY_PASSWORD` (Developer ID Installer), `APPLE_API_KEY` (the .p8 contents), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Without them: Studio is unsigned (right-click, Open), host binaries are ad-hoc signed, the `.pkg` is unsigned.

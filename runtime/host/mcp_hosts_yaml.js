@@ -26,6 +26,13 @@ function buildContext() {
   return { home, appData: process.env.APPDATA || path.join(home, "AppData", "Roaming") };
 }
 
+/** Goose: %APPDATA%\Block\goose\config on Windows, ~/.config/goose on a Mac. */
+function gooseDir(ctx) {
+  return process.platform === "darwin"
+    ? path.join(ctx.home, ".config", "goose")
+    : path.join(ctx.appData, "Block", "goose", "config");
+}
+
 function hermesHome(ctx) {
   return envOverride("HERMES_HOME") || path.join(ctx.home, ".hermes");
 }
@@ -34,8 +41,8 @@ const YAML_HOSTS = [
   {
     id: "goose",
     name: "Goose",
-    detect: (ctx) => dirExists(path.join(ctx.appData, "Block", "goose")),
-    configPath: (ctx) => path.join(ctx.appData, "Block", "goose", "config", "config.yaml"),
+    detect: (ctx) => dirExists(process.platform === "darwin" ? gooseDir(ctx) : path.join(ctx.appData, "Block", "goose")),
+    configPath: (ctx) => path.join(gooseDir(ctx), "config.yaml"),
     yamlPath: (identity) => ["extensions", identity.key],
     build: (identity) => ({ type: "stdio", cmd: identity.commandPath, args: [], enabled: true }),
   },

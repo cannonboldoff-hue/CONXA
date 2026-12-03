@@ -17,3 +17,4 @@ websockets>=12.0   # recorder/screencast_video.py: raw CDP socket for in-panel r
 
 # OS credential storage — used by auth_service.py to store Clerk tokens securely
 keyring>=25.0.0
+cryptography>=42.0.0   # saved_session.py: AES-256-GCM lock for saved sign-ins on macOS (key kept in the Keychain)

@@ -8,6 +8,7 @@ import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { Button } from '@/components/ui/button'
 import { interimProgress, STATUS } from '@/lib/status'
 import { cn } from '@/lib/utils'
+import { mod } from '@/lib/platform'
 
 function hostOf(url: string) {
   try {
@@ -24,7 +25,7 @@ export function InspectorStrip({ workflowId }: { workflowId: string | null }) {
   const w = workflowId ? workflowsById.get(workflowId) : undefined
   return (
     <div className="flex h-full w-full flex-col items-center gap-3 bg-[var(--bg-sidebar)] pt-3">
-      <Button type="button" variant="ghost" size="icon-sm" className="text-[#8e8e8e]" aria-label="Unfold inspector (Ctrl .)" title="Unfold inspector (Ctrl .)" onClick={toggle}>
+      <Button type="button" variant="ghost" size="icon-sm" className="text-[#8e8e8e]" aria-label={mod("Unfold inspector (Ctrl .)")} title={mod("Unfold inspector (Ctrl .)")} onClick={toggle}>
         <PanelRightOpen className="size-4" />
       </Button>
       {w && <StatusGlyph kind={w.kind} />}
@@ -46,7 +47,7 @@ export function InspectorPane({ workflowId }: { workflowId: string }) {
     <aside aria-label="Workflow inspector" className="flex h-full min-h-0 w-full flex-col bg-[var(--bg-sidebar)]">
       <div className="flex h-14 shrink-0 items-center gap-2 px-4">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-[#e8e6e3]">{w ? w.workflow.name : 'Workflow'}</h2>
-        <Button type="button" variant="ghost" size="icon-sm" className="text-[#8e8e8e]" aria-label="Fold inspector (Ctrl .)" title="Fold inspector (Ctrl .)" onClick={toggle}>
+        <Button type="button" variant="ghost" size="icon-sm" className="text-[#8e8e8e]" aria-label={mod("Fold inspector (Ctrl .)")} title={mod("Fold inspector (Ctrl .)")} onClick={toggle}>
           <PanelRightClose className="size-4" />
         </Button>
       </div>
@@ -103,7 +104,7 @@ export function InspectorPane({ workflowId }: { workflowId: string }) {
               variant="outline"
               className="w-full"
               disabled={!w.workflow.skill_id}
-              title={w.workflow.skill_id ? 'Open Human Edit (Ctrl E)' : 'Human Edit unlocks when compiling finishes.'}
+              title={w.workflow.skill_id ? mod('Open Human Edit (Ctrl E)') : 'Human Edit unlocks when compiling finishes.'}
               onClick={() => navigate(`/edit/${w.workflow.skill_id}?from=${encodeURIComponent(`/w/${w.workflow.id}`)}`)}
             >
               Human Edit

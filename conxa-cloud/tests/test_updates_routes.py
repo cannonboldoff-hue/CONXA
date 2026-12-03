@@ -185,3 +185,59 @@ def test_app_artifact_serves_upstream_bytes(monkeypatch):
     r = client.get("/api/v1/updates/artifact/app-v3.2.3/conxa-app-app-v3.2.3.zip")
     assert r.status_code == 200 and r.content == b"PK-zip"
     assert seen["url"].endswith("/releases/download/app-v3.2.3/conxa-app-app-v3.2.3.zip")
+
+
+def test_deps_manifest_adds_mac_runtime_entries_only_once_published(monkeypatch, tmp_path):
+    """A Mac gets a runtime entry per chip only after CI published it; Windows' entries never change."""
+    from conxa_core.config import settings
+    from conxa_core.db import db_set
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+
+    def deps():
+        return client.get("/api/v1/updates/deps-manifest").json()["deps"]
+
+    before = deps()
+    assert not [k for k in before if k.startswith("conxa-runtime-mac-")]
+
+    db_set("component_versions", "conxa_runtime_mac_arm64", {"version": "host-v9.0.0", "files": [
+        {"filename": "conxa-runtime", "url": "https://x/rt-arm64", "sha256": "a" * 64},
+        {"filename": "keytar.node", "url": "https://x/k-arm64.node", "sha256": "b" * 64}]})
+    d = deps()
+    mac = d["conxa-runtime-mac-arm64"]
+    assert mac["version"] == "host-v9.0.0"
+    assert {f["filename"] for f in mac["files"]} == {"conxa-runtime", "keytar.node"}
+    assert all(f["action"] == "copy" for f in mac["files"])
+    assert "conxa-runtime-mac-x64" not in d  # not published for the other chip
+    assert d["conxa-runtime"] == before["conxa-runtime"]  # Windows' entry is untouched
+
+
+def test_studio_manifest_has_mac_links():
+    body = client.get("/api/v1/updates/studio-manifest").json()
+    assert body["win_url"].endswith(".exe")
+    assert body["mac_url"].endswith("-arm64.dmg") and body["mac_x64_url"].endswith("-x64.dmg")
+
+
+def test_latest_mac_yml_makes_zip_and_dmg_links_absolute(monkeypatch):
+    import app.api.updates_routes as m
+
+    yml = ("version: 1.2.3\nfiles:\n  - url: Conxa-Build-Studio-1.2.3-arm64.zip\n    sha512: abc\n"
+           "  - url: Conxa-Build-Studio-1.2.3-arm64.dmg\n    sha512: def\npath: Conxa-Build-Studio-1.2.3-arm64.zip\n")
+
+    class _Resp:
+        def read(self):
+            return yml.encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return None
+
+    monkeypatch.setattr(m, "_STUDIO_LATEST_MAC_YML_URL", "https://gh.test/rel/latest-mac.yml")
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_a, **_k: _Resp())
+    r = client.get("/api/v1/updates/studio/latest-mac.yml")
+    assert r.status_code == 200
+    assert "- url: https://gh.test/rel/Conxa-Build-Studio-1.2.3-arm64.zip" in r.text
+    assert "- url: https://gh.test/rel/Conxa-Build-Studio-1.2.3-arm64.dmg" in r.text
+

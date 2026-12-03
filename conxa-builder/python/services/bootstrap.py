@@ -48,6 +48,46 @@ def _deps_dir() -> Path:
     return d
 
 
+# ── Which manifest deps this computer uses ────────────────────────────────────
+
+def _mac_arch() -> str:
+    """"arm64" or "x64": the key suffix the cloud uses for the Mac runtime entries."""
+    import platform
+
+    return "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+
+
+def _local_dep_name(manifest_name: str) -> str | None:
+    """The folder name a manifest dep installs under on this computer, or None when it is not for this computer.
+
+    Windows keeps "nsis" and "conxa-runtime" exactly as before. A Mac has no NSIS, and takes the runtime entry
+    for its own chip ("conxa-runtime-mac-arm64" / "conxa-runtime-mac-x64"), which installs as "conxa-runtime"
+    so everything that looks the runtime up finds it in the same place on both systems.
+    """
+    is_mac_entry = manifest_name.startswith("conxa-runtime-mac-")
+    if sys.platform == "darwin":
+        if manifest_name == "nsis" or manifest_name == "conxa-runtime":
+            return None
+        if is_mac_entry:
+            return "conxa-runtime" if manifest_name == f"conxa-runtime-mac-{_mac_arch()}" else None
+        return manifest_name
+    return None if is_mac_entry else manifest_name
+
+
+def _host_deps(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The manifest's deps that apply to this computer, keyed by their local folder name."""
+    out: dict[str, dict[str, Any]] = {}
+    for name, spec in (manifest.get("deps") or {}).items():
+        local = _local_dep_name(name)
+        if local is not None:
+            out[local] = spec
+    return out
+
+
+def _runtime_file_name() -> str:
+    return "conxa-runtime.exe" if sys.platform == "win32" else "conxa-runtime"
+
+
 # ── Installed-versions ledger ─────────────────────────────────────────────────
 
 def _installed_path() -> Path:
@@ -130,7 +170,7 @@ def check_for_updates(cloud_api: str, *, force: bool = False) -> list[dict[str, 
     manifest = load_manifest_cache(cloud_api, force=force)
     installed = load_installed()
     outdated: list[dict[str, Any]] = []
-    for dep_name, dep_spec in manifest.get("deps", {}).items():
+    for dep_name, dep_spec in _host_deps(manifest).items():
         if dep_spec.get("managed_by"):
             continue
         avail_ver = dep_spec.get("version")
@@ -196,6 +236,9 @@ def apply_dep_update(
                 with zipfile.ZipFile(dest) as z:
                     z.extractall(tmp_dir)
                 dest.unlink(missing_ok=True)
+            elif sys.platform != "win32":
+                # A download is saved without the "may run" permission; the Mac runtime would refuse to start.
+                dest.chmod(0o755)
 
         # Keep previous version as .prev for rollback
         if version_dir.exists():
@@ -472,9 +515,11 @@ def check_status() -> dict[str, Any]:
     deps = _deps_dir()
     installed = load_installed()
 
-    # NSIS: check installed version dir, fall back to legacy flat dir
+    # NSIS: check installed version dir, fall back to legacy flat dir. A Mac has no NSIS, so it is never missing.
     nsis_ver = installed.get("nsis", {}).get("version")
-    if nsis_ver:
+    if sys.platform == "darwin":
+        nsis_ready = True
+    elif nsis_ver:
         nsis_ready = _find_nsis_in_dir(deps / "nsis" / nsis_ver) is not None
     else:
         nsis_ready = _find_nsis_in_dir(deps / "nsis") is not None
@@ -489,7 +534,7 @@ def check_status() -> dict[str, Any]:
     runtime_dir = deps / "conxa-runtime"
     if runtime_dir.is_dir():
         for ver_dir in runtime_dir.iterdir():
-            if (ver_dir / "conxa-runtime.exe").is_file():
+            if (ver_dir / _runtime_file_name()).is_file():
                 runtime_ready = True
                 break
 
@@ -568,7 +613,7 @@ def ensure_all(cloud_api: str, on_event: EventSink | None = None) -> dict[str, A
             manifest = {}
 
         installed = load_installed()
-        for dep_name, dep_spec in manifest.get("deps", {}).items():
+        for dep_name, dep_spec in _host_deps(manifest).items():
             if dep_spec.get("managed_by"):
                 continue
             avail_ver = dep_spec.get("version")

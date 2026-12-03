@@ -162,7 +162,9 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH) {
   // borrow their own browser (Conxa Execute) never need Chromium at all.
   const playwrightDefault = process.platform === "win32" && process.env.LOCALAPPDATA
     ? path.join(process.env.LOCALAPPDATA, "ms-playwright")
-    : null;
+    : process.platform === "darwin"
+      ? path.join(os.homedir(), "Library", "Caches", "ms-playwright")
+      : null;
   process.env.PLAYWRIGHT_BROWSERS_PATH =
     fs.existsSync(primaryChromium) ? primaryChromium
       : (winInstallerChromium && fs.existsSync(winInstallerChromium)) ? winInstallerChromium

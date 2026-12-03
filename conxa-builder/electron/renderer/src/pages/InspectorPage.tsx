@@ -17,6 +17,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FolderKanban, Hammer, Loader2 } from 'lucide-react'
+import { IS_MAC } from '@/lib/platform'
 
 /** The demoted home for compiler/packaging internals (bundle_root path, raw
  * package file tree) that used to live on the top-level Packages page and on
@@ -91,7 +92,8 @@ export function InspectorPage() {
         (bundleRoot
           ? `${bundleRoot}${sep}${matchedPackage.package_folder ?? matchedPackage.package_name}`
           : matchedPackage.package_folder ?? matchedPackage.package_name)
-      await window.conxa.openExternal(`file:///${folderPath.replace(/\\/g, '/')}`)
+      // A Windows path (C:\…) needs three slashes after "file:"; a Mac path already starts with one.
+      await window.conxa.openExternal(`file://${folderPath.startsWith('/') ? '' : '/'}${folderPath.replace(/\\/g, '/')}`)
     } catch (err) {
       toast.error(errorMessage(err, 'Could not open package folder.'))
     }
@@ -134,7 +136,7 @@ export function InspectorPage() {
         actions={
           <>
             <Button size="sm" variant="outline" className="border-white/10 bg-white/[0.04] text-zinc-200" onClick={() => void handleOpenFolder()} disabled={!matchedPackage}>
-              <FolderKanban className="size-3.5" /> Open in Explorer
+              <FolderKanban className="size-3.5" /> {IS_MAC ? 'Show in Finder' : 'Open in Explorer'}
             </Button>
             <Button size="sm" variant="outline" className="border-white/10 bg-white/[0.04] text-zinc-200" onClick={() => void handleRebuild()} disabled={rebuilding || !workflow}>
               {rebuilding ? <Loader2 className="size-3.5 animate-spin" /> : <Hammer className="size-3.5" />} Rebuild package

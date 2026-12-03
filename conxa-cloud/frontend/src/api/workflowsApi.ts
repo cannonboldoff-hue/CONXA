@@ -536,10 +536,61 @@ export function fetchInstallerVersions(): Promise<{ versions: InstallerVersion[]
   )
 }
 
+// ── Customer installers built by Conxa's cloud jobs (Windows .exe + Mac .pkg) ────────────
+export type InstallerPlatformState = 'not_built' | 'building' | 'ready' | 'failed' | 'expired'
+
+export type InstallerPlatform = {
+  state: InstallerPlatformState
+  filename?: string
+  size?: number
+  built_at?: number
+  version?: string
+  /** Signed, time-limited link. Present only when state is "ready". */
+  download_url?: string
+  error?: string
+}
+
+export type InstallerBuilds = {
+  slug: string
+  display_name: string
+  has_logo: boolean
+  /** False when this server has no way to start the build jobs yet. */
+  configured: boolean
+  /** An installer needs one published workflow first (that is when the company gets its sync key). */
+  published: boolean
+  building: boolean
+  platforms: { win: InstallerPlatform; mac: InstallerPlatform }
+}
+
+export function fetchInstallerBuilds(): Promise<InstallerBuilds> {
+  return apiFetch('/installer-builds').then((r) => json<InstallerBuilds>(r))
+}
+
+/** `logo_base64`: omit to keep the current logo, '' to remove it, else a PNG as base64. */
+export function saveInstallerBranding(payload: { display_name: string; logo_base64?: string }) {
+  return apiFetch('/installer-builds/branding', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }).then((r) => json<{ ok: boolean; display_name: string; has_logo: boolean }>(r))
+}
+
+export function startInstallerBuild(): Promise<{ ok: boolean; build_id: string; version: string }> {
+  return apiFetch('/installer-builds', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  }).then((r) => json<{ ok: boolean; build_id: string; version: string }>(r))
+}
+
 export type StudioManifest = {
   version: string
   win_url: string
   win_sha256: string
+  /** Mac download for Apple Silicon (M1 and newer). Absent on an older cloud. */
+  mac_url?: string
+  /** Mac download for Intel Macs. */
+  mac_x64_url?: string
 }
 
 export function getStudioManifest(): Promise<StudioManifest> {
