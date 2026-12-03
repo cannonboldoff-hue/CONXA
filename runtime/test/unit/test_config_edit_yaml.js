@@ -22,8 +22,18 @@ function readText(p) {
 
 const gooseHost = YAML_HOSTS.find((h) => h.id === "goose");
 const hermesHost = YAML_HOSTS.find((h) => h.id === "hermes");
-const INSTALL_ROOT = "C:\\Users\\test\\.conxa";
-const IDENTITY = { key: "conxa", commandPath: "C:\\Users\\test\\.conxa\\conxa-runtime\\current\\conxa-runtime.exe" };
+// The code resolves paths with the running system's own rules, so the fixtures are that system's kind of path.
+const IS_WIN = process.platform === "win32";
+const INSTALL_ROOT = IS_WIN ? "C:\\Users\\test\\.conxa" : "/Users/test/.conxa";
+const IDENTITY = {
+  key: "conxa",
+  commandPath: IS_WIN
+    ? "C:\\Users\\test\\.conxa\\conxa-runtime\\current\\conxa-runtime.exe"
+    : "/Users/test/.conxa/conxa-runtime/current/conxa-runtime",
+};
+const OLD_COMMAND = IS_WIN
+  ? "C:\\Users\\test\\.conxa\\conxa-runtime\\old\\conxa-runtime.exe"
+  : "/Users/test/.conxa/conxa-runtime/old/conxa-runtime";
 
 test("upsertEntry: fresh file gets one entry under its section", async () => {
   const dir = mkTmpDir();
@@ -71,7 +81,7 @@ test("upsertEntry: foreign entry under our key is refused, file untouched", asyn
 test("upsertEntry: our entry with a stale command is updated in place", async () => {
   const dir = mkTmpDir();
   const configPath = path.join(dir, "config.yaml");
-  fs.writeFileSync(configPath, "mcp_servers:\n  conxa:\n    command: C:\\Users\\test\\.conxa\\conxa-runtime\\old\\conxa-runtime.exe\n");
+  fs.writeFileSync(configPath, `mcp_servers:\n  conxa:\n    command: ${OLD_COMMAND}\n`);
   const yamlPath = hermesHost.yamlPath(IDENTITY);
   const entry = hermesHost.build(IDENTITY);
 
@@ -79,7 +89,7 @@ test("upsertEntry: our entry with a stale command is updated in place", async ()
 
   assert.strictEqual(r.status, "ok");
   const text = readText(configPath);
-  assert.ok(text.includes("current\\conxa-runtime.exe"));
+  assert.ok(text.includes(IS_WIN ? "current\\conxa-runtime.exe" : "current/conxa-runtime"));
 });
 
 test("upsertEntry: malformed YAML errors, file untouched", async () => {

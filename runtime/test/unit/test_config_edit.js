@@ -20,8 +20,12 @@ function readText(p) {
   return fs.readFileSync(p, "utf8");
 }
 
-const INSTALL_ROOT_WIN = "C:\\Users\\test\\.conxa";
-const OUR_COMMAND = "C:\\Users\\test\\.conxa\\conxa-runtime\\current\\conxa-runtime.exe";
+// The code resolves paths with the running system's own rules, so the fixtures are that system's kind of path.
+const IS_WIN = process.platform === "win32";
+const INSTALL_ROOT_WIN = IS_WIN ? "C:\\Users\\test\\.conxa" : "/Users/test/.conxa";
+const OUR_COMMAND = IS_WIN
+  ? "C:\\Users\\test\\.conxa\\conxa-runtime\\current\\conxa-runtime.exe"
+  : "/Users/test/.conxa/conxa-runtime/current/conxa-runtime";
 
 test("buildEntry: standard shape", () => {
   const e = configEdit.buildEntry("standard", OUR_COMMAND, { CONXA_DIR: "x" });
@@ -125,7 +129,9 @@ test("upsertEntry: foreign entry under our key is refused, file untouched", asyn
 test("upsertEntry: our entry with a stale path is updated in place", async () => {
   const dir = mkTmpDir();
   const configPath = path.join(dir, "mcp.json");
-  const staleCommand = "C:\\Users\\test\\.conxa\\conxa-runtime\\old-v1\\conxa-runtime.exe";
+  const staleCommand = IS_WIN
+    ? "C:\\Users\\test\\.conxa\\conxa-runtime\\old-v1\\conxa-runtime.exe"
+    : "/Users/test/.conxa/conxa-runtime/old-v1/conxa-runtime";
   fs.writeFileSync(configPath, JSON.stringify({ mcpServers: { conxa: { command: staleCommand, args: [] } } }));
   const entry = configEdit.buildEntry("standard", OUR_COMMAND, {});
 

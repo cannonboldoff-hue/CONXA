@@ -52,6 +52,11 @@ function mkFixture() {
   return { root, home, appData, localAppData };
 }
 
+/** Where Zed keeps its settings: %APPDATA%\\Zed on Windows, ~/.config/zed on a Mac. */
+function zedDir(fixture) {
+  return process.platform === "darwin" ? path.join(fixture.home, ".config", "zed") : path.join(fixture.appData, "Zed");
+}
+
 function mkdir(...segments) {
   const p = path.join(...segments);
   fs.mkdirSync(p, { recursive: true });
@@ -82,7 +87,7 @@ test("all Phase 2 hosts detect and register correctly from filesystem evidence",
   mkdir(home, ".codeium", "windsurf");
   writeFile(path.join(home, ".gemini", "settings.json"), "{}");
   mkdir(home, ".cline");
-  mkdir(appData, "Zed");
+  mkdir(zedDir(fixture));
   mkdir(home, ".copilot");
   mkdir(home, ".factory");
   mkdir(home, ".config", "kilo");
@@ -161,9 +166,8 @@ test("Cline writes both its config locations, honoring $CLINE_DATA_DIR", async (
 
 test("Zed (JSONC): comments in an existing settings.json survive registration", async () => {
   const fixture = mkFixture();
-  const { appData } = fixture;
-  mkdir(appData, "Zed");
-  const settingsPath = path.join(appData, "Zed", "settings.json");
+  mkdir(zedDir(fixture));
+  const settingsPath = path.join(zedDir(fixture), "settings.json");
   fs.writeFileSync(settingsPath,
     "{\n  // my Zed theme preference\n  \"theme\": \"dark\",\n  \"context_servers\": {} // keep\n}\n");
 

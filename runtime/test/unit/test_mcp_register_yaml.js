@@ -57,7 +57,11 @@ function argvFor(subcommand, ...flags) {
 
 test("register-mcp writes Goose and Hermes YAML entries when detected", async () => {
   const fixture = mkFixture();
-  mkdir(fixture.appData, "Block", "goose");
+  // Goose: %APPDATA%\\Block\\goose\\config on Windows, ~/.config/goose on a Mac.
+  const gooseDir = process.platform === "darwin"
+    ? path.join(fixture.home, ".config", "goose")
+    : path.join(fixture.appData, "Block", "goose", "config");
+  mkdir(process.platform === "darwin" ? gooseDir : path.join(fixture.appData, "Block", "goose"));
   mkdir(fixture.home, ".hermes");
 
   const results = await freshRegister().run(argvFor("register-mcp", "--only", "goose,hermes"));
@@ -66,7 +70,7 @@ test("register-mcp writes Goose and Hermes YAML entries when detected", async ()
   assert.strictEqual(selected.length, 2);
   assert.ok(selected.every((r) => r.status === "ok"), JSON.stringify(selected));
 
-  const gooseText = fs.readFileSync(path.join(fixture.appData, "Block", "goose", "config", "config.yaml"), "utf8");
+  const gooseText = fs.readFileSync(path.join(gooseDir, "config.yaml"), "utf8");
   assert.ok(gooseText.includes("type: stdio"));
   const hermesText = fs.readFileSync(path.join(fixture.home, ".hermes", "config.yaml"), "utf8");
   assert.ok(hermesText.includes("mcp_servers:"));
