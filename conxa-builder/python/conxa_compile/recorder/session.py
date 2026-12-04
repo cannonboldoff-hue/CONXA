@@ -1134,6 +1134,15 @@ class RecordingSession:
         success address too (AUTH-23: on some sites the sign-in page tells signed-in and signed-out apart no better
         than a coin flip, while the page behind it answers an error or redirects). A definition the app already has
         is tried first at the address it was learned at, so a still-valid one comes back unchanged."""
+        # The check tabs open the login address, which can show a plain sign-in page while the person's own window
+        # still waits for a code (ServiceNow). Their page decides that first: a code step is never signed in.
+        page = self._active_page_sync()
+        if page is not None:
+            try:
+                if (page.evaluate(auth_learning.PROBE_SCRIPT) or {}).get("otpLike"):
+                    return None, auth_learning.CODE_STEP_REASON
+            except Exception:  # noqa: BLE001 — an unreadable page is no evidence; the check tabs still decide
+                pass
         wait_prefix = (success_url or "").split("{}", 1)[0].strip()
         urls: list[str] = []
         for u in ((existing or {}).get("probe_url"), login_url, wait_prefix):
@@ -1250,6 +1259,10 @@ class RecordingSession:
         self._learn_auth_done.clear()
         self._learn_auth_pending = {"login_url": login_url, "existing": existing, "success_url": success_url}
         while not self._learn_auth_done.is_set():
+            # The recorder thread is the only one that answers: once it has ended, Done must not wait forever.
+            if self._thread is None or not self._thread.is_alive():
+                self._learn_auth_pending = None
+                return None, "The login window closed before this could be confirmed."
             await asyncio.sleep(0.05)
         self._learn_auth_pending = None
         return self._learn_auth_result

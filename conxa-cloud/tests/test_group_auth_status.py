@@ -115,8 +115,8 @@ def test_detect_warning_names_success_url_when_login_was_closed_by_hand() -> Non
 
 
 def test_detect_warning_flags_a_missing_success_url() -> None:
-    assert "No success URL" in _detect_warning("", False, False)
-    assert "No success URL" in _detect_warning("", True, False)
+    assert "can't check this sign-in by itself" in _detect_warning("", False, False)
+    assert "can't check this sign-in by itself" in _detect_warning("", True, False)
 
 
 def test_detect_warning_is_empty_when_a_definition_was_learned() -> None:
@@ -166,7 +166,7 @@ def test_the_no_success_url_warning_is_worked_out_when_read_and_goes_when_an_add
     assert group_auth_status(_group(fixed))["apps"][0]["detect_warning"] == ""
     # nothing stored at all, no address, no learned definition: still said (derived, not remembered)
     bare = GroupApp(id="a", name="A", login_url="https://x.test/login", captured_at=1.0)
-    assert "No success URL" in group_auth_status(_group(bare))["apps"][0]["detect_warning"]
+    assert "can't check this sign-in by itself" in group_auth_status(_group(bare))["apps"][0]["detect_warning"]
     assert _learned_success_url("https://x.test/app", bare) == "https://x.test/app"
 
 
@@ -178,5 +178,22 @@ def test_a_learned_success_url_is_never_the_sign_in_page_or_another_site() -> No
     assert _learned_success_url("https://x.test/users/sign_in", app) == ""
     assert _learned_success_url("https://evil.test/app", app) == ""
     assert _learned_success_url("javascript:alert(1)", app) == ""
+    # a sign-in or code step named inside one segment is not the signed-in page either
+    assert _learned_success_url("https://x.test/x_snc_sso_auth.do", app) == ""
+    assert _learned_success_url("https://x.test/account/mfa-verify", app) == ""
+    assert _learned_success_url("https://x.test/authors", app) == "https://x.test/authors"
+
+
+def test_a_learned_success_url_on_another_host_needs_the_sign_in_to_have_led_there() -> None:
+    from handlers.groups import _learned_success_url
+
+    app = GroupApp(id="a", name="A", login_url="https://login.example.com/", captured_at=1.0)
+    landed = "https://org1.app.example.net/lightning/page/home?x=1"
+    assert _learned_success_url(landed, app) == ""  # no journey given ("Save anyway"): same site only
+    assert _learned_success_url(landed, app, ["login.example.com", "org1.app.example.net"]) == \
+        "https://org1.app.example.net/lightning/page/home"
+    assert _learned_success_url(landed, app, ["org1.app.example.net"]) == ""  # never went through the login page
+    assert _learned_success_url("https://org1.app.example.net/login", app,
+                                ["login.example.com", "org1.app.example.net"]) == ""
     set_already = GroupApp(id="a", name="A", login_url="https://x.test/login", success_url="https://x.test/home")
     assert _learned_success_url("https://x.test/app", set_already) == ""

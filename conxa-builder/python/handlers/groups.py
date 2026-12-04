@@ -10,11 +10,13 @@ conxa_core.storage.group_store.
 from __future__ import annotations
 
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
 
 from conxa_compile.recorder.session import registry as _recorder_registry
+from conxa_core.login_paths import SIGN_IN_PAGE, SSO_HOP
 from conxa_core.storage.group_store import DEFAULT_GROUP_NAME
 from conxa_core.workspace import LOCAL_WORKSPACE_ID
 from handlers.protocol import _CommandError, _emit_event, _safe_id
@@ -30,6 +32,11 @@ WORKFLOW_PREVIEW_LIMIT = 3
 # probe cost) but there's no reason for them to disagree on what "recently
 # checked" means.
 _VERIFIED_TTL_S = 600
+
+# Words that name a sign-in or code-entry step anywhere in an address (see _learned_success_url).
+_SIGN_IN_STEP_WORDS = frozenset(SIGN_IN_PAGE + SSO_HOP + (
+    "mfa", "otp", "totp", "2fa", "verify", "verification", "challenge", "twofactor", "passcode",
+))
 
 
 def _window_rect(raw: Any) -> dict[str, int] | None:
@@ -96,17 +103,21 @@ def _detect_warning(success_url: str, reached: bool, has_definition: bool) -> st
     if has_definition:
         return ""
     if not success_url:
-        return "No success URL is set, so \"Check now\" has nothing but the login page to verify against. Set it to the page you land on once signed in."
+        return ("Conxa doesn't know which page you see once you're signed in, so it can't check this sign-in by itself. "
+                "Sign in again and click Done once the site has opened, so Conxa can learn it.")
     if not reached:
         return (f"Sign-in was saved, but the login never reached {success_url} on its own — you closed it by hand, "
                 "and no sign-in signals were learned from it. \"Check now\" will fall back to a generic check.")
     return ""
 
 
-def _learned_success_url(landed_url: Any, app: Any) -> str:
+def _learned_success_url(landed_url: Any, app: Any, journey_hosts: list[str] | None = None) -> str:
     """The page the person ended up on once signed in, when the app has no address for it yet. It is the sign-in
     window's own last page, and only used when it is a real page of the same site that is not the sign-in page itself,
     so a wizard that never asks for it still ends with one. Empty when there is nothing safe to use.
+    `journey_hosts` (the hosts this sign-in window went through, starting at the login page) lets a page on another
+    host count too, when the sign-in itself led there (login.salesforce.com -> *.lightning.force.com). Pass it only
+    where a passed self-test backs the page up, never for "Save anyway".
     It ships in the pack, so only the page's address is kept: no query, no ";jsessionid=" style part, and a fragment
     only when it is an app route ("#/profile"), never "#access_token=..."."""
     from urllib.parse import urlsplit, urlunsplit
@@ -120,10 +131,16 @@ def _learned_success_url(landed_url: Any, app: Any) -> str:
         got, login = urlsplit(url), urlsplit(app.login_url or "")
     except ValueError:
         return ""
-    if got.scheme not in ("http", "https") or not got.netloc or got.netloc != login.netloc:
+    hosts = journey_hosts or []
+    led_there = bool(got.hostname) and got.hostname in hosts and login.hostname in hosts
+    if got.scheme not in ("http", "https") or not got.netloc or (got.netloc != login.netloc and not led_there):
         return ""
     path = got.path.split(";", 1)[0]
     if (path or "/") == (login.path.split(";", 1)[0] or "/") or looks_like_login_page(url):
+        return ""
+    # A sign-in or code step named inside a segment ("/x_snc_sso_auth.do", "/mfa-verify") is not where a person lands
+    # once signed in. Guessing no page here only costs the guess.
+    if set(re.split(r"[^a-z0-9]+", path.lower())) & _SIGN_IN_STEP_WORDS:
         return ""
     route = got.fragment.split("?", 1)[0] if got.fragment.startswith("/") else ""
     return urlunsplit((got.scheme, got.netloc, path, "", route))
@@ -588,7 +605,9 @@ class GroupsMixin:
         if sess.browser_open and app_before is not None and not force:
             # No signed-in address set (the wizard never asks for one): the page the person is on is tried too, so a
             # site whose sign-in page cannot tell signed in from signed out still confirms on the first Done (AUTH-24 (1)).
-            success_url = app_before.success_url or _learned_success_url(getattr(sess, "current_url", ""), app_before)
+            # A page on another host the sign-in led to is tried too; the self-test there is what backs it up.
+            success_url = app_before.success_url or _learned_success_url(
+                getattr(sess, "current_url", ""), app_before, list(getattr(sess, "journey_hosts", None) or []))
             definition, learn_reason = self._loop.run(
                 sess.learn_auth(app_before.login_url, app_before.auth_definition, success_url)
             )
@@ -601,6 +620,7 @@ class GroupsMixin:
 
         reached_success_url = bool(sess.reached_wait_url)  # read before stop() tears the session down
         landed_url = str(getattr(sess, "current_url", "") or "")
+        journey_hosts = list(getattr(sess, "journey_hosts", None) or [])
         self._loop.run(sess.stop())
         with self._rec_lock:
             if self._active_recording == session_id:
@@ -636,7 +656,8 @@ class GroupsMixin:
         group = update_app(group_id, app_id, detect_warning=warning) or group
         if decided:
             group = set_group_app_auth_definition(group_id, app_id, definition) or group
-            learned = _learned_success_url(landed_url, app)
+            # Another host the sign-in led to is kept only when a passed self-test backs it, never on "Save anyway".
+            learned = _learned_success_url(landed_url, app, journey_hosts if definition is not None else None)
             if learned:
                 group = update_app(group_id, app_id, success_url=learned) or group
 

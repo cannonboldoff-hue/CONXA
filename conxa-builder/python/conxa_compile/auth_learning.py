@@ -337,10 +337,16 @@ def learn(live_obs: dict, out_obs: dict, journey_hosts: list[str] | None = None,
     return definition
 
 
+CODE_STEP_REASON = ("The site is still asking for a verification code. Type the code it sent you (often by email "
+                    "or text), wait until the site opens, then click Done again.")
+
+
 def self_test(definition: dict, live_obs: dict, out_obs: dict, reload_obs: dict) -> tuple[bool, str]:
     """The three-way proof a definition must pass before Studio will save it (spec's Done means
     "learn AND confirm", not just "learn"). Returns (ok, reason) — reason is a short, user-facing
     explanation of which leg failed, never raw signal data."""
+    if live_obs.get("otp_like"):
+        return False, CODE_STEP_REASON
     live_v = evaluate(definition, live_obs)["verdict"]
     if live_v != "yes":
         return False, "You don't look signed in yet. Check your details, finish signing in, then click Done again."
@@ -360,10 +366,17 @@ def self_test(definition: dict, live_obs: dict, out_obs: dict, reload_obs: dict)
 PROBE_SCRIPT = """
 () => {
   const hasPassword = !!document.querySelector('input[type="password"]');
+  // A code-entry step (texted/emailed code, MFA) is not signed in yet. Same split-box shapes as the
+  // runtime's pauseSignProbe, plus a heading that names the step (ServiceNow's
+  // "Additional Authentication Required" page matched none of the box shapes and read as signed in).
   const otpInputs = document.querySelectorAll(
-    'input[autocomplete="one-time-code"], input[inputmode="numeric"][maxlength="1"]'
+    'input[autocomplete="one-time-code"], input[maxlength="1"][inputmode="numeric"], input[maxlength="1"][type="tel"], ' +
+    'input[maxlength="1"][type="text"], input[maxlength="1"][type="number"]'
   );
-  const otpLike = otpInputs.length >= 2 || !!document.querySelector('input[autocomplete="one-time-code"]');
+  const STEP_RE = /verification code|one[- ]time (pass)?code|two[- ](factor|step)|2-step|multi[- ]factor|additional authentication|\\bmfa\\b|\\botp\\b|enter (the|your) code/i;
+  const stepHeading = Array.from(document.querySelectorAll('h1, h2, h3, legend, [role="heading"]'))
+    .some((h) => STEP_RE.test((h.textContent || '').slice(0, 200)));
+  const otpLike = otpInputs.length >= 2 || !!document.querySelector('input[autocomplete="one-time-code"]') || stepHeading;
   const markers = [];
   const seen = new Set();
   for (const el of document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')) {

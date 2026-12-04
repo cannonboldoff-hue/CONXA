@@ -29,7 +29,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Check, Loader2, MoreHorizontal, Pencil, RotateCw, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
+import { Check, KeyRound, Loader2, MoreHorizontal, Pencil, RotateCw, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
 
 type AppState = 'idle' | 'launching' | 'waiting' | 'unconfirmed' | 'captured' | 'failed'
 
@@ -92,7 +92,8 @@ function EditAppDialog({
           </div>
           <div className="space-y-1.5">
             <Label className="text-zinc-300">Success URL <span className="text-zinc-600">(optional)</span></Label>
-            <Input value={successUrl} onChange={(e) => setSuccessUrl(e.target.value)} className="border-white/10 bg-white/5 text-zinc-100" />
+            <Input value={successUrl} onChange={(e) => setSuccessUrl(e.target.value)} placeholder="https://app.example.com/home" className="border-white/10 bg-white/5 text-zinc-100" />
+            <p className="text-xs text-zinc-500">The address of a page you only see once signed in. Conxa checks it to know the sign-in still works.</p>
           </div>
           {error ? <p className="text-sm text-red-400">{error}</p> : null}
           <Button className="w-full" onClick={() => mutation.mutate()} disabled={!name || !loginUrl || mutation.isPending}>
@@ -425,8 +426,11 @@ export function GroupAuthWizard({
                   <Check className="size-3.5" />
                 ) : isUnverified ? (
                   <ShieldAlert className="size-3.5" />
-                ) : isActive && (appState === 'launching' || appState === 'waiting') ? (
+                ) : isActive && appState === 'launching' ? (
                   <Loader2 className="size-3.5 animate-spin" />
+                ) : isActive && appState === 'waiting' ? (
+                  // The person's turn, not Conxa working: a spinner here read as endless loading.
+                  <KeyRound className="size-3.5 text-[#93b4e6]" />
                 ) : isExpired || isFailed || isUnconfirmed ? (
                   <ShieldAlert className="size-3.5" />
                 ) : (
@@ -514,9 +518,8 @@ export function GroupAuthWizard({
             {/* Row 2: contextual status, indented under the name */}
             <div className="pl-11 empty:hidden">
               {isActive && appState === 'waiting' && (
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-[#a3a3a3]">
-                  <Loader2 className="size-3 animate-spin text-[#93b4e6] motion-reduce:animate-none" />
-                  Sign in in the browser window, then click Done.
+                <p className="mt-2 text-xs text-[#a3a3a3]">
+                  Finish signing in in the browser window, including any code the site sends you by email or text, then click Done.
                 </p>
               )}
               {isChecking && (
@@ -542,7 +545,21 @@ export function GroupAuthWizard({
               )}
               {/* Amber, not red: the sign-in itself worked and is saved — it is the success URL that is suspect. */}
               {isReady && app.detect_warning && (
-                <p className="mt-1.5 text-xs text-amber-300">{app.detect_warning}</p>
+                <div className="mt-1.5 text-xs text-amber-300">
+                  <p>{app.detect_warning}</p>
+                  {/* One click fixes it: a Done on the signed-in page teaches Conxa that page. Typing the
+                      address (the technical "success URL") stays one step further, in Edit. */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                    <Button size="sm" variant="outline" disabled={!!activeAppId} onClick={() => startMut.mutate(app.id)}>
+                      Sign in again
+                    </Button>
+                    {editable && (
+                      <button type="button" className="text-[#a3a3a3] underline-offset-2 hover:text-[#e8e6e3] hover:underline" onClick={() => setEditingAppId(app.id)}>
+                        Or type the page address yourself
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </div>

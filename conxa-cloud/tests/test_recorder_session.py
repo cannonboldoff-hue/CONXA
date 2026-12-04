@@ -1602,6 +1602,32 @@ def test_learning_does_not_retry_when_the_browser_itself_failed(tmp_path) -> Non
     assert asked == ["https://app.test/login"]
 
 
+def test_done_is_refused_while_the_persons_own_page_asks_for_a_code(tmp_path) -> None:
+    """ServiceNow: the check tab opens the login address and shows a plain email page (it would pass), while the
+    person's own window still shows "Additional Authentication Required". Their page decides: refused, and the
+    check tabs never run."""
+    from conxa_compile import auth_learning
+
+    sess = _session_with_page(tmp_path, "learn-code-step")
+    scripts: list[str] = []
+
+    def evaluate(script):
+        scripts.append(script)
+        return {"passwordBox": False, "otpLike": True, "markers": []}
+
+    sess._page.evaluate = evaluate
+    sess._page.url = "https://signon.servicenow.com/x_snc_sso_auth.do"
+    asked: list[str] = []
+
+    def plain_email_page_passes(probe_url, existing=None):
+        asked.append(probe_url)
+        return {"version": 1, "probe_url": probe_url}, "", False
+
+    sess._learn_auth_at_sync = plain_email_page_passes
+    assert sess._perform_learn_auth_sync("https://signon.servicenow.com/", None, "") == (None, auth_learning.CODE_STEP_REASON)
+    assert scripts == [auth_learning.PROBE_SCRIPT] and asked == []
+
+
 def test_a_definition_the_app_already_has_is_tried_at_its_own_address_first(tmp_path) -> None:
     sess = _session_with_page(tmp_path, "learn-existing")
     asked: list[str] = []

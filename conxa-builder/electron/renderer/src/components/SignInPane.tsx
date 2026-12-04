@@ -3,7 +3,7 @@ import type { SignInSession } from '@/components/GroupAuthWizard'
 import { useNativeViewRegion } from '@/components/shell/useNativeViewRegion'
 import { activeTab, useBrowserStore } from '@/store/browserStore'
 import { cn } from '@/lib/utils'
-import { Check, Loader2, Lock, ShieldAlert } from 'lucide-react'
+import { Check, KeyRound, Loader2, Lock, ShieldAlert } from 'lucide-react'
 
 /**
  * The group page's browser pane. With Studio's browser panel, the sign-in is a panel view drawn
@@ -43,7 +43,9 @@ export function SignInPane({
       ? 'Retry from the list, or skip and sign in later.'
       : phase === 'unconfirmed'
         ? 'Keep signing in, then click Done again — or Save anyway.'
-        : null
+        : phase === 'waiting'
+          ? 'Type any code the site sends you too, then click Done.'
+          : null
 
   return (
     <section
@@ -68,7 +70,7 @@ export function SignInPane({
             tone === 'run' && 'text-[#93b4e6]',
           )}
         >
-          {tone === 'ok' ? <Check className="size-3.5" /> : tone === 'run' ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : <ShieldAlert className="size-3.5" />}
+          {tone === 'ok' ? <Check className="size-3.5" /> : phase === 'waiting' ? <KeyRound className="size-3.5" /> : tone === 'run' ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> : <ShieldAlert className="size-3.5" />}
         </span>
         <p className="min-w-0 truncate text-[#e8e6e3]">
           {title}

@@ -819,6 +819,109 @@ def test_a_learned_success_url_keeps_an_app_route_but_never_a_token() -> None:
     assert _learned_success_url("https://x.test/login;jsessionid=1", app) == ""
 
 
+def test_done_learns_the_page_on_another_host_the_sign_in_led_to(backend, monkeypatch, tmp_path):
+    """Salesforce: login.salesforce.com still shows its sign-in form to a signed-in person, and the app opens on
+    another host. Done tries that page (the sign-in led there), and keeps it once the check there passes."""
+    b, _out = backend
+    globals_ = b.cmd_finish_group_app_auth.__globals__
+
+    from conxa_core.config import settings
+    from conxa_core.storage.group_store import create_group, add_app, get_group
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "database_url", "")
+
+    group = create_group("Sales")
+    group = add_app(group.id, "Salesforce", "https://login.example.com/", "")
+    app_id = group.apps[0].id
+    auth_path = tmp_path / "groups" / group.id / "auth" / f"{app_id}.pending.json"
+    home = "https://org1.app.example.net/lightning/page/home"
+    seen: list[str] = []
+
+    class FakeSession:
+        reached_wait_url = False
+        browser_open = True
+        current_url = home + "?tab=1"
+        journey_hosts = ["login.example.com", "org1.app.example.net"]
+
+        async def learn_auth(self, login_url, existing_definition, success_url=""):
+            seen.append(success_url)
+            return {"version": 1, "probe_url": success_url, "signed_out": {}, "signed_in": {}, "session_keys": []}, ""
+
+        async def stop(self):
+            auth_path.parent.mkdir(parents=True, exist_ok=True)
+            auth_path.write_text(json.dumps({"cookies": [{"name": "s", "value": "v"}], "origins": []}), encoding="utf-8")
+
+    class FakeRegistry:
+        def get(self, session_id: str):
+            return FakeSession() if session_id == "sess-1" else None
+
+        def pop(self, session_id: str):
+            return None
+
+    monkeypatch.setitem(globals_, "_recorder_registry", FakeRegistry())
+    result = b.cmd_finish_group_app_auth({"session_id": "sess-1", "group_id": group.id, "app_id": app_id}, "rid")
+    assert result["confirmed"] is True
+    assert seen == [home]
+    saved = get_group(group.id).apps[0]
+    assert saved.success_url == home and saved.auth_definition is not None
+    assert result["auth"]["apps"][0]["detect_warning"] == ""
+
+
+def test_done_on_a_verification_code_page_is_not_signed_in(backend, monkeypatch, tmp_path):
+    """ServiceNow asks for an emailed code after the password (/x_snc_sso_auth.do). Done there must not save a
+    sign-in, learn a definition, or keep that page as the signed-in address."""
+    from conxa_compile import auth_learning
+
+    b, _out = backend
+    globals_ = b.cmd_finish_group_app_auth.__globals__
+
+    from conxa_core.config import settings
+    from conxa_core.storage.group_store import create_group, add_app, get_group
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "database_url", "")
+
+    group = create_group("IT")
+    group = add_app(group.id, "ServiceNow", "https://signon.servicenow.com/", "")
+    app_id = group.apps[0].id
+    seen: list[str] = []
+    mfa = {"final_url": "https://signon.servicenow.com/x_snc_sso_auth.do", "password_box": False, "otp_like": True,
+           "markers": [{"role": "button", "name": "Resend OTP"}], "responses": [], "cookie_names": ["_gcl_au", "glide_sso"]}
+    out = {"final_url": "https://signon.servicenow.com/", "password_box": True, "otp_like": False,
+           "markers": [{"role": "button", "name": "Next"}], "responses": [], "cookie_names": ["_gcl_au"]}
+
+    class FakeSession:
+        reached_wait_url = False
+        browser_open = True
+        current_url = "https://signon.servicenow.com/x_snc_sso_auth.do"
+
+        async def learn_auth(self, login_url, existing_definition, success_url=""):
+            seen.append(success_url)
+            definition = auth_learning.learn(mfa, out, probe_url=login_url)
+            ok, reason = auth_learning.self_test(definition, mfa, out, mfa)
+            return (definition if ok else None), reason
+
+        async def stop(self):
+            raise AssertionError("an unconfirmed Done must keep the sign-in window open")
+
+    class FakeRegistry:
+        def get(self, session_id: str):
+            return FakeSession() if session_id == "sess-1" else None
+
+        def pop(self, session_id: str):
+            return None
+
+    monkeypatch.setitem(globals_, "_recorder_registry", FakeRegistry())
+    result = b.cmd_finish_group_app_auth({"session_id": "sess-1", "group_id": group.id, "app_id": app_id}, "rid")
+
+    assert result["confirmed"] is False
+    assert "verification code" in result["reason"]
+    assert seen == [""]  # the code page is never tried as the signed-in address
+    saved = get_group(group.id).apps[0]
+    assert saved.success_url == "" and saved.auth_definition is None and not saved.captured_at
+
+
 def test_finish_group_app_auth_reconnect_keeps_still_valid_definition_unchanged(backend, monkeypatch, tmp_path):
     """AUTH-15: Reconnecting to a site whose sign-in setup hasn't changed must not rewrite its
     auth_definition to a new (but semantically identical) object — that's what made
