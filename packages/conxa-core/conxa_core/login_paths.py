@@ -7,6 +7,10 @@ Two lists, because they answer two different questions:
   also ordinary pages (/settings/auth), so each caller counts them only with a second piece of evidence
   (a sign-in already under way, a password box, a sign-in title) or where a wrong "yes" is cheap.
 
+* SIGN_IN_STEP - words that name a step after the password (a code, a challenge). Python only, a hint and never the
+  only signal: Studio uses it so it never guesses such an address as the page a person lands on once signed in.
+  Whether a page IS such a step is decided by its structure (runtime/app/page_scripts.js::pauseSignProbe).
+
 Each caller names which question it is asking by the regex it picks. JavaScript twin:
 runtime/app/login_paths.js. They must hold the same words; conxa-cloud/tests/test_login_paths_parity.py
 checks that, and runtime/test/fixtures/login_path_cases.json pins every use in both languages.
@@ -21,6 +25,7 @@ SIGN_IN_PAGE = (
     "accountchooser", "account-chooser", "session/new",
 )
 SSO_HOP = ("auth", "oauth", "oauth2", "sso", "logout", "logon", "signon", "authorize", "authenticate")
+SIGN_IN_STEP = ("mfa", "otp", "totp", "2fa", "verify", "verification", "challenge", "twofactor", "passcode")
 
 
 def _segment_re(words: tuple[str, ...]) -> re.Pattern[str]:

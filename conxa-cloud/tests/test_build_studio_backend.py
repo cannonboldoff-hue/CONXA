@@ -916,7 +916,7 @@ def test_done_on_a_verification_code_page_is_not_signed_in(backend, monkeypatch,
     result = b.cmd_finish_group_app_auth({"session_id": "sess-1", "group_id": group.id, "app_id": app_id}, "rid")
 
     assert result["confirmed"] is False
-    assert "verification code" in result["reason"]
+    assert result["reason"] == auth_learning.SIGN_IN_STEP_REASON
     assert seen == [""]  # the code page is never tried as the signed-in address
     saved = get_group(group.id).apps[0]
     assert saved.success_url == "" and saved.auth_definition is None and not saved.captured_at

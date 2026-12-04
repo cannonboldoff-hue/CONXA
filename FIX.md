@@ -17,3 +17,7 @@ Some sites, like ServiceNow, email you a code after your password. If you clicke
 **A plain way to fix "Conxa can't check this sign-in" — 2026-12-04**
 When the studio could not check a sign-in by itself, it told you to "set a success URL" with no button to do it. The note now says what is missing in everyday words and has a "Sign in again" button, so the studio can learn the page you land on. That now also works for sites like Salesforce, where signing in takes you to a different web address than the sign-in page. People who prefer to type the page address can still do it from a link next to the note.
 — 2026-12-04
+
+**Signing in is only done once your app has really opened — 2026-12-04**
+Clicking Done used to count as signed in unless the studio spotted a code page it knew, so other in-between pages, or a page in another language, could slip through. Now the studio needs proof from the page you are on: it must have stopped moving, show no password or code boxes, and look like an opened app rather than a short screen asking you for something. If not, it asks you to finish the step the site is showing, such as a code, a robot check, terms to accept or a request to approve on your phone, and saves nothing. While it checks, the row now says it can take up to a minute, so a slow site no longer looks stuck. A sign-in that bounced between pages for a while also no longer fills its saved details with hundreds of repeated entries.
+— 2026-12-04

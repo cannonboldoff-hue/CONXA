@@ -54,10 +54,9 @@ test("ticketsChanged fires the first time something real is seen, and again on a
   assert.ok(ticketsChanged(first, second));
 });
 
-test("looksPaused recognises an OTP-style input group or the standard autocomplete marker", () => {
-  assert.ok(looksPaused({ otpLikeInputCount: 6, hasOneTimeCodeAutocomplete: false }));
-  assert.ok(looksPaused({ otpLikeInputCount: 0, hasOneTimeCodeAutocomplete: true }));
-  assert.ok(!looksPaused({ otpLikeInputCount: 1, hasOneTimeCodeAutocomplete: false }));
+test("looksPaused follows the page probe's one sign-in-step answer", () => {
+  assert.ok(looksPaused({ otpLikeInputCount: 6, hasOneTimeCodeAutocomplete: false, signInStep: true }));
+  assert.ok(!looksPaused({ otpLikeInputCount: 1, hasOneTimeCodeAutocomplete: false, signInStep: false }));
   assert.ok(!looksPaused(null));
 });
 

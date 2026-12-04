@@ -84,6 +84,7 @@ _JS_DIALOG_TIMEOUT_S = 120.0
 # Embedded recording: how long a download keeps the dispatcher turning before it is recorded, so
 # the click that started it (held by bridge.js for up to click_settle_max_ms) lands first.
 _DOWNLOAD_CLICK_GRACE_S = 0.75
+_JOURNEY_HOSTS_MAX = 20  # hosts a sign-in window passes through; a loop must not grow the saved definition
 
 
 def url_matches_pattern(url: str, pattern: str, *, exclude_prefix: str = "") -> bool:
@@ -140,6 +141,15 @@ def extract_visited_hosts(events: list[dict[str, Any]]) -> list[str]:
             if host:
                 hosts.add(host)
     return sorted(hosts)
+
+
+def _add_journey_host(hosts: list[str], host: str) -> None:
+    """Each host once, in first-visit order, at most _JOURNEY_HOSTS_MAX: a redirect loop between two sign-in hosts
+    once filled a saved definition with ~140 entries. The first (sign-in) host is always kept."""
+    if host and host not in hosts:
+        hosts.append(host)
+        if len(hosts) > _JOURNEY_HOSTS_MAX:
+            del hosts[1]
 
 
 def _gather_page_observation_sync(page: Any, context: Any, responses: list[dict]) -> dict:
@@ -557,10 +567,10 @@ class RecordingSession:
     # sweep below saves once per post-login navigation rather than repeatedly.
     _auth_saved_url: str = ""
     current_url: str = ""
-    # auth_mode only: every distinct host the login tab's own page visited, in order — a
-    # diagnostic breadcrumb (e.g. ["app.acme.com", "accounts.google.com", "app.acme.com"])
-    # stored on the learned definition (auth_learning.learn's journey_hosts) but never consulted
-    # by evaluate(). ponytail: main-tab host list only, not a full per-tab/per-popup graph — good
+    # auth_mode only: every distinct host the login tab's own page visited, each once in first-visit
+    # order, at most _JOURNEY_HOSTS_MAX (e.g. ["app.acme.com", "accounts.google.com"]) — stored on the
+    # learned definition (auth_learning.learn's journey_hosts) but never consulted by evaluate();
+    # handlers/groups.py::_learned_success_url reads it to accept a signed-in page on another host. ponytail: main-tab host list only, not a full per-tab/per-popup graph — good
     # enough to explain a cross-host SSO hop; widen if a real multi-tab flow needs more detail.
     journey_hosts: list[str] = field(default_factory=list)
     _journey_last_url: str = ""
@@ -1135,13 +1145,16 @@ class RecordingSession:
         than a coin flip, while the page behind it answers an error or redirects). A definition the app already has
         is tried first at the address it was learned at, so a still-valid one comes back unchanged."""
         # The check tabs open the login address, which can show a plain sign-in page while the person's own window
-        # still waits for a code (ServiceNow). Their page decides that first: a code step is never signed in.
+        # is still on a sign-in step (a code, a robot check, terms, a redirect loop). Their page must agree first:
+        # read twice, a second apart, it must have settled and look like an opened app (auth_learning.still_signing_in).
         page = self._active_page_sync()
         if page is not None:
             try:
-                if (page.evaluate(auth_learning.PROBE_SCRIPT) or {}).get("otpLike"):
-                    return None, auth_learning.CODE_STEP_REASON
-            except Exception:  # noqa: BLE001 — an unreadable page is no evidence; the check tabs still decide
+                before = self._own_page_probe_sync(page)
+                self._idle_sync(1.0)
+                if auth_learning.still_signing_in(before, self._own_page_probe_sync(page)):
+                    return None, auth_learning.SIGN_IN_STEP_REASON
+            except Exception:  # noqa: BLE001 — a page that is gone is no evidence; the check tabs still decide
                 pass
         wait_prefix = (success_url or "").split("{}", 1)[0].strip()
         urls: list[str] = []
@@ -1166,6 +1179,16 @@ class RecordingSession:
             if not retryable:
                 break
         return None, first_reason
+
+    @staticmethod
+    def _own_page_probe_sync(page: Any) -> dict:
+        """The probe on the person's own page, plus its address. A page mid-navigation cannot run the probe; its
+        address is still read, so a page that keeps moving shows as not settled."""
+        try:
+            probe = page.evaluate(auth_learning.PROBE_SCRIPT) or {}
+        except Exception:  # noqa: BLE001
+            probe = {}
+        return {**probe, "url": page.url}
 
     def _learn_auth_at_sync(self, login_url: str, existing: dict | None = None) -> tuple[dict | None, str, bool]:
         """Runs on the recorder's OWN thread (called from the pump loop — see the
@@ -3560,8 +3583,7 @@ class RecordingSession:
                             if url_now and not is_blank_url(url_now) and url_now != self._journey_last_url:
                                 self._journey_last_url = url_now
                                 host = _urlparse(url_now).hostname or ""
-                                if host and (not self.journey_hosts or self.journey_hosts[-1] != host):
-                                    self.journey_hosts.append(host)
+                                _add_journey_host(self.journey_hosts, host)
                     except Exception:  # noqa: BLE001
                         pass
                 # auth_mode only: save the session the moment the browser navigates away

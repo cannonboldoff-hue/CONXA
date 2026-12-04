@@ -761,17 +761,25 @@ function passwordBoxProbe() {
   return false;
 }
 
-// Pause-sign lookout: an OTP/texted-code entry screen has an unambiguous DOM shape — either the
-// standard autocomplete="one-time-code" marker, or a run of single-character numeric/text inputs.
-// Deliberately does not attempt to recognise "choose an account" or "approve on your phone"
-// screens, which have no comparably reliable structural signature without reading text (see
-// login_signals.js::looksPaused's ponytail note).
+// Pause-sign lookout: the one rule for "this page is a code-entry sign-in step", shared with Build
+// Studio — auth_learning.PROBE_SCRIPT embeds this function verbatim, and
+// conxa-cloud/tests/test_sign_in_step_agreement.py runs both sides on
+// runtime/test/fixtures/sign_in_step_cases.json. Structure only, never words, so every language
+// reads the same: a shown autocomplete="one-time-code" field, or two or more shown one-character
+// boxes. "Approve on your phone" / "choose an account" screens have no such shape; they are left to
+// the judge/backup-agreement ladder (login_signals.js::looksPaused).
 function pauseSignProbe() {
-  var hasOneTimeCodeAutocomplete = !!document.querySelector('input[autocomplete="one-time-code"]');
-  var otpLike = document.querySelectorAll(
-    'input[maxlength="1"][inputmode="numeric"], input[maxlength="1"][type="tel"], input[maxlength="1"][type="text"]'
-  );
-  return { otpLikeInputCount: otpLike.length, hasOneTimeCodeAutocomplete: hasOneTimeCodeAutocomplete };
+  function shown(el) { return el.getClientRects().length > 0; }
+  var hasOneTimeCodeAutocomplete = Array.prototype.some.call(document.querySelectorAll('input[autocomplete="one-time-code"]'), shown);
+  var otpLikeInputCount = Array.prototype.filter.call(document.querySelectorAll('input[maxlength="1"]'), function (el) {
+    var type = (el.getAttribute("type") || "text").toLowerCase();
+    return (type === "text" || type === "tel" || type === "number") && shown(el);
+  }).length;
+  return {
+    otpLikeInputCount: otpLikeInputCount,
+    hasOneTimeCodeAutocomplete: hasOneTimeCodeAutocomplete,
+    signInStep: hasOneTimeCodeAutocomplete || otpLikeInputCount >= 2,
+  };
 }
 
 // Tickets lookout, storage half — cookie names come from Playwright's own context.cookies() in

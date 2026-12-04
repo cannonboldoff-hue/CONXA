@@ -63,8 +63,8 @@ function ticketsChanged(before, after) {
 // the journey/password-box lookouts firing early on an account-chooser or approval screen too
 // often for the backup rule to catch cleanly.
 function looksPaused(domProbe) {
-  if (!domProbe) return false;
-  return domProbe.otpLikeInputCount >= 2 || Boolean(domProbe.hasOneTimeCodeAutocomplete);
+  // The rule itself lives in page_scripts.js::pauseSignProbe, shared verbatim with Build Studio.
+  return Boolean(domProbe && domProbe.signInStep);
 }
 
 // ── Judge (before/after snapshot compare) ───────────────────────────────────────────────────────

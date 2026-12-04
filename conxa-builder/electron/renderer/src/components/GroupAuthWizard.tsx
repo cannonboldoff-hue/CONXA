@@ -517,9 +517,14 @@ export function GroupAuthWizard({
             </div>
             {/* Row 2: contextual status, indented under the name */}
             <div className="pl-11 empty:hidden">
-              {isActive && appState === 'waiting' && (
+              {isActive && appState === 'waiting' && !finishMut.isPending && (
                 <p className="mt-2 text-xs text-[#a3a3a3]">
-                  Finish signing in in the browser window, including any code the site sends you by email or text, then click Done.
+                  Finish signing in in the browser window, including any code or extra step the site shows you, then click Done once your app has opened.
+                </p>
+              )}
+              {isActive && finishMut.isPending && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-[#a3a3a3]">
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" /> Checking that you're signed in. On some sites this takes up to a minute.
                 </p>
               )}
               {isChecking && (

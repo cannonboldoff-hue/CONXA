@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from conxa_compile.recorder.session import registry as _recorder_registry
-from conxa_core.login_paths import SIGN_IN_PAGE, SSO_HOP
+from conxa_core.login_paths import SIGN_IN_PAGE, SIGN_IN_STEP, SSO_HOP
 from conxa_core.storage.group_store import DEFAULT_GROUP_NAME
 from conxa_core.workspace import LOCAL_WORKSPACE_ID
 from handlers.protocol import _CommandError, _emit_event, _safe_id
@@ -34,9 +34,7 @@ WORKFLOW_PREVIEW_LIMIT = 3
 _VERIFIED_TTL_S = 600
 
 # Words that name a sign-in or code-entry step anywhere in an address (see _learned_success_url).
-_SIGN_IN_STEP_WORDS = frozenset(SIGN_IN_PAGE + SSO_HOP + (
-    "mfa", "otp", "totp", "2fa", "verify", "verification", "challenge", "twofactor", "passcode",
-))
+_SIGN_IN_STEP_WORDS = frozenset(SIGN_IN_PAGE + SSO_HOP + SIGN_IN_STEP)
 
 
 def _window_rect(raw: Any) -> dict[str, int] | None:

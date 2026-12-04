@@ -1,0 +1,77 @@
+{
+  "_about": "One definition of 'this page is still a sign-in step'. `sign_in_step` is the shared rule: runtime/app/page_scripts.js::pauseSignProbe (read by login_signals.js::looksPaused) and Build Studio's auth_learning.PROBE_SCRIPT, which embeds that function verbatim, must both answer it. Structure only, never words: a shown one-time-code field, or two or more shown one-character boxes. `still_signing_in` is Studio-only: what Done decides about the person's own page (auth_learning.still_signing_in), which also refuses a password box and a page with only a handful of shown controls (a typed code, a robot check, terms, approve on your phone, choose a method), in any language. conxa-cloud/tests/test_sign_in_step_agreement.py runs every case in Chromium.",
+  "cases": [
+    {
+      "name": "split code boxes",
+      "html": "<h1>Enter code</h1><form><input maxlength='1' inputmode='numeric'><input maxlength='1' inputmode='numeric'><input maxlength='1' inputmode='numeric'><input maxlength='1' inputmode='numeric'><button>Verify</button></form>",
+      "sign_in_step": true,
+      "still_signing_in": true
+    },
+    {
+      "name": "number-type code boxes",
+      "html": "<input type='number' maxlength='1'><input type='number' maxlength='1'><input type='number' maxlength='1'>",
+      "sign_in_step": true,
+      "still_signing_in": true
+    },
+    {
+      "name": "one-time-code field",
+      "html": "<form><input autocomplete='one-time-code'><button>Continue</button></form>",
+      "sign_in_step": true,
+      "still_signing_in": true
+    },
+    {
+      "name": "non-English code page with one plain field",
+      "html": "<h2>Introduzca el codigo que le enviamos</h2><form><input type='text' name='c'><button>Verificar</button></form><a href='#r'>Reenviar</a><a href='#o'>Usar otro metodo</a>",
+      "sign_in_step": false,
+      "still_signing_in": true
+    },
+    {
+      "name": "code page with a header strip (two-page sign-in)",
+      "html": "<header><a href='/'>Logo</a><a href='#help'>Help</a></header><h1>Additional Authentication Required</h1><form><input type='text' name='otp'><button>Verify</button><button type='button'>Resend</button></form><a href='#back'>Back to sign in</a><footer><a href='#p'>Privacy</a><a href='#t'>Terms</a><a href='#c'>Cookies</a><a href='#a'>About</a></footer>",
+      "sign_in_step": false,
+      "still_signing_in": true
+    },
+    {
+      "name": "robot check with one short field",
+      "html": "<img alt='' src='data:image/gif;base64,R0lGODlhAQABAAAAACw='><form><input type='text' maxlength='6'><button>Submit</button></form>",
+      "sign_in_step": false,
+      "still_signing_in": true
+    },
+    {
+      "name": "approve on your phone, no fields",
+      "html": "<h1>Check your phone</h1><div role='progressbar'></div><p>Tap the number shown.</p><a href='#other'>Use another way</a><button>Cancel</button>",
+      "sign_in_step": false,
+      "still_signing_in": true
+    },
+    {
+      "name": "terms to accept",
+      "html": "<h1>Terms</h1><div style='height:200px;overflow:auto'><p>Lorem ipsum dolor sit amet.</p></div><label><input type='checkbox'> I agree</label><button>Accept</button><button>Decline</button>",
+      "sign_in_step": false,
+      "still_signing_in": true
+    },
+    {
+      "name": "choose a verification method",
+      "html": "<h1>Verify it's you</h1><button>Text message</button><button>Email</button><button>Authenticator app</button>",
+      "sign_in_step": false,
+      "still_signing_in": true
+    },
+    {
+      "name": "password form",
+      "html": "<form><input type='email'><input type='password'><button>Sign in</button></form>",
+      "sign_in_step": false,
+      "still_signing_in": true
+    },
+    {
+      "name": "signed-in app page",
+      "html": "<nav><a href='/home'>Home</a><a href='/accounts'>Accounts</a><a href='/contacts'>Contacts</a><a href='/reports'>Reports</a><a href='/tasks'>Tasks</a><a href='/settings'>Settings</a></nav><input type='search' placeholder='Search'><main><button>New</button><button>Import</button><button>Export</button><a href='/r/1'>Record 1</a><a href='/r/2'>Record 2</a></main>",
+      "sign_in_step": false,
+      "still_signing_in": false
+    },
+    {
+      "name": "signed-in app page with hidden code boxes in a closed dialog",
+      "html": "<nav><a href='/home'>Home</a><a href='/accounts'>Accounts</a><a href='/contacts'>Contacts</a><a href='/reports'>Reports</a><a href='/tasks'>Tasks</a><a href='/settings'>Settings</a></nav><main><button>New</button><button>Import</button><button>Export</button><a href='/r/1'>Record 1</a></main><div style='display:none'><input maxlength='1'><input maxlength='1'><input autocomplete='one-time-code'></div>",
+      "sign_in_step": false,
+      "still_signing_in": false
+    }
+  ]
+}

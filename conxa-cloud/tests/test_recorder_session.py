@@ -1602,30 +1602,83 @@ def test_learning_does_not_retry_when_the_browser_itself_failed(tmp_path) -> Non
     assert asked == ["https://app.test/login"]
 
 
-def test_done_is_refused_while_the_persons_own_page_asks_for_a_code(tmp_path) -> None:
-    """ServiceNow: the check tab opens the login address and shows a plain email page (it would pass), while the
-    person's own window still shows "Additional Authentication Required". Their page decides: refused, and the
-    check tabs never run."""
-    from conxa_compile import auth_learning
-
-    sess = _session_with_page(tmp_path, "learn-code-step")
-    scripts: list[str] = []
+def _own_page_reads(sess, reads: list[dict]) -> list[str]:
+    """The person's own page answers Done's reads in turn ({"url", **probe}); the check tabs would pass."""
+    asked: list[str] = []
+    queue = list(reads)
+    current: dict = {}
 
     def evaluate(script):
-        scripts.append(script)
-        return {"passwordBox": False, "otpLike": True, "markers": []}
+        current.clear()
+        current.update(queue.pop(0) if queue else reads[-1])
+        return {k: v for k, v in current.items() if k != "url"}
 
+    type(sess._page).url = property(lambda _self: current.get("url", ""))
     sess._page.evaluate = evaluate
-    sess._page.url = "https://signon.servicenow.com/x_snc_sso_auth.do"
-    asked: list[str] = []
+    sess._idle_sync = lambda _s: None
 
-    def plain_email_page_passes(probe_url, existing=None):
+    def check_tabs_pass(probe_url, existing=None):
         asked.append(probe_url)
         return {"version": 1, "probe_url": probe_url}, "", False
 
-    sess._learn_auth_at_sync = plain_email_page_passes
-    assert sess._perform_learn_auth_sync("https://signon.servicenow.com/", None, "") == (None, auth_learning.CODE_STEP_REASON)
-    assert scripts == [auth_learning.PROBE_SCRIPT] and asked == []
+    sess._learn_auth_at_sync = check_tabs_pass
+    return asked
+
+
+_OPENED_APP = {"passwordBox": False, "otpLike": False, "controls": 40, "markers": []}
+
+
+def test_done_is_refused_while_the_persons_own_page_is_a_sign_in_step(tmp_path) -> None:
+    """ServiceNow: the check tab opens the login address and shows a plain email page (it would pass), while the
+    person's own window still asks for an emailed code in one plain box. Their page decides: refused, and the
+    check tabs never run. Same for split code boxes and for a page with only a handful of controls (a robot check,
+    terms, approve on your phone), in any language."""
+    from conxa_compile import auth_learning
+
+    for name, probe in (
+        ("code-box", {"passwordBox": False, "otpLike": True, "controls": 9}),
+        ("one-plain-box", {"passwordBox": False, "otpLike": False, "controls": 6}),
+        ("password", {"passwordBox": True, "otpLike": False, "controls": 30}),
+    ):
+        sess = _session_with_page(tmp_path, f"learn-step-{name}")
+        asked = _own_page_reads(sess, [{**probe, "url": "https://signon.example.com/x_auth.do"}])
+        assert sess._perform_learn_auth_sync("https://signon.example.com/", None, "") == (
+            None, auth_learning.SIGN_IN_STEP_REASON), name
+        assert asked == [], name
+
+
+def test_done_is_refused_while_the_persons_page_is_still_moving(tmp_path) -> None:
+    """A redirect loop between two sign-in hosts: each read finds another address, so nothing has opened yet."""
+    from conxa_compile import auth_learning
+
+    sess = _session_with_page(tmp_path, "learn-moving")
+    asked = _own_page_reads(sess, [{**_OPENED_APP, "url": "https://signon.example.com/"},
+                                   {**_OPENED_APP, "url": "https://sso.example.com/sso/saml"}])
+    assert sess._perform_learn_auth_sync("https://signon.example.com/", None, "") == (
+        None, auth_learning.SIGN_IN_STEP_REASON)
+    assert asked == []
+
+
+def test_done_on_a_settled_opened_app_goes_on_to_the_check_tabs(tmp_path) -> None:
+    sess = _session_with_page(tmp_path, "learn-opened")
+    asked = _own_page_reads(sess, [{**_OPENED_APP, "url": "https://org1.app.example.net/lightning/page/home"}])
+    definition, reason = sess._perform_learn_auth_sync("https://login.example.com/", None, "")
+    assert definition == {"version": 1, "probe_url": "https://login.example.com/"} and reason == ""
+    assert asked == ["https://login.example.com/"]
+
+
+def test_journey_hosts_keep_each_host_once_and_stay_small() -> None:
+    """A minute-long redirect loop between two sign-in hosts once saved ~140 entries."""
+    hosts: list[str] = []
+    for _ in range(70):
+        for host in ("signon.example.com", "ssosignon.example.com"):
+            recorder_session._add_journey_host(hosts, host)
+    recorder_session._add_journey_host(hosts, "org1.app.example.net")
+    assert hosts == ["signon.example.com", "ssosignon.example.com", "org1.app.example.net"]
+    for i in range(40):
+        recorder_session._add_journey_host(hosts, f"h{i}.example.com")
+    assert len(hosts) == recorder_session._JOURNEY_HOSTS_MAX
+    assert hosts[0] == "signon.example.com" and hosts[-1] == "h39.example.com"
 
 
 def test_a_definition_the_app_already_has_is_tried_at_its_own_address_first(tmp_path) -> None:

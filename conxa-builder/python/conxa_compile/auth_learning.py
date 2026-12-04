@@ -337,8 +337,28 @@ def learn(live_obs: dict, out_obs: dict, journey_hosts: list[str] | None = None,
     return definition
 
 
-CODE_STEP_REASON = ("The site is still asking for a verification code. Type the code it sent you (often by email "
-                    "or text), wait until the site opens, then click Done again.")
+SIGN_IN_STEP_REASON = ("The site is still on a sign-in step, such as a code to type, a box to tick, terms to accept or "
+                       "a request to approve on your phone, or it is still opening. Finish that step in the window, "
+                       "wait until the site has opened, then click Done again.")
+
+# A sign-in step (a code, a robot check, terms, "approve on your phone", "choose a method") shows only a handful of
+# controls; an app a person has signed in to shows its navigation. shortcut: a fixed count, not learned per site; a
+# very bare signed-in page is refused and the person uses Save anyway.
+_FEW_CONTROLS = 8
+
+
+def still_signing_in(before: dict, after: dict) -> bool:
+    """Done's look at the person's OWN page, read twice about a second apart. Done needs positive evidence there,
+    not just "nothing looked signed out": the page has settled (same address both times, so no redirect or loop is
+    still running), shows no password box and no code step (the shared pauseSignProbe rule), and shows more than a
+    handful of controls. Structure only, never words, so any language reads the same. A read that could not see
+    the page (no `controls`) is no evidence either way; the check tabs still decide."""
+    if not _same_address(str(before.get("url") or ""), str(after.get("url") or "")):
+        return True
+    if any(p.get("passwordBox") or p.get("otpLike") for p in (before, after)):
+        return True
+    controls = after.get("controls")
+    return isinstance(controls, int) and controls <= _FEW_CONTROLS
 
 
 def self_test(definition: dict, live_obs: dict, out_obs: dict, reload_obs: dict) -> tuple[bool, str]:
@@ -346,7 +366,7 @@ def self_test(definition: dict, live_obs: dict, out_obs: dict, reload_obs: dict)
     "learn AND confirm", not just "learn"). Returns (ok, reason) — reason is a short, user-facing
     explanation of which leg failed, never raw signal data."""
     if live_obs.get("otp_like"):
-        return False, CODE_STEP_REASON
+        return False, SIGN_IN_STEP_REASON
     live_v = evaluate(definition, live_obs)["verdict"]
     if live_v != "yes":
         return False, "You don't look signed in yet. Check your details, finish signing in, then click Done again."
@@ -366,17 +386,27 @@ def self_test(definition: dict, live_obs: dict, out_obs: dict, reload_obs: dict)
 PROBE_SCRIPT = """
 () => {
   const hasPassword = !!document.querySelector('input[type="password"]');
-  // A code-entry step (texted/emailed code, MFA) is not signed in yet. Same split-box shapes as the
-  // runtime's pauseSignProbe, plus a heading that names the step (ServiceNow's
-  // "Additional Authentication Required" page matched none of the box shapes and read as signed in).
-  const otpInputs = document.querySelectorAll(
-    'input[autocomplete="one-time-code"], input[maxlength="1"][inputmode="numeric"], input[maxlength="1"][type="tel"], ' +
-    'input[maxlength="1"][type="text"], input[maxlength="1"][type="number"]'
-  );
-  const STEP_RE = /verification code|one[- ]time (pass)?code|two[- ](factor|step)|2-step|multi[- ]factor|additional authentication|\\bmfa\\b|\\botp\\b|enter (the|your) code/i;
-  const stepHeading = Array.from(document.querySelectorAll('h1, h2, h3, legend, [role="heading"]'))
-    .some((h) => STEP_RE.test((h.textContent || '').slice(0, 200)));
-  const otpLike = otpInputs.length >= 2 || !!document.querySelector('input[autocomplete="one-time-code"]') || stepHeading;
+  // A code-entry step is not signed in yet. The rule is the runtime's, copied verbatim from
+  // runtime/app/page_scripts.js (conxa-cloud/tests/test_sign_in_step_agreement.py holds them equal).
+  function pauseSignProbe() {
+    function shown(el) { return el.getClientRects().length > 0; }
+    var hasOneTimeCodeAutocomplete = Array.prototype.some.call(document.querySelectorAll('input[autocomplete="one-time-code"]'), shown);
+    var otpLikeInputCount = Array.prototype.filter.call(document.querySelectorAll('input[maxlength="1"]'), function (el) {
+      var type = (el.getAttribute("type") || "text").toLowerCase();
+      return (type === "text" || type === "tel" || type === "number") && shown(el);
+    }).length;
+    return {
+      otpLikeInputCount: otpLikeInputCount,
+      hasOneTimeCodeAutocomplete: hasOneTimeCodeAutocomplete,
+      signInStep: hasOneTimeCodeAutocomplete || otpLikeInputCount >= 2,
+    };
+  }
+  const step = pauseSignProbe();
+  // Shown controls outside the footer: still_signing_in() reads a page with only a handful as a sign-in step.
+  const controls = Array.from(document.querySelectorAll(
+    'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"], ' +
+    '[role="checkbox"], [role="radio"], [role="tab"], [role="menuitem"]'
+  )).filter((el) => el.getClientRects().length > 0 && !el.closest('footer, [role="contentinfo"]')).length;
   const markers = [];
   const seen = new Set();
   for (const el of document.querySelectorAll('button, a, [role="button"], [role="menuitem"]')) {
@@ -392,6 +422,6 @@ PROBE_SCRIPT = """
     markers.push({ role, name });
     if (markers.length >= 100) break;
   }
-  return { passwordBox: hasPassword, otpLike, markers };
+  return { passwordBox: hasPassword, otpLike: step.signInStep, controls, markers };
 }
 """
