@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Bot, PencilLine, Users, Monitor, Zap, type LucideIcon } from 'lucide-react'
-import { fetchEntitlements, type EntitlementMeter, type EntitlementMeterKey } from '@/api/usageApi'
+import { fetchEntitlements, planName, type EntitlementMeter, type EntitlementMeterKey } from '@/api/usageApi'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -8,7 +8,7 @@ const LABELS: Record<EntitlementMeterKey, string> = {
   seats: 'Seats',
   machines: 'Machines',
   execute_seats: 'Execute Seats',
-  compile_credits: 'Compile credits',
+  compile_credits: 'Builds',
   // "human_edit_tokens" is the legacy wire name — kept only for as long as
   // the backend dual-emits it; both are shown as "AI credits".
   human_edit_tokens: 'AI credits',
@@ -47,6 +47,9 @@ function barColor(pct: number) {
   if (pct >= 75) return 'bg-status-warn'
   return 'bg-zinc-400'
 }
+
+// Seats and machines in use are a headcount, not an allowance running out: "1 of 1" is not an error (BUG-002).
+const isCount = (key: EntitlementMeterKey) => key === 'seats' || key === 'machines' || key === 'execute_seats'
 
 function formatResetDate(resetAt: string | undefined) {
   if (!resetAt) return null
@@ -97,12 +100,12 @@ export function MeterBadge({ meterKey, className }: { meterKey: EntitlementMeter
         >
           <Icon className="size-3.5 shrink-0 text-zinc-500" aria-hidden />
           <span className="text-[11px] font-medium text-zinc-500">{LABELS[key]}</span>
-          <span className={cn('text-[11px] font-semibold tabular-nums', pct >= 90 && !unlimited ? 'text-status-error' : 'text-zinc-200')}>
+          <span className={cn('text-[11px] font-semibold tabular-nums', pct >= 90 && !unlimited && !isCount(key) ? 'text-status-error' : 'text-zinc-200')}>
             {valueText}
           </span>
           {!unlimited && (
             <span className="h-1 w-10 overflow-hidden rounded-full bg-white/10">
-              <span className={cn('block h-full rounded-full', barColor(pct))} style={{ width: `${pct}%` }} />
+              <span className={cn('block h-full rounded-full', barColor(isCount(key) ? 0 : pct))} style={{ width: `${pct}%` }} />
             </span>
           )}
         </div>
@@ -113,7 +116,7 @@ export function MeterBadge({ meterKey, className }: { meterKey: EntitlementMeter
           <p className="text-zinc-300">{detailText}</p>
           {usageQ.data?.reset_at || usageQ.data?.plan ? (
             <p className="text-zinc-500">
-              {[formatResetDate(usageQ.data?.reset_at) ? `Resets ${formatResetDate(usageQ.data?.reset_at)}` : null, usageQ.data?.plan ? `${usageQ.data.plan} plan` : null]
+              {[formatResetDate(usageQ.data?.reset_at) ? `Resets ${formatResetDate(usageQ.data?.reset_at)}` : null, usageQ.data?.plan ? `${planName(usageQ.data.plan)} plan` : null]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
@@ -176,7 +179,16 @@ export function EntitlementMeters({
     )
   }
 
+  const trialEnds = planName(data?.plan) === 'Trial' && data?.trial_ends_at ? new Date(
+    typeof data.trial_ends_at === 'number' ? data.trial_ends_at * 1000 : data.trial_ends_at,
+  ) : null
   return (
+    <div className="space-y-2">
+    {data?.plan ? (
+      <p className="text-sm font-medium text-white">
+        {planName(data.plan)} plan{trialEnds ? ` · ends ${trialEnds.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}
+      </p>
+    ) : null}
     <div className={cn('grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-white/8 bg-white/8', className)}>
       {meters.map((key) => {
         const meter = data?.meters?.[key]
@@ -191,11 +203,12 @@ export function EntitlementMeters({
                   {formatCount(meter.used, key)}
                 </p>
                 <p className="mt-1 text-xs text-zinc-400">
-                  {meter.unlimited ? 'used' : `of ${formatCount(meter.limit, key)}`} · {remaining} remaining
+                  {meter.unlimited ? 'used' : `of ${formatCount(meter.limit, key)}`}
+                  {isCount(key) ? ' in use' : ` · ${remaining} remaining`}
                 </p>
                 {!meter.unlimited && (
                   <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/8">
-                    <div className={cn('h-full rounded-full', barColor(pct))} style={{ width: `${pct}%` }} />
+                    <div className={cn('h-full rounded-full', barColor(isCount(key) ? 0 : pct))} style={{ width: `${pct}%` }} />
                   </div>
                 )}
               </>
@@ -205,6 +218,7 @@ export function EntitlementMeters({
           </div>
         )
       })}
+    </div>
     </div>
   )
 }

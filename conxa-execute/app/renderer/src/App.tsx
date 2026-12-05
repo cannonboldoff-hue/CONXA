@@ -293,6 +293,12 @@ export function App() {
   }, [api, refreshHistory, refreshSessions, refreshAccount]);
 
   useEffect(() => { load(); }, [load]);
+  // A skill released while Execute is open appears when the person comes back to it, without a restart.
+  useEffect(() => {
+    const refresh = () => { void api.listSkills().then((l) => { if (l.ok) setSkills(l.skills || []); }); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [api]);
 
   // Switching chats (or starting a new one) parks the other chats' browser views; they keep running.
   useEffect(() => { void api.panel.setChat({ chatId: sessionId }); }, [api, sessionId]);

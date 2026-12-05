@@ -21,6 +21,7 @@ import { ReleaseStatusBadge } from '@/components/release/ReleaseStatusBadge'
 import { accessMe, maySubmit, mySubmissions } from '@/api/accessApi'
 import {
   canPublish,
+  publishBlocker,
   derivePublishUiState,
   isValidSemver,
   stageChecklist,
@@ -68,7 +69,7 @@ function RealPublishPage() {
   }, [firstWorkflowSlug, selectedSkillSlug])
   const selectedWorkflow = workflows.find((w) => w.slug === selectedSkillSlug) ?? null
 
-  const [version, setVersion] = useState('')
+  const [typedVersion, setVersion] = useState<string | null>(null) // null until the person types one
   const [releaseNotes, setReleaseNotes] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [publishStage, setPublishStage] = useState<PublishStage | null>(null)
@@ -100,6 +101,8 @@ function RealPublishPage() {
   const currentStable = versionsQ.data?.current_stable ?? null
   const currentStableVersion = currentStable?.version ?? null
 
+  // The suggested number is real text, never a grey hint that looks filled in (BUG-013).
+  const version = typedVersion ?? (versionsQ.data ? suggestNextVersion(currentStableVersion) : '')
   const versionValue = version.trim()
   const notesValue = releaseNotes.trim()
   const versionValid = isValidSemver(versionValue)
@@ -118,7 +121,7 @@ function RealPublishPage() {
 
   const notesValid = notesValue.length > 0 && notesValue.length <= 2000
   const versionAvailable = preview ? preview.version_available && !preview.artifact_unchanged : true
-  const readyToPublish = canPublish({
+  const readiness = {
     hasPackage: Boolean(pack?.build) && Boolean(selectedSkillSlug),
     allTestsPassed,
     versionValid,
@@ -127,14 +130,16 @@ function RealPublishPage() {
     publishing,
     // Sending needs a Builder seat and permission for the group; the cloud checks both.
     canManage: maySubmit(accessQ.data),
-  })
+  }
+  const readyToPublish = canPublish(readiness)
+  const blocker = publishBlocker(readiness)
 
   const uiState = derivePublishUiState({ publishing, publishError, publishDone })
   const checklist = stageChecklist(publishStage)
 
   function handleSelectSkill(slug: string) {
     setSelectedSkillSlug(slug)
-    setVersion('')
+    setVersion(null)
     setReleaseNotes('')
     setPublishError('')
     setPublishDone(false)
@@ -165,7 +170,7 @@ function RealPublishPage() {
       )
       setPublishResult(result)
       setPublishDone(true)
-      setVersion('')
+      setVersion(null)
       setReleaseNotes('')
       void versionsQ.refetch()
       void entitlementsQ.refetch()
@@ -353,7 +358,6 @@ function RealPublishPage() {
                   <Input
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
-                    placeholder={suggestNextVersion(currentStableVersion)}
                     aria-invalid={version.length > 0 && !versionValid}
                     disabled={publishing || !allTestsPassed}
                     className="font-mono"
@@ -387,7 +391,7 @@ function RealPublishPage() {
               </div>
               <div className="mt-4 flex items-center justify-between gap-4 border-t border-border-subtle pt-4">
                 {allTestsPassed ? (
-                  <span />
+                  <span className="text-xs text-muted-foreground">{blocker}</span>
                 ) : (
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Lock className="size-3.5" aria-hidden />

@@ -187,7 +187,7 @@ export function Conversation({
   // A question nobody has answered is pinned above the composer, outside the scroll area, so it can never
   // scroll out of view or sit in older history. Its place in the history is a one-line pointer.
   const liveQuestion = useMemo(
-    () => [...items].reverse().find((i) => i.kind === 'card' && i.card_type === 'clarify_question' && (i.state === 'open' || i.state === 'failed')),
+    () => [...items].reverse().find((i) => i.kind === 'card' && i.card_type === 'clarify_question' && i.state === 'open'),
     [items],
   )
 

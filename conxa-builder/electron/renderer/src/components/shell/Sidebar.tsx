@@ -281,7 +281,7 @@ export function Sidebar({ rail }: { rail: boolean }) {
           <div className="px-2.5 pt-1 text-xs text-[#8e8e8e]">
             {(compile || aiPct !== null) && (
               <p className="truncate">
-                {compile && compile.remaining != null ? `${compile.remaining} compile credits` : null}
+                {compile && compile.remaining != null ? `${compile.remaining} builds` : null}
                 {compile && compile.remaining != null && aiPct !== null ? ' · ' : null}
                 {aiPct !== null ? `AI tokens ${aiPct}% used` : null}
               </p>

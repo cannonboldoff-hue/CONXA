@@ -584,13 +584,18 @@ app.whenReady().then(async () => {
   // Streams conxa-asset://local/<relative-path> from <studioHome>/data on demand —
   // the renderer counterpart to assets.py's asset_url(). Rejects traversal outside
   // the data dir the same way resolve_skill_asset() does on the Python side.
-  const assetsRoot = path.resolve(path.join(conxaEnv.resolve().studioHome, "data"));
+  // Both live in the signed-in account's own folder, which changes with the account, so they are read per request.
+  const accountHome = () => {
+    const home = conxaEnv.resolve().studioHome;
+    return accountMod.accountEnv(home, backendAccountKey).CONXA_ACCOUNT_HOME || home;
+  };
   // A test run's screenshots (failure.jpg, pre_step.jpg) live in the test sandbox, not under data/. They are
   // served through one narrow, validated shape -- <run id>/_evidence/<name>.jpg|png -- and nothing else in the
   // sandbox (sessions, auth, downloads) is reachable.
-  const evidenceRoot = path.resolve(path.join(conxaEnv.resolve().studioHome, "sandbox", "data", "runs"));
   const EVIDENCE_PATH = /^sandbox-evidence\/([A-Za-z0-9_.-]+)\/_evidence\/([A-Za-z0-9_.-]+\.(?:jpe?g|png))$/;
   protocol.handle("conxa-asset", (request) => {
+    const assetsRoot = path.resolve(accountHome(), "data");
+    const evidenceRoot = path.resolve(accountHome(), "sandbox", "data", "runs");
     const url = new URL(request.url);
     const relPath = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
     if (!relPath || relPath.includes("..")) {

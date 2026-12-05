@@ -76,6 +76,17 @@ export function canPublish(input: PublishReadinessInput): boolean {
   )
 }
 
+/** Why the send button is greyed, in plain words; null when it can be pressed or the page already says why. */
+export function publishBlocker(input: PublishReadinessInput): string | null {
+  if (input.publishing || !input.allTestsPassed) return null
+  if (!input.hasPackage) return 'Choose a workflow first.'
+  if (!input.canManage) return 'You need permission to send this group for approval.'
+  if (!input.versionValid) return 'Enter a version number such as 1.0.0.'
+  if (!input.versionAvailable) return 'Change the version, or change the workflow first.'
+  if (!input.notesValid) return 'Add a short note about what changed.'
+  return null
+}
+
 // --- Publishing UX states (§13 of the release-system plan) -----------------
 
 export type PublishUiState = 'idle' | 'publishing' | 'success' | 'failure'

@@ -32,8 +32,10 @@ import { WorkflowConversationPage } from '@/pages/WorkflowConversationPage'
 
 function SplashScreen() {
   return (
-    <div className="flex h-dvh items-center justify-center bg-[#090b0d]">
-      <div className="size-8 animate-pulse rounded-full bg-white/10" />
+    <div role="status" className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#090b0d]">
+      <div aria-hidden="true" className="size-8 animate-pulse rounded-full bg-white/30" />
+      <p className="text-sm text-zinc-300">Starting Build Studio…</p>
+      <p className="text-xs text-zinc-500">This can take up to 30 seconds.</p>
     </div>
   )
 }
@@ -330,7 +332,8 @@ export function App() {
             <Route path="/welcome" element={<FirstLaunchPage />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/new" element={<NewWorkflowPage />} />
-            <Route path="/chat/:chatId" element={<ChatPage />} />
+            {/* Its own key: the first message travels with the new address, and must reach a freshly mounted page (BUG-023). */}
+            <Route path="/chat/:chatId" element={<ChatPage key="thread" />} />
             <Route path="/w/:workflowId" element={<WorkflowConversationPage />} />
             <Route path="/workflows/:workflowId" element={<WorkflowRedirect />} />
             <Route path="/workflows/:workflowId/inspector" element={<InspectorPage />} />

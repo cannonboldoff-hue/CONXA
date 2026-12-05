@@ -66,7 +66,7 @@ export function CompileCard({ threadId, item }: CardProps) {
     return (
       <CardShell
         glyph="warn"
-        title="No compile credits left"
+        title="No builds left"
         footer={
           <>
             <Button variant="brand" size="sm" onClick={() => void window.conxa.openExternal(BILLING_URL)}>Add credits</Button>
@@ -126,7 +126,7 @@ export function CompileCard({ threadId, item }: CardProps) {
     <CardShell
       glyph={running ? 'run' : 'ok'}
       title={running ? 'Compiling' : 'Compiled'}
-      meta={running ? `usually under 2 minutes${credits != null ? ` · Uses 1 compile credit · ${credits} left` : ''}` : credits != null ? `${credits} compile credits left` : undefined}
+      meta={running ? `usually under 2 minutes${credits != null ? ` · Uses 1 build · ${credits} left` : ''}` : credits != null ? `${credits} builds left` : undefined}
     >
       <ol className="space-y-1.5">
         {rows.map((r) => (
@@ -302,19 +302,23 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
           )
         })}
       </ul>
-      <input
-        type="text"
-        maxLength={500} // the most any answer may be; screen words over 120 get a reason from the backend, not a silent cut
-        value={qKind === 'done_when' ? custom : own}
-        disabled={busy || !!demoAnswers}
-        onChange={(e) => (qKind === 'done_when' ? setCustom(e.target.value) : setOwn(e.target.value))}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') void (qKind === 'done_when' ? next() : sendOwn())
-        }}
-        aria-label={qKind === 'done_when' ? 'Or type words you should see on the screen when it works, and press Enter' : 'Or type what you want instead and press Enter'}
-        placeholder={qKind === 'done_when' ? 'Or type words you should see on the screen when it works, and press Enter…' : 'Or type what you want instead and press Enter…'}
-        className="mt-3 w-full rounded-[8px] border border-[var(--border-default)] bg-transparent px-3 py-2 text-sm text-[var(--text-primary)]"
-      />
+      {qKind !== 'done_when' && item.can_type === false ? (
+        <p className="mt-3 text-xs text-[var(--text-meta)]">You can ask for anything else once it’s built.</p>
+      ) : (
+        <input
+          type="text"
+          maxLength={500} // the most any answer may be; screen words over 120 get a reason from the backend, not a silent cut
+          value={qKind === 'done_when' ? custom : own}
+          disabled={busy || !!demoAnswers}
+          onChange={(e) => (qKind === 'done_when' ? setCustom(e.target.value) : setOwn(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void (qKind === 'done_when' ? next() : sendOwn())
+          }}
+          aria-label={qKind === 'done_when' ? 'Or type words you should see on the screen when it works, and press Enter' : 'Or type what you want instead and press Enter'}
+          placeholder={qKind === 'done_when' ? 'Or type words you should see on the screen when it works, and press Enter…' : 'Or type what you want instead and press Enter…'}
+          className="mt-3 w-full rounded-[8px] border border-[var(--border-default)] bg-transparent px-3 py-2 text-sm text-[var(--text-primary)]"
+        />
+      )}
     </CardShell>
   )
 }

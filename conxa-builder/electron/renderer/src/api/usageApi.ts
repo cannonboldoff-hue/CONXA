@@ -20,11 +20,19 @@ export interface EntitlementMeter {
 export interface EntitlementResponse {
   workspace_id?: string
   plan?: string
+  trial_ends_at?: string | number | null
   period?: string
   reset_at?: string
   meters?: Partial<Record<EntitlementMeterKey, EntitlementMeter>>
   entitlements_unavailable?: boolean
   error?: { code?: string; message?: string }
+}
+
+// The names people see; the stored keys stay free/starter/pro (the dashboard uses the same map).
+const PLAN_NAMES: Record<string, string> = { free: 'Trial', basic: 'Team', starter: 'Team', pro: 'Business', enterprise: 'Enterprise' }
+
+export function planName(plan?: string): string {
+  return plan ? (PLAN_NAMES[plan.toLowerCase()] ?? plan) : ''
 }
 
 export async function fetchEntitlements(): Promise<EntitlementResponse> {

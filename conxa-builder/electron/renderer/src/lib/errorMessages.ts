@@ -41,7 +41,7 @@ export const errorMessages: Record<string, string> = {
   quota_exceeded:
     "You've reached your monthly usage limit for this workspace. Upgrade your plan or wait for the next cycle.",
   compile_credit_limit_exceeded:
-    "You've used all of this month's compile credits. Upgrade your plan or wait for the next cycle.",
+    "You've used all of this month's builds. Upgrade your plan or wait for the next cycle.",
   human_edit_pool_exceeded:
     "You've used all of this month's AI Usage Credits. Upgrade your plan or wait for the next cycle.",
   seat_limit_exceeded:

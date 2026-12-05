@@ -149,6 +149,14 @@ function RemoveAppDialog({
 }
 
 /** One row of a popover "More" menu. */
+/** "3 h ago", for a time in seconds. */
+function agoText(at: number) {
+  const minutes = Math.max(1, Math.round((Date.now() / 1000 - at) / 60))
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`
+}
+
 export function MenuItem({ icon, danger, disabled, onSelect, children }: { icon: ReactNode; danger?: boolean; disabled?: boolean; onSelect: () => void; children: ReactNode }) {
   return (
     <button
@@ -382,6 +390,18 @@ export function GroupAuthWizard({
     onError: () => setCheckingAppId(null),
   })
 
+  // Sign-ins not checked lately are checked once when the page opens, one at a time (each check is bounded).
+  const autoCheckedRef = useRef(false)
+  useEffect(() => {
+    if (autoCheckedRef.current || !statusQ.data || autoStart) return
+    autoCheckedRef.current = true
+    const stale = statusQ.data.apps.filter((a) => a.state === 'ready' && !a.verified && (!appIds || appIds.includes(a.id)))
+    void (async () => {
+      for (const a of stale) await checkMut.mutateAsync(a.id).catch(() => {})
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusQ.data])
+
   if (statusQ.isLoading || !statusQ.data) {
     return <p className="px-1 py-4 text-xs text-zinc-500">Loading apps…</p>
   }
@@ -544,8 +564,8 @@ export function GroupAuthWizard({
                 <p className="mt-1.5 text-xs text-red-300">Not signed in — the session expired. Reconnect to continue.</p>
               )}
               {isUnverified && (
-                <p className="mt-1.5 text-xs text-amber-300">
-                  {app.check_note || 'Not verified recently — may have expired.'} Not signed in until confirmed.
+                <p className="mt-1.5 text-xs text-zinc-400">
+                  {app.check_note || (app.checked_at ? `Last checked ${agoText(app.checked_at)}.` : 'Not checked yet.')} Check now to confirm.
                 </p>
               )}
               {/* Amber, not red: the sign-in itself worked and is saved — it is the success URL that is suspect. */}
