@@ -316,6 +316,8 @@ def resolve_test_sandbox_dir() -> Path:
 def ensure_test_sandbox(
     runtime_dir: Path,
     app_dir: Path | None,
+    *,
+    sandbox: Path | None = None,
 ) -> tuple[Path, Path]:
     """Assemble or refresh the test sandbox — identical code path for Dev and
     Production, deliberately: Dev isolation comes from CONXA_STUDIO_HOME pointing
@@ -333,7 +335,7 @@ def ensure_test_sandbox(
     app_version changes (a new local build, in Dev; a new download, in Production).
     Skill-packs are NOT staged here — callers do that via sync_skill_pack().
     """
-    sandbox = resolve_test_sandbox_dir()
+    sandbox = sandbox or resolve_test_sandbox_dir()
     conxa_dir = sandbox / ".conxa"
     data_dir = sandbox / "data"
 

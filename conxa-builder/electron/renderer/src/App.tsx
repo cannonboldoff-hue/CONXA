@@ -22,6 +22,7 @@ import { InspectorPage } from '@/pages/InspectorPage'
 import { HumanEditListPage } from '@/pages/HumanEditListPage'
 import { AppMapPage } from '@/pages/AppMapPage'
 import { PublishPage } from '@/pages/PublishPage'
+import { MyWorkflowsPage } from '@/pages/MyWorkflowsPage'
 import { ChatPage } from '@/pages/ChatPage'
 import { NewWorkflowPage } from '@/pages/NewWorkflowPage'
 import { FirstLaunchPage } from '@/pages/FirstLaunchPage'
@@ -100,6 +101,10 @@ function AccessGate({ children, onSignOut }: { children: React.ReactNode; onSign
   const removed = (q.error as { code?: string } | null)?.code === 'account_revoked' || q.data?.status === 'revoked'
   const noSeat = q.data && !q.data.is_admin && !q.data.roles.builder
   if (!removed && !noSeat) return <>{children}</>
+  // No Builder seat but allowed to run something: the app is just their workflows.
+  if (!removed && Object.values(q.data?.groups ?? {}).some((perms) => perms.includes('run'))) {
+    return <MyWorkflowsPage />
+  }
 
   return (
     <BlockingNotice
@@ -343,6 +348,7 @@ export function App() {
             <Route path="/human-edit" element={<HumanEditListPage />} />
             <Route path="/app-maps" element={<AppMapPage />} />
             <Route path="/publish" element={<PublishPage />} />
+            <Route path="/my-workflows" element={<MyWorkflowsPage />} />
             <Route path="/settings" element={<OpenSettings />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>

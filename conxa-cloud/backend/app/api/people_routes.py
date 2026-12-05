@@ -2,6 +2,7 @@
 
 Admin routes need the dashboard (``require_admin``). ``/me`` lives in ``product_routes``.
 The two ``/agent-auth`` start/token routes are public: an installed runtime has no session.
+``/computer-sign-in`` needs the signed-in person.
 """
 
 from __future__ import annotations
@@ -13,7 +14,10 @@ from pydantic import BaseModel, Field
 
 from conxa_core.config import settings
 from conxa_core.db import db_get
+from conxa_core.sync_paths import DEFAULT_GENERATION, sync_delta_path
+from conxa_core.workspace import workspace_dir_slug
 
+from app.api import publish_routes
 from app.api.deps import current_principal, entitlement_http_error
 from app.services.saas import add_audit_event
 from app.services import access, agent_auth
@@ -54,6 +58,11 @@ class AccessSettingsBody(BaseModel):
 class AgentStartBody(BaseModel):
     slug: str = Field(..., min_length=1, max_length=128)
     sync_token: str = Field(default="", max_length=256)
+    install_id: str = Field(..., min_length=1, max_length=96)
+    device_name: str = Field(default="", max_length=128)
+
+
+class ComputerSignInBody(BaseModel):
     install_id: str = Field(..., min_length=1, max_length=96)
     device_name: str = Field(default="", max_length=128)
 
@@ -165,6 +174,47 @@ def put_group_access(group_id: str, body: GroupAccessBody, request: Request) -> 
 def put_access_settings(body: AccessSettingsBody, request: Request) -> dict[str, Any]:
     principal = _admin(request)
     return access.save_settings(principal.workspace_id, body.model_dump(exclude_unset=True))
+
+
+# ── This computer signs in as the person (Conxa app) ────────────────────────
+
+
+@router.post("/computer-sign-in")
+def post_computer_sign_in(body: ComputerSignInBody, request: Request) -> dict[str, Any]:
+    """The signed-in app asks for the token this computer downloads the person's workflows with.
+
+    No code to confirm: the caller already proved who they are. A person with no group they may run
+    gets a token too, and an empty list, so nothing has to be repeated once the admin grants one.
+    """
+    principal = current_principal(request)
+    me = _run(access.me, principal)
+    if me["status"] != "active":
+        raise entitlement_http_error(EntitlementError("agent_access_denied", 403))
+    slug = workspace_dir_slug(principal.workspace_id)
+    email = me["email"] or principal.user_id
+    token = agent_auth.issue(
+        slug=slug, workspace_id=principal.workspace_id, email=email, user_id=principal.user_id,
+        admin=me["is_admin"], install_id=body.install_id, device_name=body.device_name,
+    )
+    api_base = publish_routes._api_base(request)
+    stored = db_get("tracking_tokens", slug)
+    tracking_token = (stored or {}).get("token") or publish_routes._tracking_token(
+        slug, principal.workspace_id, "computer", principal.user_id
+    )
+    return {
+        "workspace_id": slug,
+        "email": email,
+        "token": token,
+        "sync_endpoint": f"{api_base}{sync_delta_path(slug)}",
+        "tracking": {
+            "enabled": True,
+            "tracking_url": f"{api_base}/api/v1/workflows/{DEFAULT_GENERATION}/{slug}/tracking/events",
+            "tracking_token": tracking_token,
+            "workspace_id": slug,
+            "schema_version": 1,
+            "protocol_version": 1,
+        },
+    }
 
 
 # ── Agent device sign-in ────────────────────────────────────────────────────

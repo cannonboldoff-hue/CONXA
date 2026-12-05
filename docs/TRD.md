@@ -805,6 +805,8 @@ Contracts and KV shapes: `docs/Backend-Schema.md` §5.1d. Product flow: `docs/Ap
 
 ### 5.6 Skill Sync
 
+**Sign-in sync (2026-12-05, local-first LF-1).** The Conxa app signs the computer in as the person: `POST /api/v1/computer-sign-in` returns a machine token (`cxa_…`, the same kind as device sign-in), the sync endpoint and the tracking block. `conxa_compile/computer_runtime.py` writes them into the account's own runtime folder (`<account>/computer/`): `pack.json` with no company `sync_token`, and `data/identity/agent_<ws>.json`. `conxa-runtime sync` then downloads only released workflows in groups the person may run; a revoked person's computer is answered with an empty list. A run is the runtime's normal `execute_skill`, recovery capped at tier 2.
+
 ```mermaid
 sequenceDiagram
     participant RT as Runtime (sync.js)

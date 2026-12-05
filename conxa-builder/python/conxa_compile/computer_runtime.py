@@ -1,0 +1,180 @@
+"""The signed-in person's released workflows, on this computer.
+
+Conxa signs the computer in as the person, the runtime downloads what that person's groups may run,
+and a run happens here. Nothing here is a Studio test: it is the real run of a released workflow.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import platform
+import re
+import subprocess
+import uuid
+from pathlib import Path
+from typing import Any, Callable
+
+from conxa_compile import conxa_runtime
+
+_AWAITING_META = "conxa/awaiting_auth"
+_SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
+
+
+class ComputerRuntimeError(RuntimeError):
+    pass
+
+
+def home() -> Path:
+    """The account's own runtime folder, apart from the test sandbox."""
+    return conxa_runtime.resolve_test_sandbox_dir().parent / "computer"
+
+
+def prepare() -> tuple[Path, Path]:
+    """``(conxa_dir, data_dir)`` with the current engine in place."""
+    runtime_dir = conxa_runtime.resolve_runtime_dir()
+    if runtime_dir is None:
+        raise ComputerRuntimeError("Conxa is still setting up on this computer. Try again in a minute.")
+    return conxa_runtime.ensure_test_sandbox(runtime_dir, conxa_runtime._bootstrap_app_dir(), sandbox=home())
+
+
+def _safe_workspace(workspace_id: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", workspace_id or ""):
+        raise ValueError(f"invalid workspace id: {workspace_id!r}")
+    return workspace_id
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _write_json(path: Path, value: dict[str, Any], mode: int = 0o644) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(value, handle)
+    os.replace(tmp, path)
+
+
+def install_id(data_dir: Path) -> str:
+    """The same file and shape as runtime/app/install_identity.js, so the cloud sees one computer."""
+    path = data_dir / "identity" / "install_id"
+    try:
+        stored = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        stored = ""
+    if re.fullmatch(r"[A-Za-z0-9_-]{12,96}", stored):
+        return stored
+    stored = str(uuid.uuid4())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(stored, encoding="utf-8")
+    return stored
+
+
+def write_sign_in(conxa_dir: Path, data_dir: Path, grant: dict[str, Any]) -> None:
+    workspace_id = _safe_workspace(str(grant.get("workspace_id") or ""))
+    pack_path = conxa_dir / "skill-packs" / workspace_id / "pack.json"
+    pack = _read_json(pack_path)
+    pack.pop("sync_token", None)
+    pack.pop("last_synced", None)  # the person asked: do not wait out the five-minute rest
+    pack.update(workspace_id=workspace_id, sync_endpoint=grant["sync_endpoint"], tracking=grant.get("tracking") or {})
+    pack.setdefault("skills", [])
+    _write_json(pack_path, pack)
+    _write_json(
+        data_dir / "identity" / f"agent_{workspace_id}.json",
+        {"token": grant["token"], "email": grant.get("email") or ""},
+        mode=0o600,
+    )
+
+
+def sign_in(api: Callable[..., dict[str, Any]], conxa_dir: Path, data_dir: Path) -> None:
+    """``api(path, method=..., body=...)`` is the signed-in cloud call (backend._cloud_json)."""
+    grant = api(
+        "/api/v1/computer-sign-in",
+        method="POST",
+        body={"install_id": install_id(data_dir), "device_name": platform.node()[:128]},
+    )
+    write_sign_in(conxa_dir, data_dir, grant)
+
+
+def _env(data_dir: Path) -> dict[str, str]:
+    return {"CONXA_DATA_DIR": str(data_dir)}
+
+
+def download(conxa_dir: Path, data_dir: Path) -> None:
+    """Ask the engine to fetch what this person may run, and to remove what they may not."""
+    exe = conxa_runtime._runtime_exe(conxa_dir)
+    if exe is None:
+        raise ComputerRuntimeError("Conxa's engine is missing on this computer.")
+    env = {
+        **os.environ,
+        **_env(data_dir),
+        "CONXA_DIR": str(conxa_dir),
+        "CONXA_APP_DIR": str(conxa_dir / "conxa-app"),
+        "CONXA_SKIP_SELF_UPDATE": "1",
+    }
+    done = subprocess.run(
+        [str(exe), "sync"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        timeout=_SYNC_TIMEOUT_S, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if done.returncode != 0:
+        raise ComputerRuntimeError("Your workflows could not be downloaded. Check your connection and try again.")
+    (data_dir / "cache" / "manifests.json").unlink(missing_ok=True)
+
+
+def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
+    """Only what each pack lists: files left on disk after access was taken away are not runnable."""
+    out: list[dict[str, Any]] = []
+    root = conxa_dir / "skill-packs"
+    for pack_dir in sorted(root.iterdir()) if root.is_dir() else []:
+        pack = _read_json(pack_dir / "pack.json")
+        groups = pack.get("skill_groups") or {}
+        for slug in pack.get("skills") or []:
+            current = pack_dir / (groups.get(slug) or "_default") / slug / "current"
+            manifest = _read_json(current / "manifest.json")
+            if not manifest:
+                continue
+            out.append({
+                "workspace_id": pack_dir.name,
+                "skill": slug,
+                "name": manifest.get("name") or slug,
+                "description": manifest.get("description") or "",
+                "inputs": _read_json(current / "inputs.json").get("inputs") or [],
+            })
+    return out
+
+
+def _text(result: dict[str, Any]) -> str:
+    return "\n".join(
+        str(c.get("text") or "") for c in result.get("content") or [] if isinstance(c, dict) and c.get("type") == "text"
+    ).strip()
+
+
+def run_workflow(
+    call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any]
+) -> dict[str, Any]:
+    """``{"ok", "message"}``. A run waiting for the person to sign in to a website is followed to its end."""
+    result = call("execute_skill", {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": True})
+    waiting = (result.get("_meta") or {}).get(_AWAITING_META)
+    if not waiting:
+        message = _text(result)
+        return {"ok": message.startswith("Done."), "message": message}
+    while True:
+        try:
+            status = json.loads(_text(call("get_execution_status", {"run_id": waiting["run_id"], "wait_seconds": 30})))
+        except ValueError:
+            status = {}
+        if status.get("state") not in ("running", "awaiting_auth"):
+            return {"ok": status.get("state") == "completed",
+                    "message": str(status.get("summary") or "The run could not be followed.")}
+
+
+def call_tool(conxa_dir: Path, data_dir: Path) -> Callable[[str, dict[str, Any]], dict[str, Any]]:
+    from conxa_compile.runtime_tool import call_runtime_tool
+
+    return lambda tool, args: call_runtime_tool(conxa_dir, tool, args, conxa_dir=conxa_dir, env=_env(data_dir))

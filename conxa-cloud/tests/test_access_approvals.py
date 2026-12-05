@@ -381,3 +381,43 @@ def test_an_org_admin_can_run_a_new_group_and_access_changes_are_audited():
     events = client.get("/api/v1/audit-events", headers=ADMIN).json()["audit_events"]
     assert any(e["action"] == "group_access_change" and e["actor"] for e in events)
 
+
+
+# ── Conxa signs this computer in as the person ──────────────────────────────
+
+
+def _computer_sign_in(person: str, install: str = "pc1"):
+    return client.post(
+        "/api/v1/computer-sign-in", json={"install_id": install, "device_name": "Laptop"}, headers=_as(person)
+    )
+
+
+def test_signing_in_to_conxa_gives_this_computer_the_persons_workflows():
+    _live_skill()
+    res = _computer_sign_in(RIA)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["workspace_id"] == SLUG and body["email"] == RIA
+    assert body["sync_endpoint"].endswith(f"/{SLUG}/skill-packs/delta")
+    assert body["tracking"]["tracking_token"]
+    assert [s["name"] for s in _delta(body["token"]).json()["skills"]] == ["quote"]
+
+
+def test_a_person_with_no_run_permission_gets_an_empty_computer():
+    _live_skill()
+    token = _computer_sign_in(SAM).json()["token"]  # builds in Sales, may not run it
+    assert _delta(token).json()["skills"] == []
+
+
+def test_someone_not_on_the_roster_cannot_sign_a_computer_in():
+    assert _computer_sign_in("stranger@acme.test").status_code == 403
+
+
+def test_signing_in_again_on_the_same_computer_replaces_its_token_and_revoke_empties_it():
+    _live_skill()
+    first = _computer_sign_in(RIA).json()["token"]
+    second = _computer_sign_in(RIA).json()["token"]
+    assert _delta(first, "a").status_code == 401
+    client.post(f"/api/v1/people/{RIA}/revoke", headers=ADMIN)
+    assert _computer_sign_in(RIA).status_code == 401  # a revoked person is refused everywhere
+    assert _delta(second, "b").json() == {"skills": [], "sign_in_required": False}

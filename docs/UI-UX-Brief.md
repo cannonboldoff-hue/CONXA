@@ -311,6 +311,12 @@ Compile/Re-compile opens a log panel under the workflow's row on the Group Page 
 
 ---
 
+### 2.9a My workflows (`MyWorkflowsPage.tsx`, route `/my-workflows`) — added 2026-12-05
+
+What the admin shared with this person, run on this computer. Opening the page (and **Refresh**) signs the computer in and downloads. Each workflow is a card with its inputs (passwords hidden), a **Run** button, and a plain result line; the engine's own message is behind that line. A person with run permission and no Builder seat sees only this page. Running history and asking during a run come later (LF-3, LF-6).
+
+---
+
 ### 2.10 Testing a workflow (no standalone page — `GroupPage.tsx`)
 
 **Purpose:** Run a compiled workflow against the local runtime for validation.

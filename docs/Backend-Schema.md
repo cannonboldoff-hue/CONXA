@@ -3421,6 +3421,7 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 ### Endpoints (under `/api/v1`)
 - Any signed-in: `GET /me`, `GET|POST /agent-auth/pending|approve`.
 - Public: `POST /agent-auth/start`, `POST /agent-auth/token`.
+- Signed-in app (2026-12-05): `POST /computer-sign-in` `{install_id, device_name}` returns `{workspace_id, email, token, sync_endpoint, tracking}`. Signing in again on the same computer replaces that computer's token. A person with no run permission gets a token and an empty skill list; a revoked person is refused (401).
 - Admin (dashboard): `GET|POST /people`, `PATCH /people/{email}`, `POST /people/{email}/revoke|reinvite|reassign`, `GET|DELETE /people/{email}/devices`, `GET|PUT /groups/{id}/access`, `GET /groups/{id}/delete-impact`, `DELETE /groups/{id}`, `POST /groups/{id}/restore`, `GET /approvals`, `POST /approvals/groups/{id}`, `POST /workflows/{gen}/releases/{v}/reject`, `PUT /access/settings`, `GET|PUT /access/storage`, `POST /access/storage/test`, `GET /usage/breakdown`.
 - Builder: `GET /me/submissions`, `POST /workflows/{gen}/releases/{v}/withdraw`, `GET /usage/compiles[/{id}]`, `GET /studio-sync/status|manifest|files/{sha}`, `POST /studio-sync/files[/target]`, `POST /studio-sync/bundles/{id}/commit`.
 - Changed: publish takes `workflow_id`; compile reserve takes `group_id`; subscription create takes `interval`; run analytics and audit events are admin only.

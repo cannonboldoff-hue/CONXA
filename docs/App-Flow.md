@@ -1070,3 +1070,10 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 3. Conxa's build system makes a Windows `.exe` and a Mac `.pkg`. When each is done its row says Ready with a Download button.
 4. The admin sends the right file to each person. On Windows it runs without a prompt; on a Mac the installer asks for the Mac's password once. Skills then arrive by the normal first sync.
 5. Build Studio's Build Installer page points to this dashboard page. On Windows the older local build stays available under the same page; a Mac never builds installers itself.
+
+## Getting and running shared workflows (2026-12-05)
+
+1. The admin approves a workflow and releases it to a group.
+2. A member of that group opens Conxa, signs in, and opens **My workflows**. Conxa downloads what they may run.
+3. They fill in the values and press **Run**. The run happens on their computer. If a website asks them to sign in, the run waits and starts by itself afterwards.
+4. If the admin takes access away, the workflows leave the computer at the next refresh.

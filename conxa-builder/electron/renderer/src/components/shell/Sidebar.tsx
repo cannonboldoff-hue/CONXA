@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Map as MapIcon,
   MessageSquare,
+  Play,
   Plus,
   Search,
   UploadCloud,
@@ -169,6 +170,7 @@ export function Sidebar({ rail }: { rail: boolean }) {
     >
       <nav className="space-y-0.5 px-2" aria-label="Primary">
         <NavItem to="/chat" icon={MessageSquare} label="Chat" rail={rail} />
+        <NavItem to="/my-workflows" icon={Play} label="My workflows" rail={rail} />
         <button
           type="button"
           data-tour="new-group"

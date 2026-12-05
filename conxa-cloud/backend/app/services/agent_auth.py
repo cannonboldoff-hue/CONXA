@@ -99,25 +99,35 @@ def exchange(device_code: str) -> dict[str, Any]:
         if row.get("status") != "approved":
             raise EntitlementError("agent_code_expired", 410)
         store.set(_CODES, key, {**row, "status": "consumed"})
+    token = issue(
+        slug=row["slug"], workspace_id=row["workspace_id"], email=row["email"], user_id=row.get("user_id", ""),
+        admin=bool(row.get("admin")), install_id=row["install_id"], device_name=row["device_name"],
+    )
+    return {"status": "approved", "token": token, "email": row["email"]}
+
+
+def issue(
+    *, slug: str, workspace_id: str, email: str, user_id: str, admin: bool, install_id: str, device_name: str
+) -> str:
+    """A new machine token for a person already proven. Signing in again replaces the old one."""
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
     now = time.time()
-    # One live token per person per machine: signing in again replaces the old one.
-    for old_key, old in _tokens_for(row["workspace_id"], row["email"]):
-        if old.get("install_id") == row["install_id"] and old.get("slug") == row["slug"]:
+    for old_key, old in _tokens_for(workspace_id, email):
+        if old.get("install_id") == install_id and old.get("slug") == slug:
             db_delete(_TOKENS, old_key)
     db_set(_TOKENS, _hash(token), {
         "token_id": _hash(token),
-        "workspace_id": row["workspace_id"],
-        "slug": row["slug"],
-        "email": row["email"],
-        "user_id": row.get("user_id", ""),
-        "admin": bool(row.get("admin")),
-        "install_id": row["install_id"],
-        "device_name": row["device_name"],
+        "workspace_id": workspace_id,
+        "slug": slug,
+        "email": email,
+        "user_id": user_id,
+        "admin": admin,
+        "install_id": install_id,
+        "device_name": device_name,
         "created_at": now,
         "last_seen": now,
     })
-    return {"status": "approved", "token": token, "email": row["email"]}
+    return token
 
 
 def lookup(token: str | None) -> dict[str, Any] | None:
