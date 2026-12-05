@@ -14,6 +14,8 @@ _KINDS = {
     "unconfirmed": ("couldnt_confirm", "proof_failed", "sent_no_result"),
     "input": ("bad_input", "branch_no_match"),
     "ambiguous": ("pick_ambiguous",),
+    "not_found": ("not_found", "frame_not_found"),
+    "file_not_downloaded": ("file_not_downloaded",),
     "unanswered": ("question_unanswered",),
     "human_check": ("fault_human_check",),
     "stopped_by_person": ("cancelled", "fork_option_stop", "fork_stopped_by_user"),

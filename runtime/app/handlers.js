@@ -1036,10 +1036,17 @@ const HANDLERS = {
   // see anything the person copied. So a read binds ONLY into this run's inputs (never an event, a
   // failure report or the run's outputs -- see run.js declaredOutputNames), and no error message here
   // ever contains clipboard text.
-  clipboard_write: async (page, step, inputs) => {
+  clipboard_write: async (page, step, inputs, ctx) => {
     const text = interpolate(String(step.value ?? ""), inputs);
     if (!text.trim()) throw clipboardError("there is no text to copy");
     await grantClipboard(page);
+    // The first write of a run keeps what the person had copied, to put it back when the run ends (restoreClipboard).
+    // A value that cannot be read is left alone: it is never overwritten with a guess.
+    const keep = ctx && ctx.runKeep;
+    if (keep && keep.clipboardKept === undefined) {
+      const before = await evalOn(page, pageScripts.clipboardRead, undefined, CLIPBOARD_DEADLINE_MS).catch(() => null);
+      keep.clipboardKept = typeof before === "string" ? before : null;
+    }
     const wrote = await evalOn(page, pageScripts.clipboardWrite, text, CLIPBOARD_DEADLINE_MS).catch(clipboardBlocked);
     if (wrote === EVAL_TIMED_OUT) throw clipboardNoAnswer();
   },
@@ -1054,6 +1061,17 @@ const HANDLERS = {
     inputs[name] = text;
   },
 };
+
+/** Put back what the person had copied before the run's first clipboard_write. Best effort, bounded, never throws. */
+async function restoreClipboard(keep, page) {
+  if (!keep || typeof keep.clipboardKept !== "string") return;
+  const kept = keep.clipboardKept;
+  keep.clipboardKept = undefined;
+  try {
+    if (!page || (typeof page.isClosed === "function" && page.isClosed())) return;
+    await evalOn(page, pageScripts.clipboardWrite, kept, CLIPBOARD_DEADLINE_MS);
+  } catch (_) { /* the person's clipboard stays as the run left it */ }
+}
 
 function clipboardError(why) {
   return Object.assign(new Error(`Clipboard: ${why}.`), { badInput: true });
@@ -1108,7 +1126,7 @@ HANDLERS["download_observed"] = async (_page, _step, inputs, ctx) => {
   const noDownload = (why) => {
     throw Object.assign(
       new Error(`Expected a file download at this step, but ${why}.`),
-      { badInput: true },
+      { badInput: true, fileNotDownloaded: true },
     );
   };
   if (!queue) noDownload("no download tracking was set up for this run");
@@ -1419,6 +1437,7 @@ function applyStepOverrides(steps, overrides, opts = {}) {
 }
 
 module.exports = {
+  restoreClipboard,
   NOOP_STEP_TYPES,
   PRE_DISPATCH_STEP_TYPES,
   probePresent,

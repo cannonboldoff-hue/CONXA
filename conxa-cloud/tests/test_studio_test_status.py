@@ -65,7 +65,7 @@ def test_a_process_is_never_reused_for_a_different_env(monkeypatch, tmp_path):
     for env in (PARK_ENV, dict(PARK_ENV), None):
         runtime_tool.call_runtime_tool(tmp_path, "execute_skill", {}, env=env)
     assert len(spawned) == 2   # the same env reuses its process; no env gets another, with the default 3 minute pause
-    assert timers[0] == timers[1] == 960 and timers[2] == 300
+    assert timers[0] == timers[1] == 960 and timers[2] == runtime_tool._IDLE_TIMEOUT_S
 
 
 # ── BUILD-96 (3) + BUILD-107 (4): the real test command ─────────────────────────────────────

@@ -52,3 +52,12 @@ def test_only_a_failed_scheduled_run_sends_an_email(monkeypatch, sent):
     tracking_routes._audit_runs({**base, "workflow_id": "ok", "events": [{"e": "wf_ok", "trig": "sched"}]})
     assert [s[0] for s in sent] == ["p@x.com"]
     assert "signed out" in sent[0][2]
+
+
+def test_sharing_the_shape_of_a_failure_is_off_until_the_admin_allows_it():
+    ws = f"w_{uuid.uuid4().hex[:8]}"
+    assert mailer.shares_failure_shape(ws) is False
+    mailer.set_failure_shape(ws, True)
+    assert mailer.shares_failure_shape(ws) is True and mailer.emails_on(ws) is True   # the other switch is untouched
+    mailer.set_emails(ws, False)
+    assert mailer.shares_failure_shape(ws) is True                                   # and the reverse

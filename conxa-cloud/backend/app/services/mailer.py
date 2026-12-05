@@ -38,7 +38,16 @@ def emails_on(workspace_id: str) -> bool:
 
 
 def set_emails(workspace_id: str, on: bool) -> None:
-    db_set(_SETTING_NS, workspace_id, {"scheduled_stop_email": bool(on)})
+    db_set(_SETTING_NS, workspace_id, {**(db_get(_SETTING_NS, workspace_id) or {}), "scheduled_stop_email": bool(on)})
+
+
+def shares_failure_shape(workspace_id: str) -> bool:
+    """The admin's permission for the page shape (no values) of a failure Conxa has no rule for to be reported. Default off."""
+    return (db_get(_SETTING_NS, workspace_id) or {}).get("share_failure_shape") is True
+
+
+def set_failure_shape(workspace_id: str, on: bool) -> None:
+    db_set(_SETTING_NS, workspace_id, {**(db_get(_SETTING_NS, workspace_id) or {}), "share_failure_shape": bool(on)})
 
 
 def _send(to: str, subject: str, text: str) -> bool:

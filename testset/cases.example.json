@@ -1,0 +1,3 @@
+[
+  {"rung": "easy", "workspace_id": "ws_example", "skill": "pay-invoice", "inputs": {"invoice": "INV-7"}, "expect": "Invoice INV-7", "changed": false}
+]

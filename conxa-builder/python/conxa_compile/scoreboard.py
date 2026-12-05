@@ -89,6 +89,30 @@ def tally(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def five_numbers(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The numbers the nightly run is judged by. A row may say ``changed`` (the site changed since the last night),
+    ``fix_seconds`` (how long a repair took), ``ai_fix`` ("success", "held" or "failed") and ``kind`` (what the site
+    changed, for runs that healed themselves)."""
+    def share(part: int, whole: int) -> float | None:
+        return round(part / whole, 3) if whole else None
+
+    steady = [r for r in rows if not r.get("changed")]
+    fixes = [r for r in rows if r.get("ai_fix")]
+    healed = [r for r in rows if r.get("changed") and r.get("verdict") == "success"]
+    by_kind: dict[str, int] = {}
+    for r in healed:
+        by_kind[str(r.get("kind") or "unknown")] = by_kind.get(str(r.get("kind") or "unknown"), 0) + 1
+    times = sorted(float(r["fix_seconds"]) for r in rows if r.get("fix_seconds") is not None)
+    return {
+        "success_while_unchanged": share(sum(r["verdict"] == "success" for r in steady), len(steady)),
+        "wrong_actions": sum(r["verdict"] == "wrong" for r in rows),
+        "median_seconds_to_fix": times[len(times) // 2] if times else None,
+        "ai_fix_success": share(sum(r["ai_fix"] == "success" for r in fixes), len(fixes)),
+        "ai_fix_held_for_approval": sum(r["ai_fix"] == "held" for r in fixes),
+        "self_healed_by_kind": by_kind,
+    }
+
+
 def run(cases: list[dict[str, Any]], one: Callable[[dict[str, Any]], dict[str, Any]], log: Path,
         memory: Callable[[], int] | None = None) -> list[dict[str, Any]]:
     rows = []
@@ -121,7 +145,7 @@ def main(argv: list[str]) -> int:
     rows = run(cases, lambda c: cr.run_workflow(call, c["workspace_id"], c["skill"], c.get("inputs") or {}),
                Path(argv[1] if len(argv) > 1 else "scores.jsonl"), memory=used_mb)
     table = tally(rows)
-    print(json.dumps(table, indent=2))
+    print(json.dumps({"by_rung": table, "five_numbers": five_numbers(rows)}, indent=2))
     return 1 if any(t["wrong"] or t["over_memory"] for t in table.values()) else 0
 
 

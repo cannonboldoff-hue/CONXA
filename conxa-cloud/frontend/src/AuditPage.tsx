@@ -274,7 +274,16 @@ export function AuditPage() {
     }, null)
     const failures = events.filter((event) => event.action === 'run_failed')
     const known = failures.filter((event) => event.metadata?.kind && event.metadata.kind !== 'unknown')
+    // Known share per week for the last four weeks, newest first: the number should climb as rules are added.
+    const week = 7 * 86_400
+    const nowS = Date.now() / 1000
+    const trend = [0, 1, 2, 3].map((n) => {
+      const inWeek = failures.filter((e) => nowS - e.created_at >= n * week && nowS - e.created_at < (n + 1) * week)
+      const knownIn = inWeek.filter((e) => e.metadata?.kind && e.metadata.kind !== 'unknown')
+      return inWeek.length ? `${Math.round((knownIn.length / inWeek.length) * 100)}%` : '–'
+    })
     return {
+      trend,
       failures: failures.length,
       knownShare: failures.length ? Math.round((known.length / failures.length) * 100) : null,
       total: events.length,
@@ -340,7 +349,7 @@ export function AuditPage() {
               <SummaryMetric
                 label="Failures of a known kind"
                 value={summary.knownShare === null ? 'None failed' : `${summary.knownShare}%`}
-                detail={`${summary.failures} runs did not finish`}
+                detail={`${summary.failures} runs did not finish. By week (newest first): ${summary.trend.join(' · ')}`}
                 icon={Database}
               />
               <SummaryMetric

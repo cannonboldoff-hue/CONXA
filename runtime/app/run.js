@@ -91,6 +91,7 @@ const {
   answerDialog,
   recordedDialogType,
   promptAnswer,
+  restoreClipboard,
 } = require("./handlers");
 const {
   recoverWithSelector,
@@ -220,6 +221,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
     if (cause.forkDecisionNeeded) err.forkDecisionNeeded = true;
     if (cause.badInput) err.badInput = true;
     if (Array.isArray(cause.tiedLabels)) err.tiedLabels = cause.tiedLabels;
+    if (cause.fileNotDownloaded) err.fileNotDownloaded = true;
     if (cause.agentSpanRefused) err.agentSpanRefused = cause.agentSpanRefused;
     if (cause.handoverFailed) err.handoverFailed = true;
     if (cause.handoverTimedOut) err.handoverTimedOut = true;
@@ -1420,7 +1422,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   let primaryErr = null;
   const queuedBefore =Array.isArray(ctx.dialogQueue) ? ctx.dialogQueue.length : 0; // boxes already open (BUILD-106 (1))
   try {
-    const io = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue };
+    const io = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue, runKeep: state };
     await executeStep(page, step, state.inputs, io);
     failOnUnexpectedAlert(ctx, state, step, i, nextStep, preShot);
     await askAboutNativeQuestion(ctx, state, step, i, page, nextStep, queuedBefore, stateBaseline);
@@ -1553,7 +1555,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       } else {
         ctx.tracker.emit("settle_retry", { si: i, waited: settle.waitedMs, phase: "action", ok: settle.settled });
         try {
-          const io2 = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue };
+          const io2 = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue, runKeep: state };
           await executeStep(page, step, state.inputs, io2);
           const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue);
           emitVerifyResult(ctx, i, verdict2);
@@ -2798,6 +2800,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
 
   let endedAt = null;
   let pausedOnBox = false;
+  let paused = false;
   const ran = new Set(); // source_step_key of every step that executed and passed (feeds resolveLaterProofs)
   const stepPages = []; // the tab each top-level step ended on, for the goal check
   try {
@@ -2835,12 +2838,15 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     // A failure after (or inside) a half-finished list still says what happened to each item.
     if (e && typeof e === "object" && state.proof.items.length) e.items = state.proof.items.slice();
     pausedOnBox = !!(e && e.forkPause && e.info && e.info.native);
+    paused = !!(e && (e.forkPause || e.guardPause || e.handoverPause || e.spanPause || e.proofPause));
     throw e;
   } finally {
     closeNotebook(ctx); // however the plan ends, no listener outlives it
     // An OK/Cancel box nobody answered is pressed Cancel before the run ends, never left open: a host panel's view
     // outlives the run, and OK pressed there later would still act (BUILD-117 (4)). Only the pause asking about it keeps it.
     if (!pausedOnBox) await dismissNativeQuestions(dialogQueue);
+    // What the person had copied goes back when the run is over; a pause is not the end, a page may still paste.
+    if (!paused && state.clipboardKept !== undefined) await restoreClipboard(state, state.prevPage || startPage);
   }
   // The run is not over while an alert nobody answered is still up: the app spoke after the last step.
   if (endedAt === null && steps.length) failOnUnexpectedAlert(ctx, state, steps[steps.length - 1], steps.length - 1, null, null);

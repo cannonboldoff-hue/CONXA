@@ -35,7 +35,7 @@ _ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 # and it's skipped entirely for Studio's watch-mode test runs anyway). This covers a
 # realistic test -> tweak workflow -> retest cadence without leaving a Chromium-
 # holding process alive indefinitely once the user steps away.
-_IDLE_TIMEOUT_S = 300
+_IDLE_TIMEOUT_S = 120   # was 300: a cached engine and its browser idle are the biggest part of the 8 GB budget (LF-10)
 
 
 def _idle_timeout_s(env: dict[str, str] | None) -> float:

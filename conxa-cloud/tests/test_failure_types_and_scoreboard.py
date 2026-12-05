@@ -44,3 +44,23 @@ def test_a_run_over_the_memory_limit_is_counted(tmp_path):
     rows = scoreboard.run([{"rung": "easy", "skill": "a"}], lambda c: {"ok": True, "message": "Done."},
                           tmp_path / "s.jsonl", memory=lambda: 1500)
     assert rows[0]["peak_mb"] == 1500 and scoreboard.tally(rows)["easy"]["over_memory"] == 1
+
+
+def test_the_new_failures_have_kinds():
+    assert [kind_of(c) for c in ("pick_ambiguous", "question_unanswered", "file_not_downloaded", "not_found")] == [
+        "ambiguous", "unanswered", "file_not_downloaded", "not_found"]
+
+
+def test_the_five_numbers_separate_a_changed_site_from_a_steady_one():
+    rows = [
+        {"verdict": "success"}, {"verdict": "success"}, {"verdict": "wrong"},                       # steady: 2 of 3
+        {"verdict": "success", "changed": True, "kind": "element_moved", "fix_seconds": 30},
+        {"verdict": "stopped", "changed": True, "ai_fix": "held", "fix_seconds": 90},
+        {"verdict": "success", "changed": True, "ai_fix": "success", "kind": "popup", "fix_seconds": 60},
+    ]
+    got = scoreboard.five_numbers(rows)
+    assert got["success_while_unchanged"] == 0.667 and got["wrong_actions"] == 1
+    assert got["median_seconds_to_fix"] == 60
+    assert (got["ai_fix_success"], got["ai_fix_held_for_approval"]) == (0.5, 1)
+    assert got["self_healed_by_kind"] == {"element_moved": 1, "popup": 1}
+    assert scoreboard.five_numbers([])["success_while_unchanged"] is None

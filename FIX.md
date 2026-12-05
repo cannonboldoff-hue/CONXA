@@ -45,3 +45,11 @@ If you asked for "QR" and the website had "QR Recent" and "QR Old", Conxa used t
 **A repaired step can now be sent back safely — 2026-12-06**
 When a website changes and a step breaks, an AI can work out the repair. Until now that repair could never reach anyone else. Now the repair is turned into normal steps by Conxa itself, sent to the cloud as a new version, and checked: only the steps that were repaired may differ, and nothing risky may be added. Your admin approves it, or switches on "Approve AI fixes automatically" for a workflow they trust.
 — 2026-12-06
+
+**Conxa now has a nightly report card, and knows more website quirks — 2026-12-06**
+To know whether Conxa is getting better, it needs the same set of real workflows run every night and scored. The folder, the sheet to fill in and the nightly scripts for Windows and Mac are now in place, and the score shows five plain numbers, including how often a run did the wrong thing (which must stay at zero). Conxa also learned how to write dates and numbers the way a website expects, find a row on later pages of a table, wait for a page to settle, and say no to cookie banners. The Audit page now shows, week by week, how many problems Conxa already recognises.
+— 2026-12-06
+
+**Conxa gives your clipboard back and frees memory sooner — 2026-12-06**
+A workflow that copies and pastes text used to leave its text on your computer's clipboard, replacing whatever you had copied. Conxa now remembers what you had copied and puts it back when the run ends. Conxa's background parts also shut down after two quiet minutes instead of five or ten, so a small laptop stays fast, and there is now a small tool to measure how much memory Conxa uses.
+— 2026-12-06

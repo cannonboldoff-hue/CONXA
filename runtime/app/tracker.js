@@ -126,6 +126,8 @@ async function drainSpill(log) {
  */
 function mapErrorToCode(err) {
   const msg = (err && err.message) ? err.message : String(err || "");
+  if (err && err.tiedLabels) return "pick_ambiguous";           // two or three options fitted equally well
+  if (err && err.fileNotDownloaded) return "file_not_downloaded"; // the file never arrived, or arrived empty
   if (/url .* does not match/i.test(msg))    return "url_mismatch";
   if (/timeout/i.test(msg))                  return "timeout";
   if (/net::|ERR_|navigation/i.test(msg))    return "navigation_failed";

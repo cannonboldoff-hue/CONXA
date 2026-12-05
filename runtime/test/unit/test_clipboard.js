@@ -87,3 +87,19 @@ test("a clipboard_read name is carried across a pause but never reported as a ru
   assert.deepStrictEqual(declaredOutputNames(steps, true), ["ticket", "pasted"]);
   assert.deepStrictEqual(collectOutputs(steps, { ticket: "T-1", pasted: "secret" }), { ticket: "T-1" });
 });
+
+test("the person's own clipboard is kept before the run's first write and put back afterwards, never lost to a failed read", async () => {
+  const { restoreClipboard } = require("../../app/handlers");
+  const page = fakePage({ clipboard: "my own words" });
+  const keep = {};
+  await executeStep(page, { type: "clipboard_write", value: "one" }, {}, { runKeep: keep });
+  await executeStep(page, { type: "clipboard_write", value: "two" }, {}, { runKeep: keep });
+  assert.strictEqual(keep.clipboardKept, "my own words");           // read once, before the first write only
+  await restoreClipboard(keep, page);
+  assert.deepStrictEqual(page.calls.filter((c) => c[0] === "write").map((c) => c[1]), ["one", "two", "my own words"]);
+
+  const blind = fakePage({ evalError: null });
+  const unreadable = { clipboardKept: null };
+  await restoreClipboard(unreadable, blind);                         // could not be read: left alone
+  assert.strictEqual(blind.calls.filter((c) => c[0] === "write").length, 0);
+});

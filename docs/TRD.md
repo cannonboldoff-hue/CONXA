@@ -2396,6 +2396,14 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ---
 
+### 13.14b Site rules, kinds and the nightly scoreboard (2026-12-06)
+
+- **Rules** (`runtime/app/site_rules.js`, fixture `runtime/test/fixtures/site_rules_cases.json`): dates and numbers written in the site's own shape read from one recorded example (an ambiguous date such as 03/04/2026 is never guessed); a table row found by its content across pages up to a bound (`found`/`absent`/`ambiguous`/`unknown`); "page ready" (no request in flight, nothing busy, page unchanged for a quiet window, bounded); a cookie or privacy notice is declined or closed, "Accept" and any decision popup are never pressed; a download counts only when the file exists and is not empty (`file_not_downloaded`).
+- **Wired:** `file_not_downloaded` and `pick_ambiguous` codes. **Not yet wired into step execution:** the date/number typing, row-across-pages, page-ready and notice rules (pure and tested; wiring is the next step).
+- **Kinds:** `ambiguous`, `unanswered`, `not_found`, `file_not_downloaded` added to `failure_types.py`. The Audit page shows the known share per week.
+- **Consent:** `PUT /api/v1/workspace/ai/alerts {share_failure_shape}` (admin, default off, audited). Reporting the page shape of an unknown failure through `app_graph/scrub.py` is not built.
+- **Scoreboard:** `scoreboard.five_numbers`; `testset/` (format, 50-row template), `scripts/nightly_scoreboard.{ps1,sh}`.
+
 ### 13.15 The 8 GB rule (2026-12-05)
 
 - **Priority.** `CONXA_LOW_PRIORITY=1` (set for runs in the app, and by the scheduler daemon for itself) puts the engine
@@ -2416,6 +2424,11 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
   and stops the scheduler. shortcut: one entry per computer user, so a second account on the same login replaces the first.
 - **Memory.** The test set's scoreboard records the peak memory of each run's programs and fails the night over 1 GB.
 - **Not built:** an idle-memory check (under 300 MB); unloading building tools when idle. A recorded copy or paste step still uses the computer's clipboard.
+
+**Run-follow, clipboard and idle memory (2026-12-06).**
+- *Run-follow.* A watched run from My workflows already gets a panel view: the app's Python backend inherits `CONXA_HOST_BROWSER_CDP` / `CONXA_HOST_CONTROL_URL` from Electron, the engine inherits them from the backend, and `AppChrome` shows any run the panel reports. Not yet checked by running the app; if the pane does not open for a My workflows run, the fix is to pass `kind: "test"` for it.
+- *Clipboard.* The first `clipboard_write` of a run keeps what the person had copied (`handlers.restoreClipboard`); it is put back when the run ends, not on a pause, and an unreadable clipboard is left alone. A page's own copy button is not affected.
+- *Idle.* The scheduler's engine is stopped after 2 idle minutes (was 10; checked every 30 s) and the app's cached engine after 2 (was 5). `scripts/measure_memory.py <pid>` measures the app idle and running; numbers go in TODO LF-10.
 
 ---
 

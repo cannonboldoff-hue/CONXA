@@ -32,7 +32,7 @@ const runSlot = require("./run_slot");
 
 const TICK_MS = 30_000;
 const DAEMON_LOCK_STALE_MS = 20_000;
-const ENGINE_IDLE_KILL_MS = Number(process.env.CONXA_SCHEDULER_IDLE_MS) || 10 * 60_000;
+const ENGINE_IDLE_KILL_MS = Number(process.env.CONXA_SCHEDULER_IDLE_MS) || 2 * 60_000; // was 10 min: an idle engine is the biggest part of the 8 GB budget (LF-10)
 
 // ─── Pure decision logic (unit-tested without spawning anything) ──────────────
 
@@ -309,7 +309,7 @@ function start(opts = {}) {
     if (engine && !quitting && inflight.size === 0 && Date.now() - engine.lastUsedAt > ENGINE_IDLE_KILL_MS) {
       _stopEngine("idle_timeout").catch(() => {});
     }
-  }, 60_000);
+  }, 30_000);
 
   async function _callExecuteSkill(args) {
     const client = await _ensureEngine();

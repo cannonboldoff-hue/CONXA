@@ -1,0 +1,48 @@
+{
+  "date_shape": [
+    ["31/12/2026", {"order": "DMY", "sep": "/", "pad": true}],
+    ["12/31/2026", {"order": "MDY", "sep": "/", "pad": true}],
+    ["2026-12-31", {"order": "YMD", "sep": "-", "pad": true}],
+    ["13.1.2026", {"order": "DMY", "sep": ".", "pad": false}],
+    ["3.12.2026", null],
+    ["03/04/2026", null],
+    ["Dec 31", null]
+  ],
+  "date_format": [
+    {"value": "2026-01-05", "shape": {"order": "DMY", "sep": "/", "pad": true}, "out": "05/01/2026"},
+    {"value": "2026-01-05", "shape": {"order": "MDY", "sep": "/", "pad": true}, "out": "01/05/2026"},
+    {"value": "2026-01-05", "shape": {"order": "DMY", "sep": ".", "pad": false}, "out": "5.1.2026"},
+    {"value": "05/01/2026", "valueOrder": "DMY", "shape": {"order": "YMD", "sep": "-", "pad": true}, "out": "2026-01-05"},
+    {"value": "05/01/2026", "shape": {"order": "YMD", "sep": "-", "pad": true}, "out": null},
+    {"value": "2026-13-05", "shape": {"order": "DMY", "sep": "/", "pad": true}, "out": null}
+  ],
+  "number_format": [
+    {"example": "1,234.50", "value": "1234.5", "out": "1,234.50"},
+    {"example": "1.234,50", "value": "1234.5", "out": "1.234,50"},
+    {"example": "1 234,5", "value": 1234567.8, "out": "1 234 567,8"},
+    {"example": "1234,50", "value": "98765.4", "out": "98765,40"},
+    {"example": "12", "value": "7", "out": "7"},
+    {"example": "abc", "value": "7", "out": null}
+  ],
+  "notice": [
+    {"text": "We use cookies to improve your visit", "buttons": ["Accept all", "Reject non-essential"], "out": "Reject non-essential"},
+    {"text": "We use cookies", "buttons": ["Accept all", "Manage"], "out": null},
+    {"text": "We use cookies", "buttons": ["Got it"], "out": "Got it"},
+    {"text": "Privacy notice", "buttons": ["OK"], "out": null},
+    {"text": "Replace the existing file?", "buttons": ["Replace", "Keep both", "Close"], "out": null},
+    {"text": "We use cookies", "buttons": ["Delete account", "Reject all"], "out": null}
+  ],
+  "ready": [
+    {"name": "quiet and still", "samples": [{"t": 0, "pending": 0, "busy": false, "sig": "a"}, {"t": 700, "pending": 0, "busy": false, "sig": "a"}], "out": {"ready": true}},
+    {"name": "a request is in flight", "samples": [{"t": 0, "pending": 0, "busy": false, "sig": "a"}, {"t": 700, "pending": 1, "busy": false, "sig": "a"}], "out": {"ready": false}},
+    {"name": "page changed", "samples": [{"t": 0, "pending": 0, "busy": false, "sig": "a"}, {"t": 700, "pending": 0, "busy": false, "sig": "b"}], "out": {"ready": false}},
+    {"name": "spinner showing", "samples": [{"t": 0, "pending": 0, "busy": true, "sig": "a"}, {"t": 700, "pending": 0, "busy": true, "sig": "a"}], "out": {"ready": false}},
+    {"name": "never settles", "samples": [{"t": 0, "pending": 1, "busy": false, "sig": "a"}, {"t": 16000, "pending": 1, "busy": false, "sig": "a"}], "out": {"ready": false, "gaveUp": true}}
+  ],
+  "arrived": [
+    [{"exists": true, "size": 10}, true],
+    [{"exists": true, "size": 0}, false],
+    [{"exists": false, "size": 10}, false],
+    [null, false]
+  ]
+}
