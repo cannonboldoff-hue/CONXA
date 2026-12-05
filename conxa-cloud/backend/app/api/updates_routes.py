@@ -7,8 +7,6 @@ Public GET endpoints (no auth):
   GET /updates/conxa-app-manifest   — fetched by runtime self-updater (app layer, ~60 KB zip, every release)
   GET /updates/studio-manifest        — fetched by web frontend for download link
   GET /updates/studio/latest.yml      — served to electron-updater
-  GET /updates/execute-manifest       — fetched by web frontend for download link
-  GET /updates/execute/latest.yml     — served to electron-updater
 
 Admin POST endpoints (Bearer CONXA_ADMIN_TOKEN required — called by CI after each build):
   POST /updates/conxa-runtime-manifest — update host manifest vars in memory
@@ -132,18 +130,6 @@ _STUDIO_LATEST_MAC_YML_URL = os.environ.get(
     f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/latest-mac.yml",
 )
 
-_EXECUTE_VERSION = os.environ.get("CONXA_EXECUTE_VERSION", "execute-v0.1.0")
-_EXECUTE_BARE_VERSION = re.sub(r"^execute-v", "", _EXECUTE_VERSION).lstrip("v")
-_EXECUTE_WIN_URL = os.environ.get(
-    "CONXA_EXECUTE_WIN_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_EXECUTE_VERSION}/Conxa-Execute-Setup-{_EXECUTE_BARE_VERSION}.exe",
-)
-_EXECUTE_WIN_SHA256 = os.environ.get("CONXA_EXECUTE_WIN_SHA256", "")
-_EXECUTE_WIN_SHA512 = os.environ.get("CONXA_EXECUTE_WIN_SHA512", "")
-_EXECUTE_LATEST_YML_URL = os.environ.get(
-    "CONXA_EXECUTE_LATEST_YML_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_EXECUTE_VERSION}/latest.yml",
-)
 
 _HEX_DIGEST_RE = re.compile(r"^[0-9a-f]+$")
 # 32 bytes (sha256) or 64 bytes (sha512) of hex — anything else is not a digest.
@@ -162,7 +148,6 @@ def _validate_digest_env_vars() -> None:
     digest_env_names = [
         "CONXA_NSIS_SHA256", "CONXA_HOST_WIN_SHA256", "CONXA_KEYTAR_WIN_SHA256",
         "CONXA_APP_BUNDLE_SHA256", "CONXA_STUDIO_WIN_SHA256", "CONXA_STUDIO_WIN_SHA512",
-        "CONXA_EXECUTE_WIN_SHA256", "CONXA_EXECUTE_WIN_SHA512",
     ]
     bad: list[str] = []
     for name in digest_env_names:
@@ -264,7 +249,7 @@ def deps_manifest() -> dict:
 
 def _latest_yml(latest_yml_url: str, win_url: str, sha512: str, bare_version: str) -> Response:
     """
-    electron-updater generic-provider manifest for a desktop app (Studio, Execute).
+    electron-updater generic-provider manifest for a desktop app (Studio).
 
     When latest_yml_url is set, proxies the real electron-builder generated latest.yml
     from GitHub Releases, rewriting the relative files[].url to an absolute URL so
@@ -340,25 +325,6 @@ def studio_manifest() -> dict:
         "win_sha256": _STUDIO_WIN_SHA256,
         "mac_url": _STUDIO_MAC_ARM64_URL,
         "mac_x64_url": _STUDIO_MAC_X64_URL,
-    }
-
-
-@router.get("/updates/execute/latest.yml", include_in_schema=False)
-def execute_latest_yml() -> Response:
-    return _latest_yml(_EXECUTE_LATEST_YML_URL, _EXECUTE_WIN_URL, _EXECUTE_WIN_SHA512, _EXECUTE_BARE_VERSION)
-
-
-@router.get("/updates/execute-manifest", include_in_schema=False)
-def execute_manifest() -> dict:
-    """
-    Fetched by the web frontend to surface the Conxa Execute download link.
-    Public — called without authentication.
-    Set CONXA_EXECUTE_WIN_URL on Render once the installer is published.
-    """
-    return {
-        "version": _EXECUTE_VERSION,
-        "win_url": _EXECUTE_WIN_URL,
-        "win_sha256": _EXECUTE_WIN_SHA256,
     }
 
 

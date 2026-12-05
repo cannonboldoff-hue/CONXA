@@ -2,7 +2,7 @@
 /**
  * browser_panel.js — Build Studio's side of the embedded test browser (BUILD-42).
  *
- * The same seam Conxa Execute uses (conxa-execute/app/electron/browser_panel.js, EXEC-41): the
+ * The same seam the retired Conxa Execute app used (EXEC-41): the
  * runtime's test run borrows a native WebContentsView instead of opening a separate Chromium
  * window, attaching with Playwright's connectOverCDP (runtime/app/host_browser.js). This file owns
  * the views. Electron's CDP target can't create pages or contexts, so every page is created HERE and

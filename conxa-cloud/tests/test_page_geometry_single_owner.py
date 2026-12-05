@@ -2,7 +2,7 @@
 others. The embedded test browser stayed zoomed and clipped because Playwright's clipped screenshot
 rewrote the size the host panel had set. Two rules keep that from coming back:
 
-  1. Only the two host panels (Build Studio's and Execute's browser_panel.js) set or clear the page size.
+  1. Only the host panel (the app's browser_panel.js) sets or clears the page size.
   2. Every runtime screenshot goes through runtime/app/page_geometry.js (raw CDP, no clip).
 
 See docs/TRD.md ("Page size") and runtime/app/page_geometry.js."""
@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parents[2]
 
 PANELS = {
     ROOT / "conxa-builder" / "electron" / "browser_panel.js",
-    ROOT / "conxa-execute" / "app" / "electron" / "browser_panel.js",
 }
 SIZE_WRITERS = re.compile(
     r"setDeviceMetricsOverride|clearDeviceMetricsOverride|setViewportSize|set_viewport_size|enableDeviceEmulation"
@@ -38,7 +37,6 @@ def test_only_the_host_panels_write_the_page_size():
     scanned = [
         *_files(ROOT / "runtime" / "app", ["**/*.js"]),
         *_files(ROOT / "conxa-builder" / "electron", ["*.js"]),
-        *_files(ROOT / "conxa-execute" / "app" / "electron", ["*.js"]),
         *_files(ROOT / "conxa-builder" / "python", ["**/*.py", "**/*.js"]),
     ]
     assert any(p.name == "run.js" for p in scanned), "scan found nothing: the paths moved"
