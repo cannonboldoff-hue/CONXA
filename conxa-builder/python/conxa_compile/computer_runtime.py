@@ -102,8 +102,25 @@ def run_history(root: Path) -> list[dict[str, Any]]:
     return []
 
 
+def _settled(run: dict[str, Any], now: float) -> dict[str, Any]:
+    """A question nobody answered in time is shown as such, not as a run still waiting."""
+    if run.get("waiting") and now - float(run.get("at") or 0) > _ASK_WAIT_MS / 1000:
+        return {**run, "waiting": False, "ok": False, "kind": "unanswered",
+                "message": "Nobody answered the question in time, so the run stopped. Nothing more was done."}
+    return run
+
+
+def waiting_history(root: Path) -> list[dict[str, Any]]:
+    """The history as the person sees it: waiting questions that ran out of time are marked as unanswered."""
+    now = time.time()
+    return [_settled(r, now) for r in run_history(root)]
+
+
 def record_run(root: Path, entry: dict[str, Any]) -> None:
-    runs = [entry, *run_history(root)][:_HISTORY_MAX]
+    # An answer (or an end) closes the question this workflow was waiting on.
+    runs = [r for r in run_history(root) if not (r.get("waiting") and r.get("skill") == entry.get("skill")
+                                                 and r.get("workspace_id") == entry.get("workspace_id"))]
+    runs = [entry, *runs][:_HISTORY_MAX]
     root.mkdir(parents=True, exist_ok=True)
     tmp = root / f"{_HISTORY_FILE}.tmp"
     tmp.write_text(json.dumps(runs), encoding="utf-8")

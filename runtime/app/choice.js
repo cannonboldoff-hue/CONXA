@@ -22,10 +22,13 @@ function _norm(s) {
 // option. "Never guess" applies to ambiguity exactly as much as to no-match.
 const AMBIGUOUS = Symbol("ambiguous");
 
+// The options that tied at the rung that stopped the ladder; read by matchOption right after, never kept across calls.
+let _lastTie = [];
+
 function _rung(options, pred) {
   const matches = options.filter(pred);
   if (matches.length === 1) return matches[0];
-  if (matches.length > 1) return AMBIGUOUS;
+  if (matches.length > 1) { _lastTie = matches; return AMBIGUOUS; }
   return null;
 }
 
@@ -48,31 +51,42 @@ function _oneSlip(a, b) {
 // Below this a one-letter slip is too likely to be another word.
 const _MIN_SPELLING_LENGTH = 8;
 
+/** The labels a person can choose between when `userValue` fits several options equally well, else null. Only when every
+ * label is different and not empty: two options that look the same to the person cannot be told apart by a question. */
+function tiedLabels(userValue, options, how) {
+  let tie = null;
+  matchOption(userValue, options, { ...how, onTie: (opts) => { tie = opts; } });
+  if (!tie || tie.length < 2 || tie.length > 3) return null;
+  const labels = tie.map((o) => String(o.label || "").trim());
+  return labels.every(Boolean) && new Set(labels.map(_norm)).size === labels.length ? labels : null;
+}
+
 /** Resolve a caller-supplied value ("male", "M", "Male ") against the recorded option set.
  * Returns the matched option, or null when nothing matches OR the match is ambiguous -- this
  * function never guesses; a null result means the caller must surface every valid option and
  * fail closed rather than act on a same-looking-but-wrong element. */
-function matchOption(userValue, options, { strict = false } = {}) {
+function matchOption(userValue, options, { strict = false, onTie = null } = {}) {
   const opts = Array.isArray(options) ? options.filter(Boolean) : [];
   const raw = String(userValue == null ? "" : userValue).trim();
   if (!raw || !opts.length) return null;
+  const tied = () => { if (onTie) onTie(_lastTie); return null; };
 
   // Rung 1: exact match, label then value.
   let hit = _rung(opts, (o) => o.label === raw);
-  if (hit === AMBIGUOUS) return null;
+  if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
   hit = _rung(opts, (o) => o.value === raw);
-  if (hit === AMBIGUOUS) return null;
+  if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
 
   // Rung 2: normalized match (trim/collapse-whitespace/casefold/strip-punctuation), label then
   // value -- catches case, whitespace, and punctuation variants ("male", "MALE", " Male").
   const normRaw = _norm(raw);
   hit = _rung(opts, (o) => _norm(o.label) === normRaw);
-  if (hit === AMBIGUOUS) return null;
+  if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
   hit = _rung(opts, (o) => _norm(o.value) === normRaw);
-  if (hit === AMBIGUOUS) return null;
+  if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
 
   // Everything below is a near match. Not before a step that cannot be undone.
@@ -90,7 +104,7 @@ function matchOption(userValue, options, { strict = false } = {}) {
   for (const rule of near) {
     for (const read of [(o) => _norm(o.label), (o) => _norm(o.value)]) {
       hit = _rung(opts, (o) => _codesAgree(normRaw, read(o)) && rule(read(o)));
-      if (hit === AMBIGUOUS) return null;
+      if (hit === AMBIGUOUS) return tied();
       if (hit) return hit;
     }
   }
@@ -159,4 +173,4 @@ function optionSelector(option, choice) {
   return `input[type="${kind}"][name="${esc(choice.group_key)}"][value="${esc(option.value)}"]`;
 }
 
-module.exports = { matchOption, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };
+module.exports = { matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };

@@ -30,6 +30,7 @@ const { interpolate } = require("./interpolate");
 const { followStartOrigin } = require("./start_origin");
 const { MAX_CALL_DEPTH } = require("./call_workflow");
 const fork = require("./fork");
+const pickMemory = require("./pick_memory");
 const pageStatus = require("./page_status");
 const { classifyFault, alertFault, faultMessage } = require("./fault_classify");
 const appKnowledge = require("./app_knowledge");
@@ -218,6 +219,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
     // ordinary selector failure, so server.js parked it and handed it to an armed Tier B round.
     if (cause.forkDecisionNeeded) err.forkDecisionNeeded = true;
     if (cause.badInput) err.badInput = true;
+    if (Array.isArray(cause.tiedLabels)) err.tiedLabels = cause.tiedLabels;
     if (cause.agentSpanRefused) err.agentSpanRefused = cause.agentSpanRefused;
     if (cause.handoverFailed) err.handoverFailed = true;
     if (cause.handoverTimedOut) err.handoverTimedOut = true;
@@ -899,6 +901,8 @@ async function executeOneStep(ctx, state, steps, i) {
   const frame = { page: null };
   if (!state.stepPath) state.stepPath = [];
   state.stepPath.push(i);
+  if (!state.irreversibleAfter) state.irreversibleAfter = [];
+  state.irreversibleAfter.push(steps.slice(i + 1).some((s) => s && s.destructive === true));
   const startedAt = Date.now();
   // Every local log line written while this step runs carries who it belongs to (recovery_log.js).
   const stepNow = steps[i] || {};
@@ -919,8 +923,10 @@ async function executeOneStep(ctx, state, steps, i) {
     }
     throw e;
   } finally {
+    if (steps[i] && typeof steps[i] === "object") { delete steps[i]._pick_answer; delete steps[i]._saved_pick; }
     takePickNote(state, asObject(steps[i])); // here, so a pick made on a retry or a recovery is said too
     state.stepPath.pop();
+    state.irreversibleAfter.pop();
     // The run's own account of the step in one line (RT-17b): how it ended, how long it took, and which tab it ran on
     // (address without query or fragment, so no value from the page is written down). `sent_data`: the step (or a step
     // inside it) sent data to the app, so a run that fails later can say what it already changed (BUILD-100).
@@ -938,9 +944,12 @@ async function executeOneStep(ctx, state, steps, i) {
 }
 
 // Near-match picks (choice.js) are not allowed once a step that cannot be undone lies ahead.
-// shortcut: it looks along this list of steps only, not past the end of a loop body.
-function markPick(steps, i) {
-  if (steps[i]) steps[i]._strict_pick = steps.slice(i).some((s) => s && s.destructive === true);
+// `state.irreversibleAfter` holds, for each step being run from the outside in, whether a step that cannot be undone
+// follows it at its own level; every entry but the last is a loop, option or called workflow this step sits inside.
+function markPick(steps, i, state) {
+  if (!steps[i]) return;
+  const outer = state && Array.isArray(state.irreversibleAfter) ? state.irreversibleAfter.slice(0, -1) : [];
+  steps[i]._strict_pick = steps.slice(i).some((s) => s && s.destructive === true) || outer.some(Boolean);
 }
 
 // A near pick is said out loud in the run's result.
@@ -966,7 +975,23 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     return;
   }
   if (ctx.onStep) ctx.onStep(i, { path: state.stepPath.slice(), step });
-  markPick(steps, i);
+  markPick(steps, i, state);
+  // The person said which of the tied options they meant: the pick is made again with exactly that label.
+  const pickKey = `__pick_choice_${i}`;
+  if (Object.prototype.hasOwnProperty.call(state.inputs, pickKey)) {
+    const said = String(state.inputs[pickKey]);
+    delete state.inputs[pickKey];
+    if (said === fork.STOP_CHOICE) {
+      ctx.tracker.emit("fork_decided", { si: i, st: "pick", mode: "stop", src: "human" });
+      ctx.tracker.emit("step_fail", { si: i, fc: "fork_stopped_by_user" });
+      throw stepFailure(step, i, Object.assign(new Error("Stopped at the question, as you chose."), { forkDecisionNeeded: true }), null, state.warnings);
+    }
+    ctx.tracker.emit("fork_decided", { si: i, st: "pick", opt: "label", mode: "run", src: "human" });
+    step._pick_answer = said;
+  } else if (ctx.savedPicks && step.handler_hints && step.handler_hints.choice && typeof step.value === "string") {
+    // The person chose between these options on an earlier run: that label is tried first (handlers.js checks it is still offered).
+    step._saved_pick = pickMemory.recall(ctx.savedPicks, step.source_step_key || String(i), interpolate(step.value, state.inputs));
+  }
   // An alert the previous step left behind, which this step does not answer: the app spoke between steps.
   failOnUnexpectedAlert(ctx, state, step, i, step, null);
 
@@ -1444,7 +1469,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // element fixes that, and letting it reach Tier 3+ would spend LLM tokens on a mistake the
   // error message already explains. Fail straight through with that message intact.
   if (primaryErr && primaryErr.badInput) {
-    ctx.tracker.emit("step_fail", { si: i, fc: "bad_input" });
+    if (primaryErr.tiedLabels) askWhichOption(ctx, state, step, page, i, primaryErr);
+    ctx.tracker.emit("step_fail", { si: i, fc: primaryErr.tiedLabels ? "pick_ambiguous" : "bad_input" });
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
   }
 
@@ -2204,6 +2230,34 @@ function agentPopupPause(ctx, state, step, page, i, probe, { acted = false, know
   });
 }
 
+// A pick fits two or three options equally well. A run someone is watching asks which one (the pick has not been made, so the
+// page is untouched); an unwatched run, a loop, a dry run or a pick before a step that cannot be undone stops instead, and
+// the ordinary "did not match" failure follows. Throws the pause; returns when it should not ask.
+function askWhichOption(ctx, state, step, page, i, err) {
+  if (!ctx.answerPopups || ctx.dryRun || state.loopDepth > 0 || state.forkDepth > 0 || step._strict_pick === true) return;
+  ctx.tracker.emit("fork_paused", { si: i, st: "pick", src: "tie" });
+  appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: "pick_tied", source: "tie" });
+  throw Object.assign(new Error("fork_pause"), {
+    forkPause: true,
+    stepIndex: i,
+    step,
+    page,
+    stateBaseline: null,
+    info: {
+      title: "Which one?",
+      text: `You asked for "${err.pickAsked}". More than one fits.`,
+      reason: "pick_tied",
+      suggested: null,
+      unknown: false,
+      pickTie: true,
+      asked: String(err.pickAsked),
+      stepIntent: step.intent || step.type || "",
+      choices: [...err.tiedLabels.map((label) => ({ id: label, label, role: "normal" })),
+        { id: fork.STOP_CHOICE, label: "Stop the run", role: "stop" }],
+    },
+  });
+}
+
 // A step failed and a decision popup is what is in the way. Put the question to the caller, unless the
 // step can't be undone (that one fails closed) or this run has nobody to ask. Throws the pause; returns
 // when it should not ask, and the ordinary failure follows.
@@ -2584,7 +2638,7 @@ async function runForkAnswer(ctx, state, step, page, i, states, choice) {
   await confirmForkDialogClosed(ctx, state, step, page, i, fork.surfaceSignature(probe), title, choice);
 }
 
-async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans } = {}) {
+async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans, savedPicks } = {}) {
   // BUILD-26 stage (f): threaded into recoverStep -> cascade.js's dismiss-overlay remedy, which
   // is the one place the runtime captures an unexpected overlay's identity even on a run that
   // ultimately passes. Optional — omitted (e.g. a Studio caller that predates this) simply
@@ -2723,6 +2777,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     appKnowledge: knowledge || null, // advisory popup knowledge for an unrecognised dialog (app_knowledge.js)
     callees: callees || null, // call_workflow: the workflows this one calls, loaded and checked at run start
     callStack: [slug],
+    savedPicks: savedPicks || null, // pick_memory.js: options a person chose on earlier runs
     answerPopups: answerPopups === true, // EXEC-49: an MCP client may be asked about an unrecorded question popup
     // BUILD-110 (1): the boxes a later send re-reads.
     typedRechecks: typedRecheckKeys([steps, Object.values(asObject(callees)).map((c) => c && c.steps)]),
@@ -2967,6 +3022,7 @@ function planTypesPassword(steps) {
 module.exports = {
   spanBeforeIrreversible,
   markPick,
+  askWhichOption,
   takePickNote,
   uploadFileName,
   MAX_AGENT_SPANS_PER_RUN,

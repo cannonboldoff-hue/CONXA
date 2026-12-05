@@ -79,10 +79,12 @@ async function buildForkRequest(page, stepIndex, info, opts = {}) {
   if (info.agent) return buildAgentRequest(page, stepIndex, info, opts, { url, choices, lines });
 
   const header =
-    `Execution paused at step ${stepIndex + 1}: a popup needs a decision from the person running this.\n` +
+    `Execution paused at step ${stepIndex + 1}: ${info.pickTie ? "more than one option fits what was asked" : "a popup needs a decision from the person running this"}.\n` +
     `Page URL: ${url}\n` +
-    `Popup: ${info.title || "(untitled)"}${info.text ? `\n${info.text}` : ""}\n\n` +
-    `Why it stopped: ${why}.\n\n` +
+    (info.pickTie
+      ? `${info.text}\n\n`
+      : `Popup: ${info.title || "(untitled)"}${info.text ? `\n${info.text}` : ""}\n\n` +
+        `Why it stopped: ${why}.\n\n`) +
     `ASK THE USER which option to take. Do not choose for them -- this is their data. Choices:\n` +
     `${lines.join("\n")}\n\n` +
     `Then resume by calling execute_skill again with:\n` +

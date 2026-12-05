@@ -64,3 +64,40 @@ test("every near pick in a group of boxes is said", () => {
   assert.deepStrictEqual(nearPickNotes("annual, Summary", options), ['You asked for "annual". I picked "Annual Report" (closest match).']);
   assert.deepStrictEqual(nearPickNotes(["Summary"], options), []);
 });
+
+test("a tie of two or three clearly different options can be put to the person; anything else cannot", () => {
+  const { tiedLabels } = require("../../app/choice");
+  const tie = (value, labels, how) => tiedLabels(value, opts(...labels), how);
+  assert.deepStrictEqual(tie("QR", ["QR Recent", "QR Old", "Annual"]), ["QR Recent", "QR Old"]);
+  assert.strictEqual(tie("QR", ["QR Recent", "Annual"]), null);                  // one winner: no question
+  assert.strictEqual(tie("QR", ["Annual", "Monthly"]), null);                    // none fits: no question
+  assert.strictEqual(tie("QR", ["QR 1", "QR 2", "QR 3", "QR 4"]), null);          // too many to choose between
+  assert.strictEqual(tie("Save", ["Save", "Save"]), null);                       // look the same: a question cannot tell them apart
+  assert.strictEqual(tie("QR", ["QR Recent", "QR Old"], { strict: true }), null); // nothing near before a step that cannot be undone
+});
+
+test("a tied pick asks only a watched run outside loops and before nothing irreversible", () => {
+  const { askWhichOption } = require("../../app/run");
+  const err = { tiedLabels: ["QR Recent", "QR Old"], pickAsked: "QR" };
+  const ctx = (extra) => ({ answerPopups: true, slug: "s", tracker: { emit() {} }, ...extra });
+  const asks = (c, state, step) => { try { askWhichOption(c, state, step, {}, 3, err); return false; } catch (e) { return e; } };
+  const quiet = { loopDepth: 0, forkDepth: 0 };
+  const pause = asks(ctx(), quiet, { type: "select" });
+  assert.ok(pause.forkPause && pause.info.pickTie);
+  assert.deepStrictEqual(pause.info.choices.map((c) => c.id), ["QR Recent", "QR Old", "__stop__"]);
+  assert.strictEqual(asks(ctx({ answerPopups: false }), quiet, { type: "select" }), false);   // nobody watching
+  assert.strictEqual(asks(ctx({ dryRun: true }), quiet, { type: "select" }), false);
+  assert.strictEqual(asks(ctx(), { loopDepth: 1, forkDepth: 0 }, { type: "select" }), false);
+  assert.strictEqual(asks(ctx(), quiet, { type: "select", _strict_pick: true }), false);       // an irreversible step lies ahead
+});
+
+test("a pick inside a loop is strict when a step that cannot be undone follows the loop", async () => {
+  const { markPick } = require("../../app/run");
+  const body = [{ type: "select" }];
+  const inLoop = (after) => { const state = { irreversibleAfter: [after, false] }; markPick(body, 0, state); return body[0]._strict_pick; };
+  assert.strictEqual(inLoop(true), true);    // the loop is followed by a send/delete
+  assert.strictEqual(inLoop(false), false);
+  const lone = { irreversibleAfter: [true] };   // top level: only its own list counts
+  markPick(body, 0, lone);
+  assert.strictEqual(body[0]._strict_pick, false);
+});

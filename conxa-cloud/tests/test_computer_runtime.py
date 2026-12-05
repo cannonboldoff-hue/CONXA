@@ -150,7 +150,7 @@ def test_the_engine_holds_the_page_long_enough_for_a_person_to_answer(monkeypatc
     assert runtime_tool._idle_timeout_s(seen["env"]) > 600
 
 
-def test_a_run_that_is_waiting_for_an_answer_is_recorded_only_once_it_ends(monkeypatch, tmp_path):
+def test_a_run_that_is_waiting_for_an_answer_is_shown_as_waiting_until_it_ends(monkeypatch, tmp_path):
     from handlers.my_workflows import MyWorkflowsMixin
 
     replies = [_text("paused", _meta=_FORK), _text("Done.")]
@@ -161,9 +161,10 @@ def test_a_run_that_is_waiting_for_an_answer_is_recorded_only_once_it_ends(monke
     app = MyWorkflowsMixin()
 
     assert app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s"}, "1")["ask"]["step_index"] == 4
-    assert app.cmd_my_workflow_history({}, "2")["runs"] == []
+    waiting = app.cmd_my_workflow_history({}, "2")["runs"]
+    assert [(r["waiting"], r["message"]) for r in waiting] == [(True, "Waiting for your answer: " + (_FORK["conxa/fork"].get("title") or "a question"))]
     app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s", "answer": {"step_index": 4, "choice": "keep"}}, "3")
-    assert [r["ok"] for r in app.cmd_my_workflow_history({}, "4")["runs"]] == [True]
+    assert [(r["ok"], r.get("waiting")) for r in app.cmd_my_workflow_history({}, "4")["runs"]] == [(True, None)]
 
 
 @pytest.mark.parametrize("reply,ok", [("Done. 3 steps", True), ("Done, please check. One step could not be confirmed.", True),

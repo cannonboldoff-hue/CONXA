@@ -380,6 +380,9 @@ class Settings(BaseSettings):
     bug_report_to_email: str = ""
     bug_report_from_email: str = "Conxa Bug Reports <onboarding@resend.dev>"
     bug_report_max_bytes: int = 25 * 1024 * 1024
+    # "A scheduled run stopped" emails (services/mailer.py), sent through the same Resend account. Until a sending
+    # domain is verified with Resend only the account owner's own address receives them.
+    alert_from_email: str = "Conxa <onboarding@resend.dev>"
 
     # LLM key pool: three symmetric, single-deployment tiers (Free/Starter/Pro). Each tier has
     # its own provider label, endpoint, keys, ONE multimodal model (serves text and screenshot

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.api.deps import current_principal, entitlement_http_error
-from app.services import access, ai_gateway, ai_settings
+from app.services import access, ai_gateway, ai_settings, mailer
 from app.services.entitlements import EntitlementError
 from app.services.rbac import require_admin
 from app.services.saas import add_audit_event
@@ -33,6 +33,26 @@ def get_ai_settings(request: Request) -> dict[str, Any]:
     principal = current_principal(request)
     require_admin(principal)
     return ai_settings.describe(principal.workspace_id)
+
+
+class AlertsBody(BaseModel):
+    scheduled_stop_email: bool
+
+
+@router.get("/alerts")
+def get_alerts(request: Request) -> dict[str, Any]:
+    principal = current_principal(request)
+    require_admin(principal)
+    return {"scheduled_stop_email": mailer.emails_on(principal.workspace_id)}
+
+
+@router.put("/alerts")
+def put_alerts(body: AlertsBody, request: Request) -> dict[str, Any]:
+    """Whether a stopped scheduled run is emailed to the person whose computer ran it. Default on."""
+    principal = current_principal(request)
+    require_admin(principal)
+    mailer.set_emails(principal.workspace_id, body.scheduled_stop_email)
+    return {"scheduled_stop_email": body.scheduled_stop_email}
 
 
 @router.get("/computer")

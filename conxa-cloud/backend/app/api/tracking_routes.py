@@ -38,7 +38,7 @@ from app.services.tracking import (
     read_governance_policy,
     write_governance_policy,
 )
-from app.services import tracking_analytics
+from app.services import mailer, tracking_analytics
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 # Versioned equivalent of the ingest route below, nested under /workflows — see
@@ -72,6 +72,10 @@ def _audit_runs(report: dict[str, Any]) -> None:
             "outcome": code(end.get("oc")),
             "duration_ms": end.get("dur") if isinstance(end.get("dur"), int) else None,
         }
+        if failed and end.get("trig") == "sched":
+            mailer.scheduled_run_stopped(workspace_id, code(report.get("workflow_id")), str(who.get("email") or ""),
+                                         str(report.get("workflow_name") or report.get("workflow_id") or "workflow"),
+                                         details["kind"])
         record_audit(
             workspace_id, "run_failed" if failed else "run_ok", resource_type="workflow",
             user_id=code(who.get("user_id")), actor=str(who.get("email") or "Unknown computer"),

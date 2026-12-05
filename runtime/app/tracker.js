@@ -144,7 +144,7 @@ const REPORT_KEYS = new Set((
   "a advFail app_version_fingerprint bw cap ch code confirm continued ct drift_hint drift_ratio dur enf " +
   "failed fc fields fsi inCall kind l late locale_live locale_rec margin method missing mode ms n oc ok phase " +
   "processed pv rec reason row_index rung sc score sel signal_used si src st stable_hash stable_hash_match " +
-  "step_id still tier tot total tz_delta_min v via virtualScroll vw_live vw_rec w waited why"
+  "step_id still tier tot total trig tz_delta_min v via virtualScroll vw_live vw_rec w waited why"
 ).split(" "));
 const CODE_VALUE = /^[A-Za-z0-9_.:-]{0,64}$/;
 

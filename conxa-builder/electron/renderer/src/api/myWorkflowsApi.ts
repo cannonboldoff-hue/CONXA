@@ -20,7 +20,7 @@ export type RunAnswer = { step_index: number; choice: string }
 export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer) =>
   cmd<{ ok: boolean; message: string; ask?: RunAsk }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer })
 
-export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number }
+export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number; waiting?: boolean; kind?: string }
 
 export type ChatReply =
   | { tool: 'list' }

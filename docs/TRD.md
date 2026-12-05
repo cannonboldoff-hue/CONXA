@@ -2306,6 +2306,22 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ---
 
+**Ties, saved picks, unanswered questions and alerts (2026-12-06).**
+- *Tie on an option.* `choice.js::tiedLabels` returns the labels when a pick fits 2–3 options at the same rung (all different, none
+  empty). A watched run (`answerPopups`) parks like a popup question (`info.pickTie`); the answer is bound as `__pick_choice_<i>` and
+  the pick is made again with exactly that label. An unwatched run, a loop, a dry run, or a pick with an irreversible step later in
+  the plan (`markPick`, now counting steps after the enclosing loops, options and called workflows) stops with kind `ambiguous`.
+- *Saved picks.* `pick_memory.js` keeps `<data>/picks/<workspace>/<workflow>.json`: step key + the asked words, normalised, to
+  the label chosen (at most 200). Used first on later runs if the label is still offered; the result says "as you chose last time".
+- *Unanswered.* The app writes a "waiting" history line when a run asks; an answer replaces it; after the 15-minute wait it reads as
+  `unanswered` (`computer_runtime.waiting_history`). Cloud failure kinds `ambiguous` (`pick_ambiguous`) and `unanswered`
+  (`question_unanswered`).
+- *Email alerts.* A failed scheduled run reports `trig: "sched"` on `wf_fail`; `tracking_routes._audit_runs` calls
+  `services/mailer.py` to email the signed-in person through Resend: one per workflow per hour, workspace switch
+  `GET/PUT /api/v1/workspace/ai/alerts` (`scheduled_stop_email`, default on), only the workflow name and a plain reason. Without a
+  Resend key or a verified sending domain it reaches no one outside the account owner.
+- *Not built:* asking on a tied element, the failed-step choice (LF-6).
+
 ### 13.12 Chat for people who run (2026-12-05)
 
 - **Menu.** The Running AI answers with one JSON object: `list`, `status`, `run`, `schedule` or `help` (task `run_chat`,

@@ -119,7 +119,7 @@ Each is explained in full in `docs/TRD.md`.
 **Popups**
 - A decision popup is never answered on anyone's behalf. A recorded one compiles to an `outcome_fork`; a consequential option runs only with `policy.author_approved`, written only by `set_fork_policy`.
 - An unrecorded decision popup may be put to the MCP client, never decided by the runtime. This never happens when a button looks irreversible, or in dry, loop, destructive or scheduled runs.
-- Ask if watched, stop if not (owner, 2026-12-05). A run a person started in the app asks them about a popup that needs a decision (`computer_runtime.run_workflow`, `_meta["conxa/fork"]`); a scheduled, triggered or unattended run stops cleanly and alerts on that computer (`desktop_notify.js`). Asking on a near-match tie or a failed step is not built (TODO LF-6).
+- Ask if watched, stop if not (owner, 2026-12-05). A run a person started in the app asks them about a popup that needs a decision (`computer_runtime.run_workflow`, `_meta["conxa/fork"]`); a scheduled, triggered or unattended run stops cleanly and alerts on that computer (`desktop_notify.js`). Asking on a near-match tie of 2–3 options is built (`run.js::askWhichOption`; never in an unwatched run, a loop, a dry run, or before an irreversible step, including one after the loop ends); the answer is saved per workflow (`pick_memory.js`). Asking on a tied element or a failed step is not built (TODO LF-6).
 - Shared fixture: `runtime/test/fixtures/decision_surface_cases.json`.
 
 ## Keeping docs current

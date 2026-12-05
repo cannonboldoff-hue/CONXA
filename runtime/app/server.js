@@ -718,6 +718,7 @@ async function _buildFailureResponse(page, errObj, resolvedEntry, runTracker, st
 
 // Outcome-fork pause/resume: a popup decision only a person can make. A planned pause, never
 // recovery -- and a human (not a model) answers it; see fork_pause.js's header.
+const pickMemory = require("./pick_memory");
 const { validateForkAnswer, buildForkRequest, checkReviewRetry, clearReviewRetry, REVIEW_RETRY_MAX } = require("./fork_pause");
 const appKnowledgeFile = require("./app_knowledge");
 const proofMod = require("./proof");
@@ -1682,7 +1683,14 @@ async function _handleToolCall(name, args, extra) {
       _setParkedRecovery(_parkKey, null);
       _park = forkPark;
       clearReviewRetry(primary.entry.slug, primary.resumeFrom);
-      primary.inputs[`__fork_choice_${primary.resumeFrom}`] = validation.choice;
+      // A question about which of several tied options was meant is answered into the pick itself, not into a popup.
+      if (forkPark.forkInfo && forkPark.forkInfo.pickTie && validation.choice !== "__stop__") {
+        try {
+          const _s = primary.steps[primary.resumeFrom] || {};
+          pickMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, _s.source_step_key || String(primary.resumeFrom), forkPark.forkInfo.asked, validation.choice);
+        } catch (_) { /* not remembered: the next run asks again */ }
+      }
+      primary.inputs[forkPark.forkInfo && forkPark.forkInfo.pickTie ? `__pick_choice_${primary.resumeFrom}` : `__fork_choice_${primary.resumeFrom}`] = validation.choice;
       if (forkPark.forkInfo && forkPark.forkInfo.agent) {
         primary.inputs[`__fork_agent_${primary.resumeFrom}`] = 1;
         if (forkPark.forkInfo.acted) primary.inputs[`__fork_acted_${primary.resumeFrom}`] = 1;
@@ -2193,6 +2201,7 @@ async function _handleToolCall(name, args, extra) {
             structuralFingerprint: entry.manifest && entry.manifest.structural_fingerprint,
             environmentFingerprint: entry.manifest && entry.manifest.environment,
             appKnowledge: appKnowledgeFile.load(entry.skillDir),
+            savedPicks: pickMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug),
             watch,
             runId: _runId,
             hostOwned: _hostOwned,
@@ -2386,6 +2395,7 @@ async function _handleToolCall(name, args, extra) {
         fsi: runErr.failedAt ?? null,
         fc:  runErr.couldntConfirm ? "couldnt_confirm" : mapErrorToCode(runErr),
         ...(runErr.couldntConfirm ? { oc: "couldnt_confirm" } : {}),
+        ...(trigger === "scheduled" ? { trig: "sched" } : {}),
       });
       // Do NOT flush/destroy the tracker here — the Tier 3/4 recovery-request and
       // park-created events (below, and inside _buildFailureResponse) haven't been emitted

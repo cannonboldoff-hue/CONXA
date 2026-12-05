@@ -29,3 +29,11 @@ The website still talked about a separate installer, Claude Desktop and per-pers
 **Lists now understand dates and numbers, and can run by themselves — 2026-12-06**
 A list could be run row by row, but a date like 03/04/2026 or a number like 1.234,56 could be read the wrong way round, and the list only ran while you sat at the screen. Conxa now asks how the file writes dates and numbers before anything runs, stops at once when a website is down instead of trying three more rows, and can run the newest list in a folder at a time you pick, even when Conxa is closed. If something looks different it stops and tells you why instead of guessing.
 — 2026-12-06
+
+**The test plan now checks the new one-app Conxa — 2026-12-06**
+The instructions for our testers still described the old product: a separate run app, a per-company installer and Claude Desktop. They now test what we promise today: one app, runs that stay on the computer and use no AI, asking when unsure, the admin's choice of AI, running from a spreadsheet, chat, schedules, and staying light on an ordinary laptop. Testers also measure how often each workflow succeeds and confirm it never does the wrong thing.
+— 2026-12-06
+
+**Conxa now asks which one you meant, and tells you when a scheduled run stops — 2026-12-06**
+If you asked for "QR" and the website had "QR Recent" and "QR Old", Conxa used to stop with an error. Now, when you are watching, it asks which one you meant, remembers your answer for next time, and says so in the result. It never guesses before something that cannot be undone. A question nobody answers now shows in the history as unanswered, and a scheduled workflow that stops sends you a short email, at most once an hour, which an admin can turn off.
+— 2026-12-06

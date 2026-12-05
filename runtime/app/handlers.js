@@ -37,7 +37,7 @@ const {
   dateFromOffset,
   MAX_NAV_CLICKS,
 } = require("./date_picker");
-const { matchOption, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
+const { matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
 const {
   PRIMARY,
   markMayHaveActed,
@@ -179,17 +179,26 @@ function liveOptionIndex(label, texts) {
 // the recorded option set, or fail closed naming every valid option — never fall back to
 // whichever option happened to be recorded, which would silently submit a wrong answer.
 function _resolveChoiceOption(step, inputs, choice) {
-  const userValue = interpolate(step.value || "", inputs);
+  const asked = interpolate(step.value || "", inputs);
+  // A label the person chose last time this pick fitted several options, if it is still offered; else what was asked.
+  const remembered = step._pick_answer == null && step._saved_pick
+    && (choice.options || []).some((o) => o && o.label === step._saved_pick) ? step._saved_pick : null;
+  const userValue = step._pick_answer != null ? step._pick_answer : (remembered || asked);
   const option = matchOption(userValue, choice.options, { strict: step._strict_pick === true });
-  step._pick_note = nearPickNote(userValue, option);
+  step._pick_note = remembered
+    ? `You asked for "${String(asked).trim()}". I picked "${remembered}", as you chose last time.`
+    : nearPickNote(userValue, option);
   if (!option) {
     // badInput (see run.js's primaryErr.badInput check, and locators.js's identical existing
     // upload-handler pattern): no amount of re-resolving the element fixes a value that doesn't
     // match any recorded option -- fail straight through instead of burning Tier 3+ LLM recovery
     // on a mistake this message already explains.
+    const tied = tiedLabels(userValue, choice.options, { strict: step._strict_pick === true });
     throw Object.assign(
-      new Error(`Input "${step.input_binding}" = "${userValue}" is not one of: ${optionsSummary(choice.options)}`),
-      { badInput: true },
+      new Error(tied
+        ? `"${userValue}" fits more than one option: ${tied.join(", ")}`
+        : `Input "${step.input_binding}" = "${userValue}" is not one of: ${optionsSummary(choice.options)}`),
+      { badInput: true, ...(tied ? { tiedLabels: tied, pickAsked: String(userValue) } : {}) },
     );
   }
   return { option, userValue };

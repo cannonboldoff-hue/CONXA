@@ -54,6 +54,7 @@ function failureKind(err) {
   if (err.forkDecisionNeeded) return "decision_needed";
   if (err.couldntConfirm) return "couldnt_confirm";
   if (err.fault) return `fault:${err.faultKind || "app"}`;
+  if (err.tiedLabels) return "ambiguous"; // two or three options fit the value equally well
   if (err.badInput) return "bad_input";
   if (err.tabNotFound) return "tab_not_found";
   if (err.ambiguous) return "ambiguous";

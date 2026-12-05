@@ -13,6 +13,8 @@ _KINDS = {
     "layout": ("url_mismatch", "fault_page_size"),
     "unconfirmed": ("couldnt_confirm", "proof_failed", "sent_no_result"),
     "input": ("bad_input", "branch_no_match"),
+    "ambiguous": ("pick_ambiguous",),
+    "unanswered": ("question_unanswered",),
     "human_check": ("fault_human_check",),
     "stopped_by_person": ("cancelled", "fork_option_stop", "fork_stopped_by_user"),
 }

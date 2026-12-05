@@ -68,13 +68,18 @@ class MyWorkflowsMixin:
                 result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir), workspace_id, skill, inputs, answer=answer)
             finally:
                 # What was typed into the form is never kept. A run still waiting for an answer has not ended.
-                # shortcut: a question nobody ever answers leaves no history line; record it when the engine can say so.
-                if "ask" not in result:
-                    cr.record_run(cr.home(), {
-                        "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
-                        "ok": result["ok"], "message": result["message"][:2000],
-                        "duration_ms": int((time.time() - started) * 1000),
-                    })
+                # A run waiting for an answer is written down as waiting: answered, it is replaced by how it ended; never
+                # answered, it reads as unanswered once the wait is over (computer_runtime.waiting_history).
+                asking = "ask" in result
+                cr.record_run(cr.home(), {
+                    "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
+                    "ok": False if asking else result["ok"],
+                    "message": (f"Waiting for your answer: {result['ask'].get('title') or 'a question'}" if asking
+                                else result["message"][:2000]),
+                    "duration_ms": int((time.time() - started) * 1000),
+                    **({"waiting": True} if asking else {}),
+                    **({"kind": result["kind"]} if result.get("kind") else {}),
+                })
             return result
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
             raise _CommandError("run_failed", str(exc)) from exc
@@ -84,7 +89,7 @@ class MyWorkflowsMixin:
     def cmd_my_workflow_history(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_compile import computer_runtime as cr
 
-        return {"runs": cr.run_history(cr.home())}
+        return {"runs": cr.waiting_history(cr.home())}
 
     # ── chat on the Running AI (conxa_compile/run_chat.py) ───────────────
 
@@ -132,7 +137,7 @@ class MyWorkflowsMixin:
         if not flows:
             return {"reply": {"tool": "list"}, "goes_to": goes_to}
         try:
-            answer = self._ask_running_ai(run_chat.payload(message, flows, cr.run_history(cr.home())))
+            answer = self._ask_running_ai(run_chat.payload(message, flows, cr.waiting_history(cr.home())))
         except CloudUnreachable as exc:
             raise _CommandError("ai_unavailable", str(exc)) from exc
         except RuntimeError as exc:   # out of allowance, or the plan does not include it
