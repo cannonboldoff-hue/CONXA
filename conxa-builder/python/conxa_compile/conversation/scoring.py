@@ -30,12 +30,12 @@ COST: dict[str, float] = {
     "upload": 0.8, "repeat_rows": 1.0, "pick_match": 0.6, "value": 0.6, "chosen_values": 0.6, "values": 0.6,
     "missing_item": 0.5, "relative_date": 0.5, "note": 0.5, "test_followup": 0.5, "input_check": 0.5,
     "coverage": 0.4, "skip_when_empty": 0.3, "done_when": 0.3, "popup": 0.3, "popup_dismiss": 0.3,
-    "output": 0.2, "dropped_value": 0.2,
+    "output": 0.2, "dropped_value": 0.2, "position_capture": 0.8,
 }
 # Chance the compiler's default is wrong when nothing else is known about the question.
 P_WRONG: dict[str, float] = {
     "values": 0.5, "relative_date": 0.5, "missing_item": 0.5, "skip_when_empty": 0.3, "popup": 0.4,
-    "done_when": 0.3, "output": 0.3, "dropped_value": 0.1,
+    "done_when": 0.3, "output": 0.3, "dropped_value": 0.1, "position_capture": 0.5,
 }
 # Kinds a failing test would point at by itself, so asking up front is wasted: left for the test.
 DEFERRABLE = frozenset({"skip_when_empty", "done_when", "output", "relative_date"})

@@ -308,6 +308,8 @@ class HandlerHints(BaseModel):
     # that runs this many times. Packaged as the runtime-only step type `repeat_click`, so an older runtime that does
     # not know it refuses the step instead of clicking once and reporting Done.
     repeat_count: int = 1
+    # A click on a suggestion shown right after typing: at run time, the one option containing this input's value.
+    suggestion_input: str = ""
     # Dispatch-by-control-kind seam (03-replay-algorithm.md §5): "" means the handler dispatches
     # purely by action type, as every action does today. "date_picker" was the first populated
     # value — set by compiler/date_picker.py when a click run collapses into a date_pick step

@@ -177,6 +177,7 @@ def merge_timeline(timed: list[dict[str, Any]], rows: list[dict[str, Any]], spli
             "tab": e["tab"],
             "action": action,
             "target": _event_text(ev),
+            **({"date_cell": True} if ev.get("date_context") else {}),
             "role": str((ev.get("semantic") or {}).get("role") or (ev.get("target") or {}).get("role") or ""),
             "value": (ev.get("action") or {}).get("value"),
             "url": str((ev.get("page") or {}).get("url") or ""),

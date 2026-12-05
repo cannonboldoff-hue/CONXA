@@ -218,7 +218,9 @@ def _extract_session_expired(result: dict[str, Any]) -> dict[str, Any] | None:
     info = meta.get(_SESSION_EXPIRED_META_KEY)
     if isinstance(info, dict):
         step = info.get("step_index")
-        return {"step_index": step if isinstance(step, int) else None, "run_id": str(info.get("run_id") or "")}
+        apps = [a for a in info.get("apps") or [] if isinstance(a, dict) and a.get("id")]
+        return {"step_index": step if isinstance(step, int) else None, "run_id": str(info.get("run_id") or ""),
+                **({"apps": apps} if apps else {})}
     return None
 
 
@@ -356,6 +358,8 @@ def capabilities_needed(steps: list[Any]) -> set[str]:
             hints = s.get("handler_hints") if isinstance(s.get("handler_hints"), dict) else {}
             if isinstance((hints.get("date_picker") or {}).get("date_offset_days"), int):
                 need.add("date_offset")
+            if hints.get("suggestion_input"):
+                need.add("suggestion_pick")
             if s.get("on_missing") == "ask":
                 need.add("ask_missing")
             if act == "wait_for_one_of" and isinstance(s.get("branch"), dict) and s["branch"].get("flow"):
@@ -618,7 +622,8 @@ class WorkflowsMixin:
         if get_group(group_id) is None:
             raise _CommandError("group_not_found", f"No group {group_id}")
 
-        workflow = _create(name=name, target_url=target_url, group_id=group_id)
+        workflow = _create(name=name, target_url=target_url, group_id=group_id,
+                           task_description=str(payload.get("task_description") or "").strip()[:2000])
         # The workflow's conversation starts here, whoever created it (the form, a chat draft).
         from conxa_compile.conversation.harness import log_event
 
@@ -1496,7 +1501,7 @@ class WorkflowsMixin:
             # as it was and nothing downstream (auto-fix) tries to "repair" a login.
             sink({"kind": "workflow_test", "message": message})
             return {"status": "needs_sign_in", "message": message, "company": company, "skill": workflow.slug,
-                    "run_id": _test_run_id, "failed_at": expired["step_index"]}
+                    "run_id": _test_run_id, "failed_at": expired["step_index"], "expired_apps": expired.get("apps") or []}
         couldnt_run = _extract_couldnt_run(result)
         if couldnt_run is not None:
             # Not a test result: the test browser could not be trusted, which says nothing about the workflow. The last

@@ -95,7 +95,7 @@ Each is explained in full in `docs/TRD.md`.
 - Studio sync moves only what `conxa_core/studio_sync_files.py` allows. Never video, screenshots, downloads or saved sign-ins.
 
 **Questions and chat (Build Studio)**
-- The understanding check labels meaning only; code does every rewrite (`parameterize_literal`, and `parameterize_click_text` only on a person's explicit act). One exception, at compile: a click whose own words are exactly what an earlier step typed follows that input (`build.py::rebind_searched_clicks`; never a button, tab, menu or password).
+- The understanding check labels meaning only; code does every rewrite (`parameterize_literal`, and `parameterize_click_text` only on a person's explicit act). One exception, at compile: a click whose own words are exactly what an earlier step typed follows that input (`build.py::rebind_searched_clicks`; never a button, tab, menu or password). Second exception (owner, 2026-12-05): a list option picked right after typing, whose words contain what was typed, is at run time the one option containing that input, none or several fail (`build.py::bind_suggestion_picks`).
 - Code decides which questions to ask (`conversation/unknowns.py`, `scoring.py`). Popups, irreversible steps and unsafe guesses always ask.
 - Every asked question must be answered: no skip, no defer. An unanswered question blocks test, approve, publish and Build Installer.
 - `derive_lifecycle` is the only workflow state, and every read of it closes Confirm cards whose action it no longer allows (`expire_stale_cards`); a compiled workflow can always be built again (`rebuild`) unless something is running, or its recording is on another computer (it arrived by sync without video).

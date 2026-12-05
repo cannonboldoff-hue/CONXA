@@ -455,6 +455,11 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
     draft = None
     if kind == "chat" and not cancel.is_set():
         draft = _maybe_draft(pack.text, reply, group_names or [])
+        if draft:
+            # What the person asked for, in their words: it becomes the workflow's task, so the check "does the
+            # recording cover it" sees a read-back or other request that was never recorded (BUG-022).
+            asked = [str(i.get("text") or "") for i in ts.read_raw(thread_id) if i.get("kind") == "user_message"]
+            draft["task"] = "\n".join(a for a in asked if a)[-1500:]
 
     if proposals:
         # One reply, one change set, one Apply: the changes are applied all together or not at all.
@@ -490,10 +495,26 @@ def post_editor_hint_card(thread_id: str, sink: Any, hint: dict[str, Any], diges
     step_index = row.get("step_index") if row and isinstance(row.get("step_index"), int) else None
     where = f"step {step_index + 1}" if step_index is not None else "a step"
     # A reason that names element addresses (role=…, #id, an xpath) goes behind "Technical details" (WF-5).
-    technical = bool(re.search(r"role=|\[name=|internal:|xpath|//|#[A-Za-z][\w-]*|\bselector\b", reason, re.I))
+    technical = is_technical(reason)
     return post_card(thread_id, "action_link", "open", sink=sink, action="edit", target="edit",
                      title=f"Open {where} in Human Edit" + (f" — {reason}" if reason and not technical else ""),
                      detail=reason if technical else "", step_index=step_index, actions=["open"])
+
+
+_TECHNICAL = re.compile(
+    r"role=|internal:|xpath|//|#[A-Za-z][\w-]*|\bselectors?\b|\belement with id\b|\b(?:div|span)[.#][\w-]+|\[[\w-]+[*^$|~]?=|\b(?:data|aria)-[\w-]+=|\bnth=|"
+    r"step_key|\b[a-z]+(?:_[a-z0-9]+){2,}\b", re.I)
+
+
+def is_technical(text: str) -> bool:
+    """Words only a developer reads: element addresses, attributes, internal ids (BUG-009)."""
+    return bool(_TECHNICAL.search(str(text or "")))
+
+
+def plain_reply(text: str) -> str:
+    """A model's answer with the sentences that carry developer words taken out; they stay in the card's details."""
+    kept = [s for s in re.split(r"(?<=[.!?])\s+", str(text or "").strip()) if s and not is_technical(s)]
+    return " ".join(kept)
 
 
 def _route_command(kind: str, message: str, lifecycle: dict[str, Any] | None, load_digest: Any,

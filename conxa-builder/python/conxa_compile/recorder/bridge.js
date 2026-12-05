@@ -760,16 +760,12 @@
     } catch (_) { return false; }
   }
 
-  // True when the control's caption is tied to it by markup (<label for>, an enclosing or neighbouring <label>,
-  // aria-labelledby); false when it was only guessed from the text near the box (captureAssociatedLabel rule 6).
+  // True when the control's caption is tied to it by markup (<label for>, an enclosing <label>, aria-labelledby);
+  // false when it was only guessed from a <label> or text near the box (captureAssociatedLabel rules 4-6).
   function labelIsExplicit(el) {
     try {
       if (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) return true;
       if (el.closest("label") || el.getAttribute("aria-labelledby")) return true;
-      const parent = el.parentElement;
-      if (parent && Array.from(parent.querySelectorAll("label")).some(l => l !== el && !l.contains(el))) return true;
-      const gp = parent && parent.parentElement;
-      if (gp && Array.from(gp.querySelectorAll("label")).some(l => !l.contains(el))) return true;
     } catch (_) {}
     return false;
   }
@@ -804,14 +800,10 @@
       if (txt) return txt;
     }
     // 4. <label> sibling in parent
-    // A button or link is named by its own text: the nearest <label> is a field's ("Username" for the Search button
-    // under the OrangeHRM user filter, whose grandparent is the whole form).
+    // Only a form control borrows a nearby <label>. A button, link, paragraph or table cell is named by its own text:
+    // the nearest <label> is some field's ("Username" for a Search button, a map switcher for an article paragraph).
     const parent = el.parentElement;
-    const tag = el.tagName.toLowerCase();
-    const namesItself = tag === "button" || tag === "a"
-      || /^(button|link)$/.test((el.getAttribute("role") || "").toLowerCase())
-      || (tag === "input" && /^(submit|reset|button|image)$/.test((el.getAttribute("type") || "").toLowerCase()));
-    if (parent && !namesItself) {
+    if (parent && _isCaptionedControl(el)) {
       const lab = Array.from(parent.querySelectorAll("label")).find(l => l !== el && !l.contains(el));
       if (lab) return safeText(lab, 80);
       // 5. <label> sibling in grandparent

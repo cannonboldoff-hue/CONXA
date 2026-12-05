@@ -466,6 +466,30 @@ def test_input_check_names_the_doubtful_values_in_plain_words_and_edits_nothing(
     assert input_check_question([], defs, {}, "r_1") is None
 
 
+def test_input_check_says_two_matches_were_found_not_that_nothing_was():
+    from conxa_compile.conversation.clarify import input_check_question
+
+    q = input_check_question([{"id": "issue", "reason": "empty"}], [], {}, "r", "ambiguous")
+    assert "more than one issue" in str(q) and "find the issue" not in str(q)
+
+
+def test_a_failure_marked_on_purpose_gives_back_the_pass_before_it(tmp_path, monkeypatch):
+    from conxa_core.config import settings
+    from conxa_core.models.workflow import Workflow
+    from conxa_core.storage import workflow_store as ws
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    saved = {}
+    wf = Workflow.model_construct(id="w", last_test_status="passed", last_test_at=1.0, last_test_inputs={"a": "ok"},
+                                  passed_before=None)
+    monkeypatch.setattr(ws, "get_workflow", lambda _i: wf)
+    monkeypatch.setattr(ws, "save_workflow", lambda w: saved.setdefault("w", w) or w)
+    ws.set_workflow_test_error("w", "boom", inputs={"a": "bad"})
+    assert wf.last_test_status == "failed"
+    ws.restore_passed_test("w")
+    assert (wf.last_test_status, wf.last_test_inputs) == ("passed", {"a": "ok"})
+
+
 def test_clarify_offers_skip_when_empty_and_missing_item_and_each_answer_is_one_gated_patch():
     from conxa_compile.conversation.clarify import plan_answer
 
@@ -1159,3 +1183,18 @@ def test_proof_1_a_ticked_check_is_the_goal_only_when_it_belongs_at_the_end(monk
 
     assert marks(False) == {first: [None], last: [True]}, "words gone by the end are not read again"
     assert marks(True) == {first: [True], last: [True]}
+
+
+def test_a_read_back_found_only_by_its_place_is_put_to_the_person():
+    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+
+    def step(selector):
+        return {"action": {"action": "extract"}, "value": "population", "extract": {"source": "text"},
+                "identity_bundle": {"signals": [{"selector": selector}]}}
+
+    asked = generate_questions({"skills": [{"steps": [step("tr:nth-of-type(23) td")]}]}, kinds={"position_capture"})
+    assert [q["kind"] for q in asked] == ["position_capture"]
+    ops, _ = plan_answer(asked[0], {"choice": "remove"}, {})
+    assert ops[0]["op"] == "delete_step"
+    assert not generate_questions({"skills": [{"steps": [step('[data-testid="pop"]')]}]}, kinds={"position_capture"})
+

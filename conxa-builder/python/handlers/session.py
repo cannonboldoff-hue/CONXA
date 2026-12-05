@@ -212,23 +212,23 @@ def _app_on_login_page(group: Any, url: str) -> Any | None:
     return None
 
 
-def group_apps_needing_sign_in(group: Any) -> list[Any]:
-    """Every app in `group` that must be signed in before a recording may start: never
-    connected, or its saved session fails a check. The whole group, not just the apps the
-    workflow's start URL matches — a workflow that starts on one app routinely crosses into
-    another (start on GitHub, upload to Drive), and the runtime already requires every group
-    app before a run (AUTH-14), so recording holds the same rule (AUTH-16).
+def group_apps_needing_sign_in(group: Any, workflow: Any) -> list[Any]:
+    """The apps that must be signed in before this recording may start: the one(s) its start
+    address is on, never connected or failing a check. One forgotten sign-in elsewhere in the
+    group must not stop all work (owner decision 2026-12-05, BUG-034); a login page met while
+    recording offers that app's sign-in.
 
     Apps checked within the TTL are trusted as is, so a record click doesn't relaunch a
     headless browser; the rest are probed together in one browser seeded with the whole group's
     sessions (capped at 30s, see check_group_sessions_sync), so N apps cost one wait. Returns the
     apps in group order."""
-    from conxa_core.storage.group_store import get_group, set_group_app_checked
+    from conxa_core.storage.group_store import apps_for_workflow, get_group, set_group_app_checked
 
+    wanted = {a.id for a in apps_for_workflow(group.apps, workflow.target_url, workflow.protected_url)}
     now = time.time()
     to_probe = [
         a for a in group.apps
-        if a.captured_at and a.storage_state_path and (not a.checked_at or (now - a.checked_at) > _PROBE_TTL_S)
+        if a.id in wanted and a.captured_at and a.storage_state_path and (not a.checked_at or (now - a.checked_at) > _PROBE_TTL_S)
     ]
     if to_probe:
         from conxa_compile.recorder.session import check_group_sessions_sync
@@ -242,7 +242,7 @@ def group_apps_needing_sign_in(group: Any) -> list[Any]:
     # is held back too. last_error marks "expired now" (set_group_app_checked / a failed capture).
     return [
         a for a in group.apps
-        if not a.captured_at or not a.storage_state_path or a.last_error or not a.checked_at
+        if a.id in wanted and (not a.captured_at or not a.storage_state_path or a.last_error or not a.checked_at)
     ]
 
 
@@ -435,9 +435,8 @@ class SessionMixin:
                 if group is None:
                     raise _CommandError("auth_required", "Authenticate every app in this workflow's group before recording.")
 
-                # Every app in the group must be signed in before the browser opens, so a
-                # missing or expired sign-in is never discovered halfway through a recording.
-                needs = group_apps_needing_sign_in(group)
+                # The app the recording starts on must be signed in before the browser opens.
+                needs = group_apps_needing_sign_in(group, workflow)
                 if needs:
                     raise _CommandError("auth_required", describe_sign_in_gap(needs))
 

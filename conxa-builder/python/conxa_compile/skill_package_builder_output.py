@@ -48,6 +48,8 @@ def execution_capabilities(steps: list[Any]) -> list[str]:
             hints = s.get("handler_hints") if isinstance(s.get("handler_hints"), dict) else {}
             if isinstance((hints.get("date_picker") or {}).get("date_offset_days"), int):
                 need.add("date_offset")
+            if hints.get("suggestion_input"):
+                need.add("suggestion_pick")
             if s.get("on_missing") == "ask":
                 need.add("ask_missing")
             if s.get("type") == "wait_for_one_of" and s.get("flow"):
@@ -115,6 +117,8 @@ def _write_skill_packs_format(
     skill_target_urls: dict[str, str],
     version: str,
     skill_group_ids: dict[str, str] | None = None,
+    skill_names: dict[str, str] | None = None,
+    skill_visited_apps: dict[str, list[str]] | None = None,
     skill_unclaimed_hosts: dict[str, list[str]] | None = None,
     groups: list[dict[str, Any]] | None = None,
     conxa_api_url: str = "",
@@ -216,7 +220,7 @@ def _write_skill_packs_format(
         # writer that emitted invalid JSON), not a normal miss, so it raises rather than
         # silently shipping the skill with no description and every input demoted to
         # optional (inputs_required feeds the runtime's pre-execution gate).
-        skill_name = slug.replace("_", " ").title()
+        skill_name = (skill_names or {}).get(slug) or slug.replace("_", " ").title()
         description = ""
         inputs_required: list[str] = []
         inputs_p = dest_dir / "inputs.json"
@@ -302,6 +306,9 @@ def _write_skill_packs_format(
             "company":          company,
             "target_url":       skill_target_urls.get(slug, target_url),
             "group_id":         group_id,
+            # The group's sign-in definition travels with the skill: delta sync never updates pack.json's
+            # `groups`, so a group made after the install would otherwise never reach the machine (BUG-032).
+            "group":            next((g for g in (groups or []) if g.get("id") == group_id), None),
             "inputs_required":  inputs_required,
             "structural_fingerprint": structural_fp,
             "environment":      environment,
@@ -323,6 +330,8 @@ def _write_skill_packs_format(
         _unclaimed = (skill_unclaimed_hosts or {}).get(slug)
         if _unclaimed:
             manifest["unclaimed_hosts"] = _unclaimed
+        if slug in (skill_visited_apps or {}):
+            manifest["visited_apps"] = skill_visited_apps[slug]
         # PROD-3 "Strict Mode": a per-skill recovery-tier ceiling, honoured by the runtime as
         # min(host ceiling, this value) — never looser than the host (runtime/app/server.js::
         # _effectiveRecoveryTier). No Studio UI sets this yet (tracked as a follow-up); until

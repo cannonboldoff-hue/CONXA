@@ -195,3 +195,19 @@ def test_the_cloud_syncs_the_file_with_the_skill_code_not_as_a_recovery_artifact
     (skill / "visuals" / "a.png").write_bytes(b"png")
     assert FILE_NAME in _CODE_FILES
     assert [a["path"] for a in _artifact_entries(skill)] == ["visuals/a.png"]
+
+
+def test_each_skill_manifest_carries_its_group_definition(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    skill = tmp_path / "bundle" / "skills" / "wf"
+    skill.mkdir(parents=True)
+    (skill / "execution.json").write_text("[]", encoding="utf-8")
+    (skill / "recovery.json").write_text("{}", encoding="utf-8")
+    (skill / "input.json").write_text(json.dumps({"inputs": []}), encoding="utf-8")
+    group = {"id": "g2", "name": "New group", "slug": "new-g2", "apps": []}
+    skill_package_builder_output._write_skill_packs_format(
+        bundle_root=tmp_path / "bundle", workspace_id="wrk_acme", display_name="Acme", target_url="https://acme.test",
+        protected_url="", skill_slugs=["wf"], skill_target_urls={"wf": "https://acme.test"}, version="1.0.0",
+        skill_group_ids={"wf": "g2"}, groups=[{"id": "g1"}, group])
+    manifest = json.loads((tmp_path / "skill-packs" / "wrk_acme" / "new-g2" / "wf" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["group"] == group and "storage_state_path" not in json.dumps(manifest)

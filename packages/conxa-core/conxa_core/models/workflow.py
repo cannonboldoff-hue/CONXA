@@ -28,6 +28,8 @@ class GroupApp(BaseModel):
     # capture" — group_auth_status treats that as unverified even if captured_at
     # is set. Set by check_group_sessions_sync callers (recording gate, "Check now").
     checked_at: float | None = None
+    # Set when a run met this app's login wall: the saved session's write time then. A new sign-in changes it.
+    run_expired_stamp: float = 0.0
     # When the person said "I'm signed in" for a site Conxa has no way to check on its own (its signed-in and
     # signed-out pages look the same). While set, an inconclusive probe no longer holds the app back from
     # recording; only positive evidence of being signed out (set_group_app_checked "expired") clears it.
@@ -112,6 +114,8 @@ class Workflow(BaseModel):
     last_test_at: float | None = None
     last_test_status: Literal["passed", "failed", "never"] = "never"
     last_test_error: str | None = None
+    # The pass a later failure replaced ({at, inputs}); restored only if the person says that failure was on purpose.
+    passed_before: dict[str, Any] | None = None
     # How the latest test ENDED when it was neither a pass nor a failure: the person stopped it, ended
     # it at a popup or before a step that can't be undone, or only previewed it. {outcome, title,
     # step_index, step_key, reason, at}. None after a pass/failure (they supersede it) and after any edit

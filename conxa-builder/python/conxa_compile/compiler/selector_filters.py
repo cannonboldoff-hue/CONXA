@@ -281,6 +281,32 @@ def without_sign_in_names(value: Any, names: list[tuple[str, frozenset[str]]]) -
     return value
 
 
+def _mark_picked_suggestion(ev: dict[str, Any], typed: dict[str, tuple[Any, str]]) -> dict[str, Any]:
+    """Mark a click on a list option that came right after typing and whose words contain what was typed
+    (``extras.suggestion_of``: that typing's sequence), before any personal text is blanked. Only the number is kept."""
+    kind = str((ev.get("action") or {}).get("action") or "")
+    extras = ev.get("extras") if isinstance(ev.get("extras"), dict) else {}
+    tab = str((ev.get("tab") or {}).get("id") or "") if isinstance(ev.get("tab"), dict) else ""
+    if kind in ("type", "fill"):
+        words = " ".join(str((ev.get("action") or {}).get("value") or "").split()).lower()
+        secret = "redacted" in words or str((ev.get("semantic") or {}).get("input_type") or "").lower() == "password"
+        typed.pop(tab, None)
+        if len(words) >= 3 and not secret:
+            typed[tab] = (extras.get("sequence"), words)
+        return ev
+    if kind in ("scroll", "hover"):
+        return ev
+    before = typed.pop(tab, None)
+    target, semantic = ev.get("target") or {}, ev.get("semantic") or {}
+    role = str(semantic.get("role") or target.get("role") or "").lower()
+    if before is None or kind != "click" or role != "option":
+        return ev
+    shown = " ".join(str(target.get("inner_text") or target.get("aria_label") or semantic.get("normalized_text") or "").split()).lower()
+    if before[1] not in shown:
+        return ev
+    return {**ev, "extras": {**extras, "suggestion_of": before[0]}}
+
+
 def drop_personal_target_text(
     events: list[dict[str, Any]], names: list[tuple[str, frozenset[str]]] | None = None,
 ) -> list[dict[str, Any]]:
@@ -297,7 +323,10 @@ def drop_personal_target_text(
         # common user name ("admin") also drops matching surroundings elsewhere. Pass the group down if that bites.
         names = signin_names.load(settings.data_dir)
     out: list[dict[str, Any]] = []
+    typed: dict[str, tuple[Any, str]] = {}   # tab -> (sequence, words) of the box typed into just before
     for ev in events:
+        if isinstance(ev, dict):
+            ev = _mark_picked_suggestion(ev, typed)
         if not isinstance(ev, dict):
             out.append(ev)
             continue
@@ -313,8 +342,13 @@ def drop_personal_target_text(
                 target["label_text"] = ""
             if target != ev["target"]:
                 ev = {**ev, "target": target}
-        for key in ("selectors", "context"):
-            if isinstance(ev.get(key), dict):
+        # A suggestion list recorded as a set of choices carries every offered contact. None of it may ship, and a
+        # list with blanked choices cannot be replayed as one, so the pick compiles as a plain click.
+        choices = ev.get("choice_context")
+        if choices and _without_personal_email(choices) != choices:
+            ev = {k: v for k, v in ev.items() if k != "choice_context"}
+        for key in ("selectors", "context", "semantic", "anchors"):
+            if isinstance(ev.get(key), (dict, list)):
                 cleaned = _without_personal_email(ev[key])
                 if key == "context":
                     # Only the surroundings: a target or selector named "Admin" is the app's, kept for the step.

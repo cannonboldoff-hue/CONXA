@@ -339,6 +339,14 @@ def set_group_app_auth_definition(group_id: str, app_id: str, definition: dict[s
     return save_group(group)
 
 
+def _saved_stamp(app: Any) -> float:
+    """When the app's saved session was last written; 0 when there is none."""
+    try:
+        return Path(app.storage_state_path).stat().st_mtime if app.storage_state_path else 0.0
+    except OSError:
+        return 0.0
+
+
 def set_group_app_error(group_id: str, app_id: str, error: str) -> WorkflowGroup | None:
     group = get_group(group_id)
     if group is None:
@@ -351,7 +359,7 @@ def set_group_app_error(group_id: str, app_id: str, error: str) -> WorkflowGroup
     return save_group(group)
 
 
-def set_group_app_checked(group_id: str, app_id: str, state: str) -> WorkflowGroup | None:
+def set_group_app_checked(group_id: str, app_id: str, state: str, *, by_run: bool = False) -> WorkflowGroup | None:
     """Record the outcome of a probe (check_group_sessions_sync).
 
     "ready"      — confirmed signed in: stamps checked_at (the only thing that makes an app read
@@ -387,6 +395,14 @@ def set_group_app_checked(group_id: str, app_id: str, state: str) -> WorkflowGro
         app.checked_at = None
         app.check_note = "Couldn't confirm this session — the app didn't give a clear answer."
         return save_group(group)
+    saved = _saved_stamp(app)
+    if state == "expired" and by_run:
+        app.run_expired_stamp = saved
+    elif state == "ready" and app.run_expired_stamp and app.run_expired_stamp == saved:
+        # A run was sent to sign in with this very saved session: a lighter check cannot overrule that (BUG-034).
+        state = "expired"
+    elif state == "ready":
+        app.run_expired_stamp = 0.0
     app.checked_at = time.time()
     app.check_note = ""
     app.last_error = "Session expired — sign in again." if state == "expired" else ""

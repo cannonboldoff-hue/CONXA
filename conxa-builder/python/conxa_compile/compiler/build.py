@@ -1818,22 +1818,34 @@ def _build_compile_report(
     return report
 
 
-def _deduplicate_input_bindings(steps: list[SkillStep]) -> None:
+def _deduplicate_input_bindings(steps: list[SkillStep], events: list[dict[str, Any]] | None = None) -> None:
     """Ensure no two type/keyboard_shortcut steps share the same input_binding name.
 
     If two steps both resolve to {{name}}, the second becomes {{name_2}}, third {{name_3}}, etc.
     Keyboard shortcut steps (with input_binding=None) are left alone.
     """
+    # A box typed into twice with the same words is one value, so one input (BUG-020).
+    typed = {(e.get("extras") or {}).get("sequence"): " ".join(str((e.get("action") or {}).get("value") or "").split())
+             for e in events or []}
     seen_counts: dict[str, int] = {}
+    named: dict[tuple[str, str], str] = {}  # (binding, typed words) -> the name that value already has
     for step in steps:
         binding = step.input_binding
         if not binding:
             continue
+        words = typed.get(getattr(step, "source_event", None)) or ""
+        if words and "REDACTED" not in words and (binding, words) in named:
+            if named[(binding, words)] != binding:
+                step.input_binding = named[(binding, words)]
+                rename_binding_in_step(step, binding, named[(binding, words)])
+            continue
         if binding not in seen_counts:
             seen_counts[binding] = 1
+            named[(binding, words)] = binding
             continue
         seen_counts[binding] += 1
         new_binding = f"{binding}_{seen_counts[binding]}"
+        named[(binding, words)] = new_binding
         step.input_binding = new_binding
         # Rewrite the {{binding}} token wherever it appears in the value, not only when the
         # value is exactly "{{binding}}" — see rewrite_placeholder, shared with the
@@ -2095,6 +2107,19 @@ def _is_control_not_result(ev: dict[str, Any]) -> bool:
                for a in ev.get("ancestors") or [] if isinstance(a, dict))
 
 
+def bind_suggestion_picks(steps: list[SkillStep], events: list[dict[str, Any]]) -> None:
+    """A suggestion picked right after typing is, at run time, the one option containing that input's value (owner
+    decision 2026-12-05, BUG-028). The recorded option's words (often a name and address) are not needed to find it."""
+    by_seq = {(e.get("extras") or {}).get("sequence"): e for e in events}
+    bound = {s.source_event: s.input_binding for s in steps
+             if s.input_binding and s.value == "{{" + s.input_binding + "}}"}
+    for step in steps:
+        extras = (by_seq.get(step.source_event) or {}).get("extras") or {}
+        name = bound.get(extras.get("suggestion_of"))
+        if name and _step_action_name(step) == "click" and "{{" not in json.dumps(step.identity_bundle.model_dump(mode="json")):
+            step.handler_hints.suggestion_input = name
+
+
 def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """BUILD-22b (owner rule 2026-11-29): "search, then click the result" follows the input. A click whose own words are
     exactly what an earlier step typed on the same tab finds its item by that step's input. Code does the rewrite
@@ -2266,7 +2291,7 @@ def compile_skill_package(
     # it is the single source of per-step intent tokens and review prose, so no
     # further LLM work happens here.
 
-    _deduplicate_input_bindings(steps)
+    _deduplicate_input_bindings(steps, cleaned_events)
     apply_bindings_to_compiled_steps(steps, cleaned_events)
     # PROD-3: a literal entity-binding identifier detected per-step (build.py's per-step loop
     # above) can now be upgraded to a run-input reference — this needs the full, deduplicated
@@ -2275,6 +2300,7 @@ def compile_skill_package(
     unify_panel_scopes(steps, _recorded_page)
     # BUILD-22b: after input names and row bindings are settled, so a clicked result shares the search box's input.
     search_rebinds = rebind_searched_clicks(steps, cleaned_events)
+    bind_suggestion_picks(steps, cleaned_events)
     # A run of clicks made inside one decision popup ("file already exists: Replace / Keep both /
     # Cancel") becomes ONE outcome_fork step instead of a replayed click or a try_dismiss. After
     # bindings (the fork copies finished steps) and before the report, the second opinion and the
@@ -2792,12 +2818,19 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
             name = f"{base}_{n}"
             n += 1
         taken.add(name)
+        if spec["source"] != "attribute" and _looks_numeric(str(target.get("inner_text") or "")):
+            spec["expect"] = "number"   # checked at run time: a different line of words is never returned (BUG-014)
         step.value = name
         step.input_binding = None
         step.extract = spec
         if spec["source"] == "text":
             strip_value_from_identity(step, target)   # the words are the data, never the way to find the element
         step.validation = ValidationBlock()
+
+
+def _looks_numeric(text: str) -> bool:
+    """Digits with at most a short unit or currency word beside them (mirrors handlers.js::looksNumeric)."""
+    return bool(re.search(r"\d", text)) and len(re.sub(r"[\d\s.,:%+\-/()₹$€£]", "", text)) <= 4
 
 
 # The actions whose `value` is something a person typed or picked. Anything else (a page change, a download, an upload,

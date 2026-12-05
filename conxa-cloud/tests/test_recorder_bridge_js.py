@@ -2357,3 +2357,20 @@ def test_no_paste_link_without_a_paste_for_part_of_a_box_or_for_a_secret_box(pag
     page.evaluate(_COPY_PASTE_JS, ["pw", "c", "hunter2"])            # copied from a secret box
     page.wait_for_timeout(120)
     assert not any("pasted_from" in e for e in _type_events(page))
+
+
+def test_nearby_label_is_not_borrowed_by_text_and_is_only_a_guess_for_a_field(page: Page) -> None:
+    _install_bridge(
+        page,
+        '<div><label>Show map of Maharashtra</label><p id="intro" tabindex="0">Pune is a city</p></div>'
+        '<div><div><label>From</label></div><div><input id="subject" aria-label="Subject"></div></div>',
+    )
+
+    page.click("#intro")
+    page.fill("#subject", "hello")
+    page.wait_for_timeout(120)
+
+    by_id = {e["target"]["id"]: e for e in _events(page)}
+    if "intro" in by_id:
+        assert "Maharashtra" not in str(by_id["intro"]["target"].get("label_text") or "")
+    assert by_id["subject"]["target"].get("label_nearby") is True

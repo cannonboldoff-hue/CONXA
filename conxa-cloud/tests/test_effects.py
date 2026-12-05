@@ -126,9 +126,18 @@ def test_calibration_marks_dead_checks_and_raises_the_quorum_to_the_witnesses_th
     assert flags["c1"] is True and flags["c2"] is True and flags["c4"] is False
     assert flags["c3"] is None, "the words the recording itself saw are never retired by a run; only the author can"
     assert flags["c5"] is None, "a veto cannot be proven by a run that had no failure"
-    assert got["quorum"]["witnesses"] == 2, "the target and transport witnesses really answered"
+    assert got["quorum"]["witnesses"] == 1, "the target answered below the required rung, so only transport can count"
     assert eff["quorum"]["witnesses"] == 1, "the input is not changed in place"
     assert all(c["calibration_basis"] == ["c2"] for c in got["checks"] if c["calibrated"] is not None), "a mark names the check that proved the run"
+
+
+def test_a_witness_below_the_required_rung_never_raises_the_quorum():
+    eff = {"kind": "upload", "required_rung": "completed", "target_rung": "result_exists", "quorum": {"witnesses": 1},
+           "checks": [{"id": "c1", "rung": "completed", "witness": "transport"},
+                      {"id": "c3", "rung": "result_exists", "witness": "renderer"}]}
+    got = calibrate_effect(eff, {"c1": "yes", "c3": "yes"})
+    assert got["required_rung"] == "result_exists"
+    assert got["quorum"]["witnesses"] == 1, "only c3 counts at that rung, so two witnesses could never be reached"
 
 
 def test_a_run_that_rested_on_nothing_but_the_step_running_teaches_nothing():

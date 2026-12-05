@@ -695,7 +695,8 @@ class ConversationMixin:
         if missing:
             return {"ok": False, "code": "needs_details", "needs": missing, "open_form": draft}
         created = self.cmd_create_workflow(
-            {"name": draft["name"], "group_id": group_id, "target_url": draft["starting_page"]},
+            {"name": draft["name"], "group_id": group_id, "target_url": draft["starting_page"],
+             "task_description": draft.get("task") or ""},
             rid,
         )
         wf = created["workflow"]

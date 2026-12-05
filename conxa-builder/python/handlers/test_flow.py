@@ -268,6 +268,22 @@ def _deliberate_stop_message(facts: dict[str, Any]) -> str:
     return text
 
 
+def _understood_names(workflow: Any) -> dict[str, str]:
+    """{recorded words: the understanding's name for them}; {} when there is no saved understanding. A word two
+    different names claim is left out."""
+    from conxa_core.config import settings
+
+    try:
+        und = json.loads((settings.data_dir / "sessions" / str(workflow.session_id) / "understanding.json").read_text(encoding="utf-8"))
+        found: dict[str, set[str]] = {}
+        for v in (und.get("values") or {}).values():
+            if v.get("name") and str(v.get("literal") or "").strip():
+                found.setdefault(str(v["literal"]).strip(), set()).add(str(v["name"]))
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {k: next(iter(names)) for k, names in found.items() if len(names) == 1}
+
+
 class TestFlowMixin:
     __test__ = False  # not a pytest class, despite the name
 
@@ -305,6 +321,7 @@ class TestFlowMixin:
         produced = run_produced_names(steps)
         from_recording = recorded_input_values(doc)
         files = _file_inputs(steps)
+        better = _understood_names(workflow)
         inputs = []
         for row in inputs_a_run_needs(doc):
             if str(row["id"]).lower() in produced:
@@ -318,7 +335,9 @@ class TestFlowMixin:
             if secret:
                 value = ""   # never pre-filled: the card is saved in the thread
             inputs.append({
-                "id": rid_, "label": _humanize(rid_), "type": "password" if secret else (row.get("type") or "text"),
+                # The id stays; the words shown are the understanding's name for the same recorded value (BUG-011).
+                "id": rid_, "label": _humanize(better.get(str(from_recording.get(rid_) or "").strip()) or rid_),
+                "type": "password" if secret else (row.get("type") or "text"),
                 **({"secret": True} if secret else {}),
                 "options": row.get("options") or [], "required": not row.get("optional", False),
                 **({"columns": columns} if columns else {}),
@@ -648,8 +667,10 @@ class TestFlowMixin:
             if paused is not None:
                 paused.last_test_inputs = dict(inputs)
                 save_workflow(paused)
-                self._tf_mark_session_expired(paused)
-            push(state="needs_sign_in", steps_ran=len(rows), seconds=elapsed, detail=str(result.get("message") or "")[:300],
+                self._tf_mark_session_expired(paused, result.get("expired_apps"))
+            names = ", ".join(str(a.get("name")) for a in result.get("expired_apps") or [] if a.get("name"))
+            push(state="needs_sign_in", steps_ran=len(rows), seconds=elapsed,
+                 detail=f"Your saved sign-in to {names} has expired." if names else str(result.get("message") or "")[:300],
                  actions=["test_again"])
             harness.log_event(thread, "Test paused — sign-in expired", glyph="warn", sink=sink,
                               subject="Nothing failed in the workflow")
@@ -816,7 +837,8 @@ class TestFlowMixin:
                     for d in doc.get("inputs") or [] if isinstance(d, dict)]
             evidence = build_evidence_bundle(workflow.skill_id, run_id=workflow.last_test_run_id, detail="digest")
             suspects = find_input_suspects(evidence.get("runtime_evidence"), inputs, defs)
-            q = clarify.input_check_question(suspects, defs, inputs, workflow.last_test_run_id)
+            q = clarify.input_check_question(suspects, defs, inputs, workflow.last_test_run_id,
+                                             (evidence.get("runtime_evidence") or {}).get("failure_kind"))
             if q is None or any(x.get("id") == q["id"] for x in data.get("questions") or []):
                 return False
             data["questions"] = [*(data.get("questions") or []), q]
@@ -855,7 +877,7 @@ class TestFlowMixin:
             return 0
 
     @staticmethod
-    def _tf_mark_session_expired(workflow: Any) -> None:
+    def _tf_mark_session_expired(workflow: Any, expired_apps: list[dict[str, Any]] | None = None) -> None:
         """The runtime found the saved sign-in dead. Record it on the group's apps, so "Sign in and test again" opens
         the sign-in window instead of trusting a check made minutes ago and re-running with the same dead session
         (AUTH-24 (3)). The app whose address the workflow starts on is marked; with no match, every connected one."""
@@ -877,8 +899,10 @@ class TestFlowMixin:
                 return False
 
             connected = [a for a in group.apps if a.captured_at and a.storage_state_path]
-            for app in [a for a in connected if on_host(a)] or connected:
-                set_group_app_checked(group.id, app.id, "expired")
+            named = {str(a.get("id")) for a in expired_apps or []}
+            # The engine names the apps it was sent to sign in to; only an older one leaves us to guess.
+            for app in [a for a in group.apps if a.id in named] or [a for a in connected if on_host(a)] or connected:
+                set_group_app_checked(group.id, app.id, "expired", by_run=True)
         except Exception:  # noqa: BLE001 — a note about the session must never fail the test card
             pass
 
@@ -1060,7 +1084,9 @@ class TestFlowMixin:
                    "(the root cause, from the evidence) and what you would change to fix it. Then propose at most ONE "
                    "change that is within the allowed change types and that you are confident fixes it. If you are "
                    "unsure, propose nothing: say what you saw and ask how the person would like it fixed. "
-                   "State only causes the evidence shows; do not guess at causes it does not." + known)
+                   "State only causes the evidence shows; do not guess at causes it does not. Never write element addresses, "
+                   "attribute names, ids or step keys, and never describe your own limits; if a step needs pointing at the "
+                   "right thing, say the person can do that in Human Edit." + known)
         pack = build_context_pack(message=message, budget_tokens=12_000, digest=digest,
                                   failure={"last_test": digest.get("last_test"), "runtime_evidence": digest.get("runtime_evidence")})
         user_text = ("Capability manifest — what you may propose and what the runtime does with each step kind:\n"
@@ -1079,7 +1105,9 @@ class TestFlowMixin:
                 from conxa_compile.conversation import harness
 
                 harness.post_editor_hint_card(_thread(workflow_id), sink, hints[0], digest)
-        return str(result.get("reply") or "").strip(), proposals[:1], post_hint
+        from conxa_compile.conversation.harness import plain_reply
+
+        return plain_reply(result.get("reply")), proposals[:1], post_hint
 
     def _tf_investigate(self, workflow_id: str) -> None:
         """Find why the latest test failed and put a fix to the person. Changes nothing itself: the fix is an

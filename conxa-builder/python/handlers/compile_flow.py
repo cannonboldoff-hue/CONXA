@@ -522,7 +522,9 @@ class CompileFlowMixin:
             "similar_not_asked": sum(limits.values()) if limits else 0,
             "assumed": [str(a.get("title")) for a in assumptions if isinstance(a, dict) and a.get("title")][:3],
             "coverage_gap": str(coverage.get("note") or "") if coverage.get("ok") is False else "",
-            "question_count": len(open_qs),
+            # The same count the cards show ("of N"), queued ones included.
+            "question_count": len([x for x in (clarify_store.load(workflow_id) or {}).get("questions") or []
+                                   if x.get("status") not in ("assumed", "superseded") and not x.get("carried")]),
             "question_titles": [str(q.get("title")) for q in open_qs][:4],
         }, error_detail=recap_why)
         if reword is not None:
@@ -769,6 +771,7 @@ class CompileFlowMixin:
 
     def _flow_post_next_question(self, workflow_id: str, sink: Any, *, promote_assumed: bool = False) -> None:
         from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
+        from conxa_core.storage.workflow_store import get_workflow
 
         data = clarify_store.load(workflow_id) or {}
         questions = [q for q in data.get("questions") or [] if isinstance(q, dict)]
@@ -791,7 +794,6 @@ class CompileFlowMixin:
         if q.get("kind") == "done_when":
             # Its labels were written at compile time; earlier answers may have turned a value into an input since.
             from conxa_core.storage.json_store import read_skill
-            from conxa_core.storage.workflow_store import get_workflow
 
             wf = get_workflow(workflow_id)
             doc = read_skill(wf.skill_id) if wf and wf.skill_id else None
@@ -810,6 +812,9 @@ class CompileFlowMixin:
             _thread(workflow_id), "clarify_question", "open", sink=sink, refs={"question_id": q["id"]},
             question_id=q["id"], question_kind=q["kind"], title=q["title"], body=q["body"], choices=q["choices"],
             multi=bool(q.get("multi")), index=number, total=len(asked), step_keys=q.get("step_keys") or [],
+            # Before the workflow is built a typed wish has nothing to change, so the box is offered only when
+            # typing is the only way to answer.
+            can_type=bool(getattr(get_workflow(workflow_id), "skill_id", None)) or not q["choices"],
             actions=["choose"],
         )
         clarify_store.update_question(workflow_id, q["id"], card_id=card["card_id"])
@@ -1427,7 +1432,11 @@ class CompileFlowMixin:
         try:
             if choice == "wrong":
                 self.cmd_flow_test_prepare({"workflow_id": workflow_id, "suspect_inputs": question.get("input_ids") or []}, rid)
-            elif choice != "on_purpose":  # a deliberately wrong value: answered, nothing to start
+            elif choice == "on_purpose":  # a deliberately wrong value is not the workflow failing (BUG-021)
+                from conxa_core.storage.workflow_store import restore_passed_test
+
+                restore_passed_test(workflow_id)
+            else:
                 self.cmd_flow_investigate({"workflow_id": workflow_id}, rid)
         except _CommandError:
             pass  # the card is answered; the person can still press Test or Fix from the lifecycle actions

@@ -415,7 +415,6 @@ def calibrate_effect(effect: dict[str, Any], observed: dict[str, str]) -> dict[s
     ]
     if not basis:
         return out
-    live_witnesses: set[str] = set()
     for c in checks:
         if c.get("role") == "veto":
             continue
@@ -423,21 +422,28 @@ def calibrate_effect(effect: dict[str, Any], observed: dict[str, str]) -> dict[s
         if answer == "yes":
             c["calibrated"] = True
             c["calibration_basis"] = basis
-            live_witnesses.add(str(c.get("witness") or "renderer"))
         elif answer == "no" and not _from_recording(c):
             c["calibrated"] = False
             c["calibration_basis"] = basis
     out["checks"] = checks
-    quorum = dict(effect.get("quorum") or {})
-    quorum["witnesses"] = max(1, min(desired_witnesses(str(effect.get("kind") or "")), len(live_witnesses) or 1))
-    out["quorum"] = quorum
     # A check at a higher rung that really answered "yes" on this site is now trustworthy: raise what the step requires
     # to it (never above what the design wants). Until a run proves it, the requirement stays where it was.
     best = max((_RUNG_INDEX.get(str(c.get("rung")), -1) for c in checks if c.get("calibrated") is True), default=-1)
     target = _RUNG_INDEX.get(str(effect.get("target_rung")), -1)
     current = _RUNG_INDEX.get(str(effect.get("required_rung")), -1)
     if best > current and target >= 0:
-        out["required_rung"] = EFFECT_RUNGS[min(best, target)]
+        current = min(best, target)
+        out["required_rung"] = EFFECT_RUNGS[current]
+    # Only witnesses at or above the required rung are counted when the run is judged (runtime proof.js), so only
+    # those may raise the quorum: counting a lower one asks for more proof than can ever arrive (BUG-026).
+    live_witnesses = {
+        str(c.get("witness") or "renderer") for c in checks
+        if c.get("role") != "veto" and observed.get(str(c.get("id") or "")) == "yes"
+        and _RUNG_INDEX.get(str(c.get("rung")), -1) >= current
+    }
+    quorum = dict(effect.get("quorum") or {})
+    quorum["witnesses"] = max(1, min(desired_witnesses(str(effect.get("kind") or "")), len(live_witnesses) or 1))
+    out["quorum"] = quorum
     return out
 
 

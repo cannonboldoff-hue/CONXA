@@ -277,6 +277,7 @@ def set_recording(workflow_id: str, session_id: str) -> Workflow | None:
     workflow.edited_at = None
     workflow.signed_off = False
     workflow.last_test_status = "never"
+    workflow.passed_before = None
     workflow.last_test_at = None
     workflow.last_test_error = None
     return save_workflow(workflow)
@@ -332,6 +333,7 @@ def invalidate_workflow_test_by_skill(skill_id: str) -> None:
     for workflow in list_workflows():
         if workflow.skill_id == skill_id:
             workflow.last_test_status = "never"
+            workflow.passed_before = None
             workflow.last_test_error = None
             workflow.last_test_outcome = None
             workflow.last_test_at = None
@@ -351,6 +353,7 @@ def set_workflow_test_result(
     workflow = get_workflow(workflow_id)
     if workflow is None:
         return None
+    workflow.passed_before = None
     workflow.last_test_status = status  # type: ignore[assignment]
     workflow.last_test_at = time.time()
     workflow.last_test_inputs = dict(inputs)
@@ -360,6 +363,20 @@ def set_workflow_test_result(
     # caller with no run_id (e.g. an older code path) leaves whatever was there.
     if run_id:
         workflow.last_test_run_id = run_id
+    return save_workflow(workflow)
+
+
+def restore_passed_test(workflow_id: str) -> Workflow | None:
+    """The person said the failed run used a wrong value on purpose: the pass before it counts again. Any edit or
+    new recording since forgets it. The failed run stays in the run history."""
+    workflow = get_workflow(workflow_id)
+    if workflow is None or workflow.last_test_status != "failed" or not workflow.passed_before:
+        return workflow
+    workflow.last_test_status = "passed"
+    workflow.last_test_at = workflow.passed_before.get("at")
+    workflow.last_test_inputs = dict(workflow.passed_before.get("inputs") or {})
+    workflow.last_test_error = None
+    workflow.passed_before = None
     return save_workflow(workflow)
 
 
@@ -384,6 +401,8 @@ def set_workflow_test_error(
     workflow = get_workflow(workflow_id)
     if workflow is None:
         return None
+    if workflow.last_test_status == "passed" and not outcome:
+        workflow.passed_before = {"at": workflow.last_test_at, "inputs": dict(workflow.last_test_inputs)}
     workflow.last_test_status = "never" if outcome else "failed"
     workflow.last_test_at = time.time()
     if inputs is not None:

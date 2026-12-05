@@ -215,7 +215,7 @@ def candidates_from_timeline(merged: list[dict[str, Any]], cuts: dict[str, int] 
                 continue      # a click's page load is folded into that click: nothing to ask, the click is asked
             found = _url_literal(_nav_url(row))
             kind, recorded, literal = ("url", found[0], found[1]) if found else (None, "", "")
-        elif action in ("click", "dblclick") and len(row.get("target") or "") >= 2:
+        elif action in ("click", "dblclick") and len(row.get("target") or "") >= 2 and not row.get("date_cell"):
             kind, recorded, literal = "click", row["target"], row["target"]
         elif action in ("type", "fill") and str(row.get("value") or "").strip() not in ("", "{{REDACTED}}"):
             kind, recorded, literal = "typed", str(row["value"]), str(row["value"]).strip()

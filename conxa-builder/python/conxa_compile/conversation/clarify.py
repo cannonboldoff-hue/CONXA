@@ -42,7 +42,7 @@ _ASSERTION_TYPES = {"text_present", "url_changed", "url_pattern", "state_changed
 # done_when sits before confirm_row: locking an irreversible step to a row is refused until the step has an outcome check.
 _PRIORITY = {
     "human_check": -3, "unsupported": -2, "coverage": -1, "repeat_rows": -0.5, "upload": 0, "fork": 1, "fork_then": 1.2, "known_popup": 1.5, "confirm": 2, "confirm_row": 2.2, "pick_match": 2.3, "chosen_values": 2.5,
-    "dropped_value": 2.6, "test_followup": 2.7, "values": 3, "relative_date": 3.1, "skip_when_empty": 3.2, "missing_item": 3.3, "output": 3.5, "popup": 4, "done_when": 2.1,
+    "dropped_value": 2.6, "position_capture": 2.4, "test_followup": 2.7, "values": 3, "relative_date": 3.1, "skip_when_empty": 3.2, "missing_item": 3.3, "output": 3.5, "popup": 4, "done_when": 2.1,
 }
 # Ledger passes whose dropped events live on inside a merged step (their value is kept), so a
 # value on one of them is not "lost" and is never asked about. "not_from_user" is the page's own
@@ -377,7 +377,8 @@ _INPUT_CHECK_WHY = {
 
 
 def input_check_question(suspects: list[dict[str, Any]], input_defs: list[dict[str, Any]],
-                         tested_inputs: dict[str, Any], run_id: str) -> dict[str, Any] | None:
+                         tested_inputs: dict[str, Any], run_id: str,
+                         failure_kind: str | None = None) -> dict[str, Any] | None:
     """After a test that could not find an element: the value typed for an input the failing step
     reads looks wrong (``editor/input_suspects.py``). Asks before Auto-fix rewrites the steps. None
     when nothing is suspect. Pure; the values shown are never a sensitive input's (those are only
@@ -396,14 +397,18 @@ def input_check_question(suspects: list[dict[str, Any]], input_defs: list[dict[s
     names = ", ".join(_humanize(i).lower() for i in ids)
     return _question(
         "input_check", f"input_check:{run_id}",
-        f"The try-out couldn\u2019t find the {names} on the page. Did you type the right thing?",
+        (f"The try-out found more than one {names} on the page and couldn\u2019t tell which to use. "
+         "Did you type the right thing?") if failure_kind == "ambiguous"
+        else (f"The try-out couldn\u2019t pick out exactly one {names}: none or more than one matched. "
+              "Did you type the right thing?") if failure_kind == "entity_not_found"
+        else f"The try-out couldn\u2019t find the {names} on the page. Did you type the right thing?",
         " ".join(sentences) + " The workflow itself may be fine.",
         [
             {"id": "wrong", "label": "No, I typed it wrong. Let me try again", "detail": "I\u2019ll reopen the try-out and point to the box to fix."},
             {"id": "right", "label": "Yes, it was right. Fix the workflow instead", "detail": "I\u2019ll look for the problem in the steps."},
             # BUILD-109 (2): a test with deliberately bad input. An answer that starts nothing, not a skip.
             {"id": "on_purpose", "label": "I typed it wrong on purpose, that\u2019s fine",
-             "detail": "Nothing changes. You can test again whenever you like."},
+             "detail": "Nothing in the workflow changes, and an earlier passed test counts again."},
         ],
         input_ids=ids,
     )
@@ -660,6 +665,16 @@ def refresh_question(question: dict[str, Any], doc: dict[str, Any]) -> dict[str,
     return {**question, "choices": choices, "step_keys": keys} if choices else question
 
 
+_BY_PLACE = re.compile(r"nth-(?:of-type|child)\(|>>\s*nth=|^(?:xpath=)?//?.*\[\d+\]")
+
+
+def _found_by_position(step: dict[str, Any]) -> bool:
+    """True when every way the step finds its element counts along the page (the 23rd row)."""
+    signals = [str(x.get("selector") or "") for x in ((step.get("identity_bundle") or {}).get("signals") or [])
+               if isinstance(x, dict) and x.get("selector")]
+    return bool(signals) and all(_BY_PLACE.search(sel) for sel in signals)
+
+
 def generate_questions(
     doc: dict[str, Any],
     *,
@@ -801,6 +816,22 @@ def generate_questions(
                 {"id": "ok", "label": "Okay", "detail": "Nothing changes. The workflow stays as it is now."},
             ],
         ))
+
+    # 0c ─ a value read back from a place on the page rather than from anything that names it: on another record the
+    #      same place can hold another line (BUG-014). Keeping it is the person's call.
+    for i, s in enumerate(steps):
+        if _action_name(s) == "extract" and _found_by_position(s):
+            name = _humanize(str(s.get("value") or "value")).lower()
+            out.append(_question(
+                "position_capture", f"position_capture:{keys[i]}",
+                f"I can only find the {name} by its place on the page. Is it always in the same place?",
+                "On a different record that place could hold something else, and the workflow would read the wrong thing.",
+                [
+                    {"id": "keep", "label": "Yes, it is always there", "detail": "The value is read from the same place every time."},
+                    {"id": "remove", "label": "No, leave it out", "detail": "Nothing is read back. Record that part again to add it."},
+                ],
+                step_keys_=[keys[i]],
+            ))
 
     # 1 ─ file uploads: the recorded path lives on this computer and won't exist on a customer's.
     for i, s in enumerate(steps):
@@ -1717,6 +1748,12 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
 
     if kind == "dropped_value":
         return ops, "Left out"
+
+    if kind == "position_capture":
+        if answer.get("choice") == "remove" and keys:
+            ops.append({"op": "delete_step", "step_key": keys[0]})
+            return ops, "Left out: nothing is read back there"
+        return ops, "Reads it from the same place"
 
     if kind == "unsupported":
         return ops, "Kept without the drawing" if question.get("drawing", True) else "Kept without it"

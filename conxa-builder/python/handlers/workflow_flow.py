@@ -74,7 +74,7 @@ class WorkflowFlowMixin:
         group = get_group(workflow.group_id) if workflow.group_id else None
         if group is None:
             return []
-        return group_apps_needing_sign_in(group)
+        return group_apps_needing_sign_in(group, workflow)
 
     def _flow_say(self, workflow_id: str, text: str, sink: Any) -> None:
         from conxa_compile.conversation import harness, thread_store as ts

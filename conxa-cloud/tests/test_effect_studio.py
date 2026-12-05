@@ -112,7 +112,7 @@ def test_a_clean_test_run_calibrates_by_the_documents_own_step_key():
     eff = new["skills"][0]["steps"][0]["validation"]["effect"]
     # c3 is the recording's own words (only the author retires it); c4 is the fresh look, which never answered yes
     assert {c["id"]: c["calibrated"] for c in eff["checks"]} == {"c1": True, "c2": True, "c3": None, "c4": False, "c5": None}
-    assert eff["quorum"]["witnesses"] == 2
+    assert eff["quorum"]["witnesses"] == 1  # only checks at or above the required rung can count (BUG-026)
     # nothing known about a step, nothing changes
     same, none = calibrate_effects(doc, {"nope#1": {"c1": "yes"}})
     assert none == 0 and same == doc

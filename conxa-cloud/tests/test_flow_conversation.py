@@ -143,16 +143,14 @@ def test_begin_with_an_expired_sign_in_asks_for_it_again_before_recording(env, m
     assert "Billing Portal sign-in expired — opened its sign-in page" in _events(wf.id)
 
 
-def test_begin_asks_for_an_app_the_start_url_does_not_match(env):
-    """The reported case: start on one app, use another later. Every group app gates."""
+def test_begin_does_not_ask_for_an_app_the_start_url_is_not_on(env):
     b, _reg, group, wf, calls, _st, _out = env
     from conxa_core.storage.group_store import add_app
 
     _mark_signed_in(group)
     add_app(group.id, "Drive", "https://accounts.drive.test/login", "https://drive.test/")
     res = b.cmd_flow_begin({"workflow_id": wf.id}, "r")
-    assert res["next"] == "sign_in"
-    assert calls[0][0] == "start_auth" and _cards(wf.id, "sign_in")[0]["app_name"] == "Drive"
+    assert res["next"] != "sign_in" and not _cards(wf.id, "sign_in")
 
 
 def test_begin_with_no_saved_sign_in_opens_the_sign_in_page_and_records_nothing(env):
@@ -371,3 +369,13 @@ def test_no_automatic_check_before_the_login_page_was_seen(env, monkeypatch):
     reg.sessions["auth1"].current_url = "https://billing.example.test/home"
     time.sleep(0.2)
     assert "finish_auth" not in [c[0] for c in calls]
+
+
+def test_developer_words_never_reach_the_chat_after_a_failed_test():
+    from conxa_compile.conversation.harness import is_technical, plain_reply
+
+    assert is_technical("[data-component=ActionList.Item]") and is_technical("interact_kiran_nandi_x1")
+    assert not is_technical("The label menu changed its order.")
+    assert plain_reply("The label menu changed. I cannot edit [data-component=x]. Open Human Edit.") == (
+        "The label menu changed. Open Human Edit.")
+

@@ -1,6 +1,5 @@
-"""cmd_start_recording gates on EVERY app in the workflow's group being connected and not
-expired (AUTH-16 — the runtime's rule; a workflow that starts on one app routinely crosses
-into another), and a workflow recording writes an app's refreshed session back to its own
+"""cmd_start_recording gates on the app the recording starts on being connected and not
+expired (owner decision 2026-12-05: one forgotten sign-in elsewhere in the group stops nothing), and a workflow recording writes an app's refreshed session back to its own
 saved file only when the app's sign-in check confirms it is still signed in (2026-11-16)."""
 
 from __future__ import annotations
@@ -98,9 +97,7 @@ def _age_checked_at(group_id, app_id, seconds_ago):
     return _gs.save_group(group)
 
 
-def test_unconnected_app_the_start_url_does_not_match_still_gates_recording(isolated_data_dir, monkeypatch):
-    """The reported bug: a workflow that starts on GitHub and uploads to Drive. Only GitHub
-    matched the start URL, so recording opened with Drive signed out."""
+def test_unconnected_app_the_start_url_does_not_match_does_not_gate_recording(isolated_data_dir, monkeypatch):
     group = create_group("Sales", workspace_id="wrk_local")
     group = add_app(group.id, "Slack", "https://slack.test/login", "https://slack.test/")
     group, render_id = _captured_app(
@@ -112,12 +109,10 @@ def test_unconnected_app_the_start_url_does_not_match_still_gates_recording(isol
     monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: "ready" for a in targets})
     monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: created.append(1) or _FakeSess())
 
-    h = _Harness()
-    with pytest.raises(_CommandError) as exc_info:
-        h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
-    assert exc_info.value.code == "auth_required"
-    assert "Slack" in exc_info.value.message
-    assert created == []  # the browser never opened
+    from handlers.session import group_apps_needing_sign_in
+
+    assert group_apps_needing_sign_in(get_group(group.id), workflow) == []
+    assert created == []
 
 
 def test_recording_starts_once_every_group_app_is_signed_in(isolated_data_dir, monkeypatch):
@@ -151,16 +146,14 @@ def test_missing_required_app_still_gates_recording(isolated_data_dir, monkeypat
     assert "Render" in exc_info.value.message
 
 
-def test_workflow_on_an_unmatched_site_is_still_gated(isolated_data_dir, monkeypatch):
+def test_workflow_on_an_unmatched_site_needs_no_sign_in(isolated_data_dir, monkeypatch):
     group = create_group("Sales", workspace_id="wrk_local")
     add_app(group.id, "Render", "https://render.test/login", "https://render.test/")
     workflow = create_workflow("Scrape a public page", "https://public.test/page", group_id=group.id)
 
-    h = _Harness()
-    with pytest.raises(_CommandError) as exc_info:
-        h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
-    assert exc_info.value.code == "auth_required"
-    assert "Render" in exc_info.value.message
+    from handlers.session import group_apps_needing_sign_in
+
+    assert group_apps_needing_sign_in(get_group(group.id), workflow) == []
 
 
 def test_refresh_writes_rotated_session_back_and_drops_foreign_domain(isolated_data_dir, probe_says):
@@ -281,9 +274,7 @@ def test_unconfirmed_session_blocks_recording(isolated_data_dir, monkeypatch):
     assert created == []
 
 
-def test_expired_sibling_app_blocks_recording(isolated_data_dir, monkeypatch):
-    """An expired app the start URL doesn't match is just as fatal mid-recording as one it
-    does — it used to only warn, and the recording opened signed out of it."""
+def test_expired_sibling_app_does_not_block_recording(isolated_data_dir, monkeypatch):
     group = create_group("Sales", workspace_id="wrk_local")
     group, render_id = _captured_app(
         isolated_data_dir, group.id, "Render", "https://render.test/login", "https://render.test/", '{"cookies": [], "origins": []}'
@@ -300,12 +291,9 @@ def test_expired_sibling_app_blocks_recording(isolated_data_dir, monkeypatch):
 
     monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync", lambda targets, _apps, **_kw: {a.id: _probe(a) for a in targets})
 
-    h = _Harness()
-    with pytest.raises(_CommandError) as exc_info:
-        h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
-    assert exc_info.value.code == "auth_required"
-    assert "Slack" in exc_info.value.message
-    assert "Render" not in exc_info.value.message
+    from handlers.session import group_apps_needing_sign_in
+
+    assert group_apps_needing_sign_in(get_group(group.id), workflow) == []
 
 
 def test_a_discarded_recording_does_not_clear_an_expired_verdict(isolated_data_dir, monkeypatch):

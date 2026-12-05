@@ -242,7 +242,7 @@ def build_skill_package(
         _log("Written LICENSE")
 
     # ── 5. Write skill-packs/{company}/ format (for installer runtime) ────────
-    from conxa_core.storage.group_store import get_group as _get_group, unclaimed_hosts
+    from conxa_core.storage.group_store import get_group as _get_group, apps_for_workflow, unclaimed_hosts
 
     group_models = {}
     for group_id in {gid for gid in skill_group_ids.values() if gid}:
@@ -294,6 +294,7 @@ def build_skill_package(
     # (AUTH-1) — same inputs as Build Studio's group-page chip, so the manifest warning can't
     # disagree with it.
     skill_unclaimed_hosts: dict[str, list[str]] = {}
+    skill_visited_apps: dict[str, list[str]] = {}
     for wf in workflows:
         if wf.slug not in skill_slugs:
             continue
@@ -302,6 +303,12 @@ def build_skill_package(
             continue
         visited_hosts = skill_visited_hosts.get(wf.slug) or []
         skill_unclaimed_hosts[wf.slug] = unclaimed_hosts(group.apps, wf.target_url, wf.protected_url, *visited_hosts)
+        # A run signs in only to the apps the recording visited (BUG-034). Unknown (an old recording) means all.
+        steps_file = bundle_root / "skills" / wf.slug / "execution.json"
+        calls_another = steps_file.is_file() and '"call_workflow"' in steps_file.read_text(encoding="utf-8")
+        if visited_hosts and not calls_another:
+            skill_visited_apps[wf.slug] = [
+                a.id for a in apps_for_workflow(group.apps, wf.target_url, wf.protected_url, *visited_hosts)]
 
     # skill-packs/ is the ONLY layout publish, the installer, and the runtime read — a failed
     # write here means the build produced nothing usable and must not be reported as a
@@ -315,7 +322,10 @@ def build_skill_package(
         skill_slugs=skill_slugs,
         skill_target_urls=skill_target_urls,
         skill_group_ids=skill_group_ids,
+        # The name the person gave the workflow, not its address with the internal id on the end (BUG-027).
+        skill_names={wf.slug: wf.name for wf in workflows},
         skill_unclaimed_hosts=skill_unclaimed_hosts,
+        skill_visited_apps=skill_visited_apps,
         groups=groups_payload,
         version=version,
     )
