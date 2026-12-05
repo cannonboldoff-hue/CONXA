@@ -123,6 +123,7 @@ class UnderstandFlowMixin:
         from conxa_compile.video.prepare import NoVideoError
         from conxa_core.config import settings
         from conxa_core.storage.workflow_store import get_workflow
+        from services.llm_proxy_client import CloudUnreachable
         from services.video_analysis_client import (
             VideoAnalysisClient, VideoAnalysisFailed, VideoBlocked, VideoUnavailable,
         )
@@ -165,10 +166,13 @@ class UnderstandFlowMixin:
                 attribution.workflow_id_of(workflow), f"rec_{session_dir.name}")
             demo = replay.model_blocked(workflow)   # a practice demo: no cloud call at all, not even this setting
             blur_all = False if demo else self._blur_all_typed_values()
+            own_ai = None if demo else self._building_ai()
+            # A company on its own AI decides whether its recording may still be watched by Conxa's video service.
+            skip_video = own_ai is not None and own_ai.get("video") != "conxa"
             while True:
                 try:
                     with ThreadPoolExecutor(max_workers=2) as pool:
-                        fut_a = pool.submit(track_a.run_track_a, session_dir, client, blur_all=blur_all, job=job, no_video=demo)
+                        fut_a = pool.submit(track_a.run_track_a, session_dir, client, blur_all=blur_all, job=job, no_video=demo or skip_video)
                         fut_b = pool.submit(track_b.run_track_b, session_dir)
                         a, timed = fut_a.result(), fut_b.result()
                     break
@@ -186,6 +190,8 @@ class UnderstandFlowMixin:
         except VideoUnavailable as exc:   # not reachable from the loop above; kept so a new raise site cannot dead-end silently
             job.failed(str(exc))
             return self._flow_video_failed(workflow_id, card_id, f"Still couldn’t reach the video service ({exc}). Try again in a moment.", sink)
+        except CloudUnreachable as exc:
+            return self._flow_video_failed(workflow_id, card_id, str(exc), sink)
         except VideoBlocked as exc:
             job.blocked(exc.code)
             return self._flow_video_failed(workflow_id, card_id, self._video_blocked_message(exc.code), sink)
@@ -256,6 +262,7 @@ class UnderstandFlowMixin:
             "trial_expired": "Your free trial has ended, so recordings can’t be watched any more.",
             "unauthorized": "You’re signed out. Sign in again, then retry.",
             "video_unavailable": "The video service isn’t set up on this server yet.",
+            "company_ai_required": "Your company uses its own AI, so the video wasn’t sent. Try again.",
         }.get(code, f"The video service refused this recording ({code}).")
 
     def _flow_video_failed(self, workflow_id: str, card_id: str | None, message: str, sink: Any) -> None:

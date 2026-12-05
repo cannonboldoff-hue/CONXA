@@ -32,8 +32,7 @@ from conxa_core.workspace import workspace_dir_slug
 
 from app.api.deps import check_builder, current_principal, entitlement_http_error
 from app.api.skillpack_storage import get_known_group, group_status
-from app.services import access, s3_presign
-from app.services.byok import _decrypt, _encrypt
+from app.services import access, ai_settings, s3_presign
 from app.services.entitlements import EntitlementError, _locked_store, normalize_plan
 from app.services.rbac import require_admin
 from app.services.saas import Principal, add_audit_event, billing_for_workspace
@@ -131,7 +130,7 @@ def _bucket_url(workspace_id: str, method: str, sha: str) -> str:
     key = "/".join(p for p in (cfg.get("prefix", "").strip("/"), "files", sha[:2], sha) if p)
     return s3_presign.presign(
         method, endpoint=cfg["endpoint"], bucket=cfg["bucket"], key=key, access_key=cfg["access_key"],
-        secret_key=_decrypt(cfg["secret"]), region=cfg.get("region") or "us-east-1",
+        secret_key=ai_settings.decrypt(cfg["secret"]), region=cfg.get("region") or "us-east-1",
     )
 
 
@@ -275,7 +274,7 @@ def put_storage(body: StorageBody, request: Request) -> dict[str, Any]:
         old = access.get_settings(workspace_id).get("bucket") or {}
         if not s3_presign.public_https_endpoint(body.endpoint) or not body.bucket or not body.access_key:
             raise HTTPException(status_code=400, detail="invalid_storage_settings")
-        secret = _encrypt(body.secret_key) if body.secret_key else old.get("secret")
+        secret = ai_settings.encrypt(body.secret_key) if body.secret_key else old.get("secret")
         if not secret:
             raise HTTPException(status_code=400, detail="invalid_storage_settings")
         patch["bucket"] = {

@@ -106,6 +106,8 @@ def _progress_event_sink(job_id: str, event: str, message: str, data: dict[str, 
 
     notify_observer(job_id, payload)
 
+_AI_SETTING_TTL_S = 60  # the cloud also refuses a company-AI workspace, so a stale answer cannot leak
+
 
 set_event_sink(_progress_event_sink)
 
@@ -261,6 +263,7 @@ class Backend(
             on_api_call=_on_api_call,
             extra_headers=attribution.headers_for(workflow_id, compile_id),
             blocked=self._demo_blocked(workflow),
+            company_ai=self._building_ai,
         )
         core_llm.set_router(client)
         # Also scope it to this request's thread: each RPC runs on its own thread, so concurrent
@@ -270,6 +273,24 @@ class Backend(
         # set for whoever runs next, so it only scopes on a worker thread.
         if threading.current_thread() is not threading.main_thread():
             core_llm.set_scoped_router(client)
+
+    def _building_ai(self) -> dict[str, Any] | None:
+        """The company's own Building AI, or None for Conxa's. Raises when that cannot be checked: guessing
+        "Conxa" could send a company's recording where its admin said it must not go. The key stays in memory."""
+        from services.llm_proxy_client import CloudUnreachable
+
+        cached = getattr(self, "_building_ai_cache", None)
+        if cached is not None and time.monotonic() - cached[0] < _AI_SETTING_TTL_S:
+            return cached[1]
+        try:
+            cfg = self._cloud_json("/api/v1/workspace/ai/computer").get("building")
+        except _CommandError as exc:
+            raise CloudUnreachable(
+                "Conxa couldn't check which AI your company uses, so nothing was sent. "
+                "Check your connection and try again.") from exc
+        own = cfg if isinstance(cfg, dict) and cfg.get("source") == "company" else None
+        self._building_ai_cache = (time.monotonic(), own)
+        return own
 
     @staticmethod
     def _demo_blocked(workflow: Any) -> bool:

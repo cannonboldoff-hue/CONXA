@@ -36,6 +36,7 @@ def flow(env, monkeypatch, tmp_path):  # noqa: F811
     b, wf, _out = env
     (settings.data_dir / "sessions" / "sess1").mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(b, "_blur_all_typed_values", lambda: False)
+    monkeypatch.setattr(b, "_building_ai", lambda: None)   # Conxa's AI
     monkeypatch.setattr(b, "_install_proxy_router", lambda *a, **k: None)
     monkeypatch.setattr(track_a, "run_track_a", lambda d, c, blur_all=False, job=None, no_video=False: {"rows": [], "splice_map": []})
     monkeypatch.setattr("handlers.understand_flow._sleep", lambda s: None)       # the wait between video tries
@@ -559,3 +560,16 @@ def test_a_wish_before_the_build_stays_open_and_says_what_to_do(flow, monkeypatc
     r = _answer(b, wf, card, action="own", custom_text="only ask on the first run")
     assert r["ok"] is False and "chat" in r["message"]
     assert clarify_store.get_question(wf.id, card["question_id"])["status"] == "open"
+
+
+@pytest.mark.parametrize("own,sent_nowhere", [({"source": "company", "video": "skip"}, True),
+                                              ({"source": "company", "video": "conxa"}, False), (None, False)])
+def test_a_company_on_its_own_ai_decides_whether_the_video_is_watched(flow, monkeypatch, own, sent_nowhere):
+    b, wf = flow[0], flow[1]
+    seen: list[bool] = []
+    monkeypatch.setattr(b, "_building_ai", lambda: own)
+    monkeypatch.setattr(track_a, "run_track_a", lambda d, c, blur_all=False, job=None, no_video=False:
+                        seen.append(no_video) or {"rows": [], "splice_map": []})
+    b._flow_understand(wf.id, "r1")
+    assert seen == [sent_nowhere]
+

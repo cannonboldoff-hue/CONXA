@@ -196,7 +196,7 @@ Everything is under `/api/v1/` except health checks and the permanent telemetry 
 | `GET /api/v1/entitlements/current` | Plan, meters, capability ladder, trial | Clerk JWT |
 | `GET /api/v1/entitlements/machines` / `POST .../machines/revoke` | Build-device list / revoke | owner/admin |
 | `POST /api/v1/usage/compile/{reserve,commit,release}` | Compile-credit reservation; `reserve` also registers `X-Conxa-Machine` and checks trial | Clerk JWT |
-| `GET \| PUT \| DELETE /api/v1/workspace/llm-key` | Enterprise BYOK config; GET never returns the key | owner/admin |
+| `GET /api/v1/workspace/ai`, `PUT /api/v1/workspace/ai/{job}`, `GET /api/v1/workspace/ai/computer` | Building AI and Running AI (§13.9) | owner/admin; `computer`: desktop app |
 | `GET /api/v1/execute/contexts` | Workspaces the caller can use Execute under (§3.6) | Clerk JWT |
 
 **Publishing & sync**
@@ -2103,7 +2103,7 @@ The one locally-enforceable control is `expires_at`: it's inside the signed docu
 
 ## 13. LLM Router & Entitlements
 
-**Location:** `conxa-cloud/backend/app/llm/router.py`, `app/api/llm_proxy_routes.py`, `app/services/entitlements.py`. Provider setup: `conxa-cloud/backend/ROUTER_SETUP.md`. Cost model: `docs/cost_model.md`.
+**Location:** `packages/conxa-core/conxa_core/llm/router.py`, `app/api/llm_proxy_routes.py`, `app/services/entitlements.py`. Provider setup: `conxa-cloud/backend/ROUTER_SETUP.md`. Cost model: `docs/cost_model.md`.
 
 ### 13.1 Provider Pool
 
@@ -2124,7 +2124,7 @@ Free, Starter and Pro each have an independent single-deployment block: `LLM_{TI
 
 - `_meter_and_call` passes the workspace's `compile_pool` (`entitlements.compile_pool_for`) as `pool`; `_next_available_entry` filters on it.
 - **Fallback model:** from `attempt > 0`, `_call_provider` uses the entry's fallback model on the same key. It's attempt-indexed (a `ponytail:` cut: multi-key tiers may reach a fresh key's fallback first). Free entries have none.
-- **Missing pool:** falls back to any pool (logged via `_debug_log`) rather than failing a paying compile over misconfiguration. Enterprise/Development carry `compile_pool="premium"`, which only BYOK's synthetic entry matches, so they fall back to any pool without BYOK.
+- **Missing pool:** falls back to any pool (logged via `_debug_log`) rather than failing a paying compile over misconfiguration. Enterprise/Development carry `compile_pool="premium"`, which no shared entry matches, so they fall back to any pool.
 
 ### 13.3 Router Behavior
 
@@ -2143,7 +2143,7 @@ Free, Starter and Pro each have an independent single-deployment block: `LLM_{TI
 - **Whole-request budget:** `llm_router_total_budget_secs` (75 s, under Render's ~100 s edge timeout). One deadline; every attempt's timeout is clamped to what's left.
 - **Cooled pool:** if every matching entry is cooled (not merely absent), sleep once up to `wait_ceiling_secs` (20 s) for the soonest one, respecting `pool` and `for_vision`. No matching entry at all → fail fast.
 - **Selection:** LRU cursor guarded by `_lru_lock` (unguarded access under FastAPI's thread pool made concurrent requests hammer the same entry). `max_retries = max(config, len(pool))`.
-- **`call_entry_directly`:** BYOK only; no pool rotation, cooldown, or quarantine. No streaming (returns one chunk).
+- **`call_entry_directly`:** company AI only (called from the computer); no pool rotation, cooldown, or quarantine. No streaming (returns one chunk).
 - **Errors:** `error_detail` collects one line per failed attempt (e.g. `HTTPError 429 rate_limited (cooled 2s): …`). A 502 returns `{"message": "llm_all_providers_failed", "error_detail": [≤ 8]}`, which Studio's client unpacks so compile warnings name the real failure.
 
 ### 13.4 Build Studio → Cloud Proxy
@@ -2246,14 +2246,27 @@ The opposite of §13.6: **no limit, ever.** Installed runtimes register for visi
 - `POST /api/v1/telemetry/runtimes/revoke` (owner/admin): a dashboard label only; never affects sync, phone-home, or execution. No un-revoke; a reinstall gets a fresh `install_id`.
 - UI: `conxa-cloud/frontend/src/FleetPage.tsx` (`/fleet`), status `active`/`stale`/`revoked`. Contract: `docs/Backend-Schema.md` §5.9a.
 
-### 13.9 Enterprise BYOK (Azure OpenAI)
+### 13.9 Building AI and Running AI (2026-12-05, replaces Azure-only BYOK)
 
-A compliance feature: vision anchors send screenshots of internal screens to LLM providers, which fails bank security reviews. With BYOK, screenshots stay in the customer's Azure tenancy. Gated on `byok`. Bedrock and Vertex are in TODO.md.
+Two workspace settings, on every plan, written only by the dashboard admin. Each is `conxa` (our proxy) or `company`: any
+OpenAI-compatible address, which covers provider keys, a company gateway, Azure and a company model server.
 
-- **Storage** (`app/services/byok.py`): KV `workspace_llm_keys`, `{provider: "azure_openai", endpoint, deployment, api_version, nonce_b64, ciphertext_b64}`. AES-256-GCM under `SKILL_BYOK_ENCRYPTION_KEY` (32 bytes, base64). A missing key refuses to encrypt or decrypt (`byok_not_configured`), never plaintext.
-- **Routes** (`app/api/byok_routes.py`, owner/admin): `PUT`/`GET`/`DELETE /api/v1/workspace/llm-key`. `GET` returns metadata only.
-- **Routing:** `byok_pool_entry_for(principal)` builds a one-off `PoolEntry` (endpoint `{endpoint}/openai/deployments/{deployment}/chat/completions?api-version={api_version}`, `auth_style="api_key_header"`). `_meter_and_call` checks it first and uses `call_entry_directly`. `_is_openai_compatible_endpoint` accepts full `/chat/completions` URLs.
-- Compile credits still apply (they meter reach, not Conxa's token cost).
+- **Storage and routes** (`services/ai_settings.py`, `api/ai_settings_routes.py`): KV `workspace_ai`. `GET /api/v1/workspace/ai`
+  (admin, never the key, only `has_key`), `PUT /api/v1/workspace/ai/{building|running}`, `GET /api/v1/workspace/ai/computer`
+  (desktop app only; the key readable; `building` only to a Builder, `running` to any active person; revoked is 401).
+  Keys are AES-256-GCM under `SKILL_BYOK_ENCRYPTION_KEY`; a saved key is kept only while the address is unchanged. Every
+  change is an audit event.
+- **Direct mode.** The computer calls the company address itself (`services/company_ai.py`, through
+  `conxa_core.llm.router.call_entry_directly`); the cloud never sees the payload. The setting is re-read at most every 60 s
+  and the key stays in memory.
+- **No quiet fallback.** If the setting cannot be read, nothing is sent. If the company AI fails, the job fails. The cloud
+  proxy answers `409 company_ai_required` for that job (text, vision, stream, decide), so no client bug can fall back. The
+  decision model is not used.
+- **Video.** A company Building AI has `video`: `skip` (default; no recording video is uploaded and Conxa works from the
+  recorded steps) or `conxa` (the admin lets Conxa's video service watch). `/video/analyze` refuses otherwise.
+- **Test this model** (app, Settings): `company_ai.probe` asks for text, JSON, a screenshot answer and a tool call.
+  It runs on the computer, so it reaches private addresses and the cloud never fetches an admin-typed address.
+- **Not built:** installing a small local chat model on computers with 12 GB or more (TODO LF-4); per-job override beyond video.
 
 
 ---
@@ -2286,7 +2299,7 @@ Main namespaces (full map: `docs/Backend-Schema.md`):
 | `runtime_registrations` | fleet registry (§13.8) |
 | `entitlement_usage`, `compile_reservations`, `entitlement_workflows` | usage per period, reservations, workflow-slot ledger |
 | `execute_grants`, `execute_grant_by_user` | Execute seat grants (§13.7) |
-| `workspace_llm_keys` | BYOK (encrypted) |
+| `workspace_ai` | Building AI and Running AI settings (key encrypted) |
 | `cashfree_sub_workspace`, `cashfree_orders_granted` | billing mapping, add-on idempotency |
 | `rate_limits` | delta-sync rate limiting |
 | `selector_cache` | DOM hash → selector candidates (GC loop in `main.py` lifespan, every 6 h + startup) |
@@ -2372,7 +2385,7 @@ With `SKILL_AUTH_REQUIRED=true`, `app/main.py::_validate_production_config` refu
 
 **Optional** (degrade gracefully when unset):
 - `LLM_STARTER_*` / `LLM_PRO_*`: tier pools (§13.2); unset gives no quality lift over Free.
-- `SKILL_BYOK_ENCRYPTION_KEY`: BYOK refuses with `byok_not_configured`.
+- `SKILL_BYOK_ENCRYPTION_KEY`: saving a company AI key refuses with `key_storage_not_configured`.
 - `SKILL_RESEND_API_KEY`, `SKILL_BUG_REPORT_TO_EMAIL`: bug reports return `503 bug_reports_not_configured`. Resend is used because Render's free plan blocks SMTP.
 
 The service runs on Render's free plan (ephemeral disk, §5.8). Conxa Execute has no service of its own (§3.6).

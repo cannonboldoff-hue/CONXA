@@ -30,7 +30,7 @@ from app.llm import decisions
 from app.llm.router import usage_report
 from app.llm.router import get_router
 from app.services import access, usage_reports, llm_metering
-from app.services.byok import byok_pool_entry_for
+from app.services import ai_settings
 from app.services.saas import Principal
 from app.services.entitlements import (
     ALLOWED_USAGE_CLASSES,
@@ -57,6 +57,13 @@ _STREAM_DONE = object()
 # blocking a thread.
 _inflight_lock = threading.Lock()
 _inflight_by_workspace: dict[str, int] = {}
+
+
+def _refuse_company_ai(org_id: str, usage_class: str) -> None:
+    """A workspace on its own AI is never served by Conxa's: its computers call their AI directly."""
+    job = "running" if usage_class == "execute_chat" else "building"
+    if ai_settings.uses_company(org_id, job):
+        raise HTTPException(status_code=409, detail="company_ai_required")
 
 
 class _TooManyInFlight(Exception):
@@ -192,8 +199,8 @@ def _record(
 def _meter_and_call(
     request: Request, body: ProxyBody, *, vision: bool, invoke: Callable[[], dict[str, Any] | None] | None = None
 ) -> dict[str, Any]:
-    """``invoke`` replaces the provider-pool call (the decision model is not a pooled text model, and a
-    BYOK workspace gets none, see proxy_decide); every gate before and the metering after are shared."""
+    """``invoke`` replaces the provider-pool call (the decision model is not a pooled text model);
+    every gate before and the metering after are shared."""
     client = _require_known_client(request)
     principal = current_principal(request)
     usage_class = str(body.usage_class or "compile").strip()
@@ -203,6 +210,7 @@ def _meter_and_call(
     # never the token's own workspace_id by default the way every other
     # usage_class does.
     org_id = _resolve_execute_chat_workspace(principal, body) if usage_class == "execute_chat" else principal.workspace_id
+    _refuse_company_ai(org_id, usage_class)
 
     try:
         ensure_trial_active(principal)
@@ -232,14 +240,8 @@ def _meter_and_call(
     error_detail: list[str] = []
     pool = compile_pool_for(principal)
     try:
-        byok_entry = byok_pool_entry_for(principal) if invoke is None else None
         if invoke is not None:
             result = invoke()
-        elif byok_entry is not None:
-            # Enterprise BYOK: exactly one deployment, no pool selection.
-            result = router_impl.call_entry_directly(
-                byok_entry, body.task, body.payload, body.timeout_ms, error_detail=error_detail
-            )
         elif vision:
             result = router_impl.route_vision(
                 body.task, body.payload, body.timeout_ms,
@@ -289,9 +291,6 @@ def proxy_decide(body: ProxyBody, request: Request) -> dict[str, Any]:
     """Proof-of-Done picker: yes/no questions in, ``{"probabilities": {name: p}}`` out. With no key it answers
     501 (not 503, which Studio would retry): the caller just builds its checks from code alone."""
     def _invoke() -> dict[str, Any] | None:
-        # A workspace with its own AI keys: its data goes there only, never to Conxa's decision model.
-        if byok_pool_entry_for(current_principal(request)) is not None:
-            raise HTTPException(status_code=501, detail="decide_unavailable")
         try:
             return decisions.decide(body.payload, timeout_s=body.timeout_ms / 1000)
         except decisions.DecisionsUnavailable as exc:
@@ -314,6 +313,7 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
     if usage_class not in ALLOWED_USAGE_CLASSES:
         raise HTTPException(status_code=400, detail="invalid_usage_class")
     org_id = _resolve_execute_chat_workspace(principal, body) if usage_class == "execute_chat" else principal.workspace_id
+    _refuse_company_ai(org_id, usage_class)
 
     try:
         ensure_trial_active(principal)
@@ -343,23 +343,7 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
 
     def _worker() -> None:
         try:
-            byok_entry = byok_pool_entry_for(principal)
-            if byok_entry is not None:
-                # BYOK has no streaming call path (call_entry_directly has no on_delta) — fall
-                # back to one blocking call and deliver it as a single chunk, so a BYOK tenant
-                # still gets a valid (if non-incremental) reply instead of an error.
-                result = router_impl.call_entry_directly(
-                    byok_entry, body.task, body.payload, body.timeout_ms, error_detail=error_detail
-                )
-                text = str(
-                    (result or {}).get("text")
-                    or (result or {}).get("output")
-                    or (result or {}).get("reply")
-                    or ""
-                )
-                if text:
-                    chunks.put(text)
-            elif vision:
+            if vision:
                 router_impl.route_vision(
                     body.task, body.payload, body.timeout_ms,
                     error_detail=error_detail, pool=pool, on_delta=chunks.put,

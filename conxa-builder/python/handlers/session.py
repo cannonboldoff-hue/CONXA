@@ -343,6 +343,28 @@ class SessionMixin:
             _account_switch.sync_account(identity)
         return {"identity": identity}
 
+    def cmd_company_ai(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Whether the admin put building on the company's own AI. The key never reaches the window."""
+        own = self._known_building_ai()
+        return {"uses_company": own is not None, "model": own["model"] if own else "",
+                "watches_video": own is None or own.get("video") == "conxa"}
+
+    def cmd_company_ai_test(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from services import company_ai
+
+        own = self._known_building_ai()
+        if own is None:
+            raise _CommandError("not_company_ai", "Your company uses Conxa's AI, so there is nothing to test.")
+        return company_ai.probe(own)
+
+    def _known_building_ai(self) -> dict[str, Any] | None:
+        from services.llm_proxy_client import CloudUnreachable
+
+        try:
+            return self._building_ai()
+        except CloudUnreachable as exc:
+            raise _CommandError("cloud_unreachable", str(exc)) from exc
+
     def cmd_cloud_ping(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Is Conxa Cloud reachable right now? Drives the offline banner and the sidebar connection dot.
 

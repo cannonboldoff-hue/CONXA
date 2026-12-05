@@ -291,7 +291,7 @@ MCP tools exposed by `runtime/server.js`: `execute_skill`, `execute_sequence`, `
 | Assertions / outcome validation | `conxa_compile/compiler/validation_planner.py`; runtime `verifyAssertions()` in `run.js` |
 | Skill package building | `conxa_compile/skill_package_builder.py` (data-only output, auth excluded) |
 | LLM calls (compile side) | task clients in `conxa_compile/llm/` → `conxa_core.llm.get_router()` → cloud proxy |
-| LLM provider pool (cloud) | `conxa-cloud/backend/app/llm/router.py` behind `POST /api/v1/llm/proxy/{text,vision}` |
+| LLM provider pool (cloud) | `packages/conxa-core/conxa_core/llm/router.py` behind `POST /api/v1/llm/proxy/{text,vision}` |
 | Frame / iframe handling | `docs/TRD.md` § "Iframe Pipeline"; `bridge.js`, `session.py`, `build.py`, `run.js` |
 | Shared data models | `packages/conxa-core/conxa_core/models/` — SkillPackage, RecordedEvent, Workflow, SkillPack |
 | Auth (Build Studio) | `conxa-builder/python/services/auth_service.py` — Clerk PKCE → OS keyring |

@@ -2400,7 +2400,7 @@ call failed. The upstream request is OpenRouter's alpha Decisions API (`POST htt
 `model`, `state: [text]`, `questions: {name: {type: "noul", instructions, criteria}}`; answers come back as
 `answers: {name: {noul: probability}}`); settings `llm_decisions_endpoint`, `llm_decisions_path`,
 `llm_decisions_model`, `llm_decisions_api_key`.
-A workspace with its own AI keys (BYOK) always gets `501 decide_unavailable`: its data never goes to Conxa's decision model.
+A workspace on its own Building AI gets `409 company_ai_required` from every proxy route.
 
 **`POST /api/v1/llm/proxy/text/stream` and `/vision/stream`** (BUILD-26 stage c) — same request
 body as above, for a task that wants its reply streamed (currently only `copilot_reply`). Response
@@ -3176,7 +3176,7 @@ erDiagram
 | `workspace_devices` | `{workspace_id}:{machine_hash}` | `{workspace_id, machine_hash, last_ip, first_seen, last_seen, revoked?}` | 5.3 machine binding — `machine_hash` is SHA-256 of the Windows `MachineGuid`, never the raw ID. Added 2026-08-08 |
 | `execute_grants` | `{grant_id}` | `{grant_id, workspace_id, email, status, granted_at, granted_by, claimed_at, claimed_user_id, revoked_at, revoked_by}` | §5.3 / `docs/TRD.md` §13.7 — Execute seat grants, auto-claimed by email (no invite link since 2026-09-17). Added 2026-09-16 |
 | `execute_grant_by_user` | `{claimed_user_id}` | `{grant_id, workspace_id, email, claimed_at}` | §5.3 / `docs/TRD.md` §13.7 — O(1) primary-pool-binding lookup keyed by the claiming Clerk `user_id`, written on claim, cleared on revoke. Added 2026-09-16 |
-| `workspace_llm_keys` | `{workspace_id}` | `{provider: "azure_openai", endpoint, deployment, api_version, nonce_b64, ciphertext_b64}` | Enterprise BYOK (§TRD 13.5) — the API key is AES-256-GCM encrypted at rest under `SKILL_BYOK_ENCRYPTION_KEY`; never stored or returned in plaintext. Added 2026-08-08 |
+| `workspace_ai` | `{workspace_id}` | `{building, running}`, each `{source: "conxa"}` or `{source: "company", endpoint, model, vision_model, auth, video, key: {nonce_b64, ciphertext_b64}}` | TRD §13.9 |
 | `legal_acceptances` | `{user_id}:{version}` | `{id, user_id, email, name, workspace_id, workspace_slug, workspace_name, role, auth_provider, identity_source, version, document_hashes, documents[], accepted_at, accepted_at_iso, client_ip, user_agent, app_version, machine_hash}` | §5.14 Build Studio legal acceptance — **write-once**, one row per (user, terms version); a repeat acceptance returns the existing row rather than overwriting it, so the stored timestamp is always the moment the person actually agreed. Deliberately *not* stored only in `saas.audit_events`, which is a global 500-entry ring buffer — an acceptance mirrored there for the Audit page (`legal.accepted`) would be evicted long before it was needed as evidence. Added 2026-08-29 |
 | `kv_store` (meta) | `{namespace}` | Admin use | Internal |
 

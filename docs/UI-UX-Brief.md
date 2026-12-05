@@ -639,7 +639,7 @@ next time that email signs into Conxa Execute. The old "Copy link" action and th
 **User goal:** Confirm they are in the right workspace and quickly reach the admin areas that change company state.
 **Status:** Implemented as a read-oriented settings page backed by `/me`; real mutations remain in Team, Billing, and Audit instead of being implied by inactive settings controls.
 
-**Bring Your Own LLM Key panel (shipped 2026-08-22):** a card at the bottom of the page surfaces the Enterprise BYOK configuration (`PUT/GET/DELETE /api/v1/workspace/llm-key`, `docs/TRD.md` §13.9). Owner/admin only — members see a note instead of the controls. Shows provider/endpoint/deployment/API-version when configured (the key itself is never returned), with a form to set or replace the Azure OpenAI key and a confirm-guarded remove that falls compiles back to the shared managed pool.
+**Whose AI your company uses (2026-12-05, replaces the key panel):** two forms, **Building AI** and **Running AI**, each a choice of Conxa's AI or the company's own (address, model, screenshot model, key, Azure key style; building also has the video tick box). Owner/admin only. In the app, Settings → Account shows a company AI row with **Test this model** and a plain yes/no list.
 
 ---
 

@@ -152,33 +152,28 @@ export function revokeExecuteGrant(grantId: string): Promise<{ grant_id: string;
   }).then((r) => json<{ grant_id: string; revoked: boolean }>(r))
 }
 
-export type ByokKeyStatus = {
-  configured: boolean
-  provider?: string | null
-  endpoint?: string | null
-  deployment?: string | null
-  api_version?: string | null
+export type AiJob = 'building' | 'running'
+
+export type AiSetting = {
+  source: 'conxa' | 'company'
+  endpoint?: string
+  model?: string
+  vision_model?: string
+  auth?: 'bearer' | 'api_key_header'
+  video?: 'skip' | 'conxa'
+  has_key?: boolean
 }
 
-export type SetByokKeyBody = {
-  endpoint: string
-  deployment: string
-  api_version?: string
-  api_key: string
+export type AiSettings = Record<AiJob, AiSetting>
+
+export function fetchAiSettings(): Promise<AiSettings> {
+  return apiFetch('/workspace/ai').then((r) => json<AiSettings>(r))
 }
 
-export function fetchLlmKey(): Promise<ByokKeyStatus> {
-  return apiFetch('/workspace/llm-key').then((r) => json<ByokKeyStatus>(r))
-}
-
-export function setLlmKey(body: SetByokKeyBody): Promise<ByokKeyStatus> {
-  return apiFetch('/workspace/llm-key', {
+export function saveAiSetting(job: AiJob, body: AiSetting & { api_key?: string }): Promise<AiSettings> {
+  return apiFetch(`/workspace/ai/${job}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }).then((r) => json<ByokKeyStatus>(r))
-}
-
-export function deleteLlmKey(): Promise<{ deleted: boolean }> {
-  return apiFetch('/workspace/llm-key', { method: 'DELETE' }).then((r) => json<{ deleted: boolean }>(r))
+  }).then((r) => json<AiSettings>(r))
 }

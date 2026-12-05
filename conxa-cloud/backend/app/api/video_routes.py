@@ -19,6 +19,7 @@ from conxa_core.config import settings
 from app.api.deps import check_builder, current_principal, entitlement_http_error
 from app.api.llm_proxy_routes import _require_known_client
 from app.api.machine_binding import register_request_machine
+from app.services import ai_settings
 from app.services import access, llm_metering, twelvelabs, usage_reports
 from app.services.entitlements import ensure_trial_active
 from app.services.jobs import enqueue_job, job_store
@@ -38,6 +39,8 @@ def _duration_param(request: Request) -> float:
 async def post_analyze(request: Request) -> dict[str, Any]:
     _require_known_client(request)
     principal = current_principal(request)
+    if not ai_settings.sends_video_to_conxa(principal.workspace_id):
+        raise HTTPException(status_code=409, detail="company_ai_required")
     if not settings.twelvelabs_api_key or not settings.video_model:
         raise HTTPException(status_code=503, detail="video_unavailable")
     try:

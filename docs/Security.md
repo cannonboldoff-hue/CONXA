@@ -39,7 +39,7 @@ This document is the detailed reference for known security gaps across all three
 | [SG-11](#sg-11-plaintext-session-fallback-is-silent) | Plaintext session fallback is silent on keytar failure | Runtime | Medium ✅ Fixed | `runtime/auth_manager.js` |
 | [SG-12](#sg-12-company-name-used-in-file-paths-without-re-validation) | Company name used in file paths without re-validation | Runtime | Low | `runtime/auth_manager.js`, `runtime/sync.js` |
 | [SG-13](#sg-13-no-per-user-identity-at-runtime) | No per-user identity at runtime — `uid` is spoofable | Runtime | Low | `runtime/server.js`, `runtime/tracker.js` |
-| [SG-14](#sg-14-byok-key-at-rest) | Enterprise BYOK key encryption depends entirely on one env var | Cloud API | Medium | `app/services/byok.py` |
+| [SG-14](#sg-14-byok-key-at-rest) | Enterprise BYOK key encryption depends entirely on one env var | Cloud API | Medium | `app/services/ai_settings.py` |
 | [SG-15](#sg-15-machine-fingerprint-handling) | Machine-fingerprint handling — hash-only by design, still a stable per-device identifier | Cloud API | Low | `app/api/machine_binding.py`, `app/services/entitlements.py` |
 | [SG-16](#sg-16-analytics-retention-as-data-minimisation) | Analytics retention is a billing control, not (yet) enforced deletion | Cloud API | Low | `app/services/tracking.py` |
 | [SG-17](#sg-17-starter-external-distribution-is-detectable-not-blocked) | Starter external distribution is detectable, not blocked | Distribution | Low (by design) | `app/api/publish_routes.py` |
@@ -416,7 +416,7 @@ This is acceptable for the current product stage where Conxa is a per-company di
 ## SG-14 — BYOK Key-at-Rest
 
 **Severity:** Medium  
-**Component:** Cloud API — `app/services/byok.py`
+**Component:** Cloud API — `app/services/ai_settings.py` (was `byok.py`)
 
 ### Description
 
@@ -921,3 +921,14 @@ Closes SG-13 where `require_agent_sign_in` is on. A person can be tricked into c
 
 ## SG-31 — Studio Workspace Sync (2026-11-28)
 Recorded steps, page details and chats are stored in the cloud, unencrypted in the database. Off by default; do not enable until the privacy draft is published and the database is off the free plan. A file is served only through a bundle the caller can see; someone who already knows a file's SHA-256 could attach it to their own bundle. The Enterprise bucket secret is encrypted with the BYOK key, and storage addresses must be public HTTPS.
+
+---
+
+## SG-32 — A company AI key is sent to company computers (2026-12-05)
+
+**Component:** `GET /api/v1/workspace/ai/computer`, `services/company_ai.py`. **Severity:** Medium. **Status:** accepted by design.
+
+Direct mode needs the key on the computer. It goes only to the desktop app (never the dashboard), the building key only to
+Builders, is held in memory and not logged. A person who controls their own computer can still extract it. Reduce: use a
+company gateway address with per-use limits instead of the real provider key. A removed person gets nothing new, but a key
+they already had stays valid until the admin rotates it.

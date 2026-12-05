@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Your admin can now choose whose AI your company uses — 2026-12-05**
+Only large customers could bring their own AI, only one brand of it, and parts of the work still went through Conxa. The admin can now pick, separately for building and for running, either Conxa's AI or the company's own, on any plan. With your own, your computers talk to it directly, and if it fails nothing is quietly sent to Conxa instead.
+— 2026-12-05
+
 **The app is now simply called Conxa, and remembers your runs — 2026-12-05**
 People who only run workflows had no list of what they had run and no way to sign out. The My workflows page now shows recent runs, the files each one saved and any warnings, and has a sign-out button. The history stays on your computer and does not keep what you typed.
 — 2026-12-05

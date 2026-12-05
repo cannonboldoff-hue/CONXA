@@ -107,7 +107,10 @@ class LLMProxyClient:
         on_api_call: Callable[[dict[str, Any]], None] | None = None,
         blocked: bool = False,
         extra_headers: dict[str, str] | None = None,
+        company_ai: Callable[[], dict[str, Any] | None] | None = None,
     ) -> None:
+        # The company's own AI setting, or None for Conxa's. Raises when it cannot be known.
+        self._company_ai = company_ai
         self._extra_headers = extra_headers or {}
         # A practice demo: only stored answers come back, nothing is ever sent (conxa_compile/practice).
         self._blocked = blocked
@@ -172,6 +175,34 @@ class LLMProxyClient:
         replay.capture(task, payload, reply)
         return reply
 
+    def _ask_company(
+        self, own: dict[str, Any], kind: str, task: str, payload: dict[str, Any], timeout_ms: int, *,
+        error_detail: list[str] | None, on_delta: Callable[[str], None] | None,
+    ) -> dict[str, Any] | None:
+        """The company's AI, called from here. Conxa's cloud sees nothing and is never the fallback."""
+        from services import company_ai
+
+        if kind == "decide":
+            return None   # the decision model is Conxa's; checks are then built from code alone
+        if kind == "text" and task in _INTERACTIVE_TEXT_TASKS:
+            budget_ms = timeout_ms + int(_DEADLINE_SLACK_S * 1000)
+        else:
+            budget_ms = max(timeout_ms, int(_PROXY_MIN_TIMEOUT_S * 1000))
+        detail = error_detail if error_detail is not None else []
+        t0 = time.monotonic()
+        result = company_ai.ask(own, task, payload, budget_ms, error_detail=detail)
+        if self._on_api_call is not None:
+            self._on_api_call({"task": task, "kind": kind, "duration_ms": int((time.monotonic() - t0) * 1000),
+                               "status": "ok" if result is not None else "error"})
+        if result is None:
+            raise ProxyUnavailable(
+                "Your company's AI did not answer. Nothing was sent anywhere else.", error_detail=detail[:8])
+        if on_delta is None:
+            return result
+        text = str(result.get("text") or result.get("output") or result.get("reply") or "")
+        on_delta(text)
+        return {"text": text, "output": text}
+
     def _post(
         self,
         kind: str,
@@ -187,6 +218,9 @@ class LLMProxyClient:
     ) -> dict[str, Any] | None:
         if self._blocked:
             return None   # a practice demo never sends anything, whichever way this was reached
+        own = self._company_ai() if self._company_ai is not None else None
+        if own is not None:
+            return self._ask_company(own, kind, task, payload, timeout_ms, error_detail=error_detail, on_delta=on_delta)
         streaming = on_delta is not None
         if _deadline is None and kind == "text" and not streaming and task in _INTERACTIVE_TEXT_TASKS:
             _deadline = time.monotonic() + timeout_ms / 1000 + _DEADLINE_SLACK_S

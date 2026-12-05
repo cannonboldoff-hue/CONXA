@@ -913,13 +913,6 @@ def compile_pool_for(principal: Principal) -> str:
     return str(limits.get("compile_pool") or "free")
 
 
-def byok_enabled_for(principal: Principal) -> bool:
-    """True only for plans carrying the ``byok`` capability (Enterprise, or an
-    explicit override) — the gate app/services/byok.py checks before letting a
-    workspace store or use its own Azure OpenAI deployment."""
-    return bool(_limits_from_billing(billing_for(principal)).get("byok"))
-
-
 def analytics_retention_cutoff_ms(principal: Principal) -> int | None:
     """Epoch-ms cutoff below which telemetry is outside this plan's retention
     window — None means unlimited (Enterprise custom or a None override).

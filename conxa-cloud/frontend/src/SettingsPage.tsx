@@ -9,13 +9,13 @@ import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  deleteLlmKey,
-  fetchLlmKey,
+  fetchAiSettings,
   fetchMachines,
   fetchMe,
   revokeMachine,
-  setLlmKey,
-  type ByokKeyStatus,
+  saveAiSetting,
+  type AiJob,
+  type AiSetting,
   type MachineDevice,
   type MeResponse,
   type ProxyIdentityStatus,
@@ -220,205 +220,93 @@ function MachineDeviceList() {
   )
 }
 
-function ByokForm({ existing, onDone }: { existing?: ByokKeyStatus; onDone: () => void }) {
-  const queryClient = useQueryClient()
-  const [endpoint, setEndpoint] = useState(existing?.endpoint ?? '')
-  const [deployment, setDeployment] = useState(existing?.deployment ?? '')
-  const [apiVersion, setApiVersion] = useState(existing?.api_version ?? '')
-  const [apiKey, setApiKey] = useState('')
+const AI_JOB_TEXT: Record<AiJob, { title: string; detail: string }> = {
+  building: { title: 'Building AI', detail: 'Used while people record and prepare workflows.' },
+  running: { title: 'Running AI', detail: 'Used for chat, and when someone asks an AI to finish a failed run.' },
+}
 
+function AiForm({ job, current }: { job: AiJob; current: AiSetting }) {
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState({ ...current, api_key: '' })
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
   const saveM = useMutation({
-    mutationFn: () =>
-      setLlmKey({
-        endpoint: endpoint.trim(),
-        deployment: deployment.trim(),
-        api_version: apiVersion.trim(),
-        api_key: apiKey.trim(),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.llmKey })
-      toast.success('LLM key saved')
-      onDone()
+    mutationFn: () => saveAiSetting(job, form),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.aiSettings, data)
+      set({ api_key: '' })
+      toast.success(`${AI_JOB_TEXT[job].title} saved`)
     },
-    onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to save LLM key')
-    },
+    onError: (err: unknown) => toast.error(errorMessage(err)),
   })
+  const own = form.source === 'company'
+  const field = (key: 'endpoint' | 'model' | 'vision_model' | 'api_key', label: string, placeholder: string) => (
+    <div className="grid gap-1.5">
+      <Label htmlFor={`${job}-${key}`} className="text-xs text-zinc-400">{label}</Label>
+      <Input
+        id={`${job}-${key}`}
+        type={key === 'api_key' ? 'password' : 'text'}
+        value={form[key] ?? ''}
+        onChange={(e) => set({ [key]: e.target.value })}
+        placeholder={placeholder}
+        required={key === 'endpoint' || key === 'model'}
+        className="border-white/10 bg-black/30 font-mono text-xs"
+        autoComplete={key === 'api_key' ? 'new-password' : 'off'}
+      />
+    </div>
+  )
 
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (!endpoint.trim() || !deployment.trim() || !apiKey.trim()) {
-          toast.error('Endpoint, deployment, and API key are required.')
-          return
-        }
-        saveM.mutate()
-      }}
-    >
-      <div className="grid gap-1.5">
-        <Label htmlFor="byok-endpoint" className="text-xs text-zinc-400">Azure OpenAI endpoint</Label>
-        <Input
-          id="byok-endpoint"
-          value={endpoint}
-          onChange={(e) => setEndpoint(e.target.value)}
-          placeholder="https://your-resource.openai.azure.com"
-          className="border-white/10 bg-black/30 font-mono text-xs"
-          autoComplete="off"
-        />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="byok-deployment" className="text-xs text-zinc-400">Deployment name</Label>
-          <Input
-            id="byok-deployment"
-            value={deployment}
-            onChange={(e) => setDeployment(e.target.value)}
-            placeholder="gpt-4o"
-            className="border-white/10 bg-black/30 font-mono text-xs"
-            autoComplete="off"
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="byok-api-version" className="text-xs text-zinc-400">API version</Label>
-          <Input
-            id="byok-api-version"
-            value={apiVersion}
-            onChange={(e) => setApiVersion(e.target.value)}
-            placeholder="2024-08-01-preview"
-            className="border-white/10 bg-black/30 font-mono text-xs"
-            autoComplete="off"
-          />
-        </div>
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="byok-api-key" className="text-xs text-zinc-400">API key</Label>
-        <Input
-          id="byok-api-key"
-          type="password"
-          value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
-          placeholder={existing?.configured ? 'Stored — enter a new key to replace' : 'Key is encrypted at rest and never returned'}
-          className="border-white/10 bg-black/30 font-mono text-xs"
-          autoComplete="new-password"
-        />
-      </div>
-      <p className="text-xs leading-5 text-zinc-500">
-        Compile AI calls go to your own Azure OpenAI deployment. The recording video, run reports and
-        some other AI checks still go through Conxa. The key is AES-256-GCM encrypted and never sent back
-        to the browser.
-      </p>
-      <div className="flex justify-end gap-2">
-        {existing?.configured ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="text-zinc-400 hover:text-zinc-200"
-            onClick={onDone}
-          >
-            Cancel
-          </Button>
-        ) : null}
-        <Button
-          type="submit"
-          size="sm"
-          disabled={saveM.isPending}
-          className="cursor-pointer border border-cyan-400/30 bg-white/[0.04] text-cyan-200 hover:bg-white/[0.06]"
-        >
-          {saveM.isPending ? 'Saving…' : existing?.configured ? 'Replace key' : 'Save key'}
+    <form className="grid gap-3 border-t border-white/8 py-4 first:border-t-0 first:pt-0" onSubmit={(e) => { e.preventDefault(); saveM.mutate() }}>
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-medium text-zinc-200">{AI_JOB_TEXT[job].title}</legend>
+        <p className="text-xs text-zinc-500">{AI_JOB_TEXT[job].detail}</p>
+        {([['conxa', 'Conxa’s AI'], ['company', 'Our own AI (our provider keys or our own model)']] as const).map(([value, label]) => (
+          <label key={value} className="flex items-center gap-2 text-sm text-zinc-300">
+            <input type="radio" name={`${job}-source`} checked={form.source === value} onChange={() => set({ source: value })} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {own ? (
+        <>
+          {field('endpoint', 'Address', 'https://ai.yourcompany.com/v1')}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {field('model', 'Model name', 'qwen3-32b')}
+            {field('vision_model', 'Model for screenshots (if different)', '')}
+          </div>
+          {field('api_key', 'Key (leave empty if your model needs none)', current.has_key ? 'Stored. Type a new one to replace it.' : '')}
+          <label className="flex items-center gap-2 text-xs text-zinc-400">
+            <input type="checkbox" checked={form.auth === 'api_key_header'} onChange={(e) => set({ auth: e.target.checked ? 'api_key_header' : 'bearer' })} />
+            Azure OpenAI (send the key as “api-key”)
+          </label>
+          {job === 'building' ? (
+            <label className="flex items-start gap-2 text-xs text-zinc-400">
+              <input type="checkbox" className="mt-0.5" checked={form.video === 'conxa'} onChange={(e) => set({ video: e.target.checked ? 'conxa' : 'skip' })} />
+              <span>Still let Conxa’s video service watch recordings. If off, no recording video is sent anywhere and Conxa works from the recorded steps.</span>
+            </label>
+          ) : null}
+          <p className="text-xs leading-5 text-zinc-500">
+            Company computers call this address themselves, so Conxa’s cloud never sees what is sent. They receive the key to do so; it is never shown on screen. A gateway address of your own keeps the real provider key off those computers. If it does not answer, the job fails; Conxa’s AI is not used instead. Test it from the Conxa app, under Settings.
+          </p>
+        </>
+      ) : null}
+      <div className="flex justify-end">
+        <Button type="submit" size="sm" disabled={saveM.isPending} className="cursor-pointer border border-cyan-400/30 bg-white/[0.04] text-cyan-200 hover:bg-white/[0.06]">
+          {saveM.isPending ? 'Saving…' : 'Save'}
         </Button>
       </div>
     </form>
   )
 }
 
-function ByokPanel({ isAdmin }: { isAdmin: boolean }) {
-  const queryClient = useQueryClient()
-  const [editing, setEditing] = useState(false)
-  const keyQ = useQuery({ queryKey: queryKeys.llmKey, queryFn: fetchLlmKey, enabled: isAdmin })
-  const deleteM = useMutation({
-    mutationFn: deleteLlmKey,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.llmKey })
-      setEditing(false)
-      toast.success('LLM key removed')
-    },
-    onError: (err: unknown) => {
-      toast.error(err instanceof Error ? err.message : 'Failed to remove LLM key')
-    },
-  })
-
-  if (!isAdmin) {
-    return (
-      <SettingsCard title="Bring Your Own LLM Key" icon={LockKeyhole}>
-        <EmptyState
-          title="Owner or admin required"
-          description="BYOK configuration is managed by workspace owners and admins on the Enterprise plan."
-        />
-      </SettingsCard>
-    )
-  }
-
-  const status = keyQ.data
-
+function AiPanel({ isAdmin }: { isAdmin: boolean }) {
+  const q = useQuery({ queryKey: queryKeys.aiSettings, queryFn: fetchAiSettings, enabled: isAdmin })
   return (
-    <SettingsCard title="Bring Your Own LLM Key (Enterprise BYOK)" icon={LockKeyhole}>
-      {keyQ.isLoading ? <LoadingState /> : null}
-      {keyQ.isError ? <ErrorState message={errorMessage(keyQ.error)} /> : null}
-      {keyQ.isSuccess && status ? (
-        editing ? (
-          <ByokForm existing={status.configured ? status : undefined} onDone={() => setEditing(false)} />
-        ) : status.configured ? (
-          <>
-            <FieldRow label="Provider" value={titleCase(String(status.provider ?? ''))} />
-            <FieldRow label="Endpoint" value={status.endpoint} mono />
-            <FieldRow label="Deployment" value={status.deployment} mono />
-            <FieldRow label="API version" value={status.api_version} mono />
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="cursor-pointer border-white/8 bg-white/[0.03] text-zinc-200 hover:bg-white/[0.06]"
-                onClick={() => setEditing(true)}
-              >
-                Replace configuration
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-zinc-400 hover:text-red-300"
-                disabled={deleteM.isPending}
-                onClick={() => {
-                  if (window.confirm('Remove the stored Azure OpenAI key? Compiles fall back to the shared managed pool.')) {
-                    deleteM.mutate()
-                  }
-                }}
-              >
-                Remove key
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <EmptyState
-              title="No custom LLM key configured"
-              description="Point compiles at your own Azure OpenAI deployment for security-review compliance."
-            />
-            <div className="flex justify-end">
-              <Button
-                size="sm"
-                variant="outline"
-                className="cursor-pointer border-cyan-400/30 bg-white/[0.04] text-cyan-200 hover:bg-white/[0.06]"
-                onClick={() => setEditing(true)}
-              >
-                Configure key
-              </Button>
-            </div>
-          </>
-        )
-      ) : null}
+    <SettingsCard title="Whose AI your company uses" icon={LockKeyhole}>
+      {!isAdmin ? <EmptyState title="Owner or admin required" description="Your workspace admin chooses this for everyone." /> : null}
+      {q.isLoading ? <LoadingState /> : null}
+      {q.isError ? <ErrorState message={errorMessage(q.error)} /> : null}
+      {q.data ? (['building', 'running'] as const).map((job) => <AiForm key={job} job={job} current={q.data[job]} />) : null}
     </SettingsCard>
   )
 }
@@ -474,7 +362,7 @@ function SettingsBody({ me }: { me: MeResponse }) {
 
       <MachineDeviceList />
 
-      <ByokPanel isAdmin={me.workspace.role === 'owner' || me.workspace.role === 'admin'} />
+      <AiPanel isAdmin={me.workspace.role === 'owner' || me.workspace.role === 'admin'} />
     </div>
   )
 }

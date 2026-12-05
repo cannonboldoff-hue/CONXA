@@ -37,7 +37,7 @@ export const queryKeys = {
   roiAssumptions: () => ['roi-assumptions'] as const,
   machines: ['machines'] as const,
   executeGrants: ['execute-grants'] as const,
-  llmKey: ['llm-key'] as const,
+  aiSettings: ['ai-settings'] as const,
   runtimes: (limit?: number, offset?: number) => ['runtimes', limit, offset] as const,
   // Root of the runtimes family, for invalidating every page/offset at once.
   runtimesAll: ['runtimes'] as const,

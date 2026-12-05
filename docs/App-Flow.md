@@ -982,10 +982,10 @@ revoked machine re-enters through the limit check on its next call, it doesn't s
 show a countdown; once expired, the same building actions above 402, with a plain-language upgrade
 prompt (`docs/UI-UX-Brief.md`).
 
-**BYOK setup** (Enterprise only): Settings → configure Azure OpenAI endpoint/deployment/API key via
-`PUT /api/v1/workspace/llm-key`. Once configured, every subsequent compile and LLM proxy call for that
-workspace routes to the customer's own deployment instead of the shared pool — silently, with no
-per-call toggle. `GET` on the same endpoint never returns the key, only whether one is configured.
+**Whose AI** (every plan, 2026-12-05): the admin opens **Settings** in the dashboard and picks Conxa's AI or the company's own
+for **Building AI** and **Running AI**. With the company's own, their computers call it directly; if it does not answer, the
+job fails and Conxa's AI is not used instead. For building, the admin also says whether Conxa may still watch recording
+videos. A builder checks the model in the app: **Settings → Test this model**.
 
 **Plan-aware installer naming and icon**, added 2026-08-09 (`docs/TRD.md` §13.6, `docs/Backend-Schema.md`
 §5.1c): a Free-tier installer that predates this feature would run and update on any machine — an
