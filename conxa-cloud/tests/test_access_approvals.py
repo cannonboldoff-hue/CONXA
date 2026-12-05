@@ -103,10 +103,6 @@ def _delta(token: str, install: str = "m1"):
     )
 
 
-def _sync_token() -> str:
-    return db_get("sync_tokens", SLUG)["token"]
-
-
 # ── admin is the dashboard only ─────────────────────────────────────────────
 
 
@@ -272,32 +268,17 @@ def test_default_group_cannot_be_deleted():
     assert res.status_code == 409 and res.json()["detail"] == "group_protected"
 
 
-# ── external agent sign-in ──────────────────────────────────────────────────
+# ── what a signed-in computer downloads ──────────────────────────────────────────────────
 
 
 def _sign_in_machine(person: str, install: str = "m1") -> str:
-    started = client.post(
-        "/api/v1/agent-auth/start",
-        json={"slug": SLUG, "sync_token": _sync_token(), "install_id": install, "device_name": "Laptop"},
-    ).json()
-    waiting = client.post("/api/v1/agent-auth/token", json={"device_code": started["device_code"]})
-    assert waiting.json() == {"status": "pending"}
-    approved = client.post(
-        "/api/v1/agent-auth/approve", json={"user_code": started["user_code"]}, headers=_as(person, kind="dashboard")
-    )
-    assert approved.status_code == 200, approved.text
-    token = client.post("/api/v1/agent-auth/token", json={"device_code": started["device_code"]}).json()["token"]
-    again = client.post("/api/v1/agent-auth/token", json={"device_code": started["device_code"]})
-    assert again.status_code == 410  # a code works once
-    return token
+    res = _computer_sign_in(person, install)
+    assert res.status_code == 200, res.text
+    return res.json()["token"]
 
 
 def test_signed_in_machine_gets_only_the_groups_that_person_may_run():
     _live_skill()
-    access.save_settings(ORG, {"require_agent_sign_in": True})
-    shared = _delta(_sync_token(), "m0").json()
-    assert shared == {"skills": [], "sign_in_required": True}
-
     token = _sign_in_machine(RIA)
     assert [s["name"] for s in _delta(token).json()["skills"]] == ["quote"]
     assert access.execute_license_count(ORG) == 1  # signing a machine in takes no licence
@@ -314,28 +295,10 @@ def test_revoking_a_person_empties_their_machine():
     assert res.status_code == 200 and res.json()["skills"] == []
 
 
-def test_a_person_with_no_groups_cannot_connect_a_machine():
-    _live_skill()
-    _invite(EVE, {"agent": True})
-    started = client.post(
-        "/api/v1/agent-auth/start", json={"slug": SLUG, "sync_token": _sync_token(), "install_id": "m9"}
-    ).json()
-    res = client.post(
-        "/api/v1/agent-auth/approve", json={"user_code": started["user_code"]}, headers=_as(EVE, kind="dashboard")
-    )
-    assert res.status_code == 403 and res.json()["detail"] == "agent_no_groups"
-
-
-def test_start_rejects_a_wrong_installer_token():
-    _live_skill()
-    res = client.post("/api/v1/agent-auth/start", json={"slug": SLUG, "sync_token": "nope", "install_id": "m1"})
-    assert res.status_code == 401
-
-
 # ── migration ───────────────────────────────────────────────────────────────
 
 
-def test_migration_seeds_existing_grants_once_and_keeps_sign_in_off_for_existing_workspaces():
+def test_migration_seeds_existing_grants_once():
     from app.api.skillpack_storage import record_known_group
     from app.services.entitlements import create_execute_grant
 
@@ -345,7 +308,6 @@ def test_migration_seeds_existing_grants_once_and_keeps_sign_in_off_for_existing
     create_execute_grant(admin, RIA)
     access.ensure_migrated(ORG)
     assert access.groups_for_email(ORG, RIA)[SALES] == ["run"]
-    assert access.get_settings(ORG)["require_agent_sign_in"] is False
     first = access.get_settings(ORG)["migrated_at"]
     access.ensure_migrated(ORG)
     assert access.get_settings(ORG)["migrated_at"] == first
@@ -357,17 +319,6 @@ def test_run_analytics_and_the_audit_log_are_for_the_admin_only():
         member = client.get(path, headers=_as(SAM, kind="dashboard"))
         assert member.status_code == 403, (path, member.text)
         assert client.get(path, headers=ADMIN).status_code == 200, path
-
-
-def test_agent_sign_in_codes_are_capped_per_company(monkeypatch):
-    from app.services import agent_auth
-
-    _live_skill()
-    monkeypatch.setattr(agent_auth, "MAX_STARTS_PER_WINDOW", 2)
-    body = {"slug": SLUG, "sync_token": _sync_token(), "install_id": "m"}
-    for _ in range(2):
-        assert client.post("/api/v1/agent-auth/start", json=body).status_code == 200
-    assert client.post("/api/v1/agent-auth/start", json=body).status_code == 429
 
 
 def test_an_org_admin_can_run_a_new_group_and_access_changes_are_audited():
@@ -420,4 +371,4 @@ def test_signing_in_again_on_the_same_computer_replaces_its_token_and_revoke_emp
     assert _delta(first, "a").status_code == 401
     client.post(f"/api/v1/people/{RIA}/revoke", headers=ADMIN)
     assert _computer_sign_in(RIA).status_code == 401  # a revoked person is refused everywhere
-    assert _delta(second, "b").json() == {"skills": [], "sign_in_required": False}
+    assert _delta(second, "b").json() == {"skills": []}

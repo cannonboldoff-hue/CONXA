@@ -24,7 +24,7 @@ PUBLIC_PATHS = {
     # 401 that has nothing to do with DB readiness.
     "/readyz",
     "/api/v1/health",
-    # Runtime phonehome — installed runtimes have no Clerk session, only sync tokens.
+    # Runtime phonehome — the engine has no Clerk session.
     # This stores best-effort device registration; spoofing just inflates counts.
     "/api/v1/telemetry/runtime-start",
     # Signed, unauthenticated self-update manifest polled by every installed
@@ -34,14 +34,10 @@ PUBLIC_PATHS = {
     # themselves and fail closed (503 with no secret set, 400 on a missing/bad signature).
     "/api/v1/subscriptions/webhooks/cashfree",
     "/api/v1/subscriptions/webhooks/cashfree-orders",
-    # Runtime device sign-in: an installed runtime has no session yet. start checks the
-    # installer's sync token; token needs the secret device code (see people_routes).
-    "/api/v1/agent-auth/start",
-    "/api/v1/agent-auth/token",
 }
 
 # Runtime telemetry ingestion uses its own package token; tracking reads stay behind Clerk.
-PUBLIC_TRACKING_EVENT_PREFIXES = ("/api/tracking/", "/api/v1/tracking/")
+PUBLIC_TRACKING_EVENT_PREFIXES = ("/api/v1/tracking/",)
 
 # Installed runtimes read data-only skill-pack deltas during startup before any
 # dashboard Clerk session exists. Event ingestion remains package-token guarded.
@@ -60,17 +56,10 @@ PUBLIC_VERSIONED_WORKFLOW_SUFFIXES_GET = ("/skill-packs/delta",)
 # suffix match from widening the exemption past the one route it is meant for.
 PUBLIC_VERSIONED_WORKFLOW_SUFFIXES_POST = ("/tracking/events", "/artifacts")
 
-# Installer downloads are fetched by end users who have no Clerk account; the
-# company slug in the path is the only credential and the file is non-sensitive.
-PUBLIC_PATH_PREFIXES = (
-    "/api/v1/installers/",
-    "/api/v1/installer-builds/download/",  # cloud-built installers; the signed link is the credential
-    "/api/v1/updates/",
-)
+PUBLIC_PATH_PREFIXES = ("/api/v1/updates/",)
 
 BUILD_ARTIFACT_UPLOAD_PATHS = (
     "/api/v1/workflows/publish",
-    "/installer/upload",
     "/skill-packs/upload",
 )
 
@@ -119,8 +108,6 @@ def _body_limit_for_path(path: str, request: Request | None = None) -> int:
     normalized = path.rstrip("/") or "/"
     if normalized.endswith(BUILD_ARTIFACT_UPLOAD_PATHS) or normalized == "/api/v1/workflows/publish":
         return settings.build_artifact_upload_max_bytes
-    if normalized.startswith("/api/v1/installer-builds/ci/") and normalized.endswith("/result"):
-        return settings.build_artifact_upload_max_bytes  # a finished installer, uploaded by Conxa's own CI
     if normalized == BUG_REPORT_UPLOAD_PATH:
         return BUG_REPORT_UPLOAD_MAX_BYTES
     if normalized == "/api/v1/studio-sync/files":

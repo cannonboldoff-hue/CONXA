@@ -10,7 +10,6 @@ const { loadInstallId } = require("./install_identity");
 const { installedSkillVersions } = require("./installed_versions");
 const { collectSyncErrors } = require("./sync_errors");
 const accessRefused = require("./access_refused");
-const agentSignin = require("./agent_signin");
 const pageScripts = require("./page_scripts");
 const pageStatus = require("./page_status");
 const { plainCause } = require("./errors");
@@ -832,13 +831,6 @@ async function _handleToolCall(name, args, extra) {
 
   // ── list_skills ──────────────────────────────────────────────────────────────
   if (name === "list_skills") {
-    // A company may require each person to sign in before their workflows download.
-    const signIn = await agentSignin.notice(args.workspace_id ? String(args.workspace_id) : null, {
-      onSignedIn: async () => {
-        await require("./sync").syncSkillPacks(SKILL_PACKS_DIR, { timeoutMs: 20000, log: (m) => log("info", m) });
-        skillIndex = skillLoader.loadSkillRegistry(SKILL_PACKS_DIR, CACHE_DIR);
-      },
-    });
     // A release made since the engine started is picked up here, so an open app shows it without a restart.
     // Cheap to repeat: sync rests for five minutes after each success (BUG-027).
     try {
@@ -2834,12 +2826,6 @@ async function _handleToolCall(name, args, extra) {
 
   return err(`Unknown tool: ${name}`);
 }
-
-// MCP registration (claude_desktop_config.json, ~/.claude.json, and every other
-// detected agent host) is handled by `conxa-runtime.exe register-mcp` /
-// `unregister-mcp` — see bootstrap.js, mcp_register.js, mcp_hosts.js, and
-// config_edit.js. The NSIS installer just invokes the subcommand; it holds no
-// config-editing logic of its own.
 
 async function _phonehome() {
   const companies = [...new Set(Object.values(skillIndex).map(s => s.workspace_id))];

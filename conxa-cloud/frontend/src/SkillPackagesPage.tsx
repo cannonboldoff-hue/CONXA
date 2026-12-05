@@ -198,19 +198,11 @@ export function SkillPackagesPage() {
         description={
           groupsQ.isSuccess && groups.length > 0
             ? `${groups.length} group${groups.length !== 1 ? 's' : ''}`
-            : 'Published skills for customers.'
+            : 'Published workflows, by group.'
         }
-        info="Groups of published skills that customers install via the Company Agent."
+        info="Workflows your team has published. People get the released ones by signing in to Conxa."
         actions={
           <>
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08] hover:text-white"
-            >
-              <Link href="/packages/installer">Installer</Link>
-            </Button>
             <OpenInStudioButton label="Open Build Studio" primary />
             <CompileCreditsSummary />
           </>

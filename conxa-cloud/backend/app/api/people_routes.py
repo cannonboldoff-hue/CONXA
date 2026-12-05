@@ -1,8 +1,6 @@
-"""People, roles, licences, group permissions, and agent device sign-in.
+"""People, roles, licences, group permissions, and computer sign-in.
 
 Admin routes need the dashboard (``require_admin``). ``/me`` lives in ``product_routes``.
-The two ``/agent-auth`` start/token routes are public: an installed runtime has no session.
-``/computer-sign-in`` needs the signed-in person.
 """
 
 from __future__ import annotations
@@ -12,7 +10,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from conxa_core.config import settings
 from conxa_core.db import db_get
 from conxa_core.sync_paths import DEFAULT_GENERATION, sync_delta_path
 from conxa_core.workspace import workspace_dir_slug
@@ -51,28 +48,12 @@ class GroupAccessBody(BaseModel):
 
 
 class AccessSettingsBody(BaseModel):
-    require_agent_sign_in: bool | None = None
     channel_limits: dict[str, int | None] | None = None
-
-
-class AgentStartBody(BaseModel):
-    slug: str = Field(..., min_length=1, max_length=128)
-    sync_token: str = Field(default="", max_length=256)
-    install_id: str = Field(..., min_length=1, max_length=96)
-    device_name: str = Field(default="", max_length=128)
 
 
 class ComputerSignInBody(BaseModel):
     install_id: str = Field(..., min_length=1, max_length=96)
     device_name: str = Field(default="", max_length=128)
-
-
-class AgentTokenBody(BaseModel):
-    device_code: str = Field(..., min_length=1, max_length=256)
-
-
-class AgentCodeBody(BaseModel):
-    user_code: str = Field(..., min_length=4, max_length=16)
 
 
 def _admin(request: Request) -> Principal:
@@ -217,58 +198,4 @@ def post_computer_sign_in(body: ComputerSignInBody, request: Request) -> dict[st
     }
 
 
-# ── Agent device sign-in ────────────────────────────────────────────────────
 
-
-@router.post("/agent-auth/start")
-def post_agent_start(body: AgentStartBody) -> dict[str, Any]:
-    """Public. The installer's own sync token says which workspace this machine belongs to."""
-    stored = db_get("sync_tokens", body.slug)
-    if settings.auth_required:
-        if not isinstance(stored, dict) or stored.get("token") != body.sync_token or not body.sync_token:
-            raise HTTPException(status_code=401, detail="invalid_sync_token")
-    workspace_id = str((stored or {}).get("workspace_id") or body.slug)
-    out = _run(
-        agent_auth.start,
-        slug=body.slug, workspace_id=workspace_id, install_id=body.install_id, device_name=body.device_name,
-    )
-    out["verify_url"] = f"{settings.app_url.rstrip('/')}/connect?code={out['user_code']}"
-    return out
-
-
-@router.post("/agent-auth/token")
-def post_agent_token(body: AgentTokenBody) -> dict[str, Any]:
-    """Public. Polled by the runtime until the person confirms the code."""
-    return _run(agent_auth.exchange, body.device_code)
-
-
-def _approver(principal: Principal, workspace_id: str) -> tuple[str, bool]:
-    """``(email, is_admin)`` if this signed-in person may connect a device to ``workspace_id``."""
-    admin = principal.workspace_id == workspace_id and access.is_admin(principal)
-    access.ensure_migrated(workspace_id)
-    email = access.email_for(principal)
-    if admin:
-        return email or principal.user_id, True
-    row = access.get_person(workspace_id, email) if email else None
-    if row is None or row.get("status") == "revoked":
-        raise EntitlementError("agent_access_denied", 403)
-    if not any("run" in perms for perms in access.groups_for_email(workspace_id, email).values()):
-        raise EntitlementError("agent_no_groups", 403)
-    return email, False
-
-
-@router.get("/agent-auth/pending")
-def get_agent_pending(user_code: str, request: Request) -> dict[str, Any]:
-    """What the confirmation page shows before the person clicks."""
-    current_principal(request)
-    _key, row = _run(agent_auth.pending, user_code)
-    return {"user_code": row["user_code"], "device_name": row["device_name"], "company": row["slug"]}
-
-
-@router.post("/agent-auth/approve")
-def post_agent_approve(body: AgentCodeBody, request: Request) -> dict[str, Any]:
-    principal = current_principal(request)
-    key, row = _run(agent_auth.pending, body.user_code)
-    email, admin = _run(_approver, principal, row["workspace_id"])
-    _run(agent_auth.approve, key, email=email, user_id=principal.user_id, admin=admin)
-    return {"approved": True, "device_name": row["device_name"]}

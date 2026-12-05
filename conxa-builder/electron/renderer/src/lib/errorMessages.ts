@@ -32,8 +32,6 @@ export const errorMessages: Record<string, string> = {
     "The AI model didn't return an answer this time. Try asking again.",
   cloud_publish_failed:
     "Publishing to Conxa Cloud didn't complete. Please try publishing again.",
-  installer_upload_failed:
-    "The installer couldn't be uploaded to the cloud. Please try again.",
   entitlements_unavailable:
     "Conxa Cloud can't confirm your plan right now, so this action is paused. Try again in a moment.",
 
@@ -52,10 +50,6 @@ export const errorMessages: Record<string, string> = {
     "Your workspace is at its Conxa Execute seat limit. Upgrade your plan or revoke an existing grant to invite someone new.",
   trial_expired:
     "Your 30-day free trial has ended. Upgrade to keep building and publishing.",
-  distribution_not_permitted:
-    "This plan can only build installers for your own team. Upgrade to Pro to distribute to customers.",
-  white_label_not_permitted:
-    "White-label installer branding requires the Enterprise plan.",
   invalid_usage_class: "Something went wrong charging this action. Please try again.",
 
   // Recording / auth
@@ -114,7 +108,7 @@ export const errorMessages: Record<string, string> = {
   // Input / validation
   invalid_input: "Some required information is missing. Fill in the highlighted fields.",
   invalid_release_version:
-    "The installer version must look like 1.2.3 (optionally 1.2.3-beta.1).",
+    "The version must look like 1.2.3 (optionally 1.2.3-beta.1).",
   invalid_release_notes: "A release message is required (up to 2000 characters).",
   invalid_frame_label: "A frame label is required for this step.",
 

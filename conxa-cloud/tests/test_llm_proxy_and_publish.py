@@ -1,4 +1,4 @@
-"""Phase 1: LLM proxy metering + workflow publish / installer hosting."""
+"""Phase 1: LLM proxy metering + workflow publish."""
 
 from __future__ import annotations
 
@@ -188,14 +188,14 @@ def test_proxy_enforces_per_workspace_concurrency_limit(monkeypatch):
     assert r2.status_code == 200, r2.text
 
 
-# --- Publish + installer hosting --------------------------------------------
+# --- Publish --------------------------------------------
 
 def test_publish_and_sync_roundtrip():
     files = [
         {
             "path": "pack.json",
             "content_base64": base64.b64encode(
-                b'{"company":"acme-test","tracking":{"tracking_url":"http://127.0.0.1:8000/api/tracking/acme-test/events"}}'
+                b'{"company":"acme-test","tracking":{"tracking_url":"http://127.0.0.1:8000/api/v1/tracking/acme-test/events"}}'
             ).decode(),
         },
         {"path": "deploy/execution.json", "content_base64": base64.b64encode(b'{"steps":[]}').decode()},
@@ -216,7 +216,7 @@ def test_publish_and_sync_roundtrip():
     body = r.json()
     assert body["slug"] == "wrk_local"
     assert body["files_written"] == 2
-    assert body["tracking"]["tracking_url"].endswith("/api/tracking/wrk_local/events")
+    assert body["tracking"]["tracking_url"].endswith("/api/v1/tracking/wrk_local/events")
     assert body["tracking"]["tracking_token"]
     assert db_get("tracking_tokens", "wrk_local")["workspace_id"] == "wrk_local"
     packs = list_skill_packs(workspace_id="wrk_local")
@@ -309,7 +309,6 @@ def test_delta_ships_only_the_skill_that_actually_changed():
 def test_skill_pack_delta_survives_disk_wipe(monkeypatch, tmp_path):
     """Render's free plan has no persistent disk; this simulates an idle-out/redeploy
     wiping local disk between requests and asserts the Postgres-backed copy heals it."""
-    monkeypatch.setattr("app.api.publish_routes.using_database", lambda: True)
     monkeypatch.setattr("app.api.skillpack_update_routes.using_database", lambda: True)
     slug = "wrk_local"
     files = [
@@ -377,30 +376,15 @@ def test_publish_upsert_updates_existing_skill_pack_slug(monkeypatch, tmp_path):
     assert packs[0].workspace_id == "wrk_local"
 
 
-def test_skill_pack_delta_requires_sync_token_when_cloud_auth_required(monkeypatch, tmp_path):
+def test_skill_pack_delta_needs_a_signed_in_computer_when_cloud_auth_required(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "auth_required", True)
     monkeypatch.setattr(settings, "data_dir", tmp_path)
+    db_set("sync_tokens", "public-sync", {"token": "old-company-key", "workspace_id": "wrk_local"})
 
-    packs_dir = tmp_path / "skill-packs" / "public-sync"
-    packs_dir.mkdir(parents=True)
-    (packs_dir / "pack.json").write_text(
-        '{"company":"public-sync","skill_pack_version":"9.9.9","skills":[]}',
-        encoding="utf-8",
-    )
-
-    r = client.get("/api/v1/skill-packs/public-sync/delta?since=0")
-
-    assert r.status_code == 401
-    assert r.json()["detail"] == "sync_token_not_configured"
-
-    db_set("sync_tokens", "public-sync", {"token": "sync-secret", "workspace_id": "wrk_local"})
-    ok = client.get(
-        "/api/v1/skill-packs/public-sync/delta?since=0",
-        headers={"Authorization": "Bearer sync-secret"},
-    )
-
-    assert ok.status_code == 200, ok.text
-    assert ok.json()["skills"] == []  # pack.json declares no skills in this fixture
+    for headers in ({}, {"Authorization": "Bearer old-company-key"}):
+        r = client.get("/api/v1/skill-packs/public-sync/delta?since=0", headers=headers)
+        assert r.status_code == 401
+        assert r.json()["detail"] == "sign_in_required"
 
 
 def test_tracking_ingest_requires_published_token_and_lists_runs():
@@ -412,14 +396,14 @@ def test_tracking_ingest_requires_published_token_and_lists_runs():
     token = pub.json()["tracking"]["tracking_token"]
 
     denied = client.post(
-        "/api/tracking/wrk_local/events",
+        "/api/v1/tracking/wrk_local/events",
         json={"rid": "run-denied", "evts": [{"e": "wf_start", "ts": 1}]},
         headers={"X-Tracking-Token": "wrong"},
     )
     assert denied.status_code == 401
 
     accepted = client.post(
-        "/api/tracking/wrk_local/events",
+        "/api/v1/tracking/wrk_local/events",
         json={
             "rid": "run-ok",
             "wfid": "delete-a-service",
@@ -445,7 +429,7 @@ def test_tracking_runs_report_workspace_mismatch(monkeypatch, tmp_path):
     )
 
     accepted = client.post(
-        "/api/tracking/workspace-hidden-test/events",
+        "/api/v1/tracking/workspace-hidden-test/events",
         json={
             "rid": "run-hidden",
             "wfid": "hidden-skill",
@@ -501,7 +485,6 @@ def test_tracking_dashboard_aggregates_workspace_metrics(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "database_url", "")
     now_ms = int(time.time() * 1000)
 
-    db_set("sync_tokens", "acme", {"token": "sync", "workspace_id": "wrk_local"})
     db_set(
         "tracking_tokens",
         "acme",
@@ -526,7 +509,7 @@ def test_tracking_dashboard_aggregates_workspace_metrics(monkeypatch, tmp_path):
         assert telemetry.status_code == 200, telemetry.text
 
     ok = client.post(
-        "/api/tracking/acme/events",
+        "/api/v1/tracking/acme/events",
         json={
             "rid": "run-ok",
             "wfid": "workflow-a",
@@ -547,7 +530,7 @@ def test_tracking_dashboard_aggregates_workspace_metrics(monkeypatch, tmp_path):
     assert ok.status_code == 202, ok.text
 
     fail = client.post(
-        "/api/tracking/acme/events",
+        "/api/v1/tracking/acme/events",
         json={
             "rid": "run-fail",
             "wfid": "workflow-b",
@@ -563,7 +546,7 @@ def test_tracking_dashboard_aggregates_workspace_metrics(monkeypatch, tmp_path):
     assert fail.status_code == 202, fail.text
 
     hidden = client.post(
-        "/api/tracking/hidden/events",
+        "/api/v1/tracking/hidden/events",
         json={
             "rid": "run-hidden",
             "wfid": "hidden-workflow",
@@ -638,7 +621,7 @@ def test_tracking_companies_discovers_token_backed_events_without_plugin(monkeyp
     )
 
     accepted = client.post(
-        "/api/tracking/token-only-company/events",
+        "/api/v1/tracking/token-only-company/events",
         json={"rid": "run-token-only", "wfid": "skill-a", "evts": [{"e": "wf_start", "ts": 1}]},
         headers={"X-Tracking-Token": "token-only-secret"},
     )
@@ -667,7 +650,7 @@ def test_tracking_companies_hides_other_workspace(monkeypatch, tmp_path):
     )
 
     accepted = client.post(
-        "/api/tracking/other-workspace-company/events",
+        "/api/v1/tracking/other-workspace-company/events",
         json={"rid": "run-other", "wfid": "skill-b", "evts": [{"e": "wf_start", "ts": 1}]},
         headers={"X-Tracking-Token": "other-workspace-secret"},
     )
@@ -715,7 +698,7 @@ def test_org_dashboard_sees_same_user_personal_publish(monkeypatch, tmp_path):
     assert token_record["owner_user_id"] == "user_same"
 
     accepted = client.post(
-        "/api/tracking/personal_user_same/events",
+        "/api/v1/tracking/personal_user_same/events",
         json={
             "rid": "run-personal-visible",
             "wfid": "skill-visible",
@@ -825,201 +808,12 @@ def test_publish_rejects_path_traversal():
     assert "invalid_file_path" in r.json()["detail"]
 
 
-def test_installer_upload_and_public_download():
-    payload = b"MZ\x90\x00fake-exe-bytes"
-    up = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Acme-Setup.exe&version=1.2.0&release_notes=Initial%20release",
-        content=payload,
-    )
-    assert up.status_code == 200, up.text
-    sha = up.json()["sha256"]
-    assert up.json()["version_download_url"] == "/api/v1/installers/wrk_local/versions/1.2.0"
-
-    dl = client.get("/api/v1/installers/wrk_local")
-    assert dl.status_code == 200
-    assert dl.content == payload
-    assert dl.headers["X-Conxa-SHA256"] == sha
-
-    exact = client.get("/api/v1/installers/wrk_local/versions/1.2.0")
-    assert exact.status_code == 200
-    assert exact.content == payload
-
-
-def test_installer_upload_allows_build_artifact_larger_than_json_cap():
-    payload = b"MZ" + (b"x" * (settings.max_json_body_bytes + 1024))
-    up = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Big-Setup.exe&version=1.2.0&release_notes=Large%20installer",
-        content=payload,
-    )
-    assert up.status_code == 200, up.text
-    assert up.json()["size"] == len(payload)
-
-
-def test_installer_upload_rejects_duplicate_version_and_preserves_history():
-    first = b"MZfirst"
-    second = b"MZsecond"
-    slug = "wrk_local"  # the caller's own slug: installer routes accept no other
-
-    up1 = client.post(
-        f"/api/v1/workflows/{slug}/installer/upload?filename=Versioned-Setup.exe&version=1.2.0&release_notes=First%20release",
-        content=first,
-    )
-    assert up1.status_code == 200, up1.text
-
-    duplicate = client.post(
-        f"/api/v1/workflows/{slug}/installer/upload?filename=Versioned-Setup.exe&version=1.2.0&release_notes=Duplicate",
-        content=second,
-    )
-    assert duplicate.status_code == 409
-    assert duplicate.json()["detail"] == "installer_version_exists"
-
-    up2 = client.post(
-        f"/api/v1/workflows/{slug}/installer/upload?filename=Versioned-Setup.exe&version=1.2.1&release_notes=Second%20release",
-        content=second,
-    )
-    assert up2.status_code == 200, up2.text
-
-    latest = client.get(f"/api/v1/installers/{slug}")
-    assert latest.status_code == 200
-    assert latest.content == second
-
-    old = client.get(f"/api/v1/installers/{slug}/versions/1.2.0")
-    assert old.status_code == 200
-    assert old.content == first
-
-    versions = client.get(f"/api/v1/workflows/{slug}/installer/versions")
-    assert versions.status_code == 200, versions.text
-    rows = versions.json()["versions"]
-    assert [row["version"] for row in rows[:2]] == ["1.2.1", "1.2.0"]
-    assert rows[0]["is_latest"] is True
-    assert rows[0]["release_notes"] == "Second release"
-    assert rows[1]["is_latest"] is False
-
-
-def test_installer_upload_versions_v2_route_has_no_path_collision():
-    """Regression test: post_installer_upload_v2/get_installer_versions_v2 used to be
-    registered at `/{installer_version}/installer/upload` and `/{installer_version}/
-    installer/versions` — the exact same path template as the legacy `/{slug}/...`
-    routes on the same router, so the first (legacy) registration always won and the
-    v2 handlers were unreachable. They now live at the param-free `/installer/upload`
-    and `/installer/versions`, deriving slug from the authenticated principal."""
-    from conxa_core.workspace import workspace_dir_slug
-    from app.services.saas import LOCAL_WORKSPACE_ID
-
-    expected_slug = workspace_dir_slug(LOCAL_WORKSPACE_ID)
-    body = b"MZv2route"
-
-    up = client.post(
-        "/api/v1/workflows/installer/upload?filename=V2-Setup.exe&version=9.0.0&release_notes=v2%20route",
-        content=body,
-    )
-    assert up.status_code == 200, up.text
-    assert up.json()["slug"] == expected_slug
-
-    versions = client.get("/api/v1/workflows/installer/versions")
-    assert versions.status_code == 200, versions.text
-    rows = versions.json()["versions"]
-    assert any(row["version"] == "9.0.0" for row in rows)
-
-    # Same data as the legacy, slug-in-path route for the same workspace.
-    legacy_versions = client.get(f"/api/v1/workflows/{expected_slug}/installer/versions")
-    assert legacy_versions.status_code == 200, legacy_versions.text
-    assert {r["version"] for r in legacy_versions.json()["versions"]} == {
-        r["version"] for r in rows
-    }
-
-
-def test_installer_history_survives_disk_wipe_but_binary_does_not(monkeypatch, tmp_path):
-    """Render's free plan has no persistent disk and idles out, wiping local files
-    between requests. Version *history* is Postgres-backed (faked here via the fs KV
-    fallback, since `using_database` is forced on) and survives. The .exe itself is
-    disk-only — installer upload stores metadata only, deliberately, because a ~20 MB
-    base64 blob does not belong in a JSONB field — so a wiped binary is a clean 404
-    until the vendor re-uploads. Object storage is the real fix; see TODO.md CLOUD-2."""
-    monkeypatch.setattr("app.api.publish_routes.using_database", lambda: True)
-    slug = "wrk_local"  # the caller's own slug: installer routes accept no other
-    first = b"MZfirst-wipe"
-    second = b"MZsecond-wipe"
-
-    up1 = client.post(
-        f"/api/v1/workflows/{slug}/installer/upload?filename=Wipe-Setup.exe&version=1.0.0&release_notes=v1",
-        content=first,
-    )
-    assert up1.status_code == 200, up1.text
-
-    import shutil
-    shutil.rmtree(tmp_path / "installers", ignore_errors=True)
-
-    up2 = client.post(
-        f"/api/v1/workflows/{slug}/installer/upload?filename=Wipe-Setup.exe&version=1.0.1&release_notes=v2",
-        content=second,
-    )
-    assert up2.status_code == 200, up2.text
-
-    versions = client.get(f"/api/v1/workflows/{slug}/installer/versions")
-    assert versions.status_code == 200, versions.text
-    rows = {row["version"]: row for row in versions.json()["versions"]}
-    assert set(rows) == {"1.0.0", "1.0.1"}
-    assert rows["1.0.1"]["is_latest"] is True
-    assert rows["1.0.0"]["is_latest"] is False
-
-    # 1.0.1 was uploaded after the wipe, so its bytes are still on disk and serve fine.
-    current_download = client.get(f"/api/v1/installers/{slug}/versions/1.0.1")
-    assert current_download.status_code == 200
-    assert current_download.content == second
-
-    # 1.0.0's bytes went with the wiped disk. History knows the version exists; the
-    # download is a clean 404, not a 500 or a truncated file.
-    old_download = client.get(f"/api/v1/installers/{slug}/versions/1.0.0")
-    assert old_download.status_code == 404
-    assert old_download.json()["detail"] == "installer_not_published"
-
-    # Same for "latest" once its bytes are wiped too.
-    shutil.rmtree(tmp_path / "installers", ignore_errors=True)
-    latest_download = client.get(f"/api/v1/installers/{slug}")
-    assert latest_download.status_code == 404
-    assert latest_download.json()["detail"] == "installer_not_published"
-
-
-def test_installer_upload_updates_skill_pack_latest_metadata():
-    slug = "wrk_local"  # the caller's own slug: installer routes accept no other
-    pub = client.post(
-        "/api/v1/workflows/publish",
-        json={
-            "slug": slug,
-            "display_name": "Skill Pack Meta Installer",
-            "target_url": "https://example.test",
-            "skill_pack_version": "1.0.0",
-            "skill_slug": "deploy",
-            "files": [],
-        },
-    )
-    assert pub.status_code == 200, pub.text
-
-    up = client.post(
-        f"/api/v1/workflows/{slug}/installer/upload?filename=Meta-Setup.exe&version=1.4.0&release_notes=Dashboard%20release",
-        content=b"MZmeta",
-    )
-    assert up.status_code == 200, up.text
-
-    packs = client.get("/api/v1/workflows/skill-packs")
-    assert packs.status_code == 200
-    pack = next(row for row in packs.json()["skill_packs"] if row["display_name"] == "Skill Pack Meta Installer")
-    assert pack["installer"]["version"] == "1.4.0"
-    assert pack["installer"]["release_notes"] == "Dashboard release"
-
-
-def test_installer_download_missing_is_404():
-    r = client.get("/api/v1/installers/nope-not-here")
-    assert r.status_code == 404
-
-
 # --- SG-05: tracking token fallback must reject, not accept, in production ---
 
 def test_tracking_rejects_unknown_company_when_auth_required(monkeypatch):
     monkeypatch.setattr(settings, "auth_required", True)
     r = client.post(
-        "/api/tracking/no-such-company/events",
+        "/api/v1/tracking/no-such-company/events",
         json={"rid": "run-x", "evts": [{"e": "wf_start", "ts": 1}]},
         headers={"X-Tracking-Token": "whatever"},
     )
@@ -1030,7 +824,7 @@ def test_tracking_accepts_unknown_company_in_dev_mode(monkeypatch):
     monkeypatch.setattr(settings, "auth_required", False)
     monkeypatch.setattr(settings, "tracking_hmac_secret", "")
     r = client.post(
-        "/api/tracking/dev-unknown-company/events",
+        "/api/v1/tracking/dev-unknown-company/events",
         json={"rid": "run-dev", "evts": [{"e": "wf_start", "ts": 1}]},
         headers={"X-Tracking-Token": "whatever"},
     )
@@ -1041,7 +835,7 @@ def test_tracking_rejects_unknown_company_when_hmac_secret_set(monkeypatch):
     monkeypatch.setattr(settings, "auth_required", False)
     monkeypatch.setattr(settings, "tracking_hmac_secret", "some-secret")
     r = client.post(
-        "/api/tracking/no-such-company-2/events",
+        "/api/v1/tracking/no-such-company-2/events",
         json={"rid": "run-y", "evts": [{"e": "wf_start", "ts": 1}]},
         headers={"X-Tracking-Token": "whatever"},
     )
@@ -1066,7 +860,7 @@ def test_tracking_ingest_caps_oversized_batch_and_fields(monkeypatch, tmp_path):
     evts[0]["msg"] = "x" * 50  # longer than the 10-char cap
 
     r = client.post(
-        "/api/tracking/cap-test/events",
+        "/api/v1/tracking/cap-test/events",
         json={"rid": "run-cap", "evts": evts},
         headers={"X-Tracking-Token": token},
     )
@@ -1090,7 +884,7 @@ def test_tracking_ingest_passes_through_normal_batches_unchanged(monkeypatch, tm
 
     evts = [{"e": "wf_start", "ts": 1}, {"e": "wf_ok", "ts": 2, "dur": 10, "tot": 1, "rec": 0}]
     r = client.post(
-        "/api/tracking/no-cap-test/events",
+        "/api/v1/tracking/no-cap-test/events",
         json={"rid": "run-no-cap", "evts": evts},
         headers={"X-Tracking-Token": token},
     )
@@ -1101,68 +895,3 @@ def test_tracking_ingest_passes_through_normal_batches_unchanged(monkeypatch, tm
     assert timeline.json()["timeline"] == evts
 
 
-# --- SG-07: signed installer download links ----------------------------------
-
-def test_installer_download_requires_signature_when_configured(monkeypatch):
-    monkeypatch.setattr(settings, "installer_signing_key", "installer-secret")
-    payload = b"MZ\x90\x00signed-exe-bytes"
-    up = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Signed-Setup.exe&version=1.0.0&release_notes=v1",
-        content=payload,
-    )
-    assert up.status_code == 200, up.text
-
-    # No ts/sig at all -> rejected.
-    bare = client.get("/api/v1/installers/wrk_local")
-    assert bare.status_code == 401
-
-    # Tampered signature -> rejected.
-    ts = int(time.time())
-    tampered = client.get(f"/api/v1/installers/wrk_local?ts={ts}&sig=deadbeef")
-    assert tampered.status_code == 401
-
-    # Expired timestamp -> rejected.
-    old_ts = ts - settings.installer_signing_window - 60
-    from app.api.installer_storage import sign_installer
-    expired_sig = sign_installer("wrk_local", None, old_ts)
-    expired = client.get(f"/api/v1/installers/wrk_local?ts={old_ts}&sig={expired_sig}")
-    assert expired.status_code == 401
-
-    # Valid ts/sig -> succeeds.
-    valid_sig = sign_installer("wrk_local", None, ts)
-    valid = client.get(f"/api/v1/installers/wrk_local?ts={ts}&sig={valid_sig}")
-    assert valid.status_code == 200
-    assert valid.content == payload
-
-
-def test_installer_versions_endpoint_mints_signed_download_urls(monkeypatch):
-    monkeypatch.setattr(settings, "installer_signing_key", "installer-secret")
-    payload = b"MZversioned"
-    slug = "wrk_local"  # the caller's own slug: installer routes accept no other
-    up = client.post(
-        f"/api/v1/workflows/{slug}/installer/upload?filename=Setup.exe&version=1.0.0&release_notes=v1",
-        content=payload,
-    )
-    assert up.status_code == 200, up.text
-
-    versions = client.get(f"/api/v1/workflows/{slug}/installer/versions")
-    assert versions.status_code == 200, versions.text
-    row = versions.json()["versions"][0]
-    assert "ts=" in row["download_url"] and "sig=" in row["download_url"]
-
-    dl = client.get(row["download_url"])
-    assert dl.status_code == 200
-    assert dl.content == payload
-
-
-def test_installer_download_stays_public_when_signing_key_unset():
-    """Dev-mode fallback: SKILL_INSTALLER_SIGNING_KEY unset -> unsigned downloads still work."""
-    payload = b"MZunsigned"
-    up = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.0&release_notes=v1",
-        content=payload,
-    )
-    assert up.status_code == 200, up.text
-    dl = client.get("/api/v1/installers/wrk_local")
-    assert dl.status_code == 200
-    assert dl.content == payload

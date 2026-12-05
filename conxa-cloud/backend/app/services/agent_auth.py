@@ -1,8 +1,7 @@
-"""Per-person sign-in for the external-agent channel (Claude Desktop and other MCP hosts).
+"""Per-person machine tokens: how a computer proves who is signed in on it.
 
-Device flow: the runtime asks for a code, the person confirms it in a browser where they
-are already signed in, and the runtime receives a token for that machine. Only the token's
-hash is stored. No Clerk token ever reaches a customer machine.
+The signed-in app asks for a token for its computer (``issue``). Only the token's hash is
+stored, and no Clerk token is ever kept for the engine to use.
 
 There is no licence and no limit on how many people or machines may sign in; what a token
 can download is the person's ``run`` permission, read fresh on every sync.
@@ -19,91 +18,14 @@ from conxa_core.db import db_delete, db_get, db_list, db_set
 
 from app.services.entitlements import EntitlementError, _locked_store
 
-_CODES = "agent_device_codes"
-_USER_CODES = "agent_user_codes"
 _TOKENS = "agent_tokens"
 
-CODE_TTL_SECONDS = 15 * 60
-POLL_INTERVAL_SECONDS = 5
 TOKEN_PREFIX = "cxa_"
 # No 0/O/1/I: a person reads this off one screen and compares it with another.
-_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-_STARTS = "agent_code_starts"
-MAX_STARTS_PER_WINDOW = 60  # per company, per CODE_TTL_SECONDS
 
 
 def _hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
-def _new_user_code() -> str:
-    raw = "".join(secrets.choice(_ALPHABET) for _ in range(8))
-    return f"{raw[:4]}-{raw[4:]}"
-
-
-def start(*, slug: str, workspace_id: str, install_id: str, device_name: str) -> dict[str, Any]:
-    device_code = secrets.token_urlsafe(32)
-    user_code = _new_user_code()
-    now = time.time()
-    with _locked_store(f"agent-starts:{slug}") as store:
-        row = store.get(_STARTS, slug)
-        recent = [t for t in (row or {}).get("at", []) if now - t < CODE_TTL_SECONDS]
-        if len(recent) >= MAX_STARTS_PER_WINDOW:
-            raise EntitlementError("agent_too_many_codes", 429)
-        store.set(_STARTS, slug, {"at": [*recent, now]})
-    db_set(_CODES, _hash(device_code), {
-        "slug": slug,
-        "workspace_id": workspace_id,
-        "install_id": install_id,
-        "device_name": device_name,
-        "user_code": user_code,
-        "status": "pending",
-        "expires_at": now + CODE_TTL_SECONDS,
-    })
-    db_set(_USER_CODES, user_code, {"code_key": _hash(device_code)})
-    return {
-        "device_code": device_code,
-        "user_code": user_code,
-        "expires_in": CODE_TTL_SECONDS,
-        "interval": POLL_INTERVAL_SECONDS,
-    }
-
-
-def pending(user_code: str) -> tuple[str, dict[str, Any]]:
-    """``(code_key, row)`` for a code still waiting for a person, else 404."""
-    pointer = db_get(_USER_CODES, str(user_code or "").strip().upper())
-    key = str(pointer.get("code_key") or "") if isinstance(pointer, dict) else ""
-    row = db_get(_CODES, key) if key else None
-    if not isinstance(row, dict) or row.get("status") != "pending" or time.time() > float(row.get("expires_at") or 0):
-        raise EntitlementError("agent_code_not_found", 404)
-    return key, row
-
-
-def approve(code_key: str, *, email: str, user_id: str, admin: bool) -> None:
-    with _locked_store(f"agent-code:{code_key}") as store:
-        row = store.get(_CODES, code_key)
-        if not isinstance(row, dict) or row.get("status") != "pending":
-            raise EntitlementError("agent_code_not_found", 404)
-        store.set(_CODES, code_key, {**row, "status": "approved", "email": email, "user_id": user_id, "admin": admin})
-
-
-def exchange(device_code: str) -> dict[str, Any]:
-    """``{"status": "pending"}`` until approved, then the token — once."""
-    key = _hash(str(device_code or ""))
-    with _locked_store(f"agent-code:{key}") as store:
-        row = store.get(_CODES, key)
-        if not isinstance(row, dict) or time.time() > float(row.get("expires_at") or 0):
-            raise EntitlementError("agent_code_expired", 410)
-        if row.get("status") == "pending":
-            return {"status": "pending"}
-        if row.get("status") != "approved":
-            raise EntitlementError("agent_code_expired", 410)
-        store.set(_CODES, key, {**row, "status": "consumed"})
-    token = issue(
-        slug=row["slug"], workspace_id=row["workspace_id"], email=row["email"], user_id=row.get("user_id", ""),
-        admin=bool(row.get("admin")), install_id=row["install_id"], device_name=row["device_name"],
-    )
-    return {"status": "approved", "token": token, "email": row["email"]}
 
 
 def issue(

@@ -1,6 +1,6 @@
 """FastAPI entrypoint for the thin Conxa cloud SaaS.
 
-The cloud serves the metered LLM proxy, auth, billing, dashboard, workflow/installer
+The cloud serves the metered LLM proxy, auth, billing, dashboard, workflow
 hosting, runtime sync/update manifests, and telemetry. Recording, compiling, and
 building all happen locally in the Build Studio.
 """
@@ -32,15 +32,13 @@ from app.api.llm_proxy_routes import router as llm_proxy_router
 from app.api.video_routes import router as video_router
 from app.api.workflow_routes import router as workflow_router
 from app.api.product_routes import router as product_router
-from app.api.publish_routes import admin_router as publish_admin_router, installers_router, router as publish_router
-from app.api.installer_build_routes import router as installer_build_router
+from app.api.publish_routes import admin_router as publish_admin_router, router as publish_router
 from app.api.release_routes import router as release_router
 from app.api.cashfree_routes import router as cashfree_router
 from app.api.security import ProductionRequestMiddleware
 from app.api.skillpack_update_routes import router as skillpack_update_router
 from app.api.skillpack_update_routes import telemetry_router as skillpack_telemetry_router
 from app.api.skillpack_update_routes import versioned_router as skillpack_update_versioned_router
-from app.api.tracking_routes import public_router as public_tracking_router
 from app.api.tracking_routes import router as tracking_router
 from app.api.tracking_routes import versioned_router as tracking_versioned_router
 from app.api.updates_routes import router as updates_router
@@ -78,8 +76,6 @@ def _validate_production_config() -> None:
         missing.append("SKILL_API_BASE_URL (set to prevent X-Forwarded-Host injection into pack.json)")
     if not settings.tracking_hmac_secret:
         missing.append("SKILL_TRACKING_HMAC_SECRET (required so telemetry ingest rejects unrecognized companies)")
-    if not settings.installer_signing_key:
-        missing.append("SKILL_INSTALLER_SIGNING_KEY (required to sign time-limited installer download links)")
     # Reads os.environ directly rather than settings.* — this key intentionally bypasses
     # the SKILL_-prefixed Settings object (see manifest_signer.py's header comment): it's a
     # PEM secret shared with the runtime's build-time public-key stamping, not a
@@ -194,15 +190,12 @@ app.include_router(video_router, prefix="/api/v1")
 app.include_router(publish_router, prefix="/api/v1")
 app.include_router(publish_admin_router, prefix="/api/v1")
 app.include_router(release_router, prefix="/api/v1")
-app.include_router(installers_router, prefix="/api/v1")
-app.include_router(installer_build_router, prefix="/api/v1")
 app.include_router(cashfree_router, prefix="/api/v1")
 app.include_router(skillpack_update_router, prefix="/api/v1")
 app.include_router(skillpack_update_versioned_router, prefix="/api/v1")
 app.include_router(skillpack_telemetry_router, prefix="/api/v1")
 app.include_router(tracking_router, prefix="/api/v1")
 app.include_router(tracking_versioned_router, prefix="/api/v1")
-app.include_router(public_tracking_router)  # package-token ingest endpoint for runtimes
 app.include_router(updates_router, prefix="/api/v1")
 app.include_router(legal_router, prefix="/api/v1")
 app.include_router(people_router, prefix="/api/v1")

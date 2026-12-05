@@ -12,7 +12,6 @@ export const queryKeys = {
   billingPlans: ['billing-plans'] as const,
   billingAddons: ['billing-addons'] as const,
   skillPack: ['skill-pack'] as const,
-  installerVersions: ['installer-versions'] as const,
   groups: ['groups'] as const,
   skillPackVersions: (skillSlug: string | undefined) =>
     ['skill-pack-versions', skillSlug] as const,

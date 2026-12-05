@@ -6,8 +6,6 @@ require("playwright");
 require("keytar");
 require("adm-zip");
 require("semver");
-require("jsonc-parser");
-require("yaml");
 // The MCP SDK ships ONLY through its package.json "exports" map whose "./*"
 // wildcard @yao-pkg/pkg's static analyser cannot follow — and its
 // "type": "module" package.json stops pkg from bundling the SDK's own .js

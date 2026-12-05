@@ -10,21 +10,11 @@ export type SkillPackBuild = {
   version: string
 }
 
-export type SkillPackInstaller = {
-  built_at: number
-  installer_path: string
-  filename: string
-  version: string
-  runtime_version: string
-  release_notes?: string
-}
-
 export type SkillPack = {
   workspace_id: string
   display_name: string
   status: 'idle' | 'building' | 'error'
   build: SkillPackBuild | null
-  installer: SkillPackInstaller | null
   created_at: number
   updated_at: number
 }
@@ -510,75 +500,6 @@ export function fetchTrackingRun(company: string, runId: string): Promise<Tracki
   return apiFetch(
     `/tracking/${encodeURIComponent(company)}/runs/${encodeURIComponent(runId)}`,
   ).then((r) => json<TrackingRunDetail>(r))
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Installer build + download
-// ─────────────────────────────────────────────────────────────────────────────
-
-export type InstallerVersion = {
-  slug: string
-  version: string
-  release_notes: string
-  filename: string
-  sha256: string
-  size: number
-  uploaded_at: number
-  workspace_id: string
-  is_latest: boolean
-  workflow_count?: number
-  download_url: string
-}
-
-export function fetchInstallerVersions(): Promise<{ versions: InstallerVersion[] }> {
-  return apiFetch(`/workflows/installer/versions`).then((r) =>
-    json<{ versions: InstallerVersion[] }>(r),
-  )
-}
-
-// ── Customer installers built by Conxa's cloud jobs (Windows .exe + Mac .pkg) ────────────
-export type InstallerPlatformState = 'not_built' | 'building' | 'ready' | 'failed' | 'expired'
-
-export type InstallerPlatform = {
-  state: InstallerPlatformState
-  filename?: string
-  size?: number
-  built_at?: number
-  version?: string
-  /** Signed, time-limited link. Present only when state is "ready". */
-  download_url?: string
-  error?: string
-}
-
-export type InstallerBuilds = {
-  slug: string
-  display_name: string
-  has_logo: boolean
-  /** False when this server has no way to start the build jobs yet. */
-  configured: boolean
-  building: boolean
-  platforms: { win: InstallerPlatform; mac: InstallerPlatform }
-}
-
-export function fetchInstallerBuilds(): Promise<InstallerBuilds> {
-  return apiFetch('/installer-builds').then((r) => json<InstallerBuilds>(r))
-}
-
-/** `logo_base64`: omit to keep the current logo, '' to remove it, else a PNG as base64. */
-export function saveInstallerBranding(payload: { display_name: string; logo_base64?: string }) {
-  return apiFetch('/installer-builds/branding', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }).then((r) => json<{ ok: boolean; display_name: string; has_logo: boolean }>(r))
-}
-
-export function startInstallerBuild(): Promise<{ ok: boolean; build_id: string; version: string }> {
-  return apiFetch('/installer-builds', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({}),
-  }).then((r) => json<{ ok: boolean; build_id: string; version: string }>(r))
 }
 
 export type StudioManifest = {

@@ -1,7 +1,7 @@
 "use strict";
 // errors.js — the one place raw internal/Playwright error text is turned into something a
 // person (or the recovery agent) can read. Every failure funnel (run.js's stepFailure,
-// server.js's catch-alls, http_client.js, host/mcp_register.js's config-editor codes) routes
+// server.js's catch-alls, http_client.js) routes
 // through here instead of hand-rolling its own wording, so the mapping only needs to live once.
 //
 // plainCause() never throws and never loses information: `detail` always carries at least the
@@ -50,25 +50,4 @@ function plainCause(err) {
   return { summary: "Something unexpected went wrong.", detail };
 }
 
-// host/mcp_register.js's per-target editor status codes ("ok" / "would-*" / "skipped:*" /
-// "error:*"), shared by config_edit.js, config_edit_toml.js and config_edit_yaml.js. Only the
-// "error:" codes need translating — everything else is already a plain word.
-const CONFIG_STATUS_TEXT = {
-  "error:unparseable": "the config file has a syntax error and couldn't be read",
-  "error:changed-underneath": "the config file changed on disk while it was being edited",
-  "error:not-a-regular-file": "that config path isn't a regular file",
-};
-
-// `status` is one of the codes above, or "error:write-failed:<code>" / "error:stat-failed:<code>"
-// (the suffix is a raw fs error code such as EPERM/EACCES/ENOSPC).
-function configStatusText(status) {
-  if (CONFIG_STATUS_TEXT[status]) return CONFIG_STATUS_TEXT[status];
-  const writeFailed = /^error:write-failed:(.+)$/.exec(status || "");
-  if (writeFailed) return `couldn't write the config file (${writeFailed[1]})`;
-  const statFailed = /^error:stat-failed:(.+)$/.exec(status || "");
-  if (statFailed) return `couldn't read the config file (${statFailed[1]})`;
-  if (typeof status === "string" && status.startsWith("error:")) return `couldn't update the config file (${status.slice(6)})`;
-  return status;
-}
-
-module.exports = { plainCause, firstLine, configStatusText, CONFIG_STATUS_TEXT };
+module.exports = { plainCause, firstLine };

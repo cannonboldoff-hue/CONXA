@@ -1,5 +1,7 @@
 # Technical Reference Document (TRD)
 
+> **Local-first change, 2026-12-05.** The per-company installer, the Conxa Execute app, the shared sync token and the outside-AI-app (MCP) hookup were removed. Computers receive workflows by signing in. Any older mention of those pieces below is history.
+
 **Scope:** Conxa platform: Build Studio, Conxa Cloud, Conxa Execute, Runtime.
 **Nature:** Current-state reference. History lives in git, `Done.md`, and `docs/archive/fix-log/`.
 
@@ -299,22 +301,6 @@ Cashfree (`app/api/cashfree_routes.py`, mounted at `/api/v1/subscriptions`).
 
 Contracts: `docs/Backend-Schema.md` §5.4.
 
-### 3.6 Conxa Execute
-
-Execute is a desktop app (`conxa-execute/app/`) with **no backend of its own**. It is a thin client of `conxa-cloud/backend`, like Build Studio and the dashboard.
-
-- **Identity:** the same Clerk instance as Build Studio, with its own OAuth client (separate `client_id`, redirect ports `127.0.0.1:52841-52850/cb`). Scope includes `user:org:read` so tokens carry `org_id`. `electron/auth_service.js`: PKCE S256, 60 s refresh leeway, tokens in Electron `safeStorage` (`userData/clerk-session.bin`).
-- **Billing:** no BYOK, wallet, or Execute-specific subscription. Workspace members get Execute on their plan; non-members get it via an Execute Seat grant (§13.7). Both draw from the workspace's AI Usage Credits pool, metered as `execute_chat_tokens`.
-- **Context switcher:** `GET /api/v1/execute/contexts` returns every Clerk org the user belongs to (`saas.py::clerk_user_organizations`) and every workspace where they hold a `claimed` grant; the personal workspace (`kind: "member"`) is listed only when the person has neither an org nor a seat (a solo user), and is dropped for team members (decision 2026-09-25, `entitlement_routes.py::get_execute_contexts`). The same call auto-claims `pending` grants matching the verified email. The chosen `workspace_id` is sent as `target_workspace_id` and **re-verified on every call** (`llm_proxy_routes.py::_resolve_execute_chat_workspace` → `entitlements.py::execute_chat_access_for`).
-- **Model:** no dedicated pool. `execute_chat` routes through `compile_pool_for(principal)` (the tier pool compile and Human Edit use), always on the vision path, so it lands on the tier's `*_MULTIMODAL_MODEL` (falling back to `*_VISION_MODEL`).
-- **Chat proxy:** `POST /api/v1/llm/proxy/text/stream` with `X-Conxa-Client: conxa-execute`, `usage_class: "execute_chat"`. Scoped to that task only: `_openai_messages_for_task` passes `payload["messages"]` through and `_openai_body_dict` forwards `tools`/`tool_choice`; streaming uses `_iter_sse_deltas` (tagged `text`/`tool_call` chunks). Execute calls skip `register_request_machine` (seats, not machines, are the cap).
-- **Client transport:** `vendor/opencode/loop/run_turn.js` accepts an `opts.chatCompletion` transport. `electron/execute_client.js::makeChatCompletion` maps OpenAI-shaped requests to the proxy body, parses the tagged SSE stream, accumulates tool-call fragments by index, and returns `{choices:[{message}]}`.
-- **Sessions:** local only (`vendor/opencode/storage/storage.js`, see `app/NOTICE`). No cross-device sync.
-- **In-app browser:** see §4.7.
-
-
----
-
 ## 4. Runtime (MCP)
 
 ### 4.1 Process Model
@@ -381,28 +367,10 @@ Defined in `server.js::_toolDefinitions()`:
 
 **No `refresh_skills` tool.** Sync runs at startup (§4.4) and again when `execute_skill`'s integrity gate finds a real on-disk checksum mismatch. Before failing that gate, `ensureSkillIntegrity` re-reads the skill's `manifest.json` once, so a long-lived process (Studio's reused sandbox runtime) doesn't fail after a restage on stale in-memory checksums.
 
-### 4.3 MCP Registration
+### 4.3 No outside-agent registration
 
-`conxa-runtime.exe register-mcp` / `unregister-mcp` are host-layer subcommands dispatched right after `env.apply()`, before the app-layer load and the `min_host` check, so they work with no app layer staged. NSIS only invokes them (`ExecWait '... register-mcp'`); no config editing lives in the installer.
+Retired 2026-12-05. The engine registers itself with no AI app. Only the Conxa app starts it and talks to it over stdio.
 
-| File | Role |
-|---|---|
-| `mcp_hosts.js` | JSON-config hosts (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Cline, Zed, Copilot CLI, Factory, KiloCode, Antigravity, OpenCode, OpenClaw, Crush, OpenHands, Augment, Kiro, Junie, Qwen). Per row: `detect(ctx)`, `configPaths(ctx)` (plural: VS Code per profile, Cline two locations), `objectPath`, `shape` |
-| `mcp_hosts_toml.js` | Codex CLI, Mistral Vibe: `# >>> conxa:<label> >>>` marker blocks, no TOML parser |
-| `mcp_hosts_yaml.js` | Goose, Hermes: `yaml` Document API, comment-preserving |
-| `config_edit.js` | JSON/JSONC writer (`jsonc-parser`). Atomic (temp, `fsync`, `rename`); ownership check (`isOwned()`: an entry is ours only if its `command` resolves inside our install root); read-before-write CAS |
-| `config_edit_toml.js` | Marker-block editor. A regular table (`[mcp_servers.conxa]`) can exist once, so another outside our span is foreign; an array-of-tables (`[[mcp_servers]]`) conflicts only if another entry's `name` claims our key |
-| `config_edit_yaml.js` | Document-API editor; no marker needed |
-| `mcp_register.js` | Orchestrator. `computeIdentity()` derives the key (`conxa` vs `conxa-dev` from `env.js`'s dev flag) and the stable `conxa-runtime/current/conxa-runtime.exe` path; iterates all tables; one host failing never aborts the run; non-zero exit only if every detected host failed |
-| `durable_context.js` | Writes a per-company skills/instructions file (`SKILL.md`, `AGENTS.md`, `global_rules.md`, …) into each registered host. Called from `sync.js` after `pack.skills` is written (a thin installer ships it empty); best-effort |
-
-Because install and uninstall derive the key from the same `env.js` resolution, dev and stable installs on one machine use distinct keys that can't drift.
-
-Flags: `--plan` prints the machine-readable receipt without touching files or network; `--dry-run` is the same without the JSON; `--only <id>[,<id>]` limits hosts.
-
-Every run writes `<CONXA_DIR>\mcp-register-status.txt`: a summary line (`conxa register-mcp: 15 ok, 3 not installed, 1 left alone (not ours), 1 FAILED`) plus per-host detail. NSIS shows the first line in its completion dialog, the only way a partial failure becomes visible.
-
-Tests: `runtime/test/unit/test_config_edit*.js`, `test_mcp_hosts.js`, `test_mcp_register*.js`, `test_durable_context.js`, all fixture-driven (temp dirs plus `USERPROFILE`/`HOME`/`APPDATA`/`LOCALAPPDATA` overrides). `npm test` runs `node --test "test/unit/*.js"`; browser/exe tests live in `runtime/test/e2e/` and run in CI gates.
 
 ### 4.4 Startup Sequence
 
@@ -480,24 +448,6 @@ Runs execute **truly in parallel, capped**. A serialized queue doesn't work: Cla
 - **Everything else is per-run**: the step loop, tab registry, tracker, `runs/{runId}/` download dir, deadline/cancel flags all live in one `execute_skill` closure.
 - **Retry budget is shared on purpose**: `retry_budget.js` keys by `${slug}:${stepIndex}` so the budget persists across MCP calls; concurrent runs of the same skill share it (bounded worst case, see its `ponytail:` comment).
 - **Limitation:** concurrent `watch: true` runs each get a visible window and compete for foreground focus (`bringToFront()`), except under Execute (§4.7).
-
-### 4.7 Conxa Execute In-App Browser
-
-When Execute is the MCP client, a headed run renders inside Execute's window (chat left, browser panel right) instead of an OS window.
-
-**Seam:** `browser.js::_buildExecContext`. If `CONXA_HOST_BROWSER_CDP` is set (Execute's CDP endpoint) and the run is headed with a `runId`, the runtime calls `chromium.connectOverCDP()` and requests a `WebContentsView` over Execute's loopback control channel (`conxa-execute/app/electron/browser_control.js`). Every other client never sets the variable and takes `chromium.launch()`. Any connection failure falls back to a normal launch.
-
-- **`runtime/app/host_browser.js`:** `acquire({runId, storageState})` connects, requests a view (`new_view`), then seeds state manually: cookies via `setPageCookies` (`Network.setCookies` on the run page's own CDP session — see the Electron limits below), `localStorage` by navigating each origin and setting it through `page_eval.js::evalOn` (no CDP call exists for this). `newTab({context, runId})` backs `tab_open` steps. `release({runId, tabId?})` disconnects (never closes Execute's browser) and posts `close_view` (one tab) or `run_end` (whole run); a missed message leaks one view until Execute's idle cleanup.
-- **Electron limits:** no `Target.createBrowserContext` (use `browser.contexts()[0]`) and no `Target.createTarget`, so Execute creates every new page itself (`browser_panel.js`). The same limit breaks Playwright's `context.storageState()` once any visited origin's page has closed: it opens a hidden page to read that origin's `localStorage` and fails with `Target.createTarget: Not supported`. A signed-in host-owned login is therefore captured by `browser.js::_captureState`; launched sessions keep `storageState()` (AUTH-20). Cookies also need care. Each run's views live in their own in-memory partition (`conxa-run-<runId>`), but Playwright's single context is Electron's *default* session: `context.cookies()` reads it (always empty for a run) and `context.addCookies()` writes into it (invisible to a run's views). This was confirmed against real Electron. So cookies go through a CDP session on one of the run's own pages, whose `Network` domain uses that page's partition: `host_browser.js::pageCookies` (`Network.getAllCookies`) for capture and the learned-definition check, and `setPageCookies` (`Network.setCookies`) for seeding in `acquire()`. `_captureState` reads cookies and `localStorage` only from the sign-in's own pages, never `context.pages()`, which also holds other runs' views and Execute's own UI (AUTH-21). Site popups go through `setWindowOpenHandler` and appear to Playwright as normal `context.on("page")`. `browser_panel.js::_createTab` is the single place that makes a tab active and notifies the renderer.
-- **Downloads:** Electron's download manager, not Playwright, handles a file downloaded in a run's partition. With no handler it opens a native Save As dialog, and `download.saveAs()` fails because Playwright's artifacts folder stays empty. `browser_panel.js` therefore sets a save path in every run partition's `will-download` (no dialog; files under `%TEMP%/conxa-execute-downloads/<runId>/`, removed at `run_end`). The runtime's download listener (`server.js`) claims the finished file by URL through the `save_download` control op (`host_browser.js::saveDownload`) instead of calling `download.saveAs()` (EXEC-46).
-- **Uploads:** `host_browser.js::acquire` connects with `connectOverCDP(..., { isLocal: true })` when the endpoint is loopback, so `setInputFiles` hands the page file paths. Without it Playwright reads each file into memory and sends it through CDP: a 40 MB file outran the 2.5 s action budget and 50 MB or more was refused (WF-14).
-- **Teardown:** `browser.js::teardownExecBrowser` is the one shared teardown. On a host-owned run, `browser.close()` only disconnects; Execute's `run_end` handler destroys views and clears the partition.
-- **Isolation:** each run's views use a non-persistent partition `conxa-run-<runId>`.
-- **Panel:** Chrome-style header (`BrowserPanel.tsx`): tab chips, back/forward/reload, editable URL, run selector when several runs are live. Login tabs are labelled with the app name (`label` on `new_view`/`new_tab`, both return `tabId`). Login teardown is tab-scoped, run end is run-scoped (`browser_panel.js::closeTab` promotes a neighbour and calls `runEnd` on the last tab).
-- **Login and hand-over:** `_openInteractiveAuthWindow` uses the same host branch; `beginInteractiveAuth`'s non-blocking flow is unchanged. `handover.js`'s in-page resume banner (`exposeBinding` + `addInitScript`) works unmodified against a host-owned context. Because Execute's CDP connection never fires `disconnected` for one view, `_waitForInteractiveAuth` also polls for a closed login page every 1.5 s and has a 10-minute deadline (`LOGIN_WAIT_MS`) that closes the view and marks the attempt `loginTimedOut`.
-- **Chat scope:** a panel belongs to the chat that started its run. `main.js`'s chat `executeTool` picks the run id itself (the runtime honors `_run_id`) and calls `browser_panel.js::tagRun(runId, sessionId)`; `panel:tabs` carries `chatId`. On a chat switch or new chat the renderer calls `panel:set-chat` → `setVisibleChat`, which hides (`setVisible(false)`, bounds kept) every view owned by another chat without destroying it, so the run keeps going; `BrowserPanel.tsx` shows only the current chat's runs and re-places the view on return. A new chat's Chromium is still created lazily by its first `new_view`. Runs started outside a chat are untagged and visible everywhere. Views die with the run (`run_end`), so a finished run's panel does not come back.
-- **Hide / capture (2026-10-01):** the title-bar **Browser** toggle unmounts `BrowserPanel.tsx` and calls `panel:hide-all` → `browser_panel.js::hideAll`, which hides every view with `setVisible(false)` and keeps its bounds (a native view floats above the page, so unmounting alone would leave it on screen). Showing it again re-reports bounds. A new run or a login `focus` event un-hides it. `panel:capture` → `captureVisible()` grabs the last tab placed by `setActiveBounds` (`webContents.capturePage()`, JPEG) as a chat attachment. `screen:capture` in `main.js` hides the window, takes the primary display through `desktopCapturer`, and shows the window again.
-- **Two run ids:** `server.js` carries `_runId` (per call; names hand-over resume files) and `_hostRunId` (the id Execute registered the view under). They diverge only across park/resume, where `_hostRunId` is restored from `_park.runId`. `run.js::runPlan` takes both as separate opts.
 
 ### 4.7a Build Studio Browser Panel — tests (BUILD-42, 2026-10-18), recording and sign-in (BUILD-46, 2026-10-20)
 > **2026-11-21:** `prepareTestRun` restores a minimized Studio window before a test view is made (a test started at no size could not be trusted); `setMinimized` still holds an already-running test at its size. A run the runtime stops for page size returns `_meta["conxa/couldnt_run"]`, which Studio treats as no test result (Backend-Schema, test outcome classes).
@@ -2509,8 +2459,10 @@ Builder seats come from the plan; Execute licences are 10 per seat (Trial: 1). B
 - `services/usage_reports.py` keeps monthly rollups by person, channel, group and workflow, and one record per compile (video, screenshot and text tokens, models, estimated cost). Studio labels calls with `X-Conxa-Workflow`, `-Group`, `-Compile`.
 - Models: none is named in code; each pool's model comes from the backend env, through OpenRouter. The router sends no model-specific reasoning or provider settings; OpenRouter's own defaults apply.
 
-### 16.5 External agent sign-in
-Device flow: the runtime asks for a code with the installer's sync token, the person confirms it at `/connect`, the runtime stores a token for that machine (`app/agent_signin.js`). The delta and artifact routes then serve only groups where that person has `run`. A revoked person is answered with an empty list so the machine empties. `require_agent_sign_in` makes the shared installer token download nothing; it starts on for new organizations and off for existing ones. A machine that stays offline keeps its last workflows.
+### 16.5 Computer sign-in
+
+The signed-in app calls `POST /computer-sign-in` and writes a per-person machine token for the engine (`app/agent_signin.js::readToken`). The delta and artifact routes serve only groups where that person has `run`; there is no company-wide key. A revoked person is answered with an empty list so the computer empties. A computer that stays offline keeps its last workflows.
+
 
 ### 16.6 Studio workspace sync
 - Off unless `SKILL_STUDIO_SYNC_ENABLED`. Mode per workspace: `conxa`, `local` (Enterprise default) or `customer_bucket` (Enterprise; SigV4 presigned URLs, secret encrypted with the BYOK key).
@@ -2530,14 +2482,3 @@ Build Studio, the runtime host and the deps bootstrap run on macOS. Windows beha
 - **Machine id.** On a Mac `X-Conxa-Machine` hashes the hardware UUID (`IOPlatformUUID`).
 - **Signing.** CI signs and notarizes when the `APPLE_*` secrets exist; without them Studio is unsigned and the host binaries are ad-hoc signed.
 - **Not done yet.** Customer installers built in cloud jobs (Windows `.exe` + Mac `.pkg`), the Mac Execute app. See TODO.md MAC-3 and MAC-4.
-
-### 18.1 Customer installers built in cloud jobs (2026-12-03)
-
-An org admin gives the company a name and logo (dashboard, Skill Packages > Installer) and presses Build. Conxa Cloud records a job and starts `.github/workflows/build-installer.yml` (`workflow_dispatch`; the only input is the build id: workflow inputs are visible in the Actions UI, so no secret may travel there). A Windows job and a Mac job fetch their inputs, build, and upload the result straight back; the signing certificates live only in GitHub secrets.
-
-- **Routes** (`conxa-cloud/backend/app/api/installer_build_routes.py`, all under `/api/v1/installer-builds`). Admin (dashboard-only, `require_admin`): `GET /`, `PUT /branding`, `POST /`. CI (server-side admin token `CONXA_ADMIN_TOKEN`, which the middleware lets past the Clerk gate and `updates_routes._require_admin` checks): `GET /ci/{build_id}/inputs`, `POST /ci/{build_id}/result?platform=win|mac&filename=`, `POST /ci/{build_id}/failed`. Public, signed link like the other installers: `GET /download/{slug}/{platform}` (the signature covers `cloud-<platform>`, so a link works for one platform only).
-- **Storage.** Separate from the Studio-built installer upload, which is unchanged. Files: `data/installer_builds/<slug>/<platform>/<name>`; KV namespaces `installer_branding` (name, logo), `installer_build_jobs`, `installer_build_latest`. A rebuild replaces the older file (an installer carries the company's secret sync token). The hosting disk can be wiped on a no-persistent-disk host; the page then shows "Needs to be built again" and Rebuild restores it.
-- **Inputs.** `pack.json` is the existing pack mirror (`read_pack_json_mirror`), if none exists yet (nothing published), the build mints the company's sync and tracking tokens into it first (`installer_build_routes._ensure_pack_credentials`), so an installer can be built before any publish. The installer ships only `pack.json`, as before.
-- **Environment.** `CONXA_GITHUB_DISPATCH_TOKEN` (fine-grained token, Actions: write on this repo only) starts the workflow; `CONXA_ADMIN_TOKEN` is the CI credential. Missing either: `503 installer_builds_not_configured`.
-- **Windows job.** Runs `conxa_compile.installer_ci build --platform win`, which calls the same `installer_builder.build_installer` Build Studio uses, so the `.exe` is identical to a locally built one.
-- **Mac job.** `installer_builder_mac.py` builds one `.pkg` that carries both chips' runtime plus the app layer and `pack.json`. Its postinstall hands the work to the signed-in person (`install-user.sh`: ~/.conxa, no downgrade, `--install-playwright`, `sync`, `register-mcp`) and removes the staged copy. The package asks for the Mac's admin password once (it installs into `/private/tmp` and copies into the person's own folder). `uninstall-<company>.command` is left in ~/.conxa. Signed with the Developer ID Installer certificate and notarized when the Apple secrets exist.

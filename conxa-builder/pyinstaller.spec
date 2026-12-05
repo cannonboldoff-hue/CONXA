@@ -89,7 +89,6 @@ a = Analysis(
             # Services layer used by backend.py.
             "services.auth_service",
             "services.bootstrap",
-            "services.installer_builder",
             "services.llm_proxy_client",
             "services.metadata_reporter",
             "services.validation",

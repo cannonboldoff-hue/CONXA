@@ -509,7 +509,7 @@ def billing_for(principal: Principal) -> dict[str, Any]:
 
 def billing_for_workspace(workspace_id: str) -> dict[str, Any]:
     """Read-only billing lookup by workspace_id alone, for call sites (like
-    delta-sync) that only have a sync_token's workspace_id, not a full
+    delta-sync) that only have a pack token's workspace_id, not a full
     Principal. Unlike billing_for, does not create/backstop workspace state."""
     with _lock:
         state = _read_state()

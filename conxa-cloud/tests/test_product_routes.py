@@ -201,7 +201,6 @@ class ProductRoutesTests(unittest.TestCase):
             patch("conxa_core.config.settings.cashfree_pro_plan_id", "plan_pro"),
             patch("conxa_core.config.settings.api_base_url", "https://api.example"),
             patch("conxa_core.config.settings.tracking_hmac_secret", "hmac_secret"),
-            patch("conxa_core.config.settings.installer_signing_key", "installer_key"),
             patch.dict(os.environ, {"CONXA_MANIFEST_SIGNING_KEY": ""}),
         ):
             with self.assertRaisesRegex(RuntimeError, "CONXA_MANIFEST_SIGNING_KEY"):

@@ -63,24 +63,6 @@ export function WorkspaceAccessSettings() {
     <section className="flex flex-col gap-5 rounded-xl border border-white/8 bg-white/[0.025] p-5 text-sm text-zinc-300">
       <div>
         <h2 className="text-base font-semibold text-white">Access and AI limits</h2>
-        <label className="mt-3 flex items-start gap-2">
-          <input
-            type="checkbox"
-            className="mt-0.5"
-            checked={Boolean(peopleQ.data.settings.require_agent_sign_in)}
-            onChange={(event) => {
-              // Read now: the save runs later, after React has put the controlled box back.
-              const next = event.target.checked
-              act.mutate(() => saveAccessSettings({ require_agent_sign_in: next }))
-            }}
-          />
-          <span>
-            Ask each person to sign in before their workflows download to a computer
-            <span className="block text-xs text-zinc-500">
-              Installers older than this feature cannot sign in. Turn it on once people have the new installer.
-            </span>
-          </span>
-        </label>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           {(['studio', 'execute'] as const).map((channel) => (
             <label key={channel} className="flex flex-col gap-1">

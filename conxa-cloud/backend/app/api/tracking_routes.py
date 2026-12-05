@@ -1,6 +1,6 @@
 """Telemetry ingestion and query routes for company-scoped tracking.
 
-POST /api/tracking/{company}/events     — called by runtime, HMAC-authenticated
+POST /api/v1/tracking/{company}/events     — called by runtime, HMAC-authenticated
 POST /api/v1/tracking/{company}/events  — same ingest endpoint for v1 API bases
 GET  /api/v1/tracking/{company}/runs    — paginated run summaries (Clerk-authenticated)
 GET  /api/v1/tracking/{company}/runs/{run_id} — single run event timeline
@@ -39,9 +39,8 @@ from app.services.tracking import (
 from app.services import tracking_analytics
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
-public_router = APIRouter(prefix="/api/tracking", tags=["tracking"])
 # Versioned equivalent of the ingest route below, nested under /workflows — see
-# publish_routes.py for the sibling publish/installer-upload/delta endpoints.
+# publish_routes.py for the sibling publish/delta endpoints.
 versioned_router = APIRouter(prefix="/workflows", tags=["tracking"])
 
 
@@ -85,13 +84,9 @@ async def _ingest_events_impl(workspace_id: str, request: Request) -> dict[str, 
     return {"ok": True}
 
 
-@public_router.post("/{workspace_id}/events", status_code=202)
 @router.post("/{workspace_id}/events", status_code=202)
 async def ingest_events(workspace_id: str, request: Request) -> dict[str, Any]:
-    """Legacy ingest route, served at both the bare ``/api/tracking/...`` path
-    (permanent back-compat alias, not a bug — see CLAUDE.md Key Invariants and
-    docs/TRD.md §3.3) and ``/api/v1/tracking/...``. See ``ingest_events_v2``
-    for the versioned, workspace-scoped-by-installer-generation equivalent."""
+    """Unversioned ingest route. See ``ingest_events_v2`` for the versioned equivalent."""
     return await _ingest_events_impl(workspace_id, request)
 
 

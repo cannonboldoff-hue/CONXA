@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { BackendEvent } from "@/lib/ipc";
 import { formatBytes } from "@/lib/format";
-import { IS_MAC } from "@/lib/platform";
 
-type DepName = "chromium" | "nsis" | "conxa-runtime" | "conxa-app";
+type DepName = "chromium" | "conxa-runtime" | "conxa-app";
 type DepState = "pending" | "downloading" | "installing" | "extracting" | "verifying" | "ready" | "error";
 
 interface DepStatus {
@@ -20,15 +19,11 @@ interface DepStatus {
   etaSeconds?: number;
 }
 
-// The installer-packing tool (nsis) only exists for Windows, so a Mac never waits for it.
-const REQUIRED_DEPS: DepName[] = IS_MAC
-  ? ["chromium", "conxa-runtime", "conxa-app"]
-  : ["chromium", "nsis", "conxa-runtime", "conxa-app"];
+const REQUIRED_DEPS: DepName[] = ["chromium", "conxa-runtime", "conxa-app"];
 
 function initialDeps(): Record<DepName, DepStatus> {
   return {
     chromium: { dep: "chromium", status: "pending" },
-    nsis: { dep: "nsis", status: "pending" },
     "conxa-runtime": { dep: "conxa-runtime", status: "pending" },
     "conxa-app": { dep: "conxa-app", status: "pending" },
   };

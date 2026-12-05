@@ -294,7 +294,7 @@ function RealPublishPage() {
                   <p className="mt-0.5 break-all font-mono text-xs text-zinc-500">{pack.build.output_path}</p>
                   <p className="mt-1 text-[11px] text-zinc-600">
                     {versions.length > 0
-                      ? 'Publishing a new version updates customers via delta sync — no installer rebuild needed.'
+                      ? 'Once your admin releases it, the new version reaches everyone who can run it.'
                       : 'First publish claims this skill its own version history — starting at v1.0.0.'}
                   </p>
                 </div>

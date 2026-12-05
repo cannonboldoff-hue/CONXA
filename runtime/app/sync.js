@@ -21,7 +21,7 @@ function _fetchJSON(url, token, timeoutMs) {
   const dataDir = process.env.CONXA_DATA_DIR;
   return httpClient.fetchJSON(url, {
     token,
-    // Every machine of a company ships the same installer key, so the cloud paces each machine.
+    // The cloud paces each computer on its own.
     headers: dataDir ? { "X-Conxa-Install": loadInstallId(dataDir) } : null,
     onNotModified: { files: [] },
     timeoutMs: timeoutMs || 3000,
@@ -59,11 +59,10 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   const syncEndpoint = pack.sync_endpoint;
   if (!syncEndpoint) return;
 
-  // A person signed in on this computer downloads their own workflows; otherwise the installer's key.
-  const personToken = agentSignin.readToken(workspace_id);
-  let token = personToken || pack.sync_token || null;
+  // Only the signed-in person's own workflows download (the Conxa app writes the token).
+  const token = agentSignin.readToken(workspace_id);
   if (!token) {
-    log(`[sync:warn] ${workspace_id} no sync_token in pack.json — skipping sync (pack may need to be republished)`);
+    log(`[sync:skip] ${workspace_id} nobody is signed in on this computer`);
     return;
   }
 
@@ -113,11 +112,6 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
         break;
       } catch (e) {
         lastErr = e;
-        if (e.message === "HTTP 401" && personToken && token === personToken && pack.sync_token) {
-          // The cloud no longer knows this sign-in: forget it and ask as the installer.
-          agentSignin.clearToken(workspace_id);
-          token = pack.sync_token;
-        }
       }
     }
     if (lastErr) {
@@ -143,11 +137,8 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   // sinceMap knew about beforehand. Applying it unconditionally below (even when
   // nothing changed) is what makes a skill added to a workspace post-install ever
   // reach skill_loader.js's registry, which reads pack.skills off disk rather than
-  // scanning the directory tree itself — a thin installer starts with pack.skills
-  // empty, so without this, no skill would ever become visible after install.
-  const signInRequired = delta.sign_in_required === true;
-  agentSignin.noteSyncAnswer(workspace_id, packPath, signInRequired);
-  if (signInRequired) log(`[sync:signin] ${workspace_id} sign-in required before workflows can be downloaded`);
+  // scanning the directory tree itself — a freshly signed-in computer starts with pack.skills
+  // empty, so without this, no skill would ever become visible.
   const serverSkillNames = (delta.skills || []).map((s) => s.name).filter(Boolean);
   const changed = (delta.skills || []).filter((s) => s.action === "update");
 
@@ -233,24 +224,11 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   for (const s of delta.skills || []) {
     if (s.name) pack.skill_groups[s.name] = s.group || "_default";
   }
-  // Not rested while a sign-in is wanted: the next ask must reach the cloud.
-  if (signInRequired) delete pack.last_synced;
-  else pack.last_synced = new Date().toISOString();
+  pack.last_synced = new Date().toISOString();
   pack.last_sync_errors = syncErrors;
   const packTmp = packPath + ".tmp";
   fs.writeFileSync(packTmp, JSON.stringify(pack, null, 2));
   fs.renameSync(packTmp, packPath);
-
-  // Best-effort: keeps each registered agent host's discoverability file
-  // (SKILL.md, AGENTS.md, …) in sync with the workspace's current skill list.
-  // Never fails the sync itself over this — registration already succeeded
-  // and skills are already usable even if a host's instructions file couldn't
-  // be updated this round.
-  try {
-    await require("./durable_context").updateDurableContext(workspace_id, serverSkillNames, _appsBySkill(skillPacksDir, workspace_id, pack.skill_groups));
-  } catch (e) {
-    log(`[sync:warn] ${workspace_id} durable-context update failed — ${e.message}`);
-  }
 
   if (activated.length > 0) {
     log(`[sync:status] ${workspace_id} updated (${activated.length} skill${activated.length !== 1 ? "s" : ""}: ${activated.join(", ")})`);
@@ -356,22 +334,6 @@ async function _syncArtifacts(skillPacksDir, tasks, log) {
   }
 }
 
-// {slug: host} for the skills whose active manifest names a start URL -- so an agent's
-// discoverability note can say which web app each workflow works in. Best effort and local only:
-// a skill that is not on disk yet (or has no URL) is simply listed without an app.
-function _appsBySkill(skillPacksDir, workspaceId, skillGroups) {
-  const appOf = require("./app_knowledge").appOfManifest;
-  const out = {};
-  for (const [slug, group] of Object.entries(skillGroups || {})) {
-    try {
-      const manifest = JSON.parse(fs.readFileSync(path.join(skillPacksDir, workspaceId, group, slug, "current", "manifest.json"), "utf8"));
-      const app = appOf(manifest);
-      if (app) out[slug] = app;
-    } catch (_) { /* not synced yet */ }
-  }
-  return out;
-}
-
 async function _doSync(skillPacksDir, log, artifactTasks = null) {
   if (!fs.existsSync(skillPacksDir)) return;
   const workspaceIds = fs.readdirSync(skillPacksDir);
@@ -410,7 +372,7 @@ async function syncSkillPacks(skillPacksDir, options = {}) {
   } finally {
     // Promise.race doesn't cancel the loser: when _doSync wins (the normal case),
     // this timer stays scheduled and keeps the event loop — and any caller blocking
-    // on this process, like the NSIS installer's install-time `sync` subcommand —
+    // on this process, like the `sync` subcommand —
     // alive until it fires, up to timeoutMs later. Clear it either way.
     clearTimeout(timer);
 
@@ -422,19 +384,6 @@ async function syncSkillPacks(skillPacksDir, options = {}) {
     if (artifactTasks && artifactTasks.length) {
       _syncArtifacts(skillPacksDir, artifactTasks, log)
         .catch((e) => log(`[sync:artifacts:warn] pass failed — ${e.message}`));
-    }
-  }
-  // Only when a person is watching (the installer): open the browser, wait for the confirmation,
-  // then download what they are allowed. Server starts and scheduled runs never come here.
-  if (!interactive) return;
-  for (const workspaceId of agentSignin.needed()) {
-    try {
-      const entry = await agentSignin.begin(workspaceId, { open: true });
-      if (!entry) continue;
-      log(`[sync:signin] ${agentSignin.signInMessage(entry)}`);
-      if (await entry.done) await syncSkillPacks(skillPacksDir, { ...options, interactive: false });
-    } catch (e) {
-      log(`[sync:signin] ${workspaceId} sign-in not completed — ${e.message}`);
     }
   }
 }

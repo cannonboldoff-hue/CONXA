@@ -30,7 +30,6 @@ USAGE_NS = "entitlement_usage"
 RESERVATION_NS = "compile_reservations"
 DEVICE_NS = "workspace_devices"
 WORKFLOW_NS = "entitlement_workflows"
-INSTALLER_DOMAIN_NS = "workspace_installer_domain"
 EXECUTE_GRANT_NS = "execute_grants"
 EXECUTE_GRANT_BY_USER_NS = "execute_grant_by_user"
 
@@ -1467,40 +1466,3 @@ def execute_pool_status(workspace_id: str) -> dict[str, Any]:
     return {**meter, "wallet_balance": _wallet(billing)["human_edit_tokens"]}
 
 
-def ensure_distribution_allowed(principal: Principal, *, external: bool) -> None:
-    """Gate the ladder's top rung: Free and Starter build internal-only
-    installers; Pro and Enterprise may distribute externally (docs/PRD.md §11).
-    Called from installer upload and publish — server-side, not just UI-hidden."""
-    if not external:
-        return
-    billing = billing_for(principal)
-    limits = _limits_from_billing(billing)
-    if settings.entitlements_enforce_distribution and limits["distribution"] != "external":
-        raise EntitlementError("distribution_not_permitted", 402)
-
-
-def ensure_white_label_allowed(principal: Principal, *, custom_branding: bool) -> None:
-    """White-label installer branding is an Enterprise-only capability."""
-    if not custom_branding:
-        return
-    billing = billing_for(principal)
-    limits = _limits_from_billing(billing)
-    if settings.entitlements_enforce_distribution and not limits["white_label"]:
-        raise EntitlementError("white_label_not_permitted", 402)
-
-
-def get_installer_domain(workspace_id: str) -> str:
-    """Unverified, workspace-supplied domain. Any plan may set it (cosmetic only); paid plans use it
-    to name the installer, Free ignores it and gets a random name (see docs/PRD.md §11).
-    No proof of ownership yet — see TODO.md PROD-6."""
-    row = db_get(INSTALLER_DOMAIN_NS, workspace_id)
-    return str(row.get("domain") or "") if isinstance(row, dict) else ""
-
-
-def set_installer_domain(principal: Principal, domain: str) -> str:
-    domain = str(domain or "").strip().lower()
-    domain = re.sub(r"^[a-z]+://", "", domain).split("/", 1)[0]
-    if not _DOMAIN_RE.match(domain):
-        raise EntitlementError("invalid_domain", 400)
-    db_set(INSTALLER_DOMAIN_NS, principal.workspace_id, {"workspace_id": principal.workspace_id, "domain": domain})
-    return domain

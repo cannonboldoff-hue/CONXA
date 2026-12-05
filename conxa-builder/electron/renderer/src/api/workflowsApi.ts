@@ -49,15 +49,6 @@ export type SkillPackBuild = {
   version: string
 }
 
-export type SkillPackInstaller = {
-  built_at: number
-  installer_path: string
-  filename: string
-  version: string
-  runtime_version: string
-  release_notes?: string
-}
-
 /** The one shared package every workflow in the workspace compiles into —
  * see conxa_core.models.workflow.SkillPack. */
 export type SkillPack = {
@@ -65,7 +56,6 @@ export type SkillPack = {
   display_name: string
   status: 'idle' | 'building' | 'error'
   build: SkillPackBuild | null
-  installer: SkillPackInstaller | null
   created_at: number
   updated_at: number
 }
@@ -77,26 +67,6 @@ export type CompiledSkillFiles = {
   'inputs.json'?: Record<string, unknown> | unknown[] | null
 }
 
-export type InstallerBuildResult = {
-  installer_path: string
-  filename: string
-  company: string
-  workspace_id: string
-  version: string
-  runtime_version: string
-  release_notes?: string
-  cloud_download_url?: string
-  cloud_version_download_url?: string
-  cloud_sha256?: string
-  cloud_upload_error?: string
-  cloud_upload_error_message?: string
-  cloud_workspace_id?: string
-  cloud_tracking_url?: string
-  cloud_tracking_token_present?: boolean
-  cloud_sync_endpoint?: string
-  installed_runtime_path?: string
-}
-
 export type SkillPackReleaseResult = {
   slug: string
   version: string
@@ -104,7 +74,6 @@ export type SkillPackReleaseResult = {
   workspace_id: string
   tracking_url: string
   tracking_token_present: boolean
-  sync_token_present: boolean
   sync_endpoint: string
   published_at?: number
 }
@@ -256,7 +225,7 @@ export type SkillPackStatusWorkflow = {
   last_test_outcome?: { outcome?: string } | null
 }
 
-/** Read-only status for the Publish / Build Installer pages — is the
+/** Read-only status for the Publish page — is the
  * workspace's shared skill package built yet, and what workflows are in it. */
 export function fetchSkillPack(): Promise<{ skill_pack: SkillPack | null; workflows: SkillPackStatusWorkflow[] }> {
   return cmd('get_skill_pack')
@@ -382,7 +351,7 @@ export function updateWorkflow(
 }
 
 /** Subscribes to backend events of a given `kind` and forwards their `message`
- * to `onLog` for the duration of `fn`. Shared by buildSkillPackage/buildInstaller/
+ * to `onLog` for the duration of `fn`. Shared by buildSkillPackage/
  * testWorkflow, which all stream progress lines this way. */
 async function withKindLog<T>(kind: string, onLog: (message: string) => void, fn: () => Promise<T>): Promise<T> {
   const unsub = window.conxa.onEvent((ev: BackendEvent) => {
@@ -432,28 +401,10 @@ export function buildSkillPackage(
   )
 }
 
-export function buildInstaller(
-  onLog: (message: string) => void = () => {},
-  logoPath?: string | null,
-  version?: string,
-  releaseNotes?: string,
-  installerName?: string,
-): Promise<InstallerBuildResult> {
-  return withKindLog('installer_build', onLog, () =>
-    cmd<InstallerBuildResult>('build_installer', {
-      logo_path: logoPath ?? null,
-      version,
-      release_notes: releaseNotes,
-      installer_name: installerName,
-    }),
-  )
-}
-
 /** The primary, mandatory release-management action — publishes ONE skill's
  * release (version + release notes + that skill's own built files) to Conxa
  * Cloud. A sibling skill's test status, files, and version history are never
- * touched. Build Installer (above) is a secondary, advanced action that
- * requires a release to already exist. */
+ * touched. */
 export function publishSkillPack(
   skillSlug: string,
   version: string,

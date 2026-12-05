@@ -1,5 +1,7 @@
 # App Flow Document
 
+> **Local-first change, 2026-12-05.** The per-company installer, the Conxa Execute app, the shared sync token and the outside-AI-app (MCP) hookup were removed. Computers receive workflows by signing in. Any older mention of those pieces below is history.
+
 **Status:** Current as of 2026-08-08  
 **Scope:** All major user flows across Build Studio, Conxa Cloud, and Runtime
 
@@ -456,7 +458,7 @@ flowchart TD
 
 ---
 
-## 8. Publish & Build Installer
+## 8. Publish
 
 **Publish is the primary, mandatory release action — and publishing is not
 the same as deploying.** Build Studio only ever gets a version to Conxa
@@ -570,38 +572,6 @@ that the stable channel moved. Archiving works the same way: the workflow
 simply stops appearing in what the server reports, and the runtime's regular
 sync brings its own list back in line — no separate "delete" message is ever
 sent to installed machines.
-
-### 8.2 Build Installer (Secondary, Optional)
-
-```mermaid
-flowchart TD
-    A[Skill package published; user visits Build Installer page] --> B[User enters release notes + logo path + clicks Build]
-    B --> C[Backend: cmd_build_installer]
-    C --> D[Validate skill pack published]
-    D --> E[build_installer via NSIS]
-    E --> F[".exe created at output/{workspace_dir_slug}-Setup.exe"]
-    
-    F --> G{User clicks Upload to Cloud?}
-    G -->|Yes| H["POST /api/v1/workflows/{installer_version}/installer/upload"]
-    G -->|No| I[Save installer locally, optionally skip cloud upload]
-    H --> J[Cloud stores installer.exe + meta.json]
-    J --> K[Cloud returns download_url]
-    K --> L[Show installer path + cloud download URL to user]
-```
-
-**Installer contents:**
-- `skill-packs/{workspace_dir_slug}/` (pack.json with tracking config embedded)
-- `runtime.exe` + `keytar.node` + `version.json`
-- Chromium browser (fetched at install time via `runtime.exe --install-playwright`, not bundled)
-
-**Customer-visible meters shown during this flow:**
-- Settings/Billing: seats, machines, compile credits, Human Edit pool.
-- Publish: compile credits (paid monthly tier only).
-- Build Installer: optional cloud upload; no metering (upload can be skipped entirely).
-
-Workflow recording and local workflow creation remain unlimited.
-
----
 
 ## 9. End-User Installation
 
@@ -1062,14 +1032,6 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 7. **Remove.** Admin → People → Remove access: signed out at once; their computers empty at the next sync.
 8. **Delete a group.** Admin → group → Delete: shows what stops and who loses it; type the name. It can be restored.
 
-
-## Customer installers (Windows and Mac), 2026-12-03
-
-1. The admin signs in to the dashboard, opens Skill Packages > Installer, types the company name and optionally adds a PNG logo.
-2. The admin presses Build installers. The page shows "Building..." and refreshes itself every few seconds.
-3. Conxa's build system makes a Windows `.exe` and a Mac `.pkg`. When each is done its row says Ready with a Download button.
-4. The admin sends the right file to each person. On Windows it runs without a prompt; on a Mac the installer asks for the Mac's password once. Skills then arrive by the normal first sync.
-5. Build Studio's Build Installer page points to this dashboard page. On Windows the older local build stays available under the same page; a Mac never builds installers itself.
 
 ## Getting and running shared workflows (2026-12-05)
 

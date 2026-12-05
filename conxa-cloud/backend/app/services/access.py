@@ -582,9 +582,4 @@ def ensure_migrated(workspace_id: str, principal: Principal | None = None) -> No
         # Contracts signed when Enterprise compiles were unlimited keep that.
         upsert_billing(workspace_id, {"entitlement_overrides": {**overrides, "compile_credits": "unlimited"}})
 
-    save_settings(workspace_id, {
-        "migrated_at": _now(),
-        # Only a brand-new organization starts with per-person sign-in on: installers already
-        # in the field cannot sign in, and local development has nobody to sign in as.
-        "require_agent_sign_in": not existing and workspace_id.startswith("org_"),
-    })
+    save_settings(workspace_id, {"migrated_at": _now()})

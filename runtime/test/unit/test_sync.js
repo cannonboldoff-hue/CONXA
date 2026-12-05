@@ -22,42 +22,33 @@ const https = require("https");
 const { syncSkillPacks } = require("../../app/sync");
 const versionManager = require("../../app/version_manager");
 
-// A successful sync now also calls durable_context.updateDurableContext()
-// (best-effort, see sync.js), which resolves its target paths from the REAL
-// os.homedir()/APPDATA/LOCALAPPDATA unless overridden. Without isolating
-// those here, every test below would write into this machine's actual
-// ~/.claude/skills, ~/.cursor/rules, etc. — sandbox HOME the same way
-// test_mcp_register.js and test_mcp_hosts.js do, so a passing test run never
-// touches a real AI-agent config.
-const ENV_KEYS = ["USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA"];
-let savedEnv;
+// The signed-in person's token lives under the data folder: give every test its own.
+const savedDataDir = process.env.CONXA_DATA_DIR;
 test.beforeEach(() => {
-  savedEnv = {};
-  for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
-  const sandboxHome = fs.mkdtempSync(path.join(os.tmpdir(), "sync-test-home-"));
-  process.env.USERPROFILE = sandboxHome;
-  process.env.HOME = sandboxHome;
-  process.env.APPDATA = path.join(sandboxHome, "AppData", "Roaming");
-  process.env.LOCALAPPDATA = path.join(sandboxHome, "AppData", "Local");
+  process.env.CONXA_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "sync-test-data-"));
 });
 test.afterEach(() => {
-  for (const k of ENV_KEYS) {
-    if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
-  }
+  if (savedDataDir === undefined) delete process.env.CONXA_DATA_DIR;
+  else process.env.CONXA_DATA_DIR = savedDataDir;
 });
+
+function signIn(workspace_id) {
+  const dir = path.join(process.env.CONXA_DATA_DIR, "identity");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `agent_${workspace_id}.json`), JSON.stringify({ token: "cxa_test" }));
+}
 
 function mkSkillPacksDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "sync-test-"));
 }
 
 function writePack(skillPacksDir, workspace_id, overrides = {}) {
+  signIn(workspace_id);
   const workspaceDir = path.join(skillPacksDir, workspace_id);
   fs.mkdirSync(workspaceDir, { recursive: true });
   const pack = {
     workspace_id,
     sync_endpoint: "https://cloud.example/api/v1/workflows/v2/" + workspace_id + "/skill-packs/delta",
-    sync_token: "test-token",
     skills: [],
     ...overrides,
   };
@@ -452,4 +443,18 @@ test("a failing artifact pass leaves the sync itself clean", async (t) => {
   // make a perfectly working skill show as failed on the Deployment dashboard.
   assert.deepStrictEqual(pack.last_sync_errors, {}, "a failed artifact fetch is not a sync failure");
   assert.deepStrictEqual(pack.skills, ["skill-a"], "pass one's results stand regardless");
+});
+
+test("with nobody signed in, sync asks the cloud for nothing and keeps what is installed", async (t) => {
+  const skillPacksDir = mkSkillPacksDir();
+  const packPath = writePack(skillPacksDir, "acme", { skills: ["skill-a"], sync_token: "old-company-key" });
+  fs.rmSync(path.join(process.env.CONXA_DATA_DIR, "identity"), { recursive: true, force: true });
+  const getMock = mockDeltaResponse({ skills: [] });
+  t.after(() => getMock.mock.restore());
+
+  await syncSkillPacks(skillPacksDir, { timeoutMs: 4000, log: () => {} });
+
+  assert.strictEqual(getMock.mock.callCount(), 0, "a company key in pack.json is no longer used");
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(packPath, "utf8")).skills, ["skill-a"]);
+  fs.rmSync(skillPacksDir, { recursive: true, force: true });
 });

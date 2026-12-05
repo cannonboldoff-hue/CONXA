@@ -11,7 +11,7 @@ export default function OnboardingPage() {
         </p>
       </div>
       <CreateOrganization
-        afterCreateOrganizationUrl="/onboarding/company-domain"
+        afterCreateOrganizationUrl="/dashboard"
         appearance={clerkAppearance}
         skipInvitationScreen
       />

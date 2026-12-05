@@ -32,11 +32,11 @@ test("cli_sync.run calls syncSkillPacks with CONXA_DIR/skill-packs", async () =>
 
   const call = JSON.parse(fs.readFileSync(callsFile, "utf8"));
   assert.strictEqual(call.dir, path.join(conxaDir, "skill-packs"));
-  assert.ok(call.timeoutMs >= 60000, "install-time sync should get a generous timeout, not server.js's 4s default");
+  assert.ok(call.timeoutMs >= 60000, "sync should get a generous timeout, not server.js's 4s default");
   // The artifact pass is deliberately unawaited, and this process exists to finish and exit —
   // background work here would either hold the installer open or be killed halfway. Nothing is
   // lost: artifacts are only read when a step fails, and the server's startup sync collects them.
-  assert.strictEqual(call.artifacts, false, "install-time sync must not start the background artifact pass");
+  assert.strictEqual(call.artifacts, false, "sync must not start the background artifact pass");
 });
 
 test("cli_sync.run never throws when no app layer is staged", async () => {
@@ -53,7 +53,7 @@ test("cli_sync.run never throws when syncSkillPacks rejects", async () => {
 });
 
 test("cli_sync.run skips sync when the app layer requires a newer host", async () => {
-  // The install-time sync path must enforce the same min_host floor as the
+  // The sync path must enforce the same min_host floor as the
   // normal load path — an incompatible app layer must not execute against an
   // old host during installation (audit finding #2).
   const conxaDir = fs.mkdtempSync(path.join(os.tmpdir(), "cli-sync-conxa-"));
@@ -81,5 +81,5 @@ test("cli_sync.run skips sync when the app layer requires a newer host", async (
 
   assert.ok(!fs.existsSync(callsFile), "syncSkillPacks must not run against a too-old host");
   assert.match(stderr, /requires host >=host-v99\.0\.0/);
-  assert.match(stderr, /skipping install-time sync/);
+  assert.match(stderr, /skipping sync/);
 });

@@ -3,7 +3,6 @@
 The installer ships only the irreducible app (Electron + PyInstaller backend).
 All other dependencies are managed independently from the app version:
 
-- NSIS (makensis.exe)  -> deps/nsis/{version}/   (versioned, cloud manifest)
 - Chromium             -> playwright-managed       (playwright install chromium)
 - conxa-runtime.exe -> deps/conxa-runtime/{version}/  (versioned, cloud manifest)
 
@@ -60,13 +59,13 @@ def _mac_arch() -> str:
 def _local_dep_name(manifest_name: str) -> str | None:
     """The folder name a manifest dep installs under on this computer, or None when it is not for this computer.
 
-    Windows keeps "nsis" and "conxa-runtime" exactly as before. A Mac has no NSIS, and takes the runtime entry
+    Windows keeps "conxa-runtime" as is. A Mac takes the runtime entry
     for its own chip ("conxa-runtime-mac-arm64" / "conxa-runtime-mac-x64"), which installs as "conxa-runtime"
     so everything that looks the runtime up finds it in the same place on both systems.
     """
     is_mac_entry = manifest_name.startswith("conxa-runtime-mac-")
     if sys.platform == "darwin":
-        if manifest_name == "nsis" or manifest_name == "conxa-runtime":
+        if manifest_name == "conxa-runtime":
             return None
         if is_mac_entry:
             return "conxa-runtime" if manifest_name == f"conxa-runtime-mac-{_mac_arch()}" else None
@@ -187,11 +186,7 @@ def check_for_updates(cloud_api: str, *, force: bool = False) -> list[dict[str, 
 
 def _configure_dep_env(dep_name: str, version_dir: Path) -> None:
     """Set the env var that downstream tools use to locate this dep."""
-    if dep_name == "nsis":
-        ready = _find_nsis_in_dir(version_dir)
-        if ready:
-            os.environ["MAKENSIS_PATH"] = str(ready)
-    elif dep_name == "conxa-runtime":
+    if dep_name == "conxa-runtime":
         os.environ["CONXA_RUNTIME_LOCAL_DIR"] = str(version_dir)
     elif dep_name == "conxa-app":
         os.environ["CONXA_APP_LOCAL_DIR"] = str(version_dir)
@@ -383,52 +378,6 @@ def _download(url: str, dest: Path, on_event: EventSink | None, label: str, file
         raise
 
 
-def _find_nsis_in_dir(nsis_dir: Path) -> Path | None:
-    """Return a makensis.exe under nsis_dir, or None.
-
-    Modern NSIS (3.x) ships a fully standalone command-line makensis.exe — verified
-    by direct compile, no makensisw.exe companion required.
-    """
-    for p in nsis_dir.rglob("makensis.exe"):
-        return p
-    return None
-
-
-def ensure_nsis(manifest: dict[str, Any], on_event: EventSink | None = None) -> Path:
-    """Ensure makensis.exe is present; return its path. Sets MAKENSIS_PATH."""
-    nsis_dir = _deps_dir() / "nsis"
-
-    ready = _find_nsis_in_dir(nsis_dir)
-    if ready:
-        os.environ["MAKENSIS_PATH"] = str(ready)
-        _emit(on_event, dep="nsis", status="ready")
-        return ready
-
-    spec = manifest.get("nsis") or {}
-    url, sha = spec.get("url"), spec.get("sha256")
-    if not url:
-        raise RuntimeError("deps manifest missing nsis.url")
-    archive = nsis_dir / "nsis.zip"
-    _download(url, archive, on_event, "nsis", file_name=archive.name)
-    _emit(on_event, dep="nsis", status="verifying", file_name=archive.name)
-    if sha and _sha256(archive) != sha:
-        archive.unlink(missing_ok=True)
-        _emit(on_event, dep="nsis", status="error", message="NSIS checksum mismatch")
-        raise RuntimeError("nsis checksum mismatch")
-    _emit(on_event, dep="nsis", status="extracting", file_name=archive.name)
-    with zipfile.ZipFile(archive) as z:
-        z.extractall(nsis_dir)
-    archive.unlink(missing_ok=True)
-    _emit(on_event, dep="nsis", status="verifying")
-    ready = _find_nsis_in_dir(nsis_dir)
-    if not ready:
-        _emit(on_event, dep="nsis", status="error", message="makensis.exe not found in NSIS archive")
-        raise RuntimeError("makensis.exe not found in NSIS archive")
-    os.environ["MAKENSIS_PATH"] = str(ready)
-    _emit(on_event, dep="nsis", status="ready")
-    return ready
-
-
 def _run_playwright_install(cmd: list[str], on_event: EventSink | None) -> None:
     pct_re = re.compile(r"(\d{1,3})\s*%")
     # Playwright's non-TTY progress line looks like "|####  |  45% of 167.7 MiB"
@@ -515,15 +464,6 @@ def check_status() -> dict[str, Any]:
     deps = _deps_dir()
     installed = load_installed()
 
-    # NSIS: check installed version dir, fall back to legacy flat dir. A Mac has no NSIS, so it is never missing.
-    nsis_ver = installed.get("nsis", {}).get("version")
-    if sys.platform == "darwin":
-        nsis_ready = True
-    elif nsis_ver:
-        nsis_ready = _find_nsis_in_dir(deps / "nsis" / nsis_ver) is not None
-    else:
-        nsis_ready = _find_nsis_in_dir(deps / "nsis") is not None
-
     chromium_dir_ = deps / "chromium"
     chromium_ready = (
         chromium_dir_.is_dir()
@@ -546,9 +486,8 @@ def check_status() -> dict[str, Any]:
                 app_ready = True
                 break
 
-    all_ready = nsis_ready and chromium_ready and runtime_ready and app_ready
+    all_ready = chromium_ready and runtime_ready and app_ready
     return {
-        "nsis": nsis_ready,
         "chromium": chromium_ready,
         "runtime": runtime_ready,
         "app": app_ready,
@@ -591,7 +530,7 @@ def ensure_all(cloud_api: str, on_event: EventSink | None = None) -> dict[str, A
     """Ensure all deps are present and up-to-date. Runs on every startup.
 
     Always fetches the cloud manifest fresh (cache bypassed). Chromium and
-    every outdated manifest dep (nsis, conxa-runtime, conxa-app) download
+    every outdated manifest dep (conxa-runtime, conxa-app) download
     concurrently on separate threads — they're independent files on
     independent network requests, so there's no reason to serialize them.
     Falls back gracefully when the network is unavailable.

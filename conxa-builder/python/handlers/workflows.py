@@ -1,4 +1,4 @@
-"""Workflow CRUD, skill-package build, installer, and publish command handlers."""
+"""Workflow CRUD, skill-package build, and publish command handlers."""
 
 from __future__ import annotations
 
@@ -600,11 +600,6 @@ def _cancel_active_test_run(workflow_id: str) -> None:
 _TEST_RUN_ENV = {"CONXA_RECOVERY_PARK_TTL_MS": "900000", "CONXA_HANDOVER_INCALL_MS": "600000", "CONXA_HANDOVER_NO_PARK": "1"}
 
 
-def _local_installer_blocked() -> bool:
-    """True where Build Installer cannot run: a Mac has no installer-packing tool (NSIS) yet."""
-    return sys.platform == "darwin"
-
-
 class WorkflowsMixin:
     def cmd_create_workflow(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_core.storage.group_store import get_group
@@ -962,123 +957,6 @@ class WorkflowsMixin:
             f"/api/v1/workflows/{generation}/releases/{quote(version)}/diff"
             f"?skill_slug={quote(skill_slug)}"
         )
-
-    def cmd_build_installer(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        """Package the already-published skill pack into a distributable NSIS
-        installer. Advanced/secondary action — routine skill-pack updates never
-        need this; see cmd_publish_skill_pack. Installer upload to the cloud is
-        optional: a failure there is reported as a warning, not a build failure."""
-        from pathlib import Path
-        from services.installer_builder import build_installer
-        from conxa_core.storage.skill_pack_store import get_skill_pack
-        from conxa_core.workspace import workspace_dir_slug
-
-        if _local_installer_blocked():
-            # The packing tool (NSIS) and the Windows runtime it embeds exist only on Windows for now.
-            raise _CommandError(
-                "installer_needs_windows",
-                "Building the installer needs a Windows computer for now. Your workflows are published and safe; "
-                "ask someone on Windows to build the installer.",
-            )
-        workspace_id = str(payload.get("workspace_id") or "").strip() or LOCAL_WORKSPACE_ID
-        pack = get_skill_pack(workspace_id)
-        if pack is None:
-            raise _CommandError("skill_pack_not_found", f"No skill pack built yet for workspace {workspace_id}")
-        from conxa_core.storage.workflow_store import list_workflows
-
-        self._require_no_unanswered_questions([w for w in list_workflows(workspace_id) if w.signed_off])
-        company_slug = workspace_dir_slug(workspace_id)
-        version = _validate_release_version(payload.get("version"))
-        release_notes = _validate_release_notes(payload.get("release_notes"))
-
-        # Invariant: auth.json must never enter the installer input. Captured
-        # auth lives under each workflow's own state dir, but the installer stages
-        # only the built skill pack.
-        from conxa_core.config import settings as _settings
-        skill_pack_dir = Path(_settings.data_dir) / "skill-packs" / company_slug
-        if skill_pack_dir.exists() and any(skill_pack_dir.rglob("auth.json")):
-            raise _CommandError(
-                "auth_file_in_build_input",
-                "Refusing to build: auth.json found under the built skill pack.",
-            )
-
-        pack_path = skill_pack_dir / "pack.json"
-        published = pack_path.is_file() and bool(json.loads(pack_path.read_text(encoding="utf-8")).get("sync_token"))
-        if not published:
-            raise _CommandError(
-                "skill_pack_not_published",
-                "Publish a skill pack release before building an installer.",
-            )
-
-        installer_name = str(payload.get("installer_name") or "").strip() or None
-        if installer_name and self._auto_publish_enabled():
-            # Best-effort: persists the domain the user typed here so the Cloud
-            # Dashboard's own installer naming (publish_routes.py's
-            # get_installer_domain) stays consistent with what this local build
-            # just used — never blocks the build if the cloud is unreachable.
-            try:
-                self._cloud_json(
-                    "/api/v1/entitlements/installer-domain",
-                    method="POST",
-                    body={"domain": installer_name},
-                )
-            except Exception:
-                pass
-        logo_path = str(payload.get("logo_path") or "").strip() or None
-        if logo_path:
-            # Custom installer icons are a paid-plan capability (see docs/PRD.md
-            # §11) — Build Studio has no local plan awareness, so ask the cloud.
-            # Any doubt (call fails, plan missing) defaults to Free, i.e. no icon.
-            try:
-                plan = str(self._cloud_json("/api/v1/entitlements/current").get("plan") or "free")
-            except Exception:
-                plan = "free"
-            if plan == "free":
-                logo_path = None
-        sink = _event_sink(rid)
-        result = build_installer(
-            workspace_id,
-            company_slug=company_slug,
-            logo_path=logo_path,
-            version=version,
-            release_notes=release_notes,
-            installer_name=installer_name,
-            realtime_sink=sink,
-        )
-        result["installed_runtime_path"] = (
-            r"C:\Program Files\Conxa\runtime\conxa-runtime.exe"
-            if sys.platform == "win32"
-            else str(Path.home() / ".conxa" / "conxa-runtime" / "current" / "conxa-runtime")
-        )
-        sink(
-            {
-                "kind": "installer_build",
-                "message": (
-                    f"Post-install check: restart Claude, confirm Conxa MCP tools are available, "
-                    f"run list_skills, then execute a skill. Runtime path: {result['installed_runtime_path']}"
-                ),
-            }
-        )
-        try:
-            result = self._upload_installer_for_download(
-                company_slug=company_slug,
-                result=result,
-                release_notes=release_notes,
-                sink=sink,
-            )
-        except _CommandError as exc:
-            # Installer upload is optional (requirement: Conxa will host/build installers
-            # centrally). A failed or skipped upload never fails the build — the local
-            # installer and the already-published skill pack are unaffected either way.
-            result = dict(result)
-            result["cloud_upload_error"] = exc.code
-            result["cloud_upload_error_message"] = exc.message
-            sink({
-                "kind": "installer_build",
-                "message": f"Installer upload skipped: {exc.message}",
-                "warning": True,
-            })
-        return result
 
     def _answer_agent_span(self, span: dict[str, Any], content: list[Any], workflow_id: str = "") -> dict[str, Any]:
         """Engine v2 C4: Studio's stand-in for the MCP agent on an agent_span, one action per call. Metered exactly

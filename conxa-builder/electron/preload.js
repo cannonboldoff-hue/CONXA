@@ -37,8 +37,6 @@ contextBridge.exposeInMainWorld("conxa", {
   /** Surface (or un-pin) the Studio window above the recording browser window. */
   raiseWindow: (raise) => ipcRenderer.invoke("window:raise", raise),
 
-  saveInstaller: (srcPath) => ipcRenderer.invoke("dialog:save-installer", srcPath),
-
   windowControls: {
     minimize: () => ipcRenderer.invoke("window:minimize"),
     toggleMaximize: () => ipcRenderer.invoke("window:toggle-maximize"),

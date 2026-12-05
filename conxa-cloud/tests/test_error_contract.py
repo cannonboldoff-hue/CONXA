@@ -16,8 +16,8 @@ client = TestClient(app, raise_server_exceptions=False)
 
 
 def test_known_http_exception_carries_message_and_request_id():
-    # invalid_slug is a real HTTPException raised by publish_routes._validate_slug.
-    r = client.get("/api/v1/workflows/%2E%2E/installer/versions")
+    # A real HTTPException raised by a published route.
+    r = client.post("/api/v1/workflows/v9/skill-packs/upload", json={"skill_slug": "x", "skill_pack_version": "1.0.0", "files": []})
     assert r.status_code in (400, 404)
     body = r.json()
     assert "message" in body

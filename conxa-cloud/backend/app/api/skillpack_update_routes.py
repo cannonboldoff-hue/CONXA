@@ -13,7 +13,6 @@ import hashlib
 import io
 import json
 import logging
-import secrets
 import time
 import zipfile
 from pathlib import Path
@@ -92,45 +91,22 @@ def _check_rate_limit(token: str) -> None:
     _rate_limit_set(key, now)
 
 
-def _verify_sync_token(workspace_id: str, token: str | None) -> None:
-    """Validate the Bearer token against the per-workspace sync_token.
+def _authorize_sync(slug: str, token: str | None) -> set[str] | None:
+    """Group ids this caller may download; ``None`` means every group (local development only).
 
-    In production (SKILL_AUTH_REQUIRED=true) a valid sync token is required.
-    The sync token is minted at publish time and embedded in the installer's
-    pack.json — end users never need a Conxa login.
-
-    In local dev (auth_required=false) validation is skipped so the Build
-    Studio can sync without a published token.
-    """
-    if not settings.auth_required:
-        return
-    stored = db_get("sync_tokens", workspace_id)
-    if not isinstance(stored, dict) or not stored.get("token"):
-        raise HTTPException(status_code=401, detail="sync_token_not_configured")
-    if not token or not secrets.compare_digest(str(stored["token"]), token):
-        raise HTTPException(status_code=401, detail="invalid_sync_token")
-
-
-def _authorize_sync(slug: str, token: str | None) -> tuple[set[str] | None, bool]:
-    """``(group ids this caller may download, sign_in_required)``; ``None`` means every group.
-
-    A signed-in person's agent token is limited to the groups they may run. The installer's
-    shared token still works unless the workspace requires sign-in, and then it gets nothing.
-    A revoked person is answered with an empty list, never an error: on an error the runtime
-    keeps what it has, on an empty list it removes the workflows.
+    A signed-in person's machine token is limited to the groups they may run. A revoked person
+    is answered with an empty list, never an error: on an error the engine keeps what it has,
+    on an empty list it removes the workflows.
     """
     agent = agent_auth.lookup(token)
     if agent is not None:
         if agent.get("slug") != slug:
             raise HTTPException(status_code=401, detail="invalid_sync_token")
         agent_auth.touch(token or "")
-        return agent_auth.allowed_group_ids(agent), False
-    _verify_sync_token(slug, token)
-    stored = db_get("sync_tokens", slug)
-    workspace_id = str(stored.get("workspace_id") or "") if isinstance(stored, dict) else ""
-    if workspace_id and access.get_settings(workspace_id).get("require_agent_sign_in"):
-        return set(), True
-    return None, False
+        return agent_auth.allowed_group_ids(agent)
+    if settings.auth_required:
+        raise HTTPException(status_code=401, detail="sign_in_required")
+    return None
 
 
 def _skills_in_groups(slug: str, group_ids: set[str]) -> set[str]:
@@ -305,14 +281,12 @@ def _delta_impl(workspace_id: str, since: str, request: Request) -> dict[str, An
     letting each skill be compared and shipped independently instead of one
     shared pack version.
 
-    Authentication: Bearer token must match the per-workspace sync_token minted
-    at publish time and embedded in the installer's pack.json.
+    Authentication: the Bearer token of the signed-in person's computer.
     Rate limited: 1 request per 5 minutes per token.
     """
     token = _extract_token(request) if request else None
-    group_ids, sign_in_required = _authorize_sync(workspace_id, token)
+    group_ids = _authorize_sync(workspace_id, token)
     if token:
-        # The installer token is shared by every machine of a company: pace each machine.
         install = (request.headers.get("x-conxa-install", "") if request else "").strip()[:96]
         _check_rate_limit(f"{token}:{install}")
     try:
@@ -329,7 +303,7 @@ def _delta_impl(workspace_id: str, since: str, request: Request) -> dict[str, An
         since_map = {}
     allowed = None if group_ids is None else _skills_in_groups(workspace_id, group_ids)
     if allowed is not None and not allowed:
-        return {"skills": [], "sign_in_required": sign_in_required}
+        return {"skills": []}
     return _build_delta(workspace_id, {str(k): str(v) for k, v in since_map.items()}, allowed)
 
 
@@ -390,7 +364,7 @@ def get_skill_artifacts(
     """
     validate_installer_version(installer_version)
     token = _extract_token(request) if request else None
-    group_ids, _sign_in_required = _authorize_sync(workspace_id, token)
+    group_ids = _authorize_sync(workspace_id, token)
     if group_ids is not None and slug not in _skills_in_groups(workspace_id, group_ids):
         raise HTTPException(status_code=404, detail=f"Skill not found: {slug}")
 
@@ -468,7 +442,7 @@ def post_telemetry_runtime_start(body: TelemetryBody) -> dict[str, Any]:
     """Non-critical. Records device registrations for ops visibility.
 
     Public endpoint — installed runtimes have no Clerk session.
-    Workspace is derived from the per-company sync_token KV entry (set at publish time).
+    Workspace is derived from the per-company tracking token entry (set at publish time).
     Spoofing inflates counts but leaks nothing.
     """
     now = time.time()
@@ -478,7 +452,7 @@ def post_telemetry_runtime_start(body: TelemetryBody) -> dict[str, Any]:
 
     for company in companies:
         workspace_id = ""
-        stored_token = db_get("sync_tokens", company)
+        stored_token = db_get("tracking_tokens", company)
         if isinstance(stored_token, dict):
             workspace_id = str(stored_token.get("workspace_id") or "")
 

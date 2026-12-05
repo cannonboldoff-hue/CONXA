@@ -236,6 +236,8 @@ The 1MB general body cap in `ProductionRequestMiddleware` provides some protecti
 
 ## SG-07 — Installer Download Is Fully Public
 
+**Closed 2026-12-05.** Customer installers and their download links were removed. The text below is history.
+
 **Severity:** Medium  
 **Component:** Distribution — `app/api/publish_routes.py:get_installer()` (line 509)
 
@@ -261,6 +263,8 @@ Long-term: require the end user to be authenticated with the company's identity 
 ---
 
 ## SG-08 — Sync Token Is a Shared Installer Secret
+
+**Closed 2026-12-05.** The shared company sync token was removed; each computer downloads with its signed-in person's own token. The text below is history.
 
 **Severity:** Low  
 **Component:** Distribution — `app/api/skillpack_update_routes.py:_verify_sync_token()` (line 53), `runtime/sync.js`

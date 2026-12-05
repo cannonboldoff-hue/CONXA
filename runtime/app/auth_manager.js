@@ -47,7 +47,7 @@ function _getKeytar(logFn) {
 // A unique random key is generated per machine per workspace on first use and
 // stored in the OS keychain.  It is used as HKDF key material to encrypt the
 // target-platform browser session at rest (AES-256-GCM).  Keeping it separate
-// from the installer-embedded sync_token means a leaked installer cannot
+// from any cloud token means a leaked token cannot
 // decrypt session files from individual users' machines.
 
 const _SESSION_KEY_SVC = "conxa-session";

@@ -300,9 +300,8 @@ class Backend(
         return parsed.hostname not in {"127.0.0.1", "localhost", ""}
 
     def _installer_generation(self) -> str:
-        """The Conxa-owned installer platform generation ("v1"/"v2"/...) that
-        Build Studio should stamp into new skill-pack publishes and installer
-        builds. Cached for the process lifetime. Never blocks the build —
+        """The Conxa-owned platform generation ("v1"/"v2"/...) that
+        Build Studio should stamp into new skill-pack publishes. Cached for the process lifetime. Never blocks the build —
         falls back to "v2" if the cloud is unreachable."""
         if self._installer_generation_cache is not None:
             return self._installer_generation_cache
@@ -368,8 +367,6 @@ class Backend(
             "machine_limit_exceeded": "This workspace's plan is limited to fewer build machines than are currently registered.",
             "execute_seat_limit_exceeded": "This workspace's Conxa Execute seat limit has been reached.",
             "trial_expired": "The 30-day free trial has ended. Upgrade to keep building.",
-            "distribution_not_permitted": "This plan can only build installers for internal use. Upgrade to Pro to distribute to customers.",
-            "white_label_not_permitted": "White-label installer branding requires the Enterprise plan.",
             "entitlements_unavailable": "Cloud entitlements are unavailable, so quota-gated actions are blocked.",
             "invalid_usage_class": "Invalid LLM usage class.",
             "legal_version_mismatch": "The Terms and Privacy Policy changed while you were reading them. Reopen Build Studio to see the current version.",
@@ -527,9 +524,7 @@ class Backend(
         pack_path, pack = self._read_pack_json(company_slug)
         # Display-only, best-effort: each skill has its own independent version
         # now (see the cloud's per-skill version history), so this local field
-        # just reflects whichever skill was most recently published — it's read
-        # only as installer_builder.py's last-resort fallback when no explicit
-        # version is passed to Build Installer.
+        # just reflects whichever skill was most recently published.
         pack["skill_pack_version"] = version
         pack["release_notes"] = release_notes
         pack_path.write_text(json.dumps(pack, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -638,20 +633,6 @@ class Backend(
             })
             raise _CommandError("cloud_publish_failed", "Cloud publish did not return a tracking token.")
 
-        sync_token = str(published.get("sync_token") or "")
-        if not sync_token:
-            sink({
-                "kind": "skill_pack_publish",
-                "stage": "failed",
-                "message": "Cloud publish failed — Conxa Cloud accepted the upload but did not return a sync_token.",
-            })
-            raise _CommandError(
-                "cloud_publish_failed",
-                "Cloud publish did not return a sync_token. "
-                "The installer cannot be built — the runtime needs this token to pull skill-pack updates. "
-                "Ensure the cloud backend is up-to-date.",
-            )
-
         # sync_url/tracking_url are already correctly versioned by the cloud (see
         # publish_routes._publish_skill_pack_impl) — just qualify the relative sync_url.
         from conxa_core.sync_paths import sync_delta_path
@@ -662,7 +643,7 @@ class Backend(
         tracking["tracking_url"] = self._rebase_to_cloud(tracking.get("tracking_url", ""), cloud_api)
         pack["tracking"] = tracking
         pack["sync_endpoint"] = f"{cloud_api}{sync_url}"
-        pack["sync_token"] = sync_token
+        pack.pop("sync_token", None)  # computers sign in as a person; a pack carries no company key
         pack["installer_version"] = generation
         pack["published"] = {
             "cloud_api": cloud_api,
@@ -689,80 +670,9 @@ class Backend(
             "workspace_id": workspace_id,
             "tracking_url": tracking.get("tracking_url", ""),
             "tracking_token_present": True,
-            "sync_token_present": True,
             "sync_endpoint": pack["sync_endpoint"],
             "published_at": published.get("published_at"),
         }
-
-    def _upload_installer_for_download(
-        self,
-        *,
-        company_slug: str,
-        result: dict[str, Any],
-        release_notes: str,
-        sink: Callable[[dict[str, Any]], None],
-    ) -> dict[str, Any]:
-        import urllib.request
-
-        if not self._auto_publish_enabled():
-            return result
-
-        installer_path = Path(str(result.get("installer_path") or ""))
-        if not installer_path.is_file():
-            raise _CommandError("installer_upload_failed", f"Installer not found: {installer_path}")
-
-        cloud_api = self._cloud_api_base()
-        generation = self._installer_generation()
-        params = urlencode(
-            {
-                "filename": str(result.get("filename") or installer_path.name),
-                "version": str(result.get("version") or "0.0.0"),
-                "release_notes": release_notes,
-            }
-        )
-        url = f"{cloud_api}/api/v1/workflows/{generation}/installer/upload?{params}"
-        req = urllib.request.Request(url, data=installer_path.read_bytes(), method="POST")
-        req.add_header("Content-Type", "application/octet-stream")
-        req.add_header("Authorization", f"Bearer {self._cloud_token()}")
-        sink({"kind": "installer_build", "message": "Uploading installer to Conxa Cloud..."})
-        try:
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                uploaded = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = ""
-            try:
-                error_payload = json.loads(exc.read().decode("utf-8"))
-                detail = str(error_payload.get("detail") or "")
-            except Exception:
-                detail = ""
-            if detail in {"distribution_not_permitted", "white_label_not_permitted", "entitlements_unavailable"}:
-                raise _CommandError(detail, self._entitlement_error_message(detail)) from exc
-            if exc.code == 409:
-                raise _CommandError(
-                    "installer_version_exists",
-                    f"Installer version {result.get('version') or ''} already exists in Conxa Cloud.",
-                ) from exc
-            if exc.code == 413:
-                result = dict(result)
-                result["cloud_upload_error"] = "installer_upload_too_large"
-                sink(
-                    {
-                        "kind": "installer_build",
-                        "message": "Installer upload skipped: cloud rejected the file as too large. The local installer still contains cloud tracking.",
-                        "warning": True,
-                    }
-                )
-                return result
-            raise _CommandError("installer_upload_failed", f"Installer upload failed: {exc}") from exc
-        except Exception as exc:
-            raise _CommandError("installer_upload_failed", f"Installer upload failed: {exc}") from exc
-        result = dict(result)
-        result["cloud_download_url"] = f"{cloud_api}{uploaded.get('download_url', '')}"
-        if uploaded.get("version_download_url"):
-            result["cloud_version_download_url"] = f"{cloud_api}{uploaded.get('version_download_url', '')}"
-        result["cloud_sha256"] = uploaded.get("sha256", "")
-        sink({"kind": "installer_build", "message": "Installer uploaded to Conxa Cloud"})
-        return result
 
     # -- dispatch ------------------------------------------------------------
 

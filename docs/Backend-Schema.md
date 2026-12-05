@@ -1,5 +1,7 @@
 # Backend Schema Document
 
+> **Local-first change, 2026-12-05.** The per-company installer, the Conxa Execute app, the shared sync token and the outside-AI-app (MCP) hookup were removed. Computers receive workflows by signing in. Any older mention of those pieces below is history.
+
 **Status:** Current as of 2026-07-04
 **Scope:** All data models, storage architecture, and API contracts
 
@@ -306,18 +308,6 @@ class SkillPackBuild(BaseModel):
     last_built_at: float
     output_path: str           # Path to skill-package/ folder
     version: str               # Semver, e.g. "0.1.0"
-```
-
-### 2.5 SkillPackInstaller
-
-```python
-class SkillPackInstaller(BaseModel):
-    built_at: float
-    installer_path: str        # Local path to .exe
-    filename: str              # e.g. "acme-corp-Setup.exe" or branded per plan
-    version: str               # Installer version
-    runtime_version: str       # Version of bundled runtime
-    release_notes: str = ""    # User-provided release notes
 ```
 
 ### 2.6 EntitlementUsage
@@ -2058,47 +2048,6 @@ For a brand-new skill (no previous publish), `previous_version` is `null` and th
 
 **KV namespaces (re-keyed 2026-08-19 to include `skill_slug`):** `skillpack_release_files__{slug}__{skill_slug}__{version}`, `skillpack_channels` (composite row key `"{slug}:{skill_slug}"`), `skillpack_release_events__{slug}__{skill_slug}`, `skillpack_known_skills` (composite row key `"{slug}:{skill_slug}"`, publish-time index, see above) — see §7.
 
-### 5.1b Installer Upload + History (installer becomes a secondary, advanced artifact)
-
-**POST /api/v1/workflows/{slug}/installer/upload?filename=...&version=...&release_notes=...** (raw octet-stream body) — uploads a built installer `.exe`. Admin of the owning workspace only (members: 403 `admin_role_required`). `{slug}` must be the caller's own workspace id or slug, else 403 `workspace_forbidden`; a generation value (`v1`/`v2`, what shipped Studios send) means "my own slug". The same rule applies to `GET /workflows/{slug}/installer/versions`. No product/skill-pack-slot entitlement check here (that gate lives on skill-pack publish only, §5.1/§5.3 — installer upload is optional and unmetered, matching the requirement that a failed/skipped installer upload never fails a Build Installer run). Duplicate-version upload → 409 `installer_version_exists`. Response:
-```json
-{
-  "slug": "acme", "version": "1.2.0", "sha256": "abc123...", "size": 20480000,
-  "download_url": "/api/v1/installers/acme", "version_download_url": "/api/v1/installers/acme/versions/1.2.0"
-}
-```
-
-**GET /api/v1/workflows/{slug}/installer/versions** — authenticated installer release history for the dashboard (version, release notes, sha256, size, `is_latest`, signed `download_url`).
-
-**KV namespace:** `installer_versions__{slug}` — one row per version, binary mirrored separately in Postgres (`installer_storage.load_installer_from_db`) since Render's disk is ephemeral.
-
-### 5.1c Plan-Aware Installer Naming + Icon (added 2026-08-09)
-
-When `?filename=` is omitted from the upload call above, the served filename now depends on plan:
-Free gets a random 10-letter unbranded name; paid plans (Starter/Pro/Enterprise) use the workspace's
-stored **installer domain** if one is set, else fall back to the previous `{slug}-Setup.exe`.
-The installer domain is plain text and unverified — no DNS proof of ownership yet (see `TODO.md`
-PROD-6, which this field is meant to be gated on once that ships).
-
-**GET /api/v1/entitlements/installer-domain** (owner/admin) — `{domain: string}` (empty string if unset).
-
-**POST /api/v1/entitlements/installer-domain** (owner/admin) — `{domain: string}` → validated (protocol
-stripped, basic hostname shape), stored, and returned. 400 `invalid_domain` on a malformed value.
-
-**KV namespace:** `workspace_installer_domain` — one row per workspace, `{workspace_id, domain}`.
-
-**Added 2026-08-22 — captured at signup, not just settings.** This same route is now also called from
-a new onboarding step (`conxa-cloud/frontend/app/onboarding/company-domain/page.tsx`), shown right
-after Clerk's `<CreateOrganization>` succeeds and before landing on `/dashboard`, so every workspace
-has a domain on file from day one instead of only workspaces that happened to visit installer settings
-later. No backend change — same route, same validation, same unverified-format-only guarantee (still
-tracked as `TODO.md` PROD-6).
-
-The installer's `.exe` icon is a separate, build-time-only concern (embedded in the binary by Build
-Studio before upload, so the cloud has no upload-time hook for it): Build Studio checks
-`GET /entitlements/current`'s `plan` before calling the local builder and drops any supplied
-`logo_path` on the Free plan. See `docs/TRD.md` §13.6's "Installer naming and icon" note.
-
 ### 5.2 Skill Pack Delta
 
 See §5.9 (Skill-Pack Delta Sync) — the sole current contract for this endpoint. An earlier revision of this document described a single shared pack-wide version here; that has been superseded by §5.9's per-skill version map and removed to avoid two contradictory contracts for the same endpoint.
@@ -3426,11 +3375,3 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 - Builder: `GET /me/submissions`, `POST /workflows/{gen}/releases/{v}/withdraw`, `GET /usage/compiles[/{id}]`, `GET /studio-sync/status|manifest|files/{sha}`, `POST /studio-sync/files[/target]`, `POST /studio-sync/bundles/{id}/commit`.
 - Changed: publish takes `workflow_id`; compile reserve takes `group_id`; subscription create takes `interval`; run analytics and audit events are admin only.
 
-
-## Installer builds (cloud jobs, 2026-12-03)
-
-KV namespaces (no ':' in names): `installer_branding` key `<slug>` = `{display_name, logo_base64 (PNG, max 512 KB), updated_at, updated_by}`; `installer_build_jobs` key `<build_id>` = `{build_id, slug, workspace_id, requested_by, version, status: queued|building|ready|failed, platforms: {win|mac: queued|ready|failed}, error, created_at, updated_at}`; `installer_build_latest` key `<slug>` = `{job_id, win?: Entry, mac?: Entry}` with `Entry = {build_id, filename, size, sha256, version, built_at}`. Files: `installer_builds/<slug>/<platform>/<filename>` under the data dir.
-
-Routes (`/api/v1/installer-builds`): `GET /` (admin) `{slug, display_name, has_logo, configured, building, platforms: {win, mac}}` where each platform is `{state: not_built|building|ready|failed|expired, filename?, size?, built_at?, version?, download_url?, error?}`; `PUT /branding` (admin) `{display_name, logo_base64?}`; `POST /` (admin) `{version?}` -> `{build_id, version}`; `GET /download/{slug}/{platform}` (signed `ts`+`sig`); CI only: `GET /ci/{build_id}/inputs`, `POST /ci/{build_id}/result?platform=&filename=` (raw body), `POST /ci/{build_id}/failed` `{platform, error}`. Errors: `company_name_required`, `build_in_progress`, `build_dispatch_failed`, `installer_builds_not_configured`, `installer_not_built`, `logo_must_be_png`, `logo_too_large`, `invalid_logo`.
-
-Mac runtime manifest components (separate from `conxa_runtime`): `conxa_runtime_mac_arm64`, `conxa_runtime_mac_x64`, each `{version, released_at, files: [{filename: "conxa-runtime", url, sha256}, {filename: "keytar.node", url, sha256}]}`. `GET /manifest.json` adds those keys only once published; `GET /updates/deps-manifest` adds `conxa-runtime-mac-arm64` / `-x64`. `GET /updates/studio-manifest` adds `mac_url`, `mac_x64_url`; `GET /updates/studio/latest-mac.yml` serves the Mac update file.

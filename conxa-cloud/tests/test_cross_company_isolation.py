@@ -48,10 +48,6 @@ def api(monkeypatch, tmp_path):
         yield c
 
 
-def _installer(api, tok, path, version, body=b"MZ"):
-    return api.post(f"{path}?version={version}&release_notes=x", content=body, headers=_auth(tok))
-
-
 def test_generic_job_routes_are_gone_and_b_still_reads_its_own_video_job(api):
     job = job_store.create("video_analyze", resource_id="org_b")
     job_store.mark_succeeded(job.job_id, {"segments": [{"visible_target": "SECRET screen text"}]})
@@ -72,37 +68,6 @@ def test_generic_job_routes_are_gone_and_b_still_reads_its_own_video_job(api):
     mine = api.get(f"/api/v1/video/analyze/{job_id}", headers={**STUDIO, **_auth("tok_b")})
     assert mine.status_code == 200 and mine.json()["status"] == "succeeded"
     assert job_store.get(job_id).status == "succeeded"
-
-
-def test_installer_upload_needs_own_slug_and_never_touches_b(api):
-    b_up = _installer(api, "tok_b", "/api/v1/workflows/installer/upload", "1.0.0", b"MZ-B-bytes")
-    assert b_up.status_code == 200, b_up.text
-    assert b_up.json()["slug"] == "org_b"
-
-    # Legacy route with B's slug: refused, B's installer and version list unchanged.
-    res = _installer(api, "tok_a", "/api/v1/workflows/org_b/installer/upload", "9.9.9", b"MZ-A-evil")
-    assert res.status_code == 403, res.text
-    assert res.json()["detail"] == "workspace_forbidden"
-    assert api.get("/api/v1/installers/org_b").content == b"MZ-B-bytes"
-    b_versions = api.get("/api/v1/workflows/installer/versions", headers=_auth("tok_b")).json()["versions"]
-    assert [v["version"] for v in b_versions] == ["1.0.0"]
-    # A cannot list B's versions through the legacy route either.
-    assert api.get("/api/v1/workflows/org_b/installer/versions", headers=_auth("tok_a")).status_code == 403
-
-    # A generation value ("v2", what shipped Studios send) means "my own slug", never a shared slot.
-    a_up = _installer(api, "tok_a", "/api/v1/workflows/v2/installer/upload", "1.0.0", b"MZ-A-bytes")
-    assert a_up.status_code == 200, a_up.text
-    assert a_up.json()["slug"] == "org_a"
-    assert api.get("/api/v1/installers/org_a").content == b"MZ-A-bytes"
-    assert api.get("/api/v1/installers/v2").status_code == 404
-    assert api.get("/api/v1/installers/org_b").content == b"MZ-B-bytes"
-
-
-def test_installer_upload_is_admin_only_even_in_own_workspace(api):
-    res = _installer(api, "tok_b_member", "/api/v1/workflows/org_b/installer/upload", "1.0.0")
-    assert res.status_code == 403
-    assert res.json()["detail"] == "admin_role_required"
-    assert api.get("/api/v1/installers/org_b").status_code == 404
 
 
 def test_policy_put_for_another_company_is_refused_and_own_is_stored_by_slug(api):

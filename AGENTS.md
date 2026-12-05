@@ -6,7 +6,7 @@ This file is guidance for Codex when working in this repository.
 
 ## What This Is
 
-Conxa is an AI-native automation platform. SaaS companies record browser workflows in the Build Studio (Electron + Python, Windows), compile them into structured skill packages with multi-signal element identity and self-healing recovery, publish them to the Conxa Cloud, and distribute them to end customers as `.exe` installers that run via Codex Desktop's MCP protocol. Execution is entirely local on the customer's machine — the cloud is coordination infrastructure, not an execution environment.
+Conxa is an AI-native automation platform. SaaS companies record browser workflows in the Build Studio (Electron + Python, Windows), compile them into structured skill packages with multi-signal element identity and self-healing recovery, publish them to the Conxa Cloud. Teammates sign in to Conxa and run released workflows. Execution is entirely local on their computer — the cloud is coordination infrastructure, not an execution environment.
 
 Three systems, three owners:
 
@@ -14,7 +14,7 @@ Three systems, three owners:
 Company (SaaS vendor)        Conxa Cloud              Customer (end user)
 ─────────────────────        ───────────              ──────────────────
 Build Studio (Windows)  →    Render + Vercel      →   Runtime (Codex Desktop)
-Record + compile locally     Proxy / host / bill      Execute locally via MCP
+Record + compile locally     Proxy / host / bill      Run locally in Conxa  
 ```
 
 ---
@@ -102,10 +102,10 @@ conxa-builder/              Electron desktop studio — records + compiles + bui
       storage/              skill_packages_build.py — bundle generation/write/delete/rename
                             (read/list side is conxa_core.storage.skill_packages); formatters,
                             templates
-      skill_package_templates/, installer_templates/   Templates copied into generated bundles/installers
+      skill_package_templates/   Templates copied into generated bundles
       skill_pack_build_log.py  Request-scoped build log for skill-pack writes
       anchors/, confidence/, policy/
-      skill_package_builder.py, installer_builder.py, conxa_runtime.py
+      skill_package_builder.py, computer_runtime.py, conxa_runtime.py
   pyinstaller.spec          Bundles conxa_core + conxa_compile into dist/backend/
 
 
@@ -115,7 +115,7 @@ conxa-cloud/                Thin cloud SaaS — proxy / auth / billing / dashboa
       main.py               Routers + fail-fast prod config validation + /healthz, /readyz
       api/                  llm_proxy, cashfree, product, publish, skillpack_update,
                             updates, tracking, job, workflows, security, entitlement_routes,
-                            manifest_signer, installer_storage, skillpack_storage
+                            manifest_signer, skillpack_storage
       llm/router.py         Multi-provider pool: Groq, Google AI Studio, NVIDIA NIM
       services/             saas, rbac, llm_metering, jobs
     requirements.txt, build.sh, start.sh, Dockerfile, ROUTER_SETUP.md
@@ -125,7 +125,7 @@ conxa-cloud/                Thin cloud SaaS — proxy / auth / billing / dashboa
   tests/                    pytest suite (core + compile + cloud)
   pytest.ini                pythonpath = backend ../conxa-builder/python ../packages/conxa-core
 
-runtime/                    Node.js MCP server — ships to ~/.conxa/ on customer machine.
+runtime/                    Node.js engine — installed under ~/.conxa/, driven by the Conxa app over stdio.
                             Two source folders make the release boundary visible:
                             edit host/ → ship a host-vX.Y.Z release; edit app/ → ship
                             an app-vX.Y.Z release (host-manifest.json + check scripts
@@ -134,12 +134,11 @@ runtime/                    Node.js MCP server — ships to ~/.conxa/ on custome
                             bootstrap.js's require graph — see host-manifest.json):
     bootstrap.js            Entry point loaded by host exe; enforces min_host compat; loads disk-resident app layer
     _pkg_stubs.js           Static dependency stubs bundled into host exe (makes node_modules available to app layer)
-    mcp_register.js         register-mcp / unregister-mcp orchestrator (+ mcp_hosts_toml/yaml, config_edit_toml/yaml)
     cli_sync.js             Install-time `sync` subcommand (min_host-gated)
     min_host_gate.js        Pure, unit-tested min_host semver gate (shared with cli_sync)
   app/                      Disk-resident app layer (obfuscated JS, ships as conxa-app zip).
                             Some files here (env, http_client, host_bridge, version_manager,
-                            manifest_manager, install_identity, config_edit, mcp_hosts) are ALSO
+                            manifest_manager, install_identity) are ALSO
                             bundled into the exe — dual-shipped, listed in host-manifest.json:
     server.js               MCP stdio server (@modelcontextprotocol/sdk); extracts to cli_installer.js,
                             recovery_park.js, failure_response.js, tool_defs.js beside it
@@ -314,7 +313,7 @@ MCP tools exposed by `runtime/server.js`: `execute_skill`, `execute_sequence`, `
 
 **Cloud frontend** runs on Vercel. Project root: `conxa-cloud/frontend`. Build: `npm run build`. The Next.js route handler `/api/v1/*` proxies to `API_ORIGIN`. Requires `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`.
 
-**Runtime** ships as two artifacts embedded in the NSIS installer:
+**Runtime** ships as two self-updating artifacts:
 - **Host exe** (`dist/runtime-win.exe`): built with `--no-bytecode` so the Playwright selector engine works. Contains only `bootstrap.js` + `_pkg_stubs.js`. Tagged `host-vX.Y.Z`. Installed to `~/.conxa/` on Windows.
 - **App layer** (`conxa-app/`): obfuscated JS bundle (`server.js`, `run.js`, `resolver.js`, etc.). Tagged `app-vX.Y.Z`. Staged beside the host exe at `~/.conxa/conxa-app/`. Independently updatable via cloud; `bootstrap.js` enforces `min_host` semver before loading it, and `version_manager.js` rolls back to the previous versioned directory on failure.
 

@@ -288,40 +288,6 @@ def test_compile_llm_usage_does_not_consume_human_edit_pool(monkeypatch, tmp_pat
     assert entitlements["meters"]["human_edit_tokens"]["used"] == 0
 
 
-def test_installer_upload_duplicate_version_rejected_and_other_workspace_slug_forbidden(monkeypatch, tmp_path):
-    """One workspace has one installer slot: its own slug. Uploading under any other
-    company's slug is refused (403); only the per-version duplicate-upload guard and
-    the internal/external distribution gate (see
-    test_distribution_gating_on_installer_upload below) apply within it."""
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    _set_plan("free")
-
-    first = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.0&release_notes=First",
-        content=b"MZfirst",
-    )
-    duplicate = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.0&release_notes=Duplicate",
-        content=b"MZduplicate",
-    )
-    update = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.1&release_notes=Second",
-        content=b"MZsecond",
-    )
-    other_workspace_slug = client.post(
-        "/api/v1/workflows/someone_elses_slug/installer/upload?filename=Setup.exe&version=1.0.0&release_notes=First",
-        content=b"MZother",
-    )
-
-    assert first.status_code == 200, first.text
-    assert duplicate.status_code == 409
-    assert duplicate.json()["detail"] == "installer_version_exists"
-    assert update.status_code == 200, update.text
-    assert other_workspace_slug.status_code == 403
-    assert other_workspace_slug.json()["detail"] == "workspace_forbidden"
-
-
 def _publish(slug: str, skill_slug: str, version: str):
     import base64
 
@@ -388,61 +354,6 @@ def test_downgrade_soft_locks_oldest_excess_workflows(monkeypatch, tmp_path):
     entitlements = client.get("/api/v1/entitlements/current").json()
     assert entitlements["workflow_lock"]["locked"] == 0
     assert entitlements["workflow_lock"]["active"] == 2
-
-
-def test_distribution_gating_on_installer_upload(monkeypatch, tmp_path):
-    """Free builds internal-only installers; Starter/Pro/Enterprise may
-    distribute externally (Starter's volume is naturally bounded by its
-    compile-credit ceiling, not a distribution flag). Custom branding is
-    Enterprise-only. Enforced server-side in
-    publish_routes._upload_installer_impl, not just UI-hidden."""
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    monkeypatch.setattr(settings, "entitlements_enforce_distribution", True)
-    _set_plan("free")
-
-    internal_ok = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.0&release_notes=x",
-        content=b"MZinternal",
-    )
-    external_blocked = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.0&release_notes=x&distribution=external",
-        content=b"MZexternal",
-    )
-
-    assert internal_ok.status_code == 200, internal_ok.text
-    assert external_blocked.status_code == 402
-    assert external_blocked.json()["detail"] == "distribution_not_permitted"
-
-    _set_plan("starter")
-    starter_external_ok = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.1&release_notes=x&distribution=external",
-        content=b"MZstarterexternal",
-    )
-    assert starter_external_ok.status_code == 200, starter_external_ok.text
-
-    _set_plan("pro")
-    external_ok = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload?filename=Setup.exe&version=1.0.2&release_notes=x&distribution=external",
-        content=b"MZexternal2",
-    )
-    white_label_blocked = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload"
-        "?filename=Setup.exe&version=1.0.0&release_notes=x&distribution=external&white_label=true",
-        content=b"MZbranded",
-    )
-
-    assert external_ok.status_code == 200, external_ok.text
-    assert white_label_blocked.status_code == 402
-    assert white_label_blocked.json()["detail"] == "white_label_not_permitted"
-
-    _set_plan("enterprise", distribution="external", white_label=True)
-    white_label_ok = client.post(
-        "/api/v1/workflows/wrk_local/installer/upload"
-        "?filename=Setup.exe&version=1.0.3&release_notes=x&distribution=external&white_label=true",
-        content=b"MZbranded2",
-    )
-    assert white_label_ok.status_code == 200, white_label_ok.text
 
 
 def test_machine_limit_blocks_new_device_but_allows_known_one(monkeypatch, tmp_path):

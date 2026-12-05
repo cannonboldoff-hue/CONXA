@@ -14,14 +14,6 @@ _PY_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "conxa-builder", "
 sys.path.insert(0, os.path.abspath(_PY_DIR))
 
 
-@pytest.fixture(autouse=True)
-def _installer_allowed(monkeypatch):
-    """These tests exercise the packing code itself, so they run the same on every system; the Mac guard has its own test."""
-    from handlers import workflows
-
-    monkeypatch.setattr(workflows, "_local_installer_blocked", lambda: False)
-
-
 @pytest.fixture()
 def backend():
     spec = importlib.util.spec_from_file_location(
@@ -279,7 +271,6 @@ def test_installer_publish_rewrites_pack_with_cloud_tracking(backend, monkeypatc
                         "schema_version": 1,
                         "protocol_version": 1,
                     },
-                    "sync_token": "sync-token",
                     "workspace_id": "wrk_123",
                     "published_at": 123.0,
                 }
@@ -325,7 +316,7 @@ def test_installer_publish_rewrites_pack_with_cloud_tracking(backend, monkeypatc
     assert rewritten["tracking"]["tracking_url"] == "https://apis.conxa.in/api/tracking/render/events"
     assert rewritten["tracking"]["tracking_token"] == "cloud-token"
     assert rewritten["sync_endpoint"] == "https://apis.conxa.in/api/v1/workflows/v2/render/skill-packs/delta"
-    assert rewritten["sync_token"] == "sync-token"
+    assert "sync_token" not in rewritten  # computers sign in as a person; no company key in the pack
     assert publish_info["slug"] == "render"
     assert publish_info["version"] == "1.2.3"
     assert publish_info["workspace_id"] == "wrk_123"
@@ -386,138 +377,6 @@ def test_installer_publish_skips_gracefully_when_local_cloud_unreachable(backend
             group_id="_default",
             sink=lambda _e: None,
         )
-
-
-def test_cmd_build_installer_forwards_release_metadata(backend, monkeypatch, tmp_path):
-    """Build Installer no longer publishes as a side effect — it requires a
-    skill pack already published (sync_token present in pack.json) and just
-    packages + optionally uploads it."""
-    b, _out = backend
-
-    from conxa_core.config import settings
-    from conxa_core.storage.skill_pack_store import get_or_create_skill_pack
-    from conxa_core.workspace import LOCAL_WORKSPACE_ID
-    from services import installer_builder
-
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    get_or_create_skill_pack(LOCAL_WORKSPACE_ID, display_name="Render")
-
-    packs_dir = tmp_path / "skill-packs" / "wrk_local"
-    packs_dir.mkdir(parents=True)
-    (packs_dir / "pack.json").write_text(
-        json.dumps({"company": "render", "skills": [], "sync_token": "sync-token"}), encoding="utf-8"
-    )
-
-    seen: dict[str, object] = {}
-
-    def fake_build(workspace_id, **kwargs):
-        from conxa_core.workspace import workspace_dir_slug
-        seen["build_workspace_id"] = workspace_id
-        seen["build"] = kwargs
-        company_slug = workspace_dir_slug(workspace_id)
-        return {
-            "installer_path": str(tmp_path / "Render-Setup.exe"),
-            "filename": "Render-Setup.exe",
-            "company": company_slug,
-            "workspace_id": workspace_id,
-            "version": kwargs["version"],
-            "runtime_version": "v1.0.0",
-            "release_notes": kwargs["release_notes"],
-        }
-
-    def fake_upload(**kwargs):
-        seen["upload"] = kwargs
-        return dict(kwargs["result"], cloud_download_url="https://apis.conxa.in/api/v1/installers/render")
-
-    monkeypatch.setattr(installer_builder, "build_installer", fake_build)
-    monkeypatch.setattr(b, "_upload_installer_for_download", fake_upload)
-
-    result = b.cmd_build_installer(
-        {
-            "company_slug": "render",
-            "logo_path": "C:/logo.png",
-            "version": "2.0.0",
-            "release_notes": "Ship it",
-        },
-        "rid",
-    )
-
-    assert seen["build"]["version"] == "2.0.0"
-    assert seen["build"]["release_notes"] == "Ship it"
-    assert seen["upload"]["release_notes"] == "Ship it"
-    assert result["version"] == "2.0.0"
-    assert result["release_notes"] == "Ship it"
-
-
-def test_cmd_build_installer_requires_published_skill_pack(backend, monkeypatch, tmp_path):
-    """Build Installer is a secondary, advanced action — it must refuse to run
-    until Publish Skill Package has actually shipped a release."""
-    b, _out = backend
-
-    from conxa_core.config import settings
-    from conxa_core.storage.skill_pack_store import get_or_create_skill_pack
-    from conxa_core.workspace import LOCAL_WORKSPACE_ID
-
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    get_or_create_skill_pack(LOCAL_WORKSPACE_ID, display_name="Render")
-
-    with pytest.raises(Exception, match="Publish a skill pack release"):
-        b.cmd_build_installer(
-            {"company_slug": "render", "version": "1.0.0", "release_notes": "notes"},
-            "rid",
-        )
-
-
-def test_cmd_build_installer_non_fatal_when_upload_fails(backend, monkeypatch, tmp_path):
-    """Installer upload to the cloud is optional — a failure there must not
-    fail the build, only surface as a warning field on the result."""
-    b, _out = backend
-
-    from conxa_core.config import settings
-    from conxa_core.storage.skill_pack_store import get_or_create_skill_pack
-    from conxa_core.workspace import LOCAL_WORKSPACE_ID
-    from handlers.protocol import _CommandError
-    from services import installer_builder
-
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    get_or_create_skill_pack(LOCAL_WORKSPACE_ID, display_name="Render")
-
-    packs_dir = tmp_path / "skill-packs" / "wrk_local"
-    packs_dir.mkdir(parents=True)
-    (packs_dir / "pack.json").write_text(
-        json.dumps({"company": "render", "skills": [], "sync_token": "sync-token"}), encoding="utf-8"
-    )
-
-    def fake_build(workspace_id, **kwargs):
-        from conxa_core.workspace import workspace_dir_slug
-        company_slug = workspace_dir_slug(workspace_id)
-        return {
-            "installer_path": str(tmp_path / "Render-Setup.exe"),
-            "filename": "Render-Setup.exe",
-            "company": company_slug,
-            "workspace_id": workspace_id,
-            "version": kwargs["version"],
-            "runtime_version": "v1.0.0",
-            "release_notes": kwargs["release_notes"],
-        }
-
-    def fake_upload_fails(**_kwargs):
-        raise _CommandError("installer_upload_failed", "Installer upload failed: connection refused")
-
-    monkeypatch.setattr(installer_builder, "build_installer", fake_build)
-    monkeypatch.setattr(b, "_upload_installer_for_download", fake_upload_fails)
-
-    result = b.cmd_build_installer(
-        {"company_slug": "render", "version": "1.0.0", "release_notes": "notes"},
-        "rid",
-    )
-
-    assert result["cloud_upload_error"] == "installer_upload_failed"
-    assert "connection refused" in result["cloud_upload_error_message"]
-    assert result["installer_path"] == str(tmp_path / "Render-Setup.exe")
 
 
 def test_finish_group_app_auth_marks_group_and_workflows_ready(backend, monkeypatch, tmp_path):
@@ -1642,12 +1501,4 @@ def test_rebase_to_cloud_keeps_path_and_uses_studios_cloud(backend):
     assert got == "http://127.0.0.1:8000/api/v1/workflows/3/acme/tracking/events"
     assert b._rebase_to_cloud("", "http://127.0.0.1:8000") == ""
 
-
-def test_cmd_build_installer_on_a_mac_says_it_needs_windows(backend, monkeypatch):
-    from handlers import workflows
-
-    b, _out = backend
-    monkeypatch.setattr(workflows, "_local_installer_blocked", lambda: True)
-    with pytest.raises(Exception, match="needs a Windows computer"):
-        b.cmd_build_installer({"version": "1.0.0", "release_notes": "n"}, "rid")
 

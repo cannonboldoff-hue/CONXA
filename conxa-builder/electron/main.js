@@ -342,16 +342,6 @@ ipcMain.handle("panel:close-run", async (_e, { runId }) => { await browserPanel.
 ipcMain.handle("panel:navigate", (_e, { runId, tabId, action, url }) => (browserPanel.demoLocked() ? false : browserPanel.navigate(runId, tabId, { action, url })));
 ipcMain.handle("panel:available", () => Boolean(process.env.CONXA_HOST_BROWSER_CDP && process.env.CONXA_HOST_CONTROL_URL));
 
-ipcMain.handle("dialog:save-installer", async (_e, srcPath) => {
-  const { canceled, filePath } = await dialog.showSaveDialog({
-    defaultPath: path.basename(srcPath),
-    filters: [{ name: "Installer", extensions: ["exe"] }],
-  });
-  if (canceled || !filePath) return { ok: false };
-  fs.copyFileSync(srcPath, filePath);
-  return { ok: true, filePath };
-});
-
 ipcMain.handle("dialog:pick-file", async (event, opts) => {
   const { filters, defaultPath, multiple, directory } = opts ?? {};
   // Surface the Studio window above whatever else has focus (e.g. the recording browser

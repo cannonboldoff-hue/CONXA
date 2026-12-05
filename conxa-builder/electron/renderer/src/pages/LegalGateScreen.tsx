@@ -25,7 +25,7 @@ const KEY_TERMS = [
   'Build Studio is licensed to you, not sold. You may install and run it on the number of machines your plan covers, for your own organization’s use.',
   'You may not modify, reverse-engineer, decompile, or tamper with Build Studio or its licensing, update, and integrity checks — except where applicable law says that restriction cannot apply.',
   'You may not resell, rent, sublicense, white-label, or otherwise give Build Studio itself to anyone else, or run it as a service on someone else’s behalf.',
-  'What you build is yours. The skill packages and installers you create with Build Studio can be used, distributed, and sold to your own end customers, subject to your plan.',
+  'What you build is yours. The skill packages you create with Build Studio can be used, distributed, and sold to your own end customers, subject to your plan.',
   'Recordings, screenshots, and built packages stay on this machine unless you publish, upload, or send them. Sign-in tokens are held in the operating system credential store.',
   'Your acceptance is recorded against your Conxa account — who accepted, which version, and when — so both sides have a record of the agreement.',
 ]

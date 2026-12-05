@@ -92,14 +92,6 @@ export function fetchSubscription(): Promise<SubscriptionResponse> {
   return apiFetch('/billing/subscription').then((r) => json<SubscriptionResponse>(r))
 }
 
-export function setInstallerDomain(domain: string): Promise<{ domain: string }> {
-  return apiFetch('/entitlements/installer-domain', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ domain }),
-  }).then((r) => json<{ domain: string }>(r))
-}
-
 export function fetchAuditEvents(limit = 100): Promise<{ audit_events: AuditEvent[] }> {
   return apiFetch(`/audit-events?limit=${limit}`).then((r) => json<{ audit_events: AuditEvent[] }>(r))
 }

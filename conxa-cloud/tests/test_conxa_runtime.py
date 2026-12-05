@@ -209,15 +209,13 @@ def studio_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_local_build_beats_the_release_the_deps_bootstrap_points_at(studio_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every Studio start sets CONXA_RUNTIME_LOCAL_DIR to the downloaded release; a test run must not
-    then use older code than Build Installer ships."""
+    then use older code than the newest local build."""
     dirs = _cached(studio_home, "conxa-runtime", "host-v3.2.2", "host-v0.0.0-local.20261018234324")
     monkeypatch.setenv("CONXA_RUNTIME_LOCAL_DIR", str(dirs["host-v3.2.2"]))
 
     from conxa_compile.conxa_runtime import resolve_runtime_dir
-    from conxa_compile.installer_builder import _find_studio_cache_runtime_dir
 
     assert resolve_runtime_dir() == dirs["host-v0.0.0-local.20261018234324"]
-    assert _find_studio_cache_runtime_dir() == resolve_runtime_dir()
 
 
 def test_release_numbers_compare_as_numbers(studio_home: Path) -> None:
@@ -225,9 +223,8 @@ def test_release_numbers_compare_as_numbers(studio_home: Path) -> None:
     app = _cached(studio_home, "conxa-app", "app-v1.9.0", "app-v1.10.0")
 
     from conxa_compile.conxa_runtime import _bootstrap_app_dir, resolve_runtime_dir
-    from conxa_compile.installer_builder import _find_studio_cache_runtime_dir
 
-    assert resolve_runtime_dir() == _find_studio_cache_runtime_dir() == host["host-v1.10.0"]
+    assert resolve_runtime_dir() == host["host-v1.10.0"]
     assert _bootstrap_app_dir() == app["app-v1.10.0"]
 
 
@@ -237,9 +234,8 @@ def test_rollback_and_half_downloaded_dirs_are_never_picked(studio_home: Path) -
     app = _cached(studio_home, "conxa-app", *names)
 
     from conxa_compile.conxa_runtime import _bootstrap_app_dir, resolve_runtime_dir
-    from conxa_compile.installer_builder import _find_studio_cache_runtime_dir
 
-    assert resolve_runtime_dir() == _find_studio_cache_runtime_dir() == host["v1.2.3"]
+    assert resolve_runtime_dir() == host["v1.2.3"]
     assert _bootstrap_app_dir() == app["v1.2.3"]
 
 

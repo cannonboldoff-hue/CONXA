@@ -1,5 +1,7 @@
 # Shipping Guide — Dev/Prod Isolation & Runtime
 
+> **Local-first change, 2026-12-05.** Customer installers, the Conxa Execute app and the hookup into outside AI apps were removed. Steps below that mention a "customer installer" or "Claude Desktop" are history; the one thing to ship is the Conxa app (Build Studio) plus the engine releases.
+
 This guide is written in plain language. It lists everything we can ship from the
 Dev/Prod isolation work (and the runtime, installer, and update features it touches),
 and for each one tells you **what it is**, **how to ship it**, and **how to test it**.
@@ -201,23 +203,6 @@ environment it was built in.
 
 ---
 
-## Feature 9 — Installers embed the right environment
-
-**What it is.** When you build a customer installer, the "phone-home" addresses baked into it
-(where it syncs skills and sends usage) match the cloud you built it against. A Dev installer
-talks to the Dev cloud; a Prod installer talks to Prod. Both addresses now always agree.
-
-**How to ship it.** Build installers in the right environment: build in Dev (`CONXA_ENV=dev`)
-for testing, and in Prod for real releases. The Build Studio does this automatically based on
-its environment.
-
-**How to test it.**
-- Build a test installer in Dev, open the generated `pack.json`, and confirm both
-  `sync_endpoint` and `tracking_url` point at the **Dev** address (never `apis.conxa.in`).
-- Build one in Prod and confirm both point at the live address.
-
----
-
 ## Feature 10 — Test skill packs in the sandbox before shipping
 
 **What it is.** The Build Studio has a built-in sandbox that mimics a real customer machine,
@@ -367,24 +352,6 @@ undone?" definition, `_EFFECTS_RULE`) lives in the shared core that the **cloud*
 then release the Studio that depends on it: against an old cloud the model is never asked the question, so every
 click counts as "cannot be undone" and is asked about.
 
-### Conxa Execute — no promotion step, this one is manual
-
-Same shape as Build Studio, its own tag prefix and env vars:
-
-1. Commit your change.
-2. Tag it:
-   - `execute-v0.1.1-beta.1` to test — marks the GitHub Release `prerelease`, so it will
-     **not** reach the stable auto-update channel.
-   - `execute-v0.1.1` for a real release.
-
-   Either tag triggers `build-execute.yml`, which runs `electron-builder publish` straight
-   to a GitHub Release.
-3. **To make it live**, manually update Render env vars on the `conxa-api` service:
-   `CONXA_EXECUTE_VERSION`, `CONXA_EXECUTE_WIN_URL`, `CONXA_EXECUTE_WIN_SHA256`, and
-   `CONXA_EXECUTE_WIN_SHA512`. The `/api/v1/updates/execute-manifest` endpoint and the
-   `/api/v1/updates/execute/latest.yml` feed the installed app's own silent updater reads
-   are driven entirely by these env vars.
-
 ### If the source repo goes private, does any of this change?
 
 No — same tags, same triggers. The one thing that
@@ -476,5 +443,5 @@ Order matters: Studio on a Mac needs the Mac runtime to exist first.
 
 1. **Runtime host.** Push a `host-v...` tag. The Windows job runs first, then `build-conxa-runtime-macos` builds `conxa-runtime-darwin-arm64` / `-x64` (plus `keytar-darwin-<arch>.node`), signs them and posts them to the signed manifest as `conxa_runtime_mac_arm64` and `conxa_runtime_mac_x64`. Never post a Mac build to `conxa_runtime`.
 2. **Studio.** Push a `studio-v...` tag. `test-mac` runs the checks on a Mac, `build-studio-mac` builds the dmg and zip for both chips, `release-studio-mac` merges `latest-mac.yml` and adds everything to the release. Then set on Render: `CONXA_STUDIO_MAC_ARM64_URL`, `CONXA_STUDIO_MAC_X64_URL` (the dmg links; defaults assume the standard file names) and, if hosting elsewhere, `CONXA_STUDIO_LATEST_MAC_YML_URL`.
-3. **Installers built by Conxa.** Render env: `CONXA_GITHUB_DISPATCH_TOKEN` (fine-grained token, Actions: write on this repo only). `CONXA_ADMIN_TOKEN` is already the CI credential; GitHub needs the `CLOUD_ADMIN_TOKEN` secret and `CLOUD_API_URL` variable (both already used by the other build workflows).
-4. **Apple signing (optional until the account exists).** GitHub secrets: `APPLE_CSC_LINK`, `APPLE_CSC_KEY_PASSWORD` (Developer ID Application, base64 .p12), `APPLE_INSTALLER_CSC_LINK`, `APPLE_INSTALLER_CSC_KEY_PASSWORD` (Developer ID Installer), `APPLE_API_KEY` (the .p8 contents), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Without them: Studio is unsigned (right-click, Open), host binaries are ad-hoc signed, the `.pkg` is unsigned.
+3. (Removed 2026-12-05: customer installers are no longer built.)
+4. **Apple signing (optional until the account exists).** GitHub secrets: `APPLE_CSC_LINK`, `APPLE_CSC_KEY_PASSWORD` (Developer ID Application, base64 .p12), `APPLE_API_KEY` (the .p8 contents), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Without them: Studio is unsigned (right-click, Open), host binaries are ad-hoc signed, the `.pkg` is unsigned.

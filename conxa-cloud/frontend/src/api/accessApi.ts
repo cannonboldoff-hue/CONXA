@@ -26,7 +26,6 @@ export type Person = {
 export type SeatUse = { used: number; limit: number | null }
 
 export type WorkspaceSettings = {
-  require_agent_sign_in?: boolean
   channel_limits?: Record<string, number | null>
 }
 
@@ -139,7 +138,3 @@ export const fetchStorage = () => get<Storage>('/access/storage')
 export const saveStorage = (body: Partial<Storage> & { secret_key?: string }) =>
   send<Storage>('/access/storage', 'PUT', body)
 export const testStorage = () => send<{ ok: boolean; detail: string }>('/access/storage/test', 'POST')
-
-export const fetchPendingDevice = (userCode: string) =>
-  get<{ user_code: string; device_name: string; company: string }>(`/agent-auth/pending?user_code=${e(userCode)}`)
-export const approveDevice = (user_code: string) => send('/agent-auth/approve', 'POST', { user_code })

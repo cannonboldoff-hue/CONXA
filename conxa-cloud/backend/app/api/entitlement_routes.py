@@ -26,7 +26,6 @@ from app.services.entitlements import (
     create_execute_grant,
     current_entitlements,
     execute_pool_status,
-    get_installer_domain,
     list_claimed_grant_workspaces_for,
     list_execute_grants,
     list_machines,
@@ -35,7 +34,6 @@ from app.services.entitlements import (
     reserve_compile_credit,
     revoke_execute_grant,
     revoke_machine,
-    set_installer_domain,
 )
 from app.services.rbac import require_admin
 from app.services.saas import (
@@ -76,10 +74,6 @@ class RevokeExecuteGrantBody(BaseModel):
 
 class ClaimExecuteGrantBody(BaseModel):
     grant_id: str = Field(..., min_length=1, max_length=128)
-
-
-class InstallerDomainBody(BaseModel):
-    domain: str = Field(..., min_length=1, max_length=253)
 
 
 class AssignPlanBody(BaseModel):
@@ -350,26 +344,6 @@ def get_execute_contexts(request: Request) -> dict[str, Any]:
             ctx["credits_remaining"] = None
 
     return {"contexts": list(contexts.values()), "active_workspace_id": principal.workspace_id}
-
-
-@router.get("/entitlements/installer-domain")
-def get_installer_domain_route(request: Request) -> dict[str, Any]:
-    """Unverified, workspace-supplied domain. Any plan may set it (cosmetic only); paid plans use it
-    to name the installer, Free ignores it — see docs/PRD.md §11 and TODO.md PROD-6."""
-    principal = current_principal(request)
-    check_builder(principal)
-    return {"domain": get_installer_domain(principal.workspace_id)}
-
-
-@router.post("/entitlements/installer-domain")
-def post_installer_domain(body: InstallerDomainBody, request: Request) -> dict[str, Any]:
-    principal = current_principal(request)
-    check_builder(principal)
-    try:
-        domain = set_installer_domain(principal, body.domain)
-    except Exception as exc:  # noqa: BLE001
-        raise entitlement_http_error(exc) from exc
-    return {"domain": domain}
 
 
 @router.post("/entitlements/admin/billing")

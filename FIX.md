@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Customer installers are gone; signing in is now the only way to get workflows — 2026-12-05**
+Sharing a workflow used to mean building a setup file for each company and hooking it into a separate AI program. Both are removed, along with the shared company key that came inside that file. Each person now signs in and gets only what their admin lets them run, and taking access away empties their computer.
+— 2026-12-05
+
 **The separate Conxa Execute app has been removed — 2026-12-05**
 Running workflows used to need a second app next to the one for building them. That second app and its download are gone, because everything now happens in one Conxa app. People have one thing to install and keep up to date.
 — 2026-12-05

@@ -10,15 +10,10 @@ const envInfo = require("../app/env").apply();
 global.__conxaEnv = envInfo;
 
 // Expose bundled npm modules and host metadata to disk-loaded app code. Must run
-// before the register-mcp/unregister-mcp and sync early-return branches below —
-// both dispatch straight into disk-loaded app-layer files (mcp_register.js ->
-// config_edit*.js; cli_sync.js -> sync.js -> durable_context.js -> config_edit.js)
-// that resolve npm packages via (global.__hostRequire || require)(...). Setting
+// before the sync early-return branch below —
+// it dispatches straight into disk-loaded app-layer files that resolve npm packages via (global.__hostRequire || require)(...). Setting
 // this up only after those branches left the fallback `require()` to look on
-// disk, where packages like jsonc-parser/yaml/adm-zip don't exist — durable_context
-// updates during install-time sync silently warned-and-skipped instead of writing
-// their discoverability files (sync.js catches the failure, so it degrades rather
-// than crashes, but the feature is dead without this).
+// disk, where packages like adm-zip don't exist.
 // App JS files use (global.__hostRequire || require)('playwright') etc.
 // __runtimeVersion lets server.js (loaded from disk) read the version baked
 // into the host exe without doing require('./package.json') relative to conxa-app/current/.
@@ -49,20 +44,10 @@ global.__runtimeVersion   = require("../package.json").version;
 global.__versionManager   = versionManager;
 global.__manifestPublicKey = require("../package.json").ed25519_public_key || "";
 
-// `register-mcp` / `unregister-mcp` are host-exe-layer subcommands: they must
-// work even when no app layer is installed yet (a thin installer stages this
-// exe before the app layer is downloaded) and independent of the min_host
-// gate below, so they run and exit here, before any app-layer resolution.
-if (process.argv[2] === "register-mcp" || process.argv[2] === "unregister-mcp") {
-  require("./mcp_register").run(process.argv);
-  return;
-}
-
 // EXEC-21 (hand-over shape): `resume <run_id>` is one of handover.js's three signal sources —
 // dropping ~/.conxa/resume/<run_id>.cmd, which the paused runtime process (still running,
 // already watching that folder via fs.watch) picks up and treats exactly like an in-page banner
-// click. Pure filesystem write, no app layer needed, so — like register-mcp/unregister-mcp
-// above — this runs and exits here rather than going through the min_host-gated app-layer
+// click. Pure filesystem write, no app layer needed, so this runs and exits here rather than going through the min_host-gated app-layer
 // resolution below. Lets a script, a scheduled task, or a person at a terminal resume a
 // hand-over without touching the browser at all.
 if (process.argv[2] === "resume") {
@@ -124,14 +109,14 @@ const APP_ROOT = process.env.CONXA_APP_DIR;
 // calls the same delta-sync server.js runs on every launch, but earlier and
 // visibly, so a large enterprise pack downloads during install instead of
 // stalling the first MCP tool call. Runs and exits here, same as
-// register-mcp/unregister-mcp above.
+// the resume command above.
 if (process.argv[2] === "sync") {
   require("./cli_sync").run(CONXA_DIR, APP_ROOT, versionManager, HOST_VERSION);
   return;
 }
 
 // `schedule …` / `runner …` are the PROD-5 standalone-launcher subcommands (scheduler
-// daemon, schedule CRUD, runner-machine setup). Unlike register-mcp/unregister-mcp
+// daemon, schedule CRUD, runner-machine setup). Unlike the resume command
 // they NEED the app layer (all real logic is disk-resident so fixes ship via normal
 // app updates), so they dispatch through the same min_host-gated resolution cli_sync
 // uses, then exit there.

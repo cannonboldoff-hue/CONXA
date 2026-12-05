@@ -13,12 +13,7 @@ export default async function WelcomePage() {
       {userId ? (
         <div className="max-w-md rounded-xl border border-white/10 bg-white/[0.03] p-6 text-sm text-zinc-300">
           <h1 className="text-lg font-semibold text-white">You&rsquo;re set up</h1>
-          <p className="pt-3">Open the app your admin asked you to use and sign in with this email and password:</p>
-          <ul className="list-disc pl-5 pt-2">
-            <li>Conxa Build Studio, to record and edit workflows.</li>
-            <li>Conxa Execute, to run them.</li>
-            <li>Claude or another AI agent: run your company&rsquo;s installer, then confirm the code it shows you.</li>
-          </ul>
+          <p className="pt-3">Open Conxa and sign in with this email and password. The workflows your admin shared with you appear on their own.</p>
           <p className="pt-3">
             <Link className="underline" href="/docs">
               Help and downloads

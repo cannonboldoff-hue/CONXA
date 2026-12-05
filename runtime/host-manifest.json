@@ -17,21 +17,13 @@
     "host/bootstrap.js",
     "host/cli_schedule.js",
     "host/cli_sync.js",
-    "host/config_edit_toml.js",
-    "host/config_edit_yaml.js",
-    "host/mcp_hosts_toml.js",
-    "host/mcp_hosts_yaml.js",
-    "host/mcp_register.js",
     "host/min_host_gate.js",
-    "app/config_edit.js",
     "app/env.js",
     "app/host_bridge.js",
     "app/http_client.js",
     "app/install_identity.js",
     "app/canonical_json.js",
     "app/manifest_manager.js",
-    "app/marker_span.js",
-    "app/mcp_hosts.js",
     "app/version_manager.js"
   ]
 }

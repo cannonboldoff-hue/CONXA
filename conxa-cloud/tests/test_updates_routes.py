@@ -17,12 +17,9 @@ def test_deps_manifest_public_no_auth():
     body = r.json()
     assert body["manifest_version"] == 2
     deps = body["deps"]
-    assert "nsis" in deps
     assert "conxa-runtime" in deps
     assert "conxa-app" in deps
-    nsis = deps["nsis"]
-    assert "version" in nsis
-    assert "files" in nsis
+    assert "nsis" not in deps
     conxa_runtime = deps["conxa-runtime"]
     assert "version" in conxa_runtime
     files = conxa_runtime["files"]
@@ -67,16 +64,14 @@ def test_deps_manifest_not_in_openapi():
 
 def test_deps_manifest_env_override(monkeypatch):
     """Env vars let CI update manifest without a redeploy."""
-    monkeypatch.setenv("CONXA_NSIS_VERSION", "3.99")
-    monkeypatch.setenv("CONXA_NSIS_URL", "https://example.com/nsis-3.99.zip")
+    monkeypatch.setenv("CONXA_STUDIO_VERSION", "studio-v9.9.9")
     # Re-import to pick up new env (routes read env at import time via module globals)
     import importlib
     import app.api.updates_routes as m
     importlib.reload(m)
     r2 = TestClient(app).get("/api/v1/updates/deps-manifest")
     # The running app still has old values — just verify the module parses env correctly
-    assert m._NSIS_VERSION == "3.99"
-    assert m._NSIS_URL == "https://example.com/nsis-3.99.zip"
+    assert m._STUDIO_VERSION == "studio-v9.9.9"
 
 
 def test_deps_manifest_follows_published_kv_record(monkeypatch, tmp_path):

@@ -34,8 +34,6 @@ const KNOWN_ACTIONS = [
   'group_access_change',
   'group_delete',
   'group_restore',
-  'installer_build_started',
-  'installer_upload',
   'legal.accepted',
   'package_release_updated',
   'person_invite',

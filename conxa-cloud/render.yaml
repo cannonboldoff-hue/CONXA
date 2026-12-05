@@ -46,9 +46,6 @@ services:
         sync: false
       - key: SKILL_TRACKING_HMAC_SECRET
         sync: false
-      # Signs time-limited installer download links (SG-07).
-      - key: SKILL_INSTALLER_SIGNING_KEY
-        sync: false
       # Dashboard "Report a bug" page — email via Resend's HTTPS API (Render's
       # free plan blocks outbound SMTP ports). Blank disables the feature (503).
       - key: SKILL_RESEND_API_KEY
@@ -71,9 +68,6 @@ services:
       - key: CASHFREE_STARTER_ANNUAL_PLAN_ID
         sync: false
       - key: CASHFREE_PRO_ANNUAL_PLAN_ID
-        sync: false
-      # Installer builds (GitHub Actions dispatch). See SHIP-GUIDE.md.
-      - key: CONXA_GITHUB_DISPATCH_TOKEN
         sync: false
       # LLM provider keys (at least one required by the Settings validator).
       # Every tier runs on OpenRouter. No model name has a default in code: set each one here.

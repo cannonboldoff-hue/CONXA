@@ -1,5 +1,7 @@
 # UI/UX Brief
 
+> **Local-first change, 2026-12-05.** The per-company installer, the Conxa Execute app, the shared sync token and the outside-AI-app (MCP) hookup were removed. Computers receive workflows by signing in. Any older mention of those pieces below is history.
+
 **Status:** Current as of 2026-08-15 (multi-tab recording: `WorkflowViewer.tsx` now renders a tab-boundary divider wherever a step's tab changes — see §2.7; Group Page absorbed the Workflow Detail page — every workflow's record/compile/review/test/ready-to-package lifecycle now runs from its group's page via `WorkflowStageRail`, and the standalone per-workflow route was removed; Plugin→Workflow/SkillPack refactor 2026-08-12: Record page removed, Cloud dashboard's Plugins screen renamed to Skill Packages at `/packages`; capability-ladder pricing restructure from 2026-08-08: new `/pricing` page, removed skill-pack-slot meter — see `docs/PRD.md` §11)
 **Scope:** Build Studio (Electron) + Cloud Dashboard (Next.js)
 
@@ -826,10 +828,6 @@ No way to see what changed between two compiled versions of a workflow. Engineer
 
 The Setup Wizard has no persistent state. If the app is closed mid-bootstrap, it restarts from scratch. Should save progress and resume.
 
-### 7.6 Installer Version History
-
-**Partially resolved 2026-07:** Skill Pack Publishing (§2.11) now shows a full release history (version, release notes, publish timestamp, `is_latest`) — that's the primary changelog surface now, per the redesign making skill packs the version-controlled artifact. Pure installer-build history (the backend has always tracked `installer_versions__{slug}` and served it at `GET /api/v1/workflows/{slug}/installer/versions`) is still not surfaced as a UI list on the Build Installer page itself — see Recommended Improvement #10.
-
 ### 7.7 Multi-SkillPack Build
 
 A workspace can publish under many distinct company slugs (e.g. an agency running several clients), each with its own skill pack — there is no batch build/publish flow across them. Each company's skill pack must still be built and published individually.
@@ -935,27 +933,6 @@ no tray.
 
 ---
 
-## 11. Conxa Execute (redesign, 2026-10-01)
-
-The Execute desktop app (`conxa-execute/app/renderer/src/`) is built from the three boards in `docs/artifacts/conxa-execute-redesign/` (Main, Home, Attach). The palette is the app's warm charcoal with the `#d97757` accent. The typeface is Geist, with Geist Mono for shortcuts and durations. The light theme is kept.
-
-| Screen | What it shows |
-|---|---|
-| Sign in | Before anything else: the Conxa mark, "Sign in to Conxa" and one button. While the browser is open the button reads "Waiting for your browser..." (disabled) with a **Cancel** link under it; Cancel returns to the plain button with no error and frees the sign-in at once. A timeout shows "Sign-in timed out. Click Sign in to try again." |
-| Title bar | Sidebar toggle, back/forward, the current chat's name (menu: Rename, Delete), the **Browser** show/hide toggle (disabled until a run opens the panel), window controls |
-| Browser panel | The panel's × (**Hide browser (the workflow keeps running)**) only hides it; the title-bar toggle brings it back. Closing a run's last tab hides the panel too, never closes the tab |
-| Sidebar | Conxa mark, **New chat** (Ctrl N), **Search / Skills / Runs**, Recents (a green dot while a chat's turn is running), account footer (name + active workspace, opens Settings) |
-| Home (empty chat) | "Good {morning/afternoon/evening}, {first name}", the composer, chips for three skills (prefill "Run …") and **Browse all skills** |
-| Thread | User bubbles (attached images as tiles), assistant prose, one **run card** per skill run, confirm card in "Ask me first" mode, **Run again** under the latest reply |
-| Run card | Skill name, status (done / didn't finish / waiting for sign-in / busy / cancelled), time taken, downloaded files, an amber strip for runtime warnings with **Open page**. There is no per-step list, because the run result carries none. Status and duration come from the run history, so a run parked on sign-in updates when it ends |
-| Composer | Attachment tiles, the **+** menu (Add files or photos Ctrl U, Take a screenshot, Capture the browser panel, "Before a skill runs": Ask me first / Auto-approve), permission chip, workspace switcher, Send |
-| Drag and drop | Dropping files on the chat column shows a dashed overlay. Images and text files up to 10 MB each; no PDFs |
-| Search | Finds chats by name or by anything the user or Conxa said in them |
-| Skills | A card per installed skill with **Ask in chat** |
-| Runs | The latest 50 runs: status filter, time, duration, source. A row expands to show the result text, **Open chat** and **Remove from list** |
-
-Not built on purpose: the Attach board's editable "Run N times" review table (the AI still proposes batches in plain text), PDF reading, and a per-step run timeline.
-
 ## 12. Build Studio shell (conversation redesign, Phase 1, 2026-10-18)
 
 The page-per-feature layout is replaced by a three-column shell (design source: `docs/artifacts/build-studio-redesign/`, plan: [`Build-Studio-Conversation-Plan.md`](Build-Studio-Conversation-Plan.md)). The conversation, recording, Clarify, test and system-state cards are described in §12–14 below.
@@ -1045,7 +1022,3 @@ A new sidebar entry, **App maps** (`/app-maps`, `AppMapPage`), under Build Insta
 
 **Approve state in the workflow chat (2026-11-30):** once approved, the next-step row under the chat shows a green, disabled **✓ Approved** button. A change or a new test run brings the orange **Approve** back. A practice demo shows the same state, but nothing is signed off and Publish is not offered.
 
-
-### Installers for your customers (dashboard, Skill Packages > Installer) and Build Studio's Build Installer page, 2026-12-03
-
-Dashboard card "Installers for your customers": company name field, optional PNG logo, two rows (Windows, Mac) each with a status (Not built yet, Building..., Ready, Something went wrong, Needs to be built again) and a Download button when ready, and one Build installers / Build again button. Plain words only; the technical reason for a failure stays in the build log. Admin only: anyone else sees "Only an admin can build installers." Build Studio's Build Installer page gains an "Installers for your customers" note with a link to the dashboard; on a Mac that note is the whole page.

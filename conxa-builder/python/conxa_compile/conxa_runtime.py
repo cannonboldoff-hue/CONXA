@@ -207,7 +207,7 @@ def stage_runtime_payload(
     """Copy the runtime binary + app layer into dest/, writing a combined version.json.
 
     Stages: conxa-runtime.exe (or -mac), keytar.node, version.json, conxa-app/.
-    Used by both installer_builder (customer .exe) and ensure_test_sandbox (Studio test),
+    Used by ensure_test_sandbox (Studio test and My workflows),
     so both are assembled by identical code and any divergence is a bug.
     """
     def _info(msg: str) -> None:
@@ -468,8 +468,8 @@ def sync_skill_pack(
     `current` junction pointing at it: runtime/skill_loader.js only ever reads
     <group_id>/<slug>/current/manifest.json, and that junction is normally created by
     runtime/sync.js after a real cloud delta sync. A locally built, unpublished (or
-    rebuilt-since-published) skill pack never carries a sync_token, so that sync always
-    no-ops (runtime/sync.js:77-81) — reproduce the same end state locally here, offline,
+    rebuilt-since-published) skill pack has no sync_endpoint token for this sandbox, so that sync
+    no-ops — reproduce the same end state locally here, offline,
     so a freshly built skill is immediately visible to the local test run.
 
     The runtime caches skill index in CONXA_DATA_DIR/cache/manifests.json for fast startup.

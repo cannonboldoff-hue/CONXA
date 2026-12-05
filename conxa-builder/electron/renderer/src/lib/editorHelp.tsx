@@ -26,7 +26,7 @@ export const editorHelp = {
   openSkill: {
     label: "Editing a skill",
     summary:
-      "A skill is one recorded workflow turned into repeatable steps. Open it here to fine-tune those steps before you build the installer.",
+      "A skill is one recorded workflow turned into repeatable steps. Open it here to fine-tune those steps before you publish.",
     details: (
       <p>
         Recording then compiling produces a skill package on disk. Editing updates that{" "}

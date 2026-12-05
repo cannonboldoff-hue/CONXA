@@ -4,14 +4,14 @@ Guidance for Claude Code in this repository. Detail lives in `docs/`; this file 
 
 ## What this is
 
-Conxa lets SaaS vendors record browser workflows in the Build Studio, compile them locally into skill packages, publish them to Conxa Cloud, and ship them to customers as `.exe` installers. The customer's AI agent (Claude Desktop etc.) runs them locally through an MCP runtime. The cloud coordinates; it never records, compiles or executes.
+Conxa lets SaaS vendors record browser workflows in the Build Studio, compile them locally into skill packages, and publish them to Conxa Cloud. Once an admin releases a workflow, teammates sign in to Conxa and run it on their own computer. The cloud coordinates; it never records, compiles or executes.
 
 | Part | Path | Role |
 |---|---|---|
 | Shared core | `packages/conxa-core/` | Python package `conxa_core`: settings (`SKILL_` env prefix, `config.py`), DB, models, storage, LLM router |
 | Build Studio | `conxa-builder/` | Electron + React renderer, Python stdio backend (`python/backend.py`, `handlers/`). Local pipeline in `python/conxa_compile/` |
 | Cloud | `conxa-cloud/` | FastAPI backend (Render) + Next.js dashboard (Vercel): LLM proxy, hosting, telemetry, billing. Tests in `conxa-cloud/tests/` |
-| Runtime | `runtime/` | Node MCP server on the customer machine: host exe (`bootstrap.js`) + independently updated app layer (`server.js`, `run.js`, `resolver.js`, `cascade.js`…) |
+| Runtime | `runtime/` | Node engine the Conxa app drives over stdio: host exe (`bootstrap.js`) + independently updated app layer (`server.js`, `run.js`, `resolver.js`, `cascade.js`…) |
 
 ## Who we build for
 
@@ -67,13 +67,12 @@ Each is explained in full in `docs/TRD.md`.
 **Boundaries**
 - The cloud never records, compiles or executes.
 - Auth files (`auth/auth.json`, storageState, credentials) never enter build output; `skill_package_builder.py` enforces it.
-- All API routes live under `/api/v1`. The only exception is the bare `/api/tracking/{company}/events` alias for already-installed runtimes. Do not add others.
+- All API routes live under `/api/v1`.
 - A practice demo (a workflow that starts on a `/practice` page) never calls a model, uploads a video, reaches the cloud or spends a credit, outside a `CONXA_PRACTICE_CAPTURE=1` run (`replay.model_blocked`, `LLMProxyClient(blocked=True)`). It cannot be approved or published. Never add a fallback to the model for it.
-- One workspace has one skill pack and one installer. `workspace_id` is the only identity key; never reintroduce a separately owned slug. The installer's domain name is cosmetic only.
-- The installer stages only `pack.json`; skills arrive later through `runtime/sync.js` delta sync.
+- One workspace has one skill pack. `workspace_id` is the only identity key; never reintroduce a separately owned slug.
+- A computer gets workflows only through `runtime/sync.js` with the signed-in person's own token (`POST /computer-sign-in`). There is no company-wide sync key.
 - Mac runtime builds are published only to their own manifest components (`conxa_runtime_mac_arm64`, `conxa_runtime_mac_x64`), never to `conxa_runtime`: that would give every Windows runtime a Mac binary on its next self-update.
-- Customer installers (Windows `.exe`, Mac `.pkg`) are built only by Conxa's own GitHub Actions (`build-installer.yml`), triggered by an admin in the dashboard; signing keys exist only in GitHub secrets. A finished installer carries the company's sync token: never `upload-artifact` it, never print `pack.json`, and pass only the build id as a workflow input.
-- Only the runtime (`register-mcp` / `unregister-mcp`) edits an agent host's MCP config. The NSIS installer just calls it.
+- Conxa registers itself with no outside AI app. Do not add code that edits another program's settings.
 - Host exe is built `--no-bytecode` (bytecode crashes Playwright). `bootstrap.js` enforces the app layer's `min_host`; never bypass it.
 
 **Compile**
@@ -96,7 +95,7 @@ Each is explained in full in `docs/TRD.md`.
 **Questions and chat (Build Studio)**
 - The understanding check labels meaning only; code does every rewrite (`parameterize_literal`, and `parameterize_click_text` only on a person's explicit act). One exception, at compile: a click whose own words are exactly what an earlier step typed follows that input (`build.py::rebind_searched_clicks`; never a button, tab, menu or password). Second exception (owner, 2026-12-05): a list option picked right after typing, whose words contain what was typed, is at run time the one option containing that input, none or several fail (`build.py::bind_suggestion_picks`).
 - Code decides which questions to ask (`conversation/unknowns.py`, `scoring.py`). Popups, irreversible steps and unsafe guesses always ask.
-- Every asked question must be answered: no skip, no defer. An unanswered question blocks test, approve, publish and Build Installer.
+- Every asked question must be answered: no skip, no defer. An unanswered question blocks test, approve and publish.
 - `derive_lifecycle` is the only workflow state, and every read of it closes Confirm cards whose action it no longer allows (`expire_stale_cards`); a compiled workflow can always be built again (`rebuild`) unless something is running, or its recording is on another computer (it arrived by sync without video).
 - Chat can only run actions in `lifecycle.allowed_actions`; anything with a side effect waits for a Confirm card (`conversation/actions.py`, mirrored in renderer `lib/actions.ts`).
 

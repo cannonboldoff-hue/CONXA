@@ -70,12 +70,6 @@ def _ns(base: str, channel: str) -> str:
 
 # ── Defaults baked in (CI overrides via env) ──────────────────────────────────
 
-_NSIS_VERSION = os.environ.get("CONXA_NSIS_VERSION", "3.10")
-_NSIS_URL = os.environ.get(
-    "CONXA_NSIS_URL",
-    f"https://downloads.sourceforge.net/project/nsis/NSIS%203/{_NSIS_VERSION}/nsis-{_NSIS_VERSION}.zip",
-)
-_NSIS_SHA256 = os.environ.get("CONXA_NSIS_SHA256", "")
 
 # The actual repo hosting release artifacts. Override via env on Render once a
 # dedicated org/repo is established. Default points at the monorepo where CI
@@ -146,7 +140,7 @@ def _validate_digest_env_vars() -> None:
     Catch the shape here, at the source, instead of downstream in N different clients.
     """
     digest_env_names = [
-        "CONXA_NSIS_SHA256", "CONXA_HOST_WIN_SHA256", "CONXA_KEYTAR_WIN_SHA256",
+        "CONXA_HOST_WIN_SHA256", "CONXA_KEYTAR_WIN_SHA256",
         "CONXA_APP_BUNDLE_SHA256", "CONXA_STUDIO_WIN_SHA256", "CONXA_STUDIO_WIN_SHA512",
     ]
     bad: list[str] = []
@@ -191,17 +185,6 @@ def deps_manifest() -> dict:
         "manifest_version": 2,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "deps": {
-            "nsis": {
-                "version": _NSIS_VERSION,
-                "files": [
-                    {
-                        "filename": "nsis.zip",
-                        "url": _NSIS_URL,
-                        "sha256": _NSIS_SHA256,
-                        "action": "extract_zip",
-                    }
-                ],
-            },
             "conxa-runtime": {
                 "version": host_version,
                 "files": [
