@@ -134,3 +134,23 @@ test("a run that was waiting its turn is still run, however long the queue took"
   const never = computeActions([s], NOW, { inflight: [], maxParallel: 1 });
   assert.strictEqual(never[0].action, "skip");
 });
+
+test("while another run holds the turn, due work waits and is never skipped", () => {
+  const s = sched();
+  const busy = computeActions([s], NOW, { inflight: [], maxParallel: 1, slotBusy: true });
+  assert.deepStrictEqual(busy.map((a) => a.action), ["deferred"]);
+  const free = computeActions([s], NOW, { inflight: [], maxParallel: 1, slotBusy: false });
+  assert.deepStrictEqual(free.map((a) => a.action), ["fire"]);
+});
+
+test("the waiting queue survives a restart; a broken file means an empty queue", () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const { loadQueued } = require("../../app/scheduler_daemon");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-q-"));
+  const f = path.join(dir, "queue.json");
+  assert.deepStrictEqual(loadQueued(f), []);
+  fs.writeFileSync(f, JSON.stringify(["sch_a|2026-08-26T07:00:00.000Z", 5, "nobar"]));
+  assert.deepStrictEqual(loadQueued(f), ["sch_a|2026-08-26T07:00:00.000Z"]);
+  fs.writeFileSync(f, "{broken");
+  assert.deepStrictEqual(loadQueued(f), []);
+});

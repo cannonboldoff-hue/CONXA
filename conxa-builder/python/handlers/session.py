@@ -330,9 +330,22 @@ class SessionMixin:
         # Switching folders restarts the engine, which would cut a recording off mid-way.
         if _account_switch.enabled() and _recorder_registry.all():
             raise _CommandError("work_running", "A recording is still running.")
+        self._stop_scheduler_for_sign_out()
         self._auth_service().logout()
         _account_switch.sync_account(None)
         return {"ok": True}
+
+    @staticmethod
+    def _stop_scheduler_for_sign_out() -> None:
+        from conxa_compile import computer_runtime as cr
+
+        home = cr.home()
+        if not (home / "data" / "scheduler").is_dir():
+            return
+        try:
+            cr.stop_scheduler(home / ".conxa", home / "data")
+        except Exception:  # noqa: BLE001 - signing out must never fail because the scheduler would not stop
+            pass
 
     def cmd_whoami(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         auth = self._auth_service()

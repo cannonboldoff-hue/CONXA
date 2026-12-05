@@ -11,7 +11,9 @@ import os
 import platform
 import re
 import subprocess
+import time
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -43,9 +45,22 @@ def prepare() -> tuple[Path, Path]:
     try:
         return conxa_runtime.ensure_test_sandbox(runtime_dir, conxa_runtime._bootstrap_app_dir(), sandbox=home())
     except OSError:
-        # A running scheduler holds the old engine's files while a new one is copied in.
+        # A running scheduler holds the old engine's files while a new one is copied in. One that is in the middle
+        # of a run is not stopped: the person waits for it instead.
+        if scheduled_run_active(home() / "data"):
+            raise ComputerRuntimeError("A scheduled workflow is running. Try again when it has finished.") from None
         _engine(home() / ".conxa", home() / "data", "runner", "stop")
         return conxa_runtime.ensure_test_sandbox(runtime_dir, conxa_runtime._bootstrap_app_dir(), sandbox=home())
+
+
+def scheduled_run_active(data_dir: Path) -> bool:
+    """True while the scheduler on this computer is in the middle of a run (it rewrites its state every 30 seconds)."""
+    state = _read_json(data_dir / "scheduler" / "state.json")
+    try:
+        fresh = time.time() - datetime.fromisoformat(str(state.get("updated_at")).replace("Z", "+00:00")).timestamp() < 120
+    except ValueError:
+        return False
+    return fresh and bool(state.get("active"))
 
 
 def _safe_workspace(workspace_id: str) -> str:
@@ -159,11 +174,25 @@ def _engine(conxa_dir: Path, data_dir: Path, *command: str) -> subprocess.Comple
 
 
 def start_scheduler(conxa_dir: Path, data_dir: Path) -> bool:
-    """Make sure scheduled runs will fire. Starting one that is already running changes nothing.
-    shortcut: it is not registered to start when the person signs in to the computer (the engine's own
-    autostart does not know this account's folder), so schedules wait until Conxa has been opened after a restart."""
+    """Make sure scheduled runs will fire, now and after the computer restarts. Starting one that is already
+    running changes nothing. The start-at-login entry carries this account's folders (the engine reads them from
+    the environment this call gives it); it is written once per account folder."""
     done = _engine(conxa_dir, data_dir, "runner", "start")
-    return done is not None and done.returncode == 0
+    started = done is not None and done.returncode == 0
+    marker = data_dir / "scheduler" / ".autostart"
+    if started and not marker.is_file():
+        reg = _engine(conxa_dir, data_dir, "runner", "autostart", "on")
+        if reg is not None and reg.returncode == 0:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(str(conxa_dir), encoding="utf-8")
+    return started
+
+
+def stop_scheduler(conxa_dir: Path, data_dir: Path) -> None:
+    """Signing out: nothing of this account keeps running or starts again at login."""
+    _engine(conxa_dir, data_dir, "runner", "autostart", "off")
+    _engine(conxa_dir, data_dir, "runner", "stop")
+    (data_dir / "scheduler" / ".autostart").unlink(missing_ok=True)
 
 
 def download(conxa_dir: Path, data_dir: Path) -> None:

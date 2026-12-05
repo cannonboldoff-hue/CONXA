@@ -175,3 +175,36 @@ def test_the_app_and_the_scheduler_agree_on_what_counts_as_finished(reply, ok):
 
 def test_runs_on_a_persons_computer_are_asked_to_give_way(tmp_path):
     assert cr._env(tmp_path)["CONXA_LOW_PRIORITY"] == "1"
+
+
+def test_the_scheduler_is_registered_to_start_at_login_once_and_removed_on_sign_out(monkeypatch, tmp_path):
+    calls: list[tuple] = []
+
+    class Done:
+        returncode = 0
+
+    monkeypatch.setattr(cr, "_engine", lambda conxa_dir, data_dir, *cmd: calls.append(cmd) or Done())
+    conxa_dir, data_dir = tmp_path / ".conxa", tmp_path / "data"
+    assert cr.start_scheduler(conxa_dir, data_dir)
+    assert cr.start_scheduler(conxa_dir, data_dir)
+    assert [c for c in calls if c[:2] == ("runner", "autostart")] == [("runner", "autostart", "on")], "registered once"
+    calls.clear()
+    cr.stop_scheduler(conxa_dir, data_dir)
+    assert ("runner", "autostart", "off") in calls and ("runner", "stop") in calls
+    assert cr.start_scheduler(conxa_dir, data_dir)
+    assert ("runner", "autostart", "on") in calls, "a new sign-in registers again"
+
+
+def test_a_scheduled_run_in_progress_is_waited_for_not_stopped(tmp_path):
+    from datetime import datetime, timezone
+
+    state = tmp_path / "scheduler" / "state.json"
+    state.parent.mkdir(parents=True)
+    now = datetime.now(timezone.utc).isoformat()
+    state.write_text(json.dumps({"updated_at": now, "active": [{"schedule_id": "s"}]}))
+    assert cr.scheduled_run_active(tmp_path)
+    state.write_text(json.dumps({"updated_at": now, "active": []}))
+    assert not cr.scheduled_run_active(tmp_path)
+    state.write_text(json.dumps({"updated_at": "2020-01-01T00:00:00+00:00", "active": [{"schedule_id": "s"}]}))
+    assert not cr.scheduled_run_active(tmp_path), "a state file nobody has refreshed is a dead scheduler"
+    assert not cr.scheduled_run_active(tmp_path / "nowhere")

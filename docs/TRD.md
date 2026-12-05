@@ -2351,10 +2351,18 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 - **One scheduled run at a time** (`CONXA_MAX_CONCURRENT_RUNS` raises it). Others wait; a slot seen waiting runs however
   long the queue takes. A slot missed because the computer could not run it (past the catch-up grace) is now announced on
   the computer. The app already runs one workflow or list row at a time.
+- **One queue for the whole computer** (2026-12-06, `runtime/app/run_slot.js`). The app and the scheduler each start their
+  own engine, so every run (any trigger) takes one of `CONXA_MAX_CONCURRENT_RUNS` slots, kept as heartbeat lock files in
+  `<data>/locks/run-slot-N.lock`, before the platform lock. The slot is released with the platform lock, including
+  through a park. A scheduler tick holds due work back (`deferred`, never skipped) while another process holds the turn,
+  and the waiting list is kept in `scheduler/queue.json` so a restart keeps its place. `computer_runtime.prepare()` no
+  longer stops a scheduler that is in the middle of a run.
+- **Start at login** (2026-12-06). `computer_runtime.start_scheduler` registers `runner autostart on` once per account
+  folder (`scheduler/.autostart`); the Startup shortcut (Windows, a hidden PowerShell) or LaunchAgent (Mac) carries this
+  account's `CONXA_DIR` / `CONXA_DATA_DIR` / `CONXA_APP_DIR` (`scheduler_cli.autostartEnv`). Signing out removes the entry
+  and stops the scheduler. shortcut: one entry per computer user, so a second account on the same login replaces the first.
 - **Memory.** The test set's scoreboard records the peak memory of each run's programs and fails the night over 1 GB.
-- **Not built:** one queue across the app and the scheduler (one run of each can overlap, except on the same website, where
-  the host lock makes them wait); an idle-memory check (under 300 MB); unloading building tools when idle. A recorded
-  copy or paste step still uses the computer's clipboard.
+- **Not built:** an idle-memory check (under 300 MB); unloading building tools when idle. A recorded copy or paste step still uses the computer's clipboard.
 
 ---
 

@@ -66,3 +66,15 @@ test("pause succeeds and writes a command file when a live daemon lock is presen
   const cmd = JSON.parse(fs.readFileSync(path.join(commandsDir, left[0]), "utf8"));
   assert.strictEqual(cmd.type, "pause");
 });
+
+// Start at sign-in: the startup entry carries this account's folders, or it would open the default ones.
+test("autostart carries this account's folders into the startup entry", () => {
+  const { autostartEnv, _launchAgentPlist, windowsStartupCommand } = require("../../app/scheduler_cli");
+  const env = autostartEnv({ CONXA_DIR: "C:/a b/.conxa", CONXA_DATA_DIR: "C:/it's/data", PATH: "x" });
+  assert.deepStrictEqual(env, { CONXA_DIR: "C:/a b/.conxa", CONXA_DATA_DIR: "C:/it's/data" });
+  assert.deepStrictEqual(autostartEnv({ CONXA_DATA_DIR: "C:/d" }), {}, "no account folder, nothing to carry");
+  assert.match(windowsStartupCommand("C:/x/conxa.exe", env), /\$env:CONXA_DATA_DIR='C:\/it''s\/data'; Start-Process/);
+  const plist = _launchAgentPlist("/x/conxa", env);
+  assert.match(plist, /<key>CONXA_DIR<\/key><string>C:\/a b\/\.conxa<\/string>/);
+  assert.doesNotMatch(_launchAgentPlist("/x/conxa", {}), /EnvironmentVariables/);
+});

@@ -29,8 +29,26 @@ const STARTUP_LNK = () => path.join(
 // macOS: a per-user LaunchAgent starts the scheduler when the person signs in (the Windows Startup shortcut's twin).
 const LAUNCH_AGENT = () => path.join(os.homedir(), "Library", "LaunchAgents", "ai.conxa.runner.plist");
 
-function _launchAgentPlist(execPath) {
+// The folders of the account that registered the startup entry. Without them the scheduler that starts at
+// sign-in would open the default folder, not this account's, and find no schedules.
+const AUTOSTART_ENV_KEYS = ["CONXA_DIR", "CONXA_DATA_DIR", "CONXA_APP_DIR", "CONXA_SKIP_SELF_UPDATE"];
+
+function autostartEnv(env) {
+  if (!env.CONXA_DIR) return {};
+  const out = {};
+  for (const k of AUTOSTART_ENV_KEYS) if (env[k]) out[k] = String(env[k]);
+  return out;
+}
+
+function _launchAgentPlist(execPath, env = {}) {
   const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const vars = Object.entries(env)
+    .map(([k, v]) => `    <key>${esc(k)}</key><string>${esc(v)}</string>
+`).join("");
+  const envBlock = vars ? `  <key>EnvironmentVariables</key>
+  <dict>
+${vars}  </dict>
+` : "";
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -38,10 +56,18 @@ function _launchAgentPlist(execPath) {
   <key>Label</key><string>ai.conxa.runner</string>
   <key>ProgramArguments</key>
   <array><string>${esc(execPath)}</string><string>schedule</string><string>daemon</string></array>
-  <key>RunAtLoad</key><true/>
+${envBlock}  <key>RunAtLoad</key><true/>
 </dict>
 </plist>
 `;
+}
+
+/** The Windows Startup shortcut's target: a hidden PowerShell that sets this account's folders, then starts the daemon. */
+function windowsStartupCommand(execPath, env = {}) {
+  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const sets = Object.entries(env).map(([k, v]) => `$env:${k}=${q(v)};`).join(" ");
+  const run = `Start-Process -WindowStyle Hidden -FilePath ${q(execPath)} -ArgumentList 'schedule','daemon'`;
+  return `${sets} ${run}`.trim();
 }
 
 // ─── tiny arg parsing ─────────────────────────────────────────────────────────
@@ -364,7 +390,7 @@ async function _cmdAutostart(mode) {
     }
     try {
       fs.mkdirSync(path.dirname(plist), { recursive: true });
-      fs.writeFileSync(plist, _launchAgentPlist(process.execPath), "utf8");
+      fs.writeFileSync(plist, _launchAgentPlist(process.execPath, autostartEnv(process.env)), "utf8");
     } catch (e) { process.stderr.write(`error: could not create startup entry: ${e.message}\n`); return 1; }
     process.stdout.write(`Startup entry created (${plist}). The scheduler starts when you sign in.\n`);
     return 0;
@@ -378,8 +404,9 @@ async function _cmdAutostart(mode) {
   const ps =
     `$ws = New-Object -ComObject WScript.Shell; ` +
     `$s = $ws.CreateShortcut('${lnk.replace(/'/g, "''")}'); ` +
-    `$s.TargetPath = '${String(process.execPath).replace(/'/g, "''")}'; ` +
-    `$s.Arguments = 'schedule daemon'; ` +
+    `$s.TargetPath = 'powershell.exe'; ` +
+    `$s.Arguments = '${("-NoProfile -WindowStyle Hidden -Command \"" + windowsStartupCommand(process.execPath, autostartEnv(process.env)) + "\"").replace(/'/g, "''")}'; ` +
+    `$s.WindowStyle = 7; ` +
     `$s.Description = 'Conxa Runner — scheduled workflow execution'; ` +
     `$s.Save();`;
   const { err, stderr } = await _psRun(ps);
@@ -553,4 +580,4 @@ if (require.main === module) {
     .catch((e) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });
 }
 
-module.exports = { run, _parseArgs, _daemonStatus };
+module.exports = { run, _parseArgs, _daemonStatus, autostartEnv, _launchAgentPlist, windowsStartupCommand };

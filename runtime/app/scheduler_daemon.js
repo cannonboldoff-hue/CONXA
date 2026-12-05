@@ -28,6 +28,7 @@ const { createStore } = require("./scheduler_store");
 const fileLock = require("./file_lock");
 const { notify, scheduledFailureNote, scheduledMissedNote } = require("./desktop_notify");
 const { lowerPriority, scheduledParallel } = require("./low_priority");
+const runSlot = require("./run_slot");
 
 const TICK_MS = 30_000;
 const DAEMON_LOCK_STALE_MS = 20_000;
@@ -38,7 +39,7 @@ const ENGINE_IDLE_KILL_MS = Number(process.env.CONXA_SCHEDULER_IDLE_MS) || 10 * 
 /**
  * Decide what this tick should do for each schedule.
  * `schedules`: store records (+ decrypted inputs not needed here).
- * `now`: Date. `ctx`: { paused, inflight:Set<id>, maxParallel, queued:Set<"id|slot"> }.
+ * `now`: Date. `ctx`: { paused, inflight:Set<id>, maxParallel, queued:Set<"id|slot">, slotBusy }.
  * A slot already waiting its turn (queued) fires however long the wait was.
  *
  * Actions:
@@ -108,7 +109,8 @@ function computeActions(schedules, now, ctx) {
   // Oldest-due first; beyond the parallel budget the slot stays PENDING (deferred),
   // never skipped — capacity pressure is transient, staleness is not.
   fires.sort((a, b) => String(a.slot).localeCompare(String(b.slot)));
-  let free = Math.max(0, maxParallel - inflight.size);
+  // Another run on this computer (one the person started in the app) holds the only turn: wait, never skip.
+  let free = ctx.slotBusy ? 0 : Math.max(0, maxParallel - inflight.size);
   for (const f of fires) {
     if (free > 0) { actions.push(f); free -= 1; }
     else actions.push({ action: "deferred", schedule: f.schedule, slot: f.slot });
@@ -168,6 +170,14 @@ function _extractRunId(text) {
 
 // ─── Long-running half ────────────────────────────────────────────────────────
 
+/** The "id|slot" entries a stopped daemon left waiting. A missing or broken file means none. */
+function loadQueued(queueFile) {
+  try {
+    const q = JSON.parse(fs.readFileSync(queueFile, "utf8"));
+    return Array.isArray(q) ? q.filter((x) => typeof x === "string" && x.includes("|")) : [];
+  } catch (_) { return []; }
+}
+
 function _dataDir() {
   return process.env.CONXA_DATA_DIR || require("./host_bridge").env().dataDir;
 }
@@ -178,6 +188,7 @@ function start(opts = {}) {
   const logsDir = path.join(baseDir, "logs");
   const commandsDir = path.join(baseDir, "commands");
   const stateFile = path.join(baseDir, "state.json");
+  const queueFile = path.join(baseDir, "queue.json");
   const daemonLockFile = path.join(baseDir, "daemon.lock");
   const locksDir = path.join(dataDir, "locks");
 
@@ -213,8 +224,14 @@ function start(opts = {}) {
   lowerPriority({ CONXA_LOW_PRIORITY: "1" }, log);
   const maxParallel = scheduledParallel(process.env);
   const inflight = new Map(); // schedule id -> in-flight promise
-  // shortcut: the queue lives in memory; after a restart the catch-up grace applies to what was waiting.
-  const queued = new Set(); // "id|slot" seen due while another run was going
+  // "id|slot" seen due while another run was going. Kept in queue.json so a restart keeps its place in line.
+  const queued = new Set(loadQueued(queueFile));
+  function saveQueued() {
+    try {
+      if (queued.size) fs.writeFileSync(queueFile, JSON.stringify([...queued]));
+      else fs.unlinkSync(queueFile);
+    } catch (_) { /* nothing was saved and nothing was there: either way the queue is what it is */ }
+  }
   const STARTED_AT = new Date().toISOString();
   let paused = false;
   let quitting = false;
@@ -420,10 +437,12 @@ function start(opts = {}) {
     try {
       if (await _drainCommands()) { await _shutdown("command"); return; }
       const schedules = await store.list();
-      for (const a of computeActions(schedules, new Date(), { paused, inflight: new Set(inflight.keys()), maxParallel, queued })) {
+      const slotBusy = inflight.size === 0 && runSlot.allBusy(dataDir);
+      for (const a of computeActions(schedules, new Date(), { paused, inflight: new Set(inflight.keys()), maxParallel, queued, slotBusy })) {
         switch (a.action) {
           case "fire":
             queued.delete(`${a.schedule.id}|${a.slot}`);
+            saveQueued();
             inflight.set(a.schedule.id, _fire(a.schedule, a.slot));
             break;
           case "skip":
@@ -447,6 +466,7 @@ function start(opts = {}) {
             break;
           case "deferred":
             queued.add(`${a.schedule.id}|${a.slot}`);
+            saveQueued();
             log("info", "run_deferred_capacity", { schedule_id: a.schedule.id, slug: a.schedule.slug, slot: a.slot });
             break;
           default: break;
@@ -528,4 +548,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { computeActions, selfSpawnEnv, resolveEngineCommand, classifyRunResult, submittedResume, start, fileLock };
+module.exports = { computeActions, loadQueued, selfSpawnEnv, resolveEngineCommand, classifyRunResult, submittedResume, start, fileLock };

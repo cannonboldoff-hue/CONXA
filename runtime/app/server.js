@@ -143,6 +143,7 @@ const runRegistry = require("./run_registry");
 // Per-external-host mutual exclusion (RT-3 follow-up) — two runs touching the SAME external
 // platform serialize against each other; runs on different platforms stay fully parallel.
 const hostLock = require("./host_lock");
+const runSlot = require("./run_slot");
 
 // ─── 2. Playwright browser path (MUST precede any playwright require) ─────────
 // Respect a caller-supplied PLAYWRIGHT_BROWSERS_PATH (e.g. dev mode where CONXA_DIR
@@ -1815,6 +1816,18 @@ async function _handleToolCall(name, args, extra) {
     // interaction with the target platform, and letting a sibling run mutate the same platform
     // while this one's fix is pending would be exactly the race this exists to prevent.
     let _hostRelease = null;
+    // One queue for every run on this computer (run_slot.js): a run waits here for its turn, then the slot is
+    // released together with the host lock, at every place that releases that lock.
+    const _takeRunSlot = async () => {
+      exec.waitingForSlot = true;
+      const slot = await runSlot.acquire(CONXA_DATA_DIR, `${_runId}:${primary.entry.slug}`, {
+        isDone: _execCancelled,
+        onWait: () => log("info", "run_waiting_for_turn", { run_id: _runId, skill: primary.entry.slug }),
+      });
+      exec.waitingForSlot = false;
+      return slot;
+    };
+    const _withSlot = (slot, release) => () => { try { release(); } finally { slot.release(); } };
     // EXEC-14: track every tab opened during this run (populated once `_context` is known,
     // below) so closeExtraTabs (tabs.js) can close it alongside `page` on every exit path —
     // success, cancelled, session-expired, and non-parkable failure all need this, not just
@@ -1864,6 +1877,12 @@ async function _handleToolCall(name, args, extra) {
         // starting a new one.
         if (_hostRelease == null) {
           const _targetHosts = resolveTargetHosts(_withCallees(resolved), { resolveGroup });
+          const _slot = await _takeRunSlot();
+          if (!_slot.release) {
+            try { await page.close(); } catch (_) {}
+            await teardownExecBrowser({ browser: _browser, context: _context, hostOwned: _hostOwned, runId: _hostRunId });
+            throw Object.assign(new Error("Execution cancelled while waiting for its turn after hand-over."), { cancelled: true });
+          }
           exec.waitingForHost = _targetHosts;
           const _lock = await hostLock.acquireHosts(_targetHosts, { runId: _runId, slug: primary.entry.slug }, {
             isDone: _execCancelled,
@@ -1871,6 +1890,7 @@ async function _handleToolCall(name, args, extra) {
           });
           exec.waitingForHost = null;
           if (!_lock.release) {
+            _slot.release();
             // The park slot is already empty (adopted and cleared above) — discardPark has
             // nothing left to find, so close what we already destructured by hand. A hand-over
             // park is always a visible (watch:true), uncached browser (see the watch-forcing
@@ -1882,7 +1902,7 @@ async function _handleToolCall(name, args, extra) {
               hostLockWait: { host: _lock.host, blockerRunId: _lock.blocker && _lock.blocker.runId, blockerSkill: _lock.blocker && _lock.blocker.skill },
             });
           }
-          _hostRelease = _lock.release;
+          _hostRelease = _withSlot(_slot, _lock.release);
           _phase("host_lock_reacquired");
         }
       } else {
@@ -1941,6 +1961,10 @@ async function _handleToolCall(name, args, extra) {
           return err(_policyRefusal.message);
         }
 
+        const _slot = await _takeRunSlot();
+        if (!_slot.release) {
+          throw Object.assign(new Error("Execution cancelled while waiting for its turn."), { cancelled: true, slotWait: true });
+        }
         exec.waitingForHost = _targetHosts;
         const _lock = await hostLock.acquireHosts(_targetHosts, { runId: _runId, slug: primary.entry.slug }, {
           isDone: _execCancelled, // same cancel/deadline check runPlan uses — see host_lock.js
@@ -1948,6 +1972,7 @@ async function _handleToolCall(name, args, extra) {
         });
         exec.waitingForHost = null;
         if (!_lock.release) {
+          _slot.release();
           // _execCancelled() already flipped exec.deadlineExceeded (and logged/emitted it) if
           // that's why we gave up, or exec.cancelRequested was already true — either way this is
           // now indistinguishable, to the catch block below, from a cancellation/deadline hit
@@ -1957,7 +1982,7 @@ async function _handleToolCall(name, args, extra) {
             hostLockWait: { host: _lock.host, blockerRunId: _lock.blocker && _lock.blocker.runId, blockerSkill: _lock.blocker && _lock.blocker.skill },
           });
         }
-        _hostRelease = _lock.release;
+        _hostRelease = _withSlot(_slot, _lock.release);
         _phase("host_lock_acquired");
 
         const _getBrowser = () => getCachedBrowser(primary.entry.workspace_id, authManager, {
@@ -2392,7 +2417,7 @@ async function _handleToolCall(name, args, extra) {
         const hostWaitNote = runErr.hostLockWait && runErr.hostLockWait.host
           ? ` Still waiting for ${runErr.hostLockWait.host}, in use by another run` +
             `${runErr.hostLockWait.blockerSkill ? ` (${runErr.hostLockWait.blockerSkill})` : ""}.`
-          : "";
+          : (runErr.slotWait ? " It was still waiting for another run on this computer to finish." : "");
         if (wasDeadline) {
           const secs = Math.round(EXECUTION_DEADLINE_MS / 1000);
           const stepLabel = stalledStep !== null ? ` at step ${stalledStep + 1}` : "";
