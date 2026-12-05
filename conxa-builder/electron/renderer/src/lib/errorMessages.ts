@@ -24,7 +24,7 @@ export const errorMessages: Record<string, string> = {
   // Cloud / connectivity
   cloud_unreachable:
     "Can't reach Conxa Cloud right now. Check your internet connection and try again.",
-  cloud_auth_required: "Your sign-in has expired. Sign in to Conxa Build Studio and try again.",
+  cloud_auth_required: "Your sign-in has expired. Sign in to Conxa and try again.",
   // Distinct from cloud_unreachable on purpose: the cloud answered, it just couldn't get an
   // answer out of any AI provider. Sending the reviewer to check a working network wastes
   // their time on the one failure a retry usually does fix.
@@ -178,7 +178,7 @@ export const errorMessages: Record<string, string> = {
   state_mismatch: "Sign-in didn't work. Click Sign in to try again.",
   login_identity_missing: "Sign-in didn't work. Click Sign in to try again.",
   auth_port_unavailable: "Sign-in couldn't start. Close other Conxa windows, then click Sign in to try again.",
-  auth_not_configured: "Sign-in isn't set up on this computer. Reinstall Build Studio or contact support.",
+  auth_not_configured: "Sign-in isn't set up on this computer. Reinstall Conxa or contact support.",
 
   work_running: "Finish or stop the recording first, then sign out.",
 
@@ -187,6 +187,6 @@ export const errorMessages: Record<string, string> = {
   internal_error: "Something went wrong inside the app. Please try again.",
   bad_json: "The app received a malformed response. Please try again.",
   backend_not_running:
-    "The Build Studio engine isn't running. Restart the app and try again.",
+    "The Conxa engine isn't running. Restart the app and try again.",
   error: "Something went wrong. Please try again.",
 }

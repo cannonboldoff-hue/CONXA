@@ -1,4 +1,4 @@
-; Custom NSIS macros for Conxa Build Studio installer.
+; Custom NSIS macros for Conxa installer.
 ; Included by electron-builder via nsis.include in electron-builder.yml.
 
 !macro customInstall
@@ -9,7 +9,7 @@
   ; Register conxa-studio:// URI scheme for OAuth callbacks.
   WriteRegStr HKCR "conxa-studio" "" "URL:Conxa Studio Protocol"
   WriteRegStr HKCR "conxa-studio" "URL Protocol" ""
-  WriteRegStr HKCR "conxa-studio\shell\open\command" "" '"$INSTDIR\Conxa Build Studio.exe" "%1"'
+  WriteRegStr HKCR "conxa-studio\shell\open\command" "" '"$INSTDIR\Conxa.exe" "%1"'
 !macroend
 
 !macro customUninstall

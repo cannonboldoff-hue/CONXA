@@ -46,7 +46,7 @@ export function LoginOverlay({ onLogin }: { onLogin: (identity: Identity) => voi
             <Layers className="size-7 text-white" strokeWidth={1.5} />
           </span>
           <div className="text-center">
-            <h1 className="text-xl font-semibold text-white">Conxa Build Studio</h1>
+            <h1 className="text-xl font-semibold text-white">Conxa</h1>
             <p className="mt-1 text-sm text-zinc-400">Sign in to your workspace</p>
           </div>
         </div>

@@ -65,13 +65,13 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
           <div className="mb-1 flex items-center gap-2">
             <Monitor className="size-5 text-zinc-400" />
             <DialogTitle>
-              {downloaded ? 'Installer downloading…' : 'Get Conxa Build Studio'}
+              {downloaded ? 'Installer downloading…' : 'Get Conxa'}
             </DialogTitle>
           </div>
           <DialogDescription>
             {downloaded
               ? 'Run the downloaded installer, then come back here and click "New Workflow" to start recording.'
-              : 'Build Studio is a desktop app for Windows and Mac where you record and publish workflows. Download it once, then use it to create workflows.'}
+              : 'Conxa is a desktop app for Windows and Mac where you record and publish workflows. Download it once, then use it to create workflows.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -86,9 +86,9 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
                     {target === 'win' ? (
                       <li>Run the downloaded <span className="font-mono">.exe</span> installer</li>
                     ) : (
-                      <li>Open the downloaded <span className="font-mono">.dmg</span> and drag Conxa Build Studio into Applications</li>
+                      <li>Open the downloaded <span className="font-mono">.dmg</span> and drag Conxa into Applications</li>
                     )}
-                    <li>Launch Conxa Build Studio</li>
+                    <li>Launch Conxa</li>
                     <li>Come back and click &quot;New Workflow&quot;</li>
                   </ol>
                 </div>
@@ -115,8 +115,8 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
             <div className="rounded-lg border border-white/8 bg-white/[0.03] px-4 py-3 text-xs text-zinc-400 leading-relaxed">
               <p className="font-medium text-zinc-300 mb-1.5">How it works</p>
               <ol className="list-decimal list-inside space-y-1">
-                <li>Download and run the Build Studio installer below</li>
-                <li>Record a browser workflow inside Build Studio</li>
+                <li>Download and run the Conxa installer below</li>
+                <li>Record a browser workflow inside Conxa</li>
                 <li>Publish — your skill package appears here automatically</li>
               </ol>
             </div>
@@ -127,7 +127,7 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
               disabled={downloading}
             >
               <Download className="size-3.5" />
-              {downloading ? 'Getting download link…' : 'Download Build Studio for Windows'}
+              {downloading ? 'Getting download link…' : 'Download Conxa for Windows'}
             </Button>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" className="flex-1" onClick={() => void handleDownload('mac_arm64')} disabled={downloading}>

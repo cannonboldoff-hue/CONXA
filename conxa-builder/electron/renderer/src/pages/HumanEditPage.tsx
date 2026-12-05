@@ -706,7 +706,7 @@ export function HumanEditPage() {
             <CardHeader>
               <CardTitle className="text-base text-white">No workflow data</CardTitle>
               <CardDescription className="text-zinc-400">
-                The compiled skill opened, but Build Studio did not receive a workflow payload. Go back to the
+                The compiled skill opened, but Conxa did not receive a workflow payload. Go back to the
                 workflow and open the compiled skill again.
               </CardDescription>
             </CardHeader>

@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The app is now simply called Conxa, and remembers your runs — 2026-12-05**
+People who only run workflows had no list of what they had run and no way to sign out. The My workflows page now shows recent runs, the files each one saved and any warnings, and has a sign-out button. The history stays on your computer and does not keep what you typed.
+— 2026-12-05
+
 **Running a workflow now stays on your computer — 2026-12-05**
 A step that failed could be handed to an AI along with a picture of the page, and usage reports could include page addresses and names from the screen. Now a failed run simply stops and says so, and reports carry only what happened and whether it worked. Nothing you type or see during a run is sent anywhere.
 — 2026-12-05

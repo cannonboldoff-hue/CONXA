@@ -83,3 +83,34 @@ def test_a_run_waiting_for_sign_in_is_followed_until_it_ends():
 def test_a_failed_run_says_so():
     result = cr.run_workflow(lambda *_: _text("Step 2 failed"), "org_acme", "quote", {})
     assert result == {"ok": False, "message": "Step 2 failed"}
+
+
+def test_the_last_fifty_runs_are_kept_newest_first(tmp_path):
+    for i in range(52):
+        cr.record_run(tmp_path, {"at": i})
+    assert [r["at"] for r in cr.run_history(tmp_path)][:2] == [51, 50]
+    assert len(cr.run_history(tmp_path)) == 50
+
+
+def test_an_unreadable_history_is_set_aside_not_overwritten(tmp_path):
+    (tmp_path / "run-history.json").write_text("{broken", encoding="utf-8")
+    cr.record_run(tmp_path, {"at": 1})
+    assert [p.read_text(encoding="utf-8") for p in tmp_path.glob("run-history.json.corrupt-*")] == ["{broken"]
+    assert cr.run_history(tmp_path) == [{"at": 1}]
+
+
+def test_a_run_from_the_app_lands_in_history_without_the_typed_values(monkeypatch, tmp_path):
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [{"workspace_id": "w", "skill": "s", "name": "Pay"}])
+    monkeypatch.setattr(cr, "call_tool", lambda *a: lambda tool, args: {"content": [{"type": "text", "text": "Done. URL: x"}]})
+    app = MyWorkflowsMixin()
+
+    app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s", "inputs": {"who": "ZZSECRET"}}, "1")
+
+    run = app.cmd_my_workflow_history({}, "2")["runs"][0]
+    assert (run["name"], run["ok"], run["skill"]) == ("Pay", True, "s")
+    assert "ZZSECRET" not in (tmp_path / "run-history.json").read_text(encoding="utf-8")
+

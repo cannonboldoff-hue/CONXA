@@ -266,7 +266,7 @@ function startBackend() {
       setEngineState("stopped");
       if (!mainWindow || mainWindow.isDestroyed()) {
         dialog.showErrorBox(
-          "Conxa Build Studio",
+          "Conxa",
           "The backend stopped unexpectedly and could not be restarted. " +
             "Please restart the app. Logs are in the app data directory."
         );
@@ -500,7 +500,7 @@ function createWindow() {
     minHeight: 640,
     backgroundColor: "#1a1a1a",
     icon: APP_ICON_PATH,
-    title: "Conxa Build Studio",
+    title: "Conxa",
     frame: false,
     // macOS: keep the system traffic-light buttons; the page draws its own buttons only on Windows.
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 14, y: 14 } } : {}),

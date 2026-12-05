@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 from handlers.protocol import _CommandError
@@ -46,10 +47,28 @@ class MyWorkflowsMixin:
             raise _CommandError("busy", "Another workflow is running. Wait for it to finish.")
         try:
             conxa_dir, data_dir = cr.prepare()
-            if not any(w["skill"] == skill and w["workspace_id"] == workspace_id for w in cr.installed_workflows(conxa_dir)):
+            found = next((w for w in cr.installed_workflows(conxa_dir)
+                          if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
+            if found is None:
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
-            return cr.run_workflow(cr.call_tool(conxa_dir, data_dir), workspace_id, skill, inputs)
+            started = time.time()
+            result = {"ok": False, "message": "This run could not be followed to its end."}
+            try:
+                result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir), workspace_id, skill, inputs)
+            finally:
+                # What was typed into the form is never kept.
+                cr.record_run(cr.home(), {
+                    "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
+                    "ok": result["ok"], "message": result["message"][:2000],
+                    "duration_ms": int((time.time() - started) * 1000),
+                })
+            return result
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
             raise _CommandError("run_failed", str(exc)) from exc
         finally:
             _LOCK.release()
+
+    def cmd_my_workflow_history(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from conxa_compile import computer_runtime as cr
+
+        return {"runs": cr.run_history(cr.home())}

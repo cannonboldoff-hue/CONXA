@@ -41,7 +41,7 @@ const useStudioStatus = () =>
   useQuery({ queryKey: ['studio-settings'], queryFn: getStudioSettings, retry: false, refetchOnMount: 'always' })
 
 const unlockedSentence = (n: number) =>
-  `${n} saved sign-in${n === 1 ? '' : 's'} couldn’t be locked, so a copy of ${n === 1 ? 'that file' : 'those files'} would work on another computer. Restart Build Studio to try again.`
+  `${n} saved sign-in${n === 1 ? '' : 's'} couldn’t be locked, so a copy of ${n === 1 ? 'that file' : 'those files'} would work on another computer. Restart Conxa to try again.`
 
 // One pop-up per start of Studio, however often the shell is remounted.
 let warnedUnlocked = false
@@ -103,7 +103,7 @@ function TestingTab() {
       <span>
         <span className="block text-[var(--text-primary)]">Find the cause when a test fails</span>
         <span className="block text-[var(--text-meta)]">
-          After a test fails, Build Studio explains what went wrong and proposes a fix. Nothing changes until you press Apply; then it tests again.
+          After a test fails, Conxa explains what went wrong and proposes a fix. Nothing changes until you press Apply; then it tests again.
           Re-tests always pause before steps that can’t be undone. Approving stays your decision.
         </span>
       </span>
@@ -125,7 +125,7 @@ function AboutTab() {
   const hasError = status.phase === 'error'
   return (
     <div className={cn(BOX, 'overflow-hidden')}>
-      <Row label="Product">Conxa Build Studio</Row>
+      <Row label="Product">Conxa</Row>
       <Row label="Description">Offline AI-native workflow recorder &amp; compiler</Row>
       <Row label="Version">
         <span className="font-mono text-[13px] tabular-nums">{currentVersion || '—'}</span>

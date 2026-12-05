@@ -1,10 +1,10 @@
-# Conxa Build Studio — electron-builder configuration
+# Conxa — electron-builder configuration
 # Produces a per-user NSIS installer for Windows (no UAC prompt; installs under %LOCALAPPDATA%).
 # The backend PyInstaller bundle is injected as an extraResource so it lands in
 # resources/backend/ — matching process.resourcesPath used in main.js.
 
 appId: ai.conxa.build-studio
-productName: Conxa Build Studio
+productName: Conxa
 copyright: "Copyright © Conxa AI"
 
 # Files to include in the app bundle
@@ -80,7 +80,7 @@ nsis:
   artifactName: "Conxa-Build-Studio-Setup-${version}.${ext}"
   perMachine: false
   oneClick: true
-  shortcutName: Conxa Build Studio
+  shortcutName: Conxa
 
   # Register the conxa-studio:// OAuth callback URI scheme.
   include: build/installer.nsh

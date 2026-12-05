@@ -319,12 +319,12 @@ class Backend(
         except Exception as exc:
             raise _CommandError(
                 "cloud_auth_required",
-                "Sign in to Conxa Build Studio and try again.",
+                "Sign in to Conxa and try again.",
             ) from exc
         if not token:
             raise _CommandError(
                 "cloud_auth_required",
-                "Sign in to Conxa Build Studio and try again.",
+                "Sign in to Conxa and try again.",
             )
         return token
 

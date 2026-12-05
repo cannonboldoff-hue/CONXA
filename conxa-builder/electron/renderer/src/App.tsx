@@ -35,7 +35,7 @@ function SplashScreen() {
   return (
     <div role="status" className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#090b0d]">
       <div aria-hidden="true" className="size-8 animate-pulse rounded-full bg-white/30" />
-      <p className="text-sm text-zinc-300">Starting Build Studio…</p>
+      <p className="text-sm text-zinc-300">Starting Conxa…</p>
       <p className="text-xs text-zinc-500">This can take up to 30 seconds.</p>
     </div>
   )
@@ -66,9 +66,9 @@ function LegalGate({ children }: { children: React.ReactNode }) {
   if (q.isError) {
     return (
       <BlockingNotice
-        title="Build Studio can't start"
+        title="Conxa can't start"
         body={errorMessage(q.error, "Conxa Cloud didn't respond.")}
-        detail="Build Studio confirms your Terms and Privacy Policy acceptance with Conxa Cloud each time it starts, so it can't continue until the connection is back."
+        detail="Conxa confirms your Terms and Privacy Policy acceptance with Conxa Cloud each time it starts, so it can't continue until the connection is back."
         actionLabel={q.isFetching ? 'Retrying…' : 'Try again'}
         onAction={() => void q.refetch()}
         disabled={q.isFetching}
@@ -103,7 +103,7 @@ function AccessGate({ children, onSignOut }: { children: React.ReactNode; onSign
   if (!removed && !noSeat) return <>{children}</>
   // No Builder seat but allowed to run something: the app is just their workflows.
   if (!removed && Object.values(q.data?.groups ?? {}).some((perms) => perms.includes('run'))) {
-    return <MyWorkflowsPage />
+    return <MyWorkflowsPage onSignOut={onSignOut} />
   }
 
   return (
@@ -111,7 +111,7 @@ function AccessGate({ children, onSignOut }: { children: React.ReactNode; onSign
       title={removed ? 'Your access was removed' : "You don't have a Builder seat yet"}
       body={
         removed
-          ? 'Your workspace admin removed your access to Build Studio.'
+          ? 'Your workspace admin removed your access to Conxa.'
           : 'Ask your workspace admin to give you a Builder seat, then try again.'
       }
       detail="If you belong to a company workspace, sign in again and choose your company."

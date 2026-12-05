@@ -163,7 +163,7 @@ export function BootstrapScreen({ onComplete }: { onComplete: () => void }) {
     >
       <div style={{ textAlign: "center" }}>
         <h1 style={{ fontSize: 22, fontWeight: 600, marginBottom: 6 }}>
-          Setting up Conxa Build Studio
+          Setting up Conxa
         </h1>
         <p style={{ color: "#94a3b8", fontSize: 14 }}>
           Downloading required components. This happens once and is required.
@@ -192,7 +192,7 @@ export function BootstrapScreen({ onComplete }: { onComplete: () => void }) {
         >
           <span>{errorText}</span>
           <span style={{ color: "#94a3b8" }}>
-            Setup is required before Conxa Build Studio can open. Check your internet connection and retry.
+            Setup is required before Conxa can open. Check your internet connection and retry.
             {allowUrl ? ` If your network blocks downloads, allow: ${allowUrl}` : ""}
           </span>
           <div style={{ display: "flex", gap: 8, marginTop: 4 }}>

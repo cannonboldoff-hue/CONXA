@@ -55,7 +55,7 @@ const ANSI_RE = /\x1b\[[0-9;]*[A-Za-z]/g
 // Raw causes the runtime throws (run.js/resolution.js/handlers.js/browser.js) mapped to plain
 // English. Checked as substring matches against the cause text, in order, first match wins.
 const CAUSE_PATTERNS: Array<[RegExp, string]> = [
-  [/Executable doesn't exist/i, 'The test browser isn’t installed. Restarting Build Studio should install it automatically.'],
+  [/Executable doesn't exist/i, 'The test browser isn’t installed. Restarting Conxa should install it automatically.'],
   [/Timeout \d+ms exceeded/i, 'The page didn’t respond in time.'],
   [/net::ERR_NAME_NOT_RESOLVED/i, 'That website’s address couldn’t be found. Check the URL.'],
   [/net::ERR_CONNECTION|net::ERR_INTERNET_DISCONNECTED/i, 'Couldn’t connect to the website. Check your internet connection.'],

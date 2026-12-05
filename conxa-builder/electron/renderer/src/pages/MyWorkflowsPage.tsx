@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, Play, RefreshCw, XCircle } from 'lucide-react'
-import { myWorkflows, runMyWorkflow, type MyWorkflow } from '@/api/myWorkflowsApi'
+import { myWorkflowHistory, myWorkflows, runBlock, runMyWorkflow, type MyRun, type MyWorkflow } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 const KEY = ['my-workflows']
+const HISTORY_KEY = ['my-workflow-history']
 
 /** What the admin shared with this person. Running one happens on this computer. */
-export function MyWorkflowsPage() {
+export function MyWorkflowsPage({ onSignOut }: { onSignOut?: () => void }) {
   const qc = useQueryClient()
   // Opening the page checks for new workflows; the list on this computer shows if that fails.
   const listQ = useQuery({ queryKey: KEY, queryFn: () => myWorkflows(true), staleTime: 5 * 60_000, retry: false })
@@ -25,10 +26,17 @@ export function MyWorkflowsPage() {
         title="My workflows"
         inlineActions
         actions={
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh.mutate()}>
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-            Refresh
-          </Button>
+          <>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh.mutate()}>
+              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+              Refresh
+            </Button>
+            {onSignOut && (
+              <Button size="sm" variant="ghost" onClick={onSignOut}>
+                Sign out
+              </Button>
+            )}
+          </>
         }
       />
       {(problem || listQ.data?.problem) && (
@@ -46,13 +54,69 @@ export function MyWorkflowsPage() {
           <WorkflowCard key={`${w.workspace_id}:${w.skill}`} workflow={w} />
         ))}
       </ul>
+      <RecentRuns />
+    </div>
+  )
+}
+
+/** Kept on this computer only. */
+function RecentRuns() {
+  const q = useQuery({ queryKey: HISTORY_KEY, queryFn: myWorkflowHistory })
+  const runs = q.data?.runs ?? []
+  if (!runs.length) return null
+  return (
+    <section className="space-y-2" aria-label="Recent runs">
+      <h2 className="text-sm font-medium text-[#e8e6e3]">Recent runs</h2>
+      <ul className="divide-y divide-white/[0.06]">
+        {runs.map((r) => (
+          <li key={`${r.at}:${r.skill}`} className="py-2">
+            <RunOutcome run={r} label={`${r.name} · ${new Date(r.at * 1000).toLocaleString()} · ${duration(r)}`} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const duration = (r: MyRun) => {
+  const s = Math.round(r.duration_ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** Plain words first; the engine's full reply is behind the summary line. */
+function RunOutcome({ run, label }: { run: { ok: boolean; message: string }; label?: string }) {
+  const files = runBlock(run.message, 'Downloaded files')
+  const warnings = runBlock(run.message, 'Warning')
+  return (
+    <div role="status" className="flex gap-2 text-sm">
+      {run.ok ? (
+        <CheckCircle2 aria-label="Done" className="size-4 shrink-0 text-emerald-400" />
+      ) : (
+        <XCircle aria-label="Did not finish" className="size-4 shrink-0 text-red-400" />
+      )}
+      <div className="min-w-0 space-y-1">
+        <details>
+          <summary className="cursor-pointer text-[#e8e6e3]">{label ?? (run.ok ? 'Done.' : 'This run did not finish.')}</summary>
+          <pre className="whitespace-pre-wrap break-words text-xs text-[#8e8e8e]">{run.message}</pre>
+        </details>
+        {files.map((f) => (
+          <p key={f} className="break-all text-xs text-[#a3a3a3]">Saved file: {f}</p>
+        ))}
+        {warnings.map((w) => (
+          <p key={w} className="text-xs text-amber-400">{w}</p>
+        ))}
+      </div>
     </div>
   )
 }
 
 function WorkflowCard({ workflow }: { workflow: MyWorkflow }) {
   const [values, setValues] = useState<Record<string, string>>({})
-  const run = useMutation({ mutationFn: () => runMyWorkflow(workflow, values) })
+  const qc = useQueryClient()
+  const run = useMutation({
+    mutationFn: () => runMyWorkflow(workflow, values),
+    onSettled: () => qc.invalidateQueries({ queryKey: HISTORY_KEY }),
+  })
   const missing = workflow.inputs.some((i) => !i.optional && !values[i.name]?.trim())
 
   return (
@@ -85,21 +149,7 @@ function WorkflowCard({ workflow }: { workflow: MyWorkflow }) {
           {run.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
           {run.isPending ? 'Running…' : 'Run'}
         </Button>
-        {run.data && (
-          <div role="status" className="flex gap-2 text-sm">
-            {run.data.ok ? (
-              <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />
-            ) : (
-              <XCircle className="size-4 shrink-0 text-red-400" />
-            )}
-            <details className="min-w-0">
-              <summary className="cursor-pointer text-[#e8e6e3]">
-                {run.data.ok ? 'Done.' : 'This run did not finish.'}
-              </summary>
-              <pre className="whitespace-pre-wrap break-words text-xs text-[#8e8e8e]">{run.data.message}</pre>
-            </details>
-          </div>
-        )}
+        {run.data && <RunOutcome run={run.data} />}
         {run.error && (
           <p role="alert" className="text-sm text-red-400">
             {errorMessage(run.error, 'This run could not start.')}

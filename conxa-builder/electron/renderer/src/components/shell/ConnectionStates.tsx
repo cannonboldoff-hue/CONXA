@@ -64,7 +64,7 @@ export function EngineStoppedNotice() {
         <div className="flex items-baseline gap-2.5">
           <StatusGlyph kind={restarting ? 'run' : 'fail'} />
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            {restarting ? 'Restarting Build Studio’s engine…' : 'Build Studio’s engine stopped'}
+            {restarting ? 'Restarting Conxa’s engine…' : 'Conxa’s engine stopped'}
           </h2>
         </div>
         <p className="text-sm leading-relaxed text-[var(--text-secondary)]">

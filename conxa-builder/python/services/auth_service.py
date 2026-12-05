@@ -163,7 +163,7 @@ _OPEN_STUDIO_BTN = (
     '<rect x="1" y="2" width="12" height="9" rx="1.5" stroke="#a1a1aa" stroke-width="1.25"/>'
     '<path d="M5 13h4M7 11v2" stroke="#a1a1aa" stroke-width="1.25" stroke-linecap="round"/>'
     "</svg>"
-    "Open Conxa Build Studio"
+    "Open Conxa"
     "</a>"
 )
 

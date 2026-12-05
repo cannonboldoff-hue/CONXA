@@ -19,6 +19,8 @@ from conxa_compile import conxa_runtime
 
 _AWAITING_META = "conxa/awaiting_auth"
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
+_HISTORY_FILE = "run-history.json"
+_HISTORY_MAX = 50
 
 
 class ComputerRuntimeError(RuntimeError):
@@ -59,6 +61,29 @@ def _write_json(path: Path, value: dict[str, Any], mode: int = 0o644) -> None:
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         json.dump(value, handle)
     os.replace(tmp, path)
+
+
+def run_history(root: Path) -> list[dict[str, Any]]:
+    """Newest first. It stays on this computer."""
+    try:
+        runs = json.loads((root / _HISTORY_FILE).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        runs = None
+    if isinstance(runs, list):
+        return runs
+    # Set an unreadable file aside, or the next run would write over the history in it.
+    os.replace(root / _HISTORY_FILE, root / f"{_HISTORY_FILE}.corrupt-{uuid.uuid4().hex[:8]}")
+    return []
+
+
+def record_run(root: Path, entry: dict[str, Any]) -> None:
+    runs = [entry, *run_history(root)][:_HISTORY_MAX]
+    root.mkdir(parents=True, exist_ok=True)
+    tmp = root / f"{_HISTORY_FILE}.tmp"
+    tmp.write_text(json.dumps(runs), encoding="utf-8")
+    os.replace(tmp, root / _HISTORY_FILE)
 
 
 def install_id(data_dir: Path) -> str:

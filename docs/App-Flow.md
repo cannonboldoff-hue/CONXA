@@ -1039,3 +1039,4 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 2. A member of that group opens Conxa, signs in, and opens **My workflows**. Conxa downloads what they may run.
 3. They fill in the values and press **Run**. The run happens on their computer. If a website asks them to sign in, the run waits and starts by itself afterwards.
 4. If the admin takes access away, the workflows leave the computer at the next refresh.
+5. **Recent runs** on the same page shows the last 50 runs. They are kept only on this computer (`computer/run-history.json` in the account folder), without the values typed into the form.

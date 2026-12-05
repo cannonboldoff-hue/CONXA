@@ -32,7 +32,7 @@ export function UpdateRequiredScreen({ currentVersion, latestVersion }: Props) {
 
         <h1 className="mb-1 text-center text-xl font-semibold text-white">Update Required</h1>
         <p className="mb-6 text-center text-sm text-zinc-400">
-          A new version of Conxa Build Studio is available. Please update to continue.
+          A new version of Conxa is available. Please update to continue.
         </p>
 
         <div className="mb-6 space-y-2">

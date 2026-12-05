@@ -315,7 +315,7 @@ Compile/Re-compile opens a log panel under the workflow's row on the Group Page 
 
 ### 2.9a My workflows (`MyWorkflowsPage.tsx`, route `/my-workflows`) — added 2026-12-05
 
-What the admin shared with this person, run on this computer. Opening the page (and **Refresh**) signs the computer in and downloads. Each workflow is a card with its inputs (passwords hidden), a **Run** button, and a plain result line; the engine's own message is behind that line. A person with run permission and no Builder seat sees only this page. Running history and asking during a run come later (LF-3, LF-6).
+What the admin shared with this person, run on this computer. Opening the page (and **Refresh**) signs the computer in and downloads. Each workflow is a card with its inputs (passwords hidden), a **Run** button, and a plain result line; the engine's own message is behind that line. A result also lists any saved files and warnings. **Recent runs** below shows the last 50 runs on this computer (name, time, how long, done or not); typed values are never kept. A person with run permission and no Builder seat sees only this page, with **Sign out** beside Refresh. Asking during a run comes later (LF-6). The app is called **Conxa** on screen since 2026-12-05; older mentions of "Build Studio" in this brief mean the same app.
 
 ---
 
