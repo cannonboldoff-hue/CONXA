@@ -3,6 +3,7 @@ are replaced; the install script itself is run for real under bash with a fake r
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
@@ -169,6 +170,21 @@ def test_pkg_version_keeps_the_numeric_part():
     assert installer_ci._pkg_version("2026.12.3") == "2026.12.3"
     assert installer_ci._pkg_version("1.2.3-beta.1") == "1.2.3"
     assert installer_ci._pkg_version("junk") == "1.0.0"
+
+
+def test_build_log_prints_on_a_cp1252_console(tmp_path, monkeypatch):
+    out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")  # what the Windows build machine gives Python
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+
+    def fake_build(_inputs, _api, out_dir):
+        installer_ci._print_sink({"message": "Running makensis → setup.exe"})
+        (out_dir / "setup.exe").write_bytes(b"x")
+        return out_dir / "setup.exe"
+
+    monkeypatch.setattr(installer_ci, "fetch_inputs", lambda *_a: {})
+    monkeypatch.setattr(installer_ci, "build_windows", fake_build)
+    assert installer_ci.main(["build", "--platform", "win", "--api", "x", "--build-id", "1", "--out", str(tmp_path)]) == 0
 
 
 # ── the install script itself, run for real ────────────────────────────────────────────────

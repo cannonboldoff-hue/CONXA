@@ -232,6 +232,9 @@ def main(argv: list[str] | None = None) -> int:
         if name == "fail":
             p.add_argument("--error", default="")
     args = parser.parse_args(argv)
+    # The Windows runner's console is cp1252, which cannot print the build log's arrows.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
 
     if args.cmd == "build":
         inputs = fetch_inputs(args.api, args.build_id)

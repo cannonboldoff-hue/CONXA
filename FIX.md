@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Building the Windows installer for a customer works again — 2026-12-05**
+Pressing Build Customer Installer failed for Windows because the build machine could not write a special symbol in its progress notes. The notes are now written in a way that machine accepts. This takes effect once the change is saved to the main project.
+— 2026-12-05
+
 **Picking people from suggestions and reading numbers are safer — 2026-12-05**
 A person picked from a suggestion list is now found by what you typed, and the workflow stops if two match. A number read off a page must still be a number, and you are asked before a value is read purely by its position. New releases show up in the chat app without restarting it.
 — 2026-12-05
