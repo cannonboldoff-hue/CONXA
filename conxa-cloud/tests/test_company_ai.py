@@ -100,3 +100,52 @@ def test_the_model_test_says_which_jobs_the_model_can_do():
 def test_an_unreachable_model_is_reported_not_raised():
     found = company_ai.probe(_cfg("http://127.0.0.1:9"))
     assert found["text"] is False and found["problem"]
+
+
+def test_a_model_that_follows_a_reply_shape_is_noted_as_such():
+    model = _Fake(message={"content": '{"n": 7}'})
+    found = company_ai.probe(_cfg(model.url))
+    assert found["json_schema"] is True
+    model.server.shutdown()
+    plain = _Fake(message={"content": "seven"})
+    assert company_ai.probe(_cfg(plain.url))["json_schema"] is False
+    plain.server.shutdown()
+
+
+def test_what_a_test_found_is_kept_for_that_address_and_model_only(tmp_path):
+    path = tmp_path / "caps.json"
+    cfg = {"endpoint": "https://ai.acme.test/v1", "model": "acme-1"}
+    assert company_ai.capabilities(path, "running", cfg) == {}, "never tested: nothing is assumed"
+    company_ai.remember(path, "running", cfg, {"text": True, "json_schema": True, "tools": False, "problem": ""})
+    assert company_ai.capabilities(path, "running", cfg)["json_schema"] is True
+    assert company_ai.capabilities(path, "building", cfg) == {}
+    assert company_ai.capabilities(path, "running", {**cfg, "model": "acme-2"}) == {}
+    path.write_text("{broken")
+    assert company_ai.capabilities(path, "running", cfg) == {}
+
+
+def test_chat_asks_for_the_exact_reply_shape_only_when_given_one():
+    from conxa_compile import run_chat
+    from conxa_core.llm.client import _openai_body_dict
+
+    asked = _openai_body_dict("run_chat", {"user_text": "{}", "model": "m", "response_schema": run_chat.SCHEMA}, json_mode=True)
+    assert asked["response_format"]["type"] == "json_schema"
+    assert asked["response_format"]["json_schema"]["schema"]["required"] == ["tool"]
+    plain = _openai_body_dict("run_chat", {"user_text": "{}", "model": "m"}, json_mode=True)
+    assert plain["response_format"] == {"type": "json_object"}
+
+
+def test_finished_ai_calls_become_one_audit_line_per_job_with_names_and_counts_only(monkeypatch):
+    import backend as app_backend
+
+    sent: list[dict] = []
+    me = app_backend.Backend.__new__(app_backend.Backend)
+    me._ai_jobs, me._ai_jobs_lock = {}, __import__("threading").Lock()
+    monkeypatch.setattr(app_backend, "_AI_JOB_REPORT_S", 3600)  # report by hand, not by timer
+    monkeypatch.setattr(me, "_cloud_json", lambda path, **kw: sent.append({"path": path, **kw["body"]}) or {})
+    for _ in range(3):
+        me._note_ai_job("chat", {"status": "ok", "source": "company", "model": "acme-1; drop"}, "wf 1/../x")
+    me._note_ai_job("chat", {"status": "error"}, "")
+    me._report_ai_jobs()
+    assert sent == [{"path": "/api/v1/audit/ai-jobs", "job": "chat", "source": "company",
+                     "model": "acme-1 drop", "calls": 3, "workflow_id": ""}]

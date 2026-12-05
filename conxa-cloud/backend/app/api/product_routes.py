@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -16,9 +17,11 @@ from app.services.entitlements import ensure_ops_tier
 from app.services.rbac import require_admin
 from app.services.saas import (
     Principal,
-    audit_events_for,
+    audit_month,
     billing_for,
     dashboard_for,
+    ensure_principal,
+    older_audit_month,
     release_for,
     update_release,
     usage_for,
@@ -117,6 +120,7 @@ def list_audit_events(
     outcome: str = "",
     since: float = 0,
     until: float = 0,
+    month: str = "",
     principal: Principal = Depends(current_principal),
 ) -> dict[str, Any]:
     """Audit log visibility is a "basic"+ ops_tier capability — Free has none,
@@ -143,7 +147,19 @@ def list_audit_events(
             and (not until or at <= until)
         )
 
-    rows = ({**e, "actor": e.get("actor") or names.get(e.get("user_id")) or e.get("user_id")}
-            for e in audit_events_for(principal, limit=None))
-    return {"audit_events": [e for e in rows if matches(e)][: max(1, min(limit, 500))]}
+    # The trail is read a month at a time, newest first, until enough entries match: an old workspace never
+    # loads years of history to show its latest hundred. ``older_month`` is what "Show older" asks for next.
+    if month and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise HTTPException(status_code=400, detail="invalid_month")
+    ensure_principal(principal)
+    cap = max(1, min(limit, 500))
+    current = month or time.strftime("%Y-%m", time.gmtime())
+    found: list[dict[str, Any]] = []
+    while True:
+        found += [e for e in ({**e, "actor": e.get("actor") or names.get(e.get("user_id")) or e.get("user_id")}
+                              for e in audit_month(principal.workspace_id, current)) if matches(e)]
+        older = older_audit_month(principal.workspace_id, current)
+        if month or older is None or len(found) >= cap:
+            return {"audit_events": found[:cap], "month": current, "older_month": older}
+        current = older
 

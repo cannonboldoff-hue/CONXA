@@ -154,3 +154,25 @@ test("the waiting queue survives a restart; a broken file means an empty queue",
   fs.writeFileSync(f, "{broken");
   assert.deepStrictEqual(loadQueued(f), []);
 });
+
+test("a scheduled list is run by the app's backend and its own words are what the schedule remembers", async () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const { runListJob } = require("../../app/scheduler_daemon");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-list-"));
+  const schedule = { id: "sch_1", slug: "pay", workspace_id: "w", list: { folder: "C:/in", headers: ["a"], match: { x: "a" } } };
+  const spawnFn = (cmd, args) => {
+    const handlers = {};
+    const job = JSON.parse(fs.readFileSync(args[1], "utf8"));
+    assert.strictEqual(cmd, "backend.exe");
+    assert.deepStrictEqual(args[0], "--run-list");
+    assert.deepStrictEqual(job.list, schedule.list);
+    fs.writeFileSync(job.status_file, JSON.stringify({ message: "3 rows in “x.csv” need a look. Nothing was run." }));
+    setImmediate(() => handlers.exit(3));
+    return { on: (ev, fn) => { handlers[ev] = fn; } };
+  };
+  const done = await runListJob(schedule, { dataDir: dir, env: { CONXA_LIST_BACKEND: "backend.exe" }, spawnFn });
+  assert.deepStrictEqual(done, { code: 3, message: "3 rows in “x.csv” need a look. Nothing was run." });
+  const none = await runListJob(schedule, { dataDir: dir, env: {}, spawnFn });
+  assert.strictEqual(none.code, 3);
+  assert.match(none.message, /Open Conxa/);
+});

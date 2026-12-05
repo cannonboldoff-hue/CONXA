@@ -67,6 +67,18 @@ function _validate(fields) {
   if (fields.inputs !== undefined && fields.inputs !== null && (typeof fields.inputs !== "object" || Array.isArray(fields.inputs))) {
     throw new Error("inputs must be an object");
   }
+  if (fields.list !== undefined && fields.list !== null) _validateList(fields.list);
+}
+
+// A scheduled list: the folder to take the newest list from and how its columns fill the form. Names only, no values.
+function _validateList(list) {
+  const isMap = (o) => o && typeof o === "object" && !Array.isArray(o);
+  if (!isMap(list) || typeof list.folder !== "string" || !list.folder.trim()) throw new Error("list needs a folder");
+  if (!Array.isArray(list.headers) || list.headers.length > 200 || !list.headers.every((h) => typeof h === "string")) {
+    throw new Error("list needs its column names");
+  }
+  if (!isMap(list.match) || !Object.values(list.match).every((c) => typeof c === "string")) throw new Error("list needs its column match");
+  if (list.readings !== undefined && !isMap(list.readings)) throw new Error("list readings must be an object");
 }
 
 function createStore(opts) {
@@ -141,6 +153,7 @@ function createStore(opts) {
       enabled: fields.enabled === undefined ? true : !!fields.enabled,
       catchup_grace_minutes: fields.catchup_grace_minutes === undefined ? 60 : Number(fields.catchup_grace_minutes),
       inputs_enc: Object.keys(inputs).length ? encryptFn(key, inputs) : null,
+      ...(fields.list ? { list: { folder: String(fields.list.folder), headers: fields.list.headers, match: fields.list.match, readings: fields.list.readings || {} } } : {}),
       created_at: nowIso(),
       updated_at: nowIso(),
       last_slot_fired: null,

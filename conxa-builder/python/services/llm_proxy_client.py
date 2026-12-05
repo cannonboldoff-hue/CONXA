@@ -193,7 +193,8 @@ class LLMProxyClient:
         result = company_ai.ask(own, task, payload, budget_ms, error_detail=detail)
         if self._on_api_call is not None:
             self._on_api_call({"task": task, "kind": kind, "duration_ms": int((time.monotonic() - t0) * 1000),
-                               "status": "ok" if result is not None else "error"})
+                               "status": "ok" if result is not None else "error",
+                               "source": "gateway" if own.get("gateway") else "company", "model": own.get("model") or ""})
         if result is None:
             raise ProxyUnavailable(
                 "Your company's AI did not answer. Nothing was sent anywhere else.", error_detail=detail[:8])

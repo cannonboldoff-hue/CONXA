@@ -2,8 +2,20 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Your company can keep its AI key off every computer, and chat can run on the computer itself — 2026-12-06**
+Before, a company using its own AI had to hand its secret key to every computer, and chat always had to go over the internet. Now a company can use a gateway so computers only carry a short pass that stops working when someone is removed. Chat can also run on computers with 12 GB of memory or more, with the admin choosing what smaller computers do. The audit page now shows which AI did each job and loads older months only when you ask.
+— 2026-12-06
+
+**The product plan now reads in plain business language — 2026-12-06**
+The product plan was written for engineers, full of how the software works inside. It now explains, in everyday words, what a customer gets: hours back, data that stays in the office, a fixed price, and control for the admin. The engineer version is kept in the archive.
+— 2026-12-06
+
 **Scheduled workflows now start by themselves and take turns with yours — 2026-12-06**
 After restarting the computer, scheduled workflows only started once you had opened Conxa, and a scheduled run could start while you were running something yourself. Now the scheduler starts when you sign in to the computer, and every workflow waits for its turn so only one runs at a time. A run that was waiting keeps its place if the computer restarts, and signing out of Conxa stops the scheduler.
+— 2026-12-06
+
+**The product plan is now exact, and shows why Conxa wins — 2026-12-06**
+The product plan used loose words like "about" and "to confirm", so readers could take it different ways. Every term now has one meaning, every rule and target has an exact number, and each item still waiting for the owner's decision is in one list. A new section lists what makes Conxa different, and a table compares it with AI browser agents, RPA tools and other automation products.
 — 2026-12-06
 
 **The product plan now describes the local-first Conxa — 2026-12-06**
@@ -14,3 +26,6 @@ The main product plan still described Conxa as a tool for outside AI assistants,
 The website still talked about a separate installer, Claude Desktop and per-person Execute seats, and chat in the app was billed under an old Execute label. The website, terms and privacy now describe the single Conxa app, chat counts against the shared AI credits with no extra seat, and everyone is asked to accept the new terms once. Downloads are now named Conxa.
 — 2026-12-06
 
+**Lists now understand dates and numbers, and can run by themselves — 2026-12-06**
+A list could be run row by row, but a date like 03/04/2026 or a number like 1.234,56 could be read the wrong way round, and the list only ran while you sat at the screen. Conxa now asks how the file writes dates and numbers before anything runs, stops at once when a website is down instead of trying three more rows, and can run the newest list in a folder at a time you pick, even when Conxa is closed. If something looks different it stops and tells you why instead of guessing.
+— 2026-12-06

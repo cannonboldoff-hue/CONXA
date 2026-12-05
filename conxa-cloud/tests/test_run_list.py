@@ -92,7 +92,9 @@ def test_results_go_to_a_file_beside_the_list(tmp_path):
 
 
 @pytest.mark.parametrize("result,word", [({"ok": False, "message": "x", "signed_out": True}, "sign"),
-                                         ({"ok": False, "message": "x", "ask": {}}, "question")])
+                                         ({"ok": False, "message": "x", "ask": {}}, "question"),
+                                         ({"ok": False, "message": "x", "kind": "fault:network"}, "not answering"),
+                                         ({"ok": False, "message": "x", "kind": "fault:rate_limited"}, "not answering")])
 def test_the_list_stops_when_the_next_row_cannot_do_better(tmp_path, result, word):
     got = _batch(tmp_path).step(lambda v: result)
     assert word in got["stopped"] and got["remaining"] == 4   # the row that met it is never repeated
@@ -165,3 +167,78 @@ def test_the_ai_is_asked_about_columns_only_when_the_person_asks(monkeypatch, tm
     assert asked == []
     assert app.cmd_list_suggest(who, "2")["match"] == {"invoice_number": "Bill", "amount": "Total"}
     assert asked == ["run_list_match"]
+
+
+def test_a_failure_about_one_rows_data_does_not_stop_the_list_at_once(tmp_path):
+    b = _batch(tmp_path)
+    for kind in ("fault:validation", "fault:duplicate"):
+        got = b.step(lambda v, kind=kind: {"ok": False, "message": "no", "kind": kind})
+        assert got["stopped"] is None, "one bad row is only that row's trouble"
+
+
+# ── dates and numbers ──
+
+@pytest.mark.parametrize("value,reading,want", [
+    ("05/01/2026", {"kind": "date", "order": "DMY"}, "2026-01-05"),
+    ("05/01/2026", {"kind": "date", "order": "MDY"}, "2026-05-01"),
+    ("2026-01-05", {"kind": "date", "order": "YMD"}, "2026-01-05"),
+    ("5.1.26", {"kind": "date", "order": "DMY"}, "2026-01-05"),
+    ("1.234,56", {"kind": "number", "decimal": ",", "thousands": "."}, "1234.56"),
+    ("1,234.56", {"kind": "number", "decimal": ".", "thousands": ","}, "1234.56"),
+    ("12,5", {"kind": "number", "decimal": ",", "thousands": ""}, "12.5"),
+    ("anything", {}, "anything"),
+])
+def test_a_value_is_read_the_way_the_file_writes_it(value, reading, want):
+    assert run_list.normalize(value, reading) == want
+
+
+@pytest.mark.parametrize("value,reading", [
+    ("31/02/2026", {"kind": "date", "order": "DMY"}), ("tomorrow", {"kind": "date", "order": "DMY"}),
+    ("13/13/2026", {"kind": "date", "order": "MDY"}), ("12 apples", {"kind": "number", "decimal": ".", "thousands": ","}),
+])
+def test_a_value_that_does_not_fit_its_reading_is_refused_not_guessed(value, reading):
+    with pytest.raises(run_list.ListError):
+        run_list.normalize(value, reading)
+
+
+def test_code_decides_only_what_the_whole_column_proves():
+    assert run_list.infer_reading(["13/01/2026", "05/02/2026"]) == {"kind": "date", "order": "DMY"}
+    assert run_list.infer_reading(["01/13/2026", "05/02/2026"]) == {"kind": "date", "order": "MDY"}
+    assert run_list.infer_reading(["2026-01-05"]) == {"kind": "date", "order": "YMD"}
+    assert run_list.infer_reading(["05/01/2026", "06/02/2026"]) is None, "05/01 is 5 January or 1 May"
+    assert run_list.infer_reading(["1.234,56", "2.000,5"]) == {"kind": "number", "decimal": ",", "thousands": "."}
+    assert run_list.infer_reading(["12,5", "7"]) is None, "12,5 could be twelve and a half or twelve thousand five"
+    assert run_list.infer_reading(["INV-1"]) is None
+
+
+def test_the_model_is_only_asked_about_what_code_could_not_settle_and_never_about_a_secret():
+    headers, rows = ["Due", "Amount", "Password"], [{"Due": "05/01/2026", "Amount": "7", "Password": "01/02/2003"}]
+    fields = [{"name": "due"}, {"name": "amount"}, {"name": "pw", "sensitive": True}]
+    match = {"due": "Due", "amount": "Amount", "pw": "Password"}
+    ask = json.loads(run_list.readings_payload(headers, rows, match, fields)["user_text"])
+    assert [f["field"] for f in ask["fields"]] == ["due"]
+    assert run_list.readings_payload(headers, rows, match, fields, skip={"due"}) is None
+
+
+def test_only_readings_code_knows_are_kept_from_the_model():
+    fields = [{"name": "due"}, {"name": "amount"}]
+    reply = {"due": {"kind": "date", "order": "DMY"}, "amount": {"kind": "number", "decimal": "!", "thousands": ""},
+             "other": {"kind": "date", "order": "DMY"}, "x": "y"}
+    assert run_list.read_readings(reply, fields) == {"due": {"kind": "date", "order": "DMY"}}
+
+
+def test_the_check_names_every_row_whose_date_cannot_be_read_before_anything_runs(tmp_path):
+    rows = [{"Due": "05/01/2026"}, {"Due": "31/02/2026"}, {"Due": "soon"}]
+    problems = run_list.check(rows, {"due": "Due"}, [{"name": "due"}], {"due": {"kind": "date", "order": "DMY"}})
+    assert [p["row"] for p in problems] == [2, 3] and "date" in problems[0]["unreadable"]
+
+
+def test_a_confirmed_reading_is_what_every_row_is_given_and_is_part_of_the_lists_identity(tmp_path):
+    path = _csv(tmp_path, "Due\n05/01/2026\n")
+    reading = {"due": {"kind": "date", "order": "DMY"}}
+    one = run_list.open_batch(tmp_path / "j", path, "w", "pay", {"due": "Due"}, readings=reading)
+    other = run_list.open_batch(tmp_path / "j", path, "w", "pay", {"due": "Due"}, readings={"due": {"kind": "date", "order": "MDY"}})
+    assert one.id != other.id, "the same file read two ways is two lists"
+    seen = []
+    one.step(lambda v: seen.append(v) or {"ok": True, "message": "Done."})
+    assert seen == [{"due": "2026-01-05"}]

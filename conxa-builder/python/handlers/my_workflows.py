@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 from handlers.protocol import _CommandError
@@ -88,12 +90,30 @@ class MyWorkflowsMixin:
 
     def cmd_run_chat_info(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Said under the chat box before anything is sent."""
-        return {"goes_to": self._chat_goes_to()}
+        return {"goes_to": self._chat_goes_to(), "local": self._local_ai_note()}
+
+    def _local_ai_note(self) -> str:
+        """Said next to the chat box while the model for chat on this computer is being fetched, or cannot be."""
+        from services.llm_proxy_client import CloudUnreachable
+
+        try:
+            if not self._computer_cfg("running").get("chat_local"):
+                return ""
+        except CloudUnreachable:
+            return ""
+        mine = self._local_ai()
+        mine.download_in_background()
+        state = mine.status()
+        if state["state"] == "downloading":
+            return f"Getting chat ready on this computer ({state['progress']}%)."
+        return state["why"] if state["state"] in ("unsupported", "failed") else ""
 
     def _chat_goes_to(self) -> str:
         from services.llm_proxy_client import CloudUnreachable
 
         try:
+            if self._chat_is_local():
+                return "this computer"
             return "your company's AI" if self._running_ai() is not None else "Conxa's AI"
         except CloudUnreachable as exc:
             raise _CommandError("cloud_unreachable", str(exc)) from exc
@@ -215,8 +235,11 @@ class MyWorkflowsMixin:
         saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
         known = saved.get("headers") == headers
         match = run_list.read_match(saved.get("match"), headers, flow["inputs"]) if known else run_list.guess(headers, flow["inputs"])
+        readings = (saved.get("readings") or {}) if known else {}
         return {"headers": headers, "rows": len(rows), "sample": rows[:3], "match": match,
-                "matched_by": "saved" if known else "names"}
+                "matched_by": "saved" if known else "names",
+                # Dates and numbers the code is sure about, unless the person already confirmed them for this file.
+                "readings": readings or run_list.guess_readings(rows, match)}
 
     def cmd_list_suggest(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The person asked the Running AI which column is which. It sees the column names and three rows."""
@@ -227,7 +250,15 @@ class MyWorkflowsMixin:
             reply = self._ask_running_ai(run_list.match_payload(headers, rows, flow["inputs"]), "run_list_match")
         except RuntimeError as exc:
             raise _CommandError("ai_unavailable", "The AI could not be used just now. Pick the columns yourself.") from exc
-        return {"match": {**run_list.read_match(reply, headers, flow["inputs"]), **run_list.guess(headers, flow["inputs"])}}
+        match = {**run_list.read_match(reply, headers, flow["inputs"]), **run_list.guess(headers, flow["inputs"])}
+        readings = run_list.guess_readings(rows, match)
+        ask = run_list.readings_payload(headers, rows, match, flow["inputs"], skip=set(readings))
+        if ask is not None:
+            try:
+                readings = {**run_list.read_readings(self._ask_running_ai(ask, "run_list_readings"), flow["inputs"]), **readings}
+            except RuntimeError:
+                pass   # the match is still useful; the person sets the readings by hand
+        return {"match": match, "readings": readings}
 
     def cmd_list_start(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Check every row, then write the list down. Nothing runs until the first step."""
@@ -236,19 +267,48 @@ class MyWorkflowsMixin:
 
         flow, headers, rows = self._list_target(payload)
         match = run_list.read_match(payload.get("match"), headers, flow["inputs"])
-        problems = run_list.check(rows, match, flow["inputs"])
+        readings = run_list.read_readings(payload.get("readings"), flow["inputs"])
+        problems = run_list.check(rows, match, flow["inputs"], readings)
         if problems:
             return {"problems": problems[:20], "problem_rows": len(problems)}
         try:
             batch = run_list.open_batch(cr.home() / "lists", str(payload.get("path")), flow["workspace_id"],
-                                        flow["skill"], match, restart=bool(payload.get("restart")))
+                                        flow["skill"], match, restart=bool(payload.get("restart")), readings=readings)
         except (run_list.ListError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
         saved = _saved_matches()
-        saved[f"{flow['workspace_id']}:{flow['skill']}"] = {"headers": headers, "match": match}
+        saved[f"{flow['workspace_id']}:{flow['skill']}"] = {"headers": headers, "match": match, "readings": readings}
         cr.home().mkdir(parents=True, exist_ok=True)
         (cr.home() / _MATCHES).write_text(json.dumps(saved), encoding="utf-8")
         return {**batch.summary(), "problems": []}
+
+    def cmd_list_schedule(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Run the newest list in a folder at a set time, with Conxa closed. The columns must be the ones just opened."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_list
+        from conxa_compile.runtime_tool import RuntimeToolError
+
+        flow, headers, _rows = self._list_target(payload)
+        folder = Path(str(payload.get("folder") or "")).expanduser()
+        if not folder.is_dir():
+            raise _CommandError("list_problem", "That folder was not found.")
+        cron = str(payload.get("cron") or "")
+        if not re.fullmatch(r"\d{1,2} \d{1,2} \* \* (\*|[0-6](,[0-6])*|1-5)", cron):
+            raise _CommandError("list_problem", "Pick a time for the list to run.")
+        match = run_list.read_match(payload.get("match"), headers, flow["inputs"])
+        readings = run_list.read_readings(payload.get("readings"), flow["inputs"])
+        try:
+            conxa_dir, data_dir = cr.prepare()
+            reply = cr.call_tool(conxa_dir, data_dir)("create_schedule", {
+                "slug": flow["skill"], "workspace_id": flow["workspace_id"], "cron": cron,
+                "name": f"{flow.get('name') or flow['skill']} – list from {folder.name}",
+                "list": {"folder": str(folder), "headers": headers, "match": match, "readings": readings}})
+            started = cr.start_scheduler(conxa_dir, data_dir)
+        except (cr.ComputerRuntimeError, RuntimeToolError, OSError) as exc:
+            raise _CommandError("list_problem", str(exc)) from exc
+        if reply.get("isError"):
+            raise _CommandError("list_problem", cr._text(reply))
+        return {"ok": True, "folder": str(folder), "cron": cron, "running": started}
 
     def cmd_list_step(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Run exactly one row. The window calls this again for the next, so it can stop between any two."""

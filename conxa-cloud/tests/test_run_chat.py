@@ -64,6 +64,9 @@ def test_asking_in_chat_only_proposes_and_runs_nothing(monkeypatch, tmp_path):
         def _running_ai(self):
             return None
 
+        def _chat_is_local(self):
+            return False
+
     got = App().cmd_run_chat({"message": "pay INV-7"}, "1")
     assert got["reply"]["tool"] == "run" and got["goes_to"] == "Conxa's AI"
     assert "pay INV-7" in json.dumps(App.asked)
@@ -117,3 +120,18 @@ def test_a_person_can_see_and_remove_what_they_scheduled(monkeypatch, tmp_path):
          "next_run_at": "2026-12-06T00:30:00.000Z", "last": "failed"}]}
     app.cmd_my_schedule_delete({"id": "sch_1"}, "3")
     assert made[-1] == ("delete_schedule", {"id": "sch_1"})
+
+
+def test_the_bake_off_cases_are_ones_the_menu_can_actually_answer():
+    import json
+    from pathlib import Path
+
+    fixture = json.loads((Path(__file__).parent / "fixtures" / "run_chat_cases.json").read_text(encoding="utf-8"))
+    flows = fixture["workflows"]
+    for case in fixture["cases"]:
+        want = case["expect"]
+        reply = {"tool": want["tool"], **{k: v for k, v in want.items() if k != "tool"}}
+        got = run_chat.read(reply, flows)
+        assert got["tool"] == want["tool"], case["say"]
+        if want["tool"] in ("run", "schedule"):
+            assert got["skill"] == flows[want["workflow"] - 1]["skill"]

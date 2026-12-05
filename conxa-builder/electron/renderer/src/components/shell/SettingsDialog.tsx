@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogOut, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
-import { companyAi, testCompanyAi } from '@/api/companyAiApi'
+import { companyAi, testCompanyAi, type AiJob } from '@/api/companyAiApi'
 import { getStudioSettings, setStudioSettings } from '@/api/conversationApi'
 import { errorMessage } from '@/api/workflowApi'
 import { EntitlementMeters } from '@/components/EntitlementMeters'
@@ -63,40 +63,51 @@ function SignInLockRow() {
 const AI_JOBS = [
   ['text', 'Understands text'],
   ['json', 'Gives answers Conxa can read'],
+  ['json_schema', 'Follows an exact answer shape'],
   ['screenshots', 'Reads screenshots'],
   ['tools', 'Can drive a browser to fix a run'],
 ] as const
 
-/** Shown only when the admin put building on the company's own AI. */
+/** One AI setting, shown only when the admin put that job on the company's own AI. */
+function CompanyAiJob({ job, label, model, note }: { job: AiJob; label: string; model: string; note: string }) {
+  const test = useMutation({ mutationFn: () => testCompanyAi(job) })
+  return (
+    <Row label={label}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1">Your company’s own ({model}). {note}</span>
+        <Button variant="outline" size="sm" disabled={test.isPending} onClick={() => test.mutate()}>
+          {test.isPending ? 'Testing…' : 'Test this model'}
+        </Button>
+      </div>
+      {test.data && (
+        <ul role="status" className="mt-2 space-y-1 text-sm">
+          {test.data.problem && <li className="text-status-warn">{test.data.problem}</li>}
+          {AI_JOBS.map(([key, text]) => (
+            <li key={key} className="text-[var(--text-secondary)]">
+              {test.data[key] ? '✓ ' : '✗ '}
+              {text}
+              {!test.data[key] && ': no'}
+            </li>
+          ))}
+        </ul>
+      )}
+      {test.error && <p role="alert" className="mt-2 text-sm text-status-error">{errorMessage(test.error, 'The test could not run.')}</p>}
+    </Row>
+  )
+}
+
 function CompanyAiRow() {
   const q = useQuery({ queryKey: ['company-ai'], queryFn: companyAi, retry: false, refetchOnMount: 'always' })
-  const test = useMutation({ mutationFn: testCompanyAi })
-  if (!q.data?.uses_company) return null
+  if (!q.data?.uses_company && !q.data?.running.uses_company) return null
   return (
-    <div className={cn(BOX, 'mt-3')}>
-      <Row label="AI for building">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="min-w-0 flex-1">
-            Your company’s own ({q.data.model}). {q.data.watches_video ? 'The recording video still goes to Conxa.' : 'The recording video isn’t sent anywhere.'}
-          </span>
-          <Button variant="outline" size="sm" disabled={test.isPending} onClick={() => test.mutate()}>
-            {test.isPending ? 'Testing…' : 'Test this model'}
-          </Button>
-        </div>
-        {test.data && (
-          <ul role="status" className="mt-2 space-y-1 text-sm">
-            {test.data.problem && <li className="text-status-warn">{test.data.problem}</li>}
-            {AI_JOBS.map(([key, label]) => (
-              <li key={key} className="text-[var(--text-secondary)]">
-                {test.data[key] ? '✓ ' : '✗ '}
-                {label}
-                {!test.data[key] && ': no'}
-              </li>
-            ))}
-          </ul>
-        )}
-        {test.error && <p role="alert" className="mt-2 text-sm text-status-error">{errorMessage(test.error, 'The test could not run.')}</p>}
-      </Row>
+    <div className={cn(BOX, 'mt-3 space-y-3')}>
+      {q.data.uses_company && (
+        <CompanyAiJob job="building" label="AI for building" model={q.data.model}
+          note={q.data.watches_video ? 'The recording video still goes to Conxa.' : 'The recording video isn’t sent anywhere.'} />
+      )}
+      {q.data.running.uses_company && (
+        <CompanyAiJob job="running" label="AI for running" model={q.data.running.model} note="Used for chat and for reading lists." />
+      )}
     </div>
   )
 }

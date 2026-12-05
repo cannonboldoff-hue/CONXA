@@ -989,6 +989,8 @@ computer, and whether it finished. The admin filters by person, workflow, outcom
 column fills which field (the AI can suggest), every row is checked, they confirm how many times it will run, and rows run one
 at a time with a Stop button. A results file appears next to their list.
 
+**List dates and numbers; lists by themselves** (2026-12-06): when a column holds dates or numbers the person confirms how the file writes them (day/month/year and so on) before anything runs; Conxa guesses first and the AI suggestion fills the rest on request. Under the same list the person can pick a time and a folder: at that time Conxa runs the newest list there, even with Conxa closed, moves the finished list to a "done" folder, and stops with a plain reason and a notice if the columns changed or a row needs a look.
+
 **Chat** (2026-12-05): on My workflows a person can type what they want. The app shows what their workflows are, how recent
 runs went, or the filled-in form to run or schedule one; their button does it. A line under the box says whose AI gets the
 message. Scheduled workflows are listed with a Remove button.

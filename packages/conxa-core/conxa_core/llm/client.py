@@ -226,6 +226,14 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "Reply with ONLY a JSON object of {field name: column name}. Use names exactly as given. "
         "Leave out a field when no column clearly holds it. Never invent a column."
     ),
+    # JSON: how a spreadsheet writes dates and numbers. conxa_compile/run_list.py keeps only the readings it knows.
+    "run_list_readings": (
+        "You tell how a spreadsheet column writes dates or numbers. You get fields, each with a few example values. "
+        "Reply with ONLY a JSON object of {field name: reading}. A date reading is "
+        "{\"kind\": \"date\", \"order\": \"DMY\" or \"MDY\" or \"YMD\"}. A number reading is "
+        "{\"kind\": \"number\", \"decimal\": \".\" or \",\", \"thousands\": \".\" or \",\" or \" \" or \"\"}. "
+        "Leave a field out when the examples do not settle it or it is neither a date nor a number. Never guess."
+    ),
     # JSON: is the person's message a command for one of the actions available right now?
     "chat_route_intent": (
         "The person is chatting inside a Build Studio workflow conversation. You get the "
@@ -1156,6 +1164,7 @@ TASK_OUTPUT_BUDGET: dict[str, int] = {
     "chat_route_intent": 1024,
     "run_chat": 512,
     "run_list_match": 512,
+    "run_list_readings": 512,
     "workflow_understanding": 2048,
     "thread_summarize": 2048,
     "compile_recap": 1024,
@@ -1193,7 +1202,12 @@ def _openai_body_dict(task: str, payload: dict[str, Any], *, json_mode: bool) ->
     if budget is not None:
         body["max_tokens"] = budget
     if json_mode:
-        body["response_format"] = {"type": "json_object"}
+        # A caller that knows its model took a schema test asks for the reply's exact shape; anyone else gets plain JSON.
+        schema = payload.get("response_schema")
+        body["response_format"] = (
+            {"type": "json_schema", "json_schema": {"name": "reply", "schema": schema}}
+            if isinstance(schema, dict) else {"type": "json_object"}
+        )
     # Tool-calling passthrough — only execute_chat's caller-built payload ever
     # sets these, so this is a no-op for every other task's payload shape.
     if payload.get("tools"):

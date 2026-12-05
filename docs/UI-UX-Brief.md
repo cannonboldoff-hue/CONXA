@@ -323,6 +323,8 @@ What the admin shared with this person, run on this computer. Opening the page (
 example value, **Check the list**, **Let AI suggest the columns** with what it would see, missing rows named by number, the
 "runs N times" sentence with **Run N rows**, progress, **Stop after this row**, and the results file's place.
 
+**List readings and schedule** (2026-12-06): a column of dates or numbers gets one extra dropdown, "<field> is written", with example forms (31/12/2026, 1.234,56). Below the column dropdowns a quiet block, "Or run it by itself", has a time, a Weekdays only box and **Choose the folder and schedule**; the result is one plain sentence saying when and from where.
+
 **Chat box** (2026-12-05): above the workflows. One line input, Send, and a sentence saying where messages go and that
 run results never do. Answers are plain sentences or the workflow's own form with values filled in (button **Run** or
 **Schedule it**). **Scheduled** lists what runs by itself, with **Remove**.

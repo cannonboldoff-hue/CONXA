@@ -2,21 +2,46 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import type { MyWorkflow } from '@/api/myWorkflowsApi'
-import { openList, startList, stepList, suggestColumns, type ListFile, type ListProgress, type ListStart } from '@/api/runListApi'
+import { openList, scheduleList, startList, stepList, suggestColumns, type ListFile, type ListProgress, type ListStart, type Reading, type Readings } from '@/api/runListApi'
 import { errorMessage } from '@/api/workflowApi'
 import { Button } from '@/components/ui/button'
 
 const muted = 'text-sm text-[#a3a3a3]'
+
+const READING_CHOICES: Record<string, Reading> = {
+  DMY: { kind: 'date', order: 'DMY' },
+  MDY: { kind: 'date', order: 'MDY' },
+  YMD: { kind: 'date', order: 'YMD' },
+  'dot,': { kind: 'number', decimal: '.', thousands: ',' },
+  'comma.': { kind: 'number', decimal: ',', thousands: '.' },
+  'comma ': { kind: 'number', decimal: ',', thousands: ' ' },
+  'comma-': { kind: 'number', decimal: ',', thousands: '' },
+}
+const READING_LABELS: Record<string, string> = {
+  DMY: 'day / month / year (31/12/2026)',
+  MDY: 'month / day / year (12/31/2026)',
+  YMD: 'year / month / day (2026-12-31)',
+  'dot,': '1,234.56',
+  'comma.': '1.234,56',
+  'comma ': '1 234,56',
+  'comma-': '1234,56',
+}
+const readingKey = (r: Reading) =>
+  r.kind === 'date' ? r.order : r.decimal === '.' ? 'dot,' : r.thousands === '.' ? 'comma.' : r.thousands === ' ' ? 'comma ' : 'comma-'
 
 /** One workflow, once per row of a spreadsheet: match the columns, check every row, confirm, then run. */
 export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
   const [path, setPath] = useState('')
   const [file, setFile] = useState<ListFile>()
   const [match, setMatch] = useState<Record<string, string>>({})
+  const [readings, setReadings] = useState<Readings>({})
   const [checked, setChecked] = useState<ListStart>()
   const [progress, setProgress] = useState<ListProgress>()
   const [busy, setBusy] = useState<'' | 'reading' | 'running'>('')
   const [problem, setProblem] = useState('')
+  const [at, setAt] = useState('08:00')
+  const [weekdays, setWeekdays] = useState(false)
+  const [scheduled, setScheduled] = useState('')
   const stop = useRef(false)
   const qc = useQueryClient()
   useEffect(() => {
@@ -46,14 +71,25 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
       setPath(picked[0])
       setFile(opened)
       setMatch(opened.match)
+      setReadings(opened.readings)
       setChecked(undefined)
       setProgress(undefined)
+      setScheduled('')
+    })
+
+  const schedule = () =>
+    attempt('reading', async () => {
+      const picked = await window.conxa.pickFile({ directory: true })
+      if (!picked?.[0]) return
+      const [h, m] = at.split(':').map(Number)
+      const done = await scheduleList(workflow, path, picked[0], `${m} ${h} * * ${weekdays ? '1-5' : '*'}`, match, readings)
+      setScheduled(`${weekdays ? 'Every weekday' : 'Every day'} at ${at}, the newest list in ${done.folder} will be run, even when Conxa is closed.${done.running ? '' : ' Open Conxa again if it does not start.'}`)
     })
 
   const check = (restart: boolean) =>
     attempt('reading', async () => {
       setProgress(undefined)
-      setChecked(await startList(workflow, path, match, restart))
+      setChecked(await startList(workflow, path, match, readings, restart))
     })
 
   const run = (batchId: string) =>
@@ -91,6 +127,7 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
                 disabled={busy !== ''}
                 onChange={(e) => {
                   setMatch((m) => ({ ...m, [i.name]: e.target.value }))
+                  setReadings(({ [i.name]: _gone, ...rest }) => rest)
                   setChecked(undefined)
                 }}
               >
@@ -104,6 +141,24 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
               </select>
             </label>
           ))}
+          {workflow.inputs.filter((i) => readings[i.name]).map((i) => (
+            <label key={`reading-${i.name}`} className="flex items-center justify-between gap-3 text-sm text-[#a3a3a3]">
+              <span>{i.label || i.name.replace(/_/g, ' ')} is written</span>
+              <select
+                className="rounded-md border border-white/10 bg-[#111] px-2 py-1 text-[#e8e6e3]"
+                value={readingKey(readings[i.name])}
+                disabled={busy !== ''}
+                onChange={(e) => {
+                  setReadings((r) => ({ ...r, [i.name]: READING_CHOICES[e.target.value] }))
+                  setChecked(undefined)
+                }}
+              >
+                {Object.entries(READING_LABELS).filter(([k]) => READING_CHOICES[k].kind === readings[i.name].kind).map(([k, label]) => (
+                  <option key={k} value={k}>{label}</option>
+                ))}
+              </select>
+            </label>
+          ))}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={() => check(false)}>
               Check the list
@@ -113,18 +168,36 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
               size="sm"
               variant="ghost"
               disabled={busy !== ''}
-              onClick={() => attempt('reading', async () => setMatch((await suggestColumns(workflow, path)).match))}
+              onClick={() =>
+                attempt('reading', async () => {
+                  const got = await suggestColumns(workflow, path)
+                  setMatch(got.match)
+                  setReadings(got.readings)
+                })
+              }
             >
               Let AI suggest the columns
             </Button>
             <span className="text-xs text-[#8e8e8e]">The AI would see the column names and the first three rows.</span>
           </div>
 
+          <div className="space-y-1 border-t border-white/[0.08] pt-2">
+            <p className={muted}>Or run it by itself: pick a folder where new lists are dropped. Finished lists move to a “done” folder inside it.</p>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-[#a3a3a3]">
+              <input type="time" aria-label="Time of day" className="rounded-md border border-white/10 bg-[#111] px-2 py-1 text-[#e8e6e3]" value={at} onChange={(e) => setAt(e.target.value || '08:00')} />
+              <label className="flex items-center gap-1">
+                <input type="checkbox" checked={weekdays} onChange={(e) => setWeekdays(e.target.checked)} /> Weekdays only
+              </label>
+              <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={schedule}>Choose the folder and schedule</Button>
+            </div>
+            {scheduled && <p role="status" className="text-sm text-[#e8e6e3]">{scheduled}</p>}
+          </div>
+
           {checked && checked.problems.length > 0 && (
             <div role="alert" className="text-sm text-amber-400">
-              <p>Nothing was run. {checked.problem_rows} rows are missing something:</p>
+              <p>Nothing was run. {checked.problem_rows} rows need a look:</p>
               {checked.problems.slice(0, 5).map((p) => (
-                <p key={p.row}>Row {p.row}: {p.missing.join(', ')}</p>
+                <p key={p.row}>Row {p.row}: {p.unreadable ?? p.missing.join(', ')}</p>
               ))}
             </div>
           )}

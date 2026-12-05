@@ -94,10 +94,14 @@ export function fetchSubscription(): Promise<SubscriptionResponse> {
 /** Applied by the server across the whole trail, before the newest `limit` are returned. */
 export type AuditFilters = { person?: string; workflow?: string; outcome?: 'ok' | 'failed'; since?: number; until?: number }
 
-export function fetchAuditEvents(limit = 100, filters: AuditFilters = {}): Promise<{ audit_events: AuditEvent[] }> {
+export type AuditPage = { audit_events: AuditEvent[]; month: string; older_month: string | null }
+
+/** One page is the newest months that fill `limit`; `month` asks for exactly one older month. */
+export function fetchAuditEvents(limit = 100, filters: AuditFilters = {}, month = ''): Promise<AuditPage> {
   const query = new URLSearchParams({ limit: String(limit) })
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key, String(value))
-  return apiFetch(`/audit-events?${query}`).then((r) => json<{ audit_events: AuditEvent[] }>(r))
+  if (month) query.set('month', month)
+  return apiFetch(`/audit-events?${query}`).then((r) => json<AuditPage>(r))
 }
 
 export type MachineDevice = {
@@ -128,9 +132,11 @@ export type AiSetting = {
   endpoint?: string
   model?: string
   vision_model?: string
-  auth?: 'bearer' | 'api_key_header'
+  auth?: 'bearer' | 'api_key_header' | 'conxa_ticket'
   video?: 'skip' | 'conxa'
   has_key?: boolean
+  chat_local?: boolean
+  chat_fallback?: 'running_ai' | 'none'
 }
 
 export type AiSettings = Record<AiJob, AiSetting>

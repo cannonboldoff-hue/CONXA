@@ -924,11 +924,13 @@ Recorded steps, page details and chats are stored in the cloud, unencrypted in t
 
 ---
 
-## SG-32 — A company AI key is sent to company computers (2026-12-05)
+## SG-32 — A company AI key is sent to company computers (2026-12-05; gateway added 2026-12-06)
 
-**Component:** `GET /api/v1/workspace/ai/computer`, `services/company_ai.py`. **Severity:** Medium. **Status:** accepted by design.
+**Component:** `GET /api/v1/workspace/ai/computer`, `services/company_ai.py`, `services/ai_gateway.py`. **Severity:** Medium. **Status:** mitigated by a gateway mode; the raw-key mode stays and is warned about in the dashboard.
 
-Direct mode needs the key on the computer. It goes only to the desktop app (never the dashboard), the building key only to
-Builders, is held in memory and not logged. A person who controls their own computer can still extract it. Reduce: use a
-company gateway address with per-use limits instead of the real provider key. A removed person gets nothing new, but a key
-they already had stays valid until the admin rotates it.
+Raw-key mode needs the key on the computer. It goes only to the desktop app (never the dashboard), the building key only to
+Builders, is held in memory and not logged. A person who controls their own computer can still extract it, and a key they
+already had stays valid until the admin rotates it. **Gateway mode** (`auth: conxa_ticket`) closes this: no key leaves the
+cloud or sits on a computer. Each computer gets a 15-minute signed ticket and the company's gateway verifies it with Conxa
+(`POST /api/v1/ai-gateway/verify`), so a removed person stops working at once. Residual: the verify route is open (the
+signed ticket is the proof) and the gateway itself must be run safely by the company; a ticket stolen from memory works until it expires.

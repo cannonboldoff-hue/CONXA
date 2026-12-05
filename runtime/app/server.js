@@ -1039,6 +1039,7 @@ async function _handleToolCall(name, args, extra) {
         name: args.name ? String(args.name) : undefined,
         inputs: (args.inputs && typeof args.inputs === "object") ? args.inputs : {},
         catchup_grace_minutes: args.grace_minutes !== undefined ? Number(args.grace_minutes) : undefined,
+        list: args.list && typeof args.list === "object" ? args.list : undefined,
       });
     } catch (e) {
       return err(`Could not create schedule: ${e.message}`);
@@ -2749,6 +2750,11 @@ async function _handleToolCall(name, args, extra) {
         // Nobody finished the hand-over in the time given and it can't be parked: the run could not be judged,
         // which says nothing about the workflow. Studio reads this and leaves the last test result alone.
         failResp._meta = { ...(failResp._meta || {}), "conxa/couldnt_run": { kind: "handover_timeout", run_id: _runId, step_index: runErr.failedAt } };
+      }
+      // What kind of failure it was, as a code the app can act on (a list stops at once on a website outage).
+      if (failResp) {
+        failResp._meta = { ...(failResp._meta || {}),
+          "conxa/failure": { kind: require("./failure_response").failureKind(runErr), step_index: runErr.failedAt, run_id: _runId } };
       }
       if (failResp && Array.isArray(failResp.content)) {
         // EXEC-36/BUILD-28(a) — same warnings a passing run would have surfaced, so a run that

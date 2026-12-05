@@ -31,7 +31,9 @@ const LAUNCH_AGENT = () => path.join(os.homedir(), "Library", "LaunchAgents", "a
 
 // The folders of the account that registered the startup entry. Without them the scheduler that starts at
 // sign-in would open the default folder, not this account's, and find no schedules.
-const AUTOSTART_ENV_KEYS = ["CONXA_DIR", "CONXA_DATA_DIR", "CONXA_APP_DIR", "CONXA_SKIP_SELF_UPDATE"];
+// The last five let a scheduled list start the app's own backend for this account after a restart (no secrets among them).
+const AUTOSTART_ENV_KEYS = ["CONXA_DIR", "CONXA_DATA_DIR", "CONXA_APP_DIR", "CONXA_SKIP_SELF_UPDATE", "CONXA_LIST_BACKEND",
+  "CONXA_ACCOUNT_HOME", "SKILL_DATA_DIR", "CONXA_STUDIO_HOME", "CONXA_ENV"];
 
 function autostartEnv(env) {
   if (!env.CONXA_DIR) return {};

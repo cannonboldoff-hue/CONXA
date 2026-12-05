@@ -510,6 +510,27 @@ def audit_events_for(principal: Principal, limit: int | None = 100) -> list[dict
     return rows if limit is None else rows[: max(1, min(limit, 500))]
 
 
+def _month_before(month: str) -> str:
+    year, mon = int(month[:4]), int(month[5:7])
+    return f"{year - 1}-12" if mon == 1 else f"{year}-{mon - 1:02d}"
+
+
+def audit_month(workspace_id: str, month: str) -> list[dict[str, Any]]:
+    """One month's entries, newest first. A trail is stored a month at a time, so this reads one entry of storage."""
+    rows = db_get(_audit_ns(workspace_id), month)
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    return sorted(rows, key=lambda r: float(r.get("created_at") or 0), reverse=True)
+
+
+def older_audit_month(workspace_id: str, month: str, *, probe: int = 36) -> str | None:
+    """The newest month before ``month`` that has entries. shortcut: looks back three years, then says none."""
+    for _ in range(probe):
+        month = _month_before(month)
+        if db_get(_audit_ns(workspace_id), month):
+            return month
+    return None
+
+
 def billing_for(principal: Principal) -> dict[str, Any]:
     ensure_principal(principal)
     with _lock:

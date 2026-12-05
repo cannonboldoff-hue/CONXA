@@ -69,7 +69,10 @@ export function MyWorkflowsPage({ onSignOut }: { onSignOut?: () => void }) {
 /** Chat can list, report, and fill in a form. The person's button is what runs or schedules anything. */
 function RunChat({ workflows }: { workflows: MyWorkflow[] }) {
   const [message, setMessage] = useState('')
-  const info = useQuery({ queryKey: ['run-chat-info'], queryFn: runChatInfo, retry: false })
+  const info = useQuery({
+    queryKey: ['run-chat-info'], queryFn: runChatInfo, retry: false,
+    refetchInterval: (q) => (q.state.data?.local.startsWith('Getting') ? 5000 : false),
+  })
   const ask = useMutation({ mutationFn: runChat, onSuccess: () => setMessage('') })
   const goesTo = ask.data?.goes_to ?? info.data?.goes_to
 
@@ -95,9 +98,10 @@ function RunChat({ workflows }: { workflows: MyWorkflow[] }) {
         </Button>
       </form>
       <p className="text-xs text-[#8e8e8e]">
-        {goesTo ? `Your message goes to ${goesTo}` : 'Your message goes to the AI your company chose'}, with your workflow
+        {goesTo === 'this computer' ? 'Your message is answered on this computer' : goesTo ? `Your message goes to ${goesTo}` : 'Your message goes to the AI your company chose'}, with your workflow
         and field names and whether recent runs finished. What a run reads or returns never does.
       </p>
+      {info.data?.local && <p className="text-xs text-[#8e8e8e]">{info.data.local}</p>}
       {ask.error && (
         <p role="alert" className="text-sm text-amber-400">{errorMessage(ask.error, 'Chat could not answer.')}</p>
       )}

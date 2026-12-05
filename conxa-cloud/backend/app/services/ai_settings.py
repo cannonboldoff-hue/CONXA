@@ -4,6 +4,9 @@
 OpenAI-compatible address (its provider keys or its own model server): signed-in
 company computers call it directly, so the cloud never sees what they send, and
 the cloud's proxy refuses that job so nothing can fall back to Conxa quietly.
+
+``auth: "conxa_ticket"`` is the company gateway: no provider key is kept or sent to a computer at all. Each
+computer asks the cloud for a short-lived ticket (``services/ai_gateway.py``) and the gateway checks it.
 """
 
 from __future__ import annotations
@@ -111,18 +114,25 @@ def save(principal: Principal, job: str, body: dict[str, Any]) -> dict[str, Any]
             "endpoint": endpoint,
             "model": model,
             "vision_model": str(body.get("vision_model") or "").strip(),
-            "auth": "api_key_header" if body.get("auth") == "api_key_header" else "bearer",
+            "auth": body.get("auth") if body.get("auth") in ("api_key_header", "conxa_ticket") else "bearer",
             "video": "conxa" if body.get("video") == "conxa" else "skip",
         }
         api_key = str(body.get("api_key") or "").strip()
         old = _job(principal.workspace_id, job)
-        if api_key:
+        if cfg["auth"] == "conxa_ticket":
+            pass  # the gateway holds the provider key; nothing of the company's is kept here
+        elif api_key:
             cfg["key"] = encrypt(api_key)
         elif old.get("endpoint") == endpoint and old.get("key"):
             cfg["key"] = old["key"]  # a key is only ever kept for the address it was entered for
+    if job == "running":
+        # Chat may run on each computer instead (12 GB or more). A computer that cannot do it uses this setting's
+        # AI, or has no chat at all: the admin picks which. Never anything the admin did not choose.
+        cfg["chat_local"] = bool(body.get("chat_local"))
+        cfg["chat_fallback"] = "none" if body.get("chat_fallback") == "none" else "running_ai"
     db_set(_NS, principal.workspace_id, {**_stored(principal.workspace_id), job: cfg})
     add_audit_event(
         principal, "ai_setting_changed", resource_type="workspace", resource_id=principal.workspace_id,
-        metadata={k: cfg.get(k) for k in ("source", "endpoint", "model", "video") if cfg.get(k)} | {"job": job},
+        metadata={k: cfg.get(k) for k in ("source", "endpoint", "model", "video", "auth", "chat_local", "chat_fallback") if cfg.get(k)} | {"job": job},
     )
     return describe(principal.workspace_id)

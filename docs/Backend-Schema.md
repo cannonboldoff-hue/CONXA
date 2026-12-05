@@ -2321,7 +2321,7 @@ no mandate to cancel and no credits to claw back.
 
 Stops renewal. Returns `{"cancelled": true, "ends_at": <epoch|null>}`. The paid plan stays until `current_period_end` (`billing.cancel_at_period_end`), then resolves to free without a job; the Cashfree CANCELLED notice does not downgrade early. `409 no_active_subscription`; `502 cashfree_cancel_failed` changes nothing.
 
-`GET /api/v1/subscriptions/plans` also returns `annual_available`. `GET /api/v1/audit-events` (admin; newest first; filters `person`, `workflow`, `outcome=ok|failed`, `since`, `until` in epoch seconds, applied before `limit`) returns each event with `actor`. Runs appear as `run_ok` / `run_failed` with `metadata {run_id, version, computer, failed_step, reason, kind, outcome, duration_ms}`. A group access change records `group_access_change`. Organisation admins hold every permission in every group (roster entry only; desktop tokens are still never admin).
+`GET /api/v1/subscriptions/plans` also returns `annual_available`. `GET /api/v1/audit-events` (admin; newest first; filters `person`, `workflow`, `outcome=ok|failed`, `since`, `until` in epoch seconds, applied before `limit`) returns each event with `actor`. Runs appear as `run_ok` / `run_failed` with `metadata {run_id, version, computer, failed_step, reason, kind, outcome, duration_ms}`. A group access change records `group_access_change`. The trail is read a month at a time: without `month` the newest months that fill `limit` are returned; `month=YYYY-MM` returns exactly that month; both return `month` and `older_month` (the next older month with entries, looked up to 36 months back, else null). The app's `POST /api/v1/audit/ai-jobs` writes `ai_job` entries `{job: compile|edit|chat|list_match|ai_fix, source: conxa|company|gateway|local, model, calls, workflow_id}`. Organisation admins hold every permission in every group (roster entry only; desktop tokens are still never admin).
 
 **POST /api/v1/subscriptions/verify**
 
@@ -3348,3 +3348,8 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 - Builder: `GET /me/submissions`, `POST /workflows/{gen}/releases/{v}/withdraw`, `GET /usage/compiles[/{id}]`, `GET /studio-sync/status|manifest|files/{sha}`, `POST /studio-sync/files[/target]`, `POST /studio-sync/bundles/{id}/commit`.
 - Changed: publish takes `workflow_id`; compile reserve takes `group_id`; subscription create takes `interval`; run analytics and audit events are admin only.
 
+
+
+## Addendum 2026-12-06: AI gateway and chat setting
+- `PUT /api/v1/workspace/ai/{job}` accepts `auth: bearer|api_key_header|conxa_ticket` (a gateway keeps no key) and, for `running`, `chat_local: bool`, `chat_fallback: running_ai|none`.
+- `POST /api/v1/workspace/ai/gateway-ticket {job}` (desktop app) → `{ticket, expires_in}`. `POST /api/v1/ai-gateway/verify {ticket}` (open) → `{active, workspace_id, email, job, role}`; `401 invalid_ticket`, `403 person_not_active`, `409 gateway_not_in_use`.

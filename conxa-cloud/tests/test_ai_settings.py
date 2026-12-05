@@ -132,3 +132,98 @@ def test_chat_has_its_own_instructions_and_asks_for_json():
     body = _openai_body_dict("run_chat", {"user_text": "{}", "model": "m"}, json_mode=True)
     assert body["response_format"] == {"type": "json_object"} and body["messages"][0]["role"] == "system"
     assert '"tool":"run"' in body["messages"][0]["content"] and body["max_tokens"] <= 1024
+
+
+GATEWAY = {"source": "company", "endpoint": "https://gw.acme.test/v1", "model": "acme-1", "auth": "conxa_ticket", "api_key": "ignored"}
+
+
+def _ticket(email: str, job: str):
+    return client.post("/api/v1/workspace/ai/gateway-ticket", json={"job": job}, headers={**_as(email), **STUDIO_HEADER})
+
+
+def _verify(ticket: str):
+    return client.post("/api/v1/ai-gateway/verify", json={"ticket": ticket})  # no sign-in: the ticket is the proof
+
+
+def test_a_gateway_setting_keeps_and_sends_no_provider_key():
+    assert _set("running", GATEWAY).status_code == 200
+    assert "ignored" not in str(db_get("workspace_ai", ORG))
+    got = _computer(RIA).json()["running"]
+    assert (got["auth"], got["api_key"]) == ("conxa_ticket", "")
+
+
+def test_a_ticket_says_who_the_person_is_and_works_only_for_the_gateway_job():
+    _set("running", GATEWAY)
+    r = _ticket(RIA, "running")
+    assert r.status_code == 200, r.text
+    who = _verify(r.json()["ticket"])
+    assert who.status_code == 200 and who.json() == {
+        "active": True, "workspace_id": ORG, "email": RIA, "job": "running", "role": "runner"}
+    assert _ticket(RIA, "building").status_code in (403, 409), "a runner is not given the building job"
+    assert _ticket(SAM, "building").status_code == 409, "building is not on the gateway"
+
+
+def test_a_forged_or_expired_ticket_is_refused(monkeypatch):
+    from app.services import ai_gateway
+
+    _set("running", GATEWAY)
+    ticket = _ticket(RIA, "running").json()["ticket"]
+    head, body, sig = ticket.split(".")
+    assert _verify(f"{head}.{body}.{sig[::-1]}").status_code == 401
+    assert _verify("nonsense").status_code == 401
+    monkeypatch.setattr(ai_gateway.time, "time", lambda: 9_999_999_999)
+    assert _verify(ticket).status_code == 401
+
+
+def test_a_removed_person_s_ticket_stops_working_at_once():
+    _set("running", GATEWAY)
+    ticket = _ticket(RIA, "running").json()["ticket"]
+    assert client.post(f"/api/v1/people/{RIA}/revoke", headers=ADMIN).status_code == 200
+    assert _verify(ticket).status_code == 403
+
+
+def test_a_ticket_from_one_company_does_not_work_after_the_setting_changes():
+    _set("running", GATEWAY)
+    ticket = _ticket(RIA, "running").json()["ticket"]
+    _set("running", COMPANY)  # back to a raw key
+    assert _verify(ticket).status_code == 409
+
+
+def test_the_app_reports_which_ai_did_a_job_and_the_trail_keeps_names_and_counts_only():
+    body = {"job": "chat", "source": "company", "model": "acme-1", "calls": 2, "workflow_id": "wf_1"}
+    r = client.post("/api/v1/audit/ai-jobs", json=body, headers={**_as(RIA), **STUDIO_HEADER})
+    assert r.status_code == 200, r.text
+    rows = [e for e in client.get("/api/v1/audit-events", headers=ADMIN).json()["audit_events"] if e["action"] == "ai_job"]
+    assert rows and rows[0]["metadata"] == body and rows[0]["resource_id"] == "wf_1"
+    for bad in ({**body, "source": "elsewhere"}, {**body, "model": "a b; drop"}, {**body, "extra": 1, "job": "typed secret"}):
+        assert client.post("/api/v1/audit/ai-jobs", json=bad, headers={**_as(RIA), **STUDIO_HEADER}).status_code == 422
+    assert client.post("/api/v1/audit/ai-jobs", json=body, headers=ADMIN).status_code == 403, "only the app reports"
+
+
+def test_the_audit_trail_is_read_a_month_at_a_time():
+    import time
+
+    from conxa_core.db import db_get, db_set
+    from app.services.saas import _audit_ns, _month_before, record_audit
+
+    record_audit(ORG, "ai_setting_changed", resource_type="workspace", metadata={"note": "now"})
+    this = time.strftime("%Y-%m", time.gmtime())
+    old = this
+    for _ in range(5):
+        old = _month_before(old)
+    db_set(_audit_ns(ORG), old, [{**e, "created_at": time.time() - 150 * 86400} for e in (db_get(_audit_ns(ORG), this) or [])[:1]])
+    first = client.get("/api/v1/audit-events?limit=1", headers=ADMIN).json()
+    assert first["older_month"] == old and len(first["audit_events"]) == 1
+    older = client.get(f"/api/v1/audit-events?month={old}", headers=ADMIN).json()
+    assert older["month"] == old and older["older_month"] is None and len(older["audit_events"]) == 1
+    assert client.get("/api/v1/audit-events?month=nope", headers=ADMIN).status_code == 400
+
+
+def test_chat_on_each_computer_is_the_admins_choice_and_reaches_every_runner():
+    assert _set("running", {"source": "conxa", "chat_local": True, "chat_fallback": "none"}).status_code == 200
+    got = _computer(RIA).json()["running"]
+    assert (got["source"], got["chat_local"], got["chat_fallback"]) == ("conxa", True, "none")
+    assert _set("running", {"source": "conxa"}).status_code == 200
+    got = _computer(RIA).json()["running"]
+    assert (got["chat_local"], got["chat_fallback"]) == (False, "running_ai"), "off unless chosen"
+    assert "chat_local" not in client.get("/api/v1/workspace/ai", headers=ADMIN).json()["building"]

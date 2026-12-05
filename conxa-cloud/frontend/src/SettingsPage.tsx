@@ -239,6 +239,7 @@ function AiForm({ job, current }: { job: AiJob; current: AiSetting }) {
     onError: (err: unknown) => toast.error(errorMessage(err)),
   })
   const own = form.source === 'company'
+  const gateway = form.auth === 'conxa_ticket'
   const field = (key: 'endpoint' | 'model' | 'vision_model' | 'api_key', label: string, placeholder: string) => (
     <div className="grid gap-1.5">
       <Label htmlFor={`${job}-${key}`} className="text-xs text-zinc-400">{label}</Label>
@@ -267,6 +268,28 @@ function AiForm({ job, current }: { job: AiJob; current: AiSetting }) {
           </label>
         ))}
       </fieldset>
+      {job === 'running' ? (
+        <fieldset className="grid gap-2">
+          <legend className="text-xs text-zinc-400">Chat</legend>
+          <label className="flex items-start gap-2 text-sm text-zinc-300">
+            <input type="checkbox" className="mt-1" checked={!!form.chat_local} onChange={(e) => set({ chat_local: e.target.checked })} />
+            <span>Answer chat on each computer (computers with 12 GB of memory or more). A small model is downloaded once; chat then never leaves the computer.</span>
+          </label>
+          {form.chat_local ? (
+            <label className="ml-6 grid gap-1 text-xs text-zinc-400">
+              On a computer that cannot do this
+              <select
+                value={form.chat_fallback ?? 'running_ai'}
+                onChange={(e) => set({ chat_fallback: e.target.value as 'running_ai' | 'none' })}
+                className="rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-200"
+              >
+                <option value="running_ai">Use the Running AI chosen above</option>
+                <option value="none">Don’t offer chat there</option>
+              </select>
+            </label>
+          ) : null}
+        </fieldset>
+      ) : null}
       {own ? (
         <>
           {field('endpoint', 'Address', 'https://ai.yourcompany.com/v1')}
@@ -274,11 +297,33 @@ function AiForm({ job, current }: { job: AiJob; current: AiSetting }) {
             {field('model', 'Model name', 'qwen3-32b')}
             {field('vision_model', 'Model for screenshots (if different)', '')}
           </div>
-          {field('api_key', 'Key (leave empty if your model needs none)', current.has_key ? 'Stored. Type a new one to replace it.' : '')}
-          <label className="flex items-center gap-2 text-xs text-zinc-400">
-            <input type="checkbox" checked={form.auth === 'api_key_header'} onChange={(e) => set({ auth: e.target.checked ? 'api_key_header' : 'bearer' })} />
-            Azure OpenAI (send the key as “api-key”)
-          </label>
+          <fieldset className="grid gap-2">
+            <legend className="text-xs text-zinc-400">How company computers sign in to it</legend>
+            <label className="flex items-start gap-2 text-sm text-zinc-300">
+              <input type="radio" className="mt-1" name={`${job}-signin`} checked={gateway} onChange={() => set({ auth: 'conxa_ticket', api_key: '' })} />
+              <span>Through our gateway (recommended). Each computer gets a short-lived pass from Conxa; the real key stays on your gateway, never on a computer.</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm text-zinc-300">
+              <input type="radio" className="mt-1" name={`${job}-signin`} checked={!gateway} onChange={() => set({ auth: 'bearer' })} />
+              <span>With a key that every company computer holds.</span>
+            </label>
+          </fieldset>
+          {gateway ? (
+            <p className="text-xs leading-5 text-zinc-500">
+              Your gateway checks each pass with Conxa (<span className="font-mono">POST /api/v1/ai-gateway/verify</span>), so a person you remove stops working at once.
+            </p>
+          ) : (
+            <>
+              <p role="alert" className="rounded-md border border-amber-400/30 bg-amber-400/5 px-3 py-2 text-xs leading-5 text-amber-200">
+                Anyone signed in on a company computer can find this key on that computer. Use a key that is limited to this one job, or use a gateway instead.
+              </p>
+              {field('api_key', 'Key (leave empty if your model needs none)', current.has_key ? 'Stored. Type a new one to replace it.' : '')}
+              <label className="flex items-center gap-2 text-xs text-zinc-400">
+                <input type="checkbox" checked={form.auth === 'api_key_header'} onChange={(e) => set({ auth: e.target.checked ? 'api_key_header' : 'bearer' })} />
+                Azure OpenAI (send the key as “api-key”)
+              </label>
+            </>
+          )}
           {job === 'building' ? (
             <label className="flex items-start gap-2 text-xs text-zinc-400">
               <input type="checkbox" className="mt-0.5" checked={form.video === 'conxa'} onChange={(e) => set({ video: e.target.checked ? 'conxa' : 'skip' })} />
@@ -286,7 +331,7 @@ function AiForm({ job, current }: { job: AiJob; current: AiSetting }) {
             </label>
           ) : null}
           <p className="text-xs leading-5 text-zinc-500">
-            Company computers call this address themselves, so Conxa’s cloud never sees what is sent. They receive the key to do so; it is never shown on screen. A gateway address of your own keeps the real provider key off those computers. If it does not answer, the job fails; Conxa’s AI is not used instead. Test it from the Conxa app, under Settings.
+            Company computers call this address themselves, so Conxa’s cloud never sees what is sent. With a key, they receive it to do so; it is never shown on screen. If it does not answer, the job fails; Conxa’s AI is not used instead. Test it from the Conxa app, under Settings.
           </p>
         </>
       ) : null}

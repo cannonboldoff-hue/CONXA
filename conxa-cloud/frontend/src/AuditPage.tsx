@@ -4,7 +4,7 @@ import { formatEpochDateTime, titleCase } from '@/lib/format'
 import { queryKeys } from '@/lib/queryKeys'
 
 import { useMemo, useState, type ComponentType } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { fetchAuditEvents, type AuditEvent, type AuditFilters } from '@/api/productApi'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -32,6 +32,7 @@ const formatAction = titleCase
 const formatTime = formatEpochDateTime
 
 const KNOWN_ACTIONS = [
+  'ai_job',
   'ai_setting_changed',
   'group_access_change',
   'group_delete',
@@ -240,13 +241,15 @@ export function AuditPage() {
     since: from ? new Date(`${from}T00:00:00`).getTime() / 1000 : undefined,
     until: to ? new Date(`${to}T23:59:59`).getTime() / 1000 : undefined,
   }
-  const auditQ = useQuery({
+  const auditQ = useInfiniteQuery({
     queryKey: queryKeys.auditEvents(JSON.stringify(filters)),
-    queryFn: () => fetchAuditEvents(200, filters),
+    queryFn: ({ pageParam }) => fetchAuditEvents(200, filters, pageParam),
+    initialPageParam: '',
+    getNextPageParam: (last) => last.older_month ?? undefined,
     placeholderData: keepPreviousData,
   })
 
-  const events = useMemo(() => auditQ.data?.audit_events ?? [], [auditQ.data?.audit_events])
+  const events = useMemo(() => auditQ.data?.pages.flatMap((page) => page.audit_events) ?? [], [auditQ.data?.pages])
   // Every action is listed, so "access changed" or "revoked" can be looked for before the first one happens.
   const actions = useMemo(
     () => Array.from(new Set([...KNOWN_ACTIONS, ...events.map((event) => event.action)])).sort(),
@@ -388,6 +391,20 @@ export function AuditPage() {
             </div>
 
             <AuditTable rows={filteredRows} />
+            {auditQ.hasNextPage ? (
+              <div className="flex justify-center pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]"
+                  onClick={() => auditQ.fetchNextPage()}
+                  disabled={auditQ.isFetchingNextPage}
+                >
+                  {auditQ.isFetchingNextPage ? 'Loading…' : 'Show older'}
+                </Button>
+              </div>
+            ) : null}
           </>
         ) : null}
       </div>

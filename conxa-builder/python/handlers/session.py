@@ -357,24 +357,38 @@ class SessionMixin:
         return {"identity": identity}
 
     def cmd_company_ai(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Whether the admin put building on the company's own AI. The key never reaches the window."""
-        own = self._known_building_ai()
+        """Whether the admin put building and running on the company's own AI. The key never reaches the window."""
+        own = self._known_ai("building")
+        mine = self._known_ai("running")
         return {"uses_company": own is not None, "model": own["model"] if own else "",
-                "watches_video": own is None or own.get("video") == "conxa"}
+                "watches_video": own is None or own.get("video") == "conxa",
+                "running": {"uses_company": mine is not None, "model": mine["model"] if mine else "",
+                            "tested": self._ai_tested("running", mine)}}
 
-    def cmd_company_ai_test(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+    def _ai_tested(self, job: str, cfg: dict[str, Any] | None) -> dict[str, bool]:
+        from conxa_compile import computer_runtime as cr
         from services import company_ai
 
-        own = self._known_building_ai()
+        return company_ai.capabilities(cr.home() / "ai_capabilities.json", job, cfg) if cfg else {}
+
+    def cmd_company_ai_test(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from conxa_compile import computer_runtime as cr
+        from services import company_ai
+
+        job = "running" if payload.get("job") == "running" else "building"
+        own = self._known_ai(job)
         if own is None:
             raise _CommandError("not_company_ai", "Your company uses Conxa's AI, so there is nothing to test.")
-        return company_ai.probe(own)
+        found = company_ai.probe(own)
+        if not found["problem"]:
+            company_ai.remember(cr.home() / "ai_capabilities.json", job, own, found)
+        return found
 
-    def _known_building_ai(self) -> dict[str, Any] | None:
+    def _known_ai(self, job: str) -> dict[str, Any] | None:
         from services.llm_proxy_client import CloudUnreachable
 
         try:
-            return self._building_ai()
+            return self._computer_ai(job)
         except CloudUnreachable as exc:
             raise _CommandError("cloud_unreachable", str(exc)) from exc
 

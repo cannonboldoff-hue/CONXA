@@ -34,6 +34,8 @@ PUBLIC_PATHS = {
     # themselves and fail closed (503 with no secret set, 400 on a missing/bad signature).
     "/api/v1/subscriptions/webhooks/cashfree",
     "/api/v1/subscriptions/webhooks/cashfree-orders",
+    # A company's own AI gateway checks a ticket here; the signed ticket is the proof.
+    "/api/v1/ai-gateway/verify",
 }
 
 # Runtime telemetry ingestion uses its own package token; tracking reads stay behind Clerk.

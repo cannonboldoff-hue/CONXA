@@ -170,6 +170,34 @@ function _extractRunId(text) {
 
 // ─── Long-running half ────────────────────────────────────────────────────────
 
+/**
+ * Run a scheduled list: start the app's backend as `backend --run-list <job.json>` and read what it wrote.
+ * The backend's path comes from CONXA_LIST_BACKEND, set by the app when it started the scheduler; without it
+ * (a development build) the list is not run and the reason is recorded, never guessed around.
+ * Exit code 0 finished, 1 some rows did not, 3 stopped: anything but 0 counts as a failed run.
+ */
+async function runListJob(schedule, { dataDir, env, spawnFn }) {
+  const backend = env.CONXA_LIST_BACKEND;
+  if (!backend) return { code: 3, message: "Conxa could not start this list on its own on this computer. Open Conxa and run it from there." };
+  const dir = path.join(dataDir, "scheduler", "list-runs");
+  fs.mkdirSync(dir, { recursive: true });
+  const jobFile = path.join(dir, `${schedule.id}.job.json`);
+  const statusFile = path.join(dir, `${schedule.id}.json`);
+  try { fs.unlinkSync(statusFile); } catch (_) {}
+  fs.writeFileSync(jobFile, JSON.stringify({ id: schedule.id, slug: schedule.slug, workspace_id: schedule.workspace_id, list: schedule.list, status_file: statusFile }));
+  const code = await new Promise((resolve) => {
+    let child;
+    try { child = spawnFn(backend, ["--run-list", jobFile], { stdio: "ignore", env: selfSpawnEnv(env), windowsHide: true }); }
+    catch (_) { resolve(-1); return; }
+    child.on("error", () => resolve(-1));
+    child.on("exit", (c) => resolve(c === null ? -1 : c));
+  });
+  let said = "";
+  try { said = String(JSON.parse(fs.readFileSync(statusFile, "utf8")).message || ""); } catch (_) {}
+  try { fs.unlinkSync(jobFile); } catch (_) {}
+  return { code, message: said || (code === 0 ? "The list finished." : "The list did not finish.") };
+}
+
 /** The "id|slot" entries a stopped daemon left waiting. A missing or broken file means none. */
 function loadQueued(queueFile) {
   try {
@@ -313,6 +341,22 @@ function start(opts = {}) {
     log("info", "scheduled_run_start", { schedule_id: id, slug: schedule.slug, slot: slotIso, ad_hoc: !slotIso });
     writeStateSafe();
     try {
+      if (schedule.list) {
+        // A list in a folder: the app's own backend runs it row by row, with Conxa closed (scheduled_list.py).
+        const done = await runListJob(schedule, { dataDir, env: process.env, spawnFn: spawn });
+        const status = done.code === 0 ? "completed" : "failed";
+        log(status === "completed" ? "info" : "warn", "scheduled_list_" + status, { schedule_id: id, slug: schedule.slug, slot: slotIso, code: done.code });
+        const patch = { last_run: { at: startedAt, slot: slotIso || null, status, run_id: null, message: done.message.slice(0, 300) } };
+        if (slotIso) {
+          patch.last_slot_fired = slotIso;
+          const cron = parseCron(schedule.cron);
+          const next = nextAfter(cron, new Date(slotIso)) || nextAfter(cron, new Date());
+          patch.next_run_at = next ? next.toISOString() : null;
+        }
+        await store.update(id, patch);
+        if (status === "failed") notify(scheduledFailureNote(schedule), log);
+        return;
+      }
       const baseArgs = {
         skill: schedule.slug,
         ...(schedule.workspace_id ? { workspace_id: schedule.workspace_id } : {}),
@@ -548,4 +592,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { computeActions, loadQueued, selfSpawnEnv, resolveEngineCommand, classifyRunResult, submittedResume, start, fileLock };
+module.exports = { computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, submittedResume, start, fileLock };

@@ -110,6 +110,7 @@ const CORE_TOOL_DEFS = [
         name:   { type: "string",  description: "Human-friendly name (optional)" },
         inputs: { type: "object",  description: "Input values captured from the user (stored encrypted on this machine; call get_skill_inputs first)." },
         grace_minutes: { type: "integer", description: "How long after a missed scheduled time a catch-up run is still allowed (default 60). Older missed slots are skipped, never burst-fired." },
+        list: { type: "object", description: "Conxa app only: run the newest spreadsheet in a folder once per row instead of one run. {folder, headers, match, readings}." },
       },
       required: ["slug", "cron"],
     },

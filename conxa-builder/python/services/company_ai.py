@@ -12,6 +12,7 @@ import struct
 import urllib.error
 import urllib.request
 import zlib
+from pathlib import Path
 from typing import Any
 
 from conxa_core.llm.client import _chat_completions_url
@@ -57,8 +58,9 @@ def _chat(cfg: dict[str, Any], model: str, content: Any, **extra: Any) -> dict[s
 
 
 def probe(cfg: dict[str, Any]) -> dict[str, Any]:
-    """What the model can do, by asking it: ``{"text", "json", "screenshots", "tools", "problem"}``."""
-    found: dict[str, Any] = {"text": False, "json": False, "screenshots": False, "tools": False, "problem": ""}
+    """What the model can do, by asking it: ``{"text", "json", "json_schema", "screenshots", "tools", "problem"}``."""
+    found: dict[str, Any] = {"text": False, "json": False, "json_schema": False, "screenshots": False, "tools": False,
+                             "problem": ""}
     model = cfg["model"]
     try:
         found["text"] = bool(_chat(cfg, model, "Reply with the word ok.").get("content"))
@@ -77,6 +79,10 @@ def probe(cfg: dict[str, Any]) -> dict[str, Any]:
 
     found["json"] = passes(lambda: isinstance(json.loads(_chat(
         cfg, model, 'Reply with only this JSON: {"ok": true}', response_format={"type": "json_object"})["content"]), dict))
+    found["json_schema"] = passes(lambda: json.loads(_chat(
+        cfg, model, "Reply with the number 7 in the field n.",
+        response_format={"type": "json_schema", "json_schema": {"name": "reply", "schema": {
+            "type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}}})["content"])["n"] == 7)
     found["screenshots"] = passes(lambda: "red" in _chat(cfg, cfg.get("vision_model") or model, [
         {"type": "text", "text": "What colour is this square? Answer with one word."},
         {"type": "image_url", "image_url": {"url": _red_square()}},
@@ -87,3 +93,26 @@ def probe(cfg: dict[str, Any]) -> dict[str, Any]:
                 "parameters": {"type": "object", "properties": {"number": {"type": "integer"}}, "required": ["number"]}}}],
     ).get("tool_calls"))
     return found
+
+
+def remember(path: Path, job: str, cfg: dict[str, Any], found: dict[str, Any]) -> None:
+    """Keep what a test found, for this address and model only: a changed setting is a model nobody tested."""
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = {}
+    saved[job] = {"endpoint": cfg.get("endpoint"), "model": cfg.get("model"),
+                  "found": {k: bool(found.get(k)) for k in ("text", "json", "json_schema", "screenshots", "tools")}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(saved), encoding="utf-8")
+
+
+def capabilities(path: Path, job: str, cfg: dict[str, Any]) -> dict[str, bool]:
+    """What the last test of this exact address and model found; nothing is assumed when it was never tested."""
+    try:
+        row = json.loads(path.read_text(encoding="utf-8")).get(job) or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+    if row.get("endpoint") != cfg.get("endpoint") or row.get("model") != cfg.get("model"):
+        return {}
+    return dict(row.get("found") or {})

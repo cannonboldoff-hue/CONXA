@@ -19,6 +19,9 @@ MAX_ROWS = 2000
 _MAX_BYTES = 10 * 1024 * 1024
 _SAMPLE_ROWS = 3
 _FAILURES_IN_A_ROW = 3
+# A failure that every later row would meet too: the website is down or slow, the sign-in is gone, this person
+# may not do it. The list stops at once instead of after three rows.
+_WHOLE_LIST_FAULTS = {"fault:network", "fault:auth_expired", "fault:no_permission", "fault:rate_limited"}
 _SECRET_HEADER = re.compile(r"pass|secret|token|pin\b|cvv|otp", re.I)
 
 
@@ -113,19 +116,134 @@ def read_match(reply: Any, headers: list[str], inputs: list[dict[str, Any]]) -> 
     return {k: v for k, v in reply.items() if k in names and isinstance(v, str) and v in headers}
 
 
-def values(row: dict[str, str], match: dict[str, str]) -> dict[str, str]:
-    return {name: row[column] for name, column in match.items() if row.get(column)}
+def values(row: dict[str, str], match: dict[str, str], readings: dict[str, dict[str, str]] | None = None) -> dict[str, str]:
+    """What each field is given. A field with a confirmed reading is turned into one plain form (a date as
+    YYYY-MM-DD, a number as 1234.56); a value that does not fit its reading is a ``ListError`` (see ``check``)."""
+    out = {}
+    for name, column in match.items():
+        if row.get(column):
+            out[name] = normalize(row[column], readings[name]) if readings and name in readings else row[column]
+    return out
 
 
-def check(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def check(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[str, Any]],
+          readings: dict[str, dict[str, str]] | None = None) -> list[dict[str, Any]]:
     needed = [f for f in inputs if not f.get("optional")]
+    labels = {f["name"]: f.get("label") or f["name"] for f in inputs}
     problems = []
     for n, row in enumerate(rows, 1):
-        have = values(row, match)
-        missing = [f.get("label") or f["name"] for f in needed if f["name"] not in have]
+        try:
+            have = values(row, match, readings)
+        except ListError as exc:
+            problems.append({"row": n, "missing": [], "unreadable": str(exc)})
+            continue
+        missing = [labels[f["name"]] for f in needed if f["name"] not in have]
         if missing:
             problems.append({"row": n, "missing": missing})
     return problems
+
+
+# ── dates and numbers: the same text can mean two things, so a person confirms how this file writes them ──
+
+_DATE = re.compile(r"^\s*(\d{1,4})[/.\-\s](\d{1,2})[/.\-\s](\d{1,4})\s*$")
+_ORDERS = ("DMY", "MDY", "YMD")
+_NUMBER = re.compile(r"^\s*[-+]?\d[\d.,\s']*\s*$")
+
+
+def normalize(value: str, reading: dict[str, str]) -> str:
+    """One cell read the way ``reading`` says: ``{"kind": "date", "order": "DMY"}`` becomes YYYY-MM-DD and
+    ``{"kind": "number", "decimal": ",", "thousands": "."}`` becomes 1234.56. Anything that does not fit is refused."""
+    if reading.get("kind") == "date":
+        m = _DATE.match(value)
+        order = reading.get("order")
+        if not m or order not in _ORDERS:
+            raise ListError(f"“{value[:30]}” is not a date written {order or 'as expected'}.")
+        parts = dict(zip(order, (int(g) for g in m.groups()), strict=True))
+        year = parts["Y"] + 2000 if parts["Y"] < 100 else parts["Y"]
+        try:
+            return dt.date(year, parts["M"], parts["D"]).isoformat()
+        except ValueError:
+            raise ListError(f"“{value[:30]}” is not a real date.") from None
+    if reading.get("kind") == "number":
+        decimal, thousands = reading.get("decimal", "."), reading.get("thousands", "")
+        text = value.strip().replace(" ", "")
+        if not _NUMBER.match(value) or (thousands and thousands == decimal):
+            raise ListError(f"“{value[:30]}” is not a number.")
+        if thousands:
+            text = text.replace(thousands, "")
+        text = text.replace(decimal, ".")
+        try:
+            float(text)
+        except ValueError:
+            raise ListError(f"“{value[:30]}” is not a number written this way.") from None
+        return text
+    return value
+
+
+def infer_reading(column: list[str]) -> dict[str, str] | None:
+    """What the code can tell for certain from a whole column; None when the writing could mean two things."""
+    cells = [c.strip() for c in column if c and c.strip()]
+    if not cells:
+        return None
+    dates = [_DATE.match(c) for c in cells]
+    if all(dates):
+        firsts, seconds = [int(m.group(1)) for m in dates], [int(m.group(2)) for m in dates]  # type: ignore[union-attr]
+        if all(len(m.group(1)) == 4 for m in dates):  # type: ignore[union-attr]
+            return {"kind": "date", "order": "YMD"}
+        if any(f > 12 for f in firsts) and all(s <= 12 for s in seconds):
+            return {"kind": "date", "order": "DMY"}
+        if any(s > 12 for s in seconds) and all(f <= 12 for f in firsts):
+            return {"kind": "date", "order": "MDY"}
+        return None
+    if all(_NUMBER.match(c) for c in cells) and any(re.search(r"[.,]", c) for c in cells):
+        for decimal, thousands in ((".", ","), (",", ".")):
+            ok = [re.fullmatch(rf"[-+]?\d{{1,3}}(\{thousands}\d{{3}})*(\{decimal}\d+)?|[-+]?\d+(\{decimal}\d+)?", c) for c in cells]
+            has_both = any(thousands in c for c in cells) and any(decimal in c for c in cells)
+            if all(ok) and has_both:
+                return {"kind": "number", "decimal": decimal, "thousands": thousands}
+        return None
+    return None
+
+
+def readings_payload(headers: list[str], rows: list[dict[str, str]], match: dict[str, str],
+                     inputs: list[dict[str, Any]], skip: set[str] = frozenset()) -> dict[str, Any] | None:
+    """What the model is asked about dates and numbers, or None when no matched column looks like either. The
+    same limit as the column match: names, and three rows of what is not secret."""
+    hidden = {h for h in headers if _SECRET_HEADER.search(h)} | {match.get(f["name"]) for f in inputs if f.get("sensitive")}
+    asked = []
+    for field in inputs:
+        column = match.get(field["name"])
+        if field["name"] in skip:
+            continue
+        cells = [r.get(column, "") for r in rows[:50]] if column else []
+        if column and column not in hidden and any(_DATE.match(c) or (_NUMBER.match(c) and re.search(r"[.,]", c)) for c in cells if c):
+            asked.append({"field": field["name"], "label": field.get("label") or field["name"],
+                          "examples": [c[:30] for c in cells if c][:_SAMPLE_ROWS]})
+    return {"user_text": json.dumps({"fields": asked}, ensure_ascii=False)} if asked else None
+
+
+def read_readings(reply: Any, inputs: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
+    """The model's answer, kept only where it is exactly one of the readings code knows."""
+    names = {f["name"] for f in inputs}
+    out: dict[str, dict[str, str]] = {}
+    for field, r in (reply.items() if isinstance(reply, dict) else []):
+        if field not in names or not isinstance(r, dict):
+            continue
+        if r.get("kind") == "date" and r.get("order") in _ORDERS:
+            out[field] = {"kind": "date", "order": r["order"]}
+        elif r.get("kind") == "number" and r.get("decimal") in (".", ",") and r.get("thousands", "") in (".", ",", "", " ", "'"):
+            out[field] = {"kind": "number", "decimal": r["decimal"], "thousands": r.get("thousands", "")}
+    return out
+
+
+def guess_readings(rows: list[dict[str, str]], match: dict[str, str]) -> dict[str, dict[str, str]]:
+    """The readings code can be certain of, with no model."""
+    out = {}
+    for field, column in match.items():
+        found = infer_reading([r.get(column, "") for r in rows])
+        if found:
+            out[field] = found
+    return out
 
 
 def _write(path: Path, text: str, encoding: str = "utf-8") -> None:
@@ -186,7 +304,7 @@ class Batch:
             return {**self.summary(), "row": None, "ok": True, "stopped": None}
         state[str(number)] = {"state": "started"}
         self._save()   # before the run: whatever happens next, this row is not run again
-        result = run(values(rows[number - 1], self.data["match"]))
+        result = run(values(rows[number - 1], self.data["match"], self.data.get("readings")))
         ok = bool(result.get("ok"))
         said = str(result.get("message") or "").strip().split("\n", 1)[0][:500]
         if "ask" in result:
@@ -198,6 +316,9 @@ class Batch:
             stopped = f"Stopped at row {number}: the website sign-in ran out. Sign in, then continue."
         elif "ask" in result:
             stopped = f"Stopped at row {number}: the website asked a question. Run that row by itself, then continue."
+        elif not ok and result.get("kind") in _WHOLE_LIST_FAULTS:
+            stopped = (f"Stopped at row {number}: the website is not answering or not letting this through. "
+                       "Check it, then continue; the rows already done will not run again.")
         elif self.data["failures_in_a_row"] >= _FAILURES_IN_A_ROW:
             stopped = f"Stopped: {_FAILURES_IN_A_ROW} rows in a row did not finish. Something may be wrong for all of them."
             self.data["failures_in_a_row"] = 0
@@ -235,11 +356,12 @@ def _sha(path: Path) -> str:
 
 
 def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dict[str, str], *,
-               restart: bool = False) -> Batch:
-    """The same file, workflow and match is the same list: reopening it carries on where it was."""
+               restart: bool = False, readings: dict[str, dict[str, str]] | None = None) -> Batch:
+    """The same file, workflow, match and readings is the same list: reopening it carries on where it was."""
     path = Path(path)
     sha = _sha(path)
-    key = json.dumps([sha, workspace_id, skill, sorted(match.items())])
+    readings = readings or {}
+    key = json.dumps([sha, workspace_id, skill, sorted(match.items()), sorted((k, sorted(v.items())) for k, v in readings.items())])
     journal = root / f"{hashlib.sha256(key.encode()).hexdigest()[:16]}.json"
     if journal.is_file() and not restart:
         batch = Batch.load(root, journal.stem)
@@ -247,6 +369,6 @@ def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dic
     else:
         _headers, rows = read_table(path)
         batch = Batch(journal, {"path": str(path), "file_sha": sha, "workspace_id": workspace_id, "skill": skill,
-                                "match": match, "total": len(rows), "rows": {}})
+                                "match": match, "readings": readings, "total": len(rows), "rows": {}})
     batch._save()
     return batch

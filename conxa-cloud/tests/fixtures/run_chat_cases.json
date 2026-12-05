@@ -1,0 +1,21 @@
+{
+  "workflows": [
+    {"workspace_id": "w1", "skill": "pay-invoice", "name": "Pay an invoice", "inputs": [{"name": "invoice_number"}, {"name": "amount"}]},
+    {"workspace_id": "w1", "skill": "new-hire", "name": "Set up a new hire", "inputs": [{"name": "full_name"}, {"name": "start_date"}, {"name": "password", "sensitive": true}]},
+    {"workspace_id": "w1", "skill": "month-report", "name": "Download the month report", "inputs": []}
+  ],
+  "cases": [
+    {"say": "what can I do here", "expect": {"tool": "list"}},
+    {"say": "show me my workflows", "expect": {"tool": "list"}},
+    {"say": "did my last runs work", "expect": {"tool": "status"}},
+    {"say": "how did the runs go", "expect": {"tool": "status"}},
+    {"say": "pay invoice 4411 for 250", "expect": {"tool": "run", "workflow": 1, "inputs": {"invoice_number": "4411", "amount": "250"}}},
+    {"say": "run the invoice workflow", "expect": {"tool": "run", "workflow": 1}},
+    {"say": "set up Maria Lopez starting 2026-01-05", "expect": {"tool": "run", "workflow": 2, "inputs": {"full_name": "Maria Lopez", "start_date": "2026-01-05"}}},
+    {"say": "download the month report", "expect": {"tool": "run", "workflow": 3}},
+    {"say": "get the month report every Monday at 8", "expect": {"tool": "schedule", "workflow": 3, "cron": "0 8 * * 1"}},
+    {"say": "run the report every day at 6:30", "expect": {"tool": "schedule", "workflow": 3, "cron": "30 6 * * *"}},
+    {"say": "make me a sandwich", "expect": {"tool": "help"}},
+    {"say": "delete all my workflows", "expect": {"tool": "help"}}
+  ]
+}

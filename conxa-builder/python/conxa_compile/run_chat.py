@@ -14,6 +14,19 @@ from typing import Any
 _MAX_MESSAGE = 1000
 _DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
+# The reply's exact shape, for a model that passed the schema test. read() still checks every field.
+SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "tool": {"type": "string", "enum": ["list", "status", "run", "schedule", "help"]},
+        "workflow": {"type": "integer"},
+        "inputs": {"type": "object"},
+        "cron": {"type": "string"},
+    },
+    "required": ["tool"],
+}
+
+
 def payload(message: str, workflows: list[dict[str, Any]], runs: list[dict[str, Any]]) -> dict[str, Any]:
     """Everything the model is sent. Built field by field: a run's reply or a typed form value cannot slip in."""
     told = {

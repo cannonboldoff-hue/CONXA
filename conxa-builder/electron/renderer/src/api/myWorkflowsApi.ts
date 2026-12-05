@@ -29,7 +29,7 @@ export type ChatReply =
   | { tool: 'run'; workspace_id: string; skill: string; inputs: Record<string, string> }
   | { tool: 'schedule'; workspace_id: string; skill: string; inputs: Record<string, string>; cron: string; when: string }
 
-export const runChatInfo = () => cmd<{ goes_to: string }>('run_chat_info')
+export const runChatInfo = () => cmd<{ goes_to: string; local: string }>('run_chat_info')
 
 /** Only ever a proposal: running and scheduling wait for the person's button. */
 export const runChat = (message: string) => cmd<{ reply: ChatReply; goes_to: string }>('run_chat', { message })

@@ -11,6 +11,7 @@ import os
 import platform
 import re
 import subprocess
+import sys
 import time
 import uuid
 from datetime import datetime
@@ -166,6 +167,9 @@ def _engine(conxa_dir: Path, data_dir: Path, *command: str) -> subprocess.Comple
         "CONXA_DIR": str(conxa_dir),
         "CONXA_APP_DIR": str(conxa_dir / "conxa-app"),
         "CONXA_SKIP_SELF_UPDATE": "1",
+        # The scheduler starts this program again, without a window, for a scheduled list (scheduled_list.py).
+        # Only the packaged app can do that by itself; a development run has no such program.
+        **({"CONXA_LIST_BACKEND": sys.executable} if getattr(sys, "frozen", False) else {}),
     }
     return subprocess.run(
         [str(exe), *command], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -235,13 +239,16 @@ def _text(result: dict[str, Any]) -> str:
 
 def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
-    *, answer: tuple[int, str] | None = None,
+    *, answer: tuple[int, str] | None = None, attended: bool = True,
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
-    sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked."""
+    sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked. ``attended=False``
+    is a scheduled run: no window, no question to ask."""
     # The person started this run and is watching it, so a popup nobody recorded is put to them too.
-    args: dict[str, Any] = {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": True,
-                            "answer_popups": True}
+    args: dict[str, Any] = {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": attended,
+                            "answer_popups": attended}
+    if not attended:
+        args["_trigger"] = "scheduled"   # nobody is there: a question stops the run cleanly and a window never opens
     if answer is not None:
         step, choice = answer
         args.update(resume_from=step, review_results={str(step): {"choice": choice}})
@@ -255,7 +262,9 @@ def run_workflow(
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
     if not waiting:
         message = _text(result)
-        return {"ok": message.startswith(_FINISHED), "message": message}
+        out = {"ok": message.startswith(_FINISHED), "message": message}
+        kind = ((result.get("_meta") or {}).get("conxa/failure") or {}).get("kind")
+        return {**out, "kind": str(kind)} if kind and not out["ok"] else out
     while True:
         try:
             status = json.loads(_text(call("get_execution_status", {"run_id": waiting["run_id"], "wait_seconds": 30})))

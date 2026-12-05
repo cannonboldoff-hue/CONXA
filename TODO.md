@@ -2029,11 +2029,12 @@ Direction: [`docs/Positioning-Local-First.md`](docs/Positioning-Local-First.md).
   - Done 2026-12-06: download file names now say `Conxa-Setup-<version>` / `Conxa-<version>-<arch>`.
 - **LF-4 Admin AI settings (Building AI and Running AI) and the local chat model.** Complexity: XL. Done when each setting works with Conxa's AI, company keys and a company local model, with no quiet fallback.
   - Done 2026-12-05: Building AI and Running AI settings in the dashboard (replaces Azure-only BYOK), direct calls from the computer, proxy refusal, video skip-or-allow, "Test this model" in the app, audit entry on change.
-  - Left: install a small local chat model on computers with 12 GB or more (llama.cpp or Ollama; needs a bake-off and a download); try against a real company model; record which AI did each job in the audit trail.
-  - Done 2026-12-06: the pricing page no longer sells own-AI as Enterprise-only; it is on every plan.
+  - Done 2026-12-06: chat on each computer (pinned llama.cpp and model, hash-checked, 12 GB or more, admin picks the fallback); company gateway tickets (SG-32); the Running AI can be tested and its reply shape is forced when it passes; every finished AI job is recorded in the audit trail; the pricing page no longer sells own-AI as Enterprise-only.
+  - Left: run `scripts/local_model_bakeoff.py` on real hardware and pin the winner; try a real company model and a real gateway.
 - **LF-5 Audit trail: per-workspace, never editable, with run entries.** Complexity: L. Done when who built, approved, released and ran each workflow can be filtered and cannot be changed.
   - Done 2026-12-05: one append-only trail per workspace, run entries from usage reports, filters on the Audit page.
-  - Left: the per-workflow "approve AI fixes automatically" switch (moves to LF-6, where it first does something); record which AI did each job; page the trail by month once large.
+  - Done 2026-12-06: each finished AI job is recorded (which AI, model, call count); the trail is read a month at a time with "Show older".
+  - Left: the per-workflow "approve AI fixes automatically" switch (moves to LF-6, where it first does something).
 - **LF-6 Ask during a run, and the failure choice (let an AI fix it, or record again).** Complexity: XL. Done when a watched run asks, an unattended run stops and alerts, and an AI fix reaches others only through the admin.
   - Done 2026-12-05: a watched run puts a popup decision to the person in the app and continues from the answer; a scheduled run that stops shows a desktop notification.
   - Left: ask on a near-match tie and on a failed step; "Let an AI fix it" (consent, AI drives the failed step, rebuilt as normal steps, new version with a diff, admin approval or the per-workflow automatic switch, audit); "Record again" from a failed run; a record for a question never answered; email or chat alerts; try the Mac notification on a Mac.
@@ -2042,7 +2043,8 @@ Direction: [`docs/Positioning-Local-First.md`](docs/Positioning-Local-First.md).
   - Left: a new engine host release (it must bundle the MCP client, or scheduled runs fail); try with a real model, including a small local one; force the reply shape with a schema where the model server supports it; rename the old Execute chat meter.
 - **LF-8 Running from a list.** Complexity: L. Done when a spreadsheet runs one row at a time from a saved, confirmed column match.
   - Done 2026-12-05: CSV or Excel list per workflow, saved column match, AI suggestion on request, all rows checked first, one at a time with stop, never repeated after a crash, results file.
-  - Left: scheduled lists from a set folder (needs the scheduler to run lists); AI help reading dates and number formats; stop on a site outage at once instead of after three rows; try with a large real list.
+  - Done 2026-12-06: AI-suggested and confirmed date and number readings; stop at once on a website fault; scheduled lists from a folder (the scheduler starts the app's backend, needs the new engine host release).
+  - Left: try with a large real list; confirm the packaged backend starts without a window on Windows and Mac.
 - **LF-9 Rules, the 50-workflow test set and failure types.** Complexity: XL. Done when a nightly scoreboard exists and each new rule has fixture tests. Also: the company permission for sending the shape of an unplaced popup or a redesigned page (not sent since LF-2, so the dashboard's popup counts and missing-item names stay empty).
   - Done 2026-12-05: near-match pick rules with the safety pattern and fixture tests; a kind on every failed run and the known share on the Audit page; the scoreboard runner.
   - Left: record the ~50 test workflows and run them nightly on a Windows machine, a Mac and an 8 GB laptop; save a confirmed or corrected pick per workflow; strictness across loop boundaries; the next rules (dates and numbers, table rows, page-ready, cookie banners, downloads); consent and shape reporting for unknown failures; weekly trend.

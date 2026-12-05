@@ -2254,7 +2254,24 @@ OpenAI-compatible address, which covers provider keys, a company gateway, Azure 
   recorded steps) or `conxa` (the admin lets Conxa's video service watch). `/video/analyze` refuses otherwise.
 - **Test this model** (app, Settings): `company_ai.probe` asks for text, JSON, a screenshot answer and a tool call.
   It runs on the computer, so it reaches private addresses and the cloud never fetches an admin-typed address.
-- **Not built:** installing a small local chat model on computers with 12 GB or more (TODO LF-4); per-job override beyond video.
+- **Company gateway** (2026-12-06, SG-32; `services/ai_gateway.py`). `auth: "conxa_ticket"` keeps and sends no provider key.
+  A computer asks `POST /api/v1/workspace/ai/gateway-ticket {job}` (desktop app only; building for a Builder, running for
+  anyone who may run) and sends the answer as the bearer. The ticket is `cxg1.<payload>.<HMAC-SHA256>` (key derived from
+  `SKILL_BYOK_ENCRYPTION_KEY`), good for 15 minutes. The company's gateway checks it with `POST /api/v1/ai-gateway/verify`
+  (open path: the signed ticket is the proof) and gets `{active, workspace_id, email, job, role}`; a revoked person or a
+  workspace that moved back to a raw key is refused there at once. The dashboard offers the gateway first and warns on a key.
+- **Test this model** also checks an exact reply shape (`json_schema`). The result is kept on the computer
+  (`<home>/ai_capabilities.json`) for that address and model only. Chat asks for its exact reply shape
+  (`run_chat.SCHEMA`) only from a model that passed; anything else gets plain JSON, and `run_chat.read` still checks every field.
+- **Chat on each computer** (`services/local_ai.py`, the Running AI setting's `chat_local` + `chat_fallback`). On a computer
+  with 11.5 GiB or more, a pinned llama.cpp server (release `b13019`) and a pinned model file are downloaded once into
+  `<home>/local_ai/`, each checked against its pinned sha256 (a mismatch is deleted, never run). The server listens on
+  127.0.0.1 only, starts on the first question and stops after 5 idle minutes. A computer that cannot run it uses the Running
+  AI above (`chat_fallback: running_ai`, the default) or has no chat (`none`); the person is told why. Pick the model with
+  `scripts/local_model_bakeoff.py`, then pin it in `MODEL`.
+- **Which AI did it.** The app reports `POST /api/v1/audit/ai-jobs {job, source: conxa|company|gateway|local, model, calls,
+  workflow_id}` (names and counts only; calls of one job within 30 s become one line). The audit trail shows them as `ai_job`.
+- **Not built:** per-job override beyond video.
 
 
 ---
@@ -2323,7 +2340,19 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
   a changed file is a new list.
 - **Results.** `<name> - results.csv` beside the file (else in the app's folder): the rows, a result and the first line of
   the reply, formula-proofed.
-- **Not built:** scheduled lists from a watched folder; the AI suggesting how to read values (dates, number formats).
+- **Dates and numbers (2026-12-06).** A per-field reading (date order DMY/MDY/YMD; number decimal and thousands mark) is guessed by
+  code, else proposed by the Running AI on the person's click (task `run_list_readings`, same data as the match), confirmed by the
+  person, saved with the match, and applied by `run_list.normalize` when each row is read. A row whose value cannot be read
+  that way is a problem row before anything runs.
+- **Stop at once.** A row failing with an app fault or a signed-out kind (`_meta["conxa/failure"]`) stops the list on that row;
+  other failures still stop after three in a row.
+- **Scheduled lists.** A schedule may carry `list: {folder, headers, match, readings}` (`scheduler_store.js`). When it fires the
+  daemon starts the app's own backend, `backend --run-list <job.json>` (`CONXA_LIST_BACKEND`, set by the app when it starts the
+  scheduler; only the packaged app has it), which runs `conxa_compile/scheduled_list.py`: newest list in the folder, same checks,
+  journal and batch as an app run, `attended=False`, no question asked. Changed columns, a row needing a look, a website question
+  or an outage stop it with the reason (exit 3; some rows failed: 1); a finished file and its results move to `done/`. The daemon
+  records the backend's own message as `last_run` and shows a desktop notice on a non-zero exit. Without `CONXA_LIST_BACKEND`
+  (a development run) the list is not run and the reason is recorded.
 
 ---
 
