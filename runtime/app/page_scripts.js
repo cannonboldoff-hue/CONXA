@@ -1145,6 +1145,7 @@ function gatherCandidates(limit) {
     el.setAttribute("data-conxa-span", String(i));
     out.push({
       i, tag, role, type, name, host,
+      testid: el.getAttribute("data-testid") || el.getAttribute("data-test-id") || "",
       in_dialog: !!el.closest('dialog[open],[role="dialog"],[role="alertdialog"],[aria-modal="true"]'),
       disabled: !!el.disabled || el.getAttribute("aria-disabled") === "true",
       value: field && type !== "password" && type !== "file" ? String(el.value || "").slice(0, 40) : "",

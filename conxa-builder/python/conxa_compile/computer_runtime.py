@@ -241,6 +241,7 @@ def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
             out.append({
                 "workspace_id": pack_dir.name,
                 "skill": slug,
+                "group": groups.get(slug) or "_default",
                 "name": manifest.get("name") or slug,
                 "description": manifest.get("description") or "",
                 "inputs": _read_json(current / "inputs.json").get("inputs") or [],

@@ -402,6 +402,12 @@ def post_release_release(
     skill_slug = str(skill_slug or "").strip()
     if not skill_slug:
         raise HTTPException(status_code=400, detail="skill_slug_required")
+    return release_version(principal, slug, skill_slug, version)
+
+
+def release_version(principal: Any, slug: str, skill_slug: str, version: str) -> dict[str, Any]:
+    """Move one skill's "ready" version live. The admin's Release button, and the automatic approval of an AI fix
+    the workflow's owner allowed (ai_fix_routes), both come through here: one set of rules."""
     _require_not_archived(slug, skill_slug)
 
     target_row = _version_row(slug, skill_slug, version)
@@ -734,6 +740,7 @@ def get_groups(installer_version: str, request: Request) -> dict[str, Any]:
                 "has_ready_version": ready_row is not None,
                 "ready_version": ready_row.get("version") if ready_row else None,
                 "archived": bool(row.get("archived")),
+                "auto_approve_ai_fixes": bool(row.get("auto_approve_ai_fixes")),
             }
         )
 

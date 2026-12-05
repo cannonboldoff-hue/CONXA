@@ -34,6 +34,7 @@ This document is the detailed reference for known security gaps across all three
 | SG-29 | Group permissions and the admin boundary | Cloud API | Medium (residual limits) | `app/services/access.py` |
 | SG-30 | Agent device sign-in | Runtime | Low | `app/services/agent_auth.py`, `runtime/app/agent_signin.js` |
 | SG-31 | Studio workspace sync stores recorded work | Cloud API | Medium (off by default) | `app/api/studio_sync_routes.py` |
+| SG-33 | A person who only runs a workflow can submit a new version (AI fix) | Cloud API | Medium | `app/api/ai_fix_routes.py`, `app/services/ai_fix_guard.py` |
 | [SG-09](#sg-09-no-code-signing-on-self-update-binary) | No code signing on self-update binary | Runtime | High ⚠️ Partially Fixed | `runtime/manifest_manager.js` |
 | [SG-10](#sg-10-update-bat-uses-mathrandom-for-temp-filename) | Update `.bat` uses `Math.random()` for temp filename | Runtime | Low ✅ Resolved (mechanism removed) | `runtime/manifest_manager.js` |
 | [SG-11](#sg-11-plaintext-session-fallback-is-silent) | Plaintext session fallback is silent on keytar failure | Runtime | Medium ✅ Fixed | `runtime/auth_manager.js` |
@@ -934,3 +935,17 @@ already had stays valid until the admin rotates it. **Gateway mode** (`auth: con
 cloud or sits on a computer. Each computer gets a 15-minute signed ticket and the company's gateway verifies it with Conxa
 (`POST /api/v1/ai-gateway/verify`), so a removed person stops working at once. Residual: the verify route is open (the
 signed ticket is the proof) and the gateway itself must be run safely by the company; a ticket stolen from memory works until it expires.
+
+## SG-33 — An AI fix is a new version sent by someone who only runs the workflow (2026-12-06)
+
+**Component:** `POST /api/v1/workflows/{gen}/ai-fixes`, `PUT .../ai-fix-policy`. **Severity:** Medium. **Status:** mitigated by the cloud's own check and the admin.
+
+Anyone allowed to run a workflow (`run` on its released group) may send a repaired version. The cloud never trusts the
+computer: it rebuilds the candidate from the **live** snapshot, replaces only the declared run of steps (at most 20), and
+refuses the whole fix when any earlier or later step differs, when a replacement step is not a plain page action (an agent
+span, script, called workflow or hand-over is refused), when it adds an irreversible step, or when the live version moved on.
+The version is stored `ready` and goes live only when the admin releases it, unless the admin switched
+`auto_approve_ai_fixes` on for that workflow (default off); even then the same check has already passed. Audit:
+`ai_fix_submitted`, `ai_fix_refused`, `ai_fix_released` (approver `auto`), `ai_fix_policy`. **Residual:** a runner can still
+submit a harmless-looking click on the wrong element inside the declared range; the admin's diff review (or the owner's
+decision to auto-approve) is what stops it, and rollback is one click.

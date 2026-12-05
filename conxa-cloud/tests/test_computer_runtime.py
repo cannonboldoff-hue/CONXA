@@ -55,7 +55,7 @@ def test_only_skills_the_pack_lists_are_shown_with_their_inputs(tmp_path):
     pack_path.write_text(json.dumps(pack), encoding="utf-8")
 
     assert cr.installed_workflows(tmp_path) == [
-        {"workspace_id": "org_acme", "skill": "quote", "name": "Quote", "description": "d",
+        {"workspace_id": "org_acme", "skill": "quote", "group": "_default", "name": "Quote", "description": "d",
          "inputs": [{"name": "client", "required": True}]}
     ]
 
@@ -209,3 +209,37 @@ def test_a_scheduled_run_in_progress_is_waited_for_not_stopped(tmp_path):
     state.write_text(json.dumps({"updated_at": "2020-01-01T00:00:00+00:00", "active": [{"schedule_id": "s"}]}))
     assert not cr.scheduled_run_active(tmp_path), "a state file nobody has refreshed is a dead scheduler"
     assert not cr.scheduled_run_active(tmp_path / "nowhere")
+
+
+def test_an_ai_fix_is_sent_as_the_live_steps_with_only_the_repaired_ones_replaced(tmp_path, monkeypatch):
+    import base64
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    cr.write_sign_in(tmp_path, tmp_path / "d", GRANT)
+    _skill(tmp_path, "quote")
+    current = tmp_path / "skill-packs" / "org_acme" / "_default" / "quote" / "current"
+    (current / "manifest.json").write_text(json.dumps({"name": "Quote", "version": "1.2.0"}), encoding="utf-8")
+    steps = [{"type": "click", "selector": "#a"}, {"type": "click", "selector": "#b"}, {"type": "click", "selector": "#c"}]
+    (current / "execution.json").write_text(json.dumps({"steps": steps}), encoding="utf-8")
+    pack_path = tmp_path / "skill-packs" / "org_acme" / "pack.json"
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack["skills"] = ["quote"]
+    pack_path.write_text(json.dumps(pack), encoding="utf-8")
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path, tmp_path / "d"))
+    sent = {}
+
+    class App(MyWorkflowsMixin):
+        def _cloud_json(self, path, *, method="GET", body=None):
+            sent.update(path=path, body=body)
+            return {"version": "1.2.1", "status": "waiting_for_admin"}
+
+    got = App().cmd_ai_fix_submit({
+        "workspace_id": "org_acme", "skill": "quote", "first_step": 1, "last_step": 1,
+        "actions": [{"kind": "click", "target": {"tag": "button", "role": "button", "name": "Add filter"}}],
+        "ai_source": "company", "model": "m"}, "1")
+    assert got == {"version": "1.2.1", "released": False, "message": "The fix was sent to your admin to approve."}
+    body = sent["body"]
+    assert (sent["path"], body["base_version"], body["first_step"]) == ("/api/v1/workflows/v2/ai-fixes", "1.2.0", 1)
+    fixed = json.loads(base64.b64decode(body["execution_json_base64"]))["steps"]
+    assert fixed[0] == steps[0] and fixed[2] == steps[2]
+    assert fixed[1]["origin"] == "ai_fix" and fixed[1]["target"]["primary_selector"] == 'internal:role=button[name="Add filter"]'

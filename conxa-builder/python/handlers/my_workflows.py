@@ -315,6 +315,42 @@ class MyWorkflowsMixin:
             raise _CommandError("list_problem", cr._text(reply))
         return {"ok": True, "folder": str(folder), "cron": cron, "running": started}
 
+    def cmd_ai_fix_submit(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Send what an AI did to repair a failed step to the cloud as a new version of this workflow. The steps are built here
+        from the AI's actions (compiler/ai_fix.py); the cloud checks that nothing else changed and the admin releases it."""
+        import base64
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile.compiler import ai_fix
+
+        workspace_id, skill = str(payload.get("workspace_id") or ""), str(payload.get("skill") or "")
+        first, last = payload.get("first_step"), payload.get("last_step")
+        if not (isinstance(first, int) and isinstance(last, int) and 0 <= first <= last):
+            raise _CommandError("bad_fix", "Say which step the AI repaired.")
+        conxa_dir, _data = cr.prepare()
+        found = next((w for w in cr.installed_workflows(conxa_dir) if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
+        if found is None:
+            raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
+        current = conxa_dir / "skill-packs" / workspace_id / found["group"] / skill / "current"
+        try:
+            manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
+            document = json.loads((current / "execution.json").read_text(encoding="utf-8"))
+            inputs = payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {}
+            new = ai_fix.steps_from_actions(payload.get("actions") or [], inputs)
+        except (OSError, ValueError) as exc:
+            raise _CommandError("bad_fix", f"The fix could not be built: {exc}") from exc
+        steps = document.get("steps") if isinstance(document, dict) else document
+        if not isinstance(steps, list) or last >= len(steps):
+            raise _CommandError("bad_fix", "That step is not in this workflow any more.")
+        fixed_steps = [*steps[:first], *new, *steps[last + 1:]]
+        fixed = {**document, "steps": fixed_steps} if isinstance(document, dict) else fixed_steps
+        reply = self._cloud_json("/api/v1/workflows/v2/ai-fixes", method="POST", body={
+            "skill_slug": skill, "base_version": str(manifest.get("version") or ""), "first_step": first, "last_step": last,
+            "execution_json_base64": base64.b64encode(json.dumps(fixed).encode("utf-8")).decode("ascii"),
+            "ai_source": str(payload.get("ai_source") or "")[:32], "model": str(payload.get("model") or "")[:80]})
+        return {"version": reply.get("version"), "released": reply.get("status") == "released",
+                "message": ("The fix is live for everyone." if reply.get("status") == "released"
+                            else "The fix was sent to your admin to approve.")}
+
     def cmd_list_step(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Run exactly one row. The window calls this again for the next, so it can stop between any two."""
         from conxa_compile import computer_runtime as cr

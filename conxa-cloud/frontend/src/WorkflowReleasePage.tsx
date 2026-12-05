@@ -10,6 +10,7 @@ import {
   fetchReleaseEvents,
   fetchSkillPackVersions,
   fetchGroups,
+  setAiFixPolicy,
 } from '@/api/workflowsApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -103,6 +104,16 @@ export function WorkflowReleasePage({
         title={workflowName}
         actions={
           <div className="flex items-center gap-2">
+            {workflow && !isArchived && (
+              <label className="flex items-center gap-2 text-xs text-zinc-300" title="When someone runs this workflow and an AI repairs a step, the repaired version waits for your approval. Turn this on to let it go live at once.">
+                <input
+                  type="checkbox"
+                  checked={workflow.auto_approve_ai_fixes ?? false}
+                  onChange={(e) => setAiFixPolicy(skillSlug, e.target.checked).then(refreshReleaseData)}
+                />
+                Approve AI fixes automatically
+              </label>
+            )}
             {workflow && <ArchiveSkillDialog skillSlug={skillSlug} archived={isArchived} onChanged={refreshReleaseData} />}
             <Button
               asChild

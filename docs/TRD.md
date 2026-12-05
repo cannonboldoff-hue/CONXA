@@ -2372,6 +2372,14 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ---
 
+### 13.14a AI fixes (2026-12-06)
+
+- **Log.** `agent_span.js` keeps `state.actions[]` (kind, typed value, and each element's tag/role/type/name/test id; reading, waiting and scrolling are not kept) and returns it on `done`.
+- **Steps.** `conxa_compile/compiler/ai_fix.py::steps_from_actions` builds ordinary steps (`IdentityBundle` signals: test id, role+name, text), binding a typed value to the input that held it in that run. No model-written selector.
+- **Send.** `cmd_ai_fix_submit` splices the steps into the live `execution.json` and posts it with the person's token.
+- **Cloud.** `api/ai_fix_routes.py`: `run` permission on the released group; the base must be the live version; `services/ai_fix_guard.check` (only the declared 1–20 steps replaced, page actions only, no new irreversible step); stored `ready` with `origin: "ai_fix"` and the AI's source/model; patch-bumped version; admin releases through `release_routes.release_version`, or at once when the workflow's `auto_approve_ai_fixes` is on. Audit `ai_fix_submitted/refused/released/policy`.
+- **Not built:** the engine path that resumes the parked failed run as a span driven by the app, the in-app consent and failed-step card, "Record again" and "Tell the owner", the builders' "Changed by an AI fix" label (LF-6).
+
 ### 13.14 Rules, failure kinds and the test set (2026-12-05)
 
 - **Near-match picks** (`runtime/app/choice.js`): exact, normalised, then only as a near match: starts-with, all words,

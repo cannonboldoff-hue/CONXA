@@ -1,0 +1,99 @@
+"""An AI fix reaches other people only through the cloud's own check and the admin."""
+
+from __future__ import annotations
+
+import base64
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from conxa_core.config import settings
+from conxa_core.db import db_get
+from app.main import app
+from app.api import publish_routes
+from app.services import release_channel
+from app.services.ai_fix_guard import AiFixRefused, check
+
+client = TestClient(app)
+
+A = {"type": "click", "selector": "#a"}
+B = {"type": "click", "selector": "#b"}
+C = {"type": "fill", "selector": "#c", "value": "x"}
+FIX = {"type": "click", "selector": "#b2"}
+
+
+def test_a_fix_may_replace_only_the_steps_it_names():
+    assert check([A, B, C], [A, FIX, C], 1, 1) == 1
+    assert check([A, B, C], [A, FIX, FIX, C], 1, 1) == 2          # one step became two
+    for fixed, code in (([FIX, FIX, C], "ai_fix_changed_earlier_step"), ([A, FIX, FIX], "ai_fix_changed_later_step"),
+                        ([A, C], "ai_fix_removes_steps"),
+                        ([A, {"type": "agent_span"}, C], "ai_fix_step_not_allowed"),
+                        ([A, {"type": "script", "code": "x"}, C], "ai_fix_step_not_allowed"),
+                        ([A, {**FIX, "destructive": True}, C], "ai_fix_adds_irreversible_step")):
+        with pytest.raises(AiFixRefused) as e:
+            check([A, B, C], fixed, 1, 1)
+        assert e.value.code == code
+    with pytest.raises(AiFixRefused):
+        check([A, B, C], [A, FIX, C], 1, 7)
+
+
+@pytest.fixture(autouse=True)
+def _isolate(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "database_url", "")
+
+
+def _b64(obj) -> str:
+    return base64.b64encode(json.dumps(obj).encode()).decode()
+
+
+def _live(skill: str = "pay"):
+    r = client.post("/api/v1/workflows/publish", json={
+        "skill_slug": skill, "group_id": "_default", "display_name": "T", "skill_pack_version": "1.0.0",
+        "files": [{"path": "execution.json", "content_base64": _b64([A, B, C])}]})
+    assert r.status_code == 200, r.text
+    for g in client.get("/api/v1/approvals").json()["groups"]:
+        client.post(f"/api/v1/approvals/groups/{g['group_id']}", json={"decision": "approve"})
+    assert client.post(f"/api/v1/workflows/v2/releases/1.0.0/release?skill_slug={skill}").status_code == 200
+
+
+def _fix(steps, skill="pay", base="1.0.0", first=1, last=1):
+    return client.post("/api/v1/workflows/v2/ai-fixes", json={
+        "skill_slug": skill, "base_version": base, "first_step": first, "last_step": last,
+        "execution_json_base64": _b64(steps), "ai_source": "company", "model": "m"})
+
+
+def test_a_fix_waits_for_the_admin_and_the_live_version_does_not_move():
+    _live()
+    r = _fix([A, FIX, C])
+    assert r.status_code == 200, r.text
+    assert (r.json()["version"], r.json()["status"]) == ("1.0.1", "waiting_for_admin")
+    row = db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1")
+    assert (row["status"], row["origin"], row["ai_fix"]["ai_source"]) == ("ready", "ai_fix", "company")
+    assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.0"
+    assert client.post("/api/v1/workflows/v2/releases/1.0.1/release?skill_slug=pay").status_code == 200
+    assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.1"
+
+
+def test_a_fix_that_changes_more_than_it_says_is_refused_and_recorded():
+    _live()
+    for steps in ([A, FIX, {**C, "value": "other"}], [A, {"type": "agent_span"}, C]):
+        r = _fix(steps)
+        assert r.status_code == 422, r.text
+    assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.0"
+    assert db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1") is None
+
+
+def test_a_fix_for_a_version_that_is_no_longer_live_is_refused():
+    _live()
+    assert _fix([A, FIX, C], base="0.9.0").status_code == 409
+
+
+def test_automatic_approval_is_off_until_the_admin_turns_it_on():
+    _live()
+    assert client.put("/api/v1/workflows/v2/ai-fix-policy", json={"skill_slug": "pay", "auto_approve_ai_fixes": True}).json()["auto_approve_ai_fixes"]
+    r = _fix([A, FIX, C])
+    assert r.json()["status"] == "released"
+    assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.1"
+    assert db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1")["ai_fix"]["allowed_by"] == "auto"

@@ -679,6 +679,7 @@ export type GroupWorkflowSummary = {
   has_ready_version: boolean
   ready_version: string | null
   archived: boolean
+  auto_approve_ai_fixes?: boolean
 }
 
 export type Group = {
@@ -706,6 +707,15 @@ export function archiveSkill(skillSlug: string): Promise<ArchiveResult> {
     `/workflows/${RELEASE_GENERATION}/skills/archive?skill_slug=${encodeURIComponent(skillSlug)}`,
     { method: 'POST' },
   ).then((r) => json<ArchiveResult>(r))
+}
+
+/** Admin only. Off by default: a fix an AI made while someone ran this workflow waits in Approvals. On: it goes live at once. */
+export function setAiFixPolicy(skillSlug: string, autoApprove: boolean): Promise<{ auto_approve_ai_fixes: boolean }> {
+  return apiFetch(`/workflows/${RELEASE_GENERATION}/ai-fix-policy`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ skill_slug: skillSlug, auto_approve_ai_fixes: autoApprove }),
+  }).then((r) => json<{ auto_approve_ai_fixes: boolean }>(r))
 }
 
 export function unarchiveSkill(skillSlug: string): Promise<ArchiveResult> {

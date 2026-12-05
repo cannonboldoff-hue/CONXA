@@ -222,6 +222,7 @@ async function begin(page, step, inputs, info) {
     baseline: await capturePreStepSignature(page),
     candidates: [],
     history: [],
+    actions: [],   // what was done, for turning an AI fix into ordinary steps (see conxa_compile/compiler/ai_fix.py)
     lastRead: "",
     context: buildContext(info, inputs),
     startPage: page,
@@ -380,6 +381,19 @@ async function perform(state, action) {
   }
 }
 
+// The actions that changed the page, in order: kind, the value typed or chosen, and what the element was (never a selector).
+// Reading, waiting and scrolling change nothing, so they are not kept.
+const KEPT_ACTIONS = new Set(["click", "fill", "select", "send_keys"]);
+function noteAction(state, action, cand) {
+  const kind = String(action.kind);
+  if (!KEPT_ACTIONS.has(kind)) return;
+  state.actions.push({
+    kind,
+    ...(action.value !== undefined && kind !== "click" ? { value: String(action.value) } : {}),
+    ...(cand ? { target: { tag: cand.tag, role: cand.role, type: cand.type, name: cand.name, testid: cand.testid || "" } } : {}),
+  });
+}
+
 // One-line record of an action for the agent's own memory of what it already did.
 function describe(action, state) {
   const cand = Number.isInteger(action.candidate_index) ? state.candidates[action.candidate_index] : null;
@@ -417,6 +431,7 @@ async function applyRound(page, state, action, inputs) {
     await restoreTabs(state);
     return { kind: "failed", code: "gave_up", message: `The agent gave up${action.why ? `: ${String(action.why).slice(0, 200)}` : "."}` };
   }
+  const cand = action && Number.isInteger(action.candidate_index) ? state.candidates[action.candidate_index] : null;
   const check = refusalReason(state, action);
   if (check.reason) {
     if (check.needsConfirm) {
@@ -448,6 +463,7 @@ async function applyRound(page, state, action, inputs) {
     return { kind: "refused", reason };
   }
   state.used += 1;
+  noteAction(state, action, cand);
   state.history.push(describe(action, state));
   if (state.history.length > HISTORY_KEEP) state.history.shift();
   const now = activePage(state);
@@ -456,7 +472,7 @@ async function applyRound(page, state, action, inputs) {
   // A span with an answer schema ends only when the agent sends `done` with its answer.
   if (!state.answer && await untilHolds(now, state.until, inputs, state.baseline)) {
     await restoreTabs(state);
-    return { kind: "done" };
+    return { kind: "done", actions: state.actions };
   }
   if (exhausted(state)) {
     await restoreTabs(state);
@@ -473,7 +489,7 @@ async function finish(state, page, action, inputs) {
     if (state.refusals > REFUSAL_LIMIT) { await restoreTabs(state); return { kind: "failed", code: "refused_too_often", message: "The agent said done but the author's check never held." }; }
     return { kind: "refused", reason: "you sent done, but the author's check for this step does not hold on the page yet" };
   }
-  if (!state.answer) { await restoreTabs(state); return { kind: "done" }; }
+  if (!state.answer) { await restoreTabs(state); return { kind: "done", actions: state.actions }; }
   const verdict = validateAnswer(action.answer, state.answer.schema);
   if (verdict.valid) { await restoreTabs(state); return { kind: "done", answer: action.answer, bind: true }; }
   state.answerTries += 1;

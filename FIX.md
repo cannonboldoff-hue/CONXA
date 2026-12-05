@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The guides for our coding assistants now describe today's Conxa — 2026-12-06**
+The instructions our coding assistants read before every task still described Conxa as a tool for software companies, with a separate run app and a link to outside AI assistants. They now describe what the product plan says: one app for the whole office, no AI while a task runs, data that stays on the company's computers, and asking instead of guessing. This keeps new work in line with what we promise customers. Some broken links to older documents were also fixed.
+— 2026-12-06
+
 **Your company can keep its AI key off every computer, and chat can run on the computer itself — 2026-12-06**
 Before, a company using its own AI had to hand its secret key to every computer, and chat always had to go over the internet. Now a company can use a gateway so computers only carry a short pass that stops working when someone is removed. Chat can also run on computers with 12 GB of memory or more, with the admin choosing what smaller computers do. The audit page now shows which AI did each job and loads older months only when you ask.
 — 2026-12-06
@@ -36,4 +40,8 @@ The instructions for our testers still described the old product: a separate run
 
 **Conxa now asks which one you meant, and tells you when a scheduled run stops — 2026-12-06**
 If you asked for "QR" and the website had "QR Recent" and "QR Old", Conxa used to stop with an error. Now, when you are watching, it asks which one you meant, remembers your answer for next time, and says so in the result. It never guesses before something that cannot be undone. A question nobody answers now shows in the history as unanswered, and a scheduled workflow that stops sends you a short email, at most once an hour, which an admin can turn off.
+— 2026-12-06
+
+**A repaired step can now be sent back safely — 2026-12-06**
+When a website changes and a step breaks, an AI can work out the repair. Until now that repair could never reach anyone else. Now the repair is turned into normal steps by Conxa itself, sent to the cloud as a new version, and checked: only the steps that were repaired may differ, and nothing risky may be added. Your admin approves it, or switches on "Approve AI fixes automatically" for a workflow they trust.
 — 2026-12-06

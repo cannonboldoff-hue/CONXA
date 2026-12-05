@@ -4,18 +4,29 @@ Guidance for Claude Code in this repository. Detail lives in `docs/`; this file 
 
 ## What this is
 
-Conxa lets SaaS vendors record browser workflows in the Build Studio, compile them locally into skill packages, and publish them to Conxa Cloud. Once an admin releases a workflow, teammates sign in to Conxa and run it on their own computer. The cloud coordinates; it never records, compiles or executes.
+Conxa learns a browser task by watching a person do it once, then does it the same way every time, on that person's own computer. Companies use it to automate their own repetitive browser work (first market: accounting firms and stockbrokers in India, on GST, Income Tax, MCA, TRACES, NSE, BSE). Promise: *"Show it once. It runs on your computer, the same way, every time."* Product strategy: `docs/PRD.md` (plain-language, v4) and `docs/Positioning-Local-First.md` (decisions plus suggestions); exact rules and build status: `docs/archive/PRD-2026-12-06-v3.1.md` and `docs/TRD.md`.
+
+One app, called Conxa, for everyone (Windows; Mac built, never tested on a real Mac): a person builds and runs workflows in it, and what they see depends on their role and groups. An author records a workflow, answers its questions, tests it and submits it; the company's one admin approves it and releases it to groups; every computer in those groups gets it. Staff run it by button, form, spreadsheet, chat or schedule. The cloud coordinates (sign-in, approval, sync, audit, billing, AI proxy); it never records, compiles or executes. There is no separate run-only app, no per-company installer, and no link to outside AI apps.
+
+**Product rules** (`docs/PRD.md` §15; each code-level form is in Key invariants below):
+- **Reliable over impressive.** Simple and medium tasks that always work, climbed one level at a time (`PRD.md` §8). Reliability comes from a coded rule for each small situation, not from more AI.
+- **No AI while a task runs.** AI helps build a workflow, prepare a run (read a list, a request in words) and fix a failed run, the last only after the person says yes. The steps themselves never call a model.
+- **Ask, don't guess.** If a person is watching, ask. If nobody is, stop safely and alert. Never answer a consequential question on anyone's behalf.
+- **The customer's data stays with the customer.** A run sends the cloud only an audit line (who ran what, when, whether it worked). The admin picks the AI for building and, separately, for everyday help; nothing ever falls back to Conxa's AI without the admin's say.
+- **The admin decides** who gets what, which AI is used, and which changes go live, AI fixes included.
+- **Never in the way.** Built for an ordinary 8 GB laptop: own browser, never the person's mouse, keyboard, focus or clipboard, low priority, one run at a time per computer by default.
+- **Never claim "100% reliable" or "fixes itself every time"** in product text; state measured numbers.
 
 | Part | Path | Role |
 |---|---|---|
 | Shared core | `packages/conxa-core/` | Python package `conxa_core`: settings (`SKILL_` env prefix, `config.py`), DB, models, storage, LLM router |
-| Build Studio | `conxa-builder/` | Electron + React renderer, Python stdio backend (`python/backend.py`, `handlers/`). Local pipeline in `python/conxa_compile/` |
+| Conxa app (code name Build Studio) | `conxa-builder/` | Electron + React renderer, Python stdio backend (`python/backend.py`, `handlers/`). Build, run, chat, lists, schedules. Local pipeline in `python/conxa_compile/` |
 | Cloud | `conxa-cloud/` | FastAPI backend (Render) + Next.js dashboard (Vercel): LLM proxy, hosting, telemetry, billing. Tests in `conxa-cloud/tests/` |
 | Runtime | `runtime/` | Node engine the Conxa app drives over stdio: host exe (`bootstrap.js`) + independently updated app layer (`server.js`, `run.js`, `resolver.js`, `cascade.js`…) |
 
 ## Who we build for
 
-Conxa is built first for non-technical people, and lets technical people go deeper and take more control. Apply this to every user-facing change:
+Three roles use Conxa inside a company: the **admin** (one per company: access, approval, AI choice, audit trail), **authors** (teach and test workflows) and **staff** (run them). Conxa is built first for non-technical people, and lets technical people go deeper and take more control. Apply this to every user-facing change:
 
 - **The default path needs no technical knowledge.** Record, answer questions, test, publish and install must all be finishable without reading a selector, a log or a config file.
 - **Default wording is plain.** Screens, chat messages, questions and errors use everyday words. No selectors, step IDs, stack traces or internal names unless the person opens a detail view.
@@ -24,15 +35,16 @@ Conxa is built first for non-technical people, and lets technical people go deep
 
 ## Docs — read the relevant one before non-trivial changes
 
+- `docs/PRD.md` — what Conxa is, who pays, why; owner decisions and open questions (§16). `docs/Positioning-Local-First.md` — the local-first direction it came from.
 - `docs/TRD.md` — authoritative architecture: recorder, compiler, runtime, auth, API, recovery cascade.
 - `docs/App-Flow.md` — end-to-end user flows.
 - `docs/Backend-Schema.md` — data models, API contracts, KV namespaces, telemetry events.
 - `docs/UI-UX-Brief.md` — every screen. UI changes also read that app's `PRODUCT.md` + `DESIGN.md` (`conxa-cloud/frontend/`, `conxa-builder/electron/renderer/`).
-- `docs/Security.md` — security gap tracker (SG-xx). `docs/Auth-and-Updater.md` — auth and both auto-updaters.
-- `docs/Popup-and-State-Handling.md`, `docs/Understanding-First-Harness.md` — popup and understanding-first designs.
+- `docs/Security.md` — security gap tracker (SG-xx). `docs/Auth-and-Updater.md` — auth and both auto-updaters. `docs/Audit-and-Control.md` — admin control and audit trail.
+- `docs/archive/MDs/Popup-and-State-Handling.md`, `docs/archive/MDs/Understanding-First-Harness.md` — popup and understanding-first designs.
 - `docs/cost_model.md` — LLM cost decisions. `SHIP-GUIDE.md` — releases.
 - `TODO.md` — the backlog. `Done.md` — completed items.
-- `docs/archive/` — history only. Read `docs/archive/refactors/PHASE_4_REFACTOR_REPORT.md` before trying to split `config.py` again.
+- `docs/archive/` — history only. Read `docs/archive/MDs/refactors/PHASE_4_REFACTOR_REPORT.md` before trying to split `config.py` again.
 
 ## Working Principles
 
@@ -94,6 +106,10 @@ Each is explained in full in `docs/TRD.md`.
 - Nothing is released without the admin. A submitted version number is never overwritten.
 - A revoked agent sign-in is answered with an empty skill list, never an error, so the machine empties.
 - Studio sync moves only what `conxa_core/studio_sync_files.py` allows. Never video, screenshots, downloads or saved sign-ins.
+
+**AI fixes** (`docs/Security.md` SG-33)
+- The steps of an AI fix are built by code from the AI's recorded actions (`compiler/ai_fix.py`: `IdentityBundle` + `selector_grammar.py`); the model never writes a selector.
+- A fix reaches others only through `POST /workflows/{gen}/ai-fixes`: the cloud rebuilds it from the live snapshot, `ai_fix_guard.check` must pass (only the declared steps changed, plain page actions only), and the admin releases it unless the workflow's `auto_approve_ai_fixes` (default off) is on.
 
 **Questions and chat (Build Studio)**
 - The understanding check labels meaning only; code does every rewrite (`parameterize_literal`, and `parameterize_click_text` only on a person's explicit act). One exception, at compile: a click whose own words are exactly what an earlier step typed follows that input (`build.py::rebind_searched_clicks`; never a button, tab, menu or password). Second exception (owner, 2026-12-05): a list option picked right after typing, whose words contain what was typed, is at run time the one option containing that input, none or several fail (`build.py::bind_suggestion_picks`).
