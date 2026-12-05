@@ -2399,6 +2399,12 @@ are involved for add-ons. The catalog is also served read-only at
 activation/cancellation branches in `/verify` and `/webhooks/cashfree` — one-time purchases have
 no mandate to cancel and no credits to claw back.
 
+**POST /api/v1/subscriptions/cancel** (admin)
+
+Stops renewal. Returns `{"cancelled": true, "ends_at": <epoch|null>}`. The paid plan stays until `current_period_end` (`billing.cancel_at_period_end`), then resolves to free without a job; the Cashfree CANCELLED notice does not downgrade early. `409 no_active_subscription`; `502 cashfree_cancel_failed` changes nothing.
+
+`GET /api/v1/subscriptions/plans` also returns `annual_available`. `GET /api/v1/audit-events` adds `actor` (email) to each event, and a group access change records `group_access_change`. Organisation admins hold every permission in every group (roster entry only; desktop tokens are still never admin).
+
 **POST /api/v1/subscriptions/verify**
 
 Request:

@@ -130,6 +130,7 @@ This index lists every rotated file plus the live one.
 | [`FIX-2026-11-30.md`](FIX-2026-11-30.md) | 6 | A new idea is on the to-do list: Conxa spots where judgement is needed; The Approve button now shows when something is approved; "Report a bug" works on the website again; Deleted folders no longer clutter the Skill Packages page; Signing in to Build Studio no longer ends on "Something went wrong"; You now choose every AI model in your server settings |
 | [`FIX-2026-12-02.md`](FIX-2026-12-02.md) | 5 | A ready-made prompt for testing Conxa from start to finish is saved; The testing instructions now cover paid plans and real websites; The tester now records five workflows on our own test websites; The tester now records five set workflows on real websites; The tester now tries hard to break Conxa on real business apps |
 | [`FIX-2026-12-03.md`](FIX-2026-12-03.md) | 13 | Customer installers for Windows and Mac are now built by Conxa, not on your computer; Build Studio can now run on a Mac; Conxa Execute no longer hides installed workflows; Running a workflow from Claude is smoother and its answer clearer; Uploads finish about 45 seconds sooner |
+| [`FIX-2026-12-04.md`](FIX-2026-12-04.md) | 5 | Build Installer page removed; installer before any publish; sign-in not done while a code is asked for |
 | `FIX.md` (live) | — | today's (2026-12-03) entries |
 
 **Rotation rule:** at the end of each day (or sooner if `FIX.md` exceeds ~800 lines), split by

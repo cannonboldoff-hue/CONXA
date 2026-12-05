@@ -29,13 +29,13 @@ Counts are still-open items only.
 | Tier | When | Remaining |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 1 |
-| PILOT — P1 · Should fix | Before pilot | 29 |
+| PILOT — P1 · Should fix | Before pilot | 30 |
 | PILOT — P2 · Verify live & polish | Before pilot | 37 |
 | LAUNCH — P1 · Required | Before launch | 15 |
 | LAUNCH — P2 · Should have | Before launch | 53 |
 | AFTER LAUNCH | After launch | 34 |
 | PARKED | Only if it starts to hurt | 16 |
-| **Total** | | **186** |
+| **Total** | | **187** |
 
 ---
 
@@ -71,7 +71,15 @@ All 13 original items below are kept word for word; this block only groups them,
 
 
 
-## PILOT — P1: Should fix before the pilot (29 remaining)
+## PILOT — P1: Should fix before the pilot (30 remaining)
+
+### BUILD-122 — Left open from the 2026-12-04 QA run (fixed parts in `docs/QA-Test-Plan.md` section R)
+Category: Build Studio / Runtime · Complexity: M
+- BUG-030: a date picked by mistake and then overwritten still becomes an input; a click with no effect is not yet asked about (owner decision 2026-12-05).
+- BUG-010 and the slow test start in BUG-012: need timing evidence from a real run.
+- BUG-004: check the workspace's trial start date. BUG-019: owner sets the Render and GitHub secrets.
+- Live checks on real sites for BUG-008, 014, 022, 024, 026, 027, 028, 029, 031.
+- **Done when:** each has a test or a seen live result.
 
 Real bugs and gaps a pilot customer is likely to hit in the first week, plus the legal and signing items a pilot installer needs. Do these once P0 is done.
 
