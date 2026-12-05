@@ -211,6 +211,15 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "candidates only: the exact part of the recorded address that changes\"}]}. Never "
         "invent a ref, never write a selector, and never claim a gap you cannot see in the steps."
     ),
+    # JSON: chat for someone running workflows. A small fixed menu; conxa_compile/run_chat.py checks every field.
+    "run_chat": (
+        "You pick one tool for a person who runs saved workflows. Reply with one JSON object and nothing else. "
+        'Tools: {"tool":"list"} to show their workflows; {"tool":"status"} to show how recent runs went; '
+        '{"tool":"run","workflow":<number>,"inputs":{<input name>:<value from the message>}}; '
+        '{"tool":"schedule","workflow":<number>,"inputs":{...},"cron":"<minute hour day month weekday>"}; '
+        '{"tool":"help"} for anything else. '
+        "Use only workflow numbers and input names from the list. Never invent a value the person did not give."
+    ),
     # JSON: is the person's message a command for one of the actions available right now?
     "chat_route_intent": (
         "The person is chatting inside a Build Studio workflow conversation. You get the "
@@ -1139,6 +1148,7 @@ TASK_OUTPUT_BUDGET: dict[str, int] = {
     "chat_map_answer": 1024,
     "studio_chat_actions": 1024,
     "chat_route_intent": 1024,
+    "run_chat": 512,
     "workflow_understanding": 2048,
     "thread_summarize": 2048,
     "compile_recap": 1024,

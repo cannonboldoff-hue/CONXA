@@ -134,12 +134,17 @@ def _resolve_execute_chat_workspace(principal, body: ProxyBody) -> str:
     return target
 
 
-def _gate(request: Request, principal: Principal, usage_class: str, org_id: str, input_tokens: int) -> dict[str, str]:
+def _gate(
+    request: Request, principal: Principal, task: str, usage_class: str, org_id: str, input_tokens: int
+) -> dict[str, str]:
     """Everything that can refuse a call, shared by the blocking and streaming paths.
     Returns the attribution the usage record needs."""
     channel = "compile" if usage_class == "compile" else ("execute" if usage_class == "execute_chat" else "studio")
     # The app that is calling decides the channel, not a label it chose for itself.
-    if (principal.client == "execute") != (usage_class == "execute_chat") and principal.client in ("execute", "studio"):
+    # The Running AI's pool is for chat from the desktop app, so compile work cannot be billed to it.
+    wrong_pool = (principal.client == "execute" and usage_class != "execute_chat") or (
+        principal.client == "studio" and (usage_class == "execute_chat") != (task == "run_chat"))
+    if wrong_pool:
         raise HTTPException(status_code=400, detail="invalid_usage_class")
     try:
         if usage_class == "execute_chat":
@@ -214,16 +219,14 @@ def _meter_and_call(
 
     try:
         ensure_trial_active(principal)
-        if client != _EXECUTE_CLIENT_HEADER:
-            # Execute grantees are capped by execute_seats, not the machines
-            # meter — registering one here would consume a machine slot that
-            # belongs to a real installed Build Studio/runtime device.
+        if usage_class != "execute_chat":
+            # There is no limit on how many people may run workflows, so chat takes no machine slot.
             register_request_machine(request, principal)
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
 
     input_tokens = llm_metering.estimate_request_tokens(body.payload)
-    who = _gate(request, principal, usage_class, org_id, input_tokens)
+    who = _gate(request, principal, body.task, usage_class, org_id, input_tokens)
     reported: list[dict[str, Any]] = []
     usage_report.set(reported)
 
@@ -317,13 +320,13 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
 
     try:
         ensure_trial_active(principal)
-        if client != _EXECUTE_CLIENT_HEADER:
+        if usage_class != "execute_chat":
             register_request_machine(request, principal)
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
 
     input_tokens = llm_metering.estimate_request_tokens(body.payload)
-    who = _gate(request, principal, usage_class, org_id, input_tokens)
+    who = _gate(request, principal, body.task, usage_class, org_id, input_tokens)
     reported: list[dict[str, Any]] = []
     usage_report.set(reported)
 

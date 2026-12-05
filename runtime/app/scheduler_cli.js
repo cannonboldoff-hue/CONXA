@@ -267,7 +267,7 @@ async function _cmdDaemonStart(rest) {
   const child = spawn(cmdSpec.command, cmdSpec.args, {
     detached: true,
     stdio: "ignore",
-    env: process.env,
+    env: require("./scheduler_daemon").selfSpawnEnv(process.env),
     windowsHide: true,
   });
   child.unref();

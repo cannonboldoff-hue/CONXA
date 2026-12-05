@@ -195,7 +195,7 @@ if (!cliArgs.includes("--install-playwright")) {
     if (_expectedRev && !fs.existsSync(path.join(_chromiumBase, _expectedRev))) {
       const { spawn } = require("child_process");
       const _child = spawn(process.execPath, ["--install-playwright"], {
-        env: { ...process.env, CONXA_DIR, PLAYWRIGHT_BROWSERS_PATH: _chromiumBase },
+        env: { ...process.env, CONXA_DIR, PLAYWRIGHT_BROWSERS_PATH: _chromiumBase, PKG_EXECPATH: "" }, // see scheduler_daemon.selfSpawnEnv
         stdio: "ignore",
         detached: true,
       });

@@ -113,6 +113,12 @@ function computeActions(schedules, now, ctx) {
   return actions;
 }
 
+/** Environment for the packaged engine starting a copy of itself. Without this the packaging tool makes the
+ *  child behave like plain Node, which reads the first argument as a script file. Harmless unpackaged. */
+function selfSpawnEnv(env) {
+  return { ...env, PKG_EXECPATH: "" };
+}
+
 /** The engine child command: the packaged exe IS the server; dev spawns node on server.js. */
 function resolveEngineCommand() {
   if (process.pkg) return { command: process.execPath, args: [] };
@@ -228,7 +234,7 @@ function start(opts = {}) {
       args: cmd.args,
       // The SDK filters inherited env to a safe subset by default — the engine MUST
       // receive CONXA_DIR / CONXA_DATA_DIR / channel vars or it boots the wrong lane.
-      env: process.env,
+      env: selfSpawnEnv(process.env),
     });
     transport.onclose = () => { if (engine && engine.transport === transport) engine = null; };
     const client = new Client({ name: "conxa-scheduler", version: String(global.__runtimeVersion || "1.0.0") });
@@ -512,4 +518,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { computeActions, resolveEngineCommand, classifyRunResult, submittedResume, start, fileLock };
+module.exports = { computeActions, selfSpawnEnv, resolveEngineCommand, classifyRunResult, submittedResume, start, fileLock };

@@ -2402,6 +2402,8 @@ call failed. The upstream request is OpenRouter's alpha Decisions API (`POST htt
 `llm_decisions_model`, `llm_decisions_api_key`.
 A workspace on its own Building AI gets `409 company_ai_required` from every proxy route.
 
+From the desktop app, `usage_class: "execute_chat"` is accepted only with `task: "run_chat"` (and that task only with it); it draws on the AI allowance and registers no machine.
+
 **`POST /api/v1/llm/proxy/text/stream` and `/vision/stream`** (BUILD-26 stage c) — same request
 body as above, for a task that wants its reply streamed (currently only `copilot_reply`). Response
 is `text/event-stream`: zero or more `data: {"delta": "..."}` lines as text arrives, then either

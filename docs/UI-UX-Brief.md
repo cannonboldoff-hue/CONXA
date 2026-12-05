@@ -319,6 +319,10 @@ What the admin shared with this person, run on this computer. Opening the page (
 
 ---
 
+**Chat box** (2026-12-05): above the workflows. One line input, Send, and a sentence saying where messages go and that
+run results never do. Answers are plain sentences or the workflow's own form with values filled in (button **Run** or
+**Schedule it**). **Scheduled** lists what runs by itself, with **Remove**.
+
 **A run that needs a decision** (2026-12-05): an amber box under the workflow with the popup's own words and one button per
 choice; a choice that changes or removes data is red and says so. No answer is preselected.
 

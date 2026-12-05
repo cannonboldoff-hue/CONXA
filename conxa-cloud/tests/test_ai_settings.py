@@ -107,3 +107,28 @@ def test_the_recording_video_goes_to_conxa_only_if_the_admin_allows_it(monkeypat
         headers={**_as(SAM), **STUDIO_HEADER, "Content-Type": "application/octet-stream"},
     )
     assert r.status_code == status, r.text
+
+
+@pytest.mark.parametrize("task,usage,ok", [("run_chat", "execute_chat", True), ("workflow_review", "execute_chat", False),
+                                           ("run_chat", "compile", False)])  # RIA runs, and does not build
+def test_the_app_may_bill_chat_to_the_running_ai_only_for_chat(monkeypatch, task, usage, ok):
+    from app.api import llm_proxy_routes
+
+    class Router:
+        def route_text(self, *a, **k):
+            return {"tool": "list"}
+
+    monkeypatch.setattr(llm_proxy_routes, "get_router", lambda: Router())
+    r = client.post("/api/v1/llm/proxy/text", json={"task": task, "payload": {"user_text": "hi"}, "usage_class": usage},
+                    headers={**_as(RIA), **STUDIO_HEADER})
+    assert (r.status_code == 200) is ok, r.text
+    if not ok:
+        assert r.status_code in (400, 403), r.text
+
+
+def test_chat_has_its_own_instructions_and_asks_for_json():
+    from conxa_core.llm.client import _openai_body_dict
+
+    body = _openai_body_dict("run_chat", {"user_text": "{}", "model": "m"}, json_mode=True)
+    assert body["response_format"] == {"type": "json_object"} and body["messages"][0]["role"] == "system"
+    assert '"tool":"run"' in body["messages"][0]["content"] and body["max_tokens"] <= 1024

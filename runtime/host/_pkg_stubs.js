@@ -21,4 +21,7 @@ require("semver");
 //      to the vendored real file before requiring (see _sdkSpecifier).
 require("../vendor/mcp-sdk-cjs/server/index.js");
 require("../vendor/mcp-sdk-cjs/server/stdio.js");
+// The client half: the scheduler daemon drives the engine with it (app/scheduler_daemon.js).
+require("../vendor/mcp-sdk-cjs/client/index.js");
+require("../vendor/mcp-sdk-cjs/client/stdio.js");
 require("../vendor/mcp-sdk-cjs/types.js");

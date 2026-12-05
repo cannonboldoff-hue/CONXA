@@ -275,22 +275,44 @@ class Backend(
             core_llm.set_scoped_router(client)
 
     def _building_ai(self) -> dict[str, Any] | None:
-        """The company's own Building AI, or None for Conxa's. Raises when that cannot be checked: guessing
-        "Conxa" could send a company's recording where its admin said it must not go. The key stays in memory."""
+        """The company's own Building AI, or None for Conxa's."""
+        return self._computer_ai("building")
+
+    def _running_ai(self) -> dict[str, Any] | None:
+        """The company's own Running AI, or None for Conxa's."""
+        return self._computer_ai("running")
+
+    def _computer_ai(self, job: str) -> dict[str, Any] | None:
+        """The company's own AI for ``job``, or None for Conxa's. Raises when that cannot be checked: guessing
+        "Conxa" could send something where its admin said it must not go. The key stays in memory."""
         from services.llm_proxy_client import CloudUnreachable
 
-        cached = getattr(self, "_building_ai_cache", None)
+        cache = self.__dict__.setdefault("_ai_cache", {})
+        cached = cache.get(job)
         if cached is not None and time.monotonic() - cached[0] < _AI_SETTING_TTL_S:
             return cached[1]
         try:
-            cfg = self._cloud_json("/api/v1/workspace/ai/computer").get("building")
+            cfg = self._cloud_json("/api/v1/workspace/ai/computer").get(job)
         except _CommandError as exc:
             raise CloudUnreachable(
                 "Conxa couldn't check which AI your company uses, so nothing was sent. "
                 "Check your connection and try again.") from exc
         own = cfg if isinstance(cfg, dict) and cfg.get("source") == "company" else None
-        self._building_ai_cache = (time.monotonic(), own)
+        cache[job] = (time.monotonic(), own)
         return own
+
+    def _ask_running_ai(self, payload: dict[str, Any]) -> dict[str, Any] | None:
+        """One chat turn on the Running AI: the company's own, or Conxa's through the proxy."""
+        from services.llm_proxy_client import LLMProxyClient
+
+        client = LLMProxyClient(
+            self._cloud_api,
+            token_provider=lambda: self._auth_service().get_token(),
+            client_header=os.environ.get("CONXA_PROXY_CLIENT", "build-studio"),
+            usage_class="execute_chat",
+            company_ai=self._running_ai,
+        )
+        return client.route_text("run_chat", payload, 30_000)
 
     @staticmethod
     def _demo_blocked(workflow: Any) -> bool:

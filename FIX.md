@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**You can now ask for a workflow in your own words, and schedules really run — 2026-12-05**
+Running and scheduling needed the forms, and a scheduled workflow in the installed product never actually started. There is now a chat box that fills in the form for you to confirm, without ever seeing what your runs found, plus a list of schedules you can remove. The scheduling fault is fixed and needs the next engine update to reach computers.
+— 2026-12-05
+
+**New plans for putting Conxa on every office laptop — 2026-12-05**
+The old plans were built around separate apps and counted seats in a confusing way. The cost sheet now proposes plans priced by the number of computers, with unlimited builders and runs and the admin in charge of everything. It also warns that sign-in currently stops at 20 people per company until an extra service is paid for.
+— 2026-12-05
+
 **A run now asks you when a website asks something, and tells you when a scheduled one stops — 2026-12-05**
 If a website popped up a question during your run, the run just ended, and a scheduled run could fail without anyone noticing. Now the app shows you the question and continues with your choice, and a scheduled run that stops puts a notice on your computer. Nothing is ever chosen for you.
 — 2026-12-05

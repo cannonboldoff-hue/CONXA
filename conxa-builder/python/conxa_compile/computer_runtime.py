@@ -38,7 +38,12 @@ def prepare() -> tuple[Path, Path]:
     runtime_dir = conxa_runtime.resolve_runtime_dir()
     if runtime_dir is None:
         raise ComputerRuntimeError("Conxa is still setting up on this computer. Try again in a minute.")
-    return conxa_runtime.ensure_test_sandbox(runtime_dir, conxa_runtime._bootstrap_app_dir(), sandbox=home())
+    try:
+        return conxa_runtime.ensure_test_sandbox(runtime_dir, conxa_runtime._bootstrap_app_dir(), sandbox=home())
+    except OSError:
+        # A running scheduler holds the old engine's files while a new one is copied in.
+        _engine(home() / ".conxa", home() / "data", "runner", "stop")
+        return conxa_runtime.ensure_test_sandbox(runtime_dir, conxa_runtime._bootstrap_app_dir(), sandbox=home())
 
 
 def _safe_workspace(workspace_id: str) -> str:
@@ -132,11 +137,11 @@ def _env(data_dir: Path) -> dict[str, str]:
     return {"CONXA_DATA_DIR": str(data_dir)}
 
 
-def download(conxa_dir: Path, data_dir: Path) -> None:
-    """Ask the engine to fetch what this person may run, and to remove what they may not."""
+def _engine(conxa_dir: Path, data_dir: Path, *command: str) -> subprocess.CompletedProcess | None:
+    """Run one engine command on this account's own runtime folder. None when there is no engine."""
     exe = conxa_runtime._runtime_exe(conxa_dir)
     if exe is None:
-        raise ComputerRuntimeError("Conxa's engine is missing on this computer.")
+        return None
     env = {
         **os.environ,
         **_env(data_dir),
@@ -144,10 +149,25 @@ def download(conxa_dir: Path, data_dir: Path) -> None:
         "CONXA_APP_DIR": str(conxa_dir / "conxa-app"),
         "CONXA_SKIP_SELF_UPDATE": "1",
     }
-    done = subprocess.run(
-        [str(exe), "sync"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    return subprocess.run(
+        [str(exe), *command], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=_SYNC_TIMEOUT_S, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
+
+
+def start_scheduler(conxa_dir: Path, data_dir: Path) -> bool:
+    """Make sure scheduled runs will fire. Starting one that is already running changes nothing.
+    shortcut: it is not registered to start when the person signs in to the computer (the engine's own
+    autostart does not know this account's folder), so schedules wait until Conxa has been opened after a restart."""
+    done = _engine(conxa_dir, data_dir, "runner", "start")
+    return done is not None and done.returncode == 0
+
+
+def download(conxa_dir: Path, data_dir: Path) -> None:
+    """Ask the engine to fetch what this person may run, and to remove what they may not."""
+    done = _engine(conxa_dir, data_dir, "sync")
+    if done is None:
+        raise ComputerRuntimeError("Conxa's engine is missing on this computer.")
     if done.returncode != 0:
         raise ComputerRuntimeError("Your workflows could not be downloaded. Check your connection and try again.")
     (data_dir / "cache" / "manifests.json").unlink(missing_ok=True)

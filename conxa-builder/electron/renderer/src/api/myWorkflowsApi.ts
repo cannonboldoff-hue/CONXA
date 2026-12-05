@@ -22,6 +22,27 @@ export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, ans
 
 export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number }
 
+export type ChatReply =
+  | { tool: 'list' }
+  | { tool: 'status' }
+  | { tool: 'help' }
+  | { tool: 'run'; workspace_id: string; skill: string; inputs: Record<string, string> }
+  | { tool: 'schedule'; workspace_id: string; skill: string; inputs: Record<string, string>; cron: string; when: string }
+
+export const runChatInfo = () => cmd<{ goes_to: string }>('run_chat_info')
+
+/** Only ever a proposal: running and scheduling wait for the person's button. */
+export const runChat = (message: string) => cmd<{ reply: ChatReply; goes_to: string }>('run_chat', { message })
+
+export const scheduleMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, cron: string) =>
+  cmd<{ when: string; problem?: string }>('my_workflow_schedule', { workspace_id: w.workspace_id, skill: w.skill, inputs, cron })
+
+export type MySchedule = { id: string; name: string; when: string; next_run_at: string | null; last: string | null }
+
+export const mySchedules = () => cmd<{ schedules: MySchedule[] }>('my_schedules')
+
+export const deleteMySchedule = (id: string) => cmd<{ ok: boolean }>('my_schedule_delete', { id })
+
 export const myWorkflowHistory = () => cmd<{ runs: MyRun[] }>('my_workflow_history')
 
 /** The engine's reply lists saved files and warnings as indented blocks under a heading. */

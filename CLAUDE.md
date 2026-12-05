@@ -69,6 +69,7 @@ Each is explained in full in `docs/TRD.md`.
 - Auth files (`auth/auth.json`, storageState, credentials) never enter build output; `skill_package_builder.py` enforces it.
 - All API routes live under `/api/v1`.
 - A workspace on its own AI is never served by Conxa's: the computer calls the company address directly, the proxy answers `409 company_ai_required`, and there is no fallback when that AI fails or the setting cannot be read (`services/ai_settings.py`, `services/company_ai.py`).
+- Chat for people who run workflows is sent only names, input names, whether recent runs finished and the person's own message (`conxa_compile/run_chat.py::payload`), never what a run read or returned. It only proposes; the person's button runs or schedules.
 - A practice demo (a workflow that starts on a `/practice` page) never calls a model, uploads a video, reaches the cloud or spends a credit, outside a `CONXA_PRACTICE_CAPTURE=1` run (`replay.model_blocked`, `LLMProxyClient(blocked=True)`). It cannot be approved or published. Never add a fallback to the model for it.
 - One workspace has one skill pack. `workspace_id` is the only identity key; never reintroduce a separately owned slug.
 - A computer gets workflows only through `runtime/sync.js` with the signed-in person's own token (`POST /computer-sign-in`). There is no company-wide sync key.

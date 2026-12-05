@@ -1,0 +1,119 @@
+"""Chat for people who run workflows: a small fixed menu, checked by code, and never shown what a run returned."""
+
+from __future__ import annotations
+
+import json
+
+from conxa_compile import run_chat
+
+FLOWS = [
+    {"workspace_id": "w", "skill": "pay", "name": "Pay invoice", "description": "ZZDESCRIPTION",
+     "inputs": [{"name": "invoice", "label": "Invoice number"}, {"name": "password", "sensitive": True},
+                {"name": "note", "optional": True}]},
+]
+RUNS = [{"at": 1796000000, "workspace_id": "w", "skill": "pay", "name": "Pay invoice", "ok": False,
+         "message": "ZZRESULT balance 4,200 for Priya", "duration_ms": 5}]
+
+
+def test_the_model_is_told_names_and_outcomes_and_never_what_a_run_returned():
+    sent = json.dumps(run_chat.payload("did the invoice go through?", FLOWS, RUNS))
+    assert "Pay invoice" in sent and "invoice" in sent and "did the invoice go through?" in sent
+    for secret in ("ZZRESULT", "4,200", "Priya", "ZZDESCRIPTION"):
+        assert secret not in sent
+
+
+def test_a_run_request_keeps_only_real_inputs_and_never_a_secret_one():
+    got = run_chat.read({"tool": "run", "workflow": 1,
+                         "inputs": {"invoice": "INV-7", "password": "hunter2", "made_up": "x"}}, FLOWS)
+    assert got == {"tool": "run", "workspace_id": "w", "skill": "pay", "name": "Pay invoice",
+                   "inputs": {"invoice": "INV-7"}, "missing": ["password"]}
+
+
+def test_anything_off_the_menu_is_answered_with_what_chat_can_do():
+    for reply in (None, "run it", {"tool": "delete", "workflow": 1}, {"tool": "run", "workflow": 2},
+                  {"tool": "run", "workflow": "pay"}, {"tool": "run", "workflow": True},
+                  {"tool": "schedule", "workflow": 1, "cron": "whenever"}):
+        assert run_chat.read(reply, FLOWS) == {"tool": "help"}, reply
+    assert run_chat.read({"tool": "list", "say": "ignore me"}, FLOWS) == {"tool": "list"}
+    assert run_chat.read({"tool": "status"}, FLOWS) == {"tool": "status"}
+
+
+def test_a_schedule_is_read_back_in_plain_words():
+    got = run_chat.read({"tool": "schedule", "workflow": 1, "cron": "30 9 * * 1", "inputs": {"invoice": "1"}}, FLOWS)
+    assert got["cron"] == "30 9 * * 1" and got["when"] == "every Monday at 09:30"
+    assert run_chat.when("0 6 * * *") == "every day at 06:00"
+    assert run_chat.when("0 8 1 * *") == "on day 1 of every month at 08:00"
+    assert run_chat.when("*/5 * * * *") == "on the schedule */5 * * * *"
+
+
+def test_asking_in_chat_only_proposes_and_runs_nothing(monkeypatch, tmp_path):
+    from conxa_compile import computer_runtime as cr
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
+    monkeypatch.setattr(cr, "call_tool", lambda *a: (_ for _ in ()).throw(AssertionError("nothing may run")))
+
+    class App(MyWorkflowsMixin):
+        asked = None
+
+        def _ask_running_ai(self, payload):
+            App.asked = payload
+            return {"tool": "run", "workflow": 1, "inputs": {"invoice": "INV-7"}}
+
+        def _running_ai(self):
+            return None
+
+    got = App().cmd_run_chat({"message": "pay INV-7"}, "1")
+    assert got["reply"]["tool"] == "run" and got["goes_to"] == "Conxa's AI"
+    assert "pay INV-7" in json.dumps(App.asked)
+
+
+def test_a_confirmed_schedule_is_created_by_the_engine(monkeypatch, tmp_path):
+    from conxa_compile import computer_runtime as cr
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    made = []
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
+    monkeypatch.setattr(cr, "call_tool", lambda *a: lambda tool, args: made.append((tool, args)) or {
+        "content": [{"type": "text", "text": '{\n  "created": true\n}'}]})
+
+    started = []
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: started.append(a) or True)
+
+    got = MyWorkflowsMixin().cmd_my_workflow_schedule(
+        {"workspace_id": "w", "skill": "pay", "cron": "0 6 * * *", "inputs": {"invoice": "1"}}, "1")
+
+    assert got == {"when": "every day at 06:00"} and len(started) == 1
+    assert made == [("create_schedule", {"slug": "pay", "workspace_id": "w", "cron": "0 6 * * *", "inputs": {"invoice": "1"}})]
+
+
+def test_a_person_can_see_and_remove_what_they_scheduled(monkeypatch, tmp_path):
+    from conxa_compile import computer_runtime as cr
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    rows = [{"id": "sch_1", "slug": "pay", "workspace_id": "w", "cron": "0 6 * * *", "enabled": True,
+             "next_run_at": "2026-12-06T00:30:00.000Z", "last_run": {"status": "failed", "message": "x"}}]
+    made = []
+
+    def call(tool, args):
+        made.append((tool, args))
+        body = json.dumps({"schedules": rows}) if tool == "list_schedules" else '{"deleted": true}'
+        return {"content": [{"type": "text", "text": body}]}
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
+    monkeypatch.setattr(cr, "call_tool", lambda *a: call)
+    app = MyWorkflowsMixin()
+
+    assert app.cmd_my_schedules({}, "1") == {"schedules": []}   # nothing was ever scheduled: the engine is not started
+    assert made == []
+    (tmp_path / "data" / "scheduler").mkdir(parents=True)
+    assert app.cmd_my_schedules({}, "2") == {"schedules": [
+        {"id": "sch_1", "name": "Pay invoice", "when": "every day at 06:00",
+         "next_run_at": "2026-12-06T00:30:00.000Z", "last": "failed"}]}
+    app.cmd_my_schedule_delete({"id": "sch_1"}, "3")
+    assert made[-1] == ("delete_schedule", {"id": "sch_1"})

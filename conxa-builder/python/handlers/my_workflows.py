@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from typing import Any
@@ -30,6 +31,8 @@ class MyWorkflowsMixin:
                         # here, and the download is what empties this computer.
                         problem = exc.message
                     cr.download(conxa_dir, data_dir)
+                    if (data_dir / "scheduler").is_dir():
+                        cr.start_scheduler(conxa_dir, data_dir)
                 finally:
                     _LOCK.release()
         except cr.ComputerRuntimeError as exc:
@@ -80,3 +83,109 @@ class MyWorkflowsMixin:
         from conxa_compile import computer_runtime as cr
 
         return {"runs": cr.run_history(cr.home())}
+
+    # ── chat on the Running AI (conxa_compile/run_chat.py) ───────────────
+
+    def cmd_run_chat_info(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Said under the chat box before anything is sent."""
+        return {"goes_to": self._chat_goes_to()}
+
+    def _chat_goes_to(self) -> str:
+        from services.llm_proxy_client import CloudUnreachable
+
+        try:
+            return "your company's AI" if self._running_ai() is not None else "Conxa's AI"
+        except CloudUnreachable as exc:
+            raise _CommandError("cloud_unreachable", str(exc)) from exc
+
+    def cmd_run_chat(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """One chat turn. It only ever proposes: running and scheduling wait for the person's button."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_chat
+        from services.llm_proxy_client import CloudUnreachable
+
+        message = str(payload.get("message") or "").strip()
+        if not message:
+            raise _CommandError("empty", "Type what you want to do.")
+        goes_to = self._chat_goes_to()
+        flows = cr.installed_workflows(cr.home() / ".conxa")
+        if not flows:
+            return {"reply": {"tool": "list"}, "goes_to": goes_to}
+        try:
+            answer = self._ask_running_ai(run_chat.payload(message, flows, cr.run_history(cr.home())))
+        except CloudUnreachable as exc:
+            raise _CommandError("ai_unavailable", str(exc)) from exc
+        except RuntimeError as exc:   # out of allowance, or the plan does not include it
+            raise _CommandError("ai_unavailable", "The AI could not be used just now. The forms below still work.") from exc
+        return {"reply": run_chat.read(answer, flows), "goes_to": goes_to}
+
+    def cmd_my_workflow_schedule(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_chat
+        from conxa_compile.runtime_tool import RuntimeToolError
+
+        cron = payload.get("cron")
+        if not run_chat.valid_cron(cron):
+            raise _CommandError("bad_schedule", "That time could not be understood.")
+        workspace_id, skill = str(payload.get("workspace_id") or ""), str(payload.get("skill") or "")
+        inputs = payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {}
+        if not _LOCK.acquire(blocking=False):
+            raise _CommandError("busy", "A workflow is running. Wait for it to finish.")
+        try:
+            conxa_dir, data_dir = cr.prepare()
+            if not any(w["skill"] == skill and w["workspace_id"] == workspace_id for w in cr.installed_workflows(conxa_dir)):
+                raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
+            reply = cr.call_tool(conxa_dir, data_dir)(
+                "create_schedule", {"slug": skill, "workspace_id": workspace_id, "cron": cron, "inputs": inputs})
+            said = "\n".join(str(c.get("text") or "") for c in reply.get("content") or [] if isinstance(c, dict))
+            if reply.get("isError") or '"created": true' not in said:
+                raise _CommandError("schedule_failed", said[:500] or "The schedule could not be saved.")
+            started = cr.start_scheduler(conxa_dir, data_dir)
+        except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
+            raise _CommandError("schedule_failed", str(exc)) from exc
+        finally:
+            _LOCK.release()
+        out = {"when": run_chat.when(cron)}
+        if not started:
+            out["problem"] = "Saved, but the part of Conxa that starts it on time did not start. Press Refresh."
+        return out
+
+    def cmd_my_schedules(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """What runs by itself on this computer. Typed values stay in the engine's store."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_chat
+
+        # The home folder holds the schedules, so none there means there is no reason to start the engine.
+        if not (cr.home() / "data" / "scheduler").is_dir():
+            return {"schedules": []}
+        rows = self._schedule_call("list_schedules", {}).get("schedules") or []
+        names = {(w["workspace_id"], w["skill"]): w["name"] for w in cr.installed_workflows(cr.home() / ".conxa")}
+        return {"schedules": [
+            {"id": r["id"], "name": names.get((r.get("workspace_id"), r.get("slug")), r.get("slug")),
+             "when": run_chat.when(str(r.get("cron") or "")), "next_run_at": r.get("next_run_at"),
+             "last": (r.get("last_run") or {}).get("status")}
+            for r in rows
+        ]}
+
+    def cmd_my_schedule_delete(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        self._schedule_call("delete_schedule", {"id": str(payload.get("id") or "")})
+        return {"ok": True}
+
+    def _schedule_call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile.runtime_tool import RuntimeToolError
+
+        if not _LOCK.acquire(timeout=30):
+            raise _CommandError("busy", "A workflow is running. Wait for it to finish.")
+        try:
+            conxa_dir, data_dir = cr.prepare()
+            reply = cr.call_tool(conxa_dir, data_dir)(tool, args)
+            said = "".join(str(c.get("text") or "") for c in reply.get("content") or [] if isinstance(c, dict))
+            if reply.get("isError"):
+                raise _CommandError("schedule_failed", said[:500])
+            return json.loads(said)
+        except (cr.ComputerRuntimeError, RuntimeToolError, ValueError) as exc:
+            raise _CommandError("schedule_failed", "The schedules on this computer could not be read.") from exc
+        finally:
+            _LOCK.release()
+

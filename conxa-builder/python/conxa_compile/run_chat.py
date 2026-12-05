@@ -1,0 +1,83 @@
+"""Chat for people who run workflows: a small fixed menu the model picks from, and code checks.
+
+The model is told workflow names, input names, whether recent runs finished, and what the person typed.
+It is never given anything a run read or returned. Every reply the person sees is written by code.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any
+
+_MAX_MESSAGE = 1000
+_DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+def payload(message: str, workflows: list[dict[str, Any]], runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Everything the model is sent. Built field by field: a run's reply or a typed form value cannot slip in."""
+    told = {
+        "workflows": [
+            {"workflow": n, "name": w["name"], "inputs": [i["name"] for i in w.get("inputs") or []]}
+            for n, w in enumerate(workflows, 1)
+        ],
+        "recent_runs": [
+            {"name": r.get("name"), "finished": bool(r.get("ok")),
+             "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(float(r.get("at") or 0)))}
+            for r in runs[:5]
+        ],
+        "message": message[:_MAX_MESSAGE],
+    }
+    return {"user_text": json.dumps(told, ensure_ascii=False)}
+
+
+def when(cron: str) -> str:
+    parts = cron.split()
+    if len(parts) == 5 and parts[0].isdigit() and parts[1].isdigit() and parts[3] == "*":
+        at = f"{int(parts[1]):02d}:{int(parts[0]):02d}"
+        day, weekday = parts[2], parts[4]
+        if day == "*" and weekday == "*":
+            return f"every day at {at}"
+        if day == "*" and weekday.isdigit() and int(weekday) < len(_DAYS):
+            return f"every {_DAYS[int(weekday)]} at {at}"
+        if day.isdigit() and weekday == "*":
+            return f"on day {int(day)} of every month at {at}"
+    return f"on the schedule {cron}"
+
+
+def valid_cron(cron: Any) -> bool:
+    return isinstance(cron, str) and len(cron) <= 64 and len(cron.split()) == 5 and bool(re.fullmatch(r"[0-9*,/\- ]+", cron))
+
+
+def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The model's pick, or ``{"tool": "help"}`` for anything that is not exactly on the menu."""
+    help_ = {"tool": "help"}
+    if not isinstance(reply, dict):
+        return help_
+    tool = reply.get("tool")
+    if tool in ("list", "status"):
+        return {"tool": tool}
+    if tool not in ("run", "schedule"):
+        return help_
+    number = reply.get("workflow")
+    if type(number) is not int or not 1 <= number <= len(workflows):
+        return help_
+    flow = workflows[number - 1]
+    given = reply.get("inputs") if isinstance(reply.get("inputs"), dict) else {}
+    fields = flow.get("inputs") or []
+    # A password never comes from chat: it would have been sent to the model. The form asks for it.
+    values = {
+        i["name"]: str(given[i["name"]])
+        for i in fields
+        if not i.get("sensitive") and isinstance(given.get(i["name"]), (str, int, float)) and str(given[i["name"]]).strip()
+    }
+    picked = {
+        "tool": tool, "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],
+        "inputs": values, "missing": [i["name"] for i in fields if not i.get("optional") and i["name"] not in values],
+    }
+    if tool == "schedule":
+        cron = reply.get("cron")
+        if not valid_cron(cron):
+            return help_
+        picked.update(cron=cron, when=when(cron))
+    return picked

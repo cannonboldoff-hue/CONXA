@@ -2301,6 +2301,25 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ---
 
+### 13.12 Chat for people who run (2026-12-05)
+
+- **Menu.** The Running AI answers with one JSON object: `list`, `status`, `run`, `schedule` or `help` (task `run_chat`,
+  JSON mode). `conxa_compile/run_chat.py::read` accepts only that: a real workflow number, real input names, a five-field
+  schedule. Anything else is `help`. Every sentence the person reads is written by code.
+- **What is sent** (`run_chat.payload`, built field by field, pinned by a test): workflow names, input names, whether
+  recent runs finished and when, and the person's message. Never a run's reply, a description or a form value. A sensitive
+  input is never taken from chat; the form asks for it.
+- **Nothing happens from the model.** `run` and `schedule` fill in the ordinary form; the person's button does it. The
+  Scheduled list shows each schedule with Remove.
+- **Billing and routing.** Company Running AI: called from the computer. Conxa's: `usage_class=execute_chat`, which the
+  proxy accepts from the desktop app only with task `run_chat`, and which takes no machine slot.
+- **Scheduler.** The packaged engine starting itself must empty `PKG_EXECPATH` (`scheduler_daemon.selfSpawnEnv`), and the
+  host exe must bundle the vendored MCP **client** (`host/_pkg_stubs.js`). Without both, scheduled runs never fired. The
+  second needs a new host release. The app starts the scheduler when a schedule exists; it is not yet registered to start
+  at computer sign-in for the app's own runtime folder.
+
+---
+
 ## 14. Storage
 
 ### 14.1 KV Store
