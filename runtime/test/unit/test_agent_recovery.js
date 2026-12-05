@@ -1,13 +1,13 @@
 "use strict";
 
 // Tier 3/4 agent-recovery plumbing:
-//   • clampRecoveryTier — the CONXA_MAX_RECOVERY_TIER ceiling (Studio=2, MCP=4).
+//   • clampRecoveryTier — the CONXA_MAX_RECOVERY_TIER ceiling (2 unless a caller raises it).
 //   • applyStepOverrides — the closing edge that lets the agent's chosen selector heal a step.
 
 const test = require("node:test");
 const assert = require("node:assert");
 
-const { clampRecoveryTier, MAX_TIER } = require("../../app/recovery");
+const { clampRecoveryTier, recoveryCeiling, MAX_TIER } = require("../../app/recovery");
 const { applyStepOverrides } = require("../../app/run");
 
 test("clampRecoveryTier: default when unset / non-numeric", () => {
@@ -15,6 +15,11 @@ test("clampRecoveryTier: default when unset / non-numeric", () => {
   assert.strictEqual(clampRecoveryTier("", 4), 4);
   assert.strictEqual(clampRecoveryTier("abc", 4), 4);
   assert.strictEqual(clampRecoveryTier(null, 2), 2);
+});
+
+test("recoveryCeiling: a failed run asks no AI unless a caller raises the ceiling", () => {
+  assert.strictEqual(recoveryCeiling({}), 2);
+  assert.strictEqual(recoveryCeiling({ CONXA_MAX_RECOVERY_TIER: "4" }), 4);
 });
 
 test("clampRecoveryTier: clamps to [1, MAX_TIER] and truncates", () => {

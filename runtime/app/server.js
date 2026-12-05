@@ -54,12 +54,11 @@ const APP_CAPABILITIES = (() => {
 // the MCP client (Claude), which reasons over the live DOM / screenshot and resumes with a
 // corrected selector via `step_overrides`. That handoff only makes sense when an agent is
 // actually in the loop.
-//   • Claude / MCP execution  → ceiling 4 (default): all four tiers enabled.
-//   • Build Studio sandbox test → ceiling 2 (CONXA_MAX_RECOVERY_TIER=2): deterministic,
-//     no agent handoff — a step that survives T1/T2 fails honestly so the compiled pack is
-//     tested on its own merits.
-const { clampRecoveryTier } = require("./recovery");
-const MAX_RECOVERY_TIER = clampRecoveryTier(process.env.CONXA_MAX_RECOVERY_TIER, 4);
+//   • Default, every caller → ceiling 2: deterministic, no AI. A step that survives T1/T2 fails
+//     honestly and the page stays on this computer.
+//   • CONXA_MAX_RECOVERY_TIER=3|4 → the agent handoff, only for a caller that asks for it.
+const { clampRecoveryTier, recoveryCeiling } = require("./recovery");
+const MAX_RECOVERY_TIER = recoveryCeiling(process.env);
 // Agent-mediated recovery (T3 semantic + T4 vision) is available only above the T2 ceiling.
 const AGENT_RECOVERY_ENABLED = MAX_RECOVERY_TIER >= 3;
 

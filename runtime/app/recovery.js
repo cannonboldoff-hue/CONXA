@@ -86,10 +86,9 @@ function buildRepairEvent(step, stepIndex, opts = {}) {
   };
 }
 
-// Recovery-tier ceiling. The zero-token cascade (T1 ladder + T2 a11y/fallback) always runs
-// in-process; T3 (LLM semantic) and T4 (vision) are agent-mediated and gated by this ceiling.
-// CONXA_MAX_RECOVERY_TIER lets the Build Studio sandbox cap recovery at T2 for deterministic
-// pack testing while live Claude/MCP execution gets the full T4 cascade.
+// Recovery-tier ceiling. The zero-token cascade (T1 ladder + T2 a11y/fallback) runs in-process and
+// is the default for every caller: a failed run asks no AI and sends no page anywhere. T3 (LLM
+// semantic) and T4 (vision) hand the page to an agent, so a caller has to raise the ceiling.
 const MAX_TIER = 4;
 
 function clampRecoveryTier(raw, fallback = MAX_TIER) {
@@ -100,4 +99,6 @@ function clampRecoveryTier(raw, fallback = MAX_TIER) {
   return Math.min(MAX_TIER, Math.max(1, Math.trunc(n)));
 }
 
-module.exports = { CLASS, classifyException, remedyFor, buildRepairEvent, clampRecoveryTier, MAX_TIER, STALE_RE };
+const recoveryCeiling = (env) => clampRecoveryTier(env.CONXA_MAX_RECOVERY_TIER, 2);
+
+module.exports = { CLASS, classifyException, remedyFor, buildRepairEvent, clampRecoveryTier, recoveryCeiling, MAX_TIER, STALE_RE };

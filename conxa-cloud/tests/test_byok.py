@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from conxa_core.config import settings
+from app.llm import decisions
 from app.main import app
 from app.services.saas import upsert_billing
 
@@ -115,3 +116,27 @@ def test_byok_routes_to_azure_endpoint_not_shared_pool(monkeypatch, tmp_path):
     assert entry.api_key == "azure-secret-key"
     assert "acme.openai.azure.com" in entry.endpoint
     assert "gpt-4o" in entry.endpoint
+
+
+def test_byok_workspace_data_never_goes_to_the_decision_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "database_url", "")
+    monkeypatch.setattr(settings, "byok_encryption_key", TEST_KEY_B64)
+    _set_plan("enterprise", byok=True)
+    client.put(
+        "/api/v1/workspace/llm-key",
+        json={"endpoint": "https://acme.openai.azure.com", "deployment": "gpt-4o",
+              "api_version": "2024-08-01-preview", "api_key": "azure-secret-key"},
+    )
+    asked: list[object] = []
+    monkeypatch.setattr(decisions, "decide", lambda payload, timeout_s=30.0: asked.append(payload) or {"probabilities": {}})
+
+    r = client.post(
+        "/api/v1/llm/proxy/decide",
+        json={"task": "proof_pick", "payload": {"input": "x", "questions": [{"name": "a", "instructions": "q"}]}},
+        headers=STUDIO_HEADER,
+    )
+    client.delete("/api/v1/workspace/llm-key")
+
+    assert (r.status_code, r.json()["detail"]) == (501, "decide_unavailable")
+    assert asked == []

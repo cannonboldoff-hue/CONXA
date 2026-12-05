@@ -137,6 +137,28 @@ function mapErrorToCode(err) {
   return "unknown";
 }
 
+// What a usage report may carry. Running stays on this computer: only these keys leave it, and a
+// text value only when it is a short code (no spaces, slashes or quotes), so a typed value, a page
+// label or an address added by a new emit() is dropped here rather than sent.
+const REPORT_KEYS = new Set((
+  "a advFail app_version_fingerprint bw cap ch code confirm continued ct drift_hint drift_ratio dur enf " +
+  "failed fc fields fsi inCall kind l late locale_live locale_rec margin method missing mode ms n oc ok phase " +
+  "processed pv rec reason row_index rung sc score sel signal_used si src st stable_hash stable_hash_match " +
+  "step_id still tier tot total tz_delta_min v via virtualScroll vw_live vw_rec w waited why"
+).split(" "));
+const CODE_VALUE = /^[A-Za-z0-9_.:-]{0,64}$/;
+
+function reportFields(fields) {
+  const safe = (v) => v === null || typeof v === "number" || typeof v === "boolean" || (typeof v === "string" && CODE_VALUE.test(v));
+  const out = {};
+  for (const [key, value] of Object.entries(fields || {})) {
+    if (!REPORT_KEYS.has(key)) continue;
+    if (Array.isArray(value)) out[key] = value.filter(safe);
+    else if (safe(value)) out[key] = value;
+  }
+  return out;
+}
+
 /**
  * createTracker(trackingConfig, runtimeContext) → tracker
  *
@@ -314,7 +336,7 @@ function createTracker(trackingConfig, runtimeContext) {
     });
     return {
       emit(eventCode, fields) {
-        const evt = Object.assign({ e: eventCode, ts: Date.now() }, fields || {});
+        const evt = Object.assign({ e: eventCode, ts: Date.now() }, reportFields(fields));
         _enqueue(evt);
       },
     };

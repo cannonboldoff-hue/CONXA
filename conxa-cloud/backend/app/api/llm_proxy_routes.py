@@ -192,8 +192,8 @@ def _record(
 def _meter_and_call(
     request: Request, body: ProxyBody, *, vision: bool, invoke: Callable[[], dict[str, Any] | None] | None = None
 ) -> dict[str, Any]:
-    """``invoke`` replaces the provider-pool call (the decision model is not a pooled text model, and an
-    Enterprise BYOK deployment never applies to it); every gate before and the metering after are shared."""
+    """``invoke`` replaces the provider-pool call (the decision model is not a pooled text model, and a
+    BYOK workspace gets none, see proxy_decide); every gate before and the metering after are shared."""
     client = _require_known_client(request)
     principal = current_principal(request)
     usage_class = str(body.usage_class or "compile").strip()
@@ -289,6 +289,9 @@ def proxy_decide(body: ProxyBody, request: Request) -> dict[str, Any]:
     """Proof-of-Done picker: yes/no questions in, ``{"probabilities": {name: p}}`` out. With no key it answers
     501 (not 503, which Studio would retry): the caller just builds its checks from code alone."""
     def _invoke() -> dict[str, Any] | None:
+        # A workspace with its own AI keys: its data goes there only, never to Conxa's decision model.
+        if byok_pool_entry_for(current_principal(request)) is not None:
+            raise HTTPException(status_code=501, detail="decide_unavailable")
         try:
             return decisions.decide(body.payload, timeout_s=body.timeout_ms / 1000)
         except decisions.DecisionsUnavailable as exc:

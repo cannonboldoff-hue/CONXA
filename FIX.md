@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Running a workflow now stays on your computer — 2026-12-05**
+A step that failed could be handed to an AI along with a picture of the page, and usage reports could include page addresses and names from the screen. Now a failed run simply stops and says so, and reports carry only what happened and whether it worked. Nothing you type or see during a run is sent anywhere.
+— 2026-12-05
+
 **Customer installers are gone; signing in is now the only way to get workflows — 2026-12-05**
 Sharing a workflow used to mean building a setup file for each company and hooking it into a separate AI program. Both are removed, along with the shared company key that came inside that file. Each person now signs in and gets only what their admin lets them run, and taking access away empties their computer.
 — 2026-12-05

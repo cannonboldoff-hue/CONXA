@@ -5,7 +5,7 @@
  * is unit-testable without loading the whole server.
  *
  * Two shapes, decided by the recovery-tier ceiling (CONXA_MAX_RECOVERY_TIER):
- *   • ceiling 2 (Build Studio): a concise, deterministic failure. No agent
+ *   • ceiling 2 (the default): a concise, deterministic failure. No agent
  *     handoff, no screenshots — the compiled pack is judged on its T1/T2 merits.
  *   • ceiling ≥ 3: the ARMED agent round — a browser-use-style ranked, indexed
  *     candidate digest of the live page, plus CUA-style visual grounding (the
@@ -475,7 +475,7 @@ function _resolveVisualRef(err, resolvedEntry, failedAt, deps) {
 // BUILD-26 stage (a1) — the Build Studio ceiling branch below returns four lines of text and
 // discards everything else this module already knows how to compute: the live inventory, the
 // overlay probe, the recovery trail, the anchor sentence. Human Review's copilot never runs
-// above ceiling 2 (Studio forces CONXA_MAX_RECOVERY_TIER=2), so without this write there is
+// above ceiling 2 (the default), so without this write there is
 // nothing on disk for it to diagnose from. Relocates existing data; captures nothing new.
 // Never throws — evidence capture must not turn a clean failure into a worse one.
 async function _writeStudioEvidence(page, err, resolvedEntry, steps, failedAt, stepNo, deps) {
