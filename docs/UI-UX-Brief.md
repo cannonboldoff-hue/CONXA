@@ -666,7 +666,7 @@ next time that email signs into Conxa Execute. The old "Copy link" action and th
 
 ### 3.9 Audit Page (`app/(protected)/audit/page.tsx`)
 
-**Audit filters (2026-12-05):** person, workflow, run outcome (any / finished / did not) and from/to dates, applied across the whole trail. Runs show as entries with the person, computer, workflow and failed step. There is no control to edit or delete an entry.
+**Audit filters (2026-12-05):** person, workflow, run outcome (any / finished / did not) and from/to dates, applied across the whole trail. Runs show as entries with the person, computer, workflow and failed step. There is no control to edit or delete an entry. The third summary tile is **Failures of a known kind**.
 
 
 **Purpose:** Dedicated enterprise audit trail for workspace activity.

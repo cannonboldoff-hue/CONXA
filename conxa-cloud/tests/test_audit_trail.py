@@ -67,7 +67,8 @@ def test_a_run_report_becomes_an_entry_naming_the_person_and_the_computer():
     run = _trail("?outcome=failed")
     assert [(e["action"], e["actor"], e["resource_id"]) for e in run] == [("run_failed", RIA, "quote")]
     assert run[0]["metadata"] == {"run_id": "r1", "version": "1.0.0", "computer": "Laptop",
-                                  "failed_step": 4, "reason": "bad_input", "duration_ms": 1200}
+                                  "failed_step": 4, "reason": "bad_input", "kind": "input",
+                                  "duration_ms": 1200}
 
 
 def test_the_trail_filters_by_person_workflow_outcome_and_date():

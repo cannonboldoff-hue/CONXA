@@ -164,3 +164,10 @@ def test_a_run_that_is_waiting_for_an_answer_is_recorded_only_once_it_ends(monke
     assert app.cmd_my_workflow_history({}, "2")["runs"] == []
     app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s", "answer": {"step_index": 4, "choice": "keep"}}, "3")
     assert [r["ok"] for r in app.cmd_my_workflow_history({}, "4")["runs"]] == [True]
+
+
+@pytest.mark.parametrize("reply,ok", [("Done. 3 steps", True), ("Done, please check. One step could not be confirmed.", True),
+                                      ("Submitted. The site is still working.", True), ("Couldn't confirm.", False),
+                                      ("Partly done.", False)])
+def test_the_app_and_the_scheduler_agree_on_what_counts_as_finished(reply, ok):
+    assert cr.run_workflow(lambda *_: _text(reply), "w", "s", {})["ok"] is ok

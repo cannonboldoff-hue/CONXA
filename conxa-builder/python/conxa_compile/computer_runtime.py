@@ -19,6 +19,8 @@ from conxa_compile import conxa_runtime
 
 _AWAITING_META = "conxa/awaiting_auth"
 _FORK_META = "conxa/fork"
+# The first words of a run that finished; the same list as the scheduler's (runtime classifyRunResult).
+_FINISHED = ("Done.", "Done, please check.", "Submitted.")
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
 _HISTORY_FILE = "run-history.json"
 _HISTORY_MAX = 50
@@ -223,7 +225,7 @@ def run_workflow(
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
     if not waiting:
         message = _text(result)
-        return {"ok": message.startswith("Done."), "message": message}
+        return {"ok": message.startswith(_FINISHED), "message": message}
     while True:
         try:
             status = json.loads(_text(call("get_execution_status", {"run_id": waiting["run_id"], "wait_seconds": 30})))

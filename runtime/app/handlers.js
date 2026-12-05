@@ -37,7 +37,7 @@ const {
   dateFromOffset,
   MAX_NAV_CLICKS,
 } = require("./date_picker");
-const { matchOption, matchOptions, optionsSummary, optionSelector } = require("./choice");
+const { matchOption, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
 const {
   PRIMARY,
   markMayHaveActed,
@@ -180,7 +180,8 @@ function liveOptionIndex(label, texts) {
 // whichever option happened to be recorded, which would silently submit a wrong answer.
 function _resolveChoiceOption(step, inputs, choice) {
   const userValue = interpolate(step.value || "", inputs);
-  const option = matchOption(userValue, choice.options);
+  const option = matchOption(userValue, choice.options, { strict: step._strict_pick === true });
+  step._pick_note = nearPickNote(userValue, option);
   if (!option) {
     // badInput (see run.js's primaryErr.badInput check, and locators.js's identical existing
     // upload-handler pattern): no amount of re-resolving the element fixes a value that doesn't
@@ -662,7 +663,9 @@ const HANDLERS = {
       // Read the raw input directly rather than through interpolate(): a checkbox group's answer
       // is a LIST, and interpolate() only substitutes {{var}} inside a string template.
       const rawValue = step.input_binding ? inputs[step.input_binding] : undefined;
-      const picked = matchOptions(rawValue, choice.options);
+      const how = { strict: step._strict_pick === true };
+      const picked = matchOptions(rawValue, choice.options, how);
+      step._pick_note = nearPickNotes(rawValue, choice.options, how).join(" ") || null;
       if (picked === null) {
         throw Object.assign(
           new Error(

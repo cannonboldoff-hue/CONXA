@@ -29,11 +29,30 @@ function _rung(options, pred) {
   return null;
 }
 
+// Words with a digit in them (account numbers, ids, amounts, years): a near match must carry each one whole.
+function _codesAgree(wanted, text) {
+  const have = new Set(text.split(" "));
+  return wanted.split(" ").every((w) => !/[0-9]/.test(w) || have.has(w));
+}
+
+// One letter added, dropped, or two neighbours swapped. A changed letter is another word ("Iceland", "Ireland").
+function _oneSlip(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  return short.slice(i) === long.slice(i + 1);
+}
+
+// Below this a one-letter slip is too likely to be another word.
+const _MIN_SPELLING_LENGTH = 8;
+
 /** Resolve a caller-supplied value ("male", "M", "Male ") against the recorded option set.
  * Returns the matched option, or null when nothing matches OR the match is ambiguous -- this
  * function never guesses; a null result means the caller must surface every valid option and
  * fail closed rather than act on a same-looking-but-wrong element. */
-function matchOption(userValue, options) {
+function matchOption(userValue, options, { strict = false } = {}) {
   const opts = Array.isArray(options) ? options.filter(Boolean) : [];
   const raw = String(userValue == null ? "" : userValue).trim();
   if (!raw || !opts.length) return null;
@@ -56,37 +75,46 @@ function matchOption(userValue, options) {
   if (hit === AMBIGUOUS) return null;
   if (hit) return hit;
 
-  // Rung 3: unique prefix match ("M" -> Male, but never when "Married" also starts with "M").
-  hit = _rung(opts, (o) => _norm(o.label).startsWith(normRaw));
-  if (hit === AMBIGUOUS) return null;
-  if (hit) return hit;
-  hit = _rung(opts, (o) => _norm(o.value).startsWith(normRaw));
-  if (hit === AMBIGUOUS) return null;
-  if (hit) return hit;
+  // Everything below is a near match. Not before a step that cannot be undone.
+  if (strict || !normRaw) return null;
+
+  const words = normRaw.split(" ");
+  const near = [
+    // Rung 3: unique prefix match ("M" -> Male, but never when "Married" also starts with "M").
+    (text) => text.startsWith(normRaw),
+    // Rung 4: every word asked for is a whole word of the option.
+    (text) => { const have = new Set(text.split(" ")); return words.every((w) => have.has(w)); },
+    // Rung 5, last: one spelling slip, only in longer values without numbers.
+    (text) => normRaw.length >= _MIN_SPELLING_LENGTH && !/[0-9]/.test(normRaw) && _oneSlip(text, normRaw),
+  ];
+  for (const rule of near) {
+    for (const read of [(o) => _norm(o.label), (o) => _norm(o.value)]) {
+      hit = _rung(opts, (o) => _codesAgree(normRaw, read(o)) && rule(read(o)));
+      if (hit === AMBIGUOUS) return null;
+      if (hit) return hit;
+    }
+  }
 
   return null;
+}
+
+function _picks(userValue) {
+  const list = Array.isArray(userValue) ? userValue : String(userValue == null ? "" : userValue).split(",");
+  return list.map((v) => String(v == null ? "" : v).trim()).filter(Boolean);
 }
 
 /** Multi-valued sibling of matchOption for checkbox groups: `userValue` is either an array of
  * picks or a comma-separated string. Returns the matched options, or null if ANY requested pick
  * fails to resolve to exactly one option -- a partial match is not a safe partial answer. */
-function matchOptions(userValue, options) {
+function matchOptions(userValue, options, how) {
   const opts = Array.isArray(options) ? options.filter(Boolean) : [];
   if (userValue == null) return [];
-  let picks;
-  if (Array.isArray(userValue)) {
-    picks = userValue.map((v) => String(v == null ? "" : v).trim()).filter(Boolean);
-  } else {
-    picks = String(userValue)
-      .split(",")
-      .map((v) => v.trim())
-      .filter(Boolean);
-  }
+  const picks = _picks(userValue);
   if (!picks.length) return [];
   const matched = [];
   const seenValues = new Set();
   for (const pick of picks) {
-    const opt = matchOption(pick, opts);
+    const opt = matchOption(pick, opts, how);
     if (!opt) return null;
     if (!seenValues.has(opt.value)) {
       seenValues.add(opt.value);
@@ -94,6 +122,18 @@ function matchOptions(userValue, options) {
     }
   }
   return matched;
+}
+
+/** What to tell the person when the option taken is not the one they named, or null when it is. */
+function nearPickNote(userValue, option) {
+  const asked = _norm(userValue);
+  if (!option || _norm(option.label) === asked || _norm(option.value) === asked) return null;
+  return `You asked for "${String(userValue).trim()}". I picked "${option.label || option.value}" (closest match).`;
+}
+
+/** The notes for a group of boxes: one per pick that was not named exactly. */
+function nearPickNotes(userValue, options, how) {
+  return _picks(userValue).map((p) => nearPickNote(p, matchOption(p, options, how))).filter(Boolean);
 }
 
 /** Human-readable "not one of: A, B, C" text for a bad-input error, so the failure names every
@@ -119,4 +159,4 @@ function optionSelector(option, choice) {
   return `input[type="${kind}"][name="${esc(choice.group_key)}"][value="${esc(option.value)}"]`;
 }
 
-module.exports = { matchOption, matchOptions, optionsSummary, optionSelector };
+module.exports = { matchOption, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };

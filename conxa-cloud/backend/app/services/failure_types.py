@@ -1,0 +1,23 @@
+"""Every failed run gets a kind (docs/Positioning-Local-First.md section 10). A code with no kind is
+"unknown": the share of unknown failures is the work still to be turned into rules."""
+
+from __future__ import annotations
+
+_KINDS = {
+    "element_moved": ("selector_missing", "entity_not_found", "loop_row_missing", "typed_box_changed"),
+    "popup": ("fork_decision_needed", "fork_choice_invalid", "fork_click_failed", "fork_dialog_still_open",
+              "fork_resume_refused", "surface_loop"),
+    "sign_in": ("auth_failure", "handover_timeout", "handover_revalidation_failed"),
+    "wrong_tab": ("tab_not_found",),
+    "slow_or_unreachable": ("timeout", "navigation_failed"),
+    "layout": ("url_mismatch", "fault_page_size"),
+    "unconfirmed": ("couldnt_confirm", "proof_failed", "sent_no_result"),
+    "input": ("bad_input", "branch_no_match"),
+    "human_check": ("fault_human_check",),
+    "stopped_by_person": ("cancelled", "fork_option_stop", "fork_stopped_by_user"),
+}
+_BY_CODE = {code: kind for kind, codes in _KINDS.items() for code in codes}
+
+
+def kind_of(code: str) -> str:
+    return _BY_CODE.get(code) or ("website_fault" if code.startswith("fault_") else "unknown")

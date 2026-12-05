@@ -19,6 +19,7 @@ from conxa_core.db import db_append, db_get, db_list_kv
 from app.api.deps import current_principal, entitlement_http_error, own_workspace_slug
 from app.api.product_ownership import validate_installer_version
 from app.services import agent_auth
+from app.services.failure_types import kind_of
 from app.services.entitlements import ensure_ops_tier
 from app.services.rbac import require_admin
 from app.services.saas import Principal, record_audit
@@ -67,6 +68,7 @@ def _audit_runs(report: dict[str, Any]) -> None:
             "computer": code(who.get("device_name")),
             "failed_step": step + 1 if isinstance(step, int) else None,
             "reason": code(end.get("fc")),
+            "kind": kind_of(code(end.get("fc") or end.get("oc"))) if failed else "",
             "outcome": code(end.get("oc")),
             "duration_ms": end.get("dur") if isinstance(end.get("dur"), int) else None,
         }

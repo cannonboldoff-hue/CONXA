@@ -269,7 +269,11 @@ export function AuditPage() {
       if (!current || event.created_at > current.created_at) return event
       return current
     }, null)
+    const failures = events.filter((event) => event.action === 'run_failed')
+    const known = failures.filter((event) => event.metadata?.kind && event.metadata.kind !== 'unknown')
     return {
+      failures: failures.length,
+      knownShare: failures.length ? Math.round((known.length / failures.length) * 100) : null,
       total: events.length,
       users: uniqueUsers.size,
       resources: resources.size,
@@ -330,7 +334,12 @@ export function AuditPage() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <SummaryMetric label="Events loaded" value={String(summary.total)} detail="Latest 200 records" icon={Activity} />
               <SummaryMetric label="Actors" value={String(summary.users)} detail="People and computers" icon={UserRound} />
-              <SummaryMetric label="Resource types" value={String(summary.resources)} detail="Operational surfaces" icon={Database} />
+              <SummaryMetric
+                label="Failures of a known kind"
+                value={summary.knownShare === null ? 'None failed' : `${summary.knownShare}%`}
+                detail={`${summary.failures} runs did not finish`}
+                icon={Database}
+              />
               <SummaryMetric
                 label="Latest event"
                 value={summary.latest ? formatRelative(summary.latest.created_at) : 'None'}

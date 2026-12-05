@@ -919,6 +919,7 @@ async function executeOneStep(ctx, state, steps, i) {
     }
     throw e;
   } finally {
+    takePickNote(state, asObject(steps[i])); // here, so a pick made on a retry or a recovery is said too
     state.stepPath.pop();
     // The run's own account of the step in one line (RT-17b): how it ended, how long it took, and which tab it ran on
     // (address without query or fragment, so no value from the page is written down). `sent_data`: the step (or a step
@@ -934,6 +935,18 @@ async function executeOneStep(ctx, state, steps, i) {
     // `waited`, it shows where a slow step spent its time (EXEC-61). Nested steps report their own.
     try { ctx.tracker.emit("step_ms", { si: i, ms: Date.now() - startedAt }); } catch (_) {}
   }
+}
+
+// Near-match picks (choice.js) are not allowed once a step that cannot be undone lies ahead.
+// shortcut: it looks along this list of steps only, not past the end of a loop body.
+function markPick(steps, i) {
+  if (steps[i]) steps[i]._strict_pick = steps.slice(i).some((s) => s && s.destructive === true);
+}
+
+// A near pick is said out loud in the run's result.
+function takePickNote(state, step) {
+  if (step._pick_note && !state.warnings.includes(step._pick_note)) state.warnings.push(step._pick_note);
+  delete step._pick_note;
 }
 
 async function runStepFrame(ctx, state, steps, i, frame) {
@@ -953,6 +966,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     return;
   }
   if (ctx.onStep) ctx.onStep(i, { path: state.stepPath.slice(), step });
+  markPick(steps, i);
   // An alert the previous step left behind, which this step does not answer: the app spoke between steps.
   failOnUnexpectedAlert(ctx, state, step, i, step, null);
 
@@ -2952,6 +2966,8 @@ function planTypesPassword(steps) {
 
 module.exports = {
   spanBeforeIrreversible,
+  markPick,
+  takePickNote,
   uploadFileName,
   MAX_AGENT_SPANS_PER_RUN,
   NOOP_STEP_TYPES,

@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Close matches are now picked safely, and every failure has a name — 2026-12-05**
+A list saying "QR Recent" could not be picked by asking for "QR", and failures were hard to count. Conxa now picks a close match only when exactly one fits, never changes a number, insists on the exact name before anything that cannot be undone, and tells you what it picked. Each failed run is also sorted by kind, so the common ones can be fixed first.
+— 2026-12-05
+
 **You can now run a workflow for every row of a spreadsheet — 2026-12-05**
 Doing the same task fifty times meant filling the form fifty times. You can now pick a spreadsheet, say which column is which, and Conxa checks every row, asks you to confirm the number of runs, then does them one at a time and writes a results file. If Conxa closes part way, no row is ever done twice.
 — 2026-12-05

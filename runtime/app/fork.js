@@ -165,7 +165,7 @@ function decide(state, inputs, { loopDepth = 0 } = {}) {
     const text = String(raw == null ? "" : raw).trim();
     if (!text || norm(text) === "ask") return pause("ask_each_run", policy.suggested);
     const options = asArray(state.options).map((o) => ({ label: o.label, value: o.id, option: o }));
-    const hit = matchOption(text, options);
+    const hit = matchOption(text, options, { strict: true }); // a popup choice can change data: its own name only
     if (!hit) {
       const valid = options.map((o) => `"${o.label}"`).join(", ");
       throw badInput(`"${text}" isn't a valid choice for ${policy.input}. Valid choices: ${valid}, or "ask".`);

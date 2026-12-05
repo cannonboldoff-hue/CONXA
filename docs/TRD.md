@@ -2339,6 +2339,22 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ---
 
+### 13.14 Rules, failure kinds and the test set (2026-12-05)
+
+- **Near-match picks** (`runtime/app/choice.js`): exact, normalised, then only as a near match: starts-with, all words,
+  one spelling slip (a letter dropped, added or swapped with its neighbour, never changed; values of 8+ letters without
+  digits). Each rung needs exactly one winner; any word containing a digit
+  must appear whole. Strict (own name only) when a `destructive` step lies ahead in the step list, and always for popup
+  choices. A near pick is reported in the run's warnings. Not built: saving a confirmed pick per workflow.
+- **Failure kinds** (`app/services/failure_types.py`): each run failure code maps to a kind, stored on its audit entry;
+  unmapped codes are `unknown`. The Audit page shows the known share of the failures it has loaded. Not built: company
+  consent and sending the page's shape for new kinds.
+- **Test set** (`python -m conxa_compile.scoreboard testset.json`): runs installed workflows, scores success, stopped and
+  **wrong** (said it worked, expected text absent; non-zero exit), appends to a JSON-lines log. Not built: the ~50
+  recorded workflows themselves, a nightly machine, the self-heal numbers, the 8 GB laptop.
+
+---
+
 ## 14. Storage
 
 ### 14.1 KV Store
