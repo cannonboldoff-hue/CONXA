@@ -4,6 +4,59 @@ Companion to `QA-Tester-Prompt.md`. The rules, payment and email limits, log for
 
 How to use: read one section at a time, right before you start it. Re-read the section you are on after any context summary. Do the sections in order; screenshot every failure.
 
+R. Retest register — bugs from the run of 2026-12-04 (QA-Run-Log-2026-12-04.md)
+  Run this section's checks inside the sections named under "Retest". A bug is fixed only when its "Passes when" line was seen working.
+  Status values: Open, Fixed - needs retest, Verified (date), Still broken, Blocked.
+  Note: the run log summary counts 3 Critical / 9 High / 10 Medium / 14 Low; its findings add up to 3 / 8 / 11 / 15 (37 IDs). BUG-012 also records a Medium performance issue (test start takes about 70 s).
+
+  Group 1 - blocks the pilot (do first)
+  | Bug | Sev | Retest | Passes when | Status |
+  | BUG-001 | Critical | B2-B9, B12 | Every Choose and Buy button opens the Cashfree test checkout; a failure shows a plain message | Fixed - needs retest |
+  | BUG-019 | Critical | H, I, J, K, M | A Windows installer can be built and downloaded from the dashboard | Open |
+  | BUG-014 | Critical | D1, E1, E2, W2 | The captured value is what gets read back for a new input; a wrong or missing value is never Success | Fixed - needs retest |
+  | BUG-032 | High | J1, J2, M4, W5 | A skill released from a new group runs in Execute | Fixed - needs retest |
+  | BUG-033 | Medium | F7, M4 | After a release in a new group the admin can run it, or is told plainly that nobody can | Fixed - needs retest |
+  | BUG-034 | High | D1, E1, W8-W11 | One expired sign-in does not block workflows that do not use that app; "Check all" shows it as expired | Fixed - needs retest |
+
+  Group 2 - everyday workflows fail (Levels 1-5)
+  | BUG-008 | High | E1, D6, W1 | A label picked from a menu is picked again after the menu reorders | Fixed - needs retest |
+  | BUG-028 | High | E1, W4, W6 | A person picked from suggestions can be tested and released; no account details in step names or locators | Fixed - needs retest |
+  | BUG-029 | High | E1, W4 | A test of a signed-in site opens signed in, or asks for sign-in before it starts | Fixed - needs retest |
+  | BUG-024 | High | E1, D3, W13 | Picklist values are chosen again on replay | Fixed - needs retest |
+  | BUG-026 | Medium | E1, E3, W3 | An action that really happened is not reported as failed | Fixed - needs retest |
+  | BUG-022 | Medium | D2, E1, W12 | A read-back asked for in chat is in the compiled workflow and returns a value | Fixed - needs retest |
+  | BUG-021 | Medium | L1, W3 | Two matches are described as "found two, not sure which"; one odd test input does not remove an approval | Fixed - needs retest |
+  | BUG-030 | Medium | D1, L9, W4, W6 | Recording mistakes do not become inputs; labels match the real fields | Wrong labels fixed - needs retest; overwritten date and no-effect clicks Open |
+  | BUG-031 | Low | D1, W6 | A picked date can change each run; time is easy to pick with the keyboard | Fixed - needs retest |
+  | BUG-020 | Low | D5, W3 | One value typed twice asks for one input | Fixed - needs retest |
+  | BUG-011 | Low | D5 | Input and check names are plain; a new workflow starts at version 1 | Input names fixed - needs retest |
+
+  Group 3 - non-technical person gets stuck or confused
+  | BUG-009 | High | D6, D7, E4 | A failed test explains itself with no selectors or ids and offers a repair a non-technical person can finish | Fixed - needs retest |
+  | BUG-002 | High | A1, B1 | Plan name shows in Build Studio; a fully used seat does not look like an error | Fixed - needs retest |
+  | BUG-013 | Medium | F1 | The version box never looks filled when empty; a greyed button says why | Fixed - needs retest |
+  | BUG-015 | Medium | D3, E3, W2 | A test only asks for sign-ins the workflow uses, in plain words | Fixed - needs retest |
+  | BUG-025 | Medium | A3, L3 | Sign-in expiry message is plain and names only the app that matters | Fixed - needs retest |
+  | BUG-007 | Medium | A2 | Sign-ins do not show as possibly expired right after a restart when they are fine | Fixed - needs retest |
+  | BUG-010 | Medium | D1 | The recording browser reaches the start page without a long run of sign-in pages | Open |
+  | BUG-005 | Medium | B10 | A paying customer can find how to cancel or downgrade | Fixed - needs retest |
+  | BUG-012 | Low | E1, E3 | Failure card picture shows; test starts without a long silent wait | Picture fixed - needs retest; slow start Open |
+  | BUG-016 | Low | D3 | Question count is right, free text is accepted or not offered, no overlap, no internal names | Fixed - needs retest |
+  | BUG-023 | Low | D1 | The first chat message is never dropped; question text matches what was picked | Fixed - needs retest |
+  | BUG-006 | Low | A2 | No long black window on start | Fixed - needs retest |
+
+  Group 4 - wording and polish
+  | BUG-027 | Low | J1 | Execute shows plain skill names; a new release appears without a restart | Fixed - needs retest |
+  | BUG-037 | Low | J2 | Execute errors use no inside names and say what to do | Fixed - needs retest |
+  | BUG-003 | Low | B1 | Website and dashboard use the same plan words | Fixed - needs retest |
+  | BUG-004 | Low | B1 | Trial days left and end date agree | Open |
+  | BUG-017 | Low | G1, G2 | No console errors from pages the plan does not include | Fixed - needs retest |
+  | BUG-018 | Low | G1 | Skill status is consistent; no raw ids by default | Fixed - needs retest |
+  | BUG-035 | Low | N1 | Role boxes reset after an invite | Fixed - needs retest |
+  | BUG-036 | Low | N12 | Audit shows people by name and records access changes and revokes | Fixed - needs retest |
+
+  Not covered last run (do these before repeating tests that passed): B2-B13, H, I, K, M, N2-N6 (invitee sign-ins needed), W5 with all six field types and an empty "Company", W8-W11, W14, W15, A3, D8, D9, E5, L2, L3, L5-L13.
+
 A. Build Studio: first launch and sign in
   A1 [P0] Launch, sign in. Correct workspace, plan name and credit/token meters show.
   A2 [P1] Empty states, window title bar, resize, minimise, close and reopen keep you signed in.
@@ -218,3 +271,13 @@ N. Access and control (who can do what)
   N10 [P1] Seat and licence limits: inviting one more Builder or Execute person than the plan allows is refused in plain words, with how to get more.
   N11 [P1] A person's private workflow in Build Studio is not visible to other Builders.
   N12 [P1] Look for a record of who approved, rejected, revoked or changed access, and when. If the admin cannot see this, log it as Missing feature.
+
+U. UI and UX review (runs alongside every section; log ideas as UX-001...)
+  Judge each screen as a first-time, non-technical user. Keep all useful information; make the first view simple and put detail one click away.
+  U1 [P1] First use: can the person tell what to do next on each screen without help?
+  U2 [P1] Words: any term a shop owner or office worker would not know, or two names for one thing.
+  U3 [P1] Errors and waits: does each say what happened, what was kept, and the one next action? Does every wait over 3 seconds show progress?
+  U4 [P1] Forms: empty fields never look filled; a greyed button says why; picking is easier than typing.
+  U5 [P1] Repair: after a failure, can a non-technical person fix it in plain words or by pointing, without opening technical views?
+  U6 [P1] Depth: is anything useful hidden or missing that should be one click away (values read, screenshot of the end page, run history, who approved)?
+  U7 [P1] Count clicks, screens and questions from "record" to "a customer can run it"; note steps that could be merged or defaulted. Never suggest skipping a required question, an approval or a "can't be undone" confirmation.
