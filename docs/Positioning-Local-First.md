@@ -1,6 +1,6 @@
 # Conxa Positioning: Local Automation You Teach by Showing
 
-2026-12-05 · Status: the owner's direction, plus Claude's suggestions. Nothing here is built yet. `PRD.md`, `TRD.md` and `CLAUDE.md` do not reflect it until the open decisions in section 19 are made.
+2026-12-05 · Status: the owner's direction, plus Claude's suggestions. `PRD.md` was rewritten from it on 2026-12-06; its §16 tracks which decisions are made and which are open.
 
 **How to read this.** Each section starts with what the owner has **decided**. Then come **suggestions**: how to build it, and where it clashes with how Conxa works today. Suggestions are advice, not agreed. Open questions are collected in section 19.
 

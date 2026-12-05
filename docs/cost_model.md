@@ -1,302 +1,342 @@
-# Conxa Cost & Revenue Model
+# Conxa Plans, Costs and Revenue
 
-**Last updated:** 2026-11-28
-**Status:** Planning model. The tiers, allowances and routing below are in the code (not yet deployed).
-**Previous version:** [`docs/archive/cost_model-2026-11-28.md`](archive/cost_model-2026-11-28.md)
+**Last updated:** 2026-12-05
+**Status:** Proposal, built from [`Positioning-Local-First.md`](Positioning-Local-First.md). These plans are not yet in the code or on the website. Section 11 lists what must be built.
+**Previous version:** [`docs/archive/cost_model-2026-12-05.md`](archive/cost_model-2026-12-05.md)
 
-All money is estimated in USD. Revenue is charged in INR and converted at an indicative **₹83 = $1**. Recheck the rate and vendor prices before using these numbers for a decision.
+Costs are in USD, prices in INR before GST, at an indicative **₹83 = $1**. Figures marked *assumed* are not measured.
 
 ## 1. Summary
 
-- Every tier runs one model, `deepseek/deepseek-v4.1-flash-1017`, for text, screenshots and Execute chat. Video is analysed by TwelveLabs Pegasus 1.6, only during compile.
-- Tiers differ by volume, people and governance features, not by model quality.
-- Monthly AI allowances are 5M (Trial), 20M (Team), 60M (Business) and 300M (Enterprise) tokens. These were raised on 2026-11-28 because questions and workflow edits use tokens too.
-- In a typical month a paid tier keeps about **59–64%** net margin on monthly billing and **50–57%** on annual billing at the planning token price. At the measured mix of questions and edits (mostly input) it is **68–69%** and **62–63%**.
-- **A worst month loses money** on Business and Enterprise: every compile credit spent on a fresh compile and the whole allowance used with heavy output gives margins of **2%, -4% and -20%** on monthly billing, and **-18% to -44%** on annual billing.
-- The one large unknown is Kimi K3's hidden reasoning output (section 5.3).
+- **Conxa is sold for the whole office.** It goes on every computer, and the admin controls everything.
+- **A free 14-day Trial and four paid plans,** priced by computers: Office ₹5,999 (15), Company ₹19,999 (50), Business ₹49,999 (150), Enterprise from ₹99,999 (500). That is ₹400 down to ₹200 per computer per month.
+- **Each plan has two monthly pools:** builds, and AI credits for everything else that uses AI. Runs are unlimited while the plan is on.
+- **Data privacy** is included in Business and Enterprise, and is a **₹9,999 a month add-on** on Office and Company. Without it, building and chat data are used to train Conxa's AI. Your own AI comes only with Business and Enterprise.
+- **Three add-on bundles** add computers, builds and AI credits together.
+- **With DeepSeek,** a typical month keeps **70–80%** on monthly billing (**65–76%** on annual) and a worst month **59–69%** (**51–63%**). The privacy add-on raises these.
+- **With Claude Sonnet 5 these prices do not work.** The production settings file sends Business to Claude today. Change that before selling.
+- **Fix before the first office with more than 20 people:** the sign-in service caps a company at 20 members unless a $100 a month add-on is bought.
 
-## 2. What Conxa runs, and who pays
+## 2. Plans
 
-| Channel | Who uses it | Licence | Who pays for model calls |
+This is the table as a company sees it on the website.
+
+| | **Trial** | **Office** | **Company** | **Business** | **Enterprise** |
+|---|---|---|---|---|---|
+| Best for | Trying Conxa | A small firm or one team | A whole small company | Several departments | Large or regulated companies |
+| **Price per month** | **Free for 14 days** | **₹5,999** | **₹19,999** | **₹49,999** | **From ₹99,999** |
+| Price per year (2 months free) | — | ₹59,990 | ₹1,99,990 | ₹4,99,990 | From ₹9,99,990 |
+| Computers (each can build and run) | 5 | 15 | 50 | 150 | 500 |
+| Builds per month | 15 in the trial | 50 | 200 | 500 | 1,000 |
+| AI credits per month | 2M in the trial | 5M | 25M | 75M | 150M |
+| Workflow runs | Unlimited | Unlimited | Unlimited | Unlimited | Unlimited |
+| Scheduled runs on your computer, admin controls (groups, approval, who may build) and full activity history | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Data privacy: your data is never used for training | — | Add-on, ₹9,999 a month | Add-on, ₹9,999 a month | ✓ | ✓ |
+| Your own AI, or a local model | — | — | — | ✓ | ✓ |
+| Reports | Basic | Basic | By person and workflow | Also by group, with export | Custom |
+| Support | Self-serve | Email | Email, 1 working day | Priority, with onboarding call | Named contact, rollout help |
+| Your own storage, single sign-on, custom contract | — | — | — | — | ✓ |
+
+Prices exclude GST. Builds and AI credits are shared by the whole company. AI credits are used for help while building, chat, reading uploaded lists and AI fixing a failed run. Runs are unlimited while your plan is active and stop when it is switched off. On Trial, and on Office and Company without the data privacy add-on, what you send while building and chatting is used to improve Conxa's AI; what your runs type, read or download stays on your computer on every plan.
+
+## 3. Add-ons
+
+### More computers, builds and AI credits
+
+| | **Add-on Small** | **Add-on Medium** | **Add-on Large** |
 |---|---|---|---|
-| Build Studio | Builders | Builder seat | Conxa. Compile uses Compile Credits; chat and edit help use the AI allowance. |
-| Conxa Execute | Execute users, and Builders | 10 Execute licences per Builder seat (Trial: 1) | Conxa, from the workspace AI allowance. |
-| External AI agent (Claude Desktop and other MCP hosts) | Anyone the Admin allows | None, unlimited people | The customer's own AI subscription or API key. Conxa spends 0 tokens. |
+| **Price per month** | **₹2,999** | **₹7,999** | **₹19,999** |
+| Extra computers | 5 | 15 | 50 |
+| Extra builds per month | 20 | 60 | 150 |
+| Extra AI credits per month | 2M | 6M | 15M |
 
-Compile and execution run on the customer's machine. The cloud never records, compiles or executes. Conxa's costs are model calls, video analysis, hosting, telemetry, update sync, payment fees and support.
+For every paid plan, not the Trial. Added or stopped monthly, and can be bought more than once.
 
-Builders use Execute without taking one of the Execute licences.
+### Data privacy
 
-## 3. LLM Provider Strategy
+| | **Data privacy add-on** |
+|---|---|
+| **Price per month** | **₹9,999** |
+| Price per year (2 months free) | ₹99,990 |
+| For | Office and Company (included in Business and Enterprise) |
+| What you get | Nothing you send is used to train Conxa's AI |
 
-One model for every plan, through OpenRouter.
+It covers the whole company. It does not include your own AI or a local model.
 
-| Job | Model | When |
-|---|---|---|
-| Text, screenshots, Execute chat | `deepseek/deepseek-v4.1-flash-1017` | Compile, Build Studio chat, Execute chat |
-| Recording video | TwelveLabs `pegasus1.6` | Compile only |
-| Proof picker | `openai/gpt-6-luna-decisions` | Compile only, a fraction of a cent per workflow |
-| Enterprise BYOK | The customer's own model and key | Replaces the managed text model |
+### How the add-ons compare with moving up
 
-Kimi K3 accepts text, image and video input, so it needs no separate vision model.
-
-### Prices used (checked 2026-11-28)
-
-| Item | List price | With OpenRouter fee | Source |
+| Choice | Computers / builds / credits | Data privacy | Per month |
 |---|---|---|---|
-| Kimi K3 via Sail Research (`fp4`), input | $0.345 / 1M tokens | $0.364 | [OpenRouter endpoints](https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints) |
-| Kimi K3 via Sail Research, output | $16.58 / 1M tokens | $17.49 | same |
-| Kimi K3 via Sail Research, cached input | $0.1725 / 1M tokens | $0.18 | same |
-| Kimi K3 via Moonshot AI (first party), input / output | $3.00 / $15.00 | $3.17 / $15.83 | same |
-| OpenRouter platform fee (pay as you go) | 5.5% on credit purchase | included above | [OpenRouter pricing](https://openrouter.ai/pricing) |
-| Pegasus 1.6 video input | $1.75 / hour | n/a | [TwelveLabs list price](https://www.twelvelabs.io/list-price) |
-| Pegasus 1.6 output | $7.50 / 1M tokens | n/a | same |
-| TwelveLabs Pro plan (needed to be billed for overage) | $99 / month | n/a | [TwelveLabs pricing](https://www.twelvelabs.io/pricing) |
+| Office + privacy | 15 / 50 / 5M | yes | ₹15,998 |
+| Office + two Medium | 45 / 170 / 17M | no | ₹21,997 |
+| **Company plan** | 50 / 200 / 25M | no | **₹19,999** |
+| Company + privacy | 50 / 200 / 25M | yes | ₹29,998 |
+| Company + two Large | 150 / 500 / 55M | no | ₹59,997 |
+| **Business plan** (also own AI) | 150 / 500 / 75M | yes | **₹49,999** |
 
-OpenRouter lists about 25 providers for Kimi K3 and their prices differ widely. Check the page again before each pricing review.
+A company that grows a lot, or wants privacy and more room, gets more by moving up.
 
-**Provider risk.** OpenRouter showed no uptime data for Sail Research on 2026-11-28, while Moonshot AI showed 100%. The router now falls back to Moonshot AI, which costs more per input token. Section 6 gives the effect.
-
-### Routing in the code
-
-No model has a default in code: each pool's model is set in the backend env (this document costs `deepseek/deepseek-v4.1-flash-1017`). All pools go through OpenRouter, so `LLM_PRO_API_KEYS` holds **OpenRouter** keys, not Anthropic keys.
-
-- The router does not pin OpenRouter providers; OpenRouter chooses. The provider prices above are therefore not guaranteed.
-- No reasoning effort is sent; each model's own default applies.
-
-## 4. Measured usage
-
-Taken from this machine's own Build Studio data on 2026-11-28. These are test recordings on simple sites, so customer workflows will likely be longer.
-
-| Measure | Median | Mean | 90th percentile |
-|---|---|---|---|
-| Steps per compiled workflow (249 workflows) | 8 | 11.8 | 21 |
-| Recording length in seconds (237 recordings) | 13.7 | 20.6 | 44.8 |
-
-| Measure (cloud usage counters) | Value |
-|---|---|
-| Compile credits counted | 266 |
-| Compile-class tokens per credit, input / output | about 3,900 / 1,900 |
-| Chat and edit-help requests | 805 |
-| Tokens per such request, input / output | about 5,600 / 150 |
-
-**Limits of this data.**
-- Token counts are estimates (about 4 characters per token, 1,000 per image), not the provider's bill.
-- Hidden reasoning output is not counted at all.
-- Cached compiles cost nothing and pull the per-credit average down.
-
-## 5. Unit costs
-
-### 5.1 Per compile
-
-Planning token shapes. They are set well above the measured averages on purpose, to cover longer customer workflows.
-
-| Compile | Input tokens | Visible output tokens |
-|---|---|---|
-| Fresh, 5 steps | 24K | 5K |
-| Fresh, 15 steps | 52K | 12K |
-| Fresh, 30 steps | 94K | 23K |
-| Cached recompile, 3 changed steps | 15K | 3K |
-
-| Compile (Sail Research prices) | Visible output only | With reasoning (3x output) |
-|---|---|---|
-| Fresh, 5 steps | $0.10 | $0.27 |
-| **Fresh, 15 steps** | **$0.23** | **$0.65** |
-| Fresh, 30 steps | $0.44 | $1.24 |
-| Cached recompile | $0.06 | $0.16 |
-
-| Video per recording | Cost |
-|---|---|
-| 21 s (measured mean) | $0.013 |
-| **90 s (planning typical)** | **$0.06** |
-| 3 min | $0.12 |
-
-Video is analysed once per recording. A recompile of the same recording does not pay for it again.
-
-**Planning figures used in the tier tables**
-
-| Figure | Value |
-|---|---|
-| Fresh compile, worst case (15 steps, reasoning, 90 s video) | $0.71 |
-| Same without reasoning | $0.29 |
-| Blended compile (20% fresh, 80% cached) | $0.26 |
-
-The old $0.10 "build infrastructure" charge per compile is removed. Compile runs on the Builder's machine, not in the cloud.
-
-### 5.2 Per 1M AI tokens
-
-The cost depends on how much of the total is output.
-
-| Output share | What it represents | Sail Research | Moonshot AI |
-|---|---|---|---|
-| 2.6% | Measured, visible output only | $0.81 | $3.49 |
-| 10% | **Typical planning figure ($2.10)** | $2.08 | $4.43 |
-| 15% | **Worst-case planning figure ($3.00)** | $2.93 | $5.06 |
-
-Prompt-cache discounts are ignored, so real cost should be lower.
-
-### 5.3 The unmeasured item: reasoning
-
-The router does not set reasoning. A provider bills the hidden reasoning as output, at the highest price in the table. Conxa's meter estimates tokens from the visible reply only.
-
-- **Cost effect.** A fresh 15-step compile moves from about $0.23 to about $0.65 if reasoning is 2x the visible output on top of it. The true factor is unknown.
-- **Meter effect.** Once the meter reads the provider's reported usage, customers will see their allowance drain faster than today.
-- **What to do.** Read provider-reported usage on every call, store it per compile, and review these tables after the first month of real data. If reasoning is the main cost, lower or disable it for compile tasks.
-
-### 5.4 Execute chat
-
-One chat turn is planned at about 3 model requests and **18,000 tokens**.
-
-| Allowance | Chat turns |
-|---|---|
-| 1M tokens | about 55 |
-| 5M (Trial) | about 275 |
-| 20M (Team) | about 1,100 |
-| 60M (Business) | about 3,300 |
-| 300M (Enterprise) | about 16,600 |
-
-### 5.5 Recovery during a run
-
-| Outcome | Tokens |
-|---|---|
-| No recovery, or Tier A | 0 |
-| Tier B round | about 2,500–3,500 (3,000 typical), at most 2 rounds per failed step |
-
-- **External agent:** the customer pays. Conxa spends nothing.
-- **Execute chat:** the calling model is Conxa's, so these tokens come from the workspace allowance.
-
-These figures are estimates carried from the previous version and have not been re-measured.
-
-## 6. Tiers
-
-| | Trial | Team | Business | Enterprise |
+| Cost to Conxa (internal) | Small | Medium | Large | Privacy |
 |---|---|---|---|---|
-| Internal plan key | `free` | `starter` | `pro` | `enterprise` |
-| Monthly price | ₹0, 30 days | ₹19,999 | ₹49,999 | from ₹1,49,999 |
-| Annual price (2 months free) | none | ₹1,99,990 | ₹4,99,990 | from ₹14,99,990 |
-| Builder seats | 1 | 3 | 10 | 25 (custom) |
-| Execute licences | 1 | 30 | 100 | 250 (custom) |
-| External agent users | unlimited | unlimited | unlimited | unlimited |
-| Compile credits / month | 25 | 200 | 500 | 1,500 |
-| AI tokens / month | 5M | 20M | 60M | 300M |
-| Video analysis / month | 1 hour | 5.5 hours | 12.5 hours | 37.5 hours |
-| Studio sync | Conxa cloud | Conxa cloud | Conxa cloud | local by default, or the customer's own S3-compatible bucket |
-| Distribution | internal only | external | external | external, white-label |
-| Usage reports | basic | basic | by person, group, workflow and channel | same as Business |
-| BYOK | no | no | no | yes |
+| Worst-case cost, DeepSeek | about $4 | about $11 | about $28 | none |
+| Margin before fees and support | 90% | 89% | 88% | all of $120, less the training data given up |
 
-**In every tier:** group permissions, admin approval of groups and workflows, per-person AI limits, and per-person sign-in for external agents. Security features are not an upsell.
+With the privacy add-on, monthly billing:
 
-**Upgrade path:** move up a tier for more people and volume. The existing one-time compile top-up packs stay (+20 at ₹3,999, +50 at ₹9,999, +100 at ₹19,999, +250 at ₹49,999, each adding AI tokens). A pack earns about $2.40 per credit against $0.71 worst-case cost.
-
-**Existing contracts:** Enterprise customers on unlimited compiles keep their terms through workspace overrides.
-
-### Cost and margin per tier
-
-Assumptions:
-- **Typical month:** 60% of compile credits used at $0.26 each, 50% of the AI allowance used.
-- **Worst month:** every credit used at $0.71, the whole allowance used.
-- **AI price per 1M tokens:** "planning" is $2.10 typical and $3.00 worst; "measured mix" is $0.81, the price if output stays near the 2.6% seen so far.
-- **Reserve** for hosting, telemetry, storage, payment fees and support: Trial $15, Team $35, Business $90, Enterprise $200.
-
-| | Trial | Team | Business | Enterprise |
-|---|---|---|---|---|
-| Revenue, monthly billing | $0 | $241 | $602 | $1,807 |
-| Revenue, annual billing (per month) | $0 | $201 | $502 | $1,506 |
-| Typical cost, planning | $24 | $87 | $231 | $749 |
-| **Typical margin, monthly / annual** | cost only | **64% / 57%** | **62% / 54%** | **59% / 50%** |
-| Typical margin, measured mix | cost only | 69% / 63% | 68% / 62% | 69% / 63% |
-| Worst cost, planning | $48 | $237 | $625 | $2,165 |
-| **Worst margin, monthly / annual** | cost only | **2% / -18%** | **-4% / -25%** | **-20% / -44%** |
-| Worst margin, measured mix | cost only | 20% / 4% | 18% / 2% | 17% / 0% |
-
-**Margin rule.** At least 60% in a typical month, and no loss in a worst month on monthly billing. With the raised allowances only Team and Business meet the first at the planning price, Enterprise misses it by a point, and the second is not met by Business or Enterprise unless output stays near the measured mix. This was accepted when the allowances were raised. Watch actual use before the first annual contracts.
-
-**Levers if it bites:** an Enterprise contract can set a smaller allowance through its overrides; per-person and per-app limits already exist; top-up packs cover heavy users.
-
-### Planning Enterprise to the margin target
-
-Price each contract from its own seats, compile volume, AI tokens, video hours, chosen models and support level. Use the per-unit costs in section 5. Meet the margin rule above. Never sell unlimited compiles or tokens without a negotiated ceiling. With BYOK the customer pays the text model, and compile credits still apply.
-
-### Safety limits in the code
-
-Per plan, in `PLAN_LIMITS` (`conxa-cloud/backend/app/services/entitlements.py`). A contract can override them.
-
-| Limit | Trial / Team / Business / Enterprise |
-|---|---|
-| Video seconds per workspace per month | 3,600 / 20,000 / 45,000 / 135,000 |
-| Compile token backstop per workspace per month | 4M / 30M / 75M / 225M |
-
-The compile backstop assumes up to 150,000 billed tokens per compile once reasoning is counted.
-
-## 7. Fixed and storage costs
-
-Estimates carried from the previous version, not re-checked.
-
-| Scale (companies) | Hosting and database | Telemetry | Update delivery |
-|---|---|---|---|
-| 10 | $35 | $5 | $2 |
-| 100 | $80 | $50 | $20 |
-| 500 | $230 | $500 | $100 |
-| 2,000 | $700 | $3,000 | $400 |
-
-These sit inside the per-company reserve. The TwelveLabs $99 plan fee is added separately in section 8.
-
-**Studio sync storage.** Raw video and screenshots are never synced. Measured recording event logs are about 98 KB median (382 KB at the 90th percentile), with a few KB of AI output files. Planning at under 0.5 MB per workflow, 1,000 workflows is under 500 MB. Storage cost is small, but the database must leave Render's free plan before sync is switched on. Enterprise customers using their own bucket pay their own storage.
-
-**Burst capacity.** Compiles arrive in bursts. Concurrency is capped at 4 per workspace. With a single pinned provider there is no spare route at peak; lifting the pin is the first lever.
-
-## 8. Unit economics
-
-Monthly billing. Includes the $99 TwelveLabs plan.
-
-| Companies (Team / Business / Enterprise) | Revenue / month | Typical cost, margin | Worst cost, margin |
-|---|---|---|---|
-| 10 (7 / 3 / 0) | $3,494 | $1,402, **60%** | $3,633, -4% |
-| 100 (70 / 30 / 0) | $34,939 | $13,133, **62%** | $35,439, -1% |
-| 500 (300 / 200 / 0) | $192,765 | $72,459, **62%** | $196,199, -2% |
-| 2,000 (1,000 / 800 / 200) | $1,084,313 | $421,899, **61%** | $1,170,099, -8% |
-
-A "worst cost" fleet means every company has its worst month at once, which is very unlikely.
-
-**Growth milestones.** One or two paying companies cover baseline hosting. At 500 companies, negotiate provider discounts. Trial cost is acquisition spend, about $19–34 per trial, capped by one machine and 30 days.
-
-**Later horizons** (see `docs/PRD.md` §14): execution and intelligence stay on customer infrastructure, so run volume adds no cost to Conxa. Do not forecast revenue from them until their meters are decided.
-
-## 9. Cost levers, in order
-
-1. **Control reasoning on compile calls.** The biggest single effect, up to about 3x on compile cost.
-2. **Cache.** A cached recompile costs a quarter of a fresh one.
-3. **Prompt caching on chat.** Cached input is half price.
-4. **Choose the provider per job.** Sail Research is cheapest for input-heavy chat. Output-heavy work may be cheaper elsewhere.
-5. **Reduce compile credits per tier** if measured worst cases stay below target.
-6. **Raise price** last.
-
-## 10. Risks
-
-| Risk | Effect | Response |
+| | Office + privacy | Company + privacy |
 |---|---|---|
-| Reasoning output is larger than assumed | Worst-month loss, mostly on annual plans | Measure per compile; cap reasoning |
-| The first provider goes down | Traffic moves to Moonshot AI at a higher input price | Watch the provider split on the bill |
-| Provider prices move | OpenRouter prices for this model vary widely | Recheck monthly |
-| Allowances are drained | Business and Enterprise lose money in that month | Watch use per workspace; lower an allowance by override |
-| A fleet burns all credits on fresh compiles | Margin near zero | Alert above 50% fresh share; sell top-ups |
-| Exchange rate moves | Margin moves with it | Review quarterly |
+| Revenue | $193 | $361 |
+| Typical / worst margin | 89% / 86% | 86% / 78% |
 
-## 11. What to measure
+## 4. How the plans work
 
-For every compile, store:
-- video model, seconds, input and output tokens;
-- screenshot calls: model, input, output and reasoning tokens;
-- text calls: model, input, output and reasoning tokens;
-- estimated cost, workflow, group and person;
-- whether the provider reported the numbers or Conxa estimated them.
+### Rules
 
-Review monthly: reasoning share of output, fresh versus cached compiles, credits and tokens used per tier, actual provider bill against these tables, and typical margin per tier.
+- **A computer** is a laptop or desktop signed in during the last 30 days. The admin can remove one and reuse its place. When all places are used, new computers wait; existing ones keep working.
+- **A build** is one compile of a recording. Its video is included, with no limit on length.
+- **Runs are unlimited while the plan is on.** No usage limit ever blocks a run.
+- **When builds run out,** new builds wait.
+- **When AI credits run out,** the building chat, auto-fix, run chat and AI fixes wait. Editing by hand, the forms and the Run button still work.
+- **When the plan is off** (cancelled, unpaid, or the trial has ended), runs, schedules and building stop. Nothing is deleted, and everything works again on renewal. The admin should be warned 7 days before (*proposed*).
+- **Trial builds and credits** cover the whole 14 days.
 
-## 12. Revision history
+### What AI credits cover
+
+One credit is one AI token.
+
+| What the person does | Uses | About how many credits | DeepSeek cost | Built? |
+|---|---|---|---|---|
+| Build a workflow from a recording, including video | 1 build | none | $0.12 | Yes |
+| Help while building: questions, change requests, test auto-fix, 1-click fix | AI credits | 200K per workflow | $0.09 | Yes |
+| Chat to run, list, check or schedule | AI credits | 3,500 per message | $0.0016 | Yes |
+| Let AI finish and fix a failed run, or run a step an author gave to AI | AI credits | 165K per time | $0.07 | Fix: no (LF-6). AI step: yes |
+| Read a new uploaded list (once, then saved) | AI credits | 6K | $0.003 | Yes |
+| Press Run, or a scheduled run | nothing | none | $0 | Yes |
+
+All sizes are *assumed*. The chat message is sized from what the code sends (workflow and input names, the last five runs, a message of at most 1,000 characters) and grows with the number of workflows a person can see.
+
+| What a plan's credits buy, if spent on one thing | Trial | Office | Company | Business | Enterprise |
+|---|---|---|---|---|---|
+| Workflows helped while building | 10 | 25 | 125 | 375 | 750 |
+| or chat messages | about 570 | about 1,400 | about 7,100 | about 21,000 | about 43,000 |
+| or AI fixes | 12 | 30 | 150 | 450 | 900 |
+
+Credits cover building help for half to three quarters of a plan's builds (Trial 10 of 15, Office 25 of 50, Company 125 of 200, Business 375 of 500, Enterprise 750 of 1,000), before any chat. Office is the tightest. Measure real help per workflow with the first customers.
+
+The admin sees one bar, "AI credits used", with a breakdown by person and by what used them.
+
+On Business and Enterprise, work done by the company's own AI or a local model uses no credits, because Conxa pays nothing. Builds are still counted.
+
+### Data privacy and training
+
+| | Data privacy off: Trial, Office, Company | Data privacy on: Business, Enterprise, or the add-on |
+|---|---|---|
+| Recordings, screenshots and video sent while building | Used to train Conxa's models | Used only to do the job |
+| Building chat, run chat messages, pages an AI sees while fixing a run | Used to train Conxa's models | Used only to do the job |
+| What a run types, reads or downloads | Stays on the computer | Stays on the computer |
+| Saved sign-ins and passwords | Never sent | Never sent |
+
+Conditions for training (*proposed*):
+
+- The admin is told in plain words and agrees before the first recording. It is written in the terms and the privacy policy.
+- Typed values, names, numbers and addresses are removed first, and passwords are never kept. Video and screenshots are not trained on until cleaning them is proven.
+- Turning data privacy on stops all further use. A company can ask for its stored data to be deleted.
+- Authors are told to record with test data.
+
+Have a lawyer check this against the DPDP Act, 2023 before any data is kept for training.
+
+## 5. What the admin controls
+
+| Control | Built today? |
+|---|---|
+| Who is in the company, and removing them (their computer empties at its next sync) | Yes |
+| Groups, and which workflows each group gets | Yes |
+| Who may build | Yes |
+| Approval before any workflow reaches others | Yes |
+| Activity history: who built, approved, released and ran what, on which computer | Yes |
+| AI limits per person | Yes |
+| Own AI for building and running (Business, Enterprise) | Yes, but not yet limited to those plans |
+| Data privacy on or off | No; to build |
+| Approving fixes an AI made to a failed run | No (LF-6) |
+| One list of computers: person, last seen, app version, remove, pause | Not checked; treat as to build |
+| Changes reaching computers without anyone opening the app | Not found; to build |
+| Installing on many computers at once by the office's IT person | No; to build |
+
+The last three matter most for a product on every computer. An employee only downloads, signs in, finds their group's workflows, and presses Run or asks in chat.
+
+## 6. What it costs Conxa
+
+### Provider prices (checked 2026-12-05)
+
+| Item | Price |
+|---|---|
+| DeepSeek V4.1 Flash, planning price | $0.30 input, $1.20 output per 1M tokens, plus OpenRouter's 5.5% |
+| DeepSeek V4.1 Flash, priority hosts (stress case) | $0.60 / $2.40 |
+| DeepSeek V4.1 Flash, cheapest host | $0.02 / $0.20 |
+| Claude Sonnet 5 | $2.00 / $10.00 |
+| TwelveLabs Pegasus 1.6 video | $1.75 an hour, $7.50 per 1M output tokens, $99 a month plan |
+| Decision model | $0.10 per 1M input tokens |
+
+TwelveLabs says existing customers move to new plans on 4 January 2027. Recheck then.
+
+Sources: [OpenRouter endpoints](https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1017/endpoints), [OpenRouter pricing](https://openrouter.ai/pricing), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing), [TwelveLabs list price](https://www.twelvelabs.io/list-price), [Clerk](https://clerk.com/pricing), [Render](https://render.com/pricing).
+
+### Unit costs
+
+Planning sizes are set well above the measured averages: a fresh 15-step compile is 52K input and 36K billed output (including hidden reasoning); a cached recompile is 15K and 9K.
+
+| | DeepSeek | DeepSeek stress | Claude |
+|---|---|---|---|
+| Fresh compile with 90 s video | $0.12 | $0.19 | $0.53 |
+| Cached recompile | $0.016 | $0.032 | $0.12 |
+| Blended build (20% fresh) | $0.037 | $0.063 | $0.20 |
+| 1M AI credits, typical / worst | $0.41 / $0.46 | $0.82 / $0.92 | $2.80 / $3.20 |
+
+About half of a fresh DeepSeek compile is video.
+
+### Per computer
+
+| Item | Per computer per month | Basis |
+|---|---|---|
+| Running workflows | $0 | No AI |
+| Sign-in | $0 up to 50,000 retained users, then $0.02 | Clerk list price |
+| Sync, run reports, history storage, downloads | under $0.05 | *Assumed*: 100 runs a month, about 5 KB each |
+| Chat on Conxa's AI | up to $0.23 | The computer's share of the credits, about 85 to 140 messages |
+| Chat on a local model or the company's own AI | $0 | Business and Enterprise |
+
+A computer brings in $2.40–4.80 a month. If every computer checked for changes every 15 minutes in working hours, 10,000 computers would make about 11 requests a second, which one mid-size server should carry (*assumed*, load test it).
+
+### Video has no limit
+
+| If every build used a recording of | Fresh compile | Worst-month margin, Office / Company / Business / Enterprise |
+|---|---|---|
+| 90 seconds (planned) | $0.12 | 67% / 69% / 67% / 59% |
+| 3 minutes | $0.18 | 63% / 64% / 62% / 54% |
+| 5 minutes | $0.26 | 57% / 57% / 55% / 47% |
+| 10 minutes | $0.46 | 43% / 41% / 39% / 31% |
+
+Typical months barely move (67–76% even at 10 minutes). Measured recordings (237, test sites, 2026-11-28) have a median of 14 seconds, a mean of 21 and a 90th percentile of 45. Measured workflows (249) have a median of 8 steps, a mean of 12 and a 90th percentile of 21.
+
+## 7. Margins per plan
+
+- **Typical month:** 60% of builds at the blended cost, half of the AI credits.
+- **Worst month:** every build fresh, every credit used.
+- **Always included:** $0.05 per computer, $1 per company for sign-in, 2.5% payment fees (*assumed*) and a support reserve (*assumed*).
+
+| DeepSeek, planning price | Office | Company | Business | Enterprise |
+|---|---|---|---|---|
+| Revenue, monthly / annual billing | $72 / $60 | $241 / $201 | $602 / $502 | $1,205 / $1,004 |
+| Support reserve | $12 | $30 | $80 | $250 |
+| Typical: AI and video / total cost | $2 / $18 | $10 / $49 | $27 / $130 | $53 / $359 |
+| **Typical margin, monthly / annual** | **75% / 71%** | **80% / 76%** | **78% / 75%** | **70% / 65%** |
+| Worst: AI and video / total cost | $8 / $24 | $36 / $76 | $96 / $199 | $192 / $498 |
+| **Worst margin, monthly / annual** | **67% / 61%** | **69% / 63%** | **67% / 61%** | **59% / 51%** |
+| Stress price: typical / worst, monthly billing | 73% / 59% | 76% / 59% | 75% / 56% | 66% / 48% |
+| Claude Sonnet 5: typical / worst, monthly billing | 60% / 20% | 59% / 7% | 55% / -1% | 47% / -9% |
+
+**Margin rule:** at least 65% typical and 50% worst, on both billing periods, at the planning price. All paid plans meet it, without counting the privacy add-on. Enterprise has the least room, so do not discount below ₹99,999.
+
+**A Trial** costs about $17 and at most $19, mostly the support reserve.
+
+## 8. Fixed costs and unit economics
+
+| Fixed each month at launch | Cost |
+|---|---|
+| Sign-in: Clerk Pro and the business add-on | $125 |
+| Server, database and workspace (Render) | $69 |
+| Website hosting | $20 (*assumed*) |
+| TwelveLabs Pro | $99 |
+| Code signing, Apple account, Mac builds, an 8 GB test laptop | $150 (*assumed*) |
+| **Total** | **about $465** |
+
+Clerk includes 100 companies; each further one is about $1. Single sign-on includes one connection; each further one is $75 a month, so price it into Enterprise.
+
+| Companies (Office / Company / Business / Enterprise) | Computers | Revenue / month | Typical margin | Worst margin |
+|---|---|---|---|---|
+| 10 (6 / 3 / 1 / 0) | 390 | $1,759 | 52% | 42% |
+| 100 (60 / 30 / 9 / 1) | 4,250 | $18,192 | 75% | 64% |
+| 500 (300 / 150 / 45 / 5) | 21,250 | $90,958 | 77% | 66% |
+| 2,000 (1,200 / 600 / 180 / 20) | 85,000 | $363,831 | 77% | 66% |
+
+Monthly billing, DeepSeek, no privacy add-ons. Hosting is *assumed* to grow to $200, $600 and $2,000 a month.
+
+**Break-even without salaries:** about 3 Company customers. Salaries are not counted: every $5,000 of monthly team spending needs about 26 Company or 11 Business customers on top.
+
+## 9. Which AI
+
+**Use DeepSeek V4.1 Flash on every plan.** Plans do not differ by model.
+
+1. Record the 50-workflow test set and run it on DeepSeek and Claude. The scoreboard that scores it exists.
+2. If Claude builds clearly better, sell it as a separate add-on, or let Business and Enterprise bring their own key.
+3. Pin one or two reliable hosts, so work does not drift to priority prices.
+4. Update the privacy policy, which names the models each plan uses.
+
+DeepSeek reads text and images, not video. Whether it can fix a failed run well enough has not been tested.
+
+## 10. How to sell and roll out
+
+1. **One industry first:** accounting firms and stockbrokers in India, who repeat the same portal work daily.
+2. **Five design partners** get the Company plan free for 90 days, then half price for a year, for weekly feedback and a case study. Company includes training use, so each agrees in writing or is given the privacy add-on free. Cost: about $650 in total.
+3. **Roll out in three steps:** the admin and one builder make three workflows in week one; one team gets them in week two; the whole office after a week without surprises.
+4. **Show the saving.** A monthly page for the admin: runs, success rate, hours saved, computers active. This is what renews the plan.
+5. **Test the value:** ₹400 a computer is paid back if it saves one person about two hours a month at ₹200 an hour (*assumed*).
+6. **Bill yearly where possible.** Automatic monthly charges above ₹15,000 may need the customer's approval each time in India; confirm with the payment provider.
+7. **Watch support.** It is the largest cost. Every failure turned into a rule lowers it. If a plan's reserve is not enough, raise that plan's price before cutting anything else.
+
+## 11. What must be built before selling
+
+Found by reading the code and the settings files in the repository.
+
+| Today | Needed |
+|---|---|
+| `.env.prod`: Trial and Team pools use DeepSeek, Business uses `claude-sonnet-5`, Enterprise can use any pool. The live server was not checked | DeepSeek on every plan |
+| Sign-in uses Clerk organizations, capped at 20 members without the add-on | Buy the add-on |
+| Server and database are on Render's free plan | Move to paid |
+| Old plan names, prices and seat limits in billing, the pricing page and public docs | These plans and add-ons |
+| Limits count builder machines | Count every signed-in computer |
+| A monthly video-seconds limit per plan | Remove it; keep an alert for unusual use |
+| One combined AI allowance already covers building chat, fixes, AI steps and run chat | New amounts, shown as "AI credits" |
+| Own AI can be set on any plan | Business and Enterprise only |
+| Privacy policy says nothing about training; no consent, cleaning or training store | All four before any data is used |
+| No data privacy switch or ₹9,999 add-on | Billing for the add-on, and a switch the training step obeys |
+| Runs happen on the computer with no plan check | Check the plan, remember the paid-until date when offline, stop runs and schedules after it |
+| Changes arrive when the app starts or when asked | Background sync, computer list, bulk install |
+| AI fixing a failed run does not exist, and no local model is installed | LF-6 and LF-4 |
+
+## 12. Risks
+
+| Risk | Response |
+|---|---|
+| A failed payment stops a customer's daily work | Warn 7 days ahead, retry the payment, bill yearly |
+| Accountants and brokers refuse training use | The privacy add-on; watch how many buy it and how many walk away |
+| Privacy as a paid extra looks like charging for trust | Say plainly what is used without it, before sign-up |
+| "Your data stays local" is read as "never trained on" | Say on the pricing page exactly what is used below Business |
+| Client data in recordings is used for training | Cleaning, consent, test-data recording, legal review |
+| AI credits run out and chat stops | Warning at 80%, per-person limits, add-ons |
+| Long recordings, with no video limit | Watch average length per company; trim idle video |
+| Small firms find ₹5,999 high | Test with design partners |
+| Support takes more than reserved | Rules, test set, self-serve fixing |
+| Weak laptops make Conxa feel slow | The 8 GB rule, tested every night |
+| Model or video prices move | Recheck monthly |
+| Chat messages grow with hundreds of workflows | Send only the workflows closest to the request |
+
+## 13. What to measure
+
+- Per build: model, input, output and reasoning tokens, video length, fresh or cached, and the building help used afterwards.
+- Per computer: runs, success rate, AI credits by use, sync requests.
+- Per company: computers used against bought, add-ons bought, support hours, the real provider bill.
+
+## 14. Decisions needed
+
+1. DeepSeek on every plan?
+2. Runs stop as soon as the plan is off, with no grace days?
+3. Training use when data privacy is off? If yes, change the positioning document, which says training is opt-in by written agreement.
+4. Build the computer list, background sync and bulk install before selling to whole offices?
+
+## 15. Revision history
 
 | Date | Change |
 |---|---|
-| 2026-11-28 | AI allowances raised to 5M / 20M / 60M / 300M tokens; margins recomputed; routing, fallback, reasoning effort and per-tier limits now in the code. |
-| 2026-11-28 | Rewritten. One model (Kimi K3) for every tier; Pegasus costed for the first time; new tiers Trial, Team, Business, Enterprise with annual prices, 10:1 Execute licences and AI allowances in millions of tokens; measured usage added; reasoning output named as the main unknown; the per-compile infrastructure charge removed. Earlier history is in the archived version. |
+| 2026-12-05 | Company raised to 25M AI credits and Business to 75M; data privacy add-on at ₹9,999 a month for Office and Company. |
+| 2026-12-05 | Rewritten around the final plans table: 14-day Trial (5 computers, 15 builds, 2M credits), Office, Company, Business and Enterprise priced by computers, three add-on bundles, one AI credit pool, privacy and own AI from Business, runs stop when the plan is off. |
+| 2026-11-28 | Earlier plans by builder and Execute seats. See the archived versions. |

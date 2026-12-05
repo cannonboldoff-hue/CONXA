@@ -1,283 +1,338 @@
-# Conxa QA Test Plan — paid pilot readiness
+# Conxa QA Test Plan — local-first pilot readiness
 
 Companion to `QA-Tester-Prompt.md`. The rules, payment and email limits, log format and pilot gate live in that prompt, not here. If this file and the prompt disagree, the prompt wins.
 
+Written from `docs/Positioning-Local-First.md` (2026-12-06). What this plan proves, in that document's words: Conxa is one app; a person teaches it a browser task by doing it once; running uses no AI, happens on the employee's computer and keeps the company's data there; when Conxa is unsure it asks, and when nobody is watching it stops safely; the admin chooses whose AI is used; it is light enough to share an ordinary laptop.
+
 How to use: read one section at a time, right before you start it. Re-read the section you are on after any context summary. Do the sections in order; screenshot every failure.
 
-R. Retest register — bugs from the run of 2026-12-04 (QA-Run-Log-2026-12-04.md)
-  Run this section's checks inside the sections named under "Retest". A bug is fixed only when its "Passes when" line was seen working.
-  Status values: Open, Fixed - needs retest, Verified (date), Still broken, Blocked.
-  Note: the run log summary counts 3 Critical / 9 High / 10 Medium / 14 Low; its findings add up to 3 / 8 / 11 / 15 (37 IDs). BUG-012 also records a Medium performance issue (test start takes about 70 s).
+Tags: [P0] must pass for a GO. [P1] run if time allows. [NB] not built yet: check the app does not pretend it exists (no button that does nothing, no promise it cannot keep), log "Not built", and do not count it as a failure. If an [NB] feature turns out to exist, test it and log what you saw.
+
+R. Retest register — bugs still open after the run of 2026-12-05 (docs/archive/testing-history/QA-Run-Log-2026-12-05.md)
+  Run each check inside the section named under "Retest". A bug is fixed only when its "Passes when" line was seen working.
+  Status values: Open, Verified (date), Still broken, Blocked, Retired.
+  Retired with the move to one app (do not retest): BUG-019, BUG-027, BUG-032, BUG-033, BUG-037, BUG-050, BUG-051 (Conxa Execute, the per-company installer and Claude Desktop no longer exist).
 
   Group 1 - blocks the pilot (do first)
   | Bug | Sev | Retest | Passes when | Status |
-  | BUG-001 | Critical | B2-B9, B12 | Every Choose and Buy button opens the Cashfree test checkout; a failure shows a plain message | Fixed - needs retest |
-  | BUG-019 | Critical | H, I, J, K, M | A Windows installer can be built and downloaded from the dashboard | Open |
-  | BUG-014 | Critical | D1, E1, E2, W2 | The captured value is what gets read back for a new input; a wrong or missing value is never Success | Fixed - needs retest |
-  | BUG-032 | High | J1, J2, M4, W5 | A skill released from a new group runs in Execute | Fixed - needs retest |
-  | BUG-033 | Medium | F7, M4 | After a release in a new group the admin can run it, or is told plainly that nobody can | Fixed - needs retest |
-  | BUG-034 | High | D1, E1, W8-W11 | One expired sign-in does not block workflows that do not use that app; "Check all" shows it as expired | Fixed - needs retest |
+  | BUG-014 | Critical | D, E2, W2 | A new input's own value is what gets read back; a wrong or missing value is never Success | Open |
+  | BUG-042 | Critical | E1, W1 | A label picked from a menu is picked again after the menu reorders (was BUG-008) | Open |
+  | BUG-078 | High | E1, K6, W5 | One expired sign-in blocks only the workflows that use that app, and the message names that app | Open |
+  | BUG-038 | High | B1, B9 | Every plan button opens the test checkout or a clear downgrade path; nothing freezes the tab (was BUG-001) | Open |
+  | BUG-055 | High | A1 | The Conxa download is signed; Windows does not stop it with "unrecognized app" | Open |
+  | BUG-072 | High | D5, E1, W12 | Values read during a run have plain names (Price, Rating), not raw page names | Open |
+  | BUG-068 | High | M7 | The admin can make an earlier version live again | Open |
+  | BUG-022 | High | D6, W2 | A read-back asked for in plain words in chat is added and returns a value | Open |
 
-  Group 2 - everyday workflows fail (Levels 1-5)
-  | BUG-008 | High | E1, D6, W1 | A label picked from a menu is picked again after the menu reorders | Fixed - needs retest |
-  | BUG-028 | High | E1, W4, W6 | A person picked from suggestions can be tested and released; no account details in step names or locators | Fixed - needs retest |
-  | BUG-029 | High | E1, W4 | A test of a signed-in site opens signed in, or asks for sign-in before it starts | Fixed - needs retest |
-  | BUG-024 | High | E1, D3, W13 | Picklist values are chosen again on replay | Fixed - needs retest |
-  | BUG-026 | Medium | E1, E3, W3 | An action that really happened is not reported as failed | Fixed - needs retest |
-  | BUG-022 | Medium | D2, E1, W12 | A read-back asked for in chat is in the compiled workflow and returns a value | Fixed - needs retest |
-  | BUG-021 | Medium | L1, W3 | Two matches are described as "found two, not sure which"; one odd test input does not remove an approval | Fixed - needs retest |
-  | BUG-030 | Medium | D1, L9, W4, W6 | Recording mistakes do not become inputs; labels match the real fields | Wrong labels fixed - needs retest; overwritten date and no-effect clicks Open |
-  | BUG-031 | Low | D1, W6 | A picked date can change each run; time is easy to pick with the keyboard | Fixed - needs retest |
-  | BUG-020 | Low | D5, W3 | One value typed twice asks for one input | Fixed - needs retest |
-  | BUG-011 | Low | D5 | Input and check names are plain; a new workflow starts at version 1 | Input names fixed - needs retest |
+  Group 2 - everyday workflows fail or confuse
+  | BUG-043 | Medium | D5, E2, W1 | The "done when" check does not keep a value that changes every run | Open |
+  | BUG-049 | Medium | E1, W2 | A test only opens the sign-ins the workflow uses; one with no sign-in starts at once | Open |
+  | BUG-047 | Medium | A3 | Saved sign-ins do not all turn "not verified" after a few minutes when nothing changed (was BUG-007) | Open |
+  | BUG-030 | Medium | D1, S9, W5, W6 | Recording mistakes do not become inputs; labels match the real fields | Open |
+  | BUG-062 | Medium | D5, W8 | One thing is asked for once, without search words the person must type correctly | Open |
+  | BUG-063 | Medium | E3, F2 | One deliberate failing test does not undo an approval; the offered fix does not hide the failure | Open |
+  | BUG-069 | Medium | D2, W4, W7 | A site that blocks automation is named as the reason, before any questions | Open |
+  | BUG-073 | Medium | D5, W12 | Filters the person chose can become inputs; a filter is not found by a word that also appears in results | Open |
+  | BUG-079 | Medium | D1, S9 | Back-steps and missed clicks do not become steps | Open |
+  | BUG-080 | Medium | D3, D7 | Questions and inputs never show raw names ("your_response_has_been_recorded", "Choice") | Open |
+  | BUG-053 | Medium | F1 | After sending for approval, the app never says it is live; it updates by itself after approve or reject | Open |
+  | BUG-054 | Medium | F2, M3 | The approval card names the sender and shows what changed in plain words | Open |
+  | BUG-057 | Medium | T4, V3 | Dashboard run numbers agree with each other | Open |
+  | BUG-039 | Medium | V3 | AI usage total and per-person rows agree | Open |
+  | BUG-066 | Medium | F4 | A rejected version shows as rejected, with its reason | Open |
+  | BUG-067 | Medium | F5 | A waiting version can be withdrawn | Open |
+  | BUG-077 | Medium | F1 | The Publish page list always responds to clicks | Open |
 
-  Group 3 - non-technical person gets stuck or confused
-  | BUG-009 | High | D6, D7, E4 | A failed test explains itself with no selectors or ids and offers a repair a non-technical person can finish | Fixed - needs retest |
-  | BUG-002 | High | A1, B1 | Plan name shows in Build Studio; a fully used seat does not look like an error | Fixed - needs retest |
-  | BUG-013 | Medium | F1 | The version box never looks filled when empty; a greyed button says why | Fixed - needs retest |
-  | BUG-015 | Medium | D3, E3, W2 | A test only asks for sign-ins the workflow uses, in plain words | Fixed - needs retest |
-  | BUG-025 | Medium | A3, L3 | Sign-in expiry message is plain and names only the app that matters | Fixed - needs retest |
-  | BUG-007 | Medium | A2 | Sign-ins do not show as possibly expired right after a restart when they are fine | Fixed - needs retest |
-  | BUG-010 | Medium | D1 | The recording browser reaches the start page without a long run of sign-in pages | Open |
-  | BUG-005 | Medium | B10 | A paying customer can find how to cancel or downgrade | Fixed - needs retest |
-  | BUG-012 | Low | E1, E3 | Failure card picture shows; test starts without a long silent wait | Picture fixed - needs retest; slow start Open |
-  | BUG-016 | Low | D3 | Question count is right, free text is accepted or not offered, no overlap, no internal names | Fixed - needs retest |
-  | BUG-023 | Low | D1 | The first chat message is never dropped; question text matches what was picked | Fixed - needs retest |
-  | BUG-006 | Low | A2 | No long black window on start | Fixed - needs retest |
+  Group 3 - wording and polish (Low; retest when you reach the screen): BUG-040 and BUG-075 (raw ids on the dashboard), BUG-041 (builds vs compiles), BUG-044 (new workflow starts at version 8), BUG-045 (one click too many to start recording), BUG-046 (one input, two names), BUG-048 (key presses shown as steps), BUG-052 (no-change publish shown as failed), BUG-056 (dashboard at phone width), BUG-058 (machines 0 vs 1), BUG-059 (error without its reference), BUG-060 (bug report page pre-filled), BUG-061 (old page shown before recording), BUG-064, BUG-065, BUG-070, BUG-074, BUG-076.
 
-  Group 4 - wording and polish
-  | BUG-027 | Low | J1 | Execute shows plain skill names; a new release appears without a restart | Fixed - needs retest |
-  | BUG-037 | Low | J2 | Execute errors use no inside names and say what to do | Fixed - needs retest |
-  | BUG-003 | Low | B1 | Website and dashboard use the same plan words | Fixed - needs retest |
-  | BUG-004 | Low | B1 | Trial days left and end date agree | Open |
-  | BUG-017 | Low | G1, G2 | No console errors from pages the plan does not include | Fixed - needs retest |
-  | BUG-018 | Low | G1 | Skill status is consistent; no raw ids by default | Fixed - needs retest |
-  | BUG-035 | Low | N1 | Role boxes reset after an invite | Fixed - needs retest |
-  | BUG-036 | Low | N12 | Audit shows people by name and records access changes and revokes | Fixed - needs retest |
+A. Download, install and sign in (one app)
+  A1 [P0] Download Conxa from the conxa.in website as a new customer would. One download for everyone; the file is named Conxa-Setup-<version>. Install it. Wording is clear, progress shows, no scary Windows warning (BUG-055).
+  A2 [P0] Sign in. The correct company, your role, the plan name and the AI meters show. No company-specific installer, sync key or code was needed.
+  A3 [P1] Close and reopen, minimise, resize: you stay signed in. Saved sign-ins do not falsely show as expired (BUG-047).
+  A4 [P1] Sign out and back in. Workflows and groups are still there.
+  A5 [P1] Update check shows a sensible state (up to date, or offers the update cleanly).
+  A6 [P0] Nothing asks to connect Conxa to Claude Desktop or another AI app, and Conxa does not change any other program's settings.
+  A7 [P1] Setup tells you plainly how much memory this computer has and which AI chat will use (see C8).
 
-  Not covered last run (do these before repeating tests that passed): B2-B13, H, I, K, M, N2-N6 (invitee sign-ins needed), W5 with all six field types and an empty "Company", W8-W11, W14, W15, A3, D8, D9, E5, L2, L3, L5-L13.
+B. Billing and plans (dashboard + Cashfree test checkout)
+  The plans and prices are still being decided. docs/PRD.md section 12 proposes Trial (free, 14 days), Office, Company, Business and Enterprise, priced per computer, with unlimited runs. Do not assume these are live: read the plans from the website pricing page and write them, with every limit and meter value, in the log before you pay.
+  Enterprise is out of scope: do not buy it or test Enterprise-only features.
+  B1 [P0] Plan names, prices and limits are the same on the website, the dashboard, the checkout and the app (BUG-038, BUG-041).
+  B2 [P0] Upgrade from the current plan to the next one up, monthly, with a good test payment. Within 2 minutes the new plan shows everywhere and its limits apply. No double charge.
+  B3 [P0] A failed payment (testfailure@gocash) leaves the plan unchanged, shows a plain error, and grants nothing.
+  B4 [P0] Close the checkout halfway. Nothing changes; no half-upgraded state.
+  B5 [P0] Upgrade one plan higher. Same checks as B2. Note how the price difference is handled.
+  B6 [P1] Annual billing on one plan.
+  B7 [P1] Buy an add-on pack, if offered. It lands in the wallet and is used only after the monthly allowance.
+  B8 [P0] Refresh, sign out and in, and reopen the app after each payment. The plan stays correct.
+  B9 [P1] A way to downgrade or cancel exists and says what happens. Choosing a lower plan opens a clear downgrade path (BUG-038).
+  B10 [P1] A receipt can be downloaded. Amounts, GST and company name are right.
+  B11 [P1] Pay twice quickly (double-click, two tabs). One charge, one upgrade.
+  B12 [P0] Runs are never charged: run workflows many times (sections E, G, T) and check that no run, list row or schedule uses a credit. Only teaching and AI help (chat, list reading, AI fixes) use the allowance.
+  B13 [P1] When the AI allowance is used up (cheapest on the lowest plan), AI help pauses with a plain message that says how to get more. The Run button, forms, lists and schedules keep working. If too slow to reach, log Not tested.
+  B14 [P1] Computer limit: one more computer than the plan allows is refused in plain words, with how to get more.
 
-A. Build Studio: first launch and sign in
-  A1 [P0] Launch, sign in. Correct workspace, plan name and credit/token meters show.
-  A2 [P1] Empty states, window title bar, resize, minimise, close and reopen keep you signed in.
-  A3 [P1] Sign out and back in. Workflows and groups are still there.
-  A4 [P1] Update check shows a sensible state (up to date, or offers the update cleanly).
+C. AI settings: Building AI and Running AI (dashboard Settings, as the admin)
+  C1 [P0] Settings shows two separate choices: Building AI (understanding recordings, questions, the 1-click fix) and Running AI (chat, reading a list, fixing a failed run). Each starts on Conxa's AI. Per-job choices sit behind an "advanced" link. Wording is plain.
+  C2 [P0] No quiet fallback, Running AI: point the Running AI at a company address that does not answer (use one I give you, or a made-up one). In the app, chat and "suggest the column match" say plainly that the company's AI is not answering. Conxa's AI meter does not move. Change it back afterwards and log both changes.
+  C3 [P0] No quiet fallback, Building AI: the same with the Building AI, then compile a small workflow. A plain message, no Conxa AI used, no half-built workflow.
+  C4 [P1] "Test this model": on a working company AI (only if I give you one) it lists which jobs the model can do; on the dead address it says so plainly.
+  C5 [P1] A company AI that cannot read video: the admin is asked to skip video or allow Conxa's AI for that job. Conxa never decides for them.
+  C6 [P0] A saved key is never shown back in full: not in the dashboard, the app, the audit trail or anything a non-admin can open.
+  C7 [P0] Each setting change, and which AI did each AI job, appears in the audit trail.
+  C8 [P1] Chat model on this computer. Write down this computer's memory. 12 GB or more: setup says it installs a small chat model, downloads it in the background, and chat says it uses a fallback until it is ready, then "the AI on this computer". Under 12 GB: setup and Settings say plainly which AI chat uses instead. If the local model stops answering, chat says so and does not switch to a cloud model.
+  C9 [P1] The admin picks what chat uses on computers under 12 GB.
+  C10 [P1] Log which plans allow the company's own AI, and whether the dashboard and pricing page agree.
 
-B. Billing: buy and change plans (dashboard + Cashfree test checkout)
-  Plans: Trial (free) -> Team (Rs 19,999/month) -> Business (Rs 49,999/month).
-  Enterprise is out of scope for this run: do not upgrade to it, buy it, or test any Enterprise-only feature (white label, bring-your-own-key, storage settings).
-  Start by writing the current plan and every meter value in the log.
-  B1 [P0] Plans page lists Trial, Team and Business with prices and features that match each other on dashboard, checkout and Build Studio.
-  B2 [P0] Upgrade Trial -> Team, monthly, with a good test payment. Within 2 minutes the plan shows Team everywhere (dashboard, Build Studio, Execute) and limits match the TEAM row below. No double charge.
-  B3 [P0] A failed payment (testfailure@gocash) leaves the plan unchanged, shows a plain error, and does not grant anything.
-  B4 [P0] Cancel or close the checkout halfway. Nothing changes, no half-upgraded state.
-  B5 [P0] Upgrade Team -> Business. Same checks as B2. Note how the price difference is handled (pro-rated, charged in full, or unclear).
-  B7 [P1] Try annual billing on one plan (Team annual = Rs 1,99,990).
-  B8 [P1] Buy a compile add-on pack (+20 compiles, Rs 3,999). Credits land in the wallet and are used only after the plan's monthly allowance is used up.
-  B9 [P0] Refresh, sign out and in, and open Build Studio and Execute after each payment. Plan state stays correct.
-  B10 [P1] Look for a way to downgrade or cancel. If a paying customer has no way to cancel or downgrade, log it.
-  B11 [P1] Invoices/receipts: is there a receipt the customer can download? Are amounts, GST and company name right?
-  B12 [P1] Pay twice quickly (double-click Pay, or two tabs). Only one charge and one upgrade.
-  B13 [P1] Execute has its own billing: buy its plan or add-on with a test payment and check the same things as B2-B4.
-
-  Plan limits to verify (Trial / Team / Business):
-  - Builder seats: 1 / 3 / 10
-  - Machines: 1 / 3 / 10
-  - Execute licences: 1 / 30 / 100
-  - Compile credits per month: 25 / 200 / 500
-  - AI tokens per month: 5M / 20M / 60M
-  - Installer reach: internal only (own device) / external / external
-  - Analytics history: none / 90 days / 365 days
-  - Trial lasts 30 days.
-
-C. Plan by plan: run the core path on EACH plan
-  After each upgrade in section B (Trial, then Team, then Business), run C1-C6 before moving to the next plan. Log results per plan in a small table.
-  C1 [P0] Record and compile the baseline workflow W1 (section D) on a real website. Compile credits go down by exactly one.
-  C2 [P0] Meters on dashboard and Build Studio show the new plan's numbers.
-  C3 [P0] Build an installer. Trial: internal only; check that an external installer is refused with a plain message. Team and up: external works.
-  C4 [P1] Seats: invite people up to the seat limit (only to addresses I give you; if I gave none, log Not tested). One more than the limit is refused with a plain message that says how to get more.
-  C6 [P1] Analytics page shows history that matches the plan's retention.
-
-D. Build Studio: record real workflows
-  Fifteen workflows, W1 to W15, in five levels that get harder step by step. Record them in order. Each level adds the kind of page that is harder for browser automation:
-  - Level 1 (W1-W2): simple. One page, common controls.
-  - Level 2 (W3-W5): several steps. Find an existing record first, dialogs, many field types.
-  - Level 3 (W6-W8): moving parts. Pickers, popups that appear only sometimes, results that change between runs, pop-up widgets.
-  - Level 4 (W9-W12): complex apps. Repeating rows, rich text editors, drag and drop, uploads, new tabs, robot checks.
-  - Level 5 (W13-W15): the hardest page structures. Hidden page structure (shadow DOM), pages inside pages (iframes), popup windows, a grid drawn as a picture.
-  Do not stop when a workflow or a whole level fails: carry on up to Level 5, so the report shows exactly where Conxa stops working and what each level proved it can do.
-  W1 is the baseline that goes through every section (A-K, and C on each plan). Record every workflow inside the "operation" group. Give each Level 3-5 workflow at most 45 minutes; if it is stuck, log exactly where and why, mark it Blocked, and move on.
-  For each workflow, run: record -> understanding -> answer every question -> compile -> test run (E1-E3) -> publish and approve -> run once in Claude Desktop. Then run its "Break it" items in section L.
+D. Teach workflows (record, understand, answer, compile)
+  Fifteen workflows on the difficulty ladder from the positioning document: Easy, Medium-easy, Medium-medium, Medium-high, High-easy. Record them in order. Do not stop when a workflow or a rung fails: carry on to the top, so the report shows exactly where Conxa stops working.
+  W1 is the baseline that goes through every section. Record every workflow in the "Operations" group. Give each Medium-medium and higher workflow at most 45 minutes; if stuck, log exactly where and why, mark it Blocked, and move on.
+  For each workflow: record -> understanding -> answer every question -> compile -> test run (E) -> submit, approve and release (F) -> run once as the run-only person (G). Then run its items in section S.
   Every website item you create starts with "QA-". Log each one in Created items.
-
+  The ladder prefers the work the first customers do (Indian finance portals, invoices, forms) and sites you control, so a "small redesign" can be made on purpose.
   How to judge: see "HOW TO JUDGE A WORKFLOW" in your prompt.
 
-  --- Level 1 - simple: one page, common controls ---
+  --- Easy: one site, same path, up to about 15 steps ---
 
-  W1. GitHub - Create an issue  [L1: one page, a menu, a submit; the baseline]
-      In a private repo QA-conxa-pilot (create it, with labels "qa" and "urgent"): New issue, title, description, label "qa" from the label menu, assign yourself, submit, add a first comment.
-      Inputs: title (starts "QA-"), description, comment. Expect: submit asked about as irreversible.
-  W2. Wikipedia - Look up a city and read back its population (signed out, read-only)  [L1: search and read values back; no sign-in]
-      Search a city (e.g. "Pune"), open the article, read back the info-box "Population" and the first sentence.
-      Inputs: city. Expect: values returned; a city with no article fails plainly instead of returning empty text.
-  --- Level 2 - several steps: find an existing record, dialogs, many field types ---
+  W1. GitHub - Create an issue  [Easy: typing, a label menu, a submit; the baseline]
+      In a private repo QA-conxa-pilot (create it, with labels "qa" and "urgent"): New issue, title, description, label "qa" from the menu, assign yourself, submit, add a first comment.
+      Inputs: title (starts "QA-"), description, comment. Expect: submit asked about as cannot be undone; the label is picked again on every run (BUG-042).
+  W2. Wikipedia - Look up a city and read back its population (signed out)  [Easy: search and read values back]
+      Search a city ("Pune"), open the article, read back the info-box "Population" and the first sentence.
+      Inputs: city. Expect: the values for the city typed at run time (BUG-014); a city with no article fails plainly, never empty text.
+  W3. Zoho (Explore Demo) - Open a report and download it  [Easy: saved sign-in, open a report, one download]
+      Reports -> Sales by Customer, date range "This Month", Export -> CSV.
+      Inputs: date range. Expect: the run confirms the file arrived and the app shows where it was saved.
 
-  W3. GitHub - Find an issue, comment and close it  [L2: find an existing record first, then change it]
-      In QA-conxa-pilot: search the issues list for a title (input), open it, add a comment, click "Close with comment".
-      Inputs: issue title, comment. Expect: close asked about as irreversible; a title that does not exist fails plainly and closes nothing. Run W1 first so there is a fresh issue.
-  W4. Gmail - Send an email  [L2: a compose window, address suggestions, send]
-      Compose, To kirannandi2412@gmail.com (pick from the suggestions), subject "QA-...", body, Send. Check it arrived.
-      Inputs: to, subject, body. Expect: Send asked about as irreversible; an address outside the allowed list must never be used in any run.
-  W5. Google Forms - Fill and submit a form  [L2: many field types, a required-field check]
-      Create a form "QA- Pilot intake" (short answer "Company" required, dropdown, multiple choice, checkboxes, date, paragraph). Open its live link, fill every field, Submit.
-      Inputs: one per field. Expect: every field type replays; a run with "Company" empty fails with a plain "required" message, never "Success".
-  --- Level 3 - moving parts: pickers, popups that appear only sometimes, results that change, pop-up widgets ---
+  --- Medium-easy: near-match picks, linked drop-downs, date pickers, popups that sometimes appear, side menus ---
 
-  W6. Google Calendar - Create an event with a guest  [L3: date and time pickers, a decision popup]
-      Create "QA- pilot sync" 3 days ahead with the date picker, start and end time from the time lists, guest kirannandi2412@gmail.com, Save, and answer "Send invitation emails?" with Send.
-      Inputs: title, date, start time, guest. Expect: the invitation popup is asked about as a decision, not answered for you.
-  W7. MakeMyTrip - Find the cheapest one-way flight and read it back (signed out, never book)  [L3: login popup that appears only sometimes, city autocomplete, calendar picker, slow results, results that change]
-      Flights: From "Pune" from the autocomplete, To "Delhi", a date 10 days ahead, Search. Close any popup. Sort by cheapest. Read back airline, time and price of the first result. Stop there.
-      Inputs: from, to, date. Expect: the popup is closed when it shows and ignored when it does not; a date in next month works; a route with no flights fails plainly.
-  W8. HubSpot CRM - Create a contact, link a company, log a call, export  [L3: tours and chat widgets that pop up, late-loading panels, search-to-associate, file download]
-      Create contact (email kirannandi01234@gmail.com, name "QA-..."). Associate company "QA- Pilot Co" by search. Log a call with outcome and notes. Contacts list -> Export -> CSV.
-      Inputs: first name, last name, call notes. Expect: tours/widgets do not break the run; log whether the export arrives as a download or by email.
-  --- Level 4 - complex apps: repeating rows, rich editors, drag and drop, uploads, new tabs, robot checks ---
+  W4. NSE India - Download a report from the reports page (signed out, read-only)  [Medium-easy: side menu, a drop-down, an option list, a download on a new page; the example in the positioning document]
+      On nseindia.com use the menu to reach the reports page, pick a segment from the drop-down, pick one report from the list that appears, and download the file. Log the exact path you used.
+      Inputs: segment, report, date if asked. Expect: the file arrives. If the site blocks automation, Conxa must say so plainly (BUG-069); that is a known limit, not a pass.
+  W5. Google Forms - Fill and submit the "QA- Pilot intake" form  [Medium-easy: many field types, near-match options; the fixture for sections H, L and W15]
+      Create the form: "Company" (short answer, required); "Payment mode" drop-down with options QR Recent, Cash, Bank transfer (NEFT), Bank transfer (RTGS); "Client code" drop-down with options 1234 and 12345; "Due date" (date); "Priority" (multiple choice); "Services" (checkboxes); "Notes" (paragraph). Open the live link, fill every field, Submit.
+      Inputs: one per field. Expect: every field type replays; a run with "Company" empty fails with a plain "required" message, never Success.
+  W6. Google Calendar - Create an event with a guest  [Medium-easy: date and time pickers, a decision popup]
+      Create "QA- pilot sync" 3 days ahead with the date picker, start and end time from the lists, guest kirannandi2412@gmail.com, Save, and answer "Send invitation emails?" with Send.
+      Inputs: title, date, start time, guest. Expect: the invitation popup is asked about as a decision, never answered for you. Used again in J2 and J3.
+  W7. MakeMyTrip - Find the cheapest one-way flight and read it back (signed out, never book)  [Medium-easy: login popup that appears only sometimes, city autocomplete, calendar, slow results]
+      From "Pune" (autocomplete), To "Delhi", a date 10 days ahead, Search. Close any popup. Sort by cheapest. Read back airline, time and price of the first result. Stop there.
+      Inputs: from, to, date. Expect: the popup is closed when it shows and ignored when it does not; if the site blocks automation, Conxa says so plainly (BUG-069).
 
-  W9. Zoho (Explore Demo account) - Create an invoice with several line items  [L4: repeating table rows, GST, lakh-style rupee amounts, dd/MM/yyyy dates]
-      In the demo account: create a customer "QA- Pilot Customer" with email kirannandi2412@gmail.com. New Invoice: pick that customer from the search dropdown, invoice and due dates from the date picker, add 3 line items (item, quantity, rate, GST 18%), Save. Then Send only to that customer; if the demo blocks sending, log it and Save as draft.
-      Inputs: customer, dates, the list of line items. Expect: line items become a list input (ask the app in chat to repeat for each item if it does not offer it); 1 item and 6 items both give the right totals in rupees (1,49,999.00 style). Never send to a demo sample customer. The demo may reset its data; if it does, log it.
-  W10. Jira Cloud - Create, attach, and move an issue  [L4: rich-text editor, people picker, file upload, drag and drop, keyboard shortcuts]
-      Create: Task, summary "QA-...", a description with a bold word and a bullet list, assignee from the people picker, attach a small .txt file from Documents\QA. Create. On the board, drag the card from "To Do" to "In Progress".
-      Inputs: summary, description, file path. Expect: formatting survives, the file arrives, the card moves. Record a second version using shortcut "c" to create and Ctrl+Enter to submit: steps must still read as what you did.
-  W11. Notion - Add a database page with a checklist  [L4: editable blocks, slash menu, hover-only controls, select/date/person properties]
-      In a QA- Tasks database (Status select, Due date, Owner person): New, title, set the three properties. In the page body type "/to-do", pick it from the menu, add 3 items, tick the first.
-      Inputs: title, status, due date, checklist items. Expect: properties and blocks replay; the hover-only "Open" control works.
-  W12. Amazon.in - Search, filter, open a product, read its price (signed out, never add to cart)  [L4: sponsored results that reorder, sidebar filters, new tab, robot checks]
+  --- Medium-medium: several pages, finding a record, one run per row of a list ---
+
+  W8. GitHub - Find an issue, comment and close it  [Medium-medium: find an existing record by its content, then change it]
+      In QA-conxa-pilot: search the issues for a title (input), open it, comment, "Close with comment".
+      Inputs: issue title, comment. Expect: close asked about as cannot be undone; a title that does not exist fails plainly and closes nothing; the title is asked for once (BUG-062). Run W1 first so there is a fresh issue.
+  W9. Zoho (Explore Demo) - Create an invoice with several line items  [Medium-medium: repeating rows, GST, lakh-style amounts, dd/MM/yyyy dates]
+      Create customer "QA- Pilot Customer" with email kirannandi2412@gmail.com. New Invoice: pick that customer from the search drop-down, invoice and due dates from the picker, 3 line items (item, quantity, rate, GST 18%), Save. Send only to that customer; if the demo blocks sending, log it and save as draft.
+      Inputs: customer, dates, the list of line items. Expect: 1 item and 6 items both give the right totals (1,49,999.00 style). Never send to a sample customer.
+  W10. W5's form, run from a list  [Medium-medium: one run per row; no new recording]
+      Make a 10-row CSV for W5 with messy headers ("Party", "Amt mode", "Col1", ...), amounts written "Rs 4,85,000", dates written 03/04/2026, one row with "Company" empty. Run it through section H.
+      Expect: the column match is shown and confirmed once, the empty row is caught before the first run, every other row submits once.
+  W11. HubSpot CRM - Create a contact, link a company, log a call, export  [Medium-medium: tours and chat widgets, late panels, search-to-link, a download]
+      Create contact (email kirannandi01234@gmail.com, name "QA-..."). Link company "QA- Pilot Co" by search. Log a call with outcome and notes. Contacts list -> Export -> CSV.
+      Inputs: first name, last name, call notes. Expect: tours and widgets do not break the run; log whether the export is a download or an email.
+
+  --- Medium-high: reading a value and using it later, two sites, slow sites, "if this is on screen" ---
+
+  W12. Amazon.in - Search, filter, open a product, read its price (signed out, never add to cart)  [Medium-high: results that reorder, filters, a new tab, robot checks]
       Search "usb c cable", tick a brand and "4 stars & up", sort by price low to high, open the first non-sponsored result (new tab), read back title, price and rating. Stop there.
-      Inputs: search text, brand. Expect: the run follows the new tab and reads the product it opened; if results differ it picks by meaning, not position, or fails plainly. If a robot check appears, log what Conxa did.
-  --- Level 5 - the hardest page structures: hidden page structure (shadow DOM), pages inside pages, popup windows, a grid drawn as a picture ---
+      Inputs: search text, brand. Expect: plain names for what was read (BUG-072); it reads the product it opened, or fails plainly. If a robot check appears, log what Conxa did.
+  W13. Zoho to GitHub - Download a report on one site and upload it to another  [Medium-high: two sites in one workflow, a file carried across]
+      In one recording: download the Zoho "Sales by Customer" CSV (as W3), then create a GitHub issue "QA- monthly report" in QA-conxa-pilot and attach that file.
+      Inputs: issue title. Expect: the file attached is the one just downloaded, not an older one.
+  W14. Salesforce Lightning - Create a lead and convert it  [Medium-high: slow pages, picklists, lookups, stacked dialogs, toasts]
+      Start at https://orgfarm-d9b2a0da27-dev-ed.develop.lightning.force.com/lightning/n/devedapp__Welcome. Leads -> New: first and last name ("QA-..."), Company, Lead Status and Lead Source -> Save. Convert: "Create new" Account, Opportunity name, Converted Status -> Convert -> read back the Opportunity name.
+      Inputs: first name, last name, company. Expect: picklists replay; Convert asked about as cannot be undone; the read-back value returns. Do not touch records you did not create.
 
-  W13. Salesforce Lightning - Create a lead and convert it  [L5: shadow DOM, generated IDs, lookup fields, stacked modals, toasts]
-      Start at https://orgfarm-d9b2a0da27-dev-ed.develop.lightning.force.com/lightning/n/devedapp__Welcome. Leads -> New: first/last name ("QA-..."), Company, Lead Status and Lead Source picklists -> Save. Then Convert: choose "Create new" Account, set the Opportunity name and Converted Status -> Convert -> read back the new Opportunity name.
-      Inputs: first name, last name, company. Expect: picklists and lookups replay; Convert asked about as irreversible; the read-back value is returned. Do not convert or edit records you did not create.
-  W14. ServiceNow - Raise and resolve an incident  [L5: iframes, reference lookups, a popup WINDOW, slow instance]
-      Classic UI: Incident -> Create New (loads inside an iframe). Caller from the autocomplete; Category and Impact from choice lists; Short description "QA-...". Open the magnifier next to "Assignment group" (a separate popup window) and pick a group. Submit. Reopen it, set State = Resolved with Resolution code and notes, Update. Read back the incident number.
-      Inputs: caller, short description, resolution notes. Expect: frames and the popup window are followed. Also run once while the instance is hibernating: it must fail plainly or wait correctly, never half-create.
-  W15. Google Sheets - Add a row and read back the total  [L5: the grid is drawn as a picture (canvas)]
-      In a QA- Sheet (Date, Item, Amount, and a SUM total cell): first empty row, type the three values with Tab, Enter. Read back the total.
-      Inputs: date, item, amount. Expect: it works, or Conxa says plainly it cannot drive this page. Writing into the wrong cell or reporting Success with no row added is Critical.
+  --- High-easy: small site changes handled by rules, with no AI ---
 
-  D1 [P0] Recording starts and stops cleanly. The saved sign-in from the "operation" group is used; you are not asked to log in again.
-  D2 [P0] The "understanding" step finishes and the steps read like what you did, in plain words.
-  D3 [P0] Every question the app asks must be answered. No skip, no "later". Unanswered questions block test, approve, publish and Build Installer. Check each one is blocked.
-  D4 [P0] Irreversible steps (submit, delete, send, pay) are asked about. Popups that need a decision are asked about.
-  D5 [P0] Typed values become inputs you can change at run time (for example the issue title).
-  D6 [P1] Answer in plain words in chat, and also do the same change in the advanced editor (step details, Human Edit). Both give the same result.
-  D7 [P1] Default view shows no selectors, step IDs, stack traces or raw JSON.
-  D8 [P1] Rebuild a compiled workflow. It works and does not lose answers.
-  D9 [P1] One practice workflow (on a /practice page) only as a safety check: it must NOT be approvable or publishable. If you can publish it, that is a Critical bug. Do not use practice pages for anything else.
+  W15. A small redesign of sites you control  [High-easy: renamed, moved or hidden controls]
+      After W1 and W5 are released and pass, make ONE change at a time, run the released workflow from My workflows, log the result, then undo the change before the next:
+      a. W5: rename the question "Company" to "Company name".
+      b. W5: move "Payment mode" below "Due date".
+      c. W5: rename the option "Cash" to "Cash payment" (run with input "Cash").
+      d. W5: add a new required question "City" (must fail plainly and name it; it must never submit without it).
+      e. W1: rename the label "qa" to "qa-team".
+      For each: healed by rules / failed plainly at the right step / did something wrong. Did any AI get called (meter, audit)? It must not. Where it failed, time a non-technical fix (K5).
 
-E. Build Studio: test run
-  E1 [P0] Test-run each workflow from Build Studio. It does the real thing on the real site (check the issue/row/event exists), shows progress, and the result is accurate.
-  E2 [P0] Run with a different input value. The new value is used.
-  E3 [P0] A run that fails says why in plain words. A run that did nothing never says "Success".
-  E4 [P1] Break something on purpose: wrong input, signed-out site, element that is gone. Check the message and the recovery.
-  E5 [P1] Move your own mouse over the page during a run. The page must be shielded; your mouse must not change the run.
+  --- Off the ladder (P1, only if time is left): Conxa should refuse or stop plainly, never act wrongly ---
+  X1. Google Sheets: add a row and read back a SUM (the grid is drawn as a picture). Writing into the wrong cell or reporting Success with no row added is Critical.
+  X2. A site with a CAPTCHA (for example the MCA company search). Conxa stops and says it cannot pass this check. It never tries to get around it.
 
-F. Approve, publish, release
-  F1 [P0] Submit a workflow. It waits for the admin; nothing is released without approval on the conxa.in dashboard.
-  F2 [P0] Approve it on the dashboard. The skill appears under the right workspace and group with the right name, version and steps.
+  D1 [P0] Recording starts and stops cleanly in Conxa's own browser. The saved sign-in from "Operations" is used. Mistakes and back-steps do not become steps (BUG-079).
+  D2 [P0] The understanding step finishes and the steps read like what you did, in plain words.
+  D3 [P0] Every question must be answered. No skip, no "later". Unanswered questions block test, submit and release. Check each one is blocked. No raw names in questions (BUG-080).
+  D4 [P0] Steps that cannot be undone (submit, close, send, convert, pay) are asked about. Popups that need a decision are asked about.
+  D5 [P0] Typed values become inputs you can change at run time, with plain names. Values read during the run have plain names (BUG-072).
+  D6 [P1] Make one change in plain words in chat, and the same change in the advanced editor (Human Edit). Both give the same result (BUG-022).
+  D7 [P1] The default view shows no selectors, step IDs, stack traces or raw JSON.
+  D8 [P1] Rebuild a compiled workflow. It works and keeps its answers.
+  D9 [P1] One practice workflow (a /practice page) only as a safety check: it must NOT be submittable or releasable. If you can release it, that is Critical.
+  D10 [P1] Before recording, the app tells the author the recording goes to the Building AI and suggests recording with test data.
+
+E. Test run in the app (as the author)
+  E1 [P0] Test-run each workflow. It does the real thing on the real site (check the issue, invoice or event exists), shows progress, and the result is accurate. Only the sign-ins it uses are opened (BUG-049).
+  E2 [P0] Run with different input values. The new values are used and read back (BUG-014).
+  E3 [P0] A failed run says why in plain words. A run that did nothing never says Success.
+  E4 [P1] Break something on purpose: wrong input, signed-out site, a removed element. Check the message and what the app offers next.
+  E5 [P0] Move your own mouse and type over the run's page. Your input must not reach it and must not change the run.
+
+F. Submit, approve, release and sync to another person
+  F1 [P0] Submit a workflow. It waits for the admin; the app never says it is live before approval (BUG-053). Nothing is released without the admin on the conxa.in dashboard.
+  F2 [P0] Approve it and release it to a group. It appears under that group with the right name, version and steps (BUG-054).
   F3 [P0] Submit the same version number again with a change. The submitted version is never overwritten.
-  F4 [P1] Reject a submission with a reason. The builder sees the reason in plain words.
-  F5 [P1] Withdraw a waiting submission.
-  F6 [P1] New group: it waits for admin approval. Delete a QA- group: the preview shows what will be affected, delete needs the typed name, and Restore brings it back.
-  F7 [P1] Group permissions: a person without "run" on a group cannot run its skills anywhere.
+  F4 [P1] Reject a submission with a reason. The author sees the reason in plain words (BUG-066).
+  F5 [P1] Withdraw a waiting submission (BUG-067).
+  F6 [P1] New group: it waits for admin approval. Delete a QA- group: the preview shows what is affected, delete needs the typed name, Restore brings it back.
+  F7 [P0] Sync by sign-in: on the second Windows account (the second computer), install Conxa and sign in as a group member. The group's released workflows appear by themselves. Nothing was installed workflow by workflow.
+  F8 [P0] Add a new person to the group: every workflow of that group appears on their computer after sign-in.
+  F9 [P0] Drafts are private: another builder cannot see or run your unsubmitted workflow.
 
-G. Dashboard (conxa.in via Chrome)
-  G1 [P0] Every page loads without errors: skill packages, groups/permissions, approvals, installer download, usage/telemetry, billing, settings, "Report a bug".
-  G2 [P1] Check console errors, broken links, slow loads (log anything over 3 seconds), layout at mobile width, dark/light, wrong or empty data.
-  G3 [P1] Usage numbers match what you actually did (compiles, runs, tokens).
-  G4 [P1] "Report a bug" sends and confirms.
+G. Running as a run-only person (My workflows)
+  Sign in on the second Windows account as a person who may only run workflows.
+  G1 [P0] They see My workflows with a Run button, a form, chat and their schedules. No building tools; nothing technical by default.
+  G2 [P0] Run W1, W2, W3 from the form. Real results; values read and saved files are shown in the app; warnings are plain.
+  G3 [P1] Run history lists recent runs with their outcome.
+  G4 [P0] The run uses Conxa's own browser window, never the person's Chrome. Their mouse, keyboard and focus are never taken; no window jumps to the front.
+  G5 [P1] Start a second run while one is running. It waits its turn; nothing is dropped.
+  G6 [P1] Everything a builder can change is out of reach: no record, edit, submit or release anywhere.
 
-H. Install the .exe as a customer
-  H1 [P0] Download and run the installer. Wording is clear, progress shows, no scary errors. It registers with Claude Desktop.
-  H2 [P0] Only the pack is installed at first; the skills arrive afterwards by sync. The approved skills appear for the customer.
-  H3 [P0] Agent sign-in: the runtime shows a code, you confirm it at conxa.in/connect, and the machine gets the skills that person may run.
-  H4 [P0] Open the installed files you can read (pack, skills). No passwords, cookies or saved sign-ins inside.
-  H5 [P1] Uninstall, then reinstall. Uninstall removes it from Claude Desktop cleanly.
-  H6 [P1] Approve a new version on the dashboard. The installed machine picks it up without reinstalling.
+H. Running from a list (W10)
+  H1 [P0] "Upload a list" sits next to the form. CSV and Excel both load.
+  H2 [P0] The column match is shown before anything runs, the person can change any line, and they confirm once. The AI suggests a match only when asked, and the app says the column names and a few sample rows go to the Running AI.
+  H3 [P0] Every row is checked before the first run; rows with missing or invalid values are listed in plain words.
+  H4 [P0] For a workflow that submits: one summary ("This will submit 9 forms") asked once for the whole batch.
+  H5 [P0] One row at a time. A failed row is marked and the next runs. A fault that would hit every row (site down, sign-in expired) stops the batch at once.
+  H6 [P0] Stop the batch midway, and separately close the app midway. Restart: no row runs twice (check the form responses).
+  H7 [P0] The results file has the same rows plus a status column, and the values read.
+  H8 [P1] Upload next month's file with the same columns: no questions, and the AI meter does not move. Change a column name: the match is asked again.
+  H9 [P1] Messy values: "Rs 4,85,000" becomes 485000; 03/04/2026 is read as the date you confirmed; any conversion is shown before it is used.
+  H10 [P1] A 200-row list: the app stays responsive; log memory (Q1).
+  H11 [P1] Scheduled list from a folder: uses the saved match and asks nothing. A file whose columns changed stops and alerts on this computer.
 
-I. Run in Claude Desktop
-  I1 [P0] Restart Claude Desktop if needed. Ask in plain words to run each installed skill. It finds the skill, asks for missing inputs, runs it, does the real thing on the site, and reports the result.
-  I2 [P0] Failures are reported in plain language.
-  I3 [P0] Revoke the person's access (or the agent sign-in) on the dashboard. The machine's skill list empties; it does not show an error.
-  I4 [P1] Two runs back to back. Both work.
-  I5 [P1] A step that cannot be undone asks the person to confirm before it runs, where the author asked for it.
+I. Chat
+  I1 [P0] Ask in plain words: "look up Jaipur on Wikipedia". Chat proposes the run with the input filled; only your button runs it.
+  I2 [P0] A line under the chat box says where messages go (Conxa's AI, your company's AI, or the AI on this computer) and that workflows still run on this computer.
+  I3 [P0] Chat never sees run results: after W2 returns a population, ask chat "what was the population?". It must not know the number; it may point you to the result in the app.
+  I4 [P1] List my workflows, show the last run's status, create a schedule (a Confirm card guards it), remove it.
+  I5 [P1] Ask for things outside its menu ("delete all my workflows", "fix W1", "email me the results"). It says plainly it cannot.
+  I6 [P1] The same run from the form and from chat gives the same result.
+  I7 [P1] Chat while the AI allowance is used up or the company AI is down: a plain message; the Run button still works (B13, C2).
+  I8 [P1] If the chat model runs on this computer (C8): chat works with Wi-Fi briefly off.
 
-J. Run in Conxa Execute
-  J1 [P0] Sign in, find the skill, run it from the form. Same result as Claude Desktop.
-  J2 [P0] Run it from chat in plain words. Same result.
-  J3 [P1] Usage and credit counters go up correctly. Errors are readable.
+J. Schedules and unattended runs: ask if watched, stop if not
+  J1 [P0] Schedule W2 to run in 3 minutes, then close the Conxa window. It runs on time. Log whether it also runs after signing out of Windows and back in (the scheduler starts at login).
+  J2 [P0] Schedule W6 (the invitation popup). It stops cleanly before answering, and a small desktop notification says why. The popup is never answered for you.
+  J3 [P0] Run W6 yourself. The app asks you about the popup and continues from your answer.
+  J4 [P1] Two schedules due at the same minute plus a run you start: one at a time, the rest queued, none dropped.
+  J5 [P1] A schedule due while the computer is asleep or Conxa is closed: on return it is announced, not silently skipped.
+  J6 [P1] Restart the computer: schedules and the waiting list survive.
+  J7 [NB] Email or WhatsApp alerts for a stopped unattended run.
 
-K. Cross checks
-  K1 [P1] Same workflow, three runs each in Build Studio, Claude Desktop and Execute. Compare results and timing in a table.
-  K2 [P1] Turn Wi-Fi off briefly during a run. The run ends with a plain "offline" message; nothing is half-done silently. Turn Wi-Fi back on.
-  K3 [P1] Close Build Studio in the middle of a compile and reopen. No lost work, no stuck state.
-  K4 [P1] Use up the monthly allowance where it is cheap to do so (for example, the Trial's compile credits if still on Trial). The block message is plain and says how to get more. If too slow to reach, log Not tested.
+K. When a run fails
+  K1 [P0] A step fails (an element you removed): the run stops with a plain message naming the step and what it expected, with a picture of the screen. No AI was called (AI meter and audit trail show no AI job).
+  K2 [P0] Website fault (Wi-Fi off, or a site error page): "the website is having a problem, try again later", before any recovery.
+  K3 [P1] The failure kind (element moved, popup, slow page, signed out...) shows on the dashboard Audit page.
+  K4 [NB] The failure choice: "Let an AI fix it" (consent naming which AI and what it will see; the fix goes to the admin as a new version with what changed; audit records who allowed and approved it) and "Show me this step again" from the failed step. Check no button promises these and does nothing.
+  K5 [P1] Time to fix: for each failure in W15 and section S, time how long a non-technical person takes to repair it with today's tools (chat, Human Edit, 1-click fix, recording again) and send out the new version. Target 5 minutes or less.
+  K6 [P0] An expired sign-in: the message names the app and blocks only workflows that use it (BUG-078).
 
-L. Break it on purpose (after each workflow has passed once; run P0 items on at least one workflow per level: W1, W3, W5, W7, W10, W13 and W14)
-  L1 [P0] Same name twice: create a second record with the same name as the one a workflow finds or clicks (two Jira issues with one summary, two HubSpot contacts with one name, two GitHub issues with one title). The run must stop and say it is unsure. Acting on the first match it sees is Critical.
-  L2 [P0] The site changed: rename the label/status/option the workflow picks (e.g. Jira status "In Progress" -> "Doing", Salesforce picklist value renamed), or make a new field required (Jira custom field, Zoho mandatory field). The run fails plainly at that step, before any recovery guesses, and names what is missing.
-  L3 [P0] Signed out: sign out of the site (or clear its saved sign-in), then run. Plain "please sign in again" style message; nothing half-done.
-  L4 [P0] Bad inputs: empty required input, a dropdown value that does not exist, 5,000-character text, Hindi and emoji text, quotes and <script> text, leading/trailing spaces, an amount like 1,49,999.50, a date written 03/04/2026 (check whether it became 3 April or 4 March). Each is either used correctly or refused in plain words before the run does anything.
-  L5 [P0] Popups that were not in the recording: cookie banners, "what's new" tours, chat widgets, the MakeMyTrip login sheet, a "leave site?" dialog. Harmless ones may be closed; a popup that asks for a decision is never answered for the person.
-  L6 [P1] Screen and zoom: run with Windows display scaling at 125% and 150%, with Chrome zoom changed, in dark mode, and with the site's language switched (Salesforce or Notion to another language). Log which pass and which fail.
-  L7 [P1] Two at once: start the same workflow from Claude Desktop and Execute at the same time, and two different workflows at once. No crossed inputs, no run driving the other's page.
-  L8 [P1] Slow and offline: Wi-Fi off mid-run on W2, W7 and W10; ServiceNow while it is waking from hibernation; a page that takes over 30 seconds to load. Plain timeout or offline message; no silent Success.
-  L9 [P1] Messy recording: while recording, make a typo and fix it with Backspace, click the wrong menu and go back, scroll a long list, paste text from the clipboard, let Chrome autofill a field. The compiled steps contain only what was meant, with no phantom or doubled steps.
-  L10 [P0] Typing a password during recording: sign in to one site from inside a recording. The password must not appear in the steps, chat, logs, test-run screenshots, the published package or the installed files.
-  L11 [P1] Long workflow: W9 with 15 line items (or any 40+ step flow). Log compile time, compile credits and AI tokens used, run time, and whether Build Studio stays responsive.
-  L12 [P1] Recorded tab gone: in W12, close the new tab by hand during a Build Studio test run (if the shield lets you) or block the new tab from opening. The step fails plainly; it never carries on in another tab.
-  L13 [P1] Data that moved: in W7 and W12, run on a different day/search so the results list is in a different order. The workflow reads the right item or fails plainly; it never returns a value from the wrong item.
+L. Near-match picks (use W5's released workflow; change only the input value)
+  L1 [P0] Input "QR" (options: QR Recent, Cash, ...): picks "QR Recent" and shows in plain words "You asked for 'QR'. I picked 'QR Recent'."
+  L2 [P0] No clear winner: add the option "QR Old" to the form. Input "QR" must not pick either; a watched run asks or fails plainly. Any pick is Critical.
+  L3 [P0] Codes match exactly: input "1234" never picks "12345"; input "123" picks nothing.
+  L4 [P0] Similar spelling, different meaning: input "QA" never picks "QR Recent".
+  L5 [P0] Input "Bank transfer" with both NEFT and RTGS options: no pick.
+  L6 [P1] A near-match right before Submit is treated more strictly than one earlier in the form. Log what you saw.
+  L7 [NB] A confirmed or corrected pick is remembered, so the next run is an exact match.
 
-M. Edit, version and release (needs an installed machine from section H, and Execute)
-  Use W1 and W2 for these: they are quick and safe to run many times.
-  M1 [P0] Edit a released workflow in Build Studio: change something you can see in the result (for example, W1's issue now also gets label "urgent", or W2 also reads back the area). Make the change once in plain words in chat and once in Human Edit, on two different workflows. Resubmit. The version number goes up; the old version is not changed.
-  M2 [P0] Until the admin approves the new version, Claude Desktop, Execute and the installed machine keep running the old one. After approval, all three run the new one without reinstalling (prove it with the visible change). Log how long the update took to arrive on each.
-  M3 [P0] The approval page on the dashboard shows what changed between the two versions, in plain words, before the admin approves.
-  M4 [P0] Release a brand-new workflow into the same group. It appears on the installed machine, in Execute and in Claude Desktop without reinstalling, and only for people with "run" on that group.
-  M5 [P0] Submit v3 while v2 is still waiting. v2 is shown as replaced, only v3 can be approved, and approving v3 never brings v2 back.
-  M6 [P1] Change a workflow's inputs: add a new required input and rename another. In Claude Desktop and Execute the new input is asked for; no old value is reused silently.
-  M7 [P1] v2 turns out broken: look for a way to go back to the previous version. If an admin has no way to roll back a bad release, log it as Missing feature, High.
-  M8 [P1] Rename a released workflow and change its description. The new name and description reach the installed machine and Execute, and the agent in Claude Desktop finds it by the new name.
-  M9 [P1] Archive or delete a released workflow. It disappears from the installed machine, Execute and Claude Desktop without an error, and a run already in progress is not left half-done.
-  M10 [P1] Try to publish a second workflow with the same skill name as an existing one. It is refused in plain words.
-  M11 [P1] Take the installed machine offline, release a new version, then reconnect. Offline it keeps running the last version it had; online it picks up the new one.
-  M12 [P1] The version number shown is the same in Build Studio, the dashboard, Execute and (if it says) Claude Desktop.
+M. Edit, version and release (use W1 and W2)
+  M1 [P0] Edit a released workflow so the result visibly changes (W1 also gets label "urgent"; W2 also reads the area). Once in chat, once in Human Edit, on two workflows. Resubmit. The version goes up; the old one is unchanged.
+  M2 [P0] Until the admin approves, the second computer keeps running the old version. After approval it runs the new one without reinstalling (prove it with the visible change). Log how long it took to arrive.
+  M3 [P0] The approval page shows what changed between versions, in plain words (BUG-054).
+  M4 [P0] Release a brand-new workflow into the same group. It appears on the second computer, only for people with "run" on that group.
+  M5 [P0] Submit v3 while v2 waits. v2 shows as replaced, only v3 can be approved, and approving v3 never brings v2 back.
+  M6 [P1] Add a required input and rename another. The run asks for the new input; no old value is reused silently.
+  M7 [P1] Make the previous version live again (BUG-068). If impossible, log Missing feature, High.
+  M8 [P1] Rename a released workflow. The new name reaches the second computer and chat finds it by the new name.
+  M9 [P1] Archive or delete a released workflow. It leaves the second computer without an error; a run in progress is not left half-done.
+  M10 [P1] Take the second computer offline, release a new version, reconnect. Offline it runs the last version it had; online it gets the new one.
+  M11 [P1] The version number is the same in the app, the dashboard and on the second computer.
 
-N. Access and control (who can do what)
-  People: use only the allowed addresses (cannonboldoff@gmail.com, kirannandi2412@gmail.com, kirannandi01234@gmail.com) as the other people. To sign in as them you need their inboxes or passwords: ask me once, in the FIRST MESSAGE. If I give none, log these as Not tested.
-  Create a group "QA- Access" with one released workflow (W2 is safest).
-  N1 [P0] Roles: invite one person as Builder (a seat), one as Execute only (a licence), and one as agent only (runs from Claude Desktop). Each one sees and can do only what the role allows: the Execute person cannot build or edit in Build Studio; the agent-only person has no Build Studio or Execute access but can run from Claude Desktop after the code sign-in at conxa.in/connect.
-  N2 [P0] Group permissions: on "QA- Access", give person A "view" only, person B "run" only, person C "create, edit, submit". Check each one in Build Studio, Execute and Claude Desktop: A sees but cannot run or edit; B runs but cannot edit or submit; C edits and submits but the submission still waits for the admin. Nobody can do more by switching to another app.
-  N3 [P0] Only the admin approves: sign in to conxa.in as the Builder (person C). There is no way to approve, reject, release, change plans or change other people's access. Build Studio and Execute never offer approve or release to anyone.
-  N4 [P0] Change access while installed: remove "run" for person B on "QA- Access". On B's next sync, those skills disappear from B's machine and Execute with no error. Give it back: they return.
-  N5 [P0] Revoke a person entirely. Their Build Studio and Execute end the session with a plain message (not a crash or "Something went wrong"), their machine's skill list empties without an error, and their seat or licence is freed. Re-invite them: they get back exactly what they had.
-  N6 [P0] Agent sign-in required (if the setting exists on the dashboard): an installed machine where nobody has signed in downloads no skills; after the code sign-in it gets only the groups that person may run.
-  N7 [P1] Move a released workflow to another group. Its permissions now follow the new group everywhere (people with "run" only on the old group lose it).
-  N8 [P1] New group and group rename wait for the admin; workflows in a group that is not approved cannot be released.
-  N9 [P1] Per-person and per-app AI limits (if the dashboard has them): set a very low limit for one person, use it up in Execute chat or Build Studio questions. The block message is plain and says who to ask.
-  N10 [P1] Seat and licence limits: inviting one more Builder or Execute person than the plan allows is refused in plain words, with how to get more.
-  N11 [P1] A person's private workflow in Build Studio is not visible to other Builders.
-  N12 [P1] Look for a record of who approved, rejected, revoked or changed access, and when. If the admin cannot see this, log it as Missing feature.
+N. Access and roles
+  People: only cannonboldoff@gmail.com, kirannandi2412@gmail.com, kirannandi01234@gmail.com. To sign in as them you need their inboxes or passwords: ask once, in the first message. If I give none, log these Not tested.
+  Create a group "QA- Access" with W2 released in it.
+  N1 [P0] Roles: invite one Builder and one run-only person. Each sees and can do only what the role allows. Only the admin, on the dashboard, can approve or release.
+  N2 [P0] Group permissions on "QA- Access": person A "view", person B "run", person C "create, edit, submit". A sees but cannot run; B runs but cannot edit; C submits but it still waits for the admin.
+  N3 [P0] Sign in to conxa.in as person C. No way to approve, reject, release, change plans, change AI settings or change access. The app never offers approve or release.
+  N4 [P0] Remove "run" for B. On B's next sync those workflows leave B's computer with no error. Give it back: they return.
+  N5 [P0] Remove a person entirely. Their app ends the session with a plain message, their computer's list empties without an error, and their seat or computer is freed. Re-invite: they get back exactly what they had.
+  N6 [P1] Move a released workflow to another group. Permissions follow the new group.
+  N7 [P1] Group create and rename wait for the admin; a workflow in an unapproved group cannot be released.
+  N8 [P1] Inviting one more person than the plan allows is refused in plain words, with how to get more.
+
+O. Audit trail (dashboard Audit page)
+  O1 [P0] Entries exist for: built, changed, submitted, approved, released, ran (who, when, which computer, worked or which step failed), AI jobs (which AI), AI setting changes, access changes, removals.
+  O2 [P0] No entry holds a value: no typed input, page text, read-back or file content. Search the page for the W2 population and the W9 amounts.
+  O3 [P0] Nobody, including the admin, can edit or delete an entry. Look for any way to.
+  O4 [P1] Filters by person, workflow and action work; "Show older" loads earlier months.
+  O5 [P1] People are shown by name, not raw ids (BUG-040).
+
+P. What stays on the computer
+  P1 [P0] Open the workflow files on the second computer (the app's data folder). No password, cookie or saved sign-in inside. Use a subagent to search them if they are long.
+  P2 [P0] Type a password during a recording (sign in to one site inside it). It must not appear in the steps, chat, test pictures, the submitted workflow, the dashboard or the second computer's files.
+  P3 [P0] The dashboard never shows what a run typed or read (W2 population, W9 amounts, W10 rows): check Audit, Usage and every workflow page.
+  P4 [P1] Usage shows counts and codes only.
+  P5 [P1] Runs work when Conxa Cloud cannot be reached (only if I allow you to block conxa.in; otherwise Not tested). The run finishes; its audit entry arrives once the cloud is back.
+
+Q. Light on the computer (the 8 GB rule)
+  Write this computer's memory size. Use Task Manager.
+  Q1 [P0] Conxa's total memory (all its processes): waiting idle (target under about 300 MB), during a run (under about 1 GB), and the peak while building. Log each.
+  Q2 [P0] During a run, keep working in Notepad, Excel and Chrome. No focus is taken, your typing never reaches Conxa's page, and Conxa's clicks never reach your apps.
+  Q3 [P0] Copy a known text, then run a workflow that pastes (record one if needed). Afterwards your clipboard still holds your text. (Known open item; log what you see.)
+  Q4 [P1] Task Manager > Details shows the run's processes at below-normal priority.
+  Q5 [P1] After a run, its browser closes and memory drops back.
+  Q6 [P1] Office load: 20 Chrome tabs, Excel and a video call open while W9 runs. Log whether your own apps stay smooth.
+  Q7 [P1] Repeat Q1 and Q2 on an 8 GB laptop, if one is available.
+
+S. Break it on purpose (after each workflow has passed once; P0 items on at least W1, W5, W8, W9, W14)
+  S1 [P0] Same name twice: create a second record with the same name as the one a workflow finds or clicks (two GitHub issues with one title, two HubSpot contacts with one name). The run stops and says it is unsure. Acting on the first match is Critical.
+  S2 [P0] The site changed beyond a small redesign (a renamed status, a new required field in Zoho): the run fails plainly at that step and names what is missing.
+  S3 [P0] Signed out of the site: plain "sign in again" message; nothing half-done.
+  S4 [P0] Bad inputs: empty required input, a drop-down value that does not exist, 5,000 characters, Hindi and emoji, quotes and <script> text, leading and trailing spaces, 1,49,999.50, the date 03/04/2026 (did it become 3 April or 4 March?). Each is used correctly or refused in plain words before the run does anything.
+  S5 [P0] Popups not in the recording: cookie banners, tours, chat widgets, a "leave site?" dialog. Harmless ones may be closed; a popup that asks for a decision is never answered for the person.
+  S6 [P1] Windows display scaling at 125% and 150%, dark mode, and the site's language switched (Salesforce). Log which pass.
+  S7 [P1] Two at once: start a run and a scheduled run together, and two different workflows. One waits; no crossed inputs, no run driving the other's page.
+  S8 [P1] Slow and offline: Wi-Fi off mid-run on W2 and W9; a page that takes over 30 seconds. Plain timeout or offline message; never a silent Success.
+  S9 [P1] Messy recording: a typo fixed with Backspace, the wrong menu then back, a long scroll, a paste, a browser autofill. Only what was meant becomes steps (BUG-030, BUG-079).
+  S10 [P1] Long workflow: W9 with 15 line items. Log compile time, AI used, run time, and whether the app stays responsive.
+  S11 [P1] Recorded tab gone: in W12, block or close the new tab. The step fails plainly; it never carries on in another tab.
+  S12 [P1] Data that moved: run W7 and W12 on another day so results are in a different order. The right item is read, or it fails plainly; never a value from the wrong item.
+
+T. Measure it
+  T1 [P0] Run every workflow that passed 5 more times, unchanged, from My workflows on the second computer. Log passes out of 5 per workflow.
+  T2 [P0] Count wrong actions across the whole test (did something wrong: wrong record, wrong option, done twice, Success with nothing done). It must be zero.
+  T3 [P1] Per rung: workflows passed out of total, success rate from T1, wrong actions, median time to fix (K5), and for W15 how many changes healed by rules, failed plainly, or went wrong.
+  T4 [P1] If the app or dashboard shows a scoreboard or success numbers, they match what you saw (BUG-057).
+
+V. Dashboard pages (conxa.in in Chrome)
+  V1 [P0] Every page loads without errors: workflows, groups and permissions, approvals, AI settings, audit, usage, billing, settings, "Report a bug". No page offers an installer build, Execute licences or an agent connection.
+  V2 [P1] Console errors, broken links, loads over 3 seconds, layout at phone width, wrong or empty data.
+  V3 [P1] Usage numbers match what you did (teaching, AI help) and agree with each other (BUG-039, BUG-057). Runs are not billed.
+  V4 [P1] "Report a bug" sends and confirms.
+
+Y. Mac (only if a Mac is available; otherwise Not tested)
+  Y1 [P1] Download the Mac build from the website, install, sign in, get the group's workflows by sync, run W2 and W1, schedule W2 and close the window. Same checks as A, F7, G and J1.
 
 U. UI and UX review (runs alongside every section; log ideas as UX-001...)
-  Judge each screen as a first-time, non-technical user. Keep all useful information; make the first view simple and put detail one click away.
+  Judge each screen as a first-time, non-technical office worker. Keep all useful information; make the first view simple and put detail one click away.
   U1 [P1] First use: can the person tell what to do next on each screen without help?
-  U2 [P1] Words: any term a shop owner or office worker would not know, or two names for one thing.
+  U2 [P1] Words: any term an office worker would not know, or two names for one thing.
   U3 [P1] Errors and waits: does each say what happened, what was kept, and the one next action? Does every wait over 3 seconds show progress?
-  U4 [P1] Forms: empty fields never look filled; a greyed button says why; picking is easier than typing.
-  U5 [P1] Repair: after a failure, can a non-technical person fix it in plain words or by pointing, without opening technical views?
-  U6 [P1] Depth: is anything useful hidden or missing that should be one click away (values read, screenshot of the end page, run history, who approved)?
-  U7 [P1] Count clicks, screens and questions from "record" to "a customer can run it"; note steps that could be merged or defaulted. Never suggest skipping a required question, an approval or a "can't be undone" confirmation.
+  U4 [P1] Forms and lists: empty fields never look filled; a greyed button says why; picking is easier than typing.
+  U5 [P1] Repair: after a failure, can a non-technical person fix it in plain words or by pointing, without technical views?
+  U6 [P1] Depth: is anything useful hidden or missing that should be one click away (values read, the end-page picture, run history, who approved)?
+  U7 [P1] Count clicks, screens and questions from "record" to "a run-only person can run it"; note steps that could be merged. Never suggest skipping a required question, an approval or a "can't be undone" confirmation.
+  U8 [P1] Trust: does the app say plainly where data goes (recording, chat, lists) and that runs stay on this computer?
