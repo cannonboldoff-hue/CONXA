@@ -2032,6 +2032,8 @@ Direction: [`docs/Positioning-Local-First.md`](docs/Positioning-Local-First.md).
   - Done 2026-12-05: one append-only trail per workspace, run entries from usage reports, filters on the Audit page.
   - Left: the per-workflow "approve AI fixes automatically" switch (moves to LF-6, where it first does something); record which AI did each job; page the trail by month once large.
 - **LF-6 Ask during a run, and the failure choice (let an AI fix it, or record again).** Complexity: XL. Done when a watched run asks, an unattended run stops and alerts, and an AI fix reaches others only through the admin.
+  - Done 2026-12-05: a watched run puts a popup decision to the person in the app and continues from the answer; a scheduled run that stops shows a desktop notification.
+  - Left: ask on a near-match tie and on a failed step; "Let an AI fix it" (consent, AI drives the failed step, rebuilt as normal steps, new version with a diff, admin approval or the per-workflow automatic switch, audit); "Record again" from a failed run; a record for a question never answered; email or chat alerts; try the Mac notification on a Mac.
 - **LF-7 Chat on the Running AI.** Complexity: L. Done when chat never receives run results and a small model can only produce a valid tool call.
 - **LF-8 Running from a list.** Complexity: L. Done when a spreadsheet runs one row at a time from a saved, confirmed column match.
 - **LF-9 Rules, the 50-workflow test set and failure types.** Complexity: XL. Done when a nightly scoreboard exists and each new rule has fixture tests. Also: the company permission for sending the shape of an unplaced popup or a redesigned page (not sent since LF-2, so the dashboard's popup counts and missing-item names stay empty).

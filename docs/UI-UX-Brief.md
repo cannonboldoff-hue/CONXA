@@ -319,6 +319,9 @@ What the admin shared with this person, run on this computer. Opening the page (
 
 ---
 
+**A run that needs a decision** (2026-12-05): an amber box under the workflow with the popup's own words and one button per
+choice; a choice that changes or removes data is red and says so. No answer is preselected.
+
 ### 2.10 Testing a workflow (no standalone page — `GroupPage.tsx`)
 
 **Purpose:** Run a compiled workflow against the local runtime for validation.

@@ -43,6 +43,12 @@ class MyWorkflowsMixin:
         workspace_id = str(payload.get("workspace_id") or "")
         skill = str(payload.get("skill") or "")
         inputs = payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {}
+        raw = payload.get("answer")
+        answer = None
+        if raw is not None:
+            if not (isinstance(raw, dict) and isinstance(raw.get("step_index"), int) and isinstance(raw.get("choice"), str)):
+                raise _CommandError("bad_answer", "Pick one of the choices shown.")
+            answer = (raw["step_index"], raw["choice"])
         if not _LOCK.acquire(blocking=False):
             raise _CommandError("busy", "Another workflow is running. Wait for it to finish.")
         try:
@@ -54,14 +60,16 @@ class MyWorkflowsMixin:
             started = time.time()
             result = {"ok": False, "message": "This run could not be followed to its end."}
             try:
-                result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir), workspace_id, skill, inputs)
+                result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir), workspace_id, skill, inputs, answer=answer)
             finally:
-                # What was typed into the form is never kept.
-                cr.record_run(cr.home(), {
-                    "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
-                    "ok": result["ok"], "message": result["message"][:2000],
-                    "duration_ms": int((time.time() - started) * 1000),
-                })
+                # What was typed into the form is never kept. A run still waiting for an answer has not ended.
+                # shortcut: a question nobody ever answers leaves no history line; record it when the engine can say so.
+                if "ask" not in result:
+                    cr.record_run(cr.home(), {
+                        "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
+                        "ok": result["ok"], "message": result["message"][:2000],
+                        "duration_ms": int((time.time() - started) * 1000),
+                    })
             return result
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
             raise _CommandError("run_failed", str(exc)) from exc

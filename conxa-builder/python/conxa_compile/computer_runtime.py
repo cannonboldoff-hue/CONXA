@@ -18,6 +18,7 @@ from typing import Any, Callable
 from conxa_compile import conxa_runtime
 
 _AWAITING_META = "conxa/awaiting_auth"
+_FORK_META = "conxa/fork"
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
 _HISTORY_FILE = "run-history.json"
 _HISTORY_MAX = 50
@@ -181,10 +182,22 @@ def _text(result: dict[str, Any]) -> str:
 
 
 def run_workflow(
-    call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any]
+    call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
+    *, answer: tuple[int, str] | None = None,
 ) -> dict[str, Any]:
-    """``{"ok", "message"}``. A run waiting for the person to sign in to a website is followed to its end."""
-    result = call("execute_skill", {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": True})
+    """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
+    sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked."""
+    # The person started this run and is watching it, so a popup nobody recorded is put to them too.
+    args: dict[str, Any] = {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": True,
+                            "answer_popups": True}
+    if answer is not None:
+        step, choice = answer
+        args.update(resume_from=step, review_results={str(step): {"choice": choice}})
+    result = call("execute_skill", args)
+    fork = (result.get("_meta") or {}).get(_FORK_META)
+    if fork:
+        return {"ok": False, "message": "This run is waiting for your decision.",
+                "ask": {k: fork.get(k) for k in ("step_index", "title", "message", "choices")}}
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
     if not waiting:
         message = _text(result)
@@ -199,7 +212,12 @@ def run_workflow(
                     "message": str(status.get("summary") or "The run could not be followed.")}
 
 
+# How long the engine holds the page open while a person decides. Its default (3 minutes) suits a program.
+_ASK_WAIT_MS = 15 * 60 * 1000
+
+
 def call_tool(conxa_dir: Path, data_dir: Path) -> Callable[[str, dict[str, Any]], dict[str, Any]]:
     from conxa_compile.runtime_tool import call_runtime_tool
 
-    return lambda tool, args: call_runtime_tool(conxa_dir, tool, args, conxa_dir=conxa_dir, env=_env(data_dir))
+    return lambda tool, args: call_runtime_tool(conxa_dir, tool, args, conxa_dir=conxa_dir,
+                                                  env={**_env(data_dir), "CONXA_RECOVERY_PARK_TTL_MS": str(_ASK_WAIT_MS)})

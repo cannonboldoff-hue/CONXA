@@ -2287,6 +2287,20 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ---
 
+### 13.11 Asking during a run (2026-12-05)
+
+- **Watched** (started by a person in the app): `execute_skill` is called with `watch` and `answer_popups`. A fork pause's
+  `_meta["conxa/fork"]` is shown as a question with the offered choices; the answer goes back as
+  `resume_from` + `review_results`. The engine holds the page for 15 minutes (`CONXA_RECOVERY_PARK_TTL_MS`). A choice that
+  changes or removes data is marked and is only ever the person's click. History records the run once it ends.
+- **Unwatched** (scheduled): the run stops, and `desktop_notify.js` shows a notification naming only the workflow
+  (Windows balloon, macOS `osascript`; words passed as data, never built into a script). Not yet: email or chat alerts.
+- **Not built:** asking on a near-match tie or a failed step; "Let an AI fix it" (needs a Running AI driving a failed
+  step, rebuilding it as normal steps, a new version with a diff, admin or automatic approval); "Record again" from a
+  failed run.
+
+---
+
 ## 14. Storage
 
 ### 14.1 KV Store

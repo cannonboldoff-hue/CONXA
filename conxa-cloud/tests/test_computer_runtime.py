@@ -114,3 +114,53 @@ def test_a_run_from_the_app_lands_in_history_without_the_typed_values(monkeypatc
     assert (run["name"], run["ok"], run["skill"]) == ("Pay", True, "s")
     assert "ZZSECRET" not in (tmp_path / "run-history.json").read_text(encoding="utf-8")
 
+
+
+_FORK = {"conxa/fork": {"step_index": 4, "title": "File exists", "message": "Replace it?",
+                        "choices": [{"id": "keep", "label": "Keep both", "role": "safe"},
+                                    {"id": "stop", "label": "Stop", "role": "stop"}]}}
+
+
+def test_a_popup_that_needs_a_decision_is_put_to_the_person_and_their_answer_continues_the_run():
+    replies = [_text("Execution paused at step 5 ...", _meta=_FORK), _text("Done. 6 steps")]
+    sent = []
+
+    def call(tool, args):
+        sent.append(args)
+        return replies.pop(0)
+
+    first = cr.run_workflow(call, "org_acme", "quote", {"po": "1"})
+    assert first["ok"] is False
+    assert first["ask"] == {"step_index": 4, "title": "File exists", "message": "Replace it?",
+                            "choices": _FORK["conxa/fork"]["choices"]}
+    assert sent[0]["watch"] is True and sent[0]["answer_popups"] is True and "resume_from" not in sent[0]
+
+    assert cr.run_workflow(call, "org_acme", "quote", {"po": "1"}, answer=(4, "keep")) == {"ok": True, "message": "Done. 6 steps"}
+    assert sent[1]["resume_from"] == 4 and sent[1]["review_results"] == {"4": {"choice": "keep"}}
+    assert sent[1]["inputs"] == {"po": "1"}
+
+
+def test_the_engine_holds_the_page_long_enough_for_a_person_to_answer(monkeypatch, tmp_path):
+    from conxa_compile import runtime_tool
+
+    seen = {}
+    monkeypatch.setattr(runtime_tool, "call_runtime_tool", lambda *a, **k: seen.update(k) or {})
+    cr.call_tool(tmp_path, tmp_path)("execute_skill", {})
+    assert int(seen["env"]["CONXA_RECOVERY_PARK_TTL_MS"]) >= 600_000
+    assert runtime_tool._idle_timeout_s(seen["env"]) > 600
+
+
+def test_a_run_that_is_waiting_for_an_answer_is_recorded_only_once_it_ends(monkeypatch, tmp_path):
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    replies = [_text("paused", _meta=_FORK), _text("Done.")]
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [{"workspace_id": "w", "skill": "s", "name": "Pay"}])
+    monkeypatch.setattr(cr, "call_tool", lambda *a: lambda tool, args: replies.pop(0))
+    app = MyWorkflowsMixin()
+
+    assert app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s"}, "1")["ask"]["step_index"] == 4
+    assert app.cmd_my_workflow_history({}, "2")["runs"] == []
+    app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s", "answer": {"step_index": 4, "choice": "keep"}}, "3")
+    assert [r["ok"] for r in app.cmd_my_workflow_history({}, "4")["runs"]] == [True]

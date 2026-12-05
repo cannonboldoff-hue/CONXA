@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A run now asks you when a website asks something, and tells you when a scheduled one stops — 2026-12-05**
+If a website popped up a question during your run, the run just ended, and a scheduled run could fail without anyone noticing. Now the app shows you the question and continues with your choice, and a scheduled run that stops puts a notice on your computer. Nothing is ever chosen for you.
+— 2026-12-05
+
 **The activity history now keeps everything and shows who ran what — 2026-12-05**
 The history only held the latest few hundred entries for all companies together, so a busy company could push yours out, and runs did not appear in it. Each company now has its own history that is never trimmed or edited, with every run showing the person, computer, workflow and where it stopped. Your admin can filter it by person, workflow, result and date.
 — 2026-12-05

@@ -144,6 +144,8 @@
       "_note": "server.js requires this directly (not caught by any try/catch) — omitting it hard-crashes on load with \"Cannot find module './sync_errors'\"." },
     { "name": "cron_lite.js",         "profile": "default",
       "_note": "Extracted from server.js: minimal cron-expression parser/next-fire calculator for local schedules (PROD-5)." },
+    { "name": "desktop_notify.js",    "profile": "default",
+      "_note": "scheduler_daemon.js requires it directly: the alert when a scheduled run stops." },
     { "name": "file_lock.js",         "profile": "default",
       "_note": "Heartbeat-stamped lock files — makes host_lock.js mutual exclusion hold across engine processes (chat-host vs scheduler-daemon)." },
     { "name": "agent_span.js",        "profile": "default",

@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Loader2, Play, RefreshCw, XCircle } from 'lucide-react'
-import { myWorkflowHistory, myWorkflows, runBlock, runMyWorkflow, type MyRun, type MyWorkflow } from '@/api/myWorkflowsApi'
+import {
+  myWorkflowHistory, myWorkflows, runBlock, runMyWorkflow,
+  type MyRun, type MyWorkflow, type RunAnswer, type RunAsk,
+} from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -110,11 +113,36 @@ function RunOutcome({ run, label }: { run: { ok: boolean; message: string }; lab
   )
 }
 
+/** A popup nobody may answer for the person. The page stays open while they decide. */
+function RunQuestion({ ask, disabled, onChoose }: { ask: RunAsk; disabled: boolean; onChoose: (id: string) => void }) {
+  return (
+    <div role="alert" className="space-y-2 rounded-[8px] border border-amber-500/30 bg-amber-500/10 p-3">
+      <p className="text-sm font-medium text-[#e8e6e3]">{ask.title || 'The website is asking something'}</p>
+      {ask.message && <p className="whitespace-pre-wrap text-sm text-[#a3a3a3]">{ask.message}</p>}
+      <div className="flex flex-wrap gap-2">
+        {ask.choices.map((c) => (
+          <Button
+            key={c.id}
+            type="button"
+            size="sm"
+            variant={c.role === 'consequential' ? 'destructive' : 'outline'}
+            disabled={disabled}
+            onClick={() => onChoose(c.id)}
+          >
+            {c.label}
+            {c.role === 'consequential' && ' (changes or removes data)'}
+          </Button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function WorkflowCard({ workflow }: { workflow: MyWorkflow }) {
   const [values, setValues] = useState<Record<string, string>>({})
   const qc = useQueryClient()
   const run = useMutation({
-    mutationFn: () => runMyWorkflow(workflow, values),
+    mutationFn: (answer?: RunAnswer) => runMyWorkflow(workflow, values, answer),
     onSettled: () => qc.invalidateQueries({ queryKey: HISTORY_KEY }),
   })
   const missing = workflow.inputs.some((i) => !i.optional && !values[i.name]?.trim())
@@ -125,7 +153,7 @@ function WorkflowCard({ workflow }: { workflow: MyWorkflow }) {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          run.mutate()
+          run.mutate(undefined)
         }}
       >
         <div>
@@ -149,7 +177,15 @@ function WorkflowCard({ workflow }: { workflow: MyWorkflow }) {
           {run.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
           {run.isPending ? 'Running…' : 'Run'}
         </Button>
-        {run.data && <RunOutcome run={run.data} />}
+        {run.data?.ask ? (
+          <RunQuestion
+            ask={run.data.ask}
+            disabled={run.isPending}
+            onChoose={(choice) => run.mutate({ step_index: run.data!.ask!.step_index, choice })}
+          />
+        ) : (
+          run.data && <RunOutcome run={run.data} />
+        )}
         {run.error && (
           <p role="alert" className="text-sm text-red-400">
             {errorMessage(run.error, 'This run could not start.')}

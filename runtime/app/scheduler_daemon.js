@@ -26,6 +26,7 @@ const { spawn } = require("child_process");
 const { parseCron, nextAfter } = require("./cron_lite");
 const { createStore } = require("./scheduler_store");
 const fileLock = require("./file_lock");
+const { notify, scheduledFailureNote } = require("./desktop_notify");
 
 const TICK_MS = 30_000;
 const DAEMON_LOCK_STALE_MS = 20_000;
@@ -274,6 +275,7 @@ function start(opts = {}) {
             message: "stored inputs could not be decrypted — re-create the schedule" },
         });
       } catch (_) {}
+      notify(scheduledFailureNote(schedule), log);
       inflight.delete(id);
       writeStateSafe();
       return;
@@ -323,8 +325,10 @@ function start(opts = {}) {
         patch.next_run_at = next ? next.toISOString() : null;
       }
       await store.update(id, patch);
+      if (status === "failed") notify(scheduledFailureNote(schedule), log);
     } catch (e) {
       log("error", "scheduled_run_error", { schedule_id: id, slug: schedule.slug, error: e.message });
+      notify(scheduledFailureNote(schedule), log);
       try {
         await store.update(id, {
           last_run: { at: startedAt, slot: slotIso || null, status: "error", run_id: null, message: e.message.slice(0, 300) },

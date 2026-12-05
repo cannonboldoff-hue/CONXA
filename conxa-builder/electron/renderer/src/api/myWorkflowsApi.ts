@@ -12,8 +12,13 @@ export type MyWorkflows = { workflows: MyWorkflow[]; problem: string }
 
 export const myWorkflows = (refresh: boolean) => cmd<MyWorkflows>('my_workflows', { refresh })
 
-export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>) =>
-  cmd<{ ok: boolean; message: string }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs })
+export type RunChoice = { id: string; label: string; role?: string }
+export type RunAsk = { step_index: number; title: string; message: string; choices: RunChoice[] }
+export type RunAnswer = { step_index: number; choice: string }
+
+/** `ask` means the run is paused on a popup until the person picks one of its choices. */
+export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer) =>
+  cmd<{ ok: boolean; message: string; ask?: RunAsk }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer })
 
 export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number }
 
