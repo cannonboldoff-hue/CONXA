@@ -301,8 +301,8 @@ class Backend(
         cache[job] = (time.monotonic(), own)
         return own
 
-    def _ask_running_ai(self, payload: dict[str, Any]) -> dict[str, Any] | None:
-        """One chat turn on the Running AI: the company's own, or Conxa's through the proxy."""
+    def _ask_running_ai(self, payload: dict[str, Any], task: str = "run_chat") -> dict[str, Any] | None:
+        """One question to the Running AI: the company's own, or Conxa's through the proxy."""
         from services.llm_proxy_client import LLMProxyClient
 
         client = LLMProxyClient(
@@ -312,7 +312,7 @@ class Backend(
             usage_class="execute_chat",
             company_ai=self._running_ai,
         )
-        return client.route_text("run_chat", payload, 30_000)
+        return client.route_text(task, payload, 30_000)
 
     @staticmethod
     def _demo_blocked(workflow: Any) -> bool:

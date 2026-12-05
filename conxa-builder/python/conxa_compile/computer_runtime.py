@@ -218,6 +218,8 @@ def run_workflow(
     if fork:
         return {"ok": False, "message": "This run is waiting for your decision.",
                 "ask": {k: fork.get(k) for k in ("step_index", "title", "message", "choices")}}
+    if "conxa/session_expired" in (result.get("_meta") or {}):
+        return {"ok": False, "message": _text(result), "signed_out": True}
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
     if not waiting:
         message = _text(result)

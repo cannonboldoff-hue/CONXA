@@ -985,6 +985,10 @@ prompt (`docs/UI-UX-Brief.md`).
 **Audit trail** (2026-12-05): every run on a signed-in computer arrives as an entry saying who ran which workflow, on which
 computer, and whether it finished. The admin filters by person, workflow, outcome and date. Nothing can be removed.
 
+**Running from a list** (2026-12-05): under a workflow, **Run from a list** takes a CSV or Excel file. The person says which
+column fills which field (the AI can suggest), every row is checked, they confirm how many times it will run, and rows run one
+at a time with a Stop button. A results file appears next to their list.
+
 **Chat** (2026-12-05): on My workflows a person can type what they want. The app shows what their workflows are, how recent
 runs went, or the filled-in form to run or schedule one; their button does it. A line under the box says whose AI gets the
 message. Scheduled workflows are listed with a Remove button.

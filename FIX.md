@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**You can now run a workflow for every row of a spreadsheet — 2026-12-05**
+Doing the same task fifty times meant filling the form fifty times. You can now pick a spreadsheet, say which column is which, and Conxa checks every row, asks you to confirm the number of runs, then does them one at a time and writes a results file. If Conxa closes part way, no row is ever done twice.
+— 2026-12-05
+
 **You can now ask for a workflow in your own words, and schedules really run — 2026-12-05**
 Running and scheduling needed the forms, and a scheduled workflow in the installed product never actually started. There is now a chat box that fills in the form for you to confirm, without ever seeing what your runs found, plus a list of schedules you can remove. The scheduling fault is fixed and needs the next engine update to reach computers.
 — 2026-12-05

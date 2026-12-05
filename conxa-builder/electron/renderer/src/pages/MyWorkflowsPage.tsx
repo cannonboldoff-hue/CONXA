@@ -7,6 +7,7 @@ import {
 } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { ListRunner } from '@/components/myWorkflows/ListRunner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -313,6 +314,7 @@ function WorkflowCard({ workflow, initial, schedule }: {
           </p>
         )}
       </form>
+      {!initial && workflow.inputs.length > 0 && <ListRunner workflow={workflow} />}
     </li>
   )
 }

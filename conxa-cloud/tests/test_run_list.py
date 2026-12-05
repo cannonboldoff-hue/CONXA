@@ -1,0 +1,167 @@
+"""Running one workflow once per row of a spreadsheet: matched columns, every row checked first, one at a
+time, never a finished row twice, and a stop when something is wrong for all of them."""
+
+from __future__ import annotations
+
+import csv
+import json
+
+import pytest
+
+from conxa_compile import run_list
+
+INPUTS = [{"name": "invoice_number", "label": "Invoice number"}, {"name": "amount"},
+          {"name": "password", "sensitive": True, "optional": True}, {"name": "note", "optional": True}]
+
+
+def _csv(tmp_path, text, name="bills.csv"):
+    p = tmp_path / name
+    p.write_text(text, encoding="utf-8-sig")
+    return p
+
+
+def test_a_csv_and_an_excel_file_read_the_same(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    import datetime as dt
+
+    book = openpyxl.Workbook()
+    for row in (["Invoice number", "amount", "due"], ["INV-1", 4200.0, dt.datetime(2026, 12, 5)], [None, None, None]):
+        book.active.append(row)
+    book.save(tmp_path / "bills.xlsx")
+    text = _csv(tmp_path, "Invoice number;amount;due\nINV-1;4200;2026-12-05\n;;\n")
+
+    want = (["Invoice number", "amount", "due"], [{"Invoice number": "INV-1", "amount": "4200", "due": "2026-12-05"}])
+    assert run_list.read_table(tmp_path / "bills.xlsx") == want
+    assert run_list.read_table(text) == want
+
+
+def test_two_columns_with_one_name_are_refused(tmp_path):
+    with pytest.raises(run_list.ListError):
+        run_list.read_table(_csv(tmp_path, "a,a\n1,2\n"))
+
+
+def test_columns_are_matched_by_name_first_and_the_model_may_fill_only_real_ones():
+    headers = ["Invoice Number", "Total", "Password"]
+    assert run_list.guess(headers, INPUTS) == {"invoice_number": "Invoice Number", "password": "Password"}
+    assert run_list.read_match({"amount": "Total", "made_up": "Total", "note": "No such column"}, headers, INPUTS) == {"amount": "Total"}
+    assert run_list.read_match("nonsense", headers, INPUTS) == {}
+
+
+def test_the_model_sees_headers_and_a_few_rows_but_no_secret_column():
+    rows = [{"Invoice": f"INV-{i}", "Password": f"ZZSECRET{i}"} for i in range(20)]
+    sent = json.dumps(run_list.match_payload(["Invoice", "Password"], rows, INPUTS))
+    assert "INV-2" in sent and "INV-3" not in sent and "ZZSECRET" not in sent and "Invoice number" in sent
+
+
+def test_every_row_is_checked_before_anything_runs():
+    rows = [{"n": "INV-1", "t": "5"}, {"n": "", "t": "6"}]
+    assert run_list.check(rows, {"invoice_number": "n", "amount": "t"}, INPUTS) == [{"row": 2, "missing": ["Invoice number"]}]
+    assert run_list.check(rows, {"invoice_number": "n"}, INPUTS)[0] == {"row": 1, "missing": ["amount"]}
+
+
+def _batch(tmp_path, n=5, restart=False):
+    p = tmp_path / "bills.csv"
+    if not p.exists():
+        _csv(tmp_path, "n\n" + "".join(f"INV-{i}\n" for i in range(n)))
+    return run_list.open_batch(tmp_path / "state", p, "w", "pay", {"invoice_number": "n"}, restart=restart)
+
+
+def test_a_row_that_started_is_never_run_again_even_if_conxa_closed(tmp_path):
+    ran = []
+
+    def crash(values):
+        ran.append(values["invoice_number"])
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        _batch(tmp_path).step(crash)
+    again = _batch(tmp_path)
+    again.step(lambda v: ran.append(v["invoice_number"]) or {"ok": True, "message": "Done."})
+    assert ran == ["INV-0", "INV-1"]
+    assert again.summary()["unknown"] == [1] and again.summary()["done"] == 1
+
+
+def test_results_go_to_a_file_beside_the_list(tmp_path):
+    b = _batch(tmp_path, 2)
+    b.step(lambda v: {"ok": True, "message": "Done. Total=42\nmore"})
+    b.step(lambda v: {"ok": False, "message": "=HYPERLINK(\"http://evil\")"})
+    out = list(csv.DictReader((tmp_path / "bills - results.csv").open(encoding="utf-8-sig")))
+    assert [(r["n"], r["Conxa result"]) for r in out] == [("INV-0", "finished"), ("INV-1", "did not finish")]
+    assert out[0]["Conxa details"] == "Done. Total=42"
+    assert out[1]["Conxa details"].startswith("'=")      # a page's words can never become a formula
+
+
+@pytest.mark.parametrize("result,word", [({"ok": False, "message": "x", "signed_out": True}, "sign"),
+                                         ({"ok": False, "message": "x", "ask": {}}, "question")])
+def test_the_list_stops_when_the_next_row_cannot_do_better(tmp_path, result, word):
+    got = _batch(tmp_path).step(lambda v: result)
+    assert word in got["stopped"] and got["remaining"] == 4   # the row that met it is never repeated
+
+
+def test_three_failures_in_a_row_stop_the_list(tmp_path):
+    b = _batch(tmp_path)
+    got = [b.step(lambda v: {"ok": False, "message": "no"})["stopped"] for _ in range(3)]
+    assert got[:2] == [None, None] and "3 rows in a row" in got[2]
+
+
+def test_a_changed_file_is_a_new_list_and_a_finished_one_can_be_started_over(tmp_path):
+    b = _batch(tmp_path, 1)
+    b.step(lambda v: {"ok": True, "message": "Done."})
+    assert _batch(tmp_path).summary()["remaining"] == 0
+    assert _batch(tmp_path, restart=True).summary()["remaining"] == 1
+    _csv(tmp_path, "n\nINV-9\n")
+    with pytest.raises(run_list.ListError):
+        b.step(lambda v: {"ok": True, "message": "Done."})
+
+
+FLOW = {"workspace_id": "w", "skill": "pay", "name": "Pay", "inputs": INPUTS}
+
+
+def _app(monkeypatch, tmp_path, replies):
+    from conxa_compile import computer_runtime as cr
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    sent = []
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "home")
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [FLOW])
+    monkeypatch.setattr(cr, "call_tool", lambda *a: lambda tool, args: sent.append(args) or replies.pop(0))
+    return MyWorkflowsMixin(), sent
+
+
+def test_a_list_runs_row_by_row_from_the_app_and_remembers_the_column_match(monkeypatch, tmp_path):
+    path = _csv(tmp_path, "Bill,Total\nINV-1,5\nINV-2,6\n")
+    app, sent = _app(monkeypatch, tmp_path, [{"content": [{"type": "text", "text": "Done."}]}] * 2)
+    who = {"path": str(path), "workspace_id": "w", "skill": "pay"}
+
+    opened = app.cmd_list_open(who, "1")
+    assert (opened["rows"], opened["match"], opened["headers"]) == (2, {}, ["Bill", "Total"])
+    assert app.cmd_list_start({**who, "match": {"invoice_number": "Bill"}}, "2")["problems"][0] == {"row": 1, "missing": ["amount"]}
+    assert sent == []   # a bad row anywhere means nothing runs
+
+    match = {"invoice_number": "Bill", "amount": "Total"}
+    batch = app.cmd_list_start({**who, "match": match}, "3")
+    assert batch["remaining"] == 2 and sent == []
+    app.cmd_list_step({"batch_id": batch["batch_id"]}, "4")
+    assert app.cmd_list_step({"batch_id": batch["batch_id"]}, "5")["remaining"] == 0
+    assert [s["inputs"] for s in sent] == [{"invoice_number": "INV-1", "amount": "5"}, {"invoice_number": "INV-2", "amount": "6"}]
+    assert app.cmd_list_open(who, "6")["match"] == match and app.cmd_list_open(who, "7")["matched_by"] == "saved"
+
+
+def test_a_sign_in_that_ran_out_is_seen_from_the_engines_reply():
+    from conxa_compile import computer_runtime as cr
+
+    reply = {"content": [{"type": "text", "text": "sign-in expired"}], "_meta": {"conxa/session_expired": {}}}
+    assert cr.run_workflow(lambda *_: reply, "w", "pay", {})["signed_out"] is True
+
+
+def test_the_ai_is_asked_about_columns_only_when_the_person_asks(monkeypatch, tmp_path):
+    path = _csv(tmp_path, "Bill,Total\nINV-1,5\n")
+    app, _ = _app(monkeypatch, tmp_path, [])
+    asked = []
+    app._ask_running_ai = lambda payload, task: asked.append(task) or {"invoice_number": "Bill", "amount": "Total", "x": "y"}
+    who = {"path": str(path), "workspace_id": "w", "skill": "pay"}
+    app.cmd_list_open(who, "1")
+    assert asked == []
+    assert app.cmd_list_suggest(who, "2")["match"] == {"invoice_number": "Bill", "amount": "Total"}
+    assert asked == ["run_list_match"]

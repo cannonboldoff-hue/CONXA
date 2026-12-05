@@ -109,7 +109,7 @@ def test_the_recording_video_goes_to_conxa_only_if_the_admin_allows_it(monkeypat
     assert r.status_code == status, r.text
 
 
-@pytest.mark.parametrize("task,usage,ok", [("run_chat", "execute_chat", True), ("workflow_review", "execute_chat", False),
+@pytest.mark.parametrize("task,usage,ok", [("run_chat", "execute_chat", True), ("run_list_match", "execute_chat", True), ("workflow_review", "execute_chat", False),
                                            ("run_chat", "compile", False)])  # RIA runs, and does not build
 def test_the_app_may_bill_chat_to_the_running_ai_only_for_chat(monkeypatch, task, usage, ok):
     from app.api import llm_proxy_routes

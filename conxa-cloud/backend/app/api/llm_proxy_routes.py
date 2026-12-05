@@ -59,6 +59,10 @@ _inflight_lock = threading.Lock()
 _inflight_by_workspace: dict[str, int] = {}
 
 
+# What the desktop app may ask the Running AI.
+_RUNNING_TASKS = {"run_chat", "run_list_match"}
+
+
 def _refuse_company_ai(org_id: str, usage_class: str) -> None:
     """A workspace on its own AI is never served by Conxa's: its computers call their AI directly."""
     job = "running" if usage_class == "execute_chat" else "building"
@@ -143,7 +147,7 @@ def _gate(
     # The app that is calling decides the channel, not a label it chose for itself.
     # The Running AI's pool is for chat from the desktop app, so compile work cannot be billed to it.
     wrong_pool = (principal.client == "execute" and usage_class != "execute_chat") or (
-        principal.client == "studio" and (usage_class == "execute_chat") != (task == "run_chat"))
+        principal.client == "studio" and (usage_class == "execute_chat") != (task in _RUNNING_TASKS))
     if wrong_pool:
         raise HTTPException(status_code=400, detail="invalid_usage_class")
     try:

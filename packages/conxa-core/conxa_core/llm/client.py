@@ -220,6 +220,12 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         '{"tool":"help"} for anything else. '
         "Use only workflow numbers and input names from the list. Never invent a value the person did not give."
     ),
+    # JSON: which spreadsheet column fills which field. conxa_compile/run_list.py drops anything not real.
+    "run_list_match": (
+        "You match spreadsheet columns to a form's fields. You get the fields, the column names and a few rows. "
+        "Reply with ONLY a JSON object of {field name: column name}. Use names exactly as given. "
+        "Leave out a field when no column clearly holds it. Never invent a column."
+    ),
     # JSON: is the person's message a command for one of the actions available right now?
     "chat_route_intent": (
         "The person is chatting inside a Build Studio workflow conversation. You get the "
@@ -1149,6 +1155,7 @@ TASK_OUTPUT_BUDGET: dict[str, int] = {
     "studio_chat_actions": 1024,
     "chat_route_intent": 1024,
     "run_chat": 512,
+    "run_list_match": 512,
     "workflow_understanding": 2048,
     "thread_summarize": 2048,
     "compile_recap": 1024,

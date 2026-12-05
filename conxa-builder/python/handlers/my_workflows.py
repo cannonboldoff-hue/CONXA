@@ -189,3 +189,99 @@ class MyWorkflowsMixin:
         finally:
             _LOCK.release()
 
+    # ── one workflow, once per row of a spreadsheet (conxa_compile/run_list.py) ──
+
+    def _list_target(self, payload: dict[str, Any]):
+        """The installed workflow and the file's table, or a plain refusal."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_list
+
+        workspace_id, skill = str(payload.get("workspace_id") or ""), str(payload.get("skill") or "")
+        flow = next((w for w in cr.installed_workflows(cr.home() / ".conxa")
+                     if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
+        if flow is None:
+            raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
+        try:
+            headers, rows = run_list.read_table(str(payload.get("path") or ""))
+        except run_list.ListError as exc:
+            raise _CommandError("list_problem", str(exc)) from exc
+        return flow, headers, rows
+
+    def cmd_list_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Read the file and match columns from what is already known. Nothing is sent anywhere."""
+        from conxa_compile import run_list
+
+        flow, headers, rows = self._list_target(payload)
+        saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
+        known = saved.get("headers") == headers
+        match = run_list.read_match(saved.get("match"), headers, flow["inputs"]) if known else run_list.guess(headers, flow["inputs"])
+        return {"headers": headers, "rows": len(rows), "sample": rows[:3], "match": match,
+                "matched_by": "saved" if known else "names"}
+
+    def cmd_list_suggest(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """The person asked the Running AI which column is which. It sees the column names and three rows."""
+        from conxa_compile import run_list
+
+        flow, headers, rows = self._list_target(payload)
+        try:
+            reply = self._ask_running_ai(run_list.match_payload(headers, rows, flow["inputs"]), "run_list_match")
+        except RuntimeError as exc:
+            raise _CommandError("ai_unavailable", "The AI could not be used just now. Pick the columns yourself.") from exc
+        return {"match": {**run_list.read_match(reply, headers, flow["inputs"]), **run_list.guess(headers, flow["inputs"])}}
+
+    def cmd_list_start(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Check every row, then write the list down. Nothing runs until the first step."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_list
+
+        flow, headers, rows = self._list_target(payload)
+        match = run_list.read_match(payload.get("match"), headers, flow["inputs"])
+        problems = run_list.check(rows, match, flow["inputs"])
+        if problems:
+            return {"problems": problems[:20], "problem_rows": len(problems)}
+        try:
+            batch = run_list.open_batch(cr.home() / "lists", str(payload.get("path")), flow["workspace_id"],
+                                        flow["skill"], match, restart=bool(payload.get("restart")))
+        except (run_list.ListError, OSError) as exc:
+            raise _CommandError("list_problem", str(exc)) from exc
+        saved = _saved_matches()
+        saved[f"{flow['workspace_id']}:{flow['skill']}"] = {"headers": headers, "match": match}
+        cr.home().mkdir(parents=True, exist_ok=True)
+        (cr.home() / _MATCHES).write_text(json.dumps(saved), encoding="utf-8")
+        return {**batch.summary(), "problems": []}
+
+    def cmd_list_step(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Run exactly one row. The window calls this again for the next, so it can stop between any two."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_list
+        from conxa_compile.runtime_tool import RuntimeToolError
+
+        if not _LOCK.acquire(blocking=False):
+            raise _CommandError("busy", "Another workflow is running. Wait for it to finish.")
+        try:
+            batch = run_list.Batch.load(cr.home() / "lists", str(payload.get("batch_id") or ""))
+            conxa_dir, data_dir = cr.prepare()
+            workspace_id, skill = batch.data["workspace_id"], batch.data["skill"]
+            if not any(w["skill"] == skill and w["workspace_id"] == workspace_id for w in cr.installed_workflows(conxa_dir)):
+                raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
+            call = cr.call_tool(conxa_dir, data_dir)
+            return batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values))
+        except (run_list.ListError, cr.ComputerRuntimeError, RuntimeToolError, OSError) as exc:
+            raise _CommandError("list_problem", str(exc)) from exc
+        finally:
+            _LOCK.release()
+
+
+_MATCHES = "list-matches.json"
+
+
+def _saved_matches() -> dict[str, Any]:
+    """Which column filled which field last time, per workflow. Column names only, never values."""
+    from conxa_compile import computer_runtime as cr
+
+    try:
+        found = json.loads((cr.home() / _MATCHES).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+

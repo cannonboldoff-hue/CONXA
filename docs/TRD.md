@@ -361,7 +361,7 @@ Defined in `server.js::_toolDefinitions()`:
 - `resume_from` alone resumes a hand-over pause; a hand-over can also resume outside MCP (§11.4).
 - `step_overrides` — agent-supplied step fixes, the closing edge of Tier B recovery (§10.1).
 
-**Datasets / bulk runs:** a compiled skill is always a single-record workflow. When a user asks to act on every row of a spreadsheet, CSV or document, the **MCP client/agent** owns the dataset: it reads the file, maps columns to the skill's declared inputs (`get_skill_inputs`) by meaning, confirms the mapping and record count with the user, then calls `execute_skill` once per record, one at a time, and reports a per-record summary. The runtime only ever receives one record's resolved input values. It never receives the file, its path, or its contents. The one exception is a skill's own declared `file_path` input for an upload step, which is the file to upload. The contract lives in `tool_defs.js::SERVER_INSTRUCTIONS`, sent as the MCP server `instructions` on `initialize`, and is repeated in the `execute_skill`/`get_skill_inputs`/per-skill tool descriptions and the `durable_context.js` discoverability note. Nothing on the execution path enforces it, and no column names or filenames are hardcoded. Conxa Execute's chat can't open files, so its prompt asks the user to paste the rows instead.
+**Datasets / bulk runs:** a compiled skill is always a single-record workflow. When a user asks to act on every row of a spreadsheet, CSV or document, the **MCP client/agent** owns the dataset: it reads the file, maps columns to the skill's declared inputs (`get_skill_inputs`) by meaning, confirms the mapping and record count with the user, then calls `execute_skill` once per record, one at a time, and reports a per-record summary. The runtime only ever receives one record's resolved input values. It never receives the file, its path, or its contents. The one exception is a skill's own declared `file_path` input for an upload step, which is the file to upload. The contract lives in `tool_defs.js::SERVER_INSTRUCTIONS`, sent as the MCP server `instructions` on `initialize`, and is repeated in the `execute_skill`/`get_skill_inputs`/per-skill tool descriptions and the `durable_context.js` discoverability note. Nothing on the execution path enforces it, and no column names or filenames are hardcoded. Inside the Conxa app a list is run by code instead (§13.13).
 
 **Update gate** (`app/update_gate.js`): while `staged_runtime_version` is set, new `execute_skill`/`execute_sequence` calls are refused with "Quit and reopen <host> to finish". Scheduled runs are exempt; the gate releases itself after 3 launches that never picked up the update; `CONXA_SKIP_UPDATE_GATE=1` disables it.
 
@@ -2317,6 +2317,25 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
   host exe must bundle the vendored MCP **client** (`host/_pkg_stubs.js`). Without both, scheduled runs never fired. The
   second needs a new host release. The app starts the scheduler when a schedule exists; it is not yet registered to start
   at computer sign-in for the app's own runtime folder.
+
+---
+
+### 13.13 Running from a list (2026-12-05)
+
+`conxa_compile/run_list.py`, all on the computer. CSV or Excel (first sheet), at most 2,000 rows and 10 MB.
+
+- **Columns.** Saved match for the same headers, else columns named like the field. Only if the person asks, the Running AI
+  is shown the field names, column names and first three rows (sensitive and secret-looking columns hidden), task
+  `run_list_match`; anything not a real field and column is dropped. The person confirms the match.
+- **Before running.** Every row is checked for the required fields; one bad row means nothing runs. The person confirms the
+  count ("anything it sends or saves happens N times").
+- **Running.** One row per request (`cmd_list_step`), so it can stop between any two. A row is written to the journal
+  before it runs, so a closed or crashed app never repeats it; such a row is reported as "check by hand". The list stops on an
+  expired sign-in, a popup question, or three failures in a row. Reopening the same file, workflow and match continues;
+  a changed file is a new list.
+- **Results.** `<name> - results.csv` beside the file (else in the app's folder): the rows, a result and the first line of
+  the reply, formula-proofed.
+- **Not built:** scheduled lists from a watched folder; the AI suggesting how to read values (dates, number formats).
 
 ---
 

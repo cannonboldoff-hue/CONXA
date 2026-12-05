@@ -319,6 +319,10 @@ What the admin shared with this person, run on this computer. Opening the page (
 
 ---
 
+**Run from a list** (2026-12-05): a quiet button on each workflow card opens, in the card: one dropdown per field with an
+example value, **Check the list**, **Let AI suggest the columns** with what it would see, missing rows named by number, the
+"runs N times" sentence with **Run N rows**, progress, **Stop after this row**, and the results file's place.
+
 **Chat box** (2026-12-05): above the workflows. One line input, Send, and a sentence saying where messages go and that
 run results never do. Answers are plain sentences or the workflow's own form with values filled in (button **Run** or
 **Schedule it**). **Scheduled** lists what runs by itself, with **Remove**.
