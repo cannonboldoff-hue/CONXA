@@ -29,7 +29,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "admin_role_required": "You need admin access in this workspace to do that.",
     "seat_limit_exceeded": "This workspace is at its seat limit. Free up a seat or upgrade your plan to add another person.",
     "machine_limit_exceeded": "This workspace has reached its device limit. Revoke an old device or upgrade your plan.",
-    "compile_credit_limit_exceeded": "You're out of compile credits for this billing period. They reset next period, or you can add more.",
+    "compile_credit_limit_exceeded": "You're out of builds for this billing period. They reset next period, or you can add more.",
     "human_edit_pool_exceeded": "You're out of AI credits for this billing period.",
     "ai_credits_exceeded": "You're out of AI credits for this billing period.",
     "execute_seat_limit_exceeded": "This workspace has no more Execute seats available.",

@@ -368,3 +368,16 @@ def test_agent_sign_in_codes_are_capped_per_company(monkeypatch):
     for _ in range(2):
         assert client.post("/api/v1/agent-auth/start", json=body).status_code == 200
     assert client.post("/api/v1/agent-auth/start", json=body).status_code == 429
+
+
+def test_an_org_admin_can_run_a_new_group_and_access_changes_are_audited():
+    upsert_billing(ORG, {"plan": "pro"})
+    _setup_people()
+    assert _put_group(SALES, "Sales").status_code == 200
+    assert client.get("/api/v1/me", headers=_as(ADMIN_EMAIL, "admin", "studio")).status_code == 200
+    assert set(access.groups_for_email(ORG, ADMIN_EMAIL)[SALES]) == set(access.PERMS)
+    res = client.put(f"/api/v1/groups/{SALES}/access", json={"members": {SAM: ["run"]}}, headers=ADMIN)
+    assert res.status_code == 200, res.text
+    events = client.get("/api/v1/audit-events", headers=ADMIN).json()["audit_events"]
+    assert any(e["action"] == "group_access_change" and e["actor"] for e in events)
+

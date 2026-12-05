@@ -41,6 +41,8 @@ export function GroupAdminPanel({ groupId, status }: { groupId: string; status?:
   const members = accessQ.data?.members ?? {}
   const people = (peopleQ.data?.people ?? []).filter((p) => p.status !== 'revoked')
 
+  const nobodyRuns = !people.some((p) => p.org_admin || (members[p.email] ?? []).includes('run'))
+
   function toggle(email: string, perm: Perm, on: boolean) {
     const held = new Set(members[email] ?? [])
     if (on) held.add(perm)
@@ -64,6 +66,9 @@ export function GroupAdminPanel({ groupId, status }: { groupId: string; status?:
   return (
     <section className="rounded-lg border border-white/8 bg-white/[0.03] p-4">
       <h2 className="text-sm font-semibold text-white">Who has access</h2>
+      {people.length > 0 && nobodyRuns ? (
+        <p className="pt-2 text-sm text-amber-300">Nobody can run this group&apos;s workflows yet. Tick Run for someone.</p>
+      ) : null}
       {people.length === 0 ? (
         <p className="pt-2 text-sm text-zinc-500">Invite people on the People page first.</p>
       ) : (
@@ -90,9 +95,9 @@ export function GroupAdminPanel({ groupId, status }: { groupId: string; status?:
                         <input
                           type="checkbox"
                           aria-label={`${p.label}: ${person.email}`}
-                          title={needsBuilder ? 'Needs a Builder seat' : undefined}
-                          disabled={needsBuilder || save.isPending}
-                          checked={(members[person.email] ?? []).includes(p.key)}
+                          title={person.org_admin ? 'Admins can do everything' : needsBuilder ? 'Needs a Builder seat' : undefined}
+                          disabled={person.org_admin || needsBuilder || save.isPending}
+                          checked={person.org_admin || (members[person.email] ?? []).includes(p.key)}
                           onChange={(event) => toggle(person.email, p.key, event.target.checked)}
                         />
                       </td>

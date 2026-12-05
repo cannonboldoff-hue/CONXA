@@ -76,6 +76,41 @@ class CashfreeRoutesTests(unittest.TestCase):
         mapping = db_get("cashfree_sub_workspace", "subref123")
         self.assertEqual(mapping["tier"], "starter")
 
+    def test_a_dashboard_sign_in_without_an_email_still_reaches_checkout(self) -> None:
+        from app.api.deps import current_principal
+        from app.main import app
+        from app.services.saas import Principal
+
+        who = Principal(user_id="u1", workspace_id="org_x", workspace_name="X", workspace_slug="x", role="admin",
+                        auth_provider="clerk", email=None, client="dashboard")
+        app.dependency_overrides[current_principal] = lambda: who
+        self.addCleanup(app.dependency_overrides.clear)
+        reply = FakeResponse(200, {"data": {"subReferenceId": "77", "authLink": "https://pay"}})
+        with patch("app.services.clerk_api.primary_email", return_value="a@b.co"),                 patch("app.api.cashfree_routes._cf_request", return_value=reply) as cf:
+            res = self._client().post("/api/v1/subscriptions/create", json={"tier": "starter"})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(cf.call_args.kwargs["json"]["customerEmail"], "a@b.co")
+
+    def test_cancel_keeps_the_plan_until_the_paid_period_ends(self) -> None:
+        import time
+
+        from app.services.entitlements import normalize_plan
+        from app.services.saas import billing_for_workspace, upsert_billing
+
+        client = self._client()
+        ws = client.get("/api/v1/me").json()["workspace_id"]
+        end = int(time.time()) + 5 * 86400
+        upsert_billing(ws, {"plan": "starter", "status": "active", "subscription_id": "77", "current_period_end": end})
+        with patch("app.api.cashfree_routes._cf_request", return_value=FakeResponse(500, {})):
+            self.assertEqual(client.post("/api/v1/subscriptions/cancel").status_code, 502)
+        self.assertFalse(billing_for_workspace(ws).get("cancel_at_period_end"), "a failed cancel changes nothing")
+        with patch("app.api.cashfree_routes._cf_request", return_value=FakeResponse(200, {})):
+            res = client.post("/api/v1/subscriptions/cancel")
+        self.assertEqual(res.json(), {"cancelled": True, "ends_at": end})
+        billing = billing_for_workspace(ws)
+        self.assertEqual(normalize_plan(billing), "starter")
+        self.assertEqual(normalize_plan({**billing, "current_period_end": int(time.time()) - 1}), "free")
+
     def test_create_subscription_rejects_invalid_tier(self) -> None:
         res = self._client().post("/api/v1/subscriptions/create", json={"tier": "enterprise"})
         self.assertEqual(res.status_code, 400)

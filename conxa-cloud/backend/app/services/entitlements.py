@@ -180,7 +180,7 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
 # on billing as ``{"credit_wallet": {"compile_credits": n, "human_edit_tokens": n}}``.
 ADDON_TIERS: dict[str, dict[str, Any]] = {
     "credits_addon_20": {
-        "name": "+20 compiles",
+        "name": "+20 builds",
         "amount": 3_999,
         "currency": "INR",
         "compile_credits": 20,
@@ -347,6 +347,10 @@ def normalize_plan(billing: dict[str, Any]) -> str:
     set this field, so they're unaffected."""
     expires_at = _positive_epoch(billing.get("plan_expires_at"))
     if expires_at is not None and time.time() >= expires_at:
+        return "free"
+    # A cancelled subscription keeps its plan until the paid period ends, then reverts without a downgrade job.
+    period_end = _positive_epoch(billing.get("current_period_end"))
+    if billing.get("cancel_at_period_end") and period_end is not None and time.time() >= period_end:
         return "free"
     value = str(billing.get("plan") or "free").strip().lower()
     if value == "basic":

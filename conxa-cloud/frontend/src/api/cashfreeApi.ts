@@ -43,8 +43,14 @@ export type AddonVerifyResponse = {
   tier?: string
 }
 
-export function listPlans(): Promise<{ plans: Plan[] }> {
-  return apiFetch('/subscriptions/plans').then((r) => json<{ plans: Plan[] }>(r))
+export function listPlans(): Promise<{ plans: Plan[]; annual_available?: boolean }> {
+  return apiFetch('/subscriptions/plans').then((r) => json<{ plans: Plan[]; annual_available?: boolean }>(r))
+}
+
+export function cancelSubscription(): Promise<{ cancelled: boolean; ends_at: number | null }> {
+  return apiFetch('/subscriptions/cancel', { method: 'POST' }).then((r) =>
+    json<{ cancelled: boolean; ends_at: number | null }>(r),
+  )
 }
 
 export function listAddons(): Promise<{ addons: AddonOffer[] }> {

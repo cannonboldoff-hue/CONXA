@@ -24,6 +24,7 @@ from app.services.entitlements import (
     PLAN_LIMITS,
     grant_credit_wallet,
 )
+from app.services import access
 from app.services.rbac import require_admin
 from app.services.saas import Principal, billing_for_workspace, upsert_billing
 
@@ -60,7 +61,7 @@ def _plan_features(tier: str) -> list[str]:
         return "Machines agreed per contract" if n == 0 else f"{n} machine" + ("s" if n != 1 else "")
 
     def _credits(n: int | None) -> str:
-        return "Unlimited compile credits/month" if n is None else f"{n} compile credits/month"
+        return "Unlimited builds/month" if n is None else f"{n} builds/month"
 
     def _tokens(n: int | None) -> str:
         if n is None:
@@ -319,12 +320,45 @@ def list_plans() -> dict[str, Any]:
     built from PLAN_LIMITS via _plan_features) is what keeps the public price
     sheet from ever drifting out of sync with what's actually enforced. The
     add-on plan is deliberately excluded — it's a checkout item, not a tier."""
+    ids = _configured_plan_ids()
     return {
         "plans": [
             {"tier": tier, **TIER_INFO[tier]}
             for tier in ("free", "starter", "pro", "enterprise")
-        ]
+        ],
+        # Yearly is offered only when both yearly Cashfree plans exist (a local dev setup creates them on demand).
+        "annual_available": not settings.auth_required
+        or all(ids.get((tier, "annual")) for tier in ("starter", "pro")),
     }
+
+
+@router.post("/cancel")
+def cancel_subscription(principal: Principal = Depends(current_principal)) -> dict[str, Any]:
+    """Stop the renewal. The paid plan stays until the period already paid for ends, then drops to free."""
+    require_admin(principal)
+    billing = billing_for_workspace(principal.workspace_id)
+    subscription_id = str(billing.get("subscription_id") or "")
+    if not subscription_id or billing.get("status") != "active":
+        raise HTTPException(status_code=409, detail="no_active_subscription")
+    resp = _cf_request("POST", f"/api/v2/subscriptions/{subscription_id}/cancel")
+    if resp.status_code not in (200, 201):
+        logger.error("cashfree_cancel_failed workspace_id=%s response=%s", principal.workspace_id, resp.text[:300])
+        raise HTTPException(status_code=502, detail="cashfree_cancel_failed")
+    now = int(time.time())
+    longest = now + (367 if billing.get("billing_interval") == "annual" else 32) * 86400
+    end = int(billing.get("current_period_end") or 0)
+    if end <= now:  # no date kept from the payment notice: ask Cashfree before assuming nothing is left
+        looked = _cf_request("GET", f"/api/v2/subscriptions/{subscription_id}")
+        if looked.status_code == 200:
+            found = looked.json() if looked.content else {}
+            end = _parse_next_charge(found.get("subscription") or found) or 0
+    # A missing next-charge date falls back to Cashfree's expiry far in the future: never keep a plan past one period.
+    end = min(end, longest)
+    if end > now:
+        upsert_billing(principal.workspace_id, {"cancel_at_period_end": True, "current_period_end": end})
+    else:
+        upsert_billing(principal.workspace_id, {"plan": "free", "status": "inactive", "current_period_end": None})
+    return {"cancelled": True, "ends_at": end if end > now else None}
 
 
 @router.post("/create")
@@ -350,7 +384,7 @@ async def create_subscription(
         # real subscription was silently created under a fake "user@conxa.in"
         # identity. Source the email from the signed-in principal (Clerk-verified)
         # instead of fabricating one; require it explicitly rather than guess.
-        customer_email = body.get("customer_email") or principal.email
+        customer_email = body.get("customer_email") or access.email_for(principal)
         if not customer_email:
             raise HTTPException(status_code=422, detail="customer_email_required")
         # ponytail: no real phone number source exists anywhere in this system
@@ -448,6 +482,7 @@ async def verify_subscription(
         _cancel_replaced_subscription(principal.workspace_id, subscription_id)
         upsert_billing(principal.workspace_id, {
             "plan": tier,
+            "cancel_at_period_end": False,
             "billing_interval": _interval_for_plan_id(plan_id),
             "status": "active",
             "subscription_id": subscription_id,
@@ -479,7 +514,7 @@ def list_addons() -> dict[str, Any]:
                 "currency": info["currency"],
                 "period": "one-time",
                 "features": [
-                    f"+{info['compile_credits']} compile credits (never expire)",
+                    f"+{info['compile_credits']} builds (never expire)",
                     f"+{info['human_edit_tokens']:,} AI tokens (never expire)",
                     "Used after your monthly allowance runs out",
                 ],
@@ -557,7 +592,7 @@ async def create_addon_order(
             "wallet": wallet,
         }
 
-    customer_email = body.get("customer_email") or principal.email
+    customer_email = body.get("customer_email") or access.email_for(principal)
     if not customer_email:
         raise HTTPException(status_code=422, detail="customer_email_required")
     # ponytail: see the matching comment in create_subscription — no real phone
@@ -683,10 +718,13 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
                         workspace_id,
                         {
                             "plan": tier,
+                            "cancel_at_period_end": False,
                             "billing_interval": mapping.get("interval") or _interval_for_plan_id(plan_id),
                             "status": "active",
                             "subscription_id": sub_reference_id,
-                            "current_period_end": _parse_next_charge(payload),
+                            # A notice without a date must not erase the one already known.
+                            **({"current_period_end": charged} if (charged := _parse_next_charge(
+                                {k.removeprefix("cf_"): v for k, v in payload.items()})) else {}),
                         },
                     )
             except Exception as exc:
@@ -704,8 +742,11 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
     elif event_type == "SUBSCRIPTION_PAYMENT_CANCELLED" or (
         event_type == "SUBSCRIPTION_STATUS_CHANGE" and status in ("CANCELLED", "EXPIRED", "ONHOLD")
     ):
-        current = str(billing_for_workspace(workspace_id).get("subscription_id") or "") if workspace_id else ""
-        if current and current != sub_reference_id:
+        billing = billing_for_workspace(workspace_id) if workspace_id else {}
+        current = str(billing.get("subscription_id") or "")
+        if billing.get("cancel_at_period_end") and int(billing.get("current_period_end") or 0) > time.time():
+            logger.info("cashfree_cancel_waits_for_period_end workspace_id=%s", workspace_id)
+        elif current and current != sub_reference_id:
             # The cancel of a subscription this workspace already replaced: nothing to downgrade.
             logger.info("cashfree_stale_cancel_ignored workspace_id=%s id=%s", workspace_id, sub_reference_id)
         elif workspace_id:

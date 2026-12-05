@@ -27,7 +27,7 @@ export const STATIC_PLANS: Plan[] = [
       '1 Conxa Execute licence',
       'Unlimited users through Claude and other AI agents',
       '1 machine',
-      '25 compile credits/month',
+      '25 builds/month',
       '5M AI tokens/month',
       'Internal distribution only',
       'No ops dashboard',
@@ -47,7 +47,7 @@ export const STATIC_PLANS: Plan[] = [
       '30 Conxa Execute licences',
       'Unlimited users through Claude and other AI agents',
       '3 machines',
-      '200 compile credits/month',
+      '200 builds/month',
       '20M AI tokens/month',
       'External distribution, Conxa-branded',
       'Basic dashboard',
@@ -67,7 +67,7 @@ export const STATIC_PLANS: Plan[] = [
       '100 Conxa Execute licences',
       'Unlimited users through Claude and other AI agents',
       '10 machines',
-      '500 compile credits/month',
+      '500 builds/month',
       '60M AI tokens/month',
       'External distribution, Conxa-branded',
       'Full dashboard, drift detection, audit export',
@@ -87,7 +87,7 @@ export const STATIC_PLANS: Plan[] = [
       '250 Conxa Execute licences',
       'Unlimited users through Claude and other AI agents',
       '25 machines',
-      '1500 compile credits/month',
+      '1500 builds/month',
       '300M AI tokens/month',
       'External distribution, white-label',
       'Full dashboard, drift detection, audit export',
@@ -221,9 +221,9 @@ export function PricingTable({ compact = false }: { compact?: boolean } = {}) {
         ) : (
         <div className="mt-14 grid gap-8 border-t border-white/6 pt-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <p className="text-sm font-medium text-[#f4f5f7]">Compile credit</p>
+            <p className="text-sm font-medium text-[#f4f5f7]">Build</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              One fresh compile through Conxa Cloud consumes one credit. Recording, editing, and testing workflows
+              One fresh compile through Conxa Cloud uses one build. Recording, editing, and testing workflows
               locally stay unlimited on every tier — only turning a workflow into a runnable skill draws from the pool.
             </p>
           </div>
@@ -244,7 +244,7 @@ export function PricingTable({ compact = false }: { compact?: boolean } = {}) {
           <div>
             <p className="text-sm font-medium text-[#f4f5f7]">AI tokens</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Used by questions, workflow edits and Conxa Execute chat, separate from compile credits. AI agents such
+              Used by questions, workflow edits and Conxa Execute chat, separate from builds. AI agents such
               as Claude use your own AI subscription, not these tokens.
             </p>
           </div>

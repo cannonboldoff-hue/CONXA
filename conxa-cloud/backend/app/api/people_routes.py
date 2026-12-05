@@ -15,6 +15,7 @@ from conxa_core.config import settings
 from conxa_core.db import db_get
 
 from app.api.deps import current_principal, entitlement_http_error
+from app.services.saas import add_audit_event
 from app.services import access, agent_auth
 from app.services.entitlements import EntitlementError
 from app.services.rbac import require_admin
@@ -155,6 +156,8 @@ def put_group_access(group_id: str, body: GroupAccessBody, request: Request) -> 
     if unknown:
         raise HTTPException(status_code=400, detail="person_not_found")
     members = access.set_group_access(principal.workspace_id, group_id, body.members)
+    add_audit_event(principal, "group_access_change", resource_type="group", resource_id=group_id,
+                    metadata={"members": members})
     return {"group_id": group_id, "members": members}
 
 

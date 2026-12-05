@@ -43,11 +43,13 @@ function Seat({ label, seat }: { label: string; seat: SeatUse }) {
   )
 }
 
+const DEFAULT_ROLES: Roles = { builder: false, execute: false, agent: true }
+
 export function PeoplePage() {
   const client = useQueryClient()
   const peopleQ = useQuery({ queryKey: ['people'], queryFn: fetchPeople })
   const [email, setEmail] = useState('')
-  const [roles, setRoles] = useState<Roles>({ builder: false, execute: false, agent: true })
+  const [roles, setRoles] = useState<Roles>(DEFAULT_ROLES)
   const [openRow, setOpenRow] = useState('')
 
   const refresh = () => client.invalidateQueries({ queryKey: ['people'] })
@@ -63,6 +65,7 @@ export function PeoplePage() {
         person.invite_sent ? `Invitation sent to ${person.email}` : `${person.email} added. They already have a sign-in.`,
       )
       setEmail('')
+      setRoles(DEFAULT_ROLES)
       void refresh()
     },
     onError: (error) => toast.error(errorMessage(error)),

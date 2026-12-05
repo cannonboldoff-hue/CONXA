@@ -35,7 +35,7 @@ export function UsagePage() {
 
   return (
     <div className="h-full overflow-y-auto">
-      <PageHeader title="Usage" description="AI tokens and compile credits this period." />
+      <PageHeader title="Usage" description="AI tokens and builds this period." />
       <main className="flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg border border-white/8 bg-white/[0.03] px-4 py-3">
@@ -46,7 +46,7 @@ export function UsagePage() {
             <p className="text-xs text-zinc-500">{ai?.remaining != null ? `${millions(ai.remaining)} left` : ''}</p>
           </div>
           <div className="rounded-lg border border-white/8 bg-white/[0.03] px-4 py-3">
-            <p className="text-xs text-zinc-500">Compile credits used</p>
+            <p className="text-xs text-zinc-500">Builds used</p>
             <p className="text-lg font-semibold text-white">
               {compile ? `${compile.used}${compile.limit ? ` of ${compile.limit}` : ''}` : '–'}
             </p>

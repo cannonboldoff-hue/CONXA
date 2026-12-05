@@ -42,8 +42,11 @@ export function HomePricing() {
                     Start free
                   </Link>
                 ) : (
-                  <Link href={BOOKING_HREF} className={`${ghostBtn('sm')} mt-auto`}>
-                    Talk to us
+                  <Link
+                    href={tier === 'enterprise' ? BOOKING_HREF : '/sign-up'}
+                    className={`${ghostBtn('sm')} mt-auto`}
+                  >
+                    {tier === 'starter' ? 'Start on Team' : tier === 'pro' ? 'Start on Business' : 'Talk to us'}
                   </Link>
                 )}
               </div>

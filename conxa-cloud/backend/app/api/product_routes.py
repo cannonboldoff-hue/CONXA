@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from conxa_core.config import settings
 from app.api.deps import current_principal, entitlement_http_error
 from app.services import access
+from app.services.entitlements import normalize_plan
 from app.services.entitlements import ensure_ops_tier
 from app.services.rbac import require_admin
 from app.services.saas import (
@@ -45,7 +46,9 @@ def get_me(principal: Principal = Depends(current_principal)) -> dict[str, Any]:
     return {
         # One route for both: a second `/me` is silently shadowed by whichever registers first.
         **access.me(principal),
-        "user": principal.public_user(),
+        # A dashboard sign-in token carries no address; the roster lookup knows it (BUG-018).
+        "user": {**principal.public_user(),
+                 "email": principal.email or (None if access.is_local(principal) else access.email_for(principal) or None)},
         "workspace": principal.public_workspace(),
         "auth_required": settings.auth_required,
         "identity_source": principal.identity_source,
@@ -72,7 +75,10 @@ def get_usage(principal: Principal = Depends(current_principal)) -> dict[str, An
 
 @router.get("/billing/subscription")
 def get_subscription(principal: Principal = Depends(current_principal)) -> dict[str, Any]:
-    return {"subscription": billing_for(principal)}
+    billing = billing_for(principal)
+    if billing.get("cancel_at_period_end") and normalize_plan(billing) == "free":  # the paid period is over
+        billing = {**billing, "plan": "free", "status": "inactive", "cancel_at_period_end": False}
+    return {"subscription": billing}
 
 
 @router.patch("/packages/bundles/{bundle_slug}/release")
@@ -116,4 +122,6 @@ def list_audit_events(
         ensure_ops_tier(principal, "basic")
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
-    return {"audit_events": audit_events_for(principal, limit=limit)}
+    names = {p["user_id"]: p["email"] for p in access.list_people(principal.workspace_id) if p.get("user_id")}
+    events = audit_events_for(principal, limit=limit)
+    return {"audit_events": [{**e, "actor": names.get(e.get("user_id")) or e.get("user_id")} for e in events]}

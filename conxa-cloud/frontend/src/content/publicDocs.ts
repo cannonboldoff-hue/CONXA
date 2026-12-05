@@ -343,7 +343,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'After recording, builders can inspect the workflow step by step. Human Edit is intended for practical correction: rename steps, adjust inputs, confirm screenshots, tune validation expectations, remove noise, and repair selector or semantic interpretation errors before packaging.',
-              'Deterministic edits are separate from LLM-assisted repair. Product teams can keep cleaning a workflow even when LLM-assisted pools or monthly compile credits are exhausted, depending on the plan limits enforced by the workspace.',
+              'Deterministic edits are separate from LLM-assisted repair. Product teams can keep cleaning a workflow even when LLM-assisted pools or monthly builds are exhausted, depending on the plan limits enforced by the workspace.',
             ],
           },
         ],
@@ -497,7 +497,7 @@ export const publicDocs = [
             items: [
               'Compiling turns a saved recording into a structured automation, typically in under a minute to a few minutes depending on the length of the recording, with a progress view while it works.',
               'To do this, a copy of the recording video (with password boxes blurred) and details of the pages you recorded are sent through Conxa to AI services.',
-              'A first compile uses one of your compile credits. Re-compiling an automation you have already compiled uses a compile credit too. Questions and edits use your AI token allowance. Both are visible on screen.',
+              'A first compile uses one of your builds. Re-compiling an automation you have already compiled uses a build too. Questions and edits use your AI token allowance. Both are visible on screen.',
             ],
           },
         ],
@@ -601,7 +601,7 @@ export const publicDocs = [
                 "Open the step's reliability details in review; it usually shows the recorded element could not be found the same way anymore. Fix how it is found in the step's details, or re-record from that step, then re-test.",
               ],
               [
-                'Out of compile credits or AI tokens.',
+                'Out of builds or AI tokens.',
                 'Check the usage meters at the top of the screen for what is left and when they reset. Editing steps directly does not use quota; only AI-assisted actions like re-generating a selector do.',
               ],
               [
@@ -1454,7 +1454,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Paid plans are subscription services unless an order form says otherwise. Self-serve paid checkout uses Cashfree or another payment provider. Enterprise plans may use custom procurement, invoicing, and written commercial terms.',
-              'Plan limits may include seats, machines/devices, Conxa Execute seats, monthly compile credits, and AI token allowances, along with which capabilities a plan unlocks — internal or external distribution, dashboard and audit-log depth, and bring-your-own-key. CONXA may enforce these limits automatically through the dashboard, Build Studio, backend APIs, or support processes.',
+              'Plan limits may include seats, machines/devices, Conxa Execute seats, monthly builds, and AI token allowances, along with which capabilities a plan unlocks — internal or external distribution, dashboard and audit-log depth, and bring-your-own-key. CONXA may enforce these limits automatically through the dashboard, Build Studio, backend APIs, or support processes.',
               'Taxes, payment fees, foreign exchange costs, and bank charges may apply depending on the payment method, jurisdiction, and customer setup.',
             ],
           },
@@ -1665,7 +1665,7 @@ export const publicDocs = [
     lastUpdated: UPDATED,
     readingTime: '9 min read',
     summary: [
-      'Four plans: Trial, Team, Business and Enterprise. Each has visible limits for Builder seats, Conxa Execute licences, machines, compile credits and AI tokens. People who run workflows through AI agents such as Claude are not limited.',
+      'Four plans: Trial, Team, Business and Enterprise. Each has visible limits for Builder seats, Conxa Execute licences, machines, builds and AI tokens. People who run workflows through AI agents such as Claude are not limited.',
       'Self-serve checkout uses Cashfree. Enterprise customers can use custom procurement and written order forms.',
       'Refunds are reviewed case by case unless mandatory law or a signed agreement requires a different result.',
     ],
@@ -1713,7 +1713,7 @@ export const publicDocs = [
               'Machines: distinct devices a workspace can build from — the control that keeps a trial from becoming a free seat.',
               'Conxa Execute licences: ten for each Builder seat (one on the trial). Builders use Execute without taking one.',
               'AI agent users: people who run workflows through Claude or another AI agent are unlimited and need no licence. They still need your admin’s permission.',
-              'Compile credits: monthly fresh workflow compiles.',
+              'Builds: monthly fresh workflow compiles.',
               'AI tokens: a monthly allowance used by questions, workflow edits, repairs and Conxa Execute chat. Your admin can set limits per person and per app.',
             ],
           },

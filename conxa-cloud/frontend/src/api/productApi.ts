@@ -64,10 +64,12 @@ export type SubscriptionResponse = {
     customer_id?: string | null
     subscription_id?: string | null
     current_period_end?: number | null
+    cancel_at_period_end?: boolean
   }
 }
 
 export type AuditEvent = {
+  actor?: string
   id: string
   workspace_id: string
   user_id: string

@@ -429,9 +429,12 @@ function SettingsBody({ me }: { me: MeResponse }) {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(22rem,0.9fr)]">
         <SettingsCard title="Workspace" icon={Building2}>
           <FieldRow label="Workspace name" value={me.workspace.name} />
-          <FieldRow label="Workspace slug" value={me.workspace.slug} mono />
-          <FieldRow label="Workspace ID" value={me.workspace.id} mono />
           <FieldRow label="Current role" value={titleCase(me.workspace.role)} />
+          <details className="text-xs text-zinc-500">
+            <summary className="cursor-pointer py-2">Details</summary>
+            <FieldRow label="Workspace slug" value={me.workspace.slug} mono />
+            <FieldRow label="Workspace ID" value={me.workspace.id} mono />
+          </details>
         </SettingsCard>
 
         <SettingsCard title="Access & Security" icon={ShieldCheck}>

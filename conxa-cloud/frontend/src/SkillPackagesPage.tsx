@@ -18,7 +18,7 @@ import { queryKeys } from '@/lib/queryKeys'
 
 /** ● published · ○ not yet released — glyph carries status as well as colour. */
 function workflowGlyph(w: GroupWorkflowSummary) {
-  return w.has_ready_version ? '●' : '○'
+  return w.current_stable_version || w.has_ready_version ? '●' : '○'
 }
 
 function CompileCreditsSummary() {
@@ -40,7 +40,7 @@ function CompileCreditsSummary() {
     return (
       <div className="flex h-9 min-w-56 items-center justify-between gap-4 border-l border-white/10 pl-4">
         <div className="leading-none">
-          <p className="text-[11px] font-medium text-zinc-500">Compile credits</p>
+          <p className="text-[11px] font-medium text-zinc-500">Builds</p>
           <p className="mt-1 text-[11px] text-amber-300">Usage unavailable</p>
         </div>
       </div>
@@ -53,7 +53,7 @@ function CompileCreditsSummary() {
   return (
     <div className="flex h-9 min-w-56 items-center justify-between gap-4 border-l border-white/10 pl-4">
       <div className="leading-none">
-        <p className="text-[11px] font-medium text-zinc-500">Compile credits</p>
+        <p className="text-[11px] font-medium text-zinc-500">Builds</p>
         <p className="mt-1 text-[11px] text-zinc-600">{capacity}</p>
       </div>
       <div className="whitespace-nowrap text-right">
@@ -95,7 +95,7 @@ function FolderContents({ group }: { group: Group }) {
           </span>
           <span className="min-w-0 flex-1 truncate text-zinc-300">{w.workflow_name}</span>
           <span className="shrink-0 text-[0.6875rem] text-zinc-600">
-            {w.has_ready_version ? 'Ready' : 'Draft'}
+            {w.current_stable_version ? 'Published' : w.has_ready_version ? 'Waiting for approval' : 'Draft'}
           </span>
         </li>
       ))}

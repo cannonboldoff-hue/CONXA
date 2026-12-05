@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import {
   buyAddon,
+  cancelSubscription,
   createCashfreeSubscription,
   listAddons,
   listPlans,
@@ -78,7 +79,7 @@ const ENTERPRISE_PLAN: Plan = {
   period: 'custom',
   features: [
     'Custom Builder seats and 10 Execute licences each',
-    'Custom compile credits',
+    'Custom builds',
     'Custom AI tokens',
     'Dedicated onboarding and support',
     'Security review and procurement support',
@@ -106,7 +107,7 @@ const METER_CONFIGS: UsageMeterConfig[] = [
   },
   {
     key: 'compile_credits',
-    label: 'Compile Credits',
+    label: 'Builds',
     description: 'Fresh workflow compiles',
     icon: Code2,
   },
@@ -118,6 +119,14 @@ const METER_CONFIGS: UsageMeterConfig[] = [
   },
 ]
 
+
+// Server codes in plain words. Nothing is charged when checkout fails to open.
+function checkoutError(error: unknown, fallback: string) {
+  const code = error instanceof Error ? error.message : ''
+  if (code.includes('customer_email_required')) return 'Your account has no email address, so checkout cannot open.'
+  if (code.includes('plan ID not configured')) return 'This plan is not available yet. Choose another or contact us.'
+  return `${fallback} Nothing was charged. Please try again or contact us.`
+}
 
 export function BillingPage() {
   const queryClient = useQueryClient()
@@ -217,6 +226,16 @@ export function BillingPage() {
     toast.success('Billing data refreshed')
   }
 
+  async function cancelPlan() {
+    if (!window.confirm('Cancel your subscription? It will not renew. There is no refund for the current period.')) return
+    try {
+      await cancelSubscription()
+      await refreshBilling()
+    } catch {
+      toast.error('The subscription could not be cancelled. Nothing changed. Please try again or contact us.')
+    }
+  }
+
   async function subscribe(tier: string) {
     const normalizedTier = normalizePlan(tier)
 
@@ -244,7 +263,7 @@ export function BillingPage() {
       window.location.href = order.auth_link
     } catch (error) {
       setProcessingTier(null)
-      toast.error(error instanceof Error ? error.message : 'Subscription could not be started')
+      toast.error(checkoutError(error, 'The plan could not be started.'))
     }
   }
 
@@ -265,7 +284,7 @@ export function BillingPage() {
       sessionStorage.setItem('cashfree_pending_addon', order.link_id)
       window.location.href = order.payment_link
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Add-on purchase could not be started')
+      toast.error(checkoutError(error, 'The purchase could not be started.'))
     } finally {
       setProcessingTier(null)
     }
@@ -346,10 +365,12 @@ export function BillingPage() {
                 Upgrade limits without changing local workflow creation.
               </p>
             </div>
-            <label className="flex items-center gap-2 text-xs text-zinc-300">
-              <input type="checkbox" checked={yearly} onChange={(event) => setYearly(event.target.checked)} />
-              Pay yearly (2 months free)
-            </label>
+            {plansQuery.data?.annual_available ? (
+              <label className="flex items-center gap-2 text-xs text-zinc-300">
+                <input type="checkbox" checked={yearly} onChange={(event) => setYearly(event.target.checked)} />
+                Pay yearly (2 months free)
+              </label>
+            ) : null}
           </div>
 
           {plansQuery.isLoading ? (
@@ -368,6 +389,24 @@ export function BillingPage() {
             </div>
           )}
         </section>
+
+        {subscription?.status === 'active' && (currentPlan === 'starter' || currentPlan === 'pro') ? (
+          <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+            {subscription.cancel_at_period_end ? (
+              <span>
+                Cancelled. Your plan stays until{' '}
+                {new Date((subscription.current_period_end ?? 0) * 1000).toLocaleDateString()}, then returns to Trial.
+              </span>
+            ) : (
+              <>
+                <span>You can cancel any time. Your plan stays until the end of the period you paid for.</span>
+                <Button variant="outline" size="sm" onClick={() => void cancelPlan()}>
+                  Cancel subscription
+                </Button>
+              </>
+            )}
+          </div>
+        ) : null}
 
         <PaymentOperationsPanel
           currentPlan={currentPlan}
@@ -500,7 +539,7 @@ function CompileCreditAddonPanel({
       <CardHeader className="border-b border-white/8 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <CardTitle className="text-base text-white">Compile Credit Add-Ons</CardTitle>
+            <CardTitle className="text-base text-white">Build Add-Ons</CardTitle>
             <p className="mt-0.5 text-xs text-zinc-500">
               One-time top-ups that never expire — used automatically after your monthly allowance runs out.
               {wallet.compile_credits > 0 || wallet.ai_usage_credits > 0 ? (
@@ -793,7 +832,7 @@ function PaymentOperationsPanel({
         <div className="rounded-md border border-white/8 bg-black/20 p-2.5">
           <p className="text-sm font-medium text-cyan-300">Metering policy</p>
           <p className="mt-1.5 text-xs text-zinc-500">
-            Workflow creation and recording stay unlimited. Only Builder seats, Execute licences, machines, compile credits and AI tokens are limited. AI agent users are unlimited.
+            Workflow creation and recording stay unlimited. Only Builder seats, Execute licences, machines, builds and AI tokens are limited. AI agent users are unlimited.
           </p>
         </div>
       </CardContent>

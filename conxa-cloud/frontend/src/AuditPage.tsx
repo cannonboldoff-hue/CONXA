@@ -30,6 +30,26 @@ const ALL_ACTIONS = 'all'
 const formatAction = titleCase
 const formatTime = formatEpochDateTime
 
+const KNOWN_ACTIONS = [
+  'group_access_change',
+  'group_delete',
+  'group_restore',
+  'installer_build_started',
+  'installer_upload',
+  'legal.accepted',
+  'package_release_updated',
+  'person_invite',
+  'person_revoke',
+  'person_update',
+  'publish',
+  'release',
+  'release_reject',
+  'rollback',
+  'sync_storage_changed',
+  'workflow_create',
+  'workflow_delete',
+]
+
 function formatRelative(value: number) {
   const diff = Date.now() - value * 1000
   if (diff < 60_000) return 'just now'
@@ -41,6 +61,7 @@ function formatRelative(value: number) {
 function eventSearchText(event: AuditEvent) {
   return [
     event.id,
+    event.actor,
     event.user_id,
     event.action,
     event.resource_type,
@@ -58,13 +79,14 @@ function csvEscape(value: unknown) {
 }
 
 function downloadCsv(rows: AuditEvent[]) {
-  const headers = ['time', 'action', 'resource_type', 'resource_id', 'user_id', 'event_id', 'metadata']
+  const headers = ['time', 'action', 'resource_type', 'resource_id', 'actor', 'user_id', 'event_id', 'metadata']
   const lines = rows.map((event) =>
     [
       new Date(event.created_at * 1000).toISOString(),
       event.action,
       event.resource_type,
       event.resource_id ?? '',
+      event.actor ?? '',
       event.user_id,
       event.id,
       event.metadata ?? {},
@@ -186,7 +208,7 @@ function AuditTable({ rows }: { rows: AuditEvent[] }) {
                     {event.resource_id ? <p className="mt-0.5 max-w-56 truncate font-mono text-xs text-zinc-600">{event.resource_id}</p> : null}
                   </td>
                   <td className="px-4 py-3 align-top">
-                    <p className="max-w-44 truncate font-mono text-xs text-zinc-400">{event.user_id}</p>
+                    <p className="max-w-44 truncate font-mono text-xs text-zinc-400">{event.actor ?? event.user_id}</p>
                   </td>
                   <td className="px-4 py-3 align-top">
                     <MetadataPreview metadata={event.metadata} />
@@ -207,7 +229,11 @@ export function AuditPage() {
   const auditQ = useQuery({ queryKey: queryKeys.auditEvents(), queryFn: () => fetchAuditEvents(200) })
 
   const events = useMemo(() => auditQ.data?.audit_events ?? [], [auditQ.data?.audit_events])
-  const actions = useMemo(() => Array.from(new Set(events.map((event) => event.action))).sort(), [events])
+  // Every action is listed, so "access changed" or "revoked" can be looked for before the first one happens.
+  const actions = useMemo(
+    () => Array.from(new Set([...KNOWN_ACTIONS, ...events.map((event) => event.action)])).sort(),
+    [events],
+  )
 
   const filteredRows = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase()

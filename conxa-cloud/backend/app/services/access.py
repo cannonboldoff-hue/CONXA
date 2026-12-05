@@ -260,6 +260,13 @@ def groups_for_email(workspace_id: str, email: str) -> dict[str, list[str]]:
     if row is None or not _live(row):
         return {}
     email = row["email"]
+    if row.get("org_admin"):
+        # Owner decision (BUG-033): an organisation admin holds every permission in every group. This is their
+        # roster entry only; a desktop token is still never an admin.
+        from app.api.skillpack_storage import group_status, list_known_groups
+
+        known = {g["group_id"] for g in list_known_groups(workspace_id) if group_status(g) != "deleted"}
+        return {g: list(PERMS) for g in {*_all_group_access(workspace_id), *known, DEFAULT_GROUP_ID}}
     builder = bool(row["roles"].get("builder"))
     out: dict[str, set[str]] = {}
     for group_id, members in _all_group_access(workspace_id).items():
