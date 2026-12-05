@@ -136,7 +136,8 @@ def sign_in(api: Callable[..., dict[str, Any]], conxa_dir: Path, data_dir: Path)
 
 
 def _env(data_dir: Path) -> dict[str, str]:
-    return {"CONXA_DATA_DIR": str(data_dir)}
+    # A run must not make the person's computer feel slow (runtime/app/low_priority.js).
+    return {"CONXA_DATA_DIR": str(data_dir), "CONXA_LOW_PRIORITY": "1"}
 
 
 def _engine(conxa_dir: Path, data_dir: Path, *command: str) -> subprocess.CompletedProcess | None:

@@ -125,3 +125,12 @@ test("submittedResume reads the step to check on from a 'Submitted.' result, and
   // after the allowed time it is reported as a failure, not as a quiet completion
   assert.strictEqual(classifyRunResult(`Couldn't confirm in time. ${text}`), "failed");
 });
+
+test("a run that was waiting its turn is still run, however long the queue took", () => {
+  const slot = new Date(2026, 7, 26, 7, 0).toISOString(); // two hours old, grace one hour
+  const s = sched({ next_run_at: slot });
+  const waited = computeActions([s], NOW, { inflight: [], maxParallel: 1, queued: new Set([`sch_a|${slot}`]) });
+  assert.deepStrictEqual(waited.map((a) => [a.action, a.slot]), [["fire", slot]]);
+  const never = computeActions([s], NOW, { inflight: [], maxParallel: 1 });
+  assert.strictEqual(never[0].action, "skip");
+});

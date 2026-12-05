@@ -493,7 +493,7 @@ Skills can run on a schedule with no chat app open. Per `docs/PRD.md` §14.5, wo
 | `app/scheduler_cli.js` | `schedule …` / `runner …` subcommands |
 | `host/cli_schedule.js` | Host shim: resolves the app layer through the `min_host` gate, dispatches argv |
 
-**Missed runs: catch up within grace.** A slot overdue ≤ `catchup_grace_minutes` fires; older slots produce one skip record fast-forwarded to the first slot young enough to fire. Capacity pressure defers (retry next tick) rather than skips. A `busy` refusal leaves the slot pending; only completed/failed/error advance it. `run_now` records `last_run` without touching slots.
+**Missed runs: catch up within grace.** A slot overdue ≤ `catchup_grace_minutes` fires; older slots produce one skip record fast-forwarded to the first slot young enough to fire. Capacity pressure defers (retry next tick) rather than skips, and a deferred slot fires even if the wait outlasts the grace (§13.15). A skip is announced on the computer. A `busy` refusal leaves the slot pending; only completed/failed/error advance it. `run_now` records `last_run` without touching slots.
 
 **Entry points.** Chat: `create_schedule` validates slug and cron and returns the resolved target hosts (so the agent can say which schedules serialize). CLI: `schedule add|list|show|remove|enable|disable|run-now|pause|resume|daemon`, `runner start|stop|status|autostart on|off|setup|doctor`. Autostart writes a per-user Startup `.lnk` to `<exe> schedule daemon`. `doctor` checks Chromium, skill packs, keychain, cron validity, lock-dir writability, and (read-only) Windows AC standby timeout.
 
@@ -2352,6 +2352,21 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 - **Test set** (`python -m conxa_compile.scoreboard testset.json`): runs installed workflows, scores success, stopped and
   **wrong** (said it worked, expected text absent; non-zero exit), appends to a JSON-lines log. Not built: the ~50
   recorded workflows themselves, a nightly machine, the self-heal numbers, the 8 GB laptop.
+
+---
+
+### 13.15 The 8 GB rule (2026-12-05)
+
+- **Priority.** `CONXA_LOW_PRIORITY=1` (set for runs in the app, and by the scheduler daemon for itself) puts the engine
+  below normal priority; the browser it starts inherits it (`runtime/app/low_priority.js`). Engines started otherwise are
+  unchanged.
+- **One scheduled run at a time** (`CONXA_MAX_CONCURRENT_RUNS` raises it). Others wait; a slot seen waiting runs however
+  long the queue takes. A slot missed because the computer could not run it (past the catch-up grace) is now announced on
+  the computer. The app already runs one workflow or list row at a time.
+- **Memory.** The test set's scoreboard records the peak memory of each run's programs and fails the night over 1 GB.
+- **Not built:** one queue across the app and the scheduler (one run of each can overlap, except on the same website, where
+  the host lock makes them wait); an idle-memory check (under 300 MB); unloading building tools when idle. A recorded
+  copy or paste step still uses the computer's clipboard.
 
 ---
 

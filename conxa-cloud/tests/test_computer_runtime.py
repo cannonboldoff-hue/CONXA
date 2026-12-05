@@ -171,3 +171,7 @@ def test_a_run_that_is_waiting_for_an_answer_is_recorded_only_once_it_ends(monke
                                       ("Partly done.", False)])
 def test_the_app_and_the_scheduler_agree_on_what_counts_as_finished(reply, ok):
     assert cr.run_workflow(lambda *_: _text(reply), "w", "s", {})["ok"] is ok
+
+
+def test_runs_on_a_persons_computer_are_asked_to_give_way(tmp_path):
+    assert cr._env(tmp_path)["CONXA_LOW_PRIORITY"] == "1"

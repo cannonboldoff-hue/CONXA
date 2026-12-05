@@ -31,6 +31,11 @@ function scheduledFailureNote(schedule) {
   return { title: "Conxa", body: `The scheduled workflow "${schedule.slug}" did not finish. Open Conxa to see what happened.` };
 }
 
+function scheduledMissedNote(schedule, times) {
+  const count = times === 1 ? "once" : `${times} times`;
+  return { title: "Conxa", body: `The scheduled workflow "${schedule.slug}" was missed ${count} while this computer could not run it.` };
+}
+
 // Best effort: a notification that cannot be shown must never disturb the scheduler.
 function notify({ title, body }, log = () => {}) {
   const cmd = notifyCommand(process.platform, title, body);
@@ -44,4 +49,4 @@ function notify({ title, body }, log = () => {}) {
   }
 }
 
-module.exports = { notifyCommand, scheduledFailureNote, notify };
+module.exports = { notifyCommand, scheduledFailureNote, scheduledMissedNote, notify };

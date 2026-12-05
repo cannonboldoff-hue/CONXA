@@ -26,3 +26,11 @@ test("the alert names the workflow and nothing from the page", () => {
     body: 'The scheduled workflow "monthly-report" did not finish. Open Conxa to see what happened.',
   });
 });
+
+test("a missed scheduled run is said too", () => {
+  const { scheduledMissedNote } = require("../../app/desktop_notify");
+  assert.deepStrictEqual(scheduledMissedNote({ slug: "monthly-report" }, 3), {
+    title: "Conxa",
+    body: 'The scheduled workflow "monthly-report" was missed 3 times while this computer could not run it.',
+  });
+});

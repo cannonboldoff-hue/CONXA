@@ -39,6 +39,7 @@ const RUNTIME_VERSION = hostBridge.runtimeVersion(process.env.CONXA_DEV_RUNTIME_
 // not block local testing.
 const IS_LOCAL_DEV_RUNTIME = RUNTIME_VERSION.startsWith("0.0.0-");
 const INSTALL_ID      = loadInstallId(CONXA_DATA_DIR);
+require("./low_priority").lowerPriority(process.env);
 // What this app layer can do beyond the base contract (its own version.json, written by CI). null when
 // the file is absent (an unpackaged checkout): then nothing is gated.
 const APP_CAPABILITIES = (() => {

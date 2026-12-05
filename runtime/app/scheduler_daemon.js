@@ -26,7 +26,8 @@ const { spawn } = require("child_process");
 const { parseCron, nextAfter } = require("./cron_lite");
 const { createStore } = require("./scheduler_store");
 const fileLock = require("./file_lock");
-const { notify, scheduledFailureNote } = require("./desktop_notify");
+const { notify, scheduledFailureNote, scheduledMissedNote } = require("./desktop_notify");
+const { lowerPriority, scheduledParallel } = require("./low_priority");
 
 const TICK_MS = 30_000;
 const DAEMON_LOCK_STALE_MS = 20_000;
@@ -37,7 +38,8 @@ const ENGINE_IDLE_KILL_MS = Number(process.env.CONXA_SCHEDULER_IDLE_MS) || 10 * 
 /**
  * Decide what this tick should do for each schedule.
  * `schedules`: store records (+ decrypted inputs not needed here).
- * `now`: Date. `ctx`: { paused, inflight:Set<id>, maxParallel }.
+ * `now`: Date. `ctx`: { paused, inflight:Set<id>, maxParallel, queued:Set<"id|slot"> }.
+ * A slot already waiting its turn (queued) fires however long the wait was.
  *
  * Actions:
  *   fire        — due (or within catch-up grace); carries ISO `slot`
@@ -74,7 +76,8 @@ function computeActions(schedules, now, ctx) {
     if (now.getTime() < nr.getTime()) continue; // future slot — nothing to do this tick
 
     const graceMs = Math.max(0, Number(s.catchup_grace_minutes) || 0) * 60_000;
-    if (now.getTime() - nr.getTime() <= graceMs) {
+    const waited = !!(ctx.queued && ctx.queued.has(`${s.id}|${nr.toISOString()}`));
+    if (waited || now.getTime() - nr.getTime() <= graceMs) {
       fires.push({ action: "fire", schedule: s, slot: nr.toISOString(), overdueMs: now.getTime() - nr.getTime() });
       continue;
     }
@@ -206,8 +209,12 @@ function start(opts = {}) {
     log,
   });
 
-  const maxParallel = Math.max(1, Number(process.env.CONXA_MAX_CONCURRENT_RUNS) || 5);
+  // Nobody is waiting on a scheduled run: it gives way, and the engine and browser it starts inherit that.
+  lowerPriority({ CONXA_LOW_PRIORITY: "1" }, log);
+  const maxParallel = scheduledParallel(process.env);
   const inflight = new Map(); // schedule id -> in-flight promise
+  // shortcut: the queue lives in memory; after a restart the catch-up grace applies to what was waiting.
+  const queued = new Set(); // "id|slot" seen due while another run was going
   const STARTED_AT = new Date().toISOString();
   let paused = false;
   let quitting = false;
@@ -413,9 +420,10 @@ function start(opts = {}) {
     try {
       if (await _drainCommands()) { await _shutdown("command"); return; }
       const schedules = await store.list();
-      for (const a of computeActions(schedules, new Date(), { paused, inflight: new Set(inflight.keys()), maxParallel })) {
+      for (const a of computeActions(schedules, new Date(), { paused, inflight: new Set(inflight.keys()), maxParallel, queued })) {
         switch (a.action) {
           case "fire":
+            queued.delete(`${a.schedule.id}|${a.slot}`);
             inflight.set(a.schedule.id, _fire(a.schedule, a.slot));
             break;
           case "skip":
@@ -428,6 +436,7 @@ function start(opts = {}) {
               },
             }).catch((e) => log("warn", "skip_record_failed", { schedule_id: a.schedule.id, error: e.message }));
             log("warn", "slots_skipped", { schedule_id: a.schedule.id, slug: a.schedule.slug, skipped: a.skipped_slots });
+            notify(scheduledMissedNote(a.schedule, a.skipped_slots), log);
             break;
           case "reschedule":
             store.update(a.schedule.id, { next_run_at: a.next_run_at })
@@ -437,6 +446,7 @@ function start(opts = {}) {
             log("warn", "invalid_cron", { schedule_id: a.schedule.id, reason: a.reason });
             break;
           case "deferred":
+            queued.add(`${a.schedule.id}|${a.slot}`);
             log("info", "run_deferred_capacity", { schedule_id: a.schedule.id, slug: a.schedule.slug, slot: a.slot });
             break;
           default: break;

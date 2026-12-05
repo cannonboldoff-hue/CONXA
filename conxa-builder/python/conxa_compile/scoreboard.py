@@ -5,15 +5,66 @@
 ``testset.json`` is a list of ``{"rung", "workspace_id", "skill", "inputs", "expect"}`` for workflows
 already installed on this computer; ``expect`` is text a correct run's reply must contain. A run that
 says it worked without it is a **wrong** result, which must stay at zero; the exit code says so.
+So does a run whose programs (this one, the engine and its browser) used more than 1 GB, the 8 GB laptop
+budget of section 15.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
+
+
+_LIMIT_MB = 1024
+_PROCESSES_WINDOWS = ('Get-CimInstance Win32_Process | ForEach-Object '
+                      '{ "$($_.ProcessId) $($_.ParentProcessId) $([int64]($_.WorkingSetSize / 1024))" }')
+
+
+def family_kb(table: list[tuple[int, int, int]], root: int) -> int:
+    family, grew = {root}, True
+    while grew:
+        found = {pid for pid, parent, _ in table if parent in family and pid not in family}
+        family |= found
+        grew = bool(found)
+    return sum(kb for pid, _, kb in table if pid in family)
+
+
+def used_mb() -> int:
+    """Memory in use by this program and everything it started. Shared pages count once per program, so it reads high."""
+    command = (["powershell.exe", "-NoProfile", "-Command", _PROCESSES_WINDOWS] if os.name == "nt"
+               else ["ps", "-axo", "pid=,ppid=,rss="])
+    asked = subprocess.Popen(command, stdout=subprocess.PIPE, text=True)
+    out, _ = asked.communicate(timeout=60)
+    table = [tuple(map(int, line.split())) for line in out.splitlines() if len(line.split()) == 3]
+    return family_kb([row for row in table if row[0] != asked.pid], os.getpid()) // 1024
+
+
+def _watched(work: Callable[[], dict[str, Any]], memory: Callable[[], int]) -> tuple[dict[str, Any], int]:
+    seen, done = [0], threading.Event()
+
+    def sample() -> None:
+        while True:
+            try:
+                seen.append(memory())
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+            if done.wait(2):
+                return
+
+    watcher = threading.Thread(target=sample, daemon=True)
+    watcher.start()
+    try:
+        reply = work()
+    finally:
+        done.set()
+        watcher.join(90)
+    return reply, max(seen)
 
 
 def judge(case: dict[str, Any], reply: dict[str, Any]) -> dict[str, Any]:
@@ -30,22 +81,28 @@ def judge(case: dict[str, Any], reply: dict[str, Any]) -> dict[str, Any]:
 def tally(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for rung in dict.fromkeys(r["rung"] for r in rows):
-        verdicts = [r["verdict"] for r in rows if r["rung"] == rung]
-        out[rung] = {"runs": len(verdicts), "success_rate": round(verdicts.count("success") / len(verdicts), 3),
-                     "wrong": verdicts.count("wrong"), "stopped": verdicts.count("stopped")}
+        mine = [r for r in rows if r["rung"] == rung]
+        verdicts = [r["verdict"] for r in mine]
+        out[rung] = {"runs": len(mine), "success_rate": round(verdicts.count("success") / len(mine), 3),
+                     "wrong": verdicts.count("wrong"), "stopped": verdicts.count("stopped"),
+                     "over_memory": sum(r.get("peak_mb", 0) > _LIMIT_MB for r in mine)}
     return out
 
 
-def run(cases: list[dict[str, Any]], one: Callable[[dict[str, Any]], dict[str, Any]], log: Path) -> list[dict[str, Any]]:
+def run(cases: list[dict[str, Any]], one: Callable[[dict[str, Any]], dict[str, Any]], log: Path,
+        memory: Callable[[], int] | None = None) -> list[dict[str, Any]]:
     rows = []
     for case in cases:
+        def attempt(case: dict[str, Any] = case) -> dict[str, Any]:
+            try:
+                return one(case)
+            except Exception as exc:  # a case that cannot start must not end the night's run
+                return {"ok": False, "message": str(exc)}
+
         started = time.time()
-        try:
-            reply = one(case)
-        except Exception as exc:  # a case that cannot start must not end the night's run
-            reply = {"ok": False, "message": str(exc)}
+        reply, peak = _watched(attempt, memory) if memory else (attempt(), 0)
         row = {**judge(case, reply), "at": int(started), "seconds": round(time.time() - started, 1),
-               "said": str(reply.get("message") or "")[:200]}
+               "said": str(reply.get("message") or "")[:200], **({"peak_mb": peak} if memory else {})}
         with log.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row) + "\n")
         rows.append(row)
@@ -62,10 +119,10 @@ def main(argv: list[str]) -> int:
     conxa_dir, data_dir = cr.prepare()
     call = cr.call_tool(conxa_dir, data_dir)
     rows = run(cases, lambda c: cr.run_workflow(call, c["workspace_id"], c["skill"], c.get("inputs") or {}),
-               Path(argv[1] if len(argv) > 1 else "scores.jsonl"))
+               Path(argv[1] if len(argv) > 1 else "scores.jsonl"), memory=used_mb)
     table = tally(rows)
     print(json.dumps(table, indent=2))
-    return 1 if any(t["wrong"] for t in table.values()) else 0
+    return 1 if any(t["wrong"] or t["over_memory"] for t in table.values()) else 0
 
 
 if __name__ == "__main__":
