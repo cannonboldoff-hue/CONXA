@@ -1,6 +1,6 @@
 # Conxa — Product Requirements Document
 
-**Version:** 2.0
+**Version:** 2.0 (direction change 2026-12-05, see below)
 **Status:** Foundational Product Definition
 **Owner:** Conxa
 
@@ -27,6 +27,21 @@ and Horizon 3's intelligence layer deploys on the customer's own infrastructure 
 version needs no GPU, with retraining orchestrated by Conxa and executed by the customer (§14.3). Two
 questions remain open: unattended session lifetime, and whose operations Horizon 3 describes in a
 reseller relationship.
+
+---
+
+## Direction change (2026-12-05): local automation you teach by showing
+
+This note takes priority over any later section that disagrees with it. The full direction and its open questions are in [`Positioning-Local-First.md`](Positioning-Local-First.md); the build order is in `TODO.md` (LF-1 to LF-10).
+
+- **One app, called Conxa**, on Windows and Mac. People build and run workflows in it. The separate Conxa Execute app, the installer built for each company, and the connection to outside AI agents are retired.
+- **Building may use AI. Running does not.** Every run happens on the employee's own computer and the company's data stays there. An AI touches a failed run only after the person says yes.
+- **The admin chooses the AI** for building and, separately, for running: Conxa's, the company's own keys, or the company's own local model.
+- **Reliability comes from rules** written for each small situation that trips a run up, measured on a fixed test set.
+- **Ask if watched, stop if not.** A run a person started asks them when unsure; an unattended run stops and alerts.
+- **A workflow fixed by AI goes through the admin**, who may turn on auto-approve for a workflow they trust.
+
+Sections 3, 5 to 11 below describe the earlier shape (agent-run skills, per-company installers, a separate runtime) and are to be rewritten as that work lands.
 
 ---
 

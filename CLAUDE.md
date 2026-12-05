@@ -12,7 +12,6 @@ Conxa lets SaaS vendors record browser workflows in the Build Studio, compile th
 | Build Studio | `conxa-builder/` | Electron + React renderer, Python stdio backend (`python/backend.py`, `handlers/`). Local pipeline in `python/conxa_compile/` |
 | Cloud | `conxa-cloud/` | FastAPI backend (Render) + Next.js dashboard (Vercel): LLM proxy, hosting, telemetry, billing. Tests in `conxa-cloud/tests/` |
 | Runtime | `runtime/` | Node MCP server on the customer machine: host exe (`bootstrap.js`) + independently updated app layer (`server.js`, `run.js`, `resolver.js`, `cascade.js`…) |
-| Execute | `conxa-execute/` | Form + chat client for the runtime, with its own metered backend |
 
 ## Who we build for
 
@@ -117,7 +116,7 @@ Each is explained in full in `docs/TRD.md`.
 **Popups**
 - A decision popup is never answered on anyone's behalf. A recorded one compiles to an `outcome_fork`; a consequential option runs only with `policy.author_approved`, written only by `set_fork_policy`.
 - An unrecorded decision popup may be put to the MCP client, never decided by the runtime. This never happens when a button looks irreversible, or in dry, loop, destructive or scheduled runs.
-- Nothing pauses by default. A person is asked only where an author asked for it.
+- Ask if watched, stop if not (owner, 2026-12-05). A run a person started asks them on a near-match tie or a failed step; a scheduled, triggered or unattended run stops cleanly and alerts. Until the in-app ask is built (TODO LF-6) a run asks only where an author asked for it.
 - Shared fixture: `runtime/test/fixtures/decision_surface_cases.json`.
 
 ## Keeping docs current

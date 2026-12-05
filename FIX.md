@@ -2,6 +2,26 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The separate Conxa Execute app has been removed — 2026-12-05**
+Running workflows used to need a second app next to the one for building them. That second app and its download are gone, because everything now happens in one Conxa app. People have one thing to install and keep up to date.
+— 2026-12-05
+
+**Shared workflows now arrive just by signing in — 2026-12-05**
+Until now a teammate needed a special installer made for their company to get a workflow. Now they open Conxa, sign in, and find a "My workflows" page with a Run button for everything their admin shared with them. Taking someone's access away also removes the workflows from their computer.
+— 2026-12-05
+
+**The local-first plan is rewritten as one consistent document — 2026-12-05**
+After several changes in one day, parts of the plan no longer agreed with each other, such as what an uploaded list sends to the AI. The whole plan now tells one story: AI helps teach and prepare, runs happen on the computer, and the admin chooses whose AI is used. Every earlier decision is kept, and the open questions for the owner now include the local AI and uploaded lists.
+— 2026-12-05
+
+**The plan: the AI reads an uploaded list, not a fixed matching rule — 2026-12-05**
+When someone uploads a file of clients to run a workflow many times, the AI now works out which column goes where, instead of a rule that only matches column names. The person checks the match once, and it is saved for next time. The AI looks only at the column names and a few sample rows, and the rows themselves still run on the person's computer without AI.
+— 2026-12-05
+
+**The plan: Conxa installs a small AI for chat on computers with enough memory — 2026-12-05**
+When Conxa is set up on a computer with at least 12 GB of memory, it now also installs a small AI that runs chat right on that computer. Computers with less memory skip it and use Conxa's AI or the company's own AI instead, and setup says which one plainly. This keeps chat private on bigger machines without slowing down smaller laptops.
+— 2026-12-05
+
 **The admin picks one AI for building and another for running — 2026-12-05**
 The plan now says only the admin chooses which AI the company uses, for everyone at once. There are two separate choices: one for building workflows and one for running them, which includes chat and fixing a failed run. A company can, for example, use a strong online AI to build and keep a model on its own machines for daily work, so everyday data never leaves.
 — 2026-12-05

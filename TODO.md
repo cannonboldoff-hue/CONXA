@@ -2014,3 +2014,20 @@ Kept at the end on purpose. Dead-code cleanups, legacy renames, research chores,
 - **MAC-3 Customer installers built in the cloud (Windows `.exe` + Mac `.pkg`).** Built 2026-12-03 (dashboard card, `/api/v1/installer-builds`, `build-installer.yml`, `installer_builder_mac.py`); never run end to end. First run: set `CONXA_GITHUB_DISPATCH_TOKEN`, publish once, press Build installers, then install the `.pkg` on a real Mac and check Claude Desktop lists the skills. Not done: company logo inside the Mac installer, a Postgres copy of finished installers (they live on the hosting disk; Rebuild restores them).
 - **MAC-4 Mac Execute app.** `conxa-execute` is still Windows-only (out of scope for now).
 - **MAC-5 Build Installer on a Mac.** The local Build Installer still needs Windows; on a Mac it will point to the cloud installer once MAC-3 exists.
+
+## Local-first plan (opened 2026-12-05)
+
+Direction: [`docs/Positioning-Local-First.md`](docs/Positioning-Local-First.md). Every phase must leave the app working end to end on Windows and Mac. Do them in order; LF-4 and LF-5 can run side by side after LF-3.
+
+- **LF-1 Sign-in sync, then delete the retired installer, Execute app and agent connection.** Complexity: XL. Done when released workflows reach a group member on a second computer by signing in; nothing refers to the retired pieces.
+  - Done 2026-12-05: sign-in sync and the My workflows page (checked end to end on one Windows computer against a local cloud); the Execute app, its build job and its download links deleted.
+  - Left: check on a second computer and on a Mac; delete the per-company installer (Studio builder, `build-installer.yml`, cloud installer routes and upload, dashboard pages, company sync token, `/api/tracking/{company}/events`); delete the outside-agent connection in the runtime; delete the cloud's Execute chat metering (`execute_chat`, Execute Key settings), or hand it to LF-7; remove Execute and installer mentions from docs and SHIP-GUIDE. EXEC-prefixed items and MAC-4 about the old Execute app are obsolete.
+- **LF-2 Running is fully local.** Complexity: M. Done when a failing run makes no model call and sends no page content or typed value anywhere.
+- **LF-3 One app: Build Studio becomes Conxa, with a run-only view, on Windows and Mac.** Complexity: XL. Done when a person who only runs workflows can download, sign in, run and see history on both.
+- **LF-4 Admin AI settings (Building AI and Running AI) and the local chat model.** Complexity: XL. Done when each setting works with Conxa's AI, company keys and a company local model, with no quiet fallback.
+- **LF-5 Audit trail: per-workspace, never editable, with run entries.** Complexity: L. Done when who built, approved, released and ran each workflow can be filtered and cannot be changed.
+- **LF-6 Ask during a run, and the failure choice (let an AI fix it, or record again).** Complexity: XL. Done when a watched run asks, an unattended run stops and alerts, and an AI fix reaches others only through the admin.
+- **LF-7 Chat on the Running AI.** Complexity: L. Done when chat never receives run results and a small model can only produce a valid tool call.
+- **LF-8 Running from a list.** Complexity: L. Done when a spreadsheet runs one row at a time from a saved, confirmed column match.
+- **LF-9 Rules, the 50-workflow test set and failure types.** Complexity: XL. Done when a nightly scoreboard exists and each new rule has fixture tests.
+- **LF-10 The 8 GB rule.** Complexity: M. Done when idle under about 300 MB and a run under about 1 GB, measured on Windows and Mac.
