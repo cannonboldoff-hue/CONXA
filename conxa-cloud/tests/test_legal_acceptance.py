@@ -44,7 +44,7 @@ def test_current_text_names_the_video_upload_and_every_outside_processor():
     named = " ".join(line.split("|")[1] for line in privacy.splitlines() if line.startswith("| "))
     for company in (
         "Render", "Vercel", "Clerk", "Cashfree", "Resend", "TwelveLabs", "OpenRouter",
-        "DeepSeek", "Z.ai", "Anthropic", "OpenAI", "GitHub", "Microsoft", "SourceForge", "Google",
+        "DeepSeek", "Z.ai", "Anthropic", "OpenAI", "GitHub", "Hugging Face", "Microsoft", "Google",
     ):
         assert company in named, company
     assert "Razorpay" not in privacy + terms
@@ -90,6 +90,22 @@ def test_acceptance_starts_absent_then_records_the_full_evidence_bundle():
     status = client.get("/api/v1/legal/acceptance").json()
     assert status["accepted"] is True
     assert status["record_id"] == row["id"]
+
+
+def test_an_acceptance_of_the_previous_terms_reads_as_not_accepted():
+    from conxa_core.db import db_set
+    from app.services import legal
+
+    old = "2026-11-28"
+    assert old != CURRENT_LEGAL_VERSION
+    me = client.get("/api/v1/legal/acceptance").json()
+    assert me["accepted"] is False
+    user_id = client.post("/api/v1/legal/acceptance", json=_accept_body()).json()["record"]["user_id"]
+    # Forget the current acceptance and keep only one for the previous terms.
+    db_set(legal.NAMESPACE, legal._key(user_id, CURRENT_LEGAL_VERSION), None)
+    db_set(legal.NAMESPACE, legal._key(user_id, old), {"user_id": user_id, "version": old})
+    assert legal.acceptance_for(user_id, old) is not None
+    assert client.get("/api/v1/legal/acceptance").json()["accepted"] is False
 
 
 def test_second_acceptance_never_overwrites_the_first():

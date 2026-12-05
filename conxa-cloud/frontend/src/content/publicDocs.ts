@@ -67,9 +67,9 @@ export const SUPPORT_PHONE_DISPLAY =
 export const SUPPORT_PHONE_TEL =
   process.env.NEXT_PUBLIC_SALES_PHONE_TEL ?? SUPPORT_PHONE_DISPLAY.replace(/[^\d+]/g, '')
 
-export const PUBLIC_DOCS_LAST_MODIFIED = '2026-11-28'
+export const PUBLIC_DOCS_LAST_MODIFIED = '2026-12-06'
 const LAST_UPDATED = 'June 11, 2026'
-const UPDATED = 'November 28, 2026'
+const UPDATED = 'December 6, 2026'
 
 export const publicDocs = [
   {
@@ -78,13 +78,13 @@ export const publicDocs = [
     title: 'Platform Overview',
     eyebrow: 'Product docs',
     description:
-      'How Conxa turns recorded software workflows into local MCP skills that AI tools can execute reliably.',
+      'How Conxa turns recorded software workflows into workflows your team runs on their own computers.',
     lastUpdated: UPDATED,
-    readingTime: '8 min read',
+    readingTime: '7 min read',
     summary: [
-      'Conxa has three surfaces: Build Studio for recording and compiling, Conxa Cloud for coordination, and the customer runtime for local execution.',
-      'The cloud hosts packages, installers, billing, team management, LLM proxying, and telemetry. It does not operate customer applications.',
-      'End users run skills through a local MCP runtime that syncs packaged workflow definitions and executes them on their own machine.',
+      'Conxa is one app. Builders record a workflow once, Conxa compiles it, an admin approves it, and teammates sign in to Conxa and run it on their own computer.',
+      'Conxa Cloud coordinates sign-in, approval, release, billing, team management and usage counts. It never records, compiles or runs a workflow.',
+      'A run uses no AI by default. Whose AI does the building, and whose AI answers chat, is the workspace admin’s choice.',
     ],
     sections: [
       {
@@ -94,48 +94,48 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Conxa turns a human-performed browser workflow into a precompiled skill package. A product team or operations team records the workflow once, reviews the captured steps, compiles the workflow into structured execution data, and distributes it to end users through a branded installer.',
-              'The finished skill is exposed to AI tools through the Model Context Protocol (MCP). Instead of asking an AI model to rediscover a product interface on every run, Conxa gives the local runtime a stable execution artifact with selectors, recovery metadata, validation expectations, and update information.',
+              'Conxa turns a browser workflow a person performs into a precompiled workflow. A team member records it once, answers a few plain questions about it, tests it, and submits it. A workspace admin approves it and releases it to a group of people.',
+              'Everyone in that group gets the workflow when they sign in to Conxa. They fill in a form or ask in chat, press Run, and the workflow runs in a browser on their own computer. Instead of asking an AI to rediscover a website on every run, Conxa runs a stable set of steps with the recorded element details, checks and recovery rules.',
             ],
           },
           {
             type: 'callout',
-            title: 'Execution stays local',
-            body: 'Conxa Cloud coordinates packages, updates, billing, and telemetry. Workflow execution itself happens on the end user machine through the local runtime.',
+            title: 'Running stays on your computer',
+            body: 'Conxa Cloud coordinates sign-in, approval, release, billing and usage counts. Running a workflow happens on the person’s own computer, and what the run reads from a page stays there.',
           },
         ],
       },
       {
-        id: 'three-systems',
-        title: 'The three-system model',
+        id: 'three-parts',
+        title: 'The three parts',
         intro:
-          'Conxa is deliberately split so each system has a narrow responsibility.',
+          'Conxa is deliberately split so each part has a narrow responsibility.',
         blocks: [
           {
             type: 'table',
-            columns: ['System', 'Who uses it', 'What it does'],
+            columns: ['Part', 'Who uses it', 'What it does'],
             rows: [
               [
-                'Build Studio',
-                'SaaS vendor or enterprise builder',
-                'Records browser workflows, captures UI context, reviews steps, compiles skill packages, and builds installers locally.',
+                'Conxa app',
+                'Everyone in the workspace',
+                'One desktop app for Windows and Mac. People who build record, review, compile and test workflows. People who only run see their workflows, a Run button, chat, lists, schedules and history.',
               ],
               [
                 'Conxa Cloud',
-                'Workspace admins and builders',
-                'Hosts published packages and installers, manages billing and teams, proxies compile-time LLM calls, and stores operational telemetry.',
+                'Workspace admins',
+                'Manages sign-in, groups, approval and release, billing and teams, the audit trail, and usage counts. Proxies building AI calls when the workspace uses Conxa’s AI.',
               ],
               [
-                'Conxa Runtime',
-                'End customer or internal operator',
-                'Runs as a local MCP server, syncs skill packages, launches Playwright, executes steps, and reports execution telemetry.',
+                'Conxa engine',
+                'Runs inside the app',
+                'Receives released workflows when a person signs in, opens a browser with Playwright, runs the steps, applies recovery rules, and reports counts and codes only.',
               ],
             ],
           },
           {
             type: 'paragraphs',
             items: [
-              'This separation matters for privacy and reliability. Build-time artifacts can be improved with AI assistance, while runtime sessions and target-site credentials remain local to the machine that executes the workflow.',
+              'This separation matters for privacy and reliability. Building can be improved with AI assistance, while runs and the credentials of the websites they use stay on the computer that runs them.',
             ],
           },
         ],
@@ -147,12 +147,12 @@ export const publicDocs = [
           {
             type: 'numbered',
             items: [
-              'A builder signs in and creates a workflow in the Build Studio.',
-              'The builder records the workflow in a controlled browser session and reviews the captured steps.',
-              'The Build Studio compiles the workflow into a skill package. While it does, a copy of the recording video and details of the recorded pages go through Conxa Cloud to AI services.',
-              'The builder publishes the data-only package and a branded installer to Conxa Cloud.',
-              'The end user installs the runtime, which registers with Claude Desktop or another MCP-capable client.',
-              'The runtime syncs skill packages from Conxa Cloud, executes skills locally, and sends compact telemetry back for observability.',
+              'A builder signs in to Conxa and starts a new workflow.',
+              'The builder records the workflow in a controlled browser session and answers the questions Conxa asks.',
+              'Conxa compiles the recording into a workflow on the builder’s computer. While it does, a copy of the recording video and details of the recorded pages go to the building AI the admin chose, which is Conxa’s AI unless the company set up its own.',
+              'The builder tests the workflow and submits it. An admin approves it and releases it to a group.',
+              'A teammate signs in to Conxa on their computer. Released workflows for their groups arrive automatically.',
+              'The teammate runs the workflow. The run happens locally and reports only codes and counts back for the audit trail and usage.',
             ],
           },
         ],
@@ -165,15 +165,15 @@ export const publicDocs = [
             type: 'bullets',
             items: [
               'It does not run customer workflows inside Conxa infrastructure.',
-              'It does not need the end user target-application passwords to execute a skill.',
-              'It does not receive local browser session files used by the runtime.',
-              'It does not replace the customer application API or require the SaaS vendor to build a native integration.',
+              'It does not need the target-website passwords of the people who run a workflow.',
+              'It does not receive local browser session files.',
+              'It does not receive what a run read or returned.',
             ],
           },
           {
             type: 'paragraphs',
             items: [
-              'The cloud is a coordination and distribution layer. That boundary is a core product property, not an implementation detail.',
+              'The cloud is a coordination layer. That boundary is a core product property, not an implementation detail.',
             ],
           },
         ],
@@ -185,119 +185,30 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'SaaS product teams that want to make their product usable by Claude or other AI tools without building a new integration for every workflow.',
-              'Enterprise operations teams that want repeatable local execution for browser-based internal work.',
-              'Automation consultants and internal IT teams that package operational workflows for non-technical users.',
+              'Operations, finance and back-office teams that repeat the same steps in browser-based tools and want to teach them once by showing.',
+              'Company IT and automation consultants that package workflows for non-technical colleagues.',
+              'SaaS product teams that want customers to complete common product workflows without building a new integration.',
             ],
           },
         ],
       },
     ],
-    relatedSlugs: ['claude-automation', 'build-studio', 'cloud', 'runtime'],
-  },
-  {
-    slug: 'claude-automation',
-    category: 'product',
-    title: 'Claude Automation With CONXA',
-    eyebrow: 'Product docs',
-    description:
-      'How Conxa packages browser workflow automation as local MCP skills that Claude Desktop can invoke safely.',
-    lastUpdated: LAST_UPDATED,
-    readingTime: '6 min read',
-    summary: [
-      'Claude automation with Conxa starts from a reviewed human workflow, not from an AI model improvising browser clicks at runtime.',
-      'Claude Desktop automation runs through the installed Conxa runtime, which registers as a local MCP server and executes prepared skills on the end user machine.',
-      'MCP automation still depends on authorized access, reviewed workflows, local browser session state, and package boundaries that exclude target-site credentials.',
-    ],
-    sections: [
-      {
-        id: 'how-it-works',
-        title: 'How Claude automation works',
-        blocks: [
-          {
-            type: 'paragraphs',
-            items: [
-              'Claude automation with Conxa starts when a builder records a browser workflow once in Build Studio. Conxa compiles that recording into a data-only skill package with step intent, selectors, validation expectations, and recovery metadata.',
-              'The installed runtime registers as an MCP server for Claude Desktop or another MCP-capable client. When Claude invokes a skill, the runtime executes the prepared browser workflow automation locally on the user machine.',
-            ],
-          },
-        ],
-      },
-      {
-        id: 'why-mcp',
-        title: 'Why MCP is the boundary',
-        blocks: [
-          {
-            type: 'paragraphs',
-            items: [
-              'MCP automation gives Claude Desktop a defined tool surface instead of asking the model to rediscover every screen. The runtime can expose available skills, input schemas, execution status, cancellation, package refresh, and permitted skill metadata.',
-              'This keeps the AI client focused on selecting the right skill and providing inputs. The local Conxa runtime handles browser execution, deterministic recovery, assertions, and telemetry.',
-            ],
-          },
-        ],
-      },
-      {
-        id: 'local-runtime',
-        title: 'Local AI automation runtime',
-        blocks: [
-          {
-            type: 'paragraphs',
-            items: [
-              'The runtime is the local AI automation runtime for Conxa skills. It syncs packaged workflow definitions, opens the local browser automation context, uses local session state where available, and reports compact operational telemetry.',
-              'Conxa Cloud coordinates packages, installers, billing, updates, compile-time LLM proxying, and telemetry. It does not operate the customer application for the end user.',
-            ],
-          },
-          {
-            type: 'callout',
-            title: 'Execution stays on the user machine',
-            body: 'Claude Desktop can ask for a skill to run, but the browser session and target-application credentials remain local runtime state rather than cloud execution state.',
-          },
-        ],
-      },
-      {
-        id: 'safe-use',
-        title: 'Authorized workflow automation',
-        blocks: [
-          {
-            type: 'bullets',
-            items: [
-              'Build skills only for products, accounts, data, and workflows the user is authorized to operate.',
-              'Review compiled workflows before distribution so end users understand what the skill will do.',
-              'Do not package browser session files, passwords, cookies, credential stealers, or intentionally harmful automation.',
-              'Use Conxa for repeatable operational workflows, not as a way to bypass target-application permissions or policy.',
-            ],
-          },
-        ],
-      },
-      {
-        id: 'who-benefits',
-        title: 'Who this is for',
-        blocks: [
-          {
-            type: 'paragraphs',
-            items: [
-              'SaaS vendors can make common product workflows usable from Claude Desktop without building a custom native API integration for every workflow. Internal operations teams can package browser workflow automation for repeatable local execution by authorized users.',
-            ],
-          },
-        ],
-      },
-    ],
-    relatedSlugs: ['platform', 'runtime', 'security', 'acceptable-use'],
+    relatedSlugs: ['build-studio', 'cloud', 'runtime', 'security'],
   },
   {
     slug: 'build-studio',
     category: 'product',
-    title: 'Build Studio',
+    title: 'Building In Conxa',
     eyebrow: 'Product docs',
     description:
-      'How builders record, edit, compile, test, and package workflows before publishing them to Conxa Cloud.',
+      'How builders record, edit, compile, test and submit workflows in the Conxa app.',
     lastUpdated: UPDATED,
     readingTime: '9 min read',
     summary: [
-      'Build Studio is the local authoring environment for workflow recording and compilation.',
-      'Recording, auth capture, compilation, package building, and installer generation happen on the builder machine.',
-      'Compiling also sends a copy of the recording video and details of the recorded pages through Conxa Cloud to AI services.',
-      'Cloud services may be contacted for login, entitlement checks, package upload, billing, telemetry, and compile-time LLM proxy calls.',
+      'Building is part of the Conxa app. It is where workflows are recorded, reviewed, compiled and tested.',
+      'Recording, sign-in capture and compilation happen on the builder\u2019s computer.',
+      'Compiling also sends a copy of the recording video and details of the recorded pages to the building AI the admin chose.',
+      'Cloud services are contacted for sign-in, plan checks, submitting a workflow, billing, usage counts and, when the workspace uses Conxa\u2019s AI, building AI calls.',
     ],
     sections: [
       {
@@ -311,8 +222,8 @@ export const publicDocs = [
               'Record an authentication session when the workflow requires a signed-in target application.',
               'Record the workflow by performing the task once in the browser.',
               'Review captured steps, screenshots, inputs, and validation expectations.',
-              'Compile the workflow into a skill package with selectors, intent, assertions, and recovery metadata.',
-              'Test the compiled skill locally, adjust if needed, then build a skill package or installer.',
+              'Compile the workflow with selectors, intent, assertions, and recovery metadata.',
+              'Test the compiled workflow on the same computer, adjust if needed, then submit it for approval.',
             ],
           },
         ],
@@ -331,7 +242,7 @@ export const publicDocs = [
           {
             type: 'callout',
             title: 'Auth capture is local',
-            body: 'Target-site browser session files are local runtime state. They are not supposed to be included in build output and are not uploaded as part of a skill package.',
+            body: 'Target-site browser session files stay on the computer. They are never included in build output and are never uploaded when a workflow is submitted.',
           },
         ],
       },
@@ -343,7 +254,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'After recording, builders can inspect the workflow step by step. Human Edit is intended for practical correction: rename steps, adjust inputs, confirm screenshots, tune validation expectations, remove noise, and repair selector or semantic interpretation errors before packaging.',
-              'Deterministic edits are separate from LLM-assisted repair. Product teams can keep cleaning a workflow even when LLM-assisted pools or monthly builds are exhausted, depending on the plan limits enforced by the workspace.',
+              'Deterministic edits are separate from AI-assisted repair. Teams can keep cleaning a workflow even when AI credits or monthly builds are used up, depending on the plan limits of the workspace.',
             ],
           },
         ],
@@ -355,35 +266,30 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Compilation turns recorded events into a structured skill package. The compiler normalizes actions, removes duplicate noise, enriches events with context, selects stable element identities, creates assertions, and builds a recovery policy for the runtime.',
-              'When AI assistance is enabled, compile-time prompts may include workflow context, selected element information, screenshots, or DOM-derived signals needed to understand the workflow. The goal is to create execution metadata, not to run the customer task in the cloud.',
-              'A copy of the recording video, with password boxes blurred, is also sent through Conxa Cloud to a video-analysis service. The Privacy Policy explains what that copy contains.',
+              'Compilation turns recorded events into a structured workflow. The compiler normalizes actions, removes duplicate noise, enriches events with context, selects stable element identities, creates assertions, and builds a recovery policy for the runtime.',
+              'When AI assistance is enabled, building prompts may include workflow context, selected element information, screenshots, or page signals needed to understand the workflow. The goal is to create execution metadata, not to run the task in the cloud. The workspace admin chooses whether this uses Conxa\u2019s AI or the company\u2019s own.',
+              'A copy of the recording video, with password boxes blurred, is also sent to a video-analysis service unless the admin turned video off. The Privacy Policy explains what that copy contains.',
             ],
           },
         ],
       },
       {
         id: 'build-output',
-        title: 'Build output',
+        title: 'What building produces',
         blocks: [
           {
             type: 'table',
             columns: ['Output', 'Purpose', 'Sensitive data policy'],
             rows: [
               [
-                'Skill package',
-                'Data-only workflow artifact used by the runtime.',
-                'Should not contain browser credentials or Playwright storage state.',
+                'Workflow',
+                'Data-only workflow the Conxa engine runs.',
+                'Never contains browser credentials or Playwright storage state.',
               ],
               [
-                'Skill package archive',
-                'Package used for inspection, distribution, and installer assembly.',
+                'Submitted version',
+                'A numbered version sent to Conxa Cloud for admin approval and release.',
                 'Auth files are excluded from build output.',
-              ],
-              [
-                'Installer',
-                'Customer-facing executable that installs the runtime and sync configuration.',
-                'Contains distribution metadata and tokens required for package sync, not target-site passwords.',
               ],
             ],
           },
@@ -395,16 +301,16 @@ export const publicDocs = [
   {
     slug: 'build-studio-guide',
     category: 'product',
-    title: 'Build Studio: Step-By-Step Guide',
+    title: 'Building In Conxa: Step-By-Step Guide',
     eyebrow: 'Product docs',
     description:
-      'A plain-language walkthrough of installing Build Studio, recording an automation, reviewing it, and publishing it to your team, plus troubleshooting and FAQ.',
+      'A plain-language walkthrough of installing Conxa, recording an automation, reviewing it, and sending it to your team, plus troubleshooting and FAQ.',
     lastUpdated: UPDATED,
     readingTime: '11 min read',
     summary: [
       'Recording, compiling, reviewing, and publishing an automation is one continuous flow inside a single group page.',
       'Apps are connected once per group, not once per automation, and every recording starts already signed in.',
-      'Publishing prepares a release; a separate, deliberate step in Conxa Cloud is what actually sends it to your team.',
+      'Submitting prepares a version; a separate, deliberate approval and release by an admin is what actually sends it to your team.',
     ],
     sections: [
       {
@@ -414,22 +320,22 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'This is a practical, step-by-step companion to the Build Studio overview above. It walks through installing the app, recording a task, fixing anything that looks off, and getting it in front of your team, plus what to do when something goes wrong.',
-              'It is written for anyone using Build Studio day to day, not just engineers. Technical setup details are called out separately where they matter.',
+              'This is a practical, step-by-step companion to the building overview above. It walks through installing the app, recording a task, fixing anything that looks off, and getting it in front of your team, plus what to do when something goes wrong.',
+              'It is written for anyone using Conxa day to day, not just engineers. Technical setup details are called out separately where they matter.',
             ],
           },
         ],
       },
       {
         id: 'install',
-        title: 'Installing Build Studio',
+        title: 'Installing Conxa',
         blocks: [
           {
             type: 'numbered',
             items: [
-              'Sign up at the Conxa dashboard and download the Build Studio installer for Windows.',
-              'Run the installer. The first launch downloads a few one-time dependencies, including a bundled browser engine, which can take a few minutes on a slow connection.',
-              'Sign in when prompted. This opens your normal web browser to a secure sign-in page; Build Studio picks up the result automatically once you finish there.',
+              'Sign up at the Conxa dashboard and download Conxa for Windows or Mac.',
+              'Open the download. The first launch downloads a few one-time dependencies, including a bundled browser engine, which can take a few minutes on a slow connection.',
+              'Sign in when prompted. This opens your normal web browser to a secure sign-in page; Conxa picks up the result automatically once you finish there.',
             ],
           },
           {
@@ -461,7 +367,7 @@ export const publicDocs = [
           {
             type: 'callout',
             title: 'Saved logins stay local',
-            body: 'Every automation recorded in that group starts already signed in to every connected app. Saved sessions are stored locally and encrypted on your machine, and are never included in anything you publish or in any installer you build.',
+            body: 'Every automation recorded in that group starts already signed in to every connected app. Saved sessions are stored locally and encrypted on your machine, and are never included in anything you submit.',
           },
         ],
       },
@@ -496,7 +402,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Compiling turns a saved recording into a structured automation, typically in under a minute to a few minutes depending on the length of the recording, with a progress view while it works.',
-              'To do this, a copy of the recording video (with password boxes blurred) and details of the pages you recorded are sent through Conxa to AI services.',
+              'To do this, a copy of the recording video (with password boxes blurred) and details of the pages you recorded are sent to the building AI your admin chose. That is Conxa’s AI unless your company set up its own.',
               'A first compile uses one of your builds. Re-compiling an automation you have already compiled uses a build too. Questions and edits use your AI token allowance. Both are visible on screen.',
             ],
           },
@@ -536,39 +442,27 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Before publishing, run the automation once against the local Conxa runtime to watch it complete, or see exactly where it fails, before your team relies on it.',
+              'Before submitting, run the automation once in Conxa to watch it complete, or see exactly where it fails, before your team relies on it.',
             ],
           },
         ],
       },
       {
         id: 'publishing',
-        title: 'Publishing and releasing',
+        title: 'Submitting, approval and release',
         blocks: [
           {
             type: 'numbered',
             items: [
-              'Open Publish Skill Package and pick the automation being released.',
-              'Review the plain-language summary of what is changing compared to the last published version.',
-              'Enter a version number and short release notes, then publish.',
+              'Open the Publish page and pick the automation being sent.',
+              'Review the plain-language summary of what is changing compared to the last released version.',
+              'Enter a version number and short release notes, then submit.',
             ],
           },
           {
             type: 'callout',
-            title: 'Publishing is not the same as releasing',
-            body: 'Publishing prepares an immutable, versioned release. Making it actually go live to your team is a separate, deliberate action taken by an admin in the Conxa Cloud dashboard, so a publish never quietly reaches everyone without a second confirmation. Once released, everyone\'s installed runtime picks up the update automatically, typically within a minute, with nothing to reinstall.',
-          },
-        ],
-      },
-      {
-        id: 'installer',
-        title: 'Building an installer',
-        blocks: [
-          {
-            type: 'paragraphs',
-            items: [
-              'Most routine updates never need this: publishing is enough for anyone who already has Conxa installed. Building an installer is only needed to distribute Conxa to a machine for the first time. You can build one before publishing anything; workflows reach the machine later through updates.',
-            ],
+            title: 'Submitting is not the same as releasing',
+            body: 'Submitting prepares an immutable, numbered version. Making it go live to your team is a separate, deliberate action by an admin in the Conxa Cloud dashboard, so a submission never quietly reaches everyone without a second confirmation. Once released, everyone in the chosen group gets the update the next time they sign in to Conxa, with nothing to reinstall.',
           },
         ],
       },
@@ -582,15 +476,15 @@ export const publicDocs = [
             rows: [
               [
                 'Setup or a download got stuck.',
-                'Re-launch Build Studio; setup resumes and skips anything already installed. On a corporate network, allow the addresses shown on the setup screen through your firewall.',
+                'Re-launch Conxa; setup resumes and skips anything already installed. On a corporate network, allow the addresses shown on the setup screen through your firewall.',
               ],
               [
                 'Signed in, but the app did not notice.',
-                'The sign-in window can take a few minutes to time out. Close and reopen Build Studio, then try Sign In again.',
+                'The sign-in window can take a few minutes to time out. Close and reopen Conxa, then try Sign In again.',
               ],
               [
                 'An app shows as expired or not connected, but you are logged in on the website itself.',
-                "Build Studio keeps its own saved login separate from your regular browser. Reconnect (or Connect) that app's row and sign in inside the window it opens.",
+                "Conxa keeps its own saved login separate from your regular browser. Reconnect (or Connect) that app's row and sign in inside the window it opens.",
               ],
               [
                 'Recording will not start.',
@@ -606,7 +500,7 @@ export const publicDocs = [
               ],
               [
                 'Publish failed.',
-                'Build Studio states plainly what did not upload and why, and nothing partial is marked as published. Fix the issue shown and publish again; it is safe to retry.',
+                'Conxa states plainly what did not upload and why, and nothing partial is marked as submitted. Fix the issue shown and submit again; it is safe to retry.',
               ],
             ],
           },
@@ -614,7 +508,7 @@ export const publicDocs = [
       },
       {
         id: 'faq-access',
-        title: 'Does Build Studio need special access to the websites I automate?',
+        title: 'Does Conxa need special access to the websites I automate?',
         blocks: [
           {
             type: 'paragraphs',
@@ -631,19 +525,19 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              "Locally on your computer, encrypted. They are never uploaded, published, or included in anything distributed to customers or teammates.",
+              "Locally on your computer, encrypted. They are never uploaded, submitted, or included in anything sent to teammates.",
             ],
           },
         ],
       },
       {
         id: 'faq-redesign',
-        title: 'What happens if the website changes after I publish an automation?',
+        title: 'What happens if the website changes after I release an automation?',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'Small things such as slow pages, cookie banners and scrolling are handled automatically. If a button has been renamed and moved, your AI assistant picks it and Conxa checks the pick. Scheduled runs have no assistant to ask, so they stop and say why. A bigger redesign needs a person to look at the automation again.',
+              'Small things such as slow pages, cookie banners and scrolling are handled automatically. If a button has been renamed slightly, Conxa picks it only when one option is a clear winner, and asks the person when two are equally close. Scheduled runs have nobody to ask, so they stop, tell you why, and send an alert. A bigger redesign needs the person who runs it to choose: let an AI finish the run and fix the workflow for everyone, or record the broken step again.',
             ],
           },
         ],
@@ -669,13 +563,13 @@ export const publicDocs = [
     title: 'Conxa Cloud',
     eyebrow: 'Product docs',
     description:
-      'What the cloud dashboard and backend coordinate for published skill packages, billing, teams, telemetry, and updates.',
+      'What the cloud dashboard and backend coordinate for sign-in, approval, release, billing, teams, the audit trail and usage counts.',
     lastUpdated: UPDATED,
-    readingTime: '8 min read',
+    readingTime: '7 min read',
     summary: [
-      'Conxa Cloud is the hosted coordination layer for package hosting, installer distribution, billing, teams, LLM proxying, and telemetry.',
+      'Conxa Cloud is the hosted coordination layer for sign-in, groups, approval and release, billing, the audit trail, usage counts, and building AI calls for workspaces that use Conxa’s AI.',
       'It is not a remote workflow execution environment.',
-      'Cloud routes are authenticated where required and public only where distribution or telemetry ingest requires it.',
+      'Cloud routes are authenticated where required and public only where a download, an update check or a legal page requires it.',
     ],
     sections: [
       {
@@ -685,48 +579,62 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Conxa Cloud gives workspaces a central place to manage published skill packages, billing, team access, hosted installers, runtime updates, and operational telemetry. It exists so builders and customers do not need to manually exchange skill files or runtime updates.',
-              'The cloud backend exposes API routes under the versioned API path used by the frontend and runtime. The frontend dashboard uses those APIs through the existing proxy layer and Clerk authentication where required.',
+              'Conxa Cloud gives a workspace one central place to manage who can build and run, which groups see which workflows, which versions are approved and released, billing, and a record of what happened. It exists so builders and teammates never exchange workflow files by hand.',
+              'The cloud backend exposes API routes under one versioned API path. The Conxa app and the dashboard use them with Clerk authentication where required.',
             ],
           },
         ],
       },
       {
         id: 'hosted-assets',
-        title: 'Hosted packages and installers',
+        title: 'Workflows, approval and release',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'A workspace has one skill package, bundling its released workflows, and one hosted installer. What the plan controls is who the installer can reach: internal use only on Trial, outside your company with Conxa branding on Team and Business, and white-label on Enterprise.',
-              'Uploading a new version is treated as an update to that same hosted release.',
+              'A workspace has one set of released workflows. A builder submits a numbered version, an admin approves it and releases it to a group, and everyone in that group receives it when they sign in to Conxa on their own computer. An admin can roll a workflow back to an earlier released version in one click.',
+              'When a run stops because a website changed, a person can let an AI finish the run and fix the workflow. The fix is submitted as a new version that shows which steps changed. It reaches other people only after the admin approves it, or automatically if the admin turned on automatic approval for that workflow.',
+            ],
+          },
+        ],
+      },
+      {
+        id: 'ai-choice',
+        title: 'Whose AI does the work',
+        blocks: [
+          {
+            type: 'paragraphs',
+            items: [
+              'The admin sets two things on every plan: the Building AI (compiling, questions, repair) and the Running AI (chat and reading a spreadsheet). Each can be Conxa’s AI, the company’s own AI (a provider key or a company gateway), or, for chat on computers with 12 GB or more of memory, a small model on the person’s own computer.',
+              'When a setting uses the company’s AI, the computer calls it directly and Conxa Cloud never sees the request. There is no quiet fallback to Conxa’s AI: if the company’s AI fails, the job waits or stops with a plain message.',
+              'A company gateway is the safer way to use your own AI. The computer gets a short-lived sign-in ticket instead of the provider key, and your gateway checks it with Conxa. Giving the key itself to computers works, but any person who controls their computer could read it.',
             ],
           },
         ],
       },
       {
         id: 'llm-proxy',
-        title: 'Compile-time LLM proxy',
+        title: 'Building AI proxy',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'Build Studio can use the cloud as an authenticated LLM proxy during compilation and Human Edit repair. The proxy centralizes provider keys, entitlement checks, and metering so individual builders do not need to configure every provider locally.',
-              'LLM usage is for build-time interpretation and repair, and for chat in Conxa Execute. Runtime step execution is not moved into the cloud just because AI assistance is available.',
-              'Build Studio also uploads a copy of each recording video through the cloud to a video-analysis service.',
+              'When a workspace uses Conxa’s AI, the app uses the cloud as an authenticated proxy during compilation and repair. The proxy centralizes provider keys, plan checks and metering so individual builders do not configure providers locally.',
+              'AI is used for building, for chat and for reading a spreadsheet. Running a step is never moved into the cloud. By default a run asks no AI at all.',
+              'The app also uploads a copy of each recording video through the cloud to a video-analysis service, unless the admin turned video off.',
             ],
           },
         ],
       },
       {
         id: 'telemetry',
-        title: 'Telemetry and observability',
+        title: 'Usage counts and the audit trail',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'Runtime telemetry helps builders understand whether installed skills are working. Telemetry can include run status, timestamps, skill identifiers, recovery attempts, duration, and compact failure information. The runtime also reports the computer name, the signed-in operating system user name and the system version.',
-              'Telemetry is not a substitute for full session replay. Runtime step content and local browser session state remain local unless a customer explicitly shares logs or files for support.',
+              'A run reports codes and counts only: which workflow and version, whether it finished, which step stopped it, how long it took, and the kind of failure. It never reports a value a person typed, text read from a page, a label or an address. The report also carries the computer name.',
+              'The audit trail is one record per workspace that nobody can edit. It shows who built, approved, released and ran each workflow, which AI did each job, and every setting change.',
             ],
           },
         ],
@@ -738,10 +646,10 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Cloud APIs coordinate package distribution, update checks, tracking, billing, and team access.',
-              'The dashboard can show workspace usage and execution health but does not operate the target product for the customer.',
-              'The cloud may store skill package content in plain text because packages are data-only workflow artifacts; sensitive auth files are excluded from package output.',
-              'Private enterprise distribution, contractual SLAs, or custom retention terms should be handled through a written order form or enterprise agreement.',
+              'Cloud APIs coordinate sign-in, approval, release, update checks, usage counts, billing, and team access.',
+              'The dashboard can show workspace usage and run health but does not operate any website for a customer.',
+              'The cloud may store workflow content in plain text because workflows are data-only; sensitive auth files are excluded from build output.',
+              'Contractual SLAs or custom retention terms should be handled through a written order form or enterprise agreement.',
             ],
           },
         ],
@@ -752,107 +660,108 @@ export const publicDocs = [
   {
     slug: 'runtime',
     category: 'product',
-    title: 'Runtime And MCP Execution',
+    title: 'How Runs Work On Your Computer',
     eyebrow: 'Product docs',
     description:
-      'How the installed runtime exposes local browser workflow automation to Claude Desktop or another MCP client and executes skills locally.',
+      'How the Conxa engine receives released workflows, runs them in a browser on your own computer, asks you when it is unsure, and stops safely when nobody is watching.',
     lastUpdated: UPDATED,
-    readingTime: '8 min read',
+    readingTime: '7 min read',
     summary: [
-      'The runtime is a local MCP server installed on the customer machine.',
-      'It syncs data-only skill packages, launches browser automation locally, and reports compact telemetry, including the computer name and user name.',
-      'Runtime browser sessions and target-application credentials are stored locally and are not part of published skill packages.',
+      'The Conxa engine runs inside the app on the person’s computer. It receives released workflows when the person signs in, runs them locally, and reports codes and counts only.',
+      'A run asks no AI by default. When something is unclear it asks the person if they are watching, and stops and alerts if nobody is.',
+      'Browser sessions and website credentials stay on the computer and are never part of a workflow.',
     ],
     sections: [
       {
-        id: 'mcp-server',
-        title: 'Local MCP server',
+        id: 'engine',
+        title: 'The local engine',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'The runtime installs on the end user machine and registers as an MCP server. MCP clients can list available skills, request input schemas, execute a skill, inspect execution status, cancel execution, refresh skill packages, and read skill metadata where permitted.',
-              'Because it runs locally, the runtime can operate the user browser session without a remote execution service. The AI assistant you connect receives the values a run reads and, when a run needs help, details and a picture of the page.',
+              'The engine is part of the Conxa app. It opens a browser on the person’s computer, runs the released steps, checks that each step did what it should, and writes the results to the person’s own screen and files.',
+              'Because it runs locally, the engine uses the person’s own browser sign-ins without a remote execution service. What a run reads from a page is shown to the person and saved on their computer. It is not sent to Conxa or to any AI.',
             ],
           },
         ],
       },
       {
         id: 'skill-sync',
-        title: 'Skill sync',
+        title: 'Getting workflows',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'The runtime checks Conxa Cloud for skill package updates and downloads package deltas or current package content as configured. Files are verified and written atomically so a failed update does not leave a half-written package in place.',
-              'The sync token packaged for a company should be treated as distribution-sensitive. It allows the runtime to retrieve data-only skill packages for that company, but it is not the same thing as the end user target-site session.',
+              'When a person signs in to Conxa, the app registers that computer and downloads the released workflows for the groups the person belongs to. Files are verified and written atomically so a failed update does not leave a half-written workflow in place.',
+              'The sign-in token belongs to that person. There is no company-wide key. If a person is removed or their access is revoked, the next sync empties the list on that computer.',
             ],
           },
         ],
       },
       {
         id: 'execution',
-        title: 'Execution loop',
+        title: 'A run, step by step',
         blocks: [
           {
             type: 'numbered',
             items: [
-              'The MCP client asks the runtime to execute a named skill with validated inputs.',
-              'The runtime loads the skill package and starts or reuses a browser context.',
-              'Each workflow step resolves its target element using compiled selectors, accessibility signals, visual context, and recovery policy as needed.',
-              'Assertions verify that the step produced the expected state.',
-              'Telemetry is batched and sent to Conxa Cloud so builders can see health and failure trends.',
+              'The person fills in the form, asks in chat, uses a schedule, or runs a spreadsheet list one row at a time.',
+              'The engine loads the workflow and opens a browser.',
+              'Each step finds its target with the recorded element details, accessibility signals and recovery rules. It acts only when it finds one clear winner.',
+              'Checks confirm that each step produced the expected result.',
+              'The engine reports codes and counts for the audit trail and shows the full results to the person.',
             ],
           },
         ],
       },
       {
         id: 'recovery',
-        title: 'Recovery behavior',
+        title: 'When something is not clear or breaks',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'Conxa skills are designed to recover from routine UI drift. The runtime starts with deterministic recovery paths and only escalates to more expensive repair strategies where the compiled policy allows it.',
-              'Some steps are intentionally not recoverable. Frame-enter and frame-exit markers, for example, describe navigation boundaries and should not be treated as interactable elements.',
+              'Routine drift is handled by rules that run on the computer and use no AI: a slightly renamed button, a menu that moved, a popup that sometimes appears. When two choices match equally well, a run the person is watching asks which one. A scheduled run stops and tells the person.',
+              'If a step fails because the website changed, Conxa stops and asks. The person can try again, let an AI finish the run and fix the workflow for everyone (after seeing which AI and what it will see), or record the broken step again. If the website itself is down or rejects a form, the run ends and says so.',
+              'A popup that needs a real decision is never answered on anyone’s behalf.',
             ],
           },
         ],
       },
       {
         id: 'local-storage',
-        title: 'Runtime storage',
+        title: 'Storage on the computer',
         blocks: [
           {
             type: 'table',
             columns: ['Data', 'Typical location', 'Purpose'],
             rows: [
               [
-                'Skill packages',
-                'Local Conxa skill-pack directory',
-                'Defines available MCP tools and execution steps.',
+                'Workflows',
+                'Conxa folder in the person’s user profile',
+                'Defines what the person can run.',
               ],
               [
-                'Runtime token',
+                'Sign-in token',
                 'OS keychain where supported',
-                'Authenticates package sync for the installed company runtime.',
+                'Authenticates sync and reports for that person on that computer.',
               ],
               [
                 'Browser session',
-                'Local encrypted runtime cache',
-                'Keeps target-site session state on the customer machine.',
+                'Local encrypted cache',
+                'Keeps website sign-ins on the computer.',
               ],
               [
-                'Execution logs',
-                'Local runtime logs and cloud telemetry summary',
-                'Supports debugging and operational health checks.',
+                'Run results and logs',
+                'Local folders, plus codes and counts in the cloud audit trail',
+                'Shows the person what happened and supports debugging.',
               ],
             ],
           },
         ],
       },
     ],
-    relatedSlugs: ['claude-automation', 'platform', 'security', 'privacy'],
+    relatedSlugs: ['platform', 'security', 'privacy'],
   },
   {
     slug: 'security',
@@ -864,9 +773,9 @@ export const publicDocs = [
     lastUpdated: UPDATED,
     readingTime: '10 min read',
     summary: [
-      'Conxa separates build-time AI assistance, cloud coordination, and local runtime execution.',
+      'Conxa separates AI-assisted building, cloud coordination, and local runs.',
       'Target-site browser session state is local and excluded from build output.',
-      'Workspace access uses Clerk authentication, runtime package sync uses runtime tokens, and customer browser sessions are encrypted locally where supported.',
+      'Workspace access uses Clerk authentication, each computer syncs with the signed-in person’s own token, and browser sessions are encrypted locally where supported.',
     ],
     sections: [
       {
@@ -876,10 +785,10 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Keep workflow execution local to the end user machine.',
-              'Exclude auth files and browser storage state from packaged skill output.',
+              'Keep workflow runs on the computer of the person who runs them.',
+              'Exclude auth files and browser storage state from build output.',
               'Use the cloud for coordination and telemetry, not remote operation of customer applications.',
-              'Prefer deterministic recovery before LLM-assisted repair.',
+              'Prefer deterministic rules; a run asks no AI unless a person says so after a failure.',
               'Make operational limits explicit instead of presenting incomplete controls as certifications.',
             ],
           },
@@ -893,7 +802,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'The cloud dashboard uses Clerk-based authentication for workspace access. API requests that require a signed-in user are protected through the authenticated frontend and backend route model.',
-              'The Build Studio uses a local sign-in flow for builders. Runtime package sync uses tokens provisioned for the installed company runtime. These are separate credentials with separate scopes.',
+              'The Conxa app signs a person in through the browser. Each computer then syncs workflows with that person’s own token. There is no company-wide sync key. An agent token is never an admin token, and roles come from the server, never from what the app says.',
             ],
           },
         ],
@@ -905,14 +814,14 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Browser session state for target applications is treated as sensitive. Build Studio auth sessions and runtime browser sessions are local state, not published package content.',
-              'Runtime browser sessions are encrypted at rest on the customer machine using local key material where the runtime environment supports it. Customers should still control endpoint security, OS account access, disk encryption, and browser profile hygiene.',
+              'Browser session state for target applications is treated as sensitive. Recording sign-ins and run browser sessions are local state, not workflow content.',
+              'Browser sessions are encrypted at rest on the person’s computer using local key material where the runtime environment supports it. Customers should still control endpoint security, OS account access, disk encryption, and browser profile hygiene.',
             ],
           },
           {
             type: 'callout',
             title: 'Auth file exclusion',
-            body: 'The build pipeline is expected to reject build inputs that contain auth files. Published skill packages should contain workflow data, not target-site credentials.',
+            body: 'The build pipeline is expected to reject build inputs that contain auth files. Released workflows contain workflow data, not target-site credentials.',
           },
         ],
       },
@@ -933,16 +842,16 @@ export const publicDocs = [
                 'Dashboard access is tied to authenticated Clerk users and workspace context.',
               ],
               [
-                'Runtime session storage',
-                'Target-site browser sessions stay local and are encrypted at rest where supported by the runtime.',
+                'Browser session storage',
+                'Target-site browser sessions stay local and are encrypted at rest where supported.',
               ],
               [
-                'Package integrity',
-                'Runtime sync verifies package content and writes updates atomically.',
+                'Workflow integrity',
+                'Sync verifies workflow content and writes updates atomically.',
               ],
               [
                 'Telemetry scope',
-                'Telemetry is compact operational metadata, including computer name and user name, rather than full runtime browser replay.',
+                'A run reports codes and counts and the computer name, never a typed value, page text, label or address.',
               ],
             ],
           },
@@ -955,8 +864,8 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Hosted installer URLs and company sync tokens should be treated as distribution-sensitive.',
-              'Enterprise private distribution, device registration, custom retention, and contractual security terms should be captured in a written enterprise agreement.',
+              'A company that gives its AI provider key to employees’ computers should know a person who controls their computer could read it. Use a company gateway, which hands each computer a short-lived ticket instead, to avoid this.',
+              'Custom retention and contractual security terms should be captured in a written enterprise agreement.',
               'Conxa does not claim SOC 2, ISO 27001, HIPAA, PCI DSS, or similar certification on these public docs pages unless a signed compliance artifact says otherwise.',
               'Customers remain responsible for target-application authorization, user access rights, endpoint protection, and compliance requirements that apply to their own data.',
             ],
@@ -970,7 +879,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              `Report suspected security issues to ${SUPPORT_EMAIL}. Include the affected workspace, company slug if relevant, timestamps, reproduction steps, and whether any package or token may have been exposed.`,
+              `Report suspected security issues to ${SUPPORT_EMAIL}. Include the affected workspace, timestamps, reproduction steps, and whether any workflow or token may have been exposed.`,
               'Do not send target-site passwords, browser storage files, or production customer data unless Conxa support explicitly requests a secure transfer path.',
             ],
           },
@@ -995,14 +904,14 @@ export const publicDocs = [
     title: 'Privacy Policy',
     eyebrow: 'Legal',
     description:
-      'How CONXA collects, uses, stores, shares, and protects information across the website, dashboard, Build Studio, cloud services, and runtime telemetry.',
+      'How CONXA collects, uses, stores, shares, and protects information across the website, dashboard, the Conxa app, cloud services, and run reports.',
     lastUpdated: UPDATED,
     readingTime: '14 min read',
     summary: [
-      'CONXA collects account, workspace, billing, product usage, package, support, and telemetry information needed to provide the service.',
-      'Build Studio is a desktop app. Saved sign-ins stay on your machine, but building a workflow sends a copy of the recording video and details of the recorded pages to AI services through CONXA.',
+      'CONXA collects account, workspace, billing, product usage, workflow, support, and run-report information needed to provide the service.',
+      'The Conxa app is a desktop app. Saved sign-ins stay on your computer, but building a workflow sends a copy of the recording video and details of the recorded pages to the AI your admin chose, which is CONXA’s AI unless your company set up its own.',
       'When your company has workspace sync switched on, workflows, recorded steps and chats are also copied to storage for authorized people in your company.',
-      'Target-site browser session files are local-only runtime or Build Studio state and are not intended to be uploaded in skill packages.',
+      'A run asks no AI by default, and what a run reads from a page stays on your computer. Browser session files are local-only state and are never uploaded.',
       'CONXA does not sell personal information or use advertising cookies by default.',
     ],
     sections: [
@@ -1013,7 +922,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'This Privacy Policy explains how CONXA handles information when you visit the website, sign in to the cloud dashboard, use the Build Studio, publish packages, install the runtime, contact support, or use billing features.',
+              'This Privacy Policy explains how CONXA handles information when you visit the website, sign in to the cloud dashboard, use the Conxa app, submit or run workflows, contact support, or use billing features.',
               'If your organization signs a separate agreement, data processing addendum, order form, or enterprise security document with CONXA, that written agreement controls where it conflicts with this public policy.',
             ],
           },
@@ -1033,14 +942,14 @@ export const publicDocs = [
                 'Create accounts, secure dashboard access, manage workspaces, and support account recovery.',
               ],
               [
-                'Workspace and skill package information',
-                'Company names, slugs, workflow names, package versions, installer metadata, usage meters, and publish status.',
-                'Host packages, show dashboard state, enforce plan limits, and deliver updates.',
+                'Workspace and workflow information',
+                'Company names, workflow names, workflow versions, groups, approval and release status, usage meters, and the audit trail of who built, approved, released and ran each workflow and which AI did each job.',
+                'Host workflows, show dashboard state, enforce plan limits, and deliver updates.',
               ],
               [
                 'Build and compile information',
-                'A copy of the recording video, recorded workflow metadata, step descriptions, selected screenshots, DOM-derived signals, your answers to questions about a workflow, validation settings, and compile logs where submitted for AI assistance.',
-                'Generate and improve skill packages, troubleshoot build failures, and meter compile usage.',
+                'A copy of the recording video, recorded workflow metadata, step descriptions, selected screenshots, page signals, your answers to questions about a workflow, validation settings, and compile logs where submitted for AI assistance.',
+                'Generate and improve workflows, troubleshoot build failures, and meter compile usage.',
               ],
               [
                 'Billing information',
@@ -1048,23 +957,23 @@ export const publicDocs = [
                 'Operate subscriptions, process payments, prevent fraud, and maintain tax or accounting records.',
               ],
               [
-                'Telemetry information',
-                'Skill identifiers, run status, timestamps, recovery counts, duration, compact errors, runtime version, package version, installed workflow versions, update errors, computer name, operating system user name, system version and processor type, and an installation identifier. If an unexpected pop-up appears, the words in its title and the names of its buttons, with numbers, email addresses and quoted text removed. A report can carry a short label from the page, such as the name of a window that showed progress. Reports about a run do not include screenshots or typed values.',
+                'Run reports',
+                'Workflow identifiers, run status, the kind of failure, which step stopped a run, timestamps, recovery counts, duration, compact error codes, engine version, installed workflow versions, update errors, computer name, operating system user name, system version and processor type, and an installation identifier. The shape of an unexpected pop-up or of a redesigned page, with numbers, email addresses and quoted text removed, is reported only if your admin turned on sharing the shape of new failures. Reports about a run never include screenshots, typed values, text read from a page, labels or addresses.',
                 'Provide observability, diagnose failures, improve reliability, and measure product health.',
               ],
               [
                 'Device and network information',
-                'A hashed identifier of the computer used for Build Studio, and the IP address of requests.',
+                'A hashed identifier of the computer, and the IP address of requests.',
                 'Enforce plan limits on machines, secure the service, and investigate abuse.',
               ],
               [
                 'Chat information',
-                'Messages you type into Build Studio chat or Conxa Execute chat, the replies, and the results of actions the chat ran.',
+                'Messages you type into chat. Chat is sent only workflow names, input names, whether recent runs finished and your message. It is never sent what a run read or returned.',
                 'Answer you and carry out what you ask.',
               ],
               [
                 'Legal acceptance records',
-                'Your user ID, email, name, workspace, and role; the version and content hashes of the Terms and Privacy Policy you accepted; the server timestamp; your IP address at that moment; the Build Studio version; and a hashed identifier of the computer.',
+                'Your user ID, email, name, workspace, and role; the version and content hashes of the Terms and Privacy Policy you accepted; the server timestamp; your IP address at that moment; the Conxa app version; and a hashed identifier of the computer.',
                 'Record and evidence your agreement to the CONXA terms, and establish which version of each document you accepted. Retained for as long as needed to evidence the agreement.',
               ],
               [
@@ -1083,22 +992,22 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Target-application browser sessions can contain cookies, local storage, and authentication state. CONXA treats this as sensitive local state. It is used by the Build Studio or runtime on the local machine and is not intended to be included in published skill packages.',
-              'The runtime stores browser sessions locally and encrypts them at rest where supported. You should not upload auth files, browser profiles, passwords, or raw customer credentials to CONXA support unless a secure support process is agreed first.',
+              'Target-application browser sessions can contain cookies, local storage, and authentication state. CONXA treats this as sensitive local state. It is used by the Conxa app on your computer and is never included in a workflow or uploaded.',
+              'The app stores browser sessions locally and encrypts them at rest where supported. You should not upload auth files, browser profiles, passwords, or raw customer credentials to CONXA support unless a secure support process is agreed first.',
             ],
           },
         ],
       },
       {
         id: 'build-studio-local-data',
-        title: 'What Build Studio keeps on your machine',
+        title: 'What the Conxa app keeps on your computer',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'Build Studio is a desktop application. Workflow recordings, page snapshots, screenshots, compiled skill packages, and built installers are written to your own machine. Parts of your work leave it when you build, publish, upload or send them, or through workspace sync, as described below.',
-              'Your Build Studio sign-in tokens are stored in the operating system credential store, not in ordinary files. Your acceptance of the Terms and this policy is recorded on CONXA servers against your signed-in account, so the app does not ask again and so CONXA holds a record of the agreement (see the legal acceptance records row above).',
-              'Content leaves your machine when you sign in, when you ask Build Studio to compile or repair a workflow or answer in chat, when you publish a skill package or upload an installer, when you send support material, through workspace sync, and as the product and telemetry events described above.',
+              'The Conxa app is a desktop application. Workflow recordings, page snapshots, screenshots, compiled workflows, run results and downloaded files are written to your own computer. Parts of your work leave it when you build, submit or send them, or through workspace sync, as described below.',
+              'Your Conxa sign-in tokens are stored in the operating system credential store, not in ordinary files. Your acceptance of the Terms and this policy is recorded on CONXA servers against your signed-in account, so the app does not ask again and so CONXA holds a record of the agreement (see the legal acceptance records row above).',
+              'Content leaves your machine when you sign in, when you ask the app to compile or repair a workflow or answer in chat, when you submit a workflow, when you send support material, through workspace sync, and as the product and telemetry events described above.',
             ],
           },
         ],
@@ -1110,9 +1019,9 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'To understand a recording, Build Studio makes a copy of the recording video and uploads it through CONXA Cloud to TwelveLabs, a video-analysis company.',
+              'To understand a recording, the app makes a copy of the recording video and uploads it through CONXA Cloud to TwelveLabs, a video-analysis company. Your admin can turn this off for the workspace, and then no video is uploaded.',
               'Password boxes are blurred in that copy. The blur follows where a box was on screen, so it can miss a box that moves. Everything else visible in the recording is sent as recorded, which can include names, amounts, messages and other information on the pages you open. Record with test data where you can.',
-              'When the analysis ends, CONXA asks TwelveLabs to delete its copy. Practice demos inside Build Studio do not upload a video.',
+              'When the analysis ends, CONXA asks TwelveLabs to delete its copy. Practice demos inside the app do not upload a video.',
             ],
           },
         ],
@@ -1124,10 +1033,10 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Provide, secure, and operate the website, dashboard, Build Studio, cloud APIs, and runtime update services.',
+              'Provide, secure, and operate the website, dashboard, the Conxa app, cloud APIs, and update services.',
               'Authenticate users, manage workspace membership, and enforce plan entitlements and the limits your admin sets.',
               'Compile and repair workflows, and answer in chat, when you ask for AI assistance.',
-              'Host skill packages and installers and deliver updates to installed runtimes.',
+              'Host workflows, deliver approved versions to the computers of the people they are released to, and deliver app updates.',
               'Process payments and maintain subscription records.',
               'Send service messages, security notices, support responses, and operational updates.',
               'Detect abuse, investigate failures, maintain logs, and improve product reliability.',
@@ -1143,11 +1052,12 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA sends requests to outside AI model providers when Build Studio compiles or repairs a workflow, asks you questions about it, or answers in chat, and when you chat in Conxa Execute with its built-in AI.',
+              'CONXA sends requests to outside AI model providers when the app compiles or repairs a workflow, asks you questions about it, answers in chat, or reads a spreadsheet you uploaded, if your workspace uses CONXA’s AI for that job. A run itself asks no AI unless you choose, after a failure, to let an AI finish the run and fix the workflow.',
               'What is sent depends on the feature. It can include screenshots, details of the page and its elements, step descriptions, your answers, your chat messages and the results of chat actions. It should not include saved sign-in files or passwords.',
               'At the date of this policy, requests for Trial and Team go through OpenRouter to models from DeepSeek and Z.ai. Requests for Business and Enterprise go to Anthropic (Claude), with a Z.ai model through OpenRouter as a backup. OpenRouter may send a request to any hosting company that serves the model, in any country.',
               'For steps that start work, such as sending or saving, a short description of the step is also sent through OpenRouter to an OpenAI model that helps choose how to check the result. It is not sent typed values, file names, web addresses or screenshots. A name written in plain words inside a description can still be included.',
-              'An Enterprise workspace that connects its own Azure OpenAI account has its compile AI requests sent there, still through CONXA Cloud. The recording video, run reports and the step-check model described above are not covered by that choice.',
+              'On every plan, your admin can choose the AI for building and the AI for running. If a job is set to your company’s own AI, your computer calls that AI directly and CONXA Cloud does not see the request. If your company gives the AI’s key to computers, a person who controls their computer could read it, so CONXA also offers a company gateway: the computer gets a short-lived sign-in ticket from CONXA and your gateway checks it. If a company AI fails, the job waits or stops. It never falls back to CONXA’s AI. The recording video and the step-check model described above are not covered by this choice unless your admin sets video to be skipped.',
+              'On a computer with 12 GB or more of memory, your admin can set chat to use a small AI model that runs on that computer. The app downloads the model and its runner once, and chat then does not leave the computer.',
             ],
           },
         ],
@@ -1159,7 +1069,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Workspace sync applies only when it is switched on for your company. While it is on, Build Studio copies the following so that another person your admin has authorized for the same group can continue your work:',
+              'Workspace sync applies only when it is switched on for your company. While it is on, the app copies the following so that another person your admin has authorized for the same group can continue your work:',
             ],
           },
           {
@@ -1177,7 +1087,7 @@ export const publicDocs = [
             items: [
               'Sync never copies screen video, screenshots, downloaded files, saved sign-ins and cookies, or the values you typed into a test.',
               'Where synced files are stored depends on your plan. On Trial, Team and Business they are stored on CONXA Cloud. On Enterprise they stay on your computers unless your admin connects your company storage, in which case file contents go to that storage and CONXA keeps only the list of files, who changed them and who may see them.',
-              'People your admin gives permission to the group, and your admin, can see synced work. Deleting a workflow in Build Studio removes it from sync. Ask your admin, or contact us, to have stored copies erased.',
+              'People your admin gives permission to the group, and your admin, can see synced work. Deleting a workflow in the app removes it from sync. Ask your admin, or contact us, to have stored copies erased.',
             ],
           },
         ],
@@ -1189,10 +1099,11 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Workflows run on your computer. The runtime reports to CONXA whether steps worked, and the computer details listed above.',
-              'The AI assistant you connect, such as Claude Desktop, receives the values a run reads from the page and, when a run needs help, details and a picture of the page. You or your organization choose that assistant, and its own privacy terms apply.',
-              'Your company may require you to sign in once on a computer before workflows are downloaded to it. CONXA then stores your email, the computer name and an installation identifier, and your admin can see and remove that computer.',
-              'To enforce limits your admin sets, CONXA records AI token use by person, workflow, group and app. Your admin can see these totals.',
+              'Workflows run on your computer. The app reports to CONXA whether steps worked, which step stopped a run and the kind of failure, and the computer details listed above. It never reports what a run read or returned.',
+              'If you choose to let an AI finish a failed run, you first see which AI it is and that it will see the page. It sees that page and a picture of it. What it did is turned into a proposed fix to the workflow that goes to your admin for approval.',
+              'A scheduled run that stops can send an email alert to the person who owns the schedule. CONXA uses Resend for that.',
+              'You sign in to CONXA on each computer. CONXA then stores your email, the computer name and an installation identifier, and your admin can see and remove that computer.',
+              'To enforce limits your admin sets, CONXA records AI credit use by person, workflow, group and app. Your admin can see these totals.',
             ],
           },
         ],
@@ -1215,16 +1126,16 @@ export const publicDocs = [
               ['Vercel', 'Website visits and dashboard traffic, including IP address.', 'Hosts the website and dashboard.'],
               ['Clerk', 'Name, email, organization, role, sign-in activity and sign-in cookies.', 'Sign-in, teams and invitations.'],
               ['Cashfree', 'Email, workspace identifier, plan and amount. Payment details are entered with Cashfree.', 'Payments.'],
-              ['Resend', 'Bug report text, attachments, contact email, workspace and page address.', 'Delivers bug reports by email.'],
+              ['Resend', 'Bug report text, attachments, contact email, workspace and page address; and the email address and workflow name of a stopped scheduled run.', 'Delivers bug reports and run alerts by email.'],
               ['TwelveLabs', 'A copy of the recording video.', 'Video analysis while building.'],
               ['OpenRouter', 'AI requests: screenshots, page details, descriptions, answers and chat messages.', 'Passes requests to AI models.'],
               ['DeepSeek and Z.ai (models used through OpenRouter)', 'AI requests.', 'AI assistance.'],
               ['Anthropic', 'AI requests.', 'AI assistance.'],
               ['OpenAI (through OpenRouter)', 'Short step descriptions, button labels and input names.', 'Helps choose how to check a step.'],
-              ['GitHub', 'IP address and request details.', 'Delivers installer, runtime and app downloads and updates.'],
+              ['GitHub', 'IP address and request details.', 'Delivers app downloads and updates, and the chat model runner.'],
+              ['Hugging Face', 'IP address and request details.', 'Delivers the small chat model when a computer downloads it.'],
               ['Microsoft', 'IP address and request details.', 'Delivers the browser engine download.'],
-              ['SourceForge', 'IP address and request details.', 'Delivers the installer-building tool to Build Studio.'],
-              ['Google', 'IP address when Conxa Execute loads its fonts. Words typed into the Build Studio browser address bar that are not a web address.', 'Fonts and web search.'],
+                            ['Google', 'Words typed into the Conxa browser address bar that are not a web address.', 'Web search.'],
             ],
           },
           {
@@ -1248,7 +1159,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'CONXA keeps information for as long as needed to provide the service, maintain business records, comply with legal obligations, resolve disputes, enforce agreements, and protect the service.',
-              'Retention may vary by plan and data type. Telemetry is not retained on the free trial tier, is kept 90 days on Team and 1 year on Business, and follows contract terms on Enterprise. Support records and billing records may be kept longer when needed for accounting, tax, fraud prevention, or legal reasons.',
+              'Retention may vary by plan and data type. Run reports are not retained on the free trial tier, is kept 90 days on Team and 1 year on Business, and follows contract terms on Enterprise. Support records and billing records may be kept longer when needed for accounting, tax, fraud prevention, or legal reasons.',
             ],
           },
         ],
@@ -1325,13 +1236,13 @@ export const publicDocs = [
     title: 'Terms And Conditions',
     eyebrow: 'Legal',
     description:
-      'Terms for using CONXA websites, dashboard, Build Studio, cloud APIs, package hosting, installers, and runtime services, including the Build Studio software licence.',
+      'Terms for using CONXA websites, the dashboard, the Conxa app, cloud APIs, workflow hosting, approval and release, and the local engine, including the Conxa app software licence.',
     lastUpdated: UPDATED,
     readingTime: '16 min read',
     summary: [
       'These terms apply to use of CONXA unless a signed agreement or order form says otherwise.',
-      'Build Studio is licensed per machine, not sold: it may not be modified, reverse-engineered, resold, white-labeled, or made available to third parties.',
-      'Customers keep ownership of their workflows and customer content, and may sell the skill packages and installers they build, while CONXA receives the rights needed to provide the service.',
+      'The Conxa app is licensed per person and per computer, not sold: it may not be modified, reverse-engineered, resold, white-labeled, or made available to third parties.',
+      'Customers keep ownership of their workflows and customer content, while CONXA receives the rights needed to provide the service.',
       'Customers are responsible for target-application authorization, lawful workflow use, endpoint security, and plan compliance.',
     ],
     sections: [
@@ -1342,7 +1253,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'These Terms and Conditions govern access to and use of CONXA websites, cloud dashboard, Build Studio, runtime, package hosting, installer distribution, support, and related services.',
+              'These Terms and Conditions govern access to and use of CONXA websites, cloud dashboard, the Conxa app, the local engine, workflow hosting, approval and release, support, and related services.',
               'If your organization has a signed agreement, order form, data processing addendum, or enterprise terms with CONXA, that written agreement controls where it conflicts with these public terms.',
             ],
           },
@@ -1358,47 +1269,47 @@ export const publicDocs = [
               'You must provide accurate account and workspace information.',
               'You are responsible for activity under your account and for keeping sign-in credentials secure.',
               'Workspace admins are responsible for inviting appropriate users and removing users who no longer need access.',
-              'You must promptly notify CONXA if you suspect unauthorized account, token, installer, or workspace access.',
+              'You must promptly notify CONXA if you suspect unauthorized account, token, or workspace access.',
             ],
           },
         ],
       },
       {
         id: 'build-studio-license',
-        title: 'Build Studio software licence',
+        title: 'Conxa app software licence',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'Build Studio is licensed to you, not sold. Subject to your plan and to these terms, CONXA grants you a limited, non-exclusive, non-transferable, revocable licence to install and run one copy of Build Studio per licensed machine, on machines you or your organization own or control, and only for the number of installs your plan or order form permits.',
-              'The licence is granted for your internal business purpose of recording, compiling, testing, publishing, and distributing your own skill packages and installers. It ends automatically when your subscription ends, when your plan no longer covers the install, or when CONXA terminates access under these terms. On termination you must stop using Build Studio and remove it from your machines.',
+              'The Conxa app is licensed to you, not sold. Subject to your plan and to these terms, CONXA grants you a limited, non-exclusive, non-transferable, revocable licence to install and run the Conxa app on computers you or your organization own or control, for the people and computers your plan or order form permits.',
+              'The licence is granted for your internal business purpose of recording, compiling, testing, submitting, and running your own workflows. It ends automatically when your subscription ends, when your plan no longer covers the person or computer, or when CONXA terminates access under these terms. On termination you must stop using the Conxa app and remove it from your computers.',
             ],
           },
         ],
       },
       {
         id: 'build-studio-restrictions',
-        title: 'Build Studio restrictions',
+        title: 'Conxa app restrictions',
         intro:
           'Except where a right below cannot lawfully be restricted, and except to the extent CONXA has agreed otherwise in a signed agreement, you must not:',
         blocks: [
           {
             type: 'bullets',
             items: [
-              'Copy, modify, adapt, translate, patch, or create derivative works of Build Studio or any part of it, including its installer, bundled backend, and bundled runtime components.',
-              'Reverse-engineer, decompile, disassemble, or otherwise attempt to derive the source code, algorithms, model prompts, selector-generation logic, or internal data formats of Build Studio, except to the extent that this restriction is prohibited by applicable law or that applicable law grants you a non-waivable interoperability right, and then only after you have first asked CONXA in writing for the information you need.',
-              'Circumvent, disable, or tamper with licensing checks, entitlement limits, plan limits, update checks, integrity checks, signature verification, or telemetry built into Build Studio.',
-              'Rent, lease, lend, sell, resell, sublicense, assign, white-label, rebrand, or otherwise transfer Build Studio, or make it available to any third party, whether for a fee or free of charge.',
-              'Operate Build Studio as, or as part of, a service bureau, managed service, hosted service, agency offering, or any arrangement where a third party uses Build Studio through you.',
-              'Share your Build Studio installs, sign-in credentials, or workspace access with people outside the users your plan covers, or install Build Studio on more machines than your plan permits.',
-              'Remove, obscure, or alter any copyright, trademark, licence, version, or attribution notice in Build Studio, its installer, or its output.',
-              'Publish benchmarks, security-test results, or reverse-engineering findings about Build Studio without CONXA written consent, other than a good-faith vulnerability report sent privately to CONXA.',
+              'Copy, modify, adapt, translate, patch, or create derivative works of the Conxa app or any part of it, including its installer, bundled backend, and the local engine.',
+              'Reverse-engineer, decompile, disassemble, or otherwise attempt to derive the source code, algorithms, model prompts, selector-generation logic, or internal data formats of the Conxa app, except to the extent that this restriction is prohibited by applicable law or that applicable law grants you a non-waivable interoperability right, and then only after you have first asked CONXA in writing for the information you need.',
+              'Circumvent, disable, or tamper with licensing checks, entitlement limits, plan limits, update checks, integrity checks, signature verification, or usage reporting built into the Conxa app.',
+              'Rent, lease, lend, sell, resell, sublicense, assign, white-label, rebrand, or otherwise transfer the Conxa app, or make it available to any third party, whether for a fee or free of charge.',
+              'Operate the Conxa app as, or as part of, a service bureau, managed service, hosted service, agency offering, or any arrangement where a third party uses the Conxa app through you.',
+              'Share your sign-in credentials or workspace access with people outside the users your plan covers, or use the Conxa app on more computers than your plan permits.',
+              'Remove, obscure, or alter any copyright, trademark, licence, version, or attribution notice in the Conxa app, its installer, or its output.',
+              'Publish benchmarks, security-test results, or reverse-engineering findings about the Conxa app without CONXA written consent, other than a good-faith vulnerability report sent privately to CONXA.',
             ],
           },
           {
             type: 'callout',
             title: 'Reporting instead of probing',
-            body: 'If you believe Build Studio has a security defect, report it privately to ' +
+            body: 'If you believe the Conxa app has a security defect, report it privately to ' +
               SUPPORT_EMAIL +
               '. Good-faith private reporting is welcome and is not a breach of these restrictions.',
           },
@@ -1411,10 +1322,10 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA and its licensors own all right, title, and interest in Build Studio, the CONXA cloud services, the local runtime, the recorder, the compiler, the element-identity and self-healing recovery logic, the templates shipped inside generated packages, and all related intellectual property. These terms grant you the licence described above and no other rights, express or implied.',
-              'The skill packages, installers, and workflow content you create with Build Studio are yours. Subject to your plan capabilities and to the acceptable-use rules in these terms, you may use, bundle, distribute, and sell those packages and installers to your own end customers under your own name and commercial terms.',
-              'That freedom covers what you build, never the tool that built it. Distributing a skill package or an installer you produced is permitted; distributing, reselling, white-labeling, or otherwise providing Build Studio itself, in whole or in part, is not.',
-              'Generated packages and installers include CONXA runtime components under the licence CONXA grants to your end customers through the installer. You must not modify, repackage, or strip those components, and you must not represent them as your own software.',
+              'CONXA and its licensors own all right, title, and interest in the Conxa app, the CONXA cloud services, the local engine, the recorder, the compiler, the element-identity and self-healing recovery logic, the templates shipped inside generated workflows, and all related intellectual property. These terms grant you the licence described above and no other rights, express or implied.',
+              'The workflows and workflow content you create with the Conxa app are yours. Subject to your plan capabilities and to the acceptable-use rules in these terms, you may use them and release them to the people and groups in your own workspace.',
+              'That covers what you build, never the tool that built it. Distributing, reselling, white-labeling, or otherwise providing the Conxa app itself, in whole or in part, is not permitted.',
+              'Workflows run on the CONXA engine under the licence above. You must not modify, repackage, or strip the engine, and you must not represent it as your own software.',
             ],
           },
         ],
@@ -1426,9 +1337,9 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'You retain ownership of workflow recordings, workflow names, step descriptions, screenshots, skill package metadata, package content, support materials, and other content you submit or create through CONXA.',
-              'You grant CONXA the rights needed to host, process, transmit, analyze, compile, package, update, support, secure, and operate that content for the service. This includes using the service providers, AI model providers and video-analysis provider named in the Privacy Policy.',
-              'You represent that you have the rights and permissions needed to record workflows, automate the target application, publish packages, distribute installers, and process any data involved in those workflows.',
+              'You retain ownership of workflow recordings, workflow names, step descriptions, screenshots, workflow metadata, workflow content, support materials, and other content you submit or create through CONXA.',
+              'You grant CONXA the rights needed to host, process, transmit, analyze, compile, update, support, secure, and operate that content for the service. This includes using the service providers, AI model providers and video-analysis provider named in the Privacy Policy.',
+              'You represent that you have the rights and permissions needed to record workflows, automate the target application, submit and release workflows, and process any data involved in those workflows.',
             ],
           },
         ],
@@ -1440,7 +1351,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA skills execute on the end user machine through a local runtime. You are responsible for ensuring that each end user is authorized to access the target application and perform the workflow being automated.',
+              'CONXA workflows run on the computer of the person who runs them, through the local engine. You are responsible for ensuring that each person is authorized to access the target application and perform the workflow being automated.',
               'You are responsible for endpoint security, operating system permissions, target-site account controls, browser session hygiene, and compliance with your own contracts and policies for the software being operated.',
             ],
           },
@@ -1454,7 +1365,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Paid plans are subscription services unless an order form says otherwise. Self-serve paid checkout uses Cashfree or another payment provider. Enterprise plans may use custom procurement, invoicing, and written commercial terms.',
-              'Plan limits may include seats, machines/devices, Conxa Execute seats, monthly builds, and AI token allowances, along with which capabilities a plan unlocks — internal or external distribution, dashboard and audit-log depth, and bring-your-own-key. CONXA may enforce these limits automatically through the dashboard, Build Studio, backend APIs, or support processes.',
+              'Plan limits may include seats, computers, monthly builds, and AI credits, along with which capabilities a plan unlocks, such as dashboard and audit-log depth. Every plan can use the company’s own AI. CONXA may enforce these limits automatically through the dashboard, the Conxa app, backend APIs, or support processes.',
               'Taxes, payment fees, foreign exchange costs, and bank charges may apply depending on the payment method, jurisdiction, and customer setup.',
             ],
           },
@@ -1468,7 +1379,7 @@ export const publicDocs = [
             type: 'bullets',
             items: [
               'Do not use CONXA to access systems without authorization.',
-              'Do not publish installers or packages that contain passwords, session cookies, malware, credential stealers, or intentionally harmful automation.',
+              'Do not submit workflows that contain passwords, session cookies, malware, credential stealers, or intentionally harmful automation.',
               'Do not bypass rate limits, plan limits, security controls, workspace boundaries, or technical restrictions.',
               'Do not use CONXA to violate laws, third-party rights, target-application terms, privacy obligations, or employment policies.',
               'Do not interfere with the service, probe for vulnerabilities without authorization, or attempt to extract another workspace data.',
@@ -1483,8 +1394,8 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA depends on third-party services such as identity providers, payment processors, hosting platforms, model providers, MCP clients, browsers, operating systems, and target applications. Those services may have their own terms and privacy policies.',
-              'CONXA is not responsible for target-application behavior, target-application availability, customer endpoint configuration, MCP client changes, or third-party provider outages outside CONXA control.',
+              'CONXA depends on third-party services such as identity providers, payment processors, hosting platforms, model providers, browsers, operating systems, and target applications. Those services may have their own terms and privacy policies.',
+              'CONXA is not responsible for target-application behavior, target-application availability, customer endpoint configuration, or third-party provider outages outside CONXA control.',
             ],
           },
         ],
@@ -1642,12 +1553,12 @@ export const publicDocs = [
       },
       {
         id: 'runtime-storage',
-        title: 'Runtime browser storage is different',
+        title: 'Browser storage used by runs is different',
         blocks: [
           {
             type: 'paragraphs',
             items: [
-              'This Cookie Policy is about the CONXA website and cloud dashboard. It is not the same as target-application browser session storage used by Build Studio or the runtime. Target-application browser sessions are local workflow execution state and are handled under the privacy and security docs.',
+              'This Cookie Policy is about the CONXA website and cloud dashboard. It is not the same as target-application browser session storage used by the Conxa app. Target-application browser sessions are local workflow state and are handled under the privacy and security docs.',
             ],
           },
         ],
@@ -1665,7 +1576,7 @@ export const publicDocs = [
     lastUpdated: UPDATED,
     readingTime: '9 min read',
     summary: [
-      'Four plans: Trial, Team, Business and Enterprise. Each has visible limits for Builder seats, Conxa Execute licences, machines, builds and AI tokens. People who run workflows through AI agents such as Claude are not limited.',
+      'Four plans: Trial, Team, Business and Enterprise. Each has visible limits for Builder seats, computers, builds and AI credits. Every plan can use the company’s own AI for building and for running.',
       'Self-serve checkout uses Cashfree. Enterprise customers can use custom procurement and written order forms.',
       'Refunds are reviewed case by case unless mandatory law or a signed agreement requires a different result.',
     ],
@@ -1680,7 +1591,7 @@ export const publicDocs = [
             rows: [
               [
                 'Trial',
-                'A 30-day trial to prove the product works, on one machine, before bringing it to a team.',
+                'A 30-day trial to prove the product works, on one computer, before bringing it to a team.',
                 'No paid subscription required.',
               ],
               [
@@ -1690,12 +1601,12 @@ export const publicDocs = [
               ],
               [
                 'Business',
-                'An enterprise running its own cross-system processes, or a team scaling as a distribution channel — more Builder seats, Execute licences, compile volume and AI tokens, plus the full dashboard.',
+                'An enterprise running its own cross-system processes — more Builder seats, compile volume and AI credits, plus the full dashboard.',
                 'Monthly or yearly self-serve subscription where checkout is available.',
               ],
               [
                 'Enterprise',
-                'A SaaS vendor or consultancy shipping to its own customers — white-label installers, bring-your-own-key, custom seats, support, and usage overrides.',
+                'A larger company or consultancy with custom needs — custom seats, support, and usage overrides.',
                 'Custom annual or contract terms.',
               ],
             ],
@@ -1709,18 +1620,17 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Builder seats: people who build and edit workflows in Build Studio. Your admin assigns them and decides which groups each one may use.',
-              'Machines: distinct devices a workspace can build from — the control that keeps a trial from becoming a free seat.',
-              'Conxa Execute licences: ten for each Builder seat (one on the trial). Builders use Execute without taking one.',
-              'AI agent users: people who run workflows through Claude or another AI agent are unlimited and need no licence. They still need your admin’s permission.',
+              'Builder seats: people who build and edit workflows in Conxa. Your admin assigns them and decides which groups each one may use.',
+              'Computers: distinct devices a workspace can build from — the control that keeps a trial from becoming a free seat.',
+              'People who only run workflows need no seat. They still need your admin’s permission.',
               'Builds: monthly fresh workflow compiles.',
-              'AI tokens: a monthly allowance used by questions, workflow edits, repairs and Conxa Execute chat. Your admin can set limits per person and per app.',
+              'AI credits: a monthly allowance used by questions, workflow edits, repairs, chat and reading a spreadsheet when the workspace uses Conxa’s AI. Your admin can set limits per person and per app. Jobs set to the company’s own AI do not use credits.',
             ],
           },
           {
             type: 'paragraphs',
             items: [
-              'Local workflow creation, local workflow recording, deterministic edits, reorder/delete/input edits, validation edits, sign-off, and package builds before quota-gated cloud actions are not intended to be billed as separate public meters.',
+              'Local workflow creation, local workflow recording, deterministic edits, reorder/delete/input edits, validation edits, sign-off, and test runs before quota-gated cloud actions are not intended to be billed as separate public meters.',
             ],
           },
         ],
@@ -1773,8 +1683,8 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'If a payment fails, CONXA or the payment provider may retry the charge, ask for a new payment method, restrict paid features, downgrade the plan, suspend package publishing, or terminate access after notice where practical.',
-              'Previously installed runtimes may continue to hold local skill packages, but cloud-hosted updates, dashboard access, compile assistance, and hosted installer operations may be restricted when a workspace is unpaid or suspended.',
+              'If a payment fails, CONXA or the payment provider may retry the charge, ask for a new payment method, restrict paid features, downgrade the plan, suspend submitting workflows, or terminate access after notice where practical.',
+              'Computers may continue to hold workflows they already received, but new releases, dashboard access, compile assistance, and sign-in sync may be restricted when a workspace is unpaid or suspended.',
             ],
           },
         ],
@@ -1812,12 +1722,12 @@ export const publicDocs = [
     title: 'Acceptable Use Policy',
     eyebrow: 'Legal',
     description:
-      'Rules for safe, lawful, and authorized use of CONXA workflow recording, packaging, installers, runtime, and cloud services.',
+      'Rules for safe, lawful, and authorized use of CONXA workflow recording, the Conxa app, the local engine, and cloud services.',
     lastUpdated: LAST_UPDATED,
     readingTime: '7 min read',
     summary: [
       'Use CONXA only for workflows and systems you are authorized to operate.',
-      'Do not publish packages or installers containing credentials, malware, or intentionally harmful automation.',
+      'Do not submit workflows containing credentials, malware, or intentionally harmful automation.',
       'Do not bypass plan, security, workspace, or target-application controls.',
     ],
     sections: [
@@ -1857,7 +1767,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Customers are responsible for reviewing compiled workflows before distribution, confirming that installers go only to authorized users, and ensuring that end users understand what a skill will do before execution.',
+              'Customers are responsible for reviewing compiled workflows before release, releasing them only to authorized people, and ensuring that people who run a workflow understand what it will do before they run it.',
               'Customers must maintain appropriate access controls in the target application. CONXA cannot determine whether a particular end user should be allowed to perform a business action inside the customer product.',
             ],
           },
@@ -1870,7 +1780,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA may investigate suspected misuse and may suspend accounts, revoke hosted installers, restrict package sync, remove content, contact workspace admins, or terminate service where misuse creates legal, security, operational, or reputational risk.',
+              'CONXA may investigate suspected misuse and may suspend accounts, revoke sign-in sync, restrict releases, remove content, contact workspace admins, or terminate service where misuse creates legal, security, operational, or reputational risk.',
             ],
           },
         ],
@@ -1882,7 +1792,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              `Report suspected abuse to ${SUPPORT_EMAIL}. Include the workspace, company slug, installer URL, timestamps, and a concise description of the concern.`,
+              `Report suspected abuse to ${SUPPORT_EMAIL}. Include the workspace, workflow name, timestamps, and a concise description of the concern.`,
             ],
           },
         ],
@@ -1912,7 +1822,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'In many business use cases, the customer decides what workflows to record, what target application is used, who receives the installer, and what data is processed during execution. For that customer-controlled workflow data, the customer is typically the primary decision-maker.',
+              'In many business use cases, the customer decides what workflows to record, what target application is used, who is allowed to run them, and what data is processed during execution. For that customer-controlled workflow data, the customer is typically the primary decision-maker.',
               'CONXA makes independent decisions for account administration, billing records, fraud prevention, service security, product analytics, support operations, and legal compliance. For those areas, CONXA may act as an independent controller or equivalent role depending on applicable law.',
             ],
           },
@@ -1933,17 +1843,17 @@ export const publicDocs = [
               ],
               [
                 'Compilation',
-                'A copy of the recording video, workflow metadata, screenshots, DOM-derived context, validation intent, logs.',
-                'Create and repair skill packages requested by the customer.',
+                'A copy of the recording video, workflow metadata, screenshots, page signals, validation intent, logs.',
+                'Create and repair workflows requested by the customer.',
               ],
               [
-                'Package hosting',
-                'Skill package content, company slug, package versions, installer metadata.',
-                'Distribute package updates and hosted installers.',
+                'Workflow hosting',
+                'Workflow content, workflow versions, groups, approval and release records.',
+                'Deliver approved versions to the people they are released to.',
               ],
               [
-                'Telemetry',
-                'Run status, timing, skill version, compact error and recovery information, computer name and user name.',
+                'Run reports',
+                'Run status, timing, workflow version, the kind of failure and the step that stopped, computer name and user name. Never typed values or text read from a page.',
                 'Show product health and support reliability improvements.',
               ],
               [
@@ -1962,7 +1872,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'CONXA uses subprocessors for hosting, identity, payments, email, video analysis, AI models and downloads. The Privacy Policy names each one and what it receives: Render, Vercel, Clerk, Cashfree, Resend, TwelveLabs, OpenRouter, DeepSeek, Z.ai, Anthropic, OpenAI, GitHub, Microsoft, SourceForge and Google.',
+              'CONXA uses subprocessors for hosting, identity, payments, email, video analysis, AI models and downloads. The Privacy Policy names each one and what it receives: Render, Vercel, Clerk, Cashfree, Resend, TwelveLabs, OpenRouter, DeepSeek, Z.ai, Anthropic, OpenAI, GitHub, Hugging Face, Microsoft and Google.',
               'Enterprise customers that require a named subprocessor list, notice period, audit terms, cross-border transfer terms, or region-specific controls should capture those requirements in a signed data processing addendum.',
             ],
           },
@@ -1975,7 +1885,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Target-application browser sessions are not normal cloud processing inputs. They are local Build Studio or runtime state. Published package output should exclude auth files and browser storage state.',
+              'Target-application browser sessions are not normal cloud processing inputs. They are local Conxa app state. Build output excludes auth files and browser storage state.',
               'If a customer voluntarily sends logs, screenshots, or files to support, those materials become support data and may be processed for troubleshooting.',
             ],
           },
@@ -2065,9 +1975,9 @@ export const publicDocs = [
             type: 'bullets',
             items: [
               'Workspace name or account email.',
-              'Company slug, workflow name, installer version, or runtime version if relevant.',
+              'Workflow name and version, or app version, if relevant.',
               'Exact error message, timestamp, and what you expected to happen.',
-              'Whether the issue affects Build Studio, Conxa Cloud, installer download, runtime sync, or local execution.',
+              'Whether the issue affects building, Conxa Cloud, sign-in sync, or running a workflow.',
               'Logs or screenshots that do not contain passwords, cookies, tokens, or confidential customer data.',
             ],
           },
@@ -2080,7 +1990,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'For suspected security issues, include concise reproduction steps, affected route or package slug, impact, and whether tokens, installers, or packages may have been exposed. Do not run intrusive testing against CONXA systems without written authorization.',
+              'For suspected security issues, include concise reproduction steps, affected route or workflow, impact, and whether tokens or workflows may have been exposed. Do not run intrusive testing against CONXA systems without written authorization.',
             ],
           },
         ],
@@ -2119,8 +2029,8 @@ export const publicDocCategories = [
     id: 'product',
     title: 'Product docs',
     description:
-      'How Conxa supports Claude Desktop automation, where work happens, and how packages reach installed runtimes.',
-    slugs: ['platform', 'claude-automation', 'build-studio', 'build-studio-guide', 'cloud', 'runtime'],
+      'How Conxa works: building, approval, release, and runs on your own computer.',
+    slugs: ['platform', 'build-studio', 'build-studio-guide', 'cloud', 'runtime'],
   },
   {
     id: 'trust',

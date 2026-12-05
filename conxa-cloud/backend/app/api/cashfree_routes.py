@@ -42,8 +42,8 @@ def _plan_features(tier: str) -> list[str]:
     """Derive the human-readable feature list from the single source of truth
     (``PLAN_LIMITS`` in the entitlements service) so pricing copy can never drift
     from what is actually enforced. Order mirrors the capability ladder in
-    docs/PRD.md §11: reach (seats/machines), spend (credits/tokens), then what
-    the plan unlocks (distribution, ops depth, retention, BYOK)."""
+    docs/PRD.md §11: reach (seats/computers), spend (credits/tokens), then what
+    the plan unlocks (ops depth, retention). Every plan can use the company's own AI."""
     limits = PLAN_LIMITS.get(tier, {})
 
     # Enterprise carries 0 for the numeric limits because they come from contractual
@@ -57,8 +57,8 @@ def _plan_features(tier: str) -> list[str]:
 
     def _machine(n: int | None) -> str:
         if n is None:
-            return "Unlimited machines"
-        return "Machines agreed per contract" if n == 0 else f"{n} machine" + ("s" if n != 1 else "")
+            return "Unlimited computers"
+        return "Computers agreed per contract" if n == 0 else f"{n} computer" + ("s" if n != 1 else "")
 
     def _credits(n: int | None) -> str:
         return "Unlimited builds/month" if n is None else f"{n} builds/month"
@@ -69,16 +69,6 @@ def _plan_features(tier: str) -> list[str]:
         if n >= 1_000_000:
             return f"{n // 1_000_000}M AI tokens/month"
         return f"{n // 1_000}K AI tokens/month"
-
-    def _execute(n: int | None) -> str:
-        if n is None:
-            return "Unlimited Conxa Execute licences"
-        return f"{n} Conxa Execute licence" + ("s" if n != 1 else "")
-
-    def _distribution(dist: str, white_label: bool) -> str:
-        if dist != "external":
-            return "Internal distribution only"
-        return "External distribution, white-label" if white_label else "External distribution, Conxa-branded"
 
     def _ops(ops_tier: str) -> str:
         return {"none": "No ops dashboard", "basic": "Basic dashboard", "full": "Full dashboard, drift detection, audit export"}.get(
@@ -92,18 +82,16 @@ def _plan_features(tier: str) -> list[str]:
 
     features = [
         _seat(limits.get("seats")).replace("seat", "Builder seat"),
-        _execute(limits.get("execute_seats")),
-        "Unlimited users through Claude and other AI agents",
+        "Unlimited people who only run workflows",
         _machine(limits.get("machines")),
         _credits(limits.get("compile_credits")),
         _tokens(limits.get("human_edit_tokens")),
-        _distribution(str(limits.get("distribution") or "internal"), bool(limits.get("white_label"))),
         _ops(str(limits.get("ops_tier") or "none")),
         _retention(limits.get("analytics_retention_days")),
     ]
     features.append("Group permissions and admin approval")
-    if limits.get("byok"):
-        features.append("Bring your own key (Azure OpenAI)")
+    features.append("Your own AI for building and running (provider key, company gateway or local model)")
+    if tier in ("enterprise", "development"):
         features.append("Keep workflow data local, or in your own S3-compatible storage")
     return features
 

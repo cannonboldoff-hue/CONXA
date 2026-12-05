@@ -2076,11 +2076,10 @@ Response:
   "meters": {
     "seats": {"used": 2, "limit": 3, "remaining": 1, "unlimited": false},
     "machines": {"used": 1, "limit": 3, "remaining": 2, "unlimited": false},
-    "execute_seats": {"used": 4, "limit": 25, "remaining": 21, "unlimited": false},
     "compile_credits": {"used": 42, "limit": 200, "remaining": 158, "unlimited": false},
     "human_edit_tokens": {"used": 230000, "limit": 2500000, "remaining": 2270000, "unlimited": false},
     "ai_usage_credits": {"used": 230000, "limit": 2500000, "remaining": 2270000, "unlimited": false},
-    "execute_chat_tokens": {"used": 12000, "limit": null, "remaining": null, "unlimited": true}
+    "running_ai_tokens": {"used": 12000, "limit": null, "remaining": null, "unlimited": true}
   },
   "capabilities": {
     "distribution": "external",
@@ -2134,42 +2133,10 @@ class itself: `usage_class="ai_credits"` is canonical, `"human_edit"` stays a pe
 already-installed Studios and is normalized to `ai_credits` when metered. New counters are written as
 `ai_credits_{input_tokens,output_tokens,requests}`; reads still sum the legacy `human_edit_*` counters,
 so no stored monthly row is migrated. An exhausted pool answers 402 `ai_credits_exceeded` to callers
-that sent `ai_credits`, and the unchanged `human_edit_pool_exceeded` to legacy `human_edit` and
-`execute_chat` callers. A new Studio that gets `400 invalid_usage_class` from an older cloud retries once
+that sent `ai_credits`, and the unchanged `human_edit_pool_exceeded` to legacy `human_edit` callers. A new Studio that gets `400 invalid_usage_class` from an older cloud retries once
 as `human_edit`.
 
-**Added 2026-09-16 — `execute_seats`.** New numeric meter: people a workspace has granted Conxa
-Execute access to via `POST /entitlements/execute-grants` below, independent of Build Studio org
-membership. See `docs/TRD.md` §13.7 for the full grant/claim/shared-pool design.
-
-**Added 2026-09-17 — `execute_chat_tokens`.** Line-item breakdown only, always `limit: null,
-unlimited: true` — Conxa Execute's chat usage draws from the exact same pool `ai_usage_credits`
-gates, it is not a second quota. `ai_usage_credits`'s own `used` figure already includes it.
-
-**GET /api/v1/entitlements/execute-grants** (owner/admin) — `{"grants": [{grant_id, email, status,
-granted_at, claimed_at, revoked_at, ...}]}`, newest first. Includes revoked/claimed grants for history.
-
-**POST /api/v1/entitlements/execute-grants** (owner/admin) — `{"email": str}` → creates (or, for a
-repeat invite to the same still-pending email, idempotently returns) a `pending` grant, checked
-against the `execute_seats` cap. No `invite_url` in the response (removed 2026-09-17) — since Conxa
-Execute and the Cloud Dashboard share one Clerk app, the grant auto-claims by verified email on that
-person's next Conxa Execute sign-in, nothing to send them.
-
-**POST /api/v1/entitlements/execute-grants/revoke** (owner/admin) — `{"grant_id": str}` → frees the
-slot immediately and clears the pool binding if it had already been claimed.
-
-**POST /api/v1/entitlements/execute-grants/claim** (any signed-in Cloud Dashboard user) — `{"grant_id":
-str}` → claims a grant made out to the caller's own email. Phase-1 fallback path; the normal path is
-automatic (`GET /api/v1/execute/contexts` below).
-
-**GET /api/v1/execute/contexts** (any signed-in user, added 2026-09-17) — `{"contexts": [{workspace_id,
-workspace_name, kind: "member"|"grant", credits_remaining}], "active_workspace_id": str}`.
-Conxa Execute's context switcher: every Clerk organisation the caller belongs to (`member`) and every
-workspace where they hold a claimed Execute seat (`grant`). The caller's own personal workspace is listed
-(as `kind: "member"`, name "Personal") only when they have neither, i.e. a solo user; it is dropped for
-anyone on a team or seat (decision 2026-09-25).
-Also auto-claims any `pending` grant matching the caller's verified email as a side effect. See
-`docs/TRD.md` §13.7.
+**Changed 2026-12-06 — Running AI usage.** `execute_seats`, the execute-grant routes (`/entitlements/execute-grants[/revoke|/claim]`) and `GET /api/v1/execute/contexts` are gone, along with `x-conxa-client: conxa-execute` and `target_workspace_id`. The meter `execute_chat_tokens` is now `running_ai_tokens`: a line-item breakdown only (`limit: null`, `unlimited: true`) of the Running AI's draw on the same shared AI credits pool; `ai_usage_credits.used` includes it. An exhausted pool answers `402 ai_credits_exceeded` for `ai_credits` and `running_ai` callers. See `docs/TRD.md` §13.7.
 
 **POST /api/v1/usage/compile/reserve**
 
@@ -2282,7 +2249,7 @@ takeover; there is no longer a *count* limit on how many slugs a workspace may c
 optional object (e.g. `{"seats": 99}`) stored on the billing record as-is and validated per key when read
 (`_limits_from_billing`); it replaces earlier overrides, `{}` clears them, omitting it leaves them alone.
 The response `limits` is the effective result. Enterprise with no overrides gets Pro's numbers (seats 10,
-machines 10, Execute seats 100, AI credits 10M) as a floor.
+machines 10, AI credits 10M) as a floor.
 
 ### 5.4 Billing
 
@@ -2402,7 +2369,7 @@ call failed. The upstream request is OpenRouter's alpha Decisions API (`POST htt
 `llm_decisions_model`, `llm_decisions_api_key`.
 A workspace on its own Building AI gets `409 company_ai_required` from every proxy route.
 
-From the desktop app, `usage_class: "execute_chat"` is accepted only with `task: "run_chat"` or `"run_list_match"` (and those only with it); it draws on the AI allowance and registers no machine.
+From the desktop app, `usage_class: "running_ai"` is accepted only with `task: "run_chat"` or `"run_list_match"` (and those only with it); it draws on the AI allowance and registers no machine.
 
 **`POST /api/v1/llm/proxy/text/stream` and `/vision/stream`** (BUILD-26 stage c) — same request
 body as above, for a task that wants its reply streamed (currently only `copilot_reply`). Response
@@ -3176,8 +3143,8 @@ erDiagram
 | `component_versions` | `conxa_runtime`, `conxa_app`, `skill_packs:{company}:{skill}` | `ComponentVersion`/`SkillVersion` dict (version, released_at, files[], rollout, min_host/min_runtime) | 5.8 unified manifest — written by CI + `publish_routes.py`, read by `_compose_manifest()` |
 | `manifest` | `current` (composed+signed `UnifiedManifest`), `skill_pack_index` (list of `{company}:{skill}` identifiers), `minimum_versions`, `compatibility` | 5.8 unified manifest — `skill_pack_index` exists because the filesystem-fallback KV store hashes keys, so `component_versions` entries for skills can't be discovered by scanning keys directly |
 | `workspace_devices` | `{workspace_id}:{machine_hash}` | `{workspace_id, machine_hash, last_ip, first_seen, last_seen, revoked?}` | 5.3 machine binding — `machine_hash` is SHA-256 of the Windows `MachineGuid`, never the raw ID. Added 2026-08-08 |
-| `execute_grants` | `{grant_id}` | `{grant_id, workspace_id, email, status, granted_at, granted_by, claimed_at, claimed_user_id, revoked_at, revoked_by}` | §5.3 / `docs/TRD.md` §13.7 — Execute seat grants, auto-claimed by email (no invite link since 2026-09-17). Added 2026-09-16 |
-| `execute_grant_by_user` | `{claimed_user_id}` | `{grant_id, workspace_id, email, claimed_at}` | §5.3 / `docs/TRD.md` §13.7 — O(1) primary-pool-binding lookup keyed by the claiming Clerk `user_id`, written on claim, cleared on revoke. Added 2026-09-16 |
+| `execute_grants` | — | Removed 2026-12-06 (Execute seat grants). Left unread in old stores. | — |
+| `execute_grant_by_user` | — | Removed 2026-12-06 (Execute seat grants). Left unread in old stores. | — |
 | `workspace_ai` | `{workspace_id}` | `{building, running}`, each `{source: "conxa"}` or `{source: "company", endpoint, model, vision_model, auth, video, key: {nonce_b64, ciphertext_b64}}` | TRD §13.9 |
 | `audit/{workspace_id}` | `{YYYY-MM}` | array of `{id, workspace_id, user_id, actor?, action, resource_type, resource_id, metadata, created_at}` | Append-only audit trail (TRD §13.10) |
 | `legal_acceptances` | `{user_id}:{version}` | `{id, user_id, email, name, workspace_id, workspace_slug, workspace_name, role, auth_provider, identity_source, version, document_hashes, documents[], accepted_at, accepted_at_iso, client_ip, user_agent, app_version, machine_hash}` | §5.14 Build Studio legal acceptance — **write-once**, one row per (user, terms version); a repeat acceptance returns the existing row rather than overwriting it, so the stored timestamp is always the moment the person actually agreed. Deliberately *not* stored only in `saas.audit_events`, which is a global 500-entry ring buffer — an acceptance mirrored there for the Audit page (`legal.accepted`) would be evicted long before it was needed as evidence. Added 2026-08-29 |

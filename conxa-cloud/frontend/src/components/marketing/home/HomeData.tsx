@@ -54,8 +54,8 @@ export function HomeData() {
         <p className="mt-1">
           Your saved logins are never uploaded or put into a task. Reports about each run never include screenshots
           or anything that was typed in. If an unexpected pop-up appears, the words in its title and the names of its
-          buttons may be reported, with numbers, email addresses and quoted text taken out. If you chat with the
-          built-in AI in the Conxa Execute app, the chat goes through Conxa to an AI company.
+          buttons may be reported, with numbers, email addresses and quoted text taken out. If you chat in
+          the Conxa app, the chat goes to the AI your company chose: Conxa’s AI, your company’s own, or a small model on your computer.
         </p>
       </details>
     </section>

@@ -32,7 +32,7 @@ function docsIndexStructuredData() {
     name: 'CONXA docs',
     url: absoluteUrl('/docs'),
     description:
-      'Public CONXA documentation for Claude Desktop automation, MCP, local execution, security, privacy, billing, and support.',
+      'Public CONXA documentation for building and running browser workflows on your own computer, security, privacy, billing, and support.',
     publisher: sitePublisher,
     hasPart: publicDocs.map((doc) => ({
       '@type': 'TechArticle',
@@ -360,8 +360,8 @@ export function DocsIndex() {
                 Public product, trust, legal, billing, and support docs.
               </h1>
               <p className="mt-5 text-base leading-7 text-zinc-400">
-                Customer-facing documentation for Claude Desktop automation, MCP, local browser
-                workflow execution, data movement, and the policies that govern use of the
+                Customer-facing documentation for building and running browser
+                workflows on your own computer, data movement, and the policies that govern use of the
                 platform.
               </p>
             </header>

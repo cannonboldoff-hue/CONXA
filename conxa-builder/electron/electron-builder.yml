@@ -67,7 +67,7 @@ mac:
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
   notarize: true
-  artifactName: "Conxa-Build-Studio-${version}-${arch}.${ext}"
+  artifactName: "Conxa-${version}-${arch}.${ext}"
 
 # Register the conxa-studio:// OAuth callback scheme in Info.plist (Windows does it in installer.nsh).
 protocols:
@@ -77,7 +77,7 @@ protocols:
 
 nsis:
   # Per-user install: no UAC prompt, no wizard, silent update via quitAndInstall().
-  artifactName: "Conxa-Build-Studio-Setup-${version}.${ext}"
+  artifactName: "Conxa-Setup-${version}.${ext}"
   perMachine: false
   oneClick: true
   shortcutName: Conxa

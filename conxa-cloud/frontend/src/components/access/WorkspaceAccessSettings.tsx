@@ -32,17 +32,17 @@ const FIELDS = [
 const toMillions = (value?: number | null) => (value == null ? '' : String(value / 1_000_000))
 const fromMillions = (value: string) => (value === '' ? null : Math.round(Number(value) * 1_000_000))
 
-/** Agent sign-in, per-app AI limits and where synced work is kept. Admin only. */
+/** Per-job AI limits and where synced work is kept. Admin only. */
 export function WorkspaceAccessSettings() {
   const client = useQueryClient()
   const peopleQ = useQuery({ queryKey: ['people'], queryFn: fetchPeople, retry: false })
   const storageQ = useQuery({ queryKey: ['storage'], queryFn: fetchStorage, retry: false })
   const [form, setForm] = useState<Record<string, string>>({})
-  const [limits, setLimits] = useState({ studio: '', execute: '' })
+  const [limits, setLimits] = useState({ studio: '', chat: '' })
 
   useEffect(() => {
     const channel = peopleQ.data?.settings.channel_limits ?? {}
-    setLimits({ studio: toMillions(channel.studio), execute: toMillions(channel.execute) })
+    setLimits({ studio: toMillions(channel.studio), chat: toMillions(channel.chat) })
   }, [peopleQ.data])
 
   const act = useMutation({
@@ -64,9 +64,9 @@ export function WorkspaceAccessSettings() {
       <div>
         <h2 className="text-base font-semibold text-white">Access and AI limits</h2>
         <div className="mt-4 flex flex-wrap items-end gap-3">
-          {(['studio', 'execute'] as const).map((channel) => (
+          {(['studio', 'chat'] as const).map((channel) => (
             <label key={channel} className="flex flex-col gap-1">
-              {channel === 'studio' ? 'Build Studio' : 'Conxa Execute'} limit (million tokens a month)
+              {channel === 'studio' ? 'Building' : 'Chat and lists'} limit (million tokens a month)
               <Input
                 type="number"
                 min="0"
@@ -82,7 +82,7 @@ export function WorkspaceAccessSettings() {
             onClick={() =>
               act.mutate(() =>
                 saveAccessSettings({
-                  channel_limits: { studio: fromMillions(limits.studio), execute: fromMillions(limits.execute) },
+                  channel_limits: { studio: fromMillions(limits.studio), chat: fromMillions(limits.chat) },
                 }),
               )
             }

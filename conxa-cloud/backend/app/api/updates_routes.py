@@ -98,7 +98,7 @@ _STUDIO_VERSION = os.environ.get("CONXA_STUDIO_VERSION", "studio-v1.0.0")
 _STUDIO_BARE_VERSION = re.sub(r"^studio-v", "", _STUDIO_VERSION).lstrip("v")
 _STUDIO_WIN_URL = os.environ.get(
     "CONXA_STUDIO_WIN_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Build-Studio-Setup-{_STUDIO_BARE_VERSION}.exe",
+    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Setup-{_STUDIO_BARE_VERSION}.exe",
 )
 _STUDIO_WIN_SHA256 = os.environ.get("CONXA_STUDIO_WIN_SHA256", "")
 _STUDIO_WIN_SHA512 = os.environ.get("CONXA_STUDIO_WIN_SHA512", "")
@@ -113,11 +113,11 @@ _STUDIO_LATEST_YML_URL = os.environ.get(
 # macOS builds (dmg for a first install, zip for the in-app updater; one pair per chip).
 _STUDIO_MAC_ARM64_URL = os.environ.get(
     "CONXA_STUDIO_MAC_ARM64_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Build-Studio-{_STUDIO_BARE_VERSION}-arm64.dmg",
+    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-{_STUDIO_BARE_VERSION}-arm64.dmg",
 )
 _STUDIO_MAC_X64_URL = os.environ.get(
     "CONXA_STUDIO_MAC_X64_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Build-Studio-{_STUDIO_BARE_VERSION}-x64.dmg",
+    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-{_STUDIO_BARE_VERSION}-x64.dmg",
 )
 _STUDIO_LATEST_MAC_YML_URL = os.environ.get(
     "CONXA_STUDIO_LATEST_MAC_YML_URL",

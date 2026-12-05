@@ -309,7 +309,7 @@ class Backend(
             self._cloud_api,
             token_provider=lambda: self._auth_service().get_token(),
             client_header=os.environ.get("CONXA_PROXY_CLIENT", "build-studio"),
-            usage_class="execute_chat",
+            usage_class="running_ai",
             company_ai=self._running_ai,
         )
         return client.route_text(task, payload, 30_000)

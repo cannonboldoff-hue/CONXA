@@ -4,8 +4,8 @@ The organization's pool is still counted by ``entitlements``. This adds the limi
 sets on a person or a channel, and the breakdowns the Usage page shows. Compile calls are
 paid for by Compile Credits: they are recorded here and never taken from the AI allowance.
 
-Channels: ``studio`` (Builder chat and workflow edits), ``execute`` (Conxa Execute chat),
-``compile``. External AI agents use the customer's own model, so they have no channel here.
+Channels: ``studio`` (Builder chat and workflow edits), ``chat`` (the Running AI: chat and
+reading a list), ``compile``. A job on the company's own AI is not metered here.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from app.services.saas import billing_for_workspace
 _ROLLUP = "ai_usage"
 _COMPILES = "compile_usage"
 
-CHANNELS = ("studio", "execute", "compile")
+CHANNELS = ("studio", "chat", "compile")
 
 # USD per 1M tokens (input, output) and per video hour, checked 2026-11-28. See docs/cost_model.md.
 _DEFAULT_TOKEN_PRICE = (0.364, 17.49)

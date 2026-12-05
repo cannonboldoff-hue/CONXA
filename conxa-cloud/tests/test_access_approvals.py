@@ -20,7 +20,6 @@ client = TestClient(app)
 ORG = "org_acme"
 SLUG = "org_acme"
 STUDIO = settings.clerk_studio_client_ids.split(",")[0]
-EXECUTE = settings.clerk_execute_client_ids.split(",")[0]
 SALES = "11111111-1111-1111-1111-111111111111"
 HR = "22222222-2222-2222-2222-222222222222"
 
@@ -36,8 +35,6 @@ def _claims(token: str) -> dict:
     claims = {"sub": "u_" + email.split("@")[0], "org_id": ORG, "org_role": f"org:{role}", "email": email}
     if kind == "studio":
         claims["client_id"] = STUDIO
-    elif kind == "execute":
-        claims["client_id"] = EXECUTE
     return claims
 
 
@@ -65,7 +62,7 @@ def _invite(email: str, roles: dict, groups: dict | None = None):
 
 def _setup_people():
     assert _invite(SAM, {"builder": True}, {SALES: ["view", "create", "edit", "submit"]}).status_code == 200
-    assert _invite(RIA, {"agent": True, "execute": True}, {SALES: ["run"]}).status_code == 200
+    assert _invite(RIA, {"runner": True}, {SALES: ["run"]}).status_code == 200
 
 
 def _put_group(gid: str, name: str, headers=BUILDER):
@@ -106,9 +103,8 @@ def _delta(token: str, install: str = "m1"):
 # ── admin is the dashboard only ─────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("kind", ["studio", "execute"])
-def test_desktop_app_token_is_never_admin_even_for_an_org_admin(kind):
-    headers = _as(ADMIN_EMAIL, "admin", kind)
+def test_desktop_app_token_is_never_admin_even_for_an_org_admin():
+    headers = _as(ADMIN_EMAIL, "admin", "studio")
     for method, path in (("get", "/api/v1/people"), ("get", "/api/v1/approvals")):
         res = getattr(client, method)(path, headers=headers)
         assert res.status_code == 403, (path, res.text)
@@ -123,24 +119,17 @@ def test_org_member_in_dashboard_is_not_admin():
 # ── seats and licences ──────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("seats,licences", [(1, 10), (5, 50), (10, 100), (20, 200)])
-def test_execute_licences_are_ten_per_builder_seat(seats, licences):
-    upsert_billing(ORG, {"plan": "pro", "entitlement_overrides": {"seats": seats}})
-    assert access.limits_for(ORG)["execute_seats"] == licences
-
-
-def test_trial_is_one_builder_and_one_execute_licence():
+def test_trial_is_one_builder_and_runners_are_unlimited():
     upsert_billing(ORG, {"plan": "free"})
     assert _invite(SAM, {"builder": True}).status_code == 200
     assert _invite(EVE, {"builder": True}).json()["detail"] == "seat_limit_exceeded"
-    assert _invite(RIA, {"execute": True}).status_code == 200
-    assert _invite(EVE, {"execute": True}).json()["detail"] == "execute_seat_limit_exceeded"
+    for n in range(5):
+        assert _invite(f"runner{n}@acme.test", {"runner": True}).status_code == 200
 
 
-def test_builders_use_execute_without_a_licence_and_revoke_frees_the_seat():
+def test_revoking_a_builder_frees_the_seat():
     upsert_billing(ORG, {"plan": "free"})
-    _invite(SAM, {"builder": True, "execute": True})
-    assert access.execute_license_count(ORG) == 0
+    _invite(SAM, {"builder": True, "runner": True})
     assert client.post(f"/api/v1/people/{SAM}/revoke", headers=ADMIN).status_code == 200
     assert access.builder_count(ORG) == 0
     assert _invite(EVE, {"builder": True}).status_code == 200
@@ -281,7 +270,6 @@ def test_signed_in_machine_gets_only_the_groups_that_person_may_run():
     _live_skill()
     token = _sign_in_machine(RIA)
     assert [s["name"] for s in _delta(token).json()["skills"]] == ["quote"]
-    assert access.execute_license_count(ORG) == 1  # signing a machine in takes no licence
 
     access.set_group_access(ORG, SALES, {SAM: ["view"]})
     assert _delta(token, "m2").json()["skills"] == []
@@ -298,16 +286,11 @@ def test_revoking_a_person_empties_their_machine():
 # ── migration ───────────────────────────────────────────────────────────────
 
 
-def test_migration_seeds_existing_grants_once():
+def test_migration_runs_once():
     from app.api.skillpack_storage import record_known_group
-    from app.services.entitlements import create_execute_grant
 
     record_known_group(SLUG, SALES, "Sales")
-    admin = Principal(user_id="u_boss", workspace_id=ORG, workspace_slug=SLUG, workspace_name="Acme",
-                      role="admin", email=ADMIN_EMAIL, auth_provider="clerk")
-    create_execute_grant(admin, RIA)
     access.ensure_migrated(ORG)
-    assert access.groups_for_email(ORG, RIA)[SALES] == ["run"]
     first = access.get_settings(ORG)["migrated_at"]
     access.ensure_migrated(ORG)
     assert access.get_settings(ORG)["migrated_at"] == first

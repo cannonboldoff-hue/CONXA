@@ -19,7 +19,7 @@
 8. [Enterprise UX Considerations](#8-enterprise-ux-considerations)
 9. [Recommended Improvements](#9-recommended-improvements)
 10. [Runner Tray](#10-runner-tray-prod-5-2026-08-26)
-11. [Conxa Execute](#11-conxa-execute-redesign-2026-10-01)
+11. [Conxa Execute (removed; history)](#11-conxa-execute-redesign-2026-10-01)
 
 ---
 
@@ -630,16 +630,7 @@ with a muted dash instead of a cyan tick — a tick beside a negative statement 
 **Meter behavior:** Shows seat usage before member controls. Hard enforcement still requires Conxa-owned invites or Clerk webhook cleanup; raw `OrganizationProfile` alone is metered/audited, not a complete hard gate.
 **Status:** Company-facing team UI is implemented. Member operations remain handled by Clerk organization controls.
 
-**Conxa Execute Seats panel (shipped 2026-09-16; claim flow simplified 2026-09-17):** an
-admin-facing table backed by `GET/POST /api/v1/entitlements/execute-grants` and `POST .../revoke`
-(`docs/TRD.md` §13.7) for granting Conxa Execute access to people independent of Build Studio
-membership, billed against the workspace's shared AI Usage Credits pool. An email form creates a
-`pending` grant; the table shows every grant's status (pending/claimed/revoked) with a
-confirm-guarded Revoke on any non-revoked row. Seat usage is read from the already-fetched
-`meters.execute_seats`. Since Conxa Execute moved onto the same Clerk application as the dashboard
-(2026-09-17, `docs/TRD.md` §3.6), a grant needs no invite link or code at all — it auto-claims the
-next time that email signs into Conxa Execute. The old "Copy link" action and the public
-`app/claim/[grantId]/page.tsx` landing page were removed as part of that change.
+**Conxa Execute Seats panel — removed 2026-12-06.** There is no Execute app and no per-person seat. People are invited as a builder or a runner; running workflows and the Running AI chat need no extra seat, and the chat draws on the shared AI credits.
 
 ---
 

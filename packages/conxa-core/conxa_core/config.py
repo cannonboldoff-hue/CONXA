@@ -338,19 +338,16 @@ class Settings(BaseSettings):
     # unaffected. Tests that need enforcement off flip these per-case.
     entitlements_enforce_compile: bool = True
     entitlements_enforce_human_edit: bool = True
-    entitlements_enforce_distribution: bool = True
     entitlements_enforce_machines: bool = True
     entitlements_enforce_seats: bool = True
-    entitlements_enforce_execute_seats: bool = True
     # Builder seats and per-group permissions (app/services/access.py).
     entitlements_enforce_access: bool = True
     # Build Studio workspace sync. Off until the database can hold it and the privacy policy
     # that describes it is published (docs/cost_model.md section 7, docs/Security.md).
     studio_sync_enabled: bool = False
-    # OAuth client ids of the two desktop apps, comma separated. A token from either one is
+    # OAuth client ids of the desktop app, comma separated. A token from one of them is
     # never treated as the dashboard admin.
     clerk_studio_client_ids: str = "Z7O8UdIVowd3Aegx"
-    clerk_execute_client_ids: str = "Pas7EoTMro1jNvR0"
     entitlements_reservation_ttl_secs: int = 30 * 60
 
     # Production backing services. The local MVP still has file-backed fallbacks.
@@ -369,12 +366,6 @@ class Settings(BaseSettings):
     tracking_hmac_secret: str = ""
     tracking_max_events_per_batch: int = 200
     tracking_max_field_chars: int = 256
-
-    # conxa-execute's Execute Key HMAC secret. An Execute Key is derived from a
-    # purchase's Cashfree order/subscription reference id via
-    # HMAC-SHA256(this secret, order_ref) rather than randomly generated and
-    # stored — nothing sensitive ever touches the database. Empty in dev.
-    execute_key_hmac_secret: str = ""
 
     # Enterprise BYOK (Azure OpenAI) key-at-rest encryption. 32 raw bytes,
     # base64-encoded (e.g. `python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())"`).
@@ -477,16 +468,6 @@ class Settings(BaseSettings):
     # Note: compile add-on packs are one-time purchases via Cashfree Payment
     # Links — they need no plan IDs, only the app id / secret key above.
     cashfree_env: str = Field(default="TEST", validation_alias="CASHFREE_ENV")  # TEST | PROD
-
-    # conxa-execute's 6 monthly auto-refill token subscription tiers. One-time
-    # token packs need no plan IDs (Payment Links are created ad hoc), only
-    # recurring subscriptions require a pre-created Cashfree Plan object.
-    cashfree_execute_sub_250k_plan_id: str = Field(default="", validation_alias="CASHFREE_SUB_250K_PLAN_ID")
-    cashfree_execute_sub_500k_plan_id: str = Field(default="", validation_alias="CASHFREE_SUB_500K_PLAN_ID")
-    cashfree_execute_sub_1m_plan_id: str = Field(default="", validation_alias="CASHFREE_SUB_1M_PLAN_ID")
-    cashfree_execute_sub_2_5m_plan_id: str = Field(default="", validation_alias="CASHFREE_SUB_2_5M_PLAN_ID")
-    cashfree_execute_sub_5m_plan_id: str = Field(default="", validation_alias="CASHFREE_SUB_5M_PLAN_ID")
-    cashfree_execute_sub_10m_plan_id: str = Field(default="", validation_alias="CASHFREE_SUB_10M_PLAN_ID")
 
     @field_validator("environment", mode="before")
     @classmethod

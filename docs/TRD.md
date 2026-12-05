@@ -2,7 +2,7 @@
 
 > **Local-first change, 2026-12-05.** The per-company installer, the Conxa Execute app, the shared sync token and the outside-AI-app (MCP) hookup were removed. Computers receive workflows by signing in. Any older mention of those pieces below is history.
 
-**Scope:** Conxa platform: Build Studio, Conxa Cloud, Conxa Execute, Runtime.
+**Scope:** Conxa platform: the Conxa app (Build Studio), Conxa Cloud, Runtime.
 **Nature:** Current-state reference. History lives in git, `Done.md`, and `docs/archive/fix-log/`.
 
 ---
@@ -197,7 +197,6 @@ Everything is under `/api/v1/` except health checks and the permanent telemetry 
 | `GET /api/v1/entitlements/machines` / `POST .../machines/revoke` | Build-device list / revoke | owner/admin |
 | `POST /api/v1/usage/compile/{reserve,commit,release}` | Compile-credit reservation; `reserve` also registers `X-Conxa-Machine` and checks trial | Clerk JWT |
 | `GET /api/v1/workspace/ai`, `PUT /api/v1/workspace/ai/{job}`, `GET /api/v1/workspace/ai/computer` | Building AI and Running AI (§13.9) | owner/admin; `computer`: desktop app |
-| `GET /api/v1/execute/contexts` | Workspaces the caller can use Execute under (§3.6) | Clerk JWT |
 
 **Publishing & sync**
 
@@ -220,8 +219,8 @@ Everything is under `/api/v1/` except health checks and the permanent telemetry 
 | `POST /api/v1/admin/component-versions/{component}` | CI / publish writes a component version (`conxa_runtime`, `conxa_app`, `skill_packs:{co}:{skill}`) and re-signs the manifest | `CONXA_ADMIN_TOKEN` |
 | `GET /api/v1/updates/artifact/{tag}/{filename}` | Serves `app-vX.Y.Z` zips from GitHub as a direct 200 (host-v3.2.1's downloader treats a 302 as an error) | Public |
 | `GET /api/v1/updates/deps-manifest` | Build Studio bootstrap deps | Public |
-| `GET /api/v1/updates/{studio,execute}-manifest` | Desktop app download info | Public |
-| `GET /api/v1/updates/{studio,execute}/latest.yml` | electron-updater feed; proxies GitHub, rewrites relative `files[].url` | Public |
+| `GET /api/v1/updates/studio-manifest` | Desktop app download info | Public |
+| `GET /api/v1/updates/studio/latest.yml` | electron-updater feed; proxies GitHub, rewrites relative `files[].url` | Public |
 | `GET /api/v1/updates/conxa-{runtime,app}-manifest` | Deprecated shims (§3.3) | Public |
 
 **Telemetry & dashboard** (§12)
@@ -259,7 +258,6 @@ Everything is under `/api/v1/` except health checks and the permanent telemetry 
 | `…/releases/{version}/{release,rollback}`, `…/skills/{archive,unarchive}`, `…/deployments`, `…/diff`, `PUT …/groups/{group_id}` | §5.5, §5.3.1 |
 | `POST …/skill-packs/{slug}/artifacts` | §10.2 |
 | `GET /api/v1/tracking/{workspace_id}/reconcile`, `PUT …/policy` | §12.4, §12.5 |
-| `/api/v1/entitlements/execute-grants[/revoke\|/claim]`, `/entitlements/installer-domain` | §13.7, §13.6 |
 | `POST /api/v1/telemetry/runtimes/revoke` | §13.8 |
 | `GET /api/v1/legal/{current,acceptance}`, `POST /api/v1/legal/acceptance` | §5.2 |
 
@@ -2150,7 +2148,7 @@ Free, Starter and Pro each have an independent single-deployment block: `LLM_{TI
 
 `services/llm_proxy_client.py` → `POST /api/v1/llm/proxy/{text,vision}[/stream]`:
 - headers: `Authorization: Bearer <Clerk token>`, `X-Conxa-Client: build-studio`, `X-Conxa-Machine` (§13.6, omitted if unreadable);
-- body `usage_class`: `compile` (default), `ai_credits` (canonical; `human_edit` is a permanent legacy alias) or `execute_chat`;
+- body `usage_class`: `compile` (default), `ai_credits` (canonical; `human_edit` is a permanent legacy alias) or `running_ai` (the Running AI: chat and list reading, tasks `run_chat` / `run_list_match` only; the other classes refuse those tasks, and `running_ai` refuses all others);
 - `CloudUnreachable`, `QuotaExceeded`, and entitlement errors propagate to the compiler as `compile_error` events.
 
 **Reliability:**
@@ -2164,7 +2162,7 @@ Free, Starter and Pro each have an independent single-deployment block: `LLM_{TI
 
 Defined in `PLAN_LIMITS` (`entitlements.py`), exposed at `GET /api/v1/entitlements/current`.
 
-**Numeric meters:** `seats`, `machines` (§13.6), `execute_seats` (§13.7), `compile_credits`, and `human_edit_tokens`, shown as **"AI Usage Credits"** and dual-emitted as `ai_usage_credits` (§3.3). Internal names (`usage_class="human_edit"`, `human_edit_pool_exceeded`) are unchanged. `execute_chat` meters separately but draws from the same pool (`_combined_pool_used`).
+**Numeric meters:** `seats`, `machines` (§13.6), `running_ai_tokens` (§13.7, same pool as `human_edit_tokens`), `compile_credits`, and `human_edit_tokens`, shown as **"AI Usage Credits"** and dual-emitted as `ai_usage_credits` (§3.3). Internal names (`usage_class="human_edit"`, `human_edit_pool_exceeded`) are unchanged. `execute_chat` meters separately but draws from the same pool (`_combined_pool_used`).
 
 **Capabilities:**
 
@@ -2195,7 +2193,7 @@ Legacy `basic` normalizes to `starter`. **Usage period:** `billing:<current_peri
 
 **Workflow-slot ledger:** `record_published_workflow` writes one never-resetting entry per `(workspace_id, workflow_id)` to `entitlement_workflows` on first publish. `_reconcile_workflow_locks` (on every `/entitlements/current` read and every publish; exposed as `workflow_lock`) keeps the most recent `compile_credits`-many workflows active and locks the rest oldest-first. `ensure_workflow_publishable`: republishing an active workflow is fine, a locked one gets 402 `workflow_locked`, a new one at the cap gets 402 `workflow_limit_exceeded`. Company-side only; delta sync is never gated.
 
-**Distribution:** unlimited slugs and publishes. Installer upload accepts `distribution` and `white_label` query params, stored in installer KV metadata. `ensure_distribution_allowed` → 402 `distribution_not_permitted`; `ensure_white_label_allowed` → 402 `white_label_not_permitted`. This is server-side gating on what Studio declares (`installer_builder.py` doesn't stamp it into the artifact). Free's 1-install cap isn't enforced (§13.6). Starter installs are uncapped; its boundary is the visible internal stamp and branding.
+**Distribution:** unlimited slugs and publishes on every plan. (2026-12-06: the installer `distribution` / `white_label` gates, the per-company installer and the installer domain were removed with the installer itself.)
 
 **Ops tier** (`ensure_ops_tier`): Free gets 403 `ops_tier_required` on the dashboard, activity, workflow detail, ROI, runs, timelines, and audit log. Basic sees all but drift. Full sees everything. `/tracking/companies` and `/tracking/diagnostics` are ungated.
 
@@ -2219,23 +2217,13 @@ Stops a single-machine trial from becoming a free multi-seat install; the genera
 - Builds without the header aren't enforced; `settings.entitlements_enforce_machines` is the switch. Execute calls skip machine registration.
 - **No install-side enforcement.** `POST /telemetry/runtime-start` is public and spoofable, so capping installs there would be a false control; a `pack.json` machine lock was tried and reverted because it broke legitimate reinstalls (TODO.md CLOUD-3).
 
-**Installer naming and icon:** without an explicit `?filename=`, Free gets a random 10-letter name (`_random_installer_name()`). Paid plans use the workspace's unverified installer domain (`GET`/`POST /entitlements/installer-domain`, admin; pending verification, PROD-6), else `{slug}-Setup.exe`. The `.exe` icon (`installer_builder._stage_logo_icon`) is dropped on Free by `cmd_build_installer` (fail-safe: no icon if the entitlement call fails). This is separate from Enterprise-only `white_label`.
+**Installer naming and icon:** removed 2026-12-06 with the per-company installer. The app's own downloads are named `Conxa-Setup-<version>` and `Conxa-<version>-<arch>`.
 
-### 13.7 Execute Seat Grants
+### 13.7 Running AI usage (replaces Execute seat grants)
 
-`execute_seats` caps how many non-members a workspace can grant Conxa Execute. Grants are standalone and never touch `seats`; members get Execute automatically.
+Removed 2026-12-06: Conxa Execute, `execute_seats`, execute grants and their routes, the context switcher, `target_workspace_id`, the Execute client header and its signing secret. A person who may run workflows (`services/access.py::may_run`, role builder or runner) may use the Running AI; there is no per-person seat.
 
-**Data** (KV, `entitlements.py`):
-- `execute_grants[grant_id]`: `{grant_id, workspace_id, email, status: pending|claimed|revoked, granted_at, granted_by, claimed_at, claimed_user_id, revoked_at, revoked_by}`;
-- `execute_grant_by_user[user_id]`: the claimed primary pool (`execute_pool_binding_for_user`, O(1) for the metering hot path when no `target_workspace_id` is given).
-
-**Functions:** `create_`/`revoke_`/`list_execute_grants`, `execute_grant_count` (same `_locked_store` discipline as machines); `claim_execute_grant(*, grant_id, user_id, email)`; `auto_claim_pending_grants_for(*, user_id, email)`; `list_claimed_grant_workspaces_for(user_id)`; `execute_chat_access_for(user_id, workspace_id)` (personal workspace, claimed grant, or real Clerk org membership).
-
-**Never a synthetic `Principal`:** `ensure_ai_credits_available` (née `ensure_human_edit_available`)/`record_llm_usage` go through `saas.ensure_principal`, which would write a membership row and inflate `seats`. Execute uses workspace-scoped twins, `ensure_execute_pool_available` / `record_execute_pool_usage`, built on read-only `billing_for_workspace`, with the same `_locked_store("llm-usage:{ws}:{period}")` key, so concurrent grantees are safe.
-
-**API** (in-process):
-- admin: `GET /entitlements/execute-grants`, `POST /entitlements/execute-grants {email}` (checks the cap; idempotent for a pending email; no invite URL), `POST …/revoke {grant_id}`, fallback `POST …/claim {grant_id}`;
-- `GET /api/v1/execute/contexts` (§3.6): every usable workspace with `credits_remaining`, auto-claiming pending grants for the caller's verified email.
+The Running AI (chat in My workflows, reading a spreadsheet's columns) is billed as `usage_class=running_ai`. It draws on the **same shared AI credits pool** as building (`_combined_pool_used`), is reported as its own meter line (`running_ai_tokens`), and a full pool answers `402 ai_credits_exceeded`. Metering for a workspace without a signed-in builder uses `record_running_ai_usage(workspace_id, …)` (read-only `billing_for_workspace`, same lock key as building). A workspace on its own AI never reaches this path (§16, `409 company_ai_required`).
 
 ### 13.8 Runtime Fleet Registry
 
@@ -2311,7 +2299,7 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
   input is never taken from chat; the form asks for it.
 - **Nothing happens from the model.** `run` and `schedule` fill in the ordinary form; the person's button does it. The
   Scheduled list shows each schedule with Remove.
-- **Billing and routing.** Company Running AI: called from the computer. Conxa's: `usage_class=execute_chat`, which the
+- **Billing and routing.** Company Running AI: called from the computer. Conxa's: `usage_class=running_ai`, which the
   proxy accepts from the desktop app only with task `run_chat`, and which takes no machine slot.
 - **Scheduler.** The packaged engine starting itself must empty `PKG_EXECPATH` (`scheduler_daemon.selfSpawnEnv`), and the
   host exe must bundle the vendored MCP **client** (`host/_pkg_stubs.js`). Without both, scheduled runs never fired. The
@@ -2397,7 +2385,6 @@ Main namespaces (full map: `docs/Backend-Schema.md`):
 | `tracking/{ws}` | `run_id` → event batches |
 | `runtime_registrations` | fleet registry (§13.8) |
 | `entitlement_usage`, `compile_reservations`, `entitlement_workflows` | usage per period, reservations, workflow-slot ledger |
-| `execute_grants`, `execute_grant_by_user` | Execute seat grants (§13.7) |
 | `workspace_ai` | Building AI and Running AI settings (key encrypted) |
 | `audit/{workspace_id}` | Append-only audit trail, one document per month (§13.10) |
 | `cashfree_sub_workspace`, `cashfree_orders_granted` | billing mapping, add-on idempotency |
@@ -2488,7 +2475,7 @@ With `SKILL_AUTH_REQUIRED=true`, `app/main.py::_validate_production_config` refu
 - `SKILL_BYOK_ENCRYPTION_KEY`: saving a company AI key refuses with `key_storage_not_configured`.
 - `SKILL_RESEND_API_KEY`, `SKILL_BUG_REPORT_TO_EMAIL`: bug reports return `503 bug_reports_not_configured`. Resend is used because Render's free plan blocks SMTP.
 
-The service runs on Render's free plan (ephemeral disk, §5.8). Conxa Execute has no service of its own (§3.6).
+The service runs on Render's free plan (ephemeral disk, §5.8). 
 
 ### 16.4 Cloud Frontend (Vercel)
 
@@ -2497,7 +2484,6 @@ Root `conxa-cloud/frontend/`, `npm run build`. The route handler `/api/v1/*` pro
 ### 16.5 Desktop Apps
 
 - **Build Studio:** `electron-builder` + NSIS `.exe`, shipping Electron and the PyInstaller backend (`dist/backend/`, bundles `conxa_core` + `conxa_compile`). Chromium, NSIS, and the runtime are fetched at first launch (§2.4). Auto-updates via electron-updater from `/api/v1/updates/studio/latest.yml`.
-- **Conxa Execute:** same shape (`build-execute.yml`), feed `/api/v1/updates/execute/latest.yml`, plus its own Clerk OAuth client (§3.6).
 - Auth and updater details: `docs/Auth-and-Updater.md`.
 
 ### 16.6 Runtime (End-User Machine)

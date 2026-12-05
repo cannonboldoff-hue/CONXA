@@ -9,7 +9,7 @@ export const PERMS: { key: Perm; label: string }[] = [
   { key: 'run', label: 'Run' },
 ]
 
-export type Roles = { builder: boolean; execute: boolean; agent: boolean }
+export type Roles = { builder: boolean; runner: boolean }
 
 export type Person = {
   email: string
@@ -31,7 +31,7 @@ export type WorkspaceSettings = {
 
 export type PeopleResponse = {
   people: Person[]
-  seats: { builder: SeatUse; execute: SeatUse }
+  seats: { builder: SeatUse }
   settings: WorkspaceSettings
 }
 

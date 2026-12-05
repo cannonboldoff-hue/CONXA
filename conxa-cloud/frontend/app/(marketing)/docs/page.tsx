@@ -5,7 +5,7 @@ import { createPublicPageMetadata } from '@/lib/siteMetadata'
 export const metadata: Metadata = createPublicPageMetadata({
   title: 'Docs | CONXA',
   description:
-    'Public CONXA documentation for Claude Desktop automation, MCP, local browser workflow execution, security, privacy, billing, and support.',
+    'Public CONXA documentation for building and running browser workflows on your own computer, security, privacy, billing, and support.',
   path: '/docs',
 })
 

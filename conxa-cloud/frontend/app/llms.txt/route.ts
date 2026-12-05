@@ -10,21 +10,20 @@ export function GET() {
 
   const body = `# CONXA
 
-CONXA turns recorded browser workflows into local MCP skills that Claude Desktop and other MCP-capable clients can execute through an installed runtime.
+CONXA lets a person record a browser workflow once, then lets their team run it on their own computers from one app.
 
 ## Priority topics
 
-- Claude automation: CONXA packages reviewed workflows as local MCP skills so Claude Desktop can invoke reliable browser workflow automation.
-- Claude Desktop automation: the installed CONXA runtime registers as an MCP server and executes skills locally on the end user machine.
-- MCP automation: the Model Context Protocol connects AI clients to prepared CONXA skills with input schemas, execution status, cancellation, package refresh, and permitted metadata reads.
-- Local execution: browser sessions, target-application credentials, and runtime state stay on the customer machine; CONXA Cloud coordinates packages, sign-in, billing, updates, and telemetry.
-- Safe use: automations should only be built and distributed for workflows, accounts, products, and data the user is authorized to operate.
+- Record once: a builder shows a workflow in the Conxa app, answers a few plain questions, tests it, and submits it.
+- Approval and release: an admin approves each version and releases it to a group of people.
+- Local runs: people sign in to the Conxa app, and released workflows run in a browser on their own computer with no AI by default. Browser sessions and website credentials stay on that computer; CONXA Cloud coordinates sign-in, approval, billing and usage counts.
+- Your AI: the admin chooses the AI for building and for chat: CONXA’s AI, the company’s own AI, or a small model on each computer.
+- Safe use: workflows should only be built and run for accounts, products, and data the user is authorized to operate.
 
 ## Canonical docs
 
 - Docs index: ${absoluteUrl('/docs')}
-- Claude Automation With CONXA: ${absoluteUrl('/docs/claude-automation')}
-- Runtime And MCP Execution: ${absoluteUrl('/docs/runtime')}
+- How Runs Work On Your Computer: ${absoluteUrl('/docs/runtime')}
 - Platform Overview: ${absoluteUrl('/docs/platform')}
 - Security: ${absoluteUrl('/docs/security')}
 - Acceptable Use: ${absoluteUrl('/docs/acceptable-use')}

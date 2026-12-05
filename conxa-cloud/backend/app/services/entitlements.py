@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import secrets
 import threading
 import time
 from contextlib import contextmanager
@@ -20,9 +19,7 @@ from app.services.saas import (
     Principal,
     billing_for,
     billing_for_workspace,
-    clerk_user_organizations,
     membership_count_for,
-    personal_workspace_id,
     upsert_billing,
 )
 
@@ -30,15 +27,13 @@ USAGE_NS = "entitlement_usage"
 RESERVATION_NS = "compile_reservations"
 DEVICE_NS = "workspace_devices"
 WORKFLOW_NS = "entitlement_workflows"
-EXECUTE_GRANT_NS = "execute_grants"
-EXECUTE_GRANT_BY_USER_NS = "execute_grant_by_user"
 
 _DOMAIN_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
 
 # "ai_credits" is the canonical name of the shared AI credits pool class (CLOUD-25).
 # "human_edit" is its legacy wire name, accepted permanently for already-installed Studios,
 # and normalized to "ai_credits" the moment a request is metered.
-ALLOWED_USAGE_CLASSES = {"compile", "ai_credits", "human_edit", "execute_chat"}
+ALLOWED_USAGE_CLASSES = {"compile", "ai_credits", "human_edit", "running_ai"}
 LEGACY_USAGE_CLASS_ALIASES = {"human_edit": "ai_credits"}
 
 
@@ -47,15 +42,15 @@ def normalize_usage_class(usage_class: str) -> str:
 
 
 def pool_exceeded_code(usage_class: str) -> str:
-    """The error code for an exhausted AI credits pool. Only callers that send the new
-    "ai_credits" class get the new code; legacy "human_edit" callers and Conxa Execute
-    ("execute_chat") keep the code their error mapping already knows."""
-    return "ai_credits_exceeded" if usage_class == "ai_credits" else "human_edit_pool_exceeded"
+    """The error code for an exhausted AI credits pool. Callers that send the new
+    "ai_credits" class, or the Running AI's "running_ai", get the new code; legacy
+    "human_edit" callers keep the code their error mapping already knows."""
+    return "ai_credits_exceeded" if usage_class in ("ai_credits", "running_ai") else "human_edit_pool_exceeded"
 
 # usage classes that draw from the same AI Usage Credits pool/wallet —
 # separate *counters* for reporting, not separate quotas. Legacy "human_edit" counters written
 # before CLOUD-25 are still summed, so no stored usage row needs migrating.
-_POOL_USAGE_CLASSES = ("ai_credits", "human_edit", "execute_chat")
+_POOL_USAGE_CLASSES = ("ai_credits", "human_edit", "running_ai")
 
 
 def _combined_pool_used(usage: dict[str, Any]) -> int:
@@ -70,61 +65,48 @@ logger = logging.getLogger(__name__)
 # numbers, it unlocks what a workspace can *do*. There is no limit on how many
 # distinct product slugs a workspace may publish under — that used to be
 # "skill_pack_slots" and was removed 2026-08-08 (see docs/Implementation-Plan.md);
-# a company slug is just a named group of workflows, not a rationed slot. Reach is
-# gated by `distribution` (internal vs. external) instead of a count.
-# "human_edit_tokens" is the monthly AI token allowance (chat, workflow edits, Execute). Compile
+# a company slug is just a named group of workflows, not a rationed slot.
+# "human_edit_tokens" is the monthly AI token allowance (chat, workflow edits, repairs). Compile
 # has its own credits; "compile_token_backstop" and "video_seconds" only bound runaway use.
 # See docs/cost_model.md section 6.
 PLAN_LIMITS: dict[str, dict[str, Any]] = {
     "free": {
         "seats": 1,
         "machines": 1,
-        "execute_seats": 1,
         "compile_credits": 25,
         "human_edit_tokens": 5_000_000,
         "compile_token_backstop": 4_000_000,
         "video_seconds": 3_600,
         "trial_days": 30,
-        "distribution": "internal",
-        "white_label": False,
         "ops_tier": "none",
         "analytics_retention_days": 0,
         "compile_pool": "free",
-        "byok": False,
         "vision_fallback_on_exhaustion": False,
     },
     "starter": {
         "seats": 3,
         "machines": 3,
-        "execute_seats": 30,
         "compile_credits": 200,
         "human_edit_tokens": 20_000_000,
         "compile_token_backstop": 30_000_000,
         "video_seconds": 20_000,
         "trial_days": None,
-        "distribution": "external",
-        "white_label": False,
         "ops_tier": "basic",
         "analytics_retention_days": 90,
         "compile_pool": "starter",
-        "byok": False,
         "vision_fallback_on_exhaustion": False,
     },
     "pro": {
         "seats": 10,
         "machines": 10,
-        "execute_seats": 100,
         "compile_credits": 500,
         "human_edit_tokens": 60_000_000,
         "compile_token_backstop": 75_000_000,
         "video_seconds": 45_000,
         "trial_days": None,
-        "distribution": "external",
-        "white_label": False,
         "ops_tier": "full",
         "analytics_retention_days": 365,
         "compile_pool": "pro",
-        "byok": False,
         "vision_fallback_on_exhaustion": False,
     },
     # Enterprise numbers are the floor of a contract; a bigger or smaller contract is set with
@@ -133,18 +115,14 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
     "enterprise": {
         "seats": 25,
         "machines": 25,
-        "execute_seats": 250,
         "compile_credits": 1_500,
         "human_edit_tokens": 300_000_000,
         "compile_token_backstop": 225_000_000,
         "video_seconds": 135_000,
         "trial_days": None,
-        "distribution": "external",
-        "white_label": True,
         "ops_tier": "full",
         "analytics_retention_days": None,
         "compile_pool": "premium",
-        "byok": True,
         # Unlike the other capabilities here, this isn't plan-gated — it's an
         # ops reliability lever, not a paid feature. Conxa can enable it for
         # any workspace on any plan (including Free) via entitlement_overrides;
@@ -154,18 +132,14 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
     "development": {
         "seats": None,
         "machines": None,
-        "execute_seats": None,
         "compile_credits": None,
         "human_edit_tokens": None,
         "compile_token_backstop": None,
         "video_seconds": None,
         "trial_days": None,
-        "distribution": "external",
-        "white_label": True,
         "ops_tier": "full",
         "analytics_retention_days": None,
         "compile_pool": "premium",
-        "byok": True,
         "vision_fallback_on_exhaustion": False,
     },
 }
@@ -370,8 +344,6 @@ _QUOTA_ALIASES = {
     "seat_limit": "seats",
     "machines": "machines",
     "machine_limit": "machines",
-    "execute_seats": "execute_seats",
-    "execute_seat_limit": "execute_seats",
     "compile_credits": "compile_credits",
     "monthly_compile_credits": "compile_credits",
     "human_edit_tokens": "human_edit_tokens",
@@ -407,12 +379,6 @@ def _limits_from_billing(billing: dict[str, Any]) -> dict[str, Any]:
             )
             continue
 
-    # Execute licences follow Builder seats 10:1 unless the contract names its own number.
-    seats = limits.get("seats")
-    if (plan != "free" and seats is not None and {"seats", "seat_limit"} & overrides.keys()
-            and not {"execute_seats", "execute_seat_limit"} & overrides.keys()):
-        limits["execute_seats"] = 10 * int(seats)
-
     # analytics_retention_days shares the "None = unlimited/forever" sentinel
     # with the quota keys above but isn't a compile/seat quota, so it's kept
     # in its own loop rather than folded into _QUOTA_ALIASES.
@@ -426,16 +392,10 @@ def _limits_from_billing(billing: dict[str, Any]) -> dict[str, Any]:
             except (TypeError, ValueError):
                 pass
 
-    if "distribution" in overrides and str(overrides["distribution"]) in ("internal", "external"):
-        limits["distribution"] = str(overrides["distribution"])
     if "ops_tier" in overrides and str(overrides["ops_tier"]) in ("none", "basic", "full"):
         limits["ops_tier"] = str(overrides["ops_tier"])
     if "compile_pool" in overrides and str(overrides["compile_pool"]) in ("free", "starter", "pro", "premium"):
         limits["compile_pool"] = str(overrides["compile_pool"])
-    if "white_label" in overrides:
-        limits["white_label"] = bool(overrides["white_label"])
-    if "byok" in overrides:
-        limits["byok"] = bool(overrides["byok"])
     if "vision_fallback_on_exhaustion" in overrides:
         limits["vision_fallback_on_exhaustion"] = bool(overrides["vision_fallback_on_exhaustion"])
     if "blur_all_typed_values" in overrides:
@@ -690,194 +650,6 @@ def revoke_machine(principal: Principal, machine_hash: str) -> None:
             store.set(DEVICE_NS, _device_key(workspace_id, machine_hash), {**existing, "revoked": True})
 
 
-def _workspace_execute_grants(store: _FileKvStore | _SqlKvStore, workspace_id: str) -> list[dict[str, Any]]:
-    """Active (pending or claimed) grants — a revoked grant frees its slot
-    immediately, same shape as _workspace_devices."""
-    rows: list[dict[str, Any]] = []
-    for row in store.list(EXECUTE_GRANT_NS, workspace_id):
-        if (
-            isinstance(row, dict)
-            and row.get("workspace_id") == workspace_id
-            and row.get("status") in ("pending", "claimed")
-        ):
-            rows.append(row)
-    return rows
-
-
-def execute_grant_count(workspace_id: str) -> int:
-    with _locked_store(f"execute-grants:{workspace_id}") as store:
-        return len(_workspace_execute_grants(store, workspace_id))
-
-
-def list_execute_grants(workspace_id: str) -> list[dict[str, Any]]:
-    """All grants ever created for this workspace, including revoked ones, for
-    the admin UI — unlike _workspace_execute_grants, doesn't filter them out."""
-    with _locked_store(f"execute-grants:{workspace_id}") as store:
-        rows = [
-            row for row in store.list(EXECUTE_GRANT_NS, workspace_id)
-            if isinstance(row, dict) and row.get("workspace_id") == workspace_id
-        ]
-    rows.sort(key=lambda row: str(row.get("granted_at") or ""), reverse=True)
-    return rows
-
-
-def create_execute_grant(principal: Principal, email: str, *, check_limit: bool = True) -> dict[str, Any]:
-    """Invite a person (by email, independent of Clerk org membership) to
-    claim one of the workspace's Conxa Execute seats. Idempotent on a repeat
-    invite to the same still-pending email — resending an invite link should
-    never consume a second seat."""
-    email = str(email or "").strip().lower()
-    if not email or "@" not in email:
-        raise EntitlementError("invalid_email", 400)
-    billing = billing_for(principal)
-    limits = _limits_from_billing(billing)
-    limit = limits["execute_seats"]
-    workspace_id = principal.workspace_id
-    with _locked_store(f"execute-grants:{workspace_id}") as store:
-        for row in store.list(EXECUTE_GRANT_NS, workspace_id):
-            if not isinstance(row, dict) or row.get("workspace_id") != workspace_id or row.get("email") != email:
-                continue
-            if row.get("status") == "pending":
-                return row
-            if row.get("status") == "claimed":
-                raise EntitlementError("execute_grant_already_claimed", 409)
-        used = len(_workspace_execute_grants(store, workspace_id))
-        if (check_limit and settings.entitlements_enforce_execute_seats
-                and limit is not None and used >= int(limit)):
-            raise EntitlementError("execute_seat_limit_exceeded", 402)
-        now_iso = _iso(_now())
-        grant_id = secrets.token_urlsafe(32)
-        row = {
-            "grant_id": grant_id,
-            "workspace_id": workspace_id,
-            "email": email,
-            "status": "pending",
-            "granted_at": now_iso,
-            "granted_by": principal.user_id,
-            "claimed_at": None,
-            "claimed_user_id": None,
-            "revoked_at": None,
-            "revoked_by": None,
-        }
-        store.set(EXECUTE_GRANT_NS, grant_id, row)
-    return row
-
-
-def revoke_execute_grant(principal: Principal, grant_id: str) -> None:
-    workspace_id = principal.workspace_id
-    with _locked_store(f"execute-grants:{workspace_id}") as store:
-        existing = store.get(EXECUTE_GRANT_NS, grant_id)
-        if not isinstance(existing, dict) or existing.get("workspace_id") != workspace_id:
-            return
-        claimed_user_id = existing.get("claimed_user_id")
-        store.set(
-            EXECUTE_GRANT_NS,
-            grant_id,
-            {**existing, "status": "revoked", "revoked_at": _iso(_now()), "revoked_by": principal.user_id},
-        )
-        # Frees the pool binding immediately — the very next chat turn from
-        # this person stops resolving to the workspace's pool rather than
-        # waiting for some later sync.
-        if claimed_user_id:
-            store.set(EXECUTE_GRANT_BY_USER_NS, claimed_user_id, None)
-
-
-def claim_execute_grant(*, grant_id: str, user_id: str, email: str) -> dict[str, Any]:
-    """Binds a Clerk user_id to the workspace that invited their email.
-    Deliberately takes plain strings rather than a Principal — this must
-    never go through billing_for/ensure_principal, which would register the
-    claimant as a Build Studio workspace member (see the metering split in
-    ensure_execute_pool_available/record_execute_pool_usage below)."""
-    email = str(email or "").strip().lower()
-    with _locked_store("execute-grants:claims") as store:
-        grant = store.get(EXECUTE_GRANT_NS, grant_id)
-        if not isinstance(grant, dict):
-            raise EntitlementError("execute_grant_not_found", 404)
-        if grant.get("status") != "pending":
-            raise EntitlementError("execute_grant_not_pending", 409)
-        if grant.get("email") != email:
-            raise EntitlementError("execute_grant_email_mismatch", 403)
-        workspace_id = grant["workspace_id"]
-        now_iso = _iso(_now())
-        store.set(
-            EXECUTE_GRANT_NS,
-            grant_id,
-            {**grant, "status": "claimed", "claimed_at": now_iso, "claimed_user_id": user_id},
-        )
-        store.set(
-            EXECUTE_GRANT_BY_USER_NS,
-            user_id,
-            {"grant_id": grant_id, "workspace_id": workspace_id, "email": email, "claimed_at": now_iso},
-        )
-    return {"workspace_id": workspace_id, "status": "claimed"}
-
-
-def list_claimed_grant_workspaces_for(user_id: str) -> list[dict[str, Any]]:
-    """Every workspace this Clerk user_id holds a claimed (non-revoked)
-    execute_grants row for — for Execute's personal/team context switcher,
-    which needs every grant a person holds, not just the single "active"
-    execute_grant_by_user pointer execute_pool_binding_for_user reads."""
-    with _locked_store("execute-grants:by-claimant") as store:
-        rows = [
-            row for row in store.list(EXECUTE_GRANT_NS)
-            if isinstance(row, dict) and row.get("status") == "claimed" and row.get("claimed_user_id") == user_id
-        ]
-    return [{"workspace_id": r["workspace_id"], "grant_id": r["grant_id"]} for r in rows]
-
-
-def auto_claim_pending_grants_for(*, user_id: str, email: str) -> list[dict[str, Any]]:
-    """Call right after a person signs into Execute: binds any pending
-    execute_grants invited under their verified email to their Clerk
-    user_id automatically. Replaces the old manual invite-code paste, which
-    only existed because Execute and Build Studio used to be separate Clerk
-    applications with no shared identity — now that they're one, the email
-    match Clerk already verified is enough. Safe to call on every sign-in;
-    a no-op once a matching grant is already claimed."""
-    email = str(email or "").strip().lower()
-    if not email:
-        return []
-    claimed: list[dict[str, Any]] = []
-    with _locked_store("execute-grants:auto-claim") as store:
-        pending = [
-            row for row in store.list(EXECUTE_GRANT_NS)
-            if isinstance(row, dict) and row.get("status") == "pending" and row.get("email") == email
-        ]
-        for grant in pending:
-            now_iso = _iso(_now())
-            updated = {**grant, "status": "claimed", "claimed_at": now_iso, "claimed_user_id": user_id}
-            store.set(EXECUTE_GRANT_NS, grant["grant_id"], updated)
-            store.set(
-                EXECUTE_GRANT_BY_USER_NS,
-                user_id,
-                {"grant_id": grant["grant_id"], "workspace_id": grant["workspace_id"], "email": email, "claimed_at": now_iso},
-            )
-            claimed.append(updated)
-    return claimed
-
-
-def execute_chat_access_for(user_id: str, workspace_id: str) -> bool:
-    """True if this Clerk user may run Execute chat against workspace_id —
-    their own personal workspace, a workspace they hold a claimed grant for,
-    or a Clerk org they're a real member of. Backs Execute's personal/team
-    context switcher: the client names which context is active, but the
-    server verifies it on every call rather than trusting that choice."""
-    if workspace_id == personal_workspace_id(user_id):
-        return True
-    if any(g["workspace_id"] == workspace_id for g in list_claimed_grant_workspaces_for(user_id)):
-        return True
-    orgs = clerk_user_organizations(user_id)
-    return bool(orgs) and any(o["workspace_id"] == workspace_id for o in orgs)
-
-
-def execute_pool_binding_for_user(user_id: str) -> dict[str, Any] | None:
-    """Internal-only lookup: is this Clerk user_id bound to a workspace's
-    shared AI Usage Credits pool via a claimed Execute grant? O(1) so it's
-    cheap to call on every Execute chat turn."""
-    with _locked_store("execute-grants:lookup") as store:
-        row = store.get(EXECUTE_GRANT_BY_USER_NS, user_id)
-    return row if isinstance(row, dict) else None
-
-
 def trial_expired(billing: dict[str, Any]) -> bool:
     """True only for a free-plan workspace past its trial window. Paid and
     development plans never expire regardless of trial_started_at."""
@@ -973,8 +745,8 @@ def current_entitlements(principal: Principal) -> dict[str, Any]:
         usage = _get_usage(store, workspace_id, period)
         reserved_compile = _active_reserved_amount(store, workspace_id, period)
     human_edit_used = _combined_pool_used(usage)
-    execute_chat_used = int(usage.get("execute_chat_input_tokens") or 0) + int(
-        usage.get("execute_chat_output_tokens") or 0
+    running_ai_used = int(usage.get("running_ai_input_tokens") or 0) + int(
+        usage.get("running_ai_output_tokens") or 0
     )
     return {
         "workspace_id": workspace_id,
@@ -995,7 +767,6 @@ def current_entitlements(principal: Principal) -> dict[str, Any]:
                 limits["seats"],
             ),
             "machines": _meter(machine_count(workspace_id), limits["machines"]),
-            "execute_seats": _meter(access.execute_license_count(workspace_id), limits["execute_seats"]),
             "compile_credits": _meter(
                 int(usage.get("compile_credits_used") or 0),
                 limits["compile_credits"],
@@ -1010,22 +781,17 @@ def current_entitlements(principal: Principal) -> dict[str, Any]:
             # the legacy key.
             "human_edit_tokens": _meter(human_edit_used, limits["human_edit_tokens"]),
             "ai_usage_credits": _meter(human_edit_used, limits["human_edit_tokens"]),
-            # Line-item breakdown only — execute_chat draws from the same pool/
-            # limit as human_edit above, it is not a separate quota. "limit"
+            # Line-item breakdown only — the Running AI (chat, list matching) draws from the
+            # same pool/limit as human_edit above, it is not a separate quota. "limit"
             # here is always None (unlimited) precisely because it isn't
             # separately capped; ai_usage_credits is the real gate.
-            "execute_chat_tokens": _meter(execute_chat_used, None),
+            "running_ai_tokens": _meter(running_ai_used, None),
         },
         # The capability ladder (docs/PRD.md §11) — what this plan unlocks, not
-        # just how much of it. Consumed by the pricing page, the dashboard nav,
-        # and the installer/publish gates in app/api/installer_storage.py and
-        # app/api/publish_routes.py.
+        # just how much of it. Consumed by the pricing page and the dashboard nav.
         "capabilities": {
-            "distribution": limits["distribution"],
-            "white_label": limits["white_label"],
             "ops_tier": limits["ops_tier"],
             "compile_pool": limits["compile_pool"],
-            "byok": limits["byok"],
             # Whether a compile that exhausts the whole vision-anchor provider
             # pool degrades to keyword anchors instead of hard-stopping. Build
             # Studio fetches this once per compile (handlers/compile.py) and
@@ -1335,7 +1101,7 @@ def _record_llm_usage_for_workspace(
     with _locked_store(f"llm-usage:{workspace_id}:{period}") as store:
         usage = _get_usage(store, workspace_id, period)
         if usage_class in _POOL_USAGE_CLASSES:
-            # ai_credits and execute_chat share one pool/quota/wallet — the
+            # ai_credits and running_ai share one pool/quota/wallet — the
             # gate below checks their combined total; only the per-class
             # counter fields below are kept separate, for reporting.
             used = _combined_pool_used(usage)
@@ -1385,21 +1151,15 @@ def record_llm_usage(
     )
 
 
-def record_execute_pool_usage(workspace_id: str, *, input_tokens: int, output_tokens: int) -> dict[str, Any]:
-    """Debits a Conxa Execute grantee's chat usage against their granting
-    workspace's shared AI Usage Credits pool. Uses billing_for_workspace
-    (read-only) rather than billing_for/a synthetic Principal — the latter
-    would call ensure_principal and silently register the grantee as a Build
-    Studio workspace member, inflating the workspace's own seats meter (see
-    create_execute_grant / claim_execute_grant docstrings). Meters as
-    usage_class="execute_chat" — same pool, same wallet fallback, same lock
-    key as the Build Studio Human Edit / AI Usage Credits path, tracked as
-    its own line item (see _combined_pool_used)."""
+def record_running_ai_usage(workspace_id: str, *, input_tokens: int, output_tokens: int) -> dict[str, Any]:
+    """Debits the Running AI's usage (chat, reading a list) against the workspace's shared
+    AI credits pool. Meters as usage_class="running_ai": same pool, same wallet fallback,
+    same lock key as the building path, tracked as its own line item (see _combined_pool_used)."""
     billing = billing_for_workspace(workspace_id)
     return _record_llm_usage_for_workspace(
         workspace_id,
         billing,
-        usage_class="execute_chat",
+        usage_class="running_ai",
         input_tokens=input_tokens,
         output_tokens=output_tokens,
     )
@@ -1435,27 +1195,7 @@ def ensure_ai_credits_available(
 ensure_human_edit_available = ensure_ai_credits_available
 
 
-def ensure_execute_pool_available(workspace_id: str, *, estimated_tokens: int = 0) -> None:
-    """Pre-flight pool check for a Conxa Execute grantee, scoped to the
-    granting workspace_id — the workspace-id-only twin of
-    ensure_human_edit_available, see record_execute_pool_usage for why this
-    must not go through a synthetic Principal."""
+def ensure_running_ai_available(workspace_id: str, *, estimated_tokens: int = 0) -> None:
+    """Pre-flight pool check for the Running AI, scoped to the workspace id."""
     billing = billing_for_workspace(workspace_id)
-    _ensure_human_edit_available_for_billing(billing, workspace_id, estimated_tokens, "execute_chat")
-
-
-def execute_pool_status(workspace_id: str) -> dict[str, Any]:
-    """Read-only AI Usage Credits pool snapshot for a Conxa Execute grantee's
-    'Paid by <workspace>' display — the workspace-id-only twin of the
-    ai_usage_credits meter in current_entitlements. Never raises;
-    ensure_execute_pool_available above remains the sole enforcement path."""
-    billing = billing_for_workspace(workspace_id)
-    limits = _limits_from_billing(billing)
-    period, _reset_at = usage_window_for_billing(billing)
-    with _locked_store(f"human-edit-check:{workspace_id}:{period}") as store:
-        usage = _get_usage(store, workspace_id, period)
-    used = _combined_pool_used(usage)
-    meter = _meter(used, limits["human_edit_tokens"])
-    return {**meter, "wallet_balance": _wallet(billing)["human_edit_tokens"]}
-
-
+    _ensure_human_edit_available_for_billing(billing, workspace_id, estimated_tokens, "running_ai")

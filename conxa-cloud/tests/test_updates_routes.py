@@ -216,8 +216,8 @@ def test_studio_manifest_has_mac_links():
 def test_latest_mac_yml_makes_zip_and_dmg_links_absolute(monkeypatch):
     import app.api.updates_routes as m
 
-    yml = ("version: 1.2.3\nfiles:\n  - url: Conxa-Build-Studio-1.2.3-arm64.zip\n    sha512: abc\n"
-           "  - url: Conxa-Build-Studio-1.2.3-arm64.dmg\n    sha512: def\npath: Conxa-Build-Studio-1.2.3-arm64.zip\n")
+    yml = ("version: 1.2.3\nfiles:\n  - url: Conxa-1.2.3-arm64.zip\n    sha512: abc\n"
+           "  - url: Conxa-1.2.3-arm64.dmg\n    sha512: def\npath: Conxa-1.2.3-arm64.zip\n")
 
     class _Resp:
         def read(self):
@@ -233,6 +233,6 @@ def test_latest_mac_yml_makes_zip_and_dmg_links_absolute(monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", lambda *_a, **_k: _Resp())
     r = client.get("/api/v1/updates/studio/latest-mac.yml")
     assert r.status_code == 200
-    assert "- url: https://gh.test/rel/Conxa-Build-Studio-1.2.3-arm64.zip" in r.text
-    assert "- url: https://gh.test/rel/Conxa-Build-Studio-1.2.3-arm64.dmg" in r.text
+    assert "- url: https://gh.test/rel/Conxa-1.2.3-arm64.zip" in r.text
+    assert "- url: https://gh.test/rel/Conxa-1.2.3-arm64.dmg" in r.text
 

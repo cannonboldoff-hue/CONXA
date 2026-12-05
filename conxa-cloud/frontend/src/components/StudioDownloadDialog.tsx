@@ -117,7 +117,7 @@ export function StudioDownloadDialog({ open, onOpenChange }: Props) {
               <ol className="list-decimal list-inside space-y-1">
                 <li>Download and run the Conxa installer below</li>
                 <li>Record a browser workflow inside Conxa</li>
-                <li>Publish — your skill package appears here automatically</li>
+                <li>Submit it for approval — it appears here for your admin</li>
               </ol>
             </div>
             <Button

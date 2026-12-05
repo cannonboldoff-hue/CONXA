@@ -101,9 +101,6 @@ def _is_public_path(path: str, method: str = "GET") -> bool:
     return False
 
 
-_EXECUTE_CHAT_PROXY_PATHS = ("/api/v1/llm/proxy/text", "/api/v1/llm/proxy/text/stream")
-
-
 def _body_limit_for_path(path: str, request: Request | None = None) -> int:
     normalized = path.rstrip("/") or "/"
     if normalized.endswith(BUILD_ARTIFACT_UPLOAD_PATHS) or normalized == "/api/v1/workflows/publish":
@@ -116,12 +113,6 @@ def _body_limit_for_path(path: str, request: Request | None = None) -> int:
         return settings.video_analyze_max_bytes
     if normalized == "/api/v1/llm/proxy/vision":
         return settings.llm_vision_proxy_max_bytes
-    if normalized in _EXECUTE_CHAT_PROXY_PATHS and request is not None:
-        # A multi-turn chat history is a lot bigger than a one-shot compile
-        # prompt — reuses the vision proxy's already-higher cap rather than
-        # adding a third size knob for one caller.
-        if request.headers.get("x-conxa-client", "").strip() == "conxa-execute":
-            return settings.llm_vision_proxy_max_bytes
     return settings.max_json_body_bytes
 
 
@@ -174,7 +165,7 @@ def verify_clerk_jwt(token: str) -> dict[str, Any]:
         raise HTTPException(status_code=401, detail="invalid_clerk_token") from exc
 
     # Browser session tokens carry `azp` (the page origin); Clerk OAuth access
-    # tokens (Build Studio, Conxa Execute) carry no `azp`, only `client_id`.
+    # tokens (the Conxa desktop app) carry no `azp`, only `client_id`.
     azp_values = settings.clerk_authorized_party_values
     if azp_values and (payload.get("azp") or payload.get("client_id")) not in azp_values:
         raise HTTPException(status_code=403, detail="invalid_authorized_party")

@@ -83,7 +83,6 @@ def get_people(request: Request) -> dict[str, Any]:
         ],
         "seats": {
             "builder": {"used": access.builder_count(workspace_id), "limit": limits.get("seats")},
-            "execute": {"used": access.execute_license_count(workspace_id), "limit": limits.get("execute_seats")},
         },
         "settings": access.get_settings(workspace_id),
     }

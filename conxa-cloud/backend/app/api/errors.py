@@ -32,7 +32,6 @@ ERROR_MESSAGES: dict[str, str] = {
     "compile_credit_limit_exceeded": "You're out of builds for this billing period. They reset next period, or you can add more.",
     "human_edit_pool_exceeded": "You're out of AI credits for this billing period.",
     "ai_credits_exceeded": "You're out of AI credits for this billing period.",
-    "execute_seat_limit_exceeded": "This workspace has no more Execute seats available.",
     "account_revoked": "Your access was removed. Ask your workspace admin.",
     "builder_seat_required": "You need a Builder seat to do that. Ask your workspace admin.",
     "group_permission_denied": "You don't have permission for this group. Ask your workspace admin.",

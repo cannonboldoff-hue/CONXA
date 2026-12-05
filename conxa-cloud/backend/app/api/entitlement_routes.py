@@ -2,46 +2,31 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import time
-import urllib.parse
-import urllib.request
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from conxa_core.config import settings
 from app.api.deps import check_builder, current_principal, entitlement_http_error
 from app.api.machine_binding import register_request_machine
 from app.api.updates_routes import _require_admin
 from app.services import access, usage_reports
 from app.services.entitlements import (
-    EntitlementError,
     _limits_from_billing,
-    auto_claim_pending_grants_for,
-    claim_execute_grant,
     commit_compile_credit,
-    create_execute_grant,
     current_entitlements,
-    execute_pool_status,
-    list_claimed_grant_workspaces_for,
-    list_execute_grants,
     list_machines,
     refund_compile_credit,
     release_compile_credit,
     reserve_compile_credit,
-    revoke_execute_grant,
     revoke_machine,
 )
 from app.services.rbac import require_admin
 from app.services.saas import (
-    clerk_user_organizations,
-    personal_workspace_id,
     upsert_billing,
     workspace_ids_for_email,
-    workspace_name_for,
 )
 
 router = APIRouter(tags=["entitlements"])
@@ -62,18 +47,6 @@ class ReservationBody(BaseModel):
 
 class RevokeMachineBody(BaseModel):
     machine_hash: str = Field(..., min_length=1, max_length=128)
-
-
-class CreateExecuteGrantBody(BaseModel):
-    email: str = Field(..., min_length=3, max_length=320)
-
-
-class RevokeExecuteGrantBody(BaseModel):
-    grant_id: str = Field(..., min_length=1, max_length=128)
-
-
-class ClaimExecuteGrantBody(BaseModel):
-    grant_id: str = Field(..., min_length=1, max_length=128)
 
 
 class AssignPlanBody(BaseModel):
@@ -207,143 +180,6 @@ def post_revoke_machine(body: RevokeMachineBody, request: Request) -> dict[str, 
     require_admin(principal)
     revoke_machine(principal, body.machine_hash)
     return {"machine_hash": body.machine_hash, "revoked": True}
-
-
-@router.get("/entitlements/execute-grants")
-def get_execute_grants(request: Request) -> dict[str, Any]:
-    """Admin's list of who's been handed one of this workspace's Conxa
-    Execute seats (pending, claimed, or revoked)."""
-    principal = current_principal(request)
-    require_admin(principal)
-    return {"grants": list_execute_grants(principal.workspace_id)}
-
-
-@router.post("/entitlements/execute-grants")
-def post_create_execute_grant(body: CreateExecuteGrantBody, request: Request) -> dict[str, Any]:
-    """Invite a person to claim an Execute seat, independent of Build Studio
-    org membership — checked against the workspace's execute_seats cap.
-    Nothing further to send them: the grant auto-claims the next time that
-    email signs into Conxa Execute (see auto_claim_pending_grants_for) —
-    Execute and Build Studio share one Clerk app now, so no invite link or
-    code is needed."""
-    principal = current_principal(request)
-    require_admin(principal)
-    try:
-        email = body.email.strip().lower()
-        if any(g.get("email") == email and g.get("status") == "claimed" for g in list_execute_grants(principal.workspace_id)):
-            raise EntitlementError("execute_grant_already_claimed", 409)
-        access.invite(principal, email, roles={"execute": True})
-        return create_execute_grant(principal, email, check_limit=False)
-    except Exception as exc:  # noqa: BLE001
-        raise entitlement_http_error(exc) from exc
-
-
-@router.post("/entitlements/execute-grants/revoke")
-def post_revoke_execute_grant(body: RevokeExecuteGrantBody, request: Request) -> dict[str, Any]:
-    principal = current_principal(request)
-    require_admin(principal)
-    email = next(
-        (g.get("email") for g in list_execute_grants(principal.workspace_id) if g.get("grant_id") == body.grant_id), ""
-    )
-    revoke_execute_grant(principal, body.grant_id)
-    row = access.get_person(principal.workspace_id, email or "")
-    if row is not None:
-        access.update_person(principal, email, {"roles": {"execute": False}})
-    return {"grant_id": body.grant_id, "revoked": True}
-
-
-@router.post("/entitlements/execute-grants/claim")
-def post_claim_execute_grant(body: ClaimExecuteGrantBody, request: Request) -> dict[str, Any]:
-    """Phase-1 claim path: a signed-in Cloud Dashboard user claims a grant
-    made out to their own email. The normal path is now automatic — see
-    GET /api/v1/execute/contexts's auto_claim_pending_grants_for call — so
-    this stays useful only as a support/testing fallback."""
-    principal = current_principal(request)
-    try:
-        return claim_execute_grant(grant_id=body.grant_id, user_id=principal.user_id, email=principal.email or "")
-    except Exception as exc:  # noqa: BLE001
-        raise entitlement_http_error(exc) from exc
-
-
-def _clerk_org_name(org_id: str) -> str | None:
-    """The organisation's real name. The stored one is whatever the last sign-in wrote, and a desktop
-    sign-in token has no organisation name, so a seat holder would see "Workspace" (EXEC-74 e)."""
-    secret = settings.clerk_secret_key.strip()
-    if not secret or not org_id.startswith("org_"):
-        return None
-    req = urllib.request.Request(f"https://api.clerk.com/v1/organizations/{urllib.parse.quote(org_id, safe='')}")
-    req.add_header("Authorization", f"Bearer {secret}")
-    req.add_header("Accept", "application/json")
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            return str(json.loads(resp.read().decode("utf-8")).get("name") or "").strip() or None
-    except Exception:  # noqa: BLE001
-        logger.warning("clerk_org_name_failed workspace_id=%s", org_id, exc_info=True)
-        return None
-
-
-@router.get("/execute/contexts")
-def get_execute_contexts(request: Request) -> dict[str, Any]:
-    """Conxa Execute's personal/team context switcher: every workspace this
-    signed-in Clerk user can use Execute under. Called right after sign-in,
-    which is also the trigger for auto-claiming any pending Execute grant
-    invited to this person's verified email (see auto_claim_pending_grants_for
-    — this replaces the old copy-paste invite-code flow now that Execute and
-    Build Studio share one Clerk app). A full workspace member gets Execute
-    for free as part of the team plan; a grant-only person gets it without
-    ever becoming a member (see claim_execute_grant's docstring)."""
-    principal = current_principal(request)
-    if principal.email:
-        auto_claim_pending_grants_for(user_id=principal.user_id, email=principal.email)
-
-    contexts: dict[str, dict[str, Any]] = {}
-
-    personal_id = personal_workspace_id(principal.user_id)
-
-    orgs = clerk_user_organizations(principal.user_id)
-    if orgs is None:
-        # Clerk lookup unavailable — fall back to just the org this request's
-        # own token carries, rather than showing no team context at all.
-        if principal.workspace_id != personal_id:
-            contexts[principal.workspace_id] = {
-                "workspace_id": principal.workspace_id,
-                "workspace_name": principal.workspace_name,
-                "kind": "member",
-            }
-    else:
-        for org in orgs:
-            contexts[org["workspace_id"]] = {
-                "workspace_id": org["workspace_id"],
-                "workspace_name": org["workspace_name"],
-                "kind": "member",
-            }
-
-    for grant in list_claimed_grant_workspaces_for(principal.user_id):
-        ws_id = grant["workspace_id"]
-        if ws_id in contexts:
-            continue  # already have Execute via full membership — no need to also show the grant
-        name = _clerk_org_name(ws_id) or workspace_name_for(ws_id)
-        contexts[ws_id] = {"workspace_id": ws_id, "workspace_name": name, "kind": "grant"}
-
-    for ws_id in list(contexts):
-        if not access.may_use_execute(principal, ws_id, contexts[ws_id]["kind"]):
-            del contexts[ws_id]
-
-    if not contexts:
-        # Solo user with no team or grant: their own workspace is the only one left.
-        contexts[personal_id] = {"workspace_id": personal_id, "workspace_name": "Personal", "kind": "member"}
-
-    for ctx in contexts.values():
-        try:
-            ctx["credits_remaining"] = execute_pool_status(ctx["workspace_id"])["remaining"]
-        except Exception:  # noqa: BLE001
-            # None is already the right sentinel here — the frontend must not
-            # read it as 0 remaining — it just wasn't logged, so a pool lookup
-            # that's been silently failing for a workspace was invisible.
-            logger.warning("execute_pool_status_failed workspace_id=%s", ctx["workspace_id"], exc_info=True)
-            ctx["credits_remaining"] = None
-
-    return {"contexts": list(contexts.values()), "active_workspace_id": principal.workspace_id}
 
 
 @router.post("/entitlements/admin/billing")

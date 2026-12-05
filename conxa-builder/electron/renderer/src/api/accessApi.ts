@@ -2,7 +2,7 @@ import { cmd } from '@/lib/ipc'
 
 export type Me = {
   status: 'active' | 'invited' | 'revoked' | 'none'
-  roles: { builder: boolean; execute: boolean; agent: boolean }
+  roles: { builder: boolean; runner: boolean }
   is_admin: boolean
   all_groups: boolean
   groups: Record<string, string[]>

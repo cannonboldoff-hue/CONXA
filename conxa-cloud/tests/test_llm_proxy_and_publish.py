@@ -27,7 +27,6 @@ def _reset_quota(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "entitlements_enforce_compile", False)
     monkeypatch.setattr(settings, "entitlements_enforce_human_edit", False)
-    monkeypatch.setattr(settings, "entitlements_enforce_distribution", False)
     monkeypatch.setattr(settings, "entitlements_enforce_machines", False)
     yield
     settings.llm_proxy_monthly_token_quota = original
@@ -91,45 +90,35 @@ def test_proxy_forwards_and_meters(monkeypatch):
     assert after == before + 1
 
 
-def test_proxy_execute_chat_meters_as_its_own_class(monkeypatch):
+def test_proxy_running_ai_meters_as_its_own_class(monkeypatch):
     from app.api import llm_proxy_routes
 
     class FakeRouter:
         def route_text(self, task, payload, timeout_ms, *, error_detail=None, pool=None):
-            assert payload["messages"][0]["content"] == "hi"
             return {"text": "hello there"}
 
     monkeypatch.setattr(llm_proxy_routes, "get_router", lambda: FakeRouter())
     r = client.post(
         "/api/v1/llm/proxy/text",
-        json={
-            "task": "execute_chat",
-            "payload": {"messages": [{"role": "user", "content": "hi"}]},
-            "usage_class": "execute_chat",
-        },
-        headers={"X-Conxa-Client": "conxa-execute"},
+        json={"task": "run_chat", "payload": {"user_text": "hi"}, "usage_class": "running_ai"},
+        headers=STUDIO_HEADER,
     )
     assert r.status_code == 200, r.text
     entitlements = client.get("/api/v1/entitlements/current").json()
-    assert entitlements["meters"]["execute_chat_tokens"]["used"] > 0
+    assert entitlements["meters"]["running_ai_tokens"]["used"] > 0
 
 
-def test_proxy_execute_chat_rejects_workspace_caller_cannot_access(monkeypatch):
+def test_proxy_no_longer_serves_the_retired_execute_client(monkeypatch):
     from app.api import llm_proxy_routes
 
     monkeypatch.setattr(llm_proxy_routes, "get_router", lambda: object())
     r = client.post(
         "/api/v1/llm/proxy/text",
-        json={
-            "task": "execute_chat",
-            "payload": {"messages": [{"role": "user", "content": "hi"}]},
-            "usage_class": "execute_chat",
-            "target_workspace_id": "wrk_someone_elses",
-        },
+        json={"task": "run_chat", "payload": {}, "usage_class": "running_ai"},
         headers={"X-Conxa-Client": "conxa-execute"},
     )
     assert r.status_code == 403
-    assert r.json()["detail"] == "execute_context_not_available"
+    assert r.json()["detail"] == "proxy_requires_known_client"
 
 
 def test_proxy_enforces_quota(monkeypatch):

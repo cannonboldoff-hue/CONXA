@@ -32,8 +32,8 @@ def test_tier_names_prices_and_allowances():
     assert [PLAN_LIMITS[t]["human_edit_tokens"] for t in ("free", "starter", "pro", "enterprise")] == [
         5_000_000, 20_000_000, 60_000_000, 300_000_000
     ]
-    for tier in ("starter", "pro", "enterprise"):
-        assert PLAN_LIMITS[tier]["execute_seats"] == 10 * PLAN_LIMITS[tier]["seats"]
+    for tier in ("free", "starter", "pro", "enterprise"):
+        assert not {"execute_seats", "distribution", "white_label", "byok"} & set(PLAN_LIMITS[tier])
 
 
 def test_yearly_billing_still_resets_allowances_every_month():

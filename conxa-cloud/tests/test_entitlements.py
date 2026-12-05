@@ -35,8 +35,7 @@ def test_basic_plan_maps_to_starter(monkeypatch, tmp_path):
     assert body["meters"]["machines"]["limit"] == 3
     assert body["meters"]["compile_credits"]["limit"] == 200
     assert body["meters"]["human_edit_tokens"]["limit"] == 20_000_000
-    assert body["capabilities"]["distribution"] == "external"
-    assert body["capabilities"]["white_label"] is False
+    assert "distribution" not in body["capabilities"] and "white_label" not in body["capabilities"]
     assert body["capabilities"]["ops_tier"] == "basic"
     assert body["capabilities"]["vision_fallback_on_exhaustion"] is False
 
@@ -45,7 +44,7 @@ def test_vision_fallback_on_exhaustion_defaults_false_and_is_per_workspace_overr
     """Build Studio's compiler used to only be able to read this off a local
     Windows environment variable — no cloud-side control at all, and setting it
     on the cloud backend's own env did nothing. It's now a workspace entitlement,
-    same override mechanism as white_label/byok."""
+    same override mechanism as ops_tier."""
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
     _set_plan("free")
@@ -59,7 +58,7 @@ def test_vision_fallback_on_exhaustion_defaults_false_and_is_per_workspace_overr
 
 
 def test_vision_fallback_on_exhaustion_is_not_plan_gated(monkeypatch, tmp_path):
-    """Deliberately not a paid-tier capability like white_label/byok — it's an
+    """Deliberately not a paid-tier capability like ops_tier — it's an
     ops reliability lever Conxa can flip for any workspace, Free included.
     Every plan defaults to False; only entitlement_overrides moves it."""
     monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -418,104 +417,8 @@ def test_trial_expired_blocks_compile_but_not_sync(monkeypatch, tmp_path):
     assert reserve.json()["detail"] == "trial_expired"
 
 
-def test_execute_seat_limit_blocks_new_grant_but_allows_repeat_invite(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    monkeypatch.setattr(settings, "entitlements_enforce_execute_seats", True)
-    from app.services.entitlements import EntitlementError, create_execute_grant
-
-    _set_plan("free")  # free's execute_seats limit is 1
-    principal = Principal(
-        user_id="u1", workspace_id="wrk_local", workspace_slug="local", workspace_name="Local",
-        role="owner", email=None, name=None, auth_provider="local",
-    )
-
-    first = create_execute_grant(principal, "person-a@example.com")
-    assert first["status"] == "pending"
-
-    with pytest.raises(EntitlementError) as exc_info:
-        create_execute_grant(principal, "person-b@example.com")
-    assert exc_info.value.code == "execute_seat_limit_exceeded"
-
-    # Re-inviting the same still-pending email is idempotent — doesn't double-count.
-    again = create_execute_grant(principal, "person-a@example.com")
-    assert again["grant_id"] == first["grant_id"]
-
-
-def test_execute_grant_claim_binds_pool_without_creating_membership(monkeypatch, tmp_path):
-    """The whole reason ensure_execute_pool_available/record_execute_pool_usage
-    exist as workspace_id-scoped twins of the Principal-based functions: a
-    claimed grant must never register the claimant as a Build Studio
-    workspace member (which would silently inflate the seats meter)."""
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    from app.services.entitlements import (
-        claim_execute_grant,
-        create_execute_grant,
-        ensure_execute_pool_available,
-        execute_pool_binding_for_user,
-        record_execute_pool_usage,
-    )
-    from app.services.saas import is_known_member
-
-    _set_plan("pro")
-    principal = Principal(
-        user_id="u_admin", workspace_id="wrk_local", workspace_slug="local", workspace_name="Local",
-        role="owner", email=None, name=None, auth_provider="local",
-    )
-    grant = create_execute_grant(principal, "grantee@example.com")
-    seats_before_claim = client.get("/api/v1/entitlements/current").json()["meters"]["seats"]["used"]
-
-    claim_execute_grant(grant_id=grant["grant_id"], user_id="u_grantee", email="grantee@example.com")
-
-    binding = execute_pool_binding_for_user("u_grantee")
-    assert binding is not None
-    assert binding["workspace_id"] == "wrk_local"
-
-    ensure_execute_pool_available("wrk_local", estimated_tokens=100)  # does not raise
-    record_execute_pool_usage("wrk_local", input_tokens=100, output_tokens=50)
-
-    entitlements = client.get("/api/v1/entitlements/current").json()
-    assert entitlements["meters"]["ai_usage_credits"]["used"] == 150
-    # The grantee never became a counted Build Studio workspace member —
-    # claiming and spending from the pool leave the seats meter untouched.
-    assert is_known_member("u_grantee", "wrk_local") is False
-    assert entitlements["meters"]["seats"]["used"] == seats_before_claim
-
-
-def test_execute_grant_claim_rejects_email_mismatch_and_revoke_frees_slot(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    from app.services.entitlements import (
-        EntitlementError,
-        claim_execute_grant,
-        create_execute_grant,
-        execute_grant_count,
-        execute_pool_binding_for_user,
-        revoke_execute_grant,
-    )
-
-    _set_plan("free")
-    principal = Principal(
-        user_id="u1", workspace_id="wrk_local", workspace_slug="local", workspace_name="Local",
-        role="owner", email=None, name=None, auth_provider="local",
-    )
-    grant = create_execute_grant(principal, "grantee@example.com")
-
-    with pytest.raises(EntitlementError) as exc_info:
-        claim_execute_grant(grant_id=grant["grant_id"], user_id="u_x", email="wrong@example.com")
-    assert exc_info.value.code == "execute_grant_email_mismatch"
-
-    claim_execute_grant(grant_id=grant["grant_id"], user_id="u_grantee", email="grantee@example.com")
-    assert execute_grant_count("wrk_local") == 1
-
-    revoke_execute_grant(principal, grant["grant_id"])
-    assert execute_grant_count("wrk_local") == 0
-    assert execute_pool_binding_for_user("u_grantee") is None
-
-
-def test_execute_chat_shares_pool_with_human_edit_but_counts_separately(monkeypatch, tmp_path):
-    """execute_chat is its own usage_class for reporting, but must draw down
+def test_running_ai_shares_pool_with_human_edit_but_counts_separately(monkeypatch, tmp_path):
+    """running_ai is its own usage_class for reporting, but must draw down
     the exact same AI Usage Credits pool/limit as human_edit — not a second,
     independent quota."""
     monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -528,21 +431,21 @@ def test_execute_chat_shares_pool_with_human_edit_but_counts_separately(monkeypa
         role="owner", email=None, name=None, auth_provider="local",
     )
     record_llm_usage(principal, usage_class="human_edit", input_tokens=100, output_tokens=50)
-    record_llm_usage(principal, usage_class="execute_chat", input_tokens=200, output_tokens=25)
+    record_llm_usage(principal, usage_class="running_ai", input_tokens=200, output_tokens=25)
 
     entitlements = client.get("/api/v1/entitlements/current").json()
     meters = entitlements["meters"]
     # Same combined pool: the shared meter sums both classes.
     assert meters["ai_usage_credits"]["used"] == 375
     assert meters["human_edit_tokens"]["used"] == 375
-    # But reported separately for the execute_chat line item.
-    assert meters["execute_chat_tokens"]["used"] == 225
-    assert meters["execute_chat_tokens"]["unlimited"] is True
+    # But reported separately for the running_ai line item.
+    assert meters["running_ai_tokens"]["used"] == 225
+    assert meters["running_ai_tokens"]["unlimited"] is True
 
 
-def test_execute_chat_exhausts_shared_pool_gate(monkeypatch, tmp_path):
+def test_running_ai_exhausts_shared_pool_gate(monkeypatch, tmp_path):
     """A workspace already at its human_edit limit should also block a
-    subsequent execute_chat call (not skip the gate just because the class
+    subsequent running_ai call (not skip the gate just because the class
     label differs) — this is the "same pool" half of the design."""
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
@@ -556,43 +459,8 @@ def test_execute_chat_exhausts_shared_pool_gate(monkeypatch, tmp_path):
     )
     record_llm_usage(principal, usage_class="human_edit", input_tokens=5_000_000, output_tokens=0)
     with pytest.raises(EntitlementError) as exc_info:
-        record_llm_usage(principal, usage_class="execute_chat", input_tokens=1, output_tokens=0)
-    assert exc_info.value.code == "human_edit_pool_exceeded"
-
-
-def test_execute_grant_auto_claims_on_sign_in(monkeypatch, tmp_path):
-    """Replaces the old manual invite-code paste: a pending grant binds to a
-    Clerk user_id automatically once that verified email is seen, with no
-    grant_id involved at all."""
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    from app.services.entitlements import (
-        auto_claim_pending_grants_for,
-        create_execute_grant,
-        execute_pool_binding_for_user,
-        list_claimed_grant_workspaces_for,
-    )
-
-    _set_plan("pro")
-    principal = Principal(
-        user_id="u_admin", workspace_id="wrk_local", workspace_slug="local", workspace_name="Local",
-        role="owner", email=None, name=None, auth_provider="local",
-    )
-    create_execute_grant(principal, "grantee@example.com")
-
-    # A sign-in from an unrelated email is a no-op.
-    assert auto_claim_pending_grants_for(user_id="u_other", email="nobody@example.com") == []
-    assert execute_pool_binding_for_user("u_other") is None
-
-    claimed = auto_claim_pending_grants_for(user_id="u_grantee", email="grantee@example.com")
-    assert len(claimed) == 1
-    assert claimed[0]["status"] == "claimed"
-    binding = execute_pool_binding_for_user("u_grantee")
-    assert binding is not None and binding["workspace_id"] == "wrk_local"
-    assert [w["workspace_id"] for w in list_claimed_grant_workspaces_for("u_grantee")] == ["wrk_local"]
-
-    # Idempotent: signing in again finds nothing left pending.
-    assert auto_claim_pending_grants_for(user_id="u_grantee", email="grantee@example.com") == []
+        record_llm_usage(principal, usage_class="running_ai", input_tokens=1, output_tokens=0)
+    assert exc_info.value.code == "ai_credits_exceeded"
 
 
 def test_ops_tier_gates_dashboard_and_drift_by_plan(monkeypatch, tmp_path):
@@ -834,7 +702,7 @@ def test_enterprise_without_overrides_is_usable_and_admin_can_raise_limits(monke
     )
     meters = current_entitlements(principal)["meters"]
     assert meters["seats"]["limit"] == 25 and meters["machines"]["limit"] == 25
-    assert meters["execute_seats"]["limit"] == 250 and meters["human_edit_tokens"]["limit"] == 300_000_000
+    assert "execute_seats" not in meters and meters["human_edit_tokens"]["limit"] == 300_000_000
 
     monkeypatch.setattr("app.api.updates_routes._ADMIN_TOKEN", "adm")
     r = client.post(

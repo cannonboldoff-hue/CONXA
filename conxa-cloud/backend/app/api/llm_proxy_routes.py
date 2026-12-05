@@ -37,12 +37,11 @@ from app.services.entitlements import (
     EntitlementError,
     compile_pool_for,
     current_entitlements,
-    ensure_execute_pool_available,
     ensure_ai_credits_available,
+    ensure_running_ai_available,
     ensure_trial_active,
-    execute_chat_access_for,
-    record_execute_pool_usage,
     record_llm_usage,
+    record_running_ai_usage,
 )
 
 router = APIRouter(prefix="/llm/proxy", tags=["llm-proxy"], include_in_schema=False)
@@ -65,7 +64,7 @@ _RUNNING_TASKS = {"run_chat", "run_list_match"}
 
 def _refuse_company_ai(org_id: str, usage_class: str) -> None:
     """A workspace on its own AI is never served by Conxa's: its computers call their AI directly."""
-    job = "running" if usage_class == "execute_chat" else "building"
+    job = "running" if usage_class == "running_ai" else "building"
     if ai_settings.uses_company(org_id, job):
         raise HTTPException(status_code=409, detail="company_ai_required")
 
@@ -99,43 +98,16 @@ class ProxyBody(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
     timeout_ms: int = Field(default=30_000, ge=1_000, le=120_000)
     usage_class: str = Field(default="compile", max_length=32)
-    # execute_chat only: which of the caller's several eligible Execute
-    # contexts (personal / a team they're a member of / a team that granted
-    # them a seat) this turn should bill against — see the personal/team
-    # switcher, GET /api/v1/execute/contexts. Verified server-side via
-    # execute_chat_access_for, never trusted from the client alone.
-    target_workspace_id: str | None = Field(default=None, max_length=256)
-
-
-_EXECUTE_CLIENT_HEADER = "conxa-execute"
 
 
 def _require_known_client(request: Request) -> str:
-    """Returns the caller's X-Conxa-Client value once it's confirmed to be one
-    of the two first-party callers this proxy is meant for — never a browser.
-    Callers branch on the return value (e.g. to skip machine-slot
-    registration for Execute, whose cap is execute_seats, not machines)."""
+    """Returns the caller's X-Conxa-Client value once it's confirmed to be the
+    first-party desktop app this proxy is meant for — never a browser."""
     expected = settings.llm_proxy_client_header.strip()
     got = request.headers.get("x-conxa-client", "").strip()
-    if got == _EXECUTE_CLIENT_HEADER:
-        return got
     if expected and got == expected:
         return got
     raise HTTPException(status_code=403, detail="proxy_requires_known_client")
-
-
-def _resolve_execute_chat_workspace(principal, body: ProxyBody) -> str:
-    """execute_chat bills against the workspace the caller explicitly chose
-    in Execute's context switcher — falling back to the token's own
-    workspace_id when none was given — never a Principal-derived default
-    the caller didn't ask for. Raises 403 if the caller doesn't actually
-    have Execute access to the requested workspace."""
-    target = (body.target_workspace_id or "").strip() or principal.workspace_id
-    if target == principal.workspace_id:
-        return target  # the caller's own token-resolved workspace — always allowed, no lookup needed
-    if not execute_chat_access_for(principal.user_id, target):
-        raise HTTPException(status_code=403, detail="execute_context_not_available")
-    return target
 
 
 def _gate(
@@ -143,17 +115,16 @@ def _gate(
 ) -> dict[str, str]:
     """Everything that can refuse a call, shared by the blocking and streaming paths.
     Returns the attribution the usage record needs."""
-    channel = "compile" if usage_class == "compile" else ("execute" if usage_class == "execute_chat" else "studio")
+    channel = "compile" if usage_class == "compile" else ("chat" if usage_class == "running_ai" else "studio")
     # The app that is calling decides the channel, not a label it chose for itself.
     # The Running AI's pool is for chat from the desktop app, so compile work cannot be billed to it.
-    wrong_pool = (principal.client == "execute" and usage_class != "execute_chat") or (
-        principal.client == "studio" and (usage_class == "execute_chat") != (task in _RUNNING_TASKS))
+    wrong_pool = principal.client == "studio" and (usage_class == "running_ai") != (task in _RUNNING_TASKS)
     if wrong_pool:
         raise HTTPException(status_code=400, detail="invalid_usage_class")
     try:
-        if usage_class == "execute_chat":
-            if not access.may_use_execute(principal, org_id):
-                raise EntitlementError("execute_context_not_available", 403)
+        if usage_class == "running_ai":
+            if not access.may_run(principal, org_id):
+                raise EntitlementError("run_not_permitted", 403)
         else:
             access.require_builder(principal)
         who = principal.user_id if access.is_local(principal) else (access.email_for(principal) or principal.user_id)
@@ -162,8 +133,8 @@ def _gate(
             if quota and llm_metering.quota_exceeded(org_id, int(quota)):
                 raise HTTPException(status_code=429, detail="quota_exceeded")
         else:
-            if usage_class == "execute_chat":
-                ensure_execute_pool_available(org_id, estimated_tokens=input_tokens)
+            if usage_class == "running_ai":
+                ensure_running_ai_available(org_id, estimated_tokens=input_tokens)
             else:
                 ensure_ai_credits_available(principal, estimated_tokens=input_tokens, usage_class=usage_class)
             usage_reports.ensure_ai_allowed(org_id, who, channel, input_tokens)
@@ -188,8 +159,8 @@ def _record(
         input_tokens, output_tokens = estimate
     if usage_class == "compile":  # the backstop guards compile only; other classes have their own pools
         llm_metering.record_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
-    if usage_class == "execute_chat":
-        record_execute_pool_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
+    if usage_class == "running_ai":
+        record_running_ai_usage(org_id, input_tokens=input_tokens, output_tokens=output_tokens)
     else:
         record_llm_usage(principal, usage_class=usage_class, input_tokens=input_tokens, output_tokens=output_tokens)
     usage_reports.record(
@@ -210,20 +181,17 @@ def _meter_and_call(
 ) -> dict[str, Any]:
     """``invoke`` replaces the provider-pool call (the decision model is not a pooled text model);
     every gate before and the metering after are shared."""
-    client = _require_known_client(request)
+    _require_known_client(request)
     principal = current_principal(request)
     usage_class = str(body.usage_class or "compile").strip()
     if usage_class not in ALLOWED_USAGE_CLASSES:
         raise HTTPException(status_code=400, detail="invalid_usage_class")
-    # execute_chat bills whichever context the caller's switcher picked —
-    # never the token's own workspace_id by default the way every other
-    # usage_class does.
-    org_id = _resolve_execute_chat_workspace(principal, body) if usage_class == "execute_chat" else principal.workspace_id
+    org_id = principal.workspace_id
     _refuse_company_ai(org_id, usage_class)
 
     try:
         ensure_trial_active(principal)
-        if usage_class != "execute_chat":
+        if usage_class != "running_ai":
             # There is no limit on how many people may run workflows, so chat takes no machine slot.
             register_request_machine(request, principal)
     except EntitlementError as exc:
@@ -314,17 +282,17 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
     Usage is metered once, after the full text is known — never per chunk. Only text/vision
     tasks that ask for `on_delta` (currently just `copilot_reply`) should hit this path; every
     other task keeps using the blocking endpoints above."""
-    client = _require_known_client(request)
+    _require_known_client(request)
     principal = current_principal(request)
     usage_class = str(body.usage_class or "compile").strip()
     if usage_class not in ALLOWED_USAGE_CLASSES:
         raise HTTPException(status_code=400, detail="invalid_usage_class")
-    org_id = _resolve_execute_chat_workspace(principal, body) if usage_class == "execute_chat" else principal.workspace_id
+    org_id = principal.workspace_id
     _refuse_company_ai(org_id, usage_class)
 
     try:
         ensure_trial_active(principal)
-        if usage_class != "execute_chat":
+        if usage_class != "running_ai":
             register_request_machine(request, principal)
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
@@ -367,12 +335,8 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
 
     threading.Thread(target=contextvars.copy_context().run, args=(_worker,), daemon=True).start()
 
-    is_tool_calling_task = body.task == "execute_chat"
-
     def _generate():
         full_text_parts: list[str] = []
-        tool_text_parts: list[str] = []
-        saw_tool_call = False
         worker_error: Exception | None = None
         try:
             while True:
@@ -382,30 +346,14 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
                 if isinstance(item, Exception):
                     worker_error = item
                     break
-                if is_tool_calling_task:
-                    # item is {"type": "text"|"tool_call", ...} — forwarded as-is
-                    # so the caller (Execute's turn loop) can tell tool-call
-                    # fragments apart from prose; only text counts toward the
-                    # final full_text/usage estimate below.
-                    if item.get("type") == "text":
-                        full_text_parts.append(item["text"])
-                    elif item.get("type") == "tool_call":
-                        saw_tool_call = True
-                        # The call's name and arguments are generated output too: a turn that is only a
-                        # tool call must not be metered as zero tokens.
-                        tool_text_parts.append(f"{item.get('name') or ''}{item.get('arguments_delta') or ''}")
-                    yield f"data: {json.dumps(item)}\n\n"
-                else:
-                    full_text_parts.append(item)
-                    yield f"data: {json.dumps({'delta': item})}\n\n"
+                full_text_parts.append(item)
+                yield f"data: {json.dumps({'delta': item})}\n\n"
 
             full_text = "".join(full_text_parts)
-            if not full_text and not saw_tool_call:
+            if not full_text:
                 # BUILD-33: distinguish "every provider genuinely failed" from "a reasoning
                 # model spent its whole budget on hidden chain-of-thought and wrote nothing" —
                 # the router already labels the latter in error_detail before giving up.
-                # (A tool-call-only turn with no prose is a normal execute_chat outcome,
-                # not this failure — saw_tool_call above excludes it.)
                 if worker_error:
                     message = str(worker_error)
                 elif any(line.startswith("reasoning_only_no_content") for line in error_detail):
@@ -424,7 +372,7 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
                 yield f"data: {json.dumps({'error': message, 'error_detail': error_detail[:8]})}\n\n"
                 return
 
-            output_tokens = llm_metering.estimate_response_tokens({"text": full_text + "".join(tool_text_parts)})
+            output_tokens = llm_metering.estimate_response_tokens({"text": full_text})
             try:
                 _record(
                     principal, body, usage_class, org_id, who, reported,

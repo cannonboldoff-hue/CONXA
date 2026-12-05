@@ -51,7 +51,7 @@ class Principal:
     identity_source: str = "local"
     proxy_identity_trusted: bool = False
     proxy_identity_status: str = "backend_secret_missing"
-    # Which app is calling: "dashboard", "studio", "execute" or "unknown" (some other OAuth app).
+    # Which app is calling: "dashboard", "studio" (the Conxa desktop app) or "unknown" (some other OAuth app).
     # Derived from the verified token, never from a header the caller can set.
     client: str = "dashboard"
 
@@ -320,8 +320,6 @@ def client_kind(claims: dict[str, Any]) -> str:
         return "dashboard"
     if client_id in [c.strip() for c in settings.clerk_studio_client_ids.split(",")]:
         return "studio"
-    if client_id in [c.strip() for c in settings.clerk_execute_client_ids.split(",")]:
-        return "execute"
     return "unknown"
 
 

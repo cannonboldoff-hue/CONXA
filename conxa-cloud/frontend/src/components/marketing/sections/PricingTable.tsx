@@ -24,15 +24,14 @@ export const STATIC_PLANS: Plan[] = [
     period: null,
     features: [
       '1 Builder seat',
-      '1 Conxa Execute licence',
-      'Unlimited users through Claude and other AI agents',
-      '1 machine',
+      'Unlimited people who only run workflows',
+      '1 computer',
       '25 builds/month',
       '5M AI tokens/month',
-      'Internal distribution only',
       'No ops dashboard',
       'No analytics retention',
       'Group permissions and admin approval',
+      'Your own AI for building and running (provider key, company gateway or local model)',
     ],
   },
   {
@@ -44,15 +43,14 @@ export const STATIC_PLANS: Plan[] = [
     period: 'monthly',
     features: [
       '3 Builder seats',
-      '30 Conxa Execute licences',
-      'Unlimited users through Claude and other AI agents',
-      '3 machines',
+      'Unlimited people who only run workflows',
+      '3 computers',
       '200 builds/month',
       '20M AI tokens/month',
-      'External distribution, Conxa-branded',
       'Basic dashboard',
       '90-day analytics retention',
       'Group permissions and admin approval',
+      'Your own AI for building and running (provider key, company gateway or local model)',
     ],
   },
   {
@@ -64,15 +62,14 @@ export const STATIC_PLANS: Plan[] = [
     period: 'monthly',
     features: [
       '10 Builder seats',
-      '100 Conxa Execute licences',
-      'Unlimited users through Claude and other AI agents',
-      '10 machines',
+      'Unlimited people who only run workflows',
+      '10 computers',
       '500 builds/month',
       '60M AI tokens/month',
-      'External distribution, Conxa-branded',
       'Full dashboard, drift detection, audit export',
       '365-day analytics retention',
       'Group permissions and admin approval',
+      'Your own AI for building and running (provider key, company gateway or local model)',
     ],
   },
   {
@@ -84,16 +81,14 @@ export const STATIC_PLANS: Plan[] = [
     period: 'monthly',
     features: [
       '25 Builder seats',
-      '250 Conxa Execute licences',
-      'Unlimited users through Claude and other AI agents',
-      '25 machines',
+      'Unlimited people who only run workflows',
+      '25 computers',
       '1500 builds/month',
       '300M AI tokens/month',
-      'External distribution, white-label',
       'Full dashboard, drift detection, audit export',
       'Custom analytics retention',
       'Group permissions and admin approval',
-      'Bring your own key (Azure OpenAI)',
+      'Your own AI for building and running (provider key, company gateway or local model)',
       'Keep workflow data local, or in your own S3-compatible storage',
     ],
   },
@@ -104,10 +99,10 @@ export const STATIC_PLANS: Plan[] = [
  * is written around — the card states it, so the page doesn't need a separate ladder rail.
  */
 const TIER_RUNG: Record<string, string> = {
-  free: 'Prove it works, on one machine',
+  free: 'Prove it works, on one computer',
   starter: 'Run it across your team',
-  pro: 'Ship it to your own customers',
-  enterprise: 'Ship it under your own brand',
+  pro: 'Run it across your company',
+  enterprise: 'Run it your way, with your own AI and storage',
 }
 
 export const TIER_CTA: Record<string, { label: string; href: string }> = {
@@ -224,28 +219,29 @@ export function PricingTable({ compact = false }: { compact?: boolean } = {}) {
             <p className="text-sm font-medium text-[#f4f5f7]">Build</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
               One fresh compile through Conxa Cloud uses one build. Recording, editing, and testing workflows
-              locally stay unlimited on every tier — only turning a workflow into a runnable skill draws from the pool.
+              locally stay unlimited on every tier — only turning a recording into a runnable workflow draws from the pool.
             </p>
           </div>
           <div>
             <p className="text-sm font-medium text-[#f4f5f7]">Unlimited runs per install</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Execution is local. Once a skill is on a machine, running it costs nothing extra — on any tier, at any
+              Running is local. Once a workflow is on a computer, running it costs nothing extra — on any tier, at any
               volume.
             </p>
           </div>
           <div>
             <p className="text-sm font-medium text-[#f4f5f7]">AI models</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              The AI model can differ between plans. Enterprise can use its own AI account for building; the
-              recording video and run reports still go through Conxa.
+              Every plan can use the company's own AI for building and for running chat, with a provider key, a
+              company gateway or a small model on each computer. Without that, Conxa's AI is used. The model
+              Conxa uses can differ between plans.
             </p>
           </div>
           <div>
             <p className="text-sm font-medium text-[#f4f5f7]">AI tokens</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Used by questions, workflow edits and Conxa Execute chat, separate from builds. AI agents such
-              as Claude use your own AI subscription, not these tokens.
+              Used by questions, workflow edits, repairs, chat and reading a spreadsheet when the workspace uses
+              Conxa's AI, separate from builds. A job set to your own AI does not use these tokens.
             </p>
           </div>
         </div>

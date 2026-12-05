@@ -32,7 +32,6 @@ export type MeResponse = {
 export type EntitlementMeterKey =
   | 'seats'
   | 'skill_pack_slots'
-  | 'execute_seats'
   | 'compile_credits'
   // "human_edit_tokens" is the legacy wire name, kept for as long as the
   // backend dual-emits it; "ai_usage_credits" is the canonical name.
@@ -120,41 +119,6 @@ export function revokeMachine(machineHash: string): Promise<{ machine_hash: stri
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ machine_hash: machineHash }),
   }).then((r) => json<{ machine_hash: string; revoked: boolean }>(r))
-}
-
-export type ExecuteGrantStatus = 'pending' | 'claimed' | 'revoked'
-
-export type ExecuteGrant = {
-  grant_id: string
-  workspace_id: string
-  email: string
-  status: ExecuteGrantStatus
-  granted_at: string
-  granted_by: string
-  claimed_at?: string | null
-  claimed_user_id?: string | null
-  revoked_at?: string | null
-  revoked_by?: string | null
-}
-
-export function fetchExecuteGrants(): Promise<{ grants: ExecuteGrant[] }> {
-  return apiFetch('/entitlements/execute-grants').then((r) => json<{ grants: ExecuteGrant[] }>(r))
-}
-
-export function createExecuteGrant(email: string): Promise<ExecuteGrant> {
-  return apiFetch('/entitlements/execute-grants', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  }).then((r) => json<ExecuteGrant>(r))
-}
-
-export function revokeExecuteGrant(grantId: string): Promise<{ grant_id: string; revoked: boolean }> {
-  return apiFetch('/entitlements/execute-grants/revoke', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ grant_id: grantId }),
-  }).then((r) => json<{ grant_id: string; revoked: boolean }>(r))
 }
 
 export type AiJob = 'building' | 'running'

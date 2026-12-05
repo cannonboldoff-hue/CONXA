@@ -26,9 +26,8 @@ import { errorMessage } from '@/lib/apiBase'
 import { clerkAppearance } from '@/lib/clerkAppearance'
 
 const ROLE_LABELS: { key: keyof Roles; label: string; help: string }[] = [
-  { key: 'builder', label: 'Builds workflows', help: 'Uses Build Studio. Takes a Builder seat.' },
-  { key: 'execute', label: 'Uses Conxa Execute', help: 'Takes an Execute licence (free for Builders).' },
-  { key: 'agent', label: 'Uses an AI agent', help: 'Claude and other agents. No licence, no limit.' },
+  { key: 'builder', label: 'Builds workflows', help: 'Records and edits workflows. Takes a Builder seat.' },
+  { key: 'runner', label: 'Runs workflows', help: 'Runs released workflows on their own computer. No seat, no limit.' },
 ]
 
 function Seat({ label, seat }: { label: string; seat: SeatUse }) {
@@ -43,7 +42,7 @@ function Seat({ label, seat }: { label: string; seat: SeatUse }) {
   )
 }
 
-const DEFAULT_ROLES: Roles = { builder: false, execute: false, agent: true }
+const DEFAULT_ROLES: Roles = { builder: false, runner: true }
 
 export function PeoplePage() {
   const client = useQueryClient()
@@ -80,11 +79,10 @@ export function PeoplePage() {
       />
       <main className="flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
         {peopleQ.data && (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Seat label="Builder seats" seat={peopleQ.data.seats.builder} />
-            <Seat label="Execute licences" seat={peopleQ.data.seats.execute} />
             <div className="rounded-lg border border-white/8 bg-white/[0.03] px-4 py-3">
-              <p className="text-xs text-zinc-500">AI agent users</p>
+              <p className="text-xs text-zinc-500">People who run workflows</p>
               <p className="text-lg font-semibold text-white">Unlimited</p>
             </div>
           </div>

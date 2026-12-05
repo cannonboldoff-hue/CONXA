@@ -6,8 +6,8 @@ kept in the shared ``saas/metadata`` document.
 
 Rules:
 * The admin is an org admin/owner **signed in through the dashboard**. A Build
-  Studio or Execute token is never admin, whatever the org role says.
-* "Use Build Studio" is the person's ``builder`` role (a seat). Group
+  desktop-app token is never admin, whatever the org role says.
+* "Build workflows" is the person's ``builder`` role (a seat); "run workflows" is ``runner``. Group
   permissions say which groups.
 * ``create``, ``edit`` and ``submit`` imply ``view``.
 * Local development (no sign-in) may do everything.
@@ -28,15 +28,13 @@ from app.services.entitlements import (
     EntitlementError,
     _limits_from_billing,
     _locked_store,
-    list_execute_grants,
-    revoke_execute_grant,
 )
 from app.services.saas import Principal, add_audit_event, billing_for_workspace
 
 logger = logging.getLogger(__name__)
 
 PERMS = ("view", "create", "edit", "submit", "run")
-ROLES = ("builder", "execute", "agent")
+ROLES = ("builder", "runner")
 _NEEDS_BUILDER = ("create", "edit", "submit")
 # Studio's per-machine "Default" group has a different local id on every computer; the cloud keys
 # them all as this one, which every Builder may use.
@@ -187,19 +185,6 @@ def builder_count(workspace_id: str, *, excluding: str = "") -> int:
     )
 
 
-def execute_license_count(workspace_id: str, *, excluding: str = "") -> int:
-    """Execute licences in use. Builders use Execute free, so they are never counted."""
-    people = {r["email"]: r for r in list_people(workspace_id)}
-    used = {e for e, r in people.items() if _live(r) and r["roles"].get("execute") and not r["roles"].get("builder")}
-    # Grants made before the roster existed.
-    for grant in list_execute_grants(workspace_id):
-        email = normalize_email(grant.get("email", ""))
-        if grant.get("status") in ("pending", "claimed") and email not in people:
-            used.add(email)
-    used.discard(excluding)
-    return len(used)
-
-
 def _check_seats(workspace_id: str, email: str, roles: dict[str, bool]) -> None:
     limits = limits_for(workspace_id)
     if roles.get("builder"):
@@ -207,11 +192,6 @@ def _check_seats(workspace_id: str, email: str, roles: dict[str, bool]) -> None:
         if (settings.entitlements_enforce_seats and limit is not None
                 and builder_count(workspace_id, excluding=email) >= int(limit)):
             raise EntitlementError("seat_limit_exceeded", 402)
-    elif roles.get("execute"):
-        limit = limits.get("execute_seats")
-        if (settings.entitlements_enforce_execute_seats and limit is not None
-                and execute_license_count(workspace_id, excluding=email) >= int(limit)):
-            raise EntitlementError("execute_seat_limit_exceeded", 402)
 
 
 # ── group permissions ───────────────────────────────────────────────────────
@@ -339,18 +319,16 @@ def require_group_perm(principal: Principal, group_id: str, perm: str) -> None:
         raise EntitlementError("group_permission_denied", 403)
 
 
-def may_use_execute(principal: Principal, workspace_id: str, kind: str = "member") -> bool:
-    """False for a person the admin revoked there, or a member who holds neither a Builder
-    seat nor an Execute licence once that workspace has started assigning them."""
+def may_run(principal: Principal, workspace_id: str) -> bool:
+    """False for a person the admin revoked there, or a member who is neither a Builder nor a
+    runner once that workspace has started assigning them."""
     if is_local(principal) or workspace_id.startswith("personal_"):
         return True
     ensure_migrated(workspace_id)
     email = email_for(principal)
     row = get_person(workspace_id, email) if email else None
     if row is not None:
-        return _live(row) and bool(row["roles"].get("execute") or row["roles"].get("builder"))
-    if kind == "grant":
-        return True
+        return _live(row) and bool(row["roles"].get("runner") or row["roles"].get("builder"))
     if workspace_id == principal.workspace_id and is_org_admin(principal):
         return True
     return not list_people(workspace_id)
@@ -386,22 +364,6 @@ def me(principal: Principal) -> dict[str, Any]:
 
 
 # ── admin actions ───────────────────────────────────────────────────────────
-
-
-def _sync_execute_grant(principal: Principal, row: dict[str, Any]) -> None:
-    """The grant rows are the cross-workspace "who invited this email to Execute" index."""
-    wants = _live(row) and row["roles"].get("execute") and not row["roles"].get("builder")
-    active = [
-        g for g in list_execute_grants(principal.workspace_id)
-        if normalize_email(g.get("email", "")) == row["email"] and g.get("status") in ("pending", "claimed")
-    ]
-    if wants and not active:
-        from app.services.entitlements import create_execute_grant
-
-        create_execute_grant(principal, row["email"], check_limit=False)
-    elif not wants:
-        for grant_row in active:
-            revoke_execute_grant(principal, grant_row["grant_id"])
 
 
 def _send_invite(principal: Principal, row: dict[str, Any]) -> bool:
@@ -448,7 +410,6 @@ def invite(
     needs_email = existing is None or row["status"] == "invited" or (merged["builder"] and not was_builder)
     sent = _send_invite(principal, row) if needs_email else False
     _save_person(principal.workspace_id, row)
-    _sync_execute_grant(principal, row)
     for group_id, perms in (groups or {}).items():
         grant(principal.workspace_id, group_id, email, perms)
     add_audit_event(principal, "person_invite", resource_type="person", resource_id=email, metadata={"roles": merged})
@@ -477,7 +438,6 @@ def update_person(principal: Principal, email: str, patch: dict[str, Any]) -> di
         if key in patch:
             row[key] = patch[key]
     _save_person(principal.workspace_id, row)
-    _sync_execute_grant(principal, row)
     add_audit_event(principal, "person_update", resource_type="person", resource_id=row["email"], metadata=patch)
     return row
 
@@ -491,7 +451,6 @@ def revoke(principal: Principal, email: str) -> dict[str, Any]:
         raise EntitlementError("cannot_revoke_admin", 409)
     row.update(status="revoked", revoked_at=_now())
     _save_person(principal.workspace_id, row)
-    _sync_execute_grant(principal, row)
     user_id = row.get("user_id") or clerk_api.find_user_id(row["email"]) or ""
     if user_id:
         clerk_api.revoke_sessions(user_id)
@@ -512,7 +471,6 @@ def reinvite(principal: Principal, email: str) -> dict[str, Any]:
     row["invited_at"] = _now()
     sent = _send_invite(principal, row)
     _save_person(principal.workspace_id, row)
-    _sync_execute_grant(principal, row)
     return {**row, "invite_sent": sent}
 
 
@@ -561,18 +519,6 @@ def ensure_migrated(workspace_id: str, principal: Principal | None = None) -> No
             _save_person(workspace_id, row)
         for group_id in groups:
             grant(workspace_id, group_id, m["email"], _DEFAULT_BUILDER_PERMS)
-
-    for g in list_execute_grants(workspace_id):
-        email = normalize_email(g.get("email", ""))
-        if g.get("status") not in ("pending", "claimed") or not email:
-            continue
-        row = get_person(workspace_id, email) or _new_person(email, roles={"execute": True})
-        row["roles"]["execute"] = True
-        if g.get("status") == "claimed":
-            row.update(status="active", user_id=g.get("claimed_user_id") or "")
-        _save_person(workspace_id, row)
-        for group_id in [*groups, DEFAULT_GROUP_ID]:
-            grant(workspace_id, group_id, email, ["run"])
 
     billing = billing_for_workspace(workspace_id)
     overrides = dict(billing.get("entitlement_overrides") or {})

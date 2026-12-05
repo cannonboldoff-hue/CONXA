@@ -1043,7 +1043,7 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 3. **Build.** A Builder signs in to Build Studio (no seat: a plain "ask your admin" screen), syncs their groups, records and tests, then "Send for approval".
 4. **Approve.** Admin → Approvals: approve the group, then "Approve and release" each workflow, or reject with a reason the Builder sees.
 5. **Run through an AI agent.** The installer, or the agent's first workflow list, shows a code; the person confirms it at `/connect`; their groups' workflows download.
-6. **Run in Conxa Execute.** Only workflows the person may run are listed.
+6. **Run in the Conxa app.** Only workflows the person may run are listed.
 7. **Remove.** Admin → People → Remove access: signed out at once; their computers empty at the next sync.
 8. **Delete a group.** Admin → group → Delete: shows what stops and who loses it; type the name. It can be restored.
 

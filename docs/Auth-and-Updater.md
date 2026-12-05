@@ -120,7 +120,9 @@ Conxa Execute does the same per person (`conxa-execute/app/electron/account.js`)
 
 ---
 
-### 1.1a Conxa Execute Authentication (Clerk PKCE, same Clerk app as Build Studio)
+### 1.1a Conxa Execute Authentication (removed 2026-12-06; history only)
+
+> The Execute app, its client header and its updater feed no longer exist. The Conxa app signs in as in §1.1 and runs workflows itself.
 
 `conxa-execute/app/electron/auth_service.js` runs the same PKCE shape as §1.1 above (S256, token refresh with 60s leeway, tokens encrypted via Electron `safeStorage` to `userData/clerk-session.bin`) against the **same** `clerk.conxa.in` instance — not a separate Clerk application. It uses its own OAuth client (`CONXA_EXECUTE_CLERK_CLIENT_ID`, distinct from Build Studio's) so the two apps' local callback servers never collide: Execute listens on `127.0.0.1:52841-52850` (path `/cb`), Build Studio on `52741-52750`. Scope is `profile email offline_access user:org:read` — the extra scope is needed so the token carries `org_id`, though the personal/team context switcher (below) resolves this server-side via the Clerk Backend API rather than trusting the token's own claim.
 

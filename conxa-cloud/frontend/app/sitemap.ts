@@ -28,7 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: absoluteUrl(`/docs/${doc.slug}`),
     lastModified: PUBLIC_DOCS_LAST_MODIFIED,
     changeFrequency: 'monthly' as const,
-    priority: doc.slug === 'claude-automation' ? 0.9 : 0.75,
+    priority: doc.slug === 'platform' ? 0.9 : 0.75,
   }))
 
   return [...staticRoutes, ...docsRoutes]

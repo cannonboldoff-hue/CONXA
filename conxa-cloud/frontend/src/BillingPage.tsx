@@ -17,7 +17,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   AlertTriangle,
-  Bot,
   CheckCircle2,
   Code2,
   CreditCard,
@@ -78,7 +77,7 @@ const ENTERPRISE_PLAN: Plan = {
   currency: 'INR',
   period: 'custom',
   features: [
-    'Custom Builder seats and 10 Execute licences each',
+    'Custom Builder seats',
     'Custom builds',
     'Custom AI tokens',
     'Dedicated onboarding and support',
@@ -100,12 +99,6 @@ const METER_CONFIGS: UsageMeterConfig[] = [
     icon: PackageCheck,
   },
   {
-    key: 'execute_seats',
-    label: 'Execute licences',
-    description: '10 per Builder seat; Builders use it free',
-    icon: Bot,
-  },
-  {
     key: 'compile_credits',
     label: 'Builds',
     description: 'Fresh workflow compiles',
@@ -113,8 +106,8 @@ const METER_CONFIGS: UsageMeterConfig[] = [
   },
   {
     key: 'ai_usage_credits',
-    label: 'AI tokens',
-    description: 'LLM-assisted recovery, edits, and Execute chat usage',
+    label: 'AI credits',
+    description: 'AI-assisted repairs, edits, chat and list reading on Conxa’s AI',
     icon: Wand2,
   },
 ]
@@ -832,7 +825,7 @@ function PaymentOperationsPanel({
         <div className="rounded-md border border-white/8 bg-black/20 p-2.5">
           <p className="text-sm font-medium text-cyan-300">Metering policy</p>
           <p className="mt-1.5 text-xs text-zinc-500">
-            Workflow creation and recording stay unlimited. Only Builder seats, Execute licences, machines, builds and AI tokens are limited. AI agent users are unlimited.
+            Workflow creation and recording stay unlimited. Only Builder seats, computers, builds and AI credits are limited. People who only run workflows are unlimited.
           </p>
         </div>
       </CardContent>
