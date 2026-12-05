@@ -81,3 +81,36 @@ test("a missing option selector is a no-op", async () => {
   await _ensureChoiceMenuOpen(page, CHOICE, { value: "x", label: "x", selector: "" });
   assert.deepStrictEqual(page.calls.clicked, []);
 });
+
+test("a popup option is picked by its words among the live options, never by position or prefix", () => {
+  const { liveOptionIndex } = require("../../app/handlers");
+  assert.strictEqual(liveOptionIndex("qa", ["enhancement", "duplicate", "qa"]), 2);
+  assert.strictEqual(liveOptionIndex("qa", ["qa\nQuality checks", "bug"]), 0);
+  assert.strictEqual(liveOptionIndex("bug", ["bug report", "enhancement"]), -1);
+  assert.strictEqual(liveOptionIndex("qa", ["qa", "enhancement", "qa"]), -1);
+  assert.strictEqual(liveOptionIndex("", [""]), -1);
+});
+
+test("a suggestion is picked only when exactly one option contains the typed value", async () => {
+  const path = require("path");
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<div role="listbox"><div role="option" onclick="window.p=1">Asha Rao asha@acme.test</div>' +
+      '<div role="option" onclick="window.p=2">Kiran N kiran@acme.test</div></div>');
+    const step = { type: "click", handler_hints: { suggestion_input: "to" } };
+    await HANDLERS.click(page, step, { to: "kiran" });
+    assert.strictEqual(await page.evaluate(() => window.p), 2);
+    await assert.rejects(() => HANDLERS.click(page, step, { to: "acme" }), /more than one/);
+  } finally { await browser.close(); }
+});
+
+test("a value recorded as a number must read back as a number", async () => {
+  const { readExtractValue } = require("../../app/handlers");
+  const loc = (t) => ({ innerText: async () => t });
+  assert.strictEqual(await readExtractValue(loc("7,276,000"), { expect: "number" }), "7,276,000");
+  assert.strictEqual(await readExtractValue(loc("Rs 1,49,999.50"), { expect: "number" }), "Rs 1,49,999.50");
+  await assert.rejects(() => readExtractValue(loc("Vidarbha"), { expect: "number" }), /not a number/);
+});

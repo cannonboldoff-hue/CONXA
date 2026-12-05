@@ -183,6 +183,7 @@ function extractDescriptor(el) {
     testid: el.getAttribute("data-testid") || el.getAttribute("data-test-id") || "",
     anchorNeighbors: neighbors,
     sectionHeading,
+    tag,
     _hashPayload: fieldPart ? `${hashPayload}|field|${fieldPart}` : hashPayload,
     _legacyHashPayload: fieldPart ? hashPayload : "",
   };

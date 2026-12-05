@@ -203,3 +203,14 @@ function makePage(url, title = "My App", passwordBoxes = 0) {
   console.log(`\n${passed}/${total} passed`);
   process.exit(failed > 0 ? 1 : 0);
 })();
+
+test("a failed run left on a website the plan never names counts as signed out", async () => {
+  const page = (url) => ({ url: () => url, title: async () => "Gmail: private email", locator: (sel) => ({ count: async () => (/Sign in/.test(sel) && /workspace/.test(url) ? 1 : 0) }) });
+  const steps = [
+    { type: "navigate", url: "https://mail.google.com/mail/u/0/" },
+    { type: "click", validation: { assertions: [{ type: "url_pattern", target: "https://accounts\\.example\\.org/done" }] } },
+  ];
+  assert.strictEqual(await isAuthFailure(page("https://workspace.google.com/gmail/"), steps), true);
+  assert.strictEqual(await isAuthFailure(page("https://mail.google.com/mail/u/0/#inbox"), steps), false);
+  assert.strictEqual(await isAuthFailure(page("https://accounts.example.org/other"), steps), false);
+});

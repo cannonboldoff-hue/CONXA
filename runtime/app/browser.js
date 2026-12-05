@@ -330,8 +330,14 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   const loaded = await Promise.all(group.apps.map((app) => _loadGroupAppSession(workspace_id, app, authManager, logFn)));
   const results = [];
   const batch = [];
+  const needed = (app) => !Array.isArray(opts.visitedAppIds) || opts.visitedAppIds.includes(app.id);
   group.apps.forEach((app, i) => {
     const { stored, sessionPath } = loaded[i];
+    // An app this workflow never visits is not checked and never asked for; its saved session still comes along.
+    if (!needed(app)) {
+      if (stored) results.push({ app, stored, sessionPath, valid: true });
+      return;
+    }
     if (!stored) {
       results.push({ app, stored: null, valid: false });
       return;
@@ -572,7 +578,9 @@ async function _captureState(context, hostOwned, pages = []) {
 // that id in Execute's panel, so another run must not inherit them.
 function _sessionKey(workspace_id, opts, headless) {
   const host = !headless && opts.runId && hostBrowser.endpoint() ? `::host:${opts.runId}` : "";
-  return `${workspace_id}::${opts.groupId || ""}::${headless ? "h" : "w"}${host}`;
+  // A browser checked for fewer apps is never reused for a workflow that needs more.
+  const apps = Array.isArray(opts.visitedAppIds) ? `::${[...opts.visitedAppIds].sort().join(",")}` : "";
+  return `${workspace_id}::${opts.groupId || ""}::${headless ? "h" : "w"}${host}${apps}`;
 }
 
 // Registers a new Chromium (or Execute view) for `key`, seeded with `stored`. Reuses a parked one if
@@ -649,6 +657,7 @@ async function getCachedBrowser(workspace_id, authManager, opts = {}) {
   if (hit) return { ..._sessionResult(hit.session, hit.id), cached: true };
   const result = await getAuthContext(workspace_id, authManager, {
     headless, logFn: opts.logFn, groupId: opts.groupId, runId: opts.runId, noPrompt: opts.noPrompt,
+    visitedAppIds: opts.visitedAppIds,
   });
   // authPending / refused mean no browser was handed out — nothing to lease.
   return { ...result, cached: false, leaseKey: result.leaseKey || null };
@@ -1668,12 +1677,14 @@ async function getAuthContext(workspace_id, authManager, opts = {}) {
   // a pack whose group can't be resolved was built before Workflow Groups or lost its group.
   const group = _resolveGroup(workspace_id, opts.groupId);
   if (!group) {
+    if (logFn) logFn(`[auth] no sign-in group for ${workspace_id}${opts.groupId ? ` (group ${opts.groupId})` : ""}`);
     throw new Error(
-      `No sign-in group found for ${workspace_id}${opts.groupId ? ` (group ${opts.groupId})` : ""} — this skill pack ` +
-      `predates Workflow Groups or its group was removed. Rebuild the pack in Build Studio and publish it again.`);
+      "This workflow's sign-in settings haven't reached this computer yet. " +
+      "Ask the person who publishes your workflows to publish it again.");
   }
   return getGroupAuthContext(workspace_id, group, authManager, {
     headless, logFn, runId: opts.runId, authOnly: opts.authOnly, noPrompt: opts.noPrompt,
+    visitedAppIds: opts.visitedAppIds,
   });
 }
 
@@ -1745,6 +1756,8 @@ async function captureReAuth(workspace_id, loginUrl, authManager, sessionsDir, l
       // generic ladder: the whole reason mid-run auto-login was deliberately left out before was
       // that generic detection wasn't confident enough to trust unattended.
       hasAuthDefinition: Boolean(app.auth_definition),
+      appId: app.id,
+      appName: app.name,
       // The sentence alone, for the auto-retry text that says what happens next in its own words.
       summary: `${app.name}'s saved sign-in expired mid-run.`,
       message: `${app.name}'s saved sign-in expired mid-run.`,

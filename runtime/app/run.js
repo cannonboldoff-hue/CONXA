@@ -2901,10 +2901,29 @@ function landedAsRecorded(step, page) {
   });
 }
 
+// True when the page is on a website no address in the plan names: a signed-out visitor bounced to a marketing site
+// (mail.google.com to workspace.google.com) shows no sign-in path, title or password box. Whole hosts are compared.
+function _onUnrecordedHost(steps, url) {
+  const live = /^https?:\/\/(?:www\.)?([^/?#]+)/i.exec(String(url || ""));
+  if (!live) return false;
+  const recorded = String(JSON.stringify(steps || []))
+    .replace(/\\/g, "") // url_pattern targets are regular expressions, so their dots arrive escaped
+    .match(/https?:\/\/(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?/gi);
+  if (!recorded) return false;
+  return !recorded.some((u) => u.replace(/^https?:\/\/(?:www\.)?/i, "").toLowerCase() === live[1].toLowerCase());
+}
+
+// Asked only about a run that has already failed at a step.
 async function isAuthFailure(page, steps, step = null) {
   const url = page.url();
   if (_isRecordedUrl(steps, url)) return false;
   if (step && landedAsRecorded(step, page)) return false;
+  // Another address alone is not enough (an app may move between its own hosts): the page must also offer a sign-in.
+  if (_onUnrecordedHost(steps, url)) {
+    try {
+      if ((await countOn(page.locator('a:has-text("Sign in"), button:has-text("Sign in")'))) > 0) return true;
+    } catch (_) {}
+  }
   const pathname = pathOf(url);
   if (SIGN_IN_PAGE_RE.test(pathname)) return true;
   let titled = false;

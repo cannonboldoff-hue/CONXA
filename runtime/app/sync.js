@@ -207,6 +207,11 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
         versionManager.activate(skillRoot, versionDir, { keep: 3, requiredFiles: ["manifest.json"] });
         activated.push(`${slug}@${skillEntry.version}`);
         delete syncErrors[slug];
+        // A group made after the install is only known from its skills' manifests (BUG-032).
+        try {
+          const { group: g } = JSON.parse(fs.readFileSync(path.join(versionDir, "manifest.json"), "utf8"));
+          if (g && g.id) pack.groups = [...(pack.groups || []).filter((x) => x.id !== g.id), g];
+        } catch (_) { /* a manifest from an older build carries no group */ }
       } catch (e) {
         log(`[sync:error] ${workspace_id}/${slug}: activation failed — ${e.message}`);
         try { fs.rmSync(versionDir, { recursive: true, force: true }); } catch (_) {}

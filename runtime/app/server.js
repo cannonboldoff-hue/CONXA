@@ -764,6 +764,12 @@ function _awaitingAuthMessage(names, runId, alreadyOpen) {
     ` Each sign-in tab closes by itself once you are signed in, and the workflow then starts on its own — do not run it again.` +
     ` Check progress with get_execution_status (run_id: ${runId}, wait_seconds: 120).`;
 }
+// The group apps these skills visit; undefined (every app) as soon as one of them does not say.
+const _visitedApps = (entries) => {
+  const lists = entries.map((e) => e && e.manifest && e.manifest.visited_apps);
+  return lists.length && lists.every(Array.isArray) ? [...new Set(lists.flat())] : undefined;
+};
+const _appRefs = (apps) => (apps || []).filter((a) => a && a.id).map((a) => ({ id: a.id, name: a.name }));
 const _newRunId = () => `r_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
 // -> { runId, names, joined }. `joined` when an identical request was already waiting: the caller
@@ -833,6 +839,11 @@ async function _handleToolCall(name, args, extra) {
         skillIndex = skillLoader.loadSkillRegistry(SKILL_PACKS_DIR, CACHE_DIR);
       },
     });
+    // A release made since the engine started is picked up here, so an open app shows it without a restart.
+    // Cheap to repeat: sync rests for five minutes after each success (BUG-027).
+    try {
+      await require("./sync").syncSkillPacks(SKILL_PACKS_DIR, { timeoutMs: 4000, log: (m) => log("info", m) });
+    } catch (_) { /* offline or slow: list what is already here */ }
     _refreshSkillIndex();
     const filterWorkspace = args.workspace_id ? String(args.workspace_id) : null;
     const skills = Object.values(skillIndex)
@@ -927,6 +938,7 @@ async function _handleToolCall(name, args, extra) {
       headless: false, logFn: log, authOnly: true,
       runId: `auth_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       groupId: entry && entry.manifest && entry.manifest.group_id,
+      visitedAppIds: entry ? _visitedApps([entry]) : undefined,
     };
     // AUTH-1: hosts the recording visited that no group app covers — never blocks, but the agent can
     // tell the user to already be signed in there instead of the run dying at that login wall.
@@ -1960,6 +1972,7 @@ async function _handleToolCall(name, args, extra) {
           headless: !watch,
           logFn: log,
           groupId: primary.entry.manifest && primary.entry.manifest.group_id,
+          visitedAppIds: _visitedApps(resolved.map((r) => r.entry)),
           runId: _runId,
           // The page height the workflow was recorded at, so a run sees the same page it was built on.
           viewportHeight: primary.entry.manifest?.environment?.viewport?.h,
@@ -2009,7 +2022,7 @@ async function _handleToolCall(name, args, extra) {
           // so there's no failedAt/page to report; the outer catch below turns this into an
           // actionable "sign in, then re-run" response instead of a raw failure.
           throw Object.assign(new Error(_authResult.message),
-            { session_expired: true, login_url: _authResult.loginUrl });
+            { session_expired: true, login_url: _authResult.loginUrl, apps: _appRefs(_pendingApps) });
         }
         ({ browser: _browser, context: _context, protectedUrl: _protectedUrl, leaseKey: _leaseKey } = _authResult);
         _hostOwned = Boolean(_authResult.hostOwned);
@@ -2235,6 +2248,7 @@ async function _handleToolCall(name, args, extra) {
                 new Error(refreshResult.message),
                 {
                   session_expired: true,
+                  apps: _appRefs([{ id: refreshResult.appId, name: refreshResult.appName }]),
                   login_url: refreshResult.loginUrl || loginUrl,
                   failedAt: failedStep,
                   fromEntry: entry,
@@ -2474,7 +2488,7 @@ async function _handleToolCall(name, args, extra) {
         // `_meta` lets a programmatic caller (Build Studio's test) tell "the saved sign-in expired" from
         // a step failure without parsing prose; the text is unchanged for every other client.
         return { ...err(`${runErr.message}${resumeHint} (run_id: ${_runId})`),
-          _meta: { "conxa/session_expired": { run_id: _runId, step_index: failedAt } } };
+          _meta: { "conxa/session_expired": { run_id: _runId, step_index: failedAt, apps: runErr.apps || [] } } };
       }
 
       // Engine v2 C4: an agent_span reached for the first time. A PLANNED pause, parked like the other pauses

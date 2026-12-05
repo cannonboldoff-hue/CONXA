@@ -299,6 +299,15 @@ test("agreeing neighbour text still beats contradicting neighbour text", () => {
   assert.ok(right > wrong);
 });
 
+test("a unique id that lands on a different kind of element is a miss, not a read of the wrong thing", () => {
+  const sig = { engine: "css-id", selector: "#mwcw", durability: 0.45, orthogonality_class: "structural" };
+  const fp = { tag: "p" };
+  const wrong = resolve([sig], fp, mockRoot({ "#mwcw": [{ tag: "a", text: "Vidarbha" }] }));
+  assert.ok(!wrong.node, `expected a miss, got ${JSON.stringify(wrong)}`);
+  const right = resolve([sig], fp, mockRoot({ "#mwcw": [{ tag: "p", text: "Nagpur is a city" }] }));
+  assert.ok(right.node);
+});
+
 test("a uniquely matched <select> resolves instead of missing", () => {
   const sig = { engine: "css-structural", selector: "select.react-datepicker__year-select", durability: 0.3, orthogonality_class: "structural" };
   const r = resolve([sig], SELECT_FP, mockRoot({ [sig.selector]: [SELECT_NODE] }));

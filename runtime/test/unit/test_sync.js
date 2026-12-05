@@ -176,6 +176,24 @@ test("update delta downloads, activates, and repopulates pack.skills", async (t)
   fs.rmSync(skillPacksDir, { recursive: true, force: true });
 });
 
+test("a group made after the install reaches pack.json through the skill's manifest, newest wins", async (t) => {
+  const skillPacksDir = mkSkillPacksDir();
+  const packPath = writePack(skillPacksDir, "acme", { skills: [], groups: [{ id: "g1", name: "Old" }, { id: "g2", name: "stale" }] });
+  const content = Buffer.from(JSON.stringify({ group_id: "g2", group: { id: "g2", name: "New group", apps: [] } }));
+  const sha256 = crypto.createHash("sha256").update(content).digest("hex");
+  const getMock = mockDeltaResponse({
+    skills: [{ name: "skill-a", action: "update", version: "1.0.0", group: "new-g2",
+      files: [{ path: "manifest.json", sha256, content_base64: content.toString("base64") }] }],
+  });
+  t.after(() => getMock.mock.restore());
+
+  await syncSkillPacks(skillPacksDir, { timeoutMs: 4000, log: () => {} });
+
+  const pack = JSON.parse(fs.readFileSync(packPath, "utf8"));
+  assert.deepStrictEqual(pack.groups, [{ id: "g1", name: "Old" }, { id: "g2", name: "New group", apps: [] }]);
+  fs.rmSync(skillPacksDir, { recursive: true, force: true });
+});
+
 test("skills in different groups are written to separate nested directories", async (t) => {
   const skillPacksDir = mkSkillPacksDir();
   const packPath = writePack(skillPacksDir, "acme", { skills: [] });

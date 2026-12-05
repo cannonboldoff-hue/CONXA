@@ -50,7 +50,7 @@ async function main() {
   writeSkill(skillPacksDir, workspaceId, "no-auth-skill");
 
   // Deliberately NO `groups` block — getAuthContext can't resolve a sign-in group for the skill and
-  // throws "No sign-in group found" before any browser/page work happens.
+  // throws "sign-in settings haven't reached" before any browser/page work happens.
   fs.writeFileSync(path.join(skillPacksDir, workspaceId, "pack.json"), JSON.stringify({
     workspace_id: workspaceId, skill_pack_version: "0.0.1", required_runtime: ">=0.0.0",
     target_url: "", protected_url: "",
@@ -100,7 +100,7 @@ async function main() {
     // _handleTool entirely, and server.js's outer catch wraps THAT as "Internal error: ...".
     check(!/Internal error:/.test(text), `the real failure reaches the caller, not masked by a crash during cleanup (got: ${text.slice(0, 200)})`);
     check(!/is not defined/.test(text), `cleanup does not crash with a ReferenceError (got: ${text.slice(0, 200)})`);
-    check(/No sign-in group found/.test(text), `the actual auth failure is reported cleanly (got: ${text.slice(0, 200)})`);
+    check(/sign-in settings haven't reached/.test(text), `the actual auth failure is reported cleanly (got: ${text.slice(0, 200)})`);
 
     // Prove the process is still alive and responsive after the failure — a crash mid-cleanup
     // could otherwise leave the run registry slot stuck or the process wedged for every later call.

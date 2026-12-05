@@ -151,6 +151,30 @@ async function _ensureChoiceMenuOpen(page, choice, option) {
   }
 }
 
+// An open popup list found by what it is, not by the recorded option's own address: pages like GitHub and Salesforce
+// generate option ids anew, so a stored id lands on whichever option got that number this time (BUG-008, BUG-024).
+async function _openListbox(page, choice) {
+  const name = String((choice && choice.group_label) || "").trim();
+  try {
+    const named = name ? `role=listbox[name=${JSON.stringify(name)}]` : "";
+    if (named && (await countOn(page.locator(named))) === 1) return named;
+    // Not told apart by name: every open list is searched, and the words must still match exactly one option.
+    return (await countOn(page.locator("role=listbox"))) > 0 ? "role=listbox" : "";
+  } catch (_) { return ""; }
+}
+
+// The one live option whose words (all of them, or its first line) are the recorded label; -1 for none or several.
+// Never a prefix: "bug" must not pick "bug report".
+function liveOptionIndex(label, texts) {
+  const norm = (t) => String(t || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const want = norm(label);
+  for (const read of [norm, (t) => norm(String(t || "").trim().split("\n")[0])]) {
+    const hits = asArray(texts).map((t, i) => (read(t) === want ? i : -1)).filter((i) => i >= 0);
+    if (hits.length) return hits.length === 1 && want ? hits[0] : -1;
+  }
+  return -1;
+}
+
 // Single-option choice (radio/select/aria_radio/aria_listbox): resolve the caller's value against
 // the recorded option set, or fail closed naming every valid option — never fall back to
 // whichever option happened to be recorded, which would silently submit a wrong answer.
@@ -433,6 +457,15 @@ async function clickRadio(locator) {
 
 const MAX_REPEAT_CLICKS = 200;
 
+// The one suggestion on show that contains the typed value (any letter case). None or several fail the step.
+async function pickSuggestion(page, step, inputs, name) {
+  const value = String(inputs[name] == null ? "" : inputs[name]).trim();
+  if (!value) throw Object.assign(new Error(`Input "${name}" is empty, so no suggestion can be picked.`), { badInput: true });
+  const options = `[role="option"]:has-text(${JSON.stringify(value)})`;
+  // withLocator refuses a selector that matches several options.
+  await runLocatorStep(page, stepWithSelector(step, options), inputs, (first) => clickWithWitness(first));
+}
+
 const HANDLERS = {
   wait: async (page, step) => {
     await page.waitForTimeout(Math.min(Number(step.ms) || 250, 1000));
@@ -502,6 +535,8 @@ const HANDLERS = {
   },
 
   click: async (page, step, inputs) => {
+    const suggestion = asObject(step.handler_hints).suggestion_input;
+    if (suggestion) { await pickSuggestion(page, step, inputs, suggestion); return; }
     await walkHoverChain(page, step, inputs);
     await withLocator(page, step, inputs, PRIMARY, 0, locator => clickWithWitness(locator));
   },
@@ -580,7 +615,21 @@ const HANDLERS = {
       // A popup listbox's options exist only while its menu is open, and the click that opens it
       // is not a recorded step (it lands on a role-less container the recorder discards as noise).
       // Open it here when it isn't already, or the option below can only ever miss.
-      await _ensureChoiceMenuOpen(page, choice, option);
+      let listbox = await _openListbox(page, choice);
+      if (!listbox) {
+        await _ensureChoiceMenuOpen(page, choice, option);
+        listbox = await _openListbox(page, choice);
+      }
+      if (listbox) {
+        await runLocatorStep(page, stepWithSelector(step, listbox), inputs, async (_first, boxes) => {
+          const options = boxes.getByRole("option");
+          const at = liveOptionIndex(option.label, await options.allInnerTexts());
+          if (at < 0) throw new Error(`The list does not show exactly one choice called "${option.label}".`);
+          return options.nth(at).click({ timeout: ACTION_TIMEOUT_MS });
+        });
+        return;
+      }
+      // No list the page names as one: the recorded option address is all there is.
       const targetStep = stepWithSelector(step, option.selector);
       await runLocatorStep(page, targetStep, inputs, locator => {
         return locator.click({ timeout: ACTION_TIMEOUT_MS });
@@ -1188,6 +1237,12 @@ const PRE_DISPATCH_STEP_TYPES = new Set(["handover", "agent_span", "for_each", "
 // attribute (named by `attribute`). `pattern`, if given, keeps the first capture group (or the whole
 // match) of the first match; no match is a clear, non-retryable failure rather than an empty output,
 // because an agent acting on "" would be acting on nothing.
+// Mirrors build.py::_looks_numeric: digits, with at most a short unit or currency word beside them.
+function looksNumeric(value) {
+  const text = String(value || "");
+  return /\d/.test(text) && text.replace(/[\d\s.,:%+\-\/()₹$€£]/g, "").length <= 4;
+}
+
 async function readExtractValue(loc, spec, inputs = {}) {
   const source = String(spec.source || "text").toLowerCase();
   let raw;
@@ -1204,6 +1259,10 @@ async function readExtractValue(loc, spec, inputs = {}) {
     value = m[1] !== undefined ? m[1] : m[0];
   }
   if (value === "") throw Object.assign(new Error("The element was found but it holds no value to extract."), { badInput: true, emptyValue: true });
+  // The recording read a number here; words instead mean this is not the same line (BUG-014).
+  if (spec.expect === "number" && !looksNumeric(value)) {
+    throw Object.assign(new Error(`The value found ("${value.slice(0, 60)}") is not a number, as it was when recorded.`), { badInput: true });
+  }
   return value;
 }
 
@@ -1362,6 +1421,6 @@ module.exports = {
   recordedDialogType,
   promptAnswer,
   _dateValueMatches,
-  _ensureChoiceMenuOpen,
+  _ensureChoiceMenuOpen, liveOptionIndex,
   readExtractValue,
 };

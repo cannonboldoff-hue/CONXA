@@ -75,6 +75,9 @@ function contradicts(node, fingerprint) {
   const fp = fingerprint || {};
   const fpTestid = norm(fp.data_testid);
   if (fpTestid && node && norm(node.testid) && norm(node.testid) !== fpTestid) return true;
+  // Page-generated ids (Wikipedia's per-article #mwcw) land on a different kind of element on another page.
+  const fpTag = norm(fp.tag);
+  if (fpTag && node && norm(node.tag) && norm(node.tag) !== fpTag) return true;
   return false;
 }
 
