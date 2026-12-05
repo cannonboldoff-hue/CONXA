@@ -2271,6 +2271,22 @@ OpenAI-compatible address, which covers provider keys, a company gateway, Azure 
 
 ---
 
+### 13.10 Audit trail (2026-12-05)
+
+One trail per workspace in KV `audit/{workspace_id}`, a month per document (`saas.record_audit`). It is only appended to:
+no route or function edits, trims or deletes an entry, and one workspace cannot push out another's. This replaced a single
+500-entry list shared by the whole deployment (old entries are not carried over; there were no customers).
+
+- **Runs.** Tracking ingest adds `run_ok` / `run_failed` for each `wf_ok` / `wf_fail` event (`couldnt_confirm` counts as
+  failed): person and computer from that install id's sign-in, workflow, version, step number, failure code, duration.
+  Never a typed value or page text (the report carries none, §12).
+- **Trust.** A run entry is only as honest as the computer that sent it, and a computer that is off or blocked sends late
+  or never. The person is whoever last signed in on that install.
+- **Reading** (`GET /api/v1/audit-events`, admin, plan-gated): filters by person, workflow, outcome and dates.
+- shortcut: a read loads every month of the workspace; page by month when a trail grows past a few tens of thousands.
+
+---
+
 ## 14. Storage
 
 ### 14.1 KV Store
@@ -2300,6 +2316,7 @@ Main namespaces (full map: `docs/Backend-Schema.md`):
 | `entitlement_usage`, `compile_reservations`, `entitlement_workflows` | usage per period, reservations, workflow-slot ledger |
 | `execute_grants`, `execute_grant_by_user` | Execute seat grants (§13.7) |
 | `workspace_ai` | Building AI and Running AI settings (key encrypted) |
+| `audit/{workspace_id}` | Append-only audit trail, one document per month (§13.10) |
 | `cashfree_sub_workspace`, `cashfree_orders_granted` | billing mapping, add-on idempotency |
 | `rate_limits` | delta-sync rate limiting |
 | `selector_cache` | DOM hash → selector candidates (GC loop in `main.py` lifespan, every 6 h + startup) |

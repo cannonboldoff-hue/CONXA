@@ -112,16 +112,38 @@ def get_bundle_release(
 @router.get("/audit-events")
 def list_audit_events(
     limit: int = 100,
+    person: str = "",
+    workflow: str = "",
+    outcome: str = "",
+    since: float = 0,
+    until: float = 0,
     principal: Principal = Depends(current_principal),
 ) -> dict[str, Any]:
     """Audit log visibility is a "basic"+ ops_tier capability — Free has none,
     Starter gets read-only, Pro/Enterprise get full (export is a documented
-    follow-up, see TODO.md; there's no separate export endpoint to gate yet)."""
+    follow-up, see TODO.md; there's no separate export endpoint to gate yet).
+    There is no route that edits or removes an entry."""
     require_admin(principal)
     try:
         ensure_ops_tier(principal, "basic")
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
     names = {p["user_id"]: p["email"] for p in access.list_people(principal.workspace_id) if p.get("user_id")}
-    events = audit_events_for(principal, limit=limit)
-    return {"audit_events": [{**e, "actor": names.get(e.get("user_id")) or e.get("user_id")} for e in events]}
+    wanted_action = {"ok": "run_ok", "failed": "run_failed"}.get(outcome)
+    needle, flow = person.strip().lower(), workflow.strip().lower()
+
+    def matches(e: dict[str, Any]) -> bool:
+        meta = e.get("metadata") or {}
+        at = float(e.get("created_at") or 0)
+        return (
+            (not outcome or e.get("action") == wanted_action)
+            and (not needle or needle in f"{e.get('actor')} {e.get('user_id')}".lower())
+            and (not flow or flow in f"{e.get('resource_id')} {meta.get('skill_slug')} {meta.get('workflow_id')}".lower())
+            and (not since or at >= since)
+            and (not until or at <= until)
+        )
+
+    rows = ({**e, "actor": e.get("actor") or names.get(e.get("user_id")) or e.get("user_id")}
+            for e in audit_events_for(principal, limit=None))
+    return {"audit_events": [e for e in rows if matches(e)][: max(1, min(limit, 500))]}
+

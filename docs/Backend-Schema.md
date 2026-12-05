@@ -2354,7 +2354,7 @@ no mandate to cancel and no credits to claw back.
 
 Stops renewal. Returns `{"cancelled": true, "ends_at": <epoch|null>}`. The paid plan stays until `current_period_end` (`billing.cancel_at_period_end`), then resolves to free without a job; the Cashfree CANCELLED notice does not downgrade early. `409 no_active_subscription`; `502 cashfree_cancel_failed` changes nothing.
 
-`GET /api/v1/subscriptions/plans` also returns `annual_available`. `GET /api/v1/audit-events` adds `actor` (email) to each event, and a group access change records `group_access_change`. Organisation admins hold every permission in every group (roster entry only; desktop tokens are still never admin).
+`GET /api/v1/subscriptions/plans` also returns `annual_available`. `GET /api/v1/audit-events` (admin; newest first; filters `person`, `workflow`, `outcome=ok|failed`, `since`, `until` in epoch seconds, applied before `limit`) returns each event with `actor`. Runs appear as `run_ok` / `run_failed` with `metadata {run_id, version, computer, failed_step, reason, outcome, duration_ms}`. A group access change records `group_access_change`. Organisation admins hold every permission in every group (roster entry only; desktop tokens are still never admin).
 
 **POST /api/v1/subscriptions/verify**
 
@@ -3177,6 +3177,7 @@ erDiagram
 | `execute_grants` | `{grant_id}` | `{grant_id, workspace_id, email, status, granted_at, granted_by, claimed_at, claimed_user_id, revoked_at, revoked_by}` | §5.3 / `docs/TRD.md` §13.7 — Execute seat grants, auto-claimed by email (no invite link since 2026-09-17). Added 2026-09-16 |
 | `execute_grant_by_user` | `{claimed_user_id}` | `{grant_id, workspace_id, email, claimed_at}` | §5.3 / `docs/TRD.md` §13.7 — O(1) primary-pool-binding lookup keyed by the claiming Clerk `user_id`, written on claim, cleared on revoke. Added 2026-09-16 |
 | `workspace_ai` | `{workspace_id}` | `{building, running}`, each `{source: "conxa"}` or `{source: "company", endpoint, model, vision_model, auth, video, key: {nonce_b64, ciphertext_b64}}` | TRD §13.9 |
+| `audit/{workspace_id}` | `{YYYY-MM}` | array of `{id, workspace_id, user_id, actor?, action, resource_type, resource_id, metadata, created_at}` | Append-only audit trail (TRD §13.10) |
 | `legal_acceptances` | `{user_id}:{version}` | `{id, user_id, email, name, workspace_id, workspace_slug, workspace_name, role, auth_provider, identity_source, version, document_hashes, documents[], accepted_at, accepted_at_iso, client_ip, user_agent, app_version, machine_hash}` | §5.14 Build Studio legal acceptance — **write-once**, one row per (user, terms version); a repeat acceptance returns the existing row rather than overwriting it, so the stored timestamp is always the moment the person actually agreed. Deliberately *not* stored only in `saas.audit_events`, which is a global 500-entry ring buffer — an acceptance mirrored there for the Audit page (`legal.accepted`) would be evicted long before it was needed as evidence. Added 2026-08-29 |
 | `kv_store` (meta) | `{namespace}` | Admin use | Internal |
 

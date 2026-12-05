@@ -1,10 +1,8 @@
 """Legal acceptance records — who accepted which terms, when, from where.
 
-An acceptance is evidence, so it gets its own durable KV namespace rather than
-riding on ``saas.audit_events`` (which keeps only the newest 500 events across
-the whole deployment and would silently evict the row you most need). An audit
-event is *also* emitted, so acceptances show up on the dashboard's Audit page,
-but the row below is the record.
+An acceptance is evidence, so it gets its own durable KV namespace, one row per
+person and version. An audit event is *also* emitted, so acceptances show up on
+the dashboard's Audit page, but the row below is the record.
 
 Rows are immutable: a second acceptance of the same version by the same user
 returns the first row untouched, so the stored timestamp is always the moment

@@ -92,8 +92,13 @@ export function fetchSubscription(): Promise<SubscriptionResponse> {
   return apiFetch('/billing/subscription').then((r) => json<SubscriptionResponse>(r))
 }
 
-export function fetchAuditEvents(limit = 100): Promise<{ audit_events: AuditEvent[] }> {
-  return apiFetch(`/audit-events?limit=${limit}`).then((r) => json<{ audit_events: AuditEvent[] }>(r))
+/** Applied by the server across the whole trail, before the newest `limit` are returned. */
+export type AuditFilters = { person?: string; workflow?: string; outcome?: 'ok' | 'failed'; since?: number; until?: number }
+
+export function fetchAuditEvents(limit = 100, filters: AuditFilters = {}): Promise<{ audit_events: AuditEvent[] }> {
+  const query = new URLSearchParams({ limit: String(limit) })
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, String(value))
+  return apiFetch(`/audit-events?${query}`).then((r) => json<{ audit_events: AuditEvent[] }>(r))
 }
 
 export type MachineDevice = {

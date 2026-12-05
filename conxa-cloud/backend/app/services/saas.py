@@ -14,6 +14,7 @@ import logging
 import secrets
 import threading
 import time
+import uuid
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,7 @@ from typing import Any
 from fastapi import Request
 
 from conxa_core.config import settings
-from conxa_core.db import db_get, db_set
+from conxa_core.db import db_append, db_get, db_list, db_set
 from conxa_core.metrics.store import metrics
 from conxa_core.workspace import LOCAL_WORKSPACE_ID  # single source of truth
 from app.services.jobs import job_store
@@ -111,7 +112,6 @@ def _default_state() -> dict[str, Any]:
             }
         },
         "package_releases": {},
-        "audit_events": [],
     }
 
 
@@ -450,6 +450,40 @@ def ensure_principal(principal: Principal) -> None:
             _write_state(state)
 
 
+def _audit_ns(workspace_id: str) -> str:
+    return f"audit/{workspace_id}"
+
+
+def record_audit(
+    workspace_id: str,
+    action: str,
+    *,
+    resource_type: str,
+    user_id: str = "",
+    actor: str = "",
+    resource_id: str | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Add to a workspace's audit trail. It is only ever added to: nothing edits, trims or deletes an
+    entry, and one workspace's activity can never push another's out."""
+    now = time.time()
+    event = {
+        "id": f"evt_{uuid.uuid4().hex}",
+        "workspace_id": workspace_id,
+        "user_id": user_id,
+        "action": action,
+        "resource_type": resource_type,
+        "resource_id": resource_id,
+        "metadata": metadata or {},
+        "created_at": now,
+    }
+    if actor:
+        event["actor"] = actor
+    with _lock:
+        db_append(_audit_ns(workspace_id), time.strftime("%Y-%m", time.gmtime(now)), [event])
+    return event
+
+
 def add_audit_event(
     principal: Principal,
     action: str,
@@ -458,36 +492,24 @@ def add_audit_event(
     resource_id: str | None = None,
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    with _lock:
-        state = _read_state()
-        event = {
-            "id": f"evt_{int(time.time() * 1000)}",
-            "workspace_id": principal.workspace_id,
-            "user_id": principal.user_id,
-            "action": action,
-            "resource_type": resource_type,
-            "resource_id": resource_id,
-            "metadata": metadata or {},
-            "created_at": time.time(),
-        }
-        events = state.setdefault("audit_events", [])
-        events.append(event)
-        state["audit_events"] = events[-500:]
-        _write_state(state)
-        return event
+    return record_audit(
+        principal.workspace_id, action, resource_type=resource_type, user_id=principal.user_id,
+        resource_id=resource_id, metadata=metadata,
+    )
 
 
-def audit_events_for(principal: Principal, limit: int = 100) -> list[dict[str, Any]]:
+def audit_events_for(principal: Principal, limit: int | None = 100) -> list[dict[str, Any]]:
+    """Newest first. ``limit=None`` is every entry, for the caller to filter before cutting."""
     ensure_principal(principal)
-    with _lock:
-        state = _read_state()
-        rows = [
-            row
-            for row in state.get("audit_events", [])
-            if isinstance(row, dict) and row.get("workspace_id") == principal.workspace_id
-        ]
+    rows = [
+        row
+        for month in db_list(_audit_ns(principal.workspace_id))
+        if isinstance(month, list)
+        for row in month
+        if isinstance(row, dict)
+    ]
     rows.sort(key=lambda row: float(row.get("created_at") or 0), reverse=True)
-    return rows[: max(1, min(limit, 500))]
+    return rows if limit is None else rows[: max(1, min(limit, 500))]
 
 
 def billing_for(principal: Principal) -> dict[str, Any]:

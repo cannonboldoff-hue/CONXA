@@ -73,6 +73,13 @@ def _tokens_for(workspace_id: str, email: str) -> list[tuple[str, dict[str, Any]
     ]
 
 
+def find_install(workspace_id: str, install_id: str) -> dict[str, Any] | None:
+    """Who is signed in on a computer, for naming a run in the audit trail."""
+    rows = [r for r in db_list(_TOKENS) if isinstance(r, dict)
+            and r.get("workspace_id") == workspace_id and r.get("install_id") == install_id]
+    return max(rows, key=lambda r: float(r.get("created_at") or 0), default=None)
+
+
 def list_devices(workspace_id: str, email: str) -> list[dict[str, Any]]:
     return [
         {k: r.get(k) for k in ("token_id", "device_name", "install_id", "created_at", "last_seen")}

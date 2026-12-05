@@ -4,9 +4,9 @@ import { formatEpochDateTime, titleCase } from '@/lib/format'
 import { queryKeys } from '@/lib/queryKeys'
 
 import { useMemo, useState, type ComponentType } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { fetchAuditEvents, type AuditEvent } from '@/api/productApi'
+import { fetchAuditEvents, type AuditEvent, type AuditFilters } from '@/api/productApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/product/ProductPrimitives'
 import { Badge } from '@/components/ui/badge'
@@ -26,11 +26,13 @@ import {
 } from 'lucide-react'
 
 const ALL_ACTIONS = 'all'
+const FIELD = 'h-9 border-white/10 bg-[#111] text-zinc-100'
 
 const formatAction = titleCase
 const formatTime = formatEpochDateTime
 
 const KNOWN_ACTIONS = [
+  'ai_setting_changed',
   'group_access_change',
   'group_delete',
   'group_restore',
@@ -43,6 +45,8 @@ const KNOWN_ACTIONS = [
   'release',
   'release_reject',
   'rollback',
+  'run_failed',
+  'run_ok',
   'sync_storage_changed',
   'workflow_create',
   'workflow_delete',
@@ -152,7 +156,7 @@ function MetadataPreview({ metadata }: { metadata: Record<string, unknown> }) {
     <div className="flex max-w-md flex-wrap gap-1.5">
       {keys.slice(0, 3).map((key) => (
         <Badge key={key} variant="outline" className="border-white/10 bg-white/[0.035] font-mono text-[11px] text-zinc-400">
-          {key}
+          {key}: {String(metadata[key]).slice(0, 40)}
         </Badge>
       ))}
       {keys.length > 3 ? (
@@ -224,7 +228,23 @@ function AuditTable({ rows }: { rows: AuditEvent[] }) {
 export function AuditPage() {
   const [search, setSearch] = useState('')
   const [action, setAction] = useState(ALL_ACTIONS)
-  const auditQ = useQuery({ queryKey: queryKeys.auditEvents(), queryFn: () => fetchAuditEvents(200) })
+  const [person, setPerson] = useState('')
+  const [workflow, setWorkflow] = useState('')
+  const [outcome, setOutcome] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const filters: AuditFilters = {
+    person: person.trim(),
+    workflow: workflow.trim(),
+    outcome: (outcome || undefined) as AuditFilters['outcome'],
+    since: from ? new Date(`${from}T00:00:00`).getTime() / 1000 : undefined,
+    until: to ? new Date(`${to}T23:59:59`).getTime() / 1000 : undefined,
+  }
+  const auditQ = useQuery({
+    queryKey: queryKeys.auditEvents(JSON.stringify(filters)),
+    queryFn: () => fetchAuditEvents(200, filters),
+    placeholderData: keepPreviousData,
+  })
 
   const events = useMemo(() => auditQ.data?.audit_events ?? [], [auditQ.data?.audit_events])
   // Every action is listed, so "access changed" or "revoked" can be looked for before the first one happens.
@@ -243,7 +263,7 @@ export function AuditPage() {
   }, [action, events, search])
 
   const summary = useMemo(() => {
-    const uniqueUsers = new Set(events.map((event) => event.user_id).filter(Boolean))
+    const uniqueUsers = new Set(events.map((event) => event.actor || event.user_id).filter(Boolean))
     const resources = new Set(events.map((event) => event.resource_type).filter(Boolean))
     const latest = events.reduce<AuditEvent | null>((current, event) => {
       if (!current || event.created_at > current.created_at) return event
@@ -261,7 +281,7 @@ export function AuditPage() {
     <div className="h-full overflow-y-auto">
       <PageHeader
         title="Audit"
-        description="Workspace activity trail."
+        description="Workspace activity trail. Entries cannot be edited or deleted."
         info="Workspace event history for skill package operations, releases, billing, and administrative actions."
         actions={
           <>
@@ -309,7 +329,7 @@ export function AuditPage() {
           <>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <SummaryMetric label="Events loaded" value={String(summary.total)} detail="Latest 200 records" icon={Activity} />
-              <SummaryMetric label="Actors" value={String(summary.users)} detail="Unique user IDs" icon={UserRound} />
+              <SummaryMetric label="Actors" value={String(summary.users)} detail="People and computers" icon={UserRound} />
               <SummaryMetric label="Resource types" value={String(summary.resources)} detail="Operational surfaces" icon={Database} />
               <SummaryMetric
                 label="Latest event"
@@ -344,6 +364,18 @@ export function AuditPage() {
                   ))}
                 </select>
               </label>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-5" role="group" aria-label="Filters">
+              <Input aria-label="Person" placeholder="Person" value={person} onChange={(e) => setPerson(e.target.value)} className={FIELD} />
+              <Input aria-label="Workflow" placeholder="Workflow" value={workflow} onChange={(e) => setWorkflow(e.target.value)} className={FIELD} />
+              <select aria-label="Run outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} className={`${FIELD} rounded-lg border px-3 text-sm`}>
+                <option value="">Any outcome</option>
+                <option value="ok">Runs that finished</option>
+                <option value="failed">Runs that did not</option>
+              </select>
+              <Input aria-label="From date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={FIELD} />
+              <Input aria-label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={FIELD} />
             </div>
 
             <AuditTable rows={filteredRows} />

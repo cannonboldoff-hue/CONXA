@@ -127,8 +127,7 @@ def record_release_event(
 
 def list_release_events(slug: str, skill_slug: str) -> list[dict[str, Any]]:
     """Newest-first release-lifecycle events for this skill. Unbounded — unlike
-    ``saas.audit_events_for``, nothing here ever gets evicted by another
-    workspace's or another skill's activity."""
+    ``saas.audit_events_for``, this is scoped to one skill."""
     rows = db_get(skillpack_release_events_ns(slug, skill_slug), "events")
     events = [e for e in (rows if isinstance(rows, list) else []) if isinstance(e, dict)]
     events.sort(key=lambda e: float(e.get("created_at") or 0), reverse=True)

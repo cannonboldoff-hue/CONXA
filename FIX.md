@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The activity history now keeps everything and shows who ran what — 2026-12-05**
+The history only held the latest few hundred entries for all companies together, so a busy company could push yours out, and runs did not appear in it. Each company now has its own history that is never trimmed or edited, with every run showing the person, computer, workflow and where it stopped. Your admin can filter it by person, workflow, result and date.
+— 2026-12-05
+
 **Your admin can now choose whose AI your company uses — 2026-12-05**
 Only large customers could bring their own AI, only one brand of it, and parts of the work still went through Conxa. The admin can now pick, separately for building and for running, either Conxa's AI or the company's own, on any plan. With your own, your computers talk to it directly, and if it fails nothing is quietly sent to Conxa instead.
 — 2026-12-05

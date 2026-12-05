@@ -18,9 +18,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from conxa_core.db import db_append, db_get, db_list_kv
 from app.api.deps import current_principal, entitlement_http_error, own_workspace_slug
 from app.api.product_ownership import validate_installer_version
+from app.services import agent_auth
 from app.services.entitlements import ensure_ops_tier
 from app.services.rbac import require_admin
-from app.services.saas import Principal
+from app.services.saas import Principal, record_audit
 from app.services.tracking import (
     PolicyValidationError,
     _batches_for_principal,
@@ -42,6 +43,39 @@ router = APIRouter(prefix="/tracking", tags=["tracking"])
 # Versioned equivalent of the ingest route below, nested under /workflows — see
 # publish_routes.py for the sibling publish/delta endpoints.
 versioned_router = APIRouter(prefix="/workflows", tags=["tracking"])
+
+
+def _audit_runs(report: dict[str, Any]) -> None:
+    """A finished run becomes an audit entry: who, which computer, which workflow, how it ended.
+    The report comes from the computer, so it is as trustworthy as that computer; only codes and
+    numbers are taken from it."""
+    ends = [e for e in report["events"] if isinstance(e, dict) and e.get("e") in ("wf_ok", "wf_fail")]
+    if not ends:
+        return
+    workspace_id = str(report.get("workspace_id") or "")
+    who = agent_auth.find_install(workspace_id, str(report.get("uid") or "")) or {}
+
+    def code(value: Any) -> str:
+        return str(value or "")[:64]
+
+    for end in ends:
+        failed = end["e"] == "wf_fail" or end.get("oc") == "couldnt_confirm"
+        step = end.get("fsi")
+        details = {
+            "run_id": code(report.get("run_id")),
+            "version": code(report.get("workflow_ver")),
+            "computer": code(who.get("device_name")),
+            "failed_step": step + 1 if isinstance(step, int) else None,
+            "reason": code(end.get("fc")),
+            "outcome": code(end.get("oc")),
+            "duration_ms": end.get("dur") if isinstance(end.get("dur"), int) else None,
+        }
+        record_audit(
+            workspace_id, "run_failed" if failed else "run_ok", resource_type="workflow",
+            user_id=code(who.get("user_id")), actor=str(who.get("email") or "Unknown computer"),
+            resource_id=code(report.get("workflow_id")),
+            metadata={k: v for k, v in details.items() if v not in (None, "")},
+        )
 
 
 async def _ingest_events_impl(workspace_id: str, request: Request) -> dict[str, Any]:
@@ -81,6 +115,7 @@ async def _ingest_events_impl(workspace_id: str, request: Request) -> dict[str, 
         "chain":       chain,
     }
     db_append(f"tracking/{workspace_id}", run_id, [enriched])
+    _audit_runs(enriched)
     return {"ok": True}
 
 
@@ -227,7 +262,7 @@ def put_governance_policy(
 ) -> dict[str, Any]:
     """Write and sign this workspace's PROD-18 execution policy (time windows,
     platform deny-list). Admin only — this is a control-plane change, audited like any
-    other (see app.services.saas's audit_events). `enforce: false` (the default) ships
+    other (see app.services.saas.record_audit). `enforce: false` (the default) ships
     the policy audit-only: the runtime records what it would have blocked without
     actually blocking, the recommended rollout before flipping enforcement on."""
     require_admin(principal)

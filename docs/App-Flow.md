@@ -982,6 +982,9 @@ revoked machine re-enters through the limit check on its next call, it doesn't s
 show a countdown; once expired, the same building actions above 402, with a plain-language upgrade
 prompt (`docs/UI-UX-Brief.md`).
 
+**Audit trail** (2026-12-05): every run on a signed-in computer arrives as an entry saying who ran which workflow, on which
+computer, and whether it finished. The admin filters by person, workflow, outcome and date. Nothing can be removed.
+
 **Whose AI** (every plan, 2026-12-05): the admin opens **Settings** in the dashboard and picks Conxa's AI or the company's own
 for **Building AI** and **Running AI**. With the company's own, their computers call it directly; if it does not answer, the
 job fails and Conxa's AI is not used instead. For building, the admin also says whether Conxa may still watch recording

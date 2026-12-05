@@ -2029,6 +2029,8 @@ Direction: [`docs/Positioning-Local-First.md`](docs/Positioning-Local-First.md).
   - Done 2026-12-05: Building AI and Running AI settings in the dashboard (replaces Azure-only BYOK), direct calls from the computer, proxy refusal, video skip-or-allow, "Test this model" in the app, audit entry on change.
   - Left: install a small local chat model on computers with 12 GB or more (llama.cpp or Ollama; needs a bake-off and a download); try against a real company model; record which AI did each job in the audit trail; the pricing page still sells BYOK as Enterprise-only.
 - **LF-5 Audit trail: per-workspace, never editable, with run entries.** Complexity: L. Done when who built, approved, released and ran each workflow can be filtered and cannot be changed.
+  - Done 2026-12-05: one append-only trail per workspace, run entries from usage reports, filters on the Audit page.
+  - Left: the per-workflow "approve AI fixes automatically" switch (moves to LF-6, where it first does something); record which AI did each job; page the trail by month once large.
 - **LF-6 Ask during a run, and the failure choice (let an AI fix it, or record again).** Complexity: XL. Done when a watched run asks, an unattended run stops and alerts, and an AI fix reaches others only through the admin.
 - **LF-7 Chat on the Running AI.** Complexity: L. Done when chat never receives run results and a small model can only produce a valid tool call.
 - **LF-8 Running from a list.** Complexity: L. Done when a spreadsheet runs one row at a time from a saved, confirmed column match.
