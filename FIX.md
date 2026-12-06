@@ -229,3 +229,7 @@ If a scheduled run found that a sign-in was missing, it used to fail and move on
 **A scheduled run that loses its sign-in partway now waits too, when nothing had changed yet — 2026-12-06**
 If a sign-in ran out after a scheduled run had started but before it had changed anything, the run used to fail. Now it waits for you to sign in and then starts again from the top. If it had already changed something, it still stops, because starting over could repeat that change and nobody can sign in on a page you cannot see.
 — 2026-12-06
+
+**Scheduled runs now use a real window, so you can sign in when one needs you — 2026-12-06**
+Scheduled runs used to work in a hidden browser, which made it impossible to help one that lost its sign-in. They now open a normal window, minimized so it does not take over your screen. If a sign-in runs out partway, the window comes forward, you sign in and press Done, and the run carries on where it stopped. It waits up to 12 hours.
+— 2026-12-06

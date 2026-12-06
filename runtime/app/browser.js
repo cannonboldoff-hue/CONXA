@@ -656,7 +656,7 @@ async function getCachedBrowser(workspace_id, authManager, opts = {}) {
   const hit = sessions.reuse(_sessionKey(workspace_id, opts, headless));
   if (hit) return { ..._sessionResult(hit.session, hit.id), cached: true };
   const result = await getAuthContext(workspace_id, authManager, {
-    headless, logFn: opts.logFn, groupId: opts.groupId, runId: opts.runId, noPrompt: opts.noPrompt,
+    headless, logFn: opts.logFn, groupId: opts.groupId, runId: opts.runId, noPrompt: opts.noPrompt, minimized: opts.minimized,
     visitedAppIds: opts.visitedAppIds,
   });
   // authPending / refused mean no browser was handed out — nothing to lease.
@@ -1092,7 +1092,8 @@ async function _buildExecContext(stored, headless = false, opts = {}) {
   }
   const browser = await chromium.launch({
     headless,
-    args: ["--disable-blink-features=AutomationControlled"],
+    // A scheduled run's window opens minimized: it is a real window (a person can sign in on it) but never takes focus.
+    args: ["--disable-blink-features=AutomationControlled", ...(opts.minimized && !headless ? ["--start-minimized"] : [])],
   });
   const context = await browser.newContext({ storageState: stored, acceptDownloads: true, viewport });
   return { browser, context };
@@ -1698,7 +1699,7 @@ async function getAuthContext(workspace_id, authManager, opts = {}) {
       "Ask the person who publishes your workflows to publish it again.");
   }
   return getGroupAuthContext(workspace_id, group, authManager, {
-    headless, logFn, runId: opts.runId, authOnly: opts.authOnly, noPrompt: opts.noPrompt,
+    headless, logFn, runId: opts.runId, authOnly: opts.authOnly, noPrompt: opts.noPrompt, minimized: opts.minimized,
     visitedAppIds: opts.visitedAppIds,
   });
 }

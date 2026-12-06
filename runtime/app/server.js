@@ -2024,6 +2024,7 @@ async function _handleToolCall(name, args, extra) {
           // The page height the workflow was recorded at, so a run sees the same page it was built on.
           viewportHeight: primary.entry.manifest?.environment?.viewport?.h,
           noPrompt: trigger === "scheduled", // nobody is there to sign in — report it, never open a window
+          minimized: trigger === "scheduled", // a real window, but it never takes the person's focus
         });
         const _authResult = await _getBrowser();
         _phase("browser_context_ready");
@@ -2482,7 +2483,9 @@ async function _handleToolCall(name, args, extra) {
       // on at the step that met the login wall. Same park as a hand-over; only the resume differs.
       const _siFailedPage = runErr.failedPage || page;
       const _siStep = typeof runErr.failedAt === "number" ? primary.steps[runErr.failedAt] : null;
-      if (runErr.session_expired && runErr.authWindowOpened === false && trigger !== "scheduled" && _hostOwned
+      // A scheduled run is in a real (visible, minimized) window like any other run, so it parks the same way and
+      // waits up to the 12-hour cap for a person; only a hidden page cannot be parked.
+      if (runErr.session_expired && runErr.authWindowOpened === false && (_hostOwned || watch)
           && resolved.length === 1 && _siStep && !_siStep.body && !_siStep.options && !_siStep.steps
           && _siFailedPage === page && !(typeof _siFailedPage.isClosed === "function" && _siFailedPage.isClosed())
           && primary.steps.slice(0, runErr.failedAt).every((s) => !!s && s.destructive !== true && s.consequence_unknown !== true
@@ -2492,9 +2495,17 @@ async function _handleToolCall(name, args, extra) {
         const _appName = (runErr.apps && runErr.apps[0] && (runErr.apps[0].name || runErr.apps[0].id)) || "your";
         const _askStep = { type: "handover", message: `${_appName === "your" ? "Your" : _appName + "'s"} sign-in ran out. Sign in on this page, then click Done and the run carries on.` };
         const armed = await handoverMod.arm(_context, _siFailedPage, _askStep, _runId, { hostOwned: _hostOwned, hostRunId: _hostRunId });
+        if (!_hostOwned) { // our own window, perhaps minimized: bring it forward so the person can see where to sign in
+          try {
+            const cdp = await _context.newCDPSession(_siFailedPage);
+            const { windowId } = await cdp.send("Browser.getWindowForTarget");
+            await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } });
+          } catch (_) {}
+        }
+        const _parkMs = trigger === "scheduled" ? 12 * 60 * 60_000 : HANDOVER_PARK_TTL_MS;
         const _failedAt = runErr.failedAt;
         if (_hostRelease) { try { _hostRelease(); } catch (_) {} }
-        const timer = setTimeout(() => { armed.disarm().catch(() => {}); _discardPark(_parkKey, "ttl"); }, HANDOVER_PARK_TTL_MS);
+        const timer = setTimeout(() => { armed.disarm().catch(() => {}); _discardPark(_parkKey, "ttl"); }, _parkMs);
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
           page: _siFailedPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch,
@@ -2513,7 +2524,7 @@ async function _handleToolCall(name, args, extra) {
           } catch (e) { log("warn", "sign_in_save_failed", { error: e && e.message }); }
           _handleTool("execute_skill", {
             skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt,
-            _run_id: _runId, inputs: args.inputs, watch: true, dry_run: args.dry_run,
+            _run_id: _runId, _trigger: trigger, inputs: args.inputs, watch: true, dry_run: args.dry_run,
           }).catch((e) => log("error", "sign_in_self_resume_failed", { error: e && e.message }));
         }).catch(() => {});
         return await handoverMod.buildHandoverRequest(_siFailedPage, _askStep, _failedAt, {

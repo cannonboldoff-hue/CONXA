@@ -156,6 +156,7 @@ function classifyRunResult(text) {
  */
 // A run waiting for a person stops for good after this long (the 12-hour cap). A tried-again run keeps its slot until then.
 const WAIT_CAP_MS = Number(process.env.CONXA_WAIT_CAP_MS) >= 0 ? Number(process.env.CONXA_WAIT_CAP_MS) : 12 * 60 * 60_000;
+const WAIT_POLL_MS = Number(process.env.CONXA_WAIT_POLL_MS) >= 0 ? Number(process.env.CONXA_WAIT_POLL_MS) : 30_000;
 const WAIT_RETRY_MS = Number(process.env.CONXA_WAIT_RETRY_MS) >= 0 ? Number(process.env.CONXA_WAIT_RETRY_MS) : 5 * 60_000;
 
 /**
@@ -166,6 +167,14 @@ function waitingDecision(since, now) {
   const first = since && !isNaN(Date.parse(since)) ? Date.parse(since) : now.getTime();
   const stop = now.getTime() - first >= WAIT_CAP_MS;
   return { stop, since: new Date(first).toISOString(), retryAt: new Date(now.getTime() + WAIT_RETRY_MS).toISOString() };
+}
+
+/** The run id of a run that paused for a person (a hand-over, or a sign-in that ran out), or null. Pure. */
+function parkedRunId(text) {
+  const t = String(text || "");
+  if (!/^Execution paused at step \d+ for a hand-over/.test(t.trim())) return null;
+  const m = /run_id:\s*([A-Za-z0-9_-]+)/.exec(t);
+  return m ? m[1] : null;
 }
 
 function submittedResume(text) {
@@ -328,10 +337,27 @@ function start(opts = {}) {
     }
   }, 30_000);
 
-  async function _callExecuteSkill(args) {
+  async function _callTool(name, args) {
     const client = await _ensureEngine();
-    const res = await client.callTool({ name: "execute_skill", arguments: args });
+    const res = await client.callTool({ name, arguments: args });
     return (res && Array.isArray(res.content) ? res.content.map((c) => c.text || "").join("\n") : "");
+  }
+  const _callExecuteSkill = (args) => _callTool("execute_skill", args);
+
+  // Ask the engine how a parked run ended, until it ends or the cap runs out. Nothing is run here.
+  async function _waitForParkedRun(runId, startedMs) {
+    for (;;) {
+      if (quitting) return "Stopped: Conxa's scheduler was closed while this run waited for you.";
+      if (Date.now() - startedMs >= WAIT_CAP_MS) return "Nobody signed in within 12 hours, so this run was stopped.";
+      await new Promise((resolve) => setTimeout(resolve, WAIT_POLL_MS));
+      let st = null;
+      try {
+        const reply = await _callTool("get_execution_status", { run_id: runId });
+        st = JSON.parse(reply);
+      } catch (_) { continue; }
+      if (st && (st.state === "completed" || st.state === "failed" || st.state === "cancelled")) return String(st.summary || "");
+      if (st && st.state === "unknown") return "This run's window was closed before it finished.";
+    }
   }
 
   // ── Firing ──
@@ -378,7 +404,7 @@ function start(opts = {}) {
         skill: schedule.slug,
         ...(schedule.workspace_id ? { workspace_id: schedule.workspace_id } : {}),
         inputs: schedule.inputs || {},
-        watch: false, // scheduled runs are always headless — visible windows compete for focus
+        watch: true, // a real window like any run (opened minimized), so a person can sign in on it if a run has to wait
         _trigger: "scheduled",
       };
       let text = await _callExecuteSkill(baseArgs);
@@ -390,6 +416,16 @@ function start(opts = {}) {
         log("info", "scheduled_run_recheck", { schedule_id: id, slug: schedule.slug, attempt: n + 1, resume_from: wait.resumeFrom });
         await new Promise((resolve) => setTimeout(resolve, PROOF_RECHECK_WAIT_MS));
         text = await _callExecuteSkill({ ...baseArgs, resume_from: wait.resumeFrom });
+      }
+      // The run stopped to wait for a person (a sign-in ran out mid-run). Its window stays open; it carries on by itself
+      // when they press Done. Here, only watch how it ends, up to the 12-hour cap.
+      const parked = parkedRunId(text);
+      if (parked && slotIso) {
+        const since = new Date().toISOString();
+        await store.update(id, { last_run: { at: startedAt, slot: slotIso, status: "waiting", waiting_since: since, run_id: parked,
+          message: "Waiting for you to sign in on the open window." } }).catch(() => {});
+        notify(scheduledWaitingNote(schedule), log);
+        text = await _waitForParkedRun(parked, Date.now());
       }
       // Still not confirmed after all that: an honest failure, never a quiet "done".
       if (submittedResume(text)) text = `Couldn't confirm in time. ${String(text).trim()}`;
@@ -631,4 +667,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, waitingDecision, submittedResume, start, fileLock };
+module.exports = { computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, waitingDecision, parkedRunId, submittedResume, start, fileLock };
