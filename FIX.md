@@ -2,6 +2,42 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Subscription plans now match the price list, and a plan that has ended pauses workflows — 2026-12-07**
+The plans on the billing page, the pricing page and the help pages were out of date and showed different prices and limits. They now list the five plans (Trial, Office, Company, Business, Enterprise) with the computers, builds and AI credits from the price list, and the "workspace limits" line under each plan is gone. When a company's plan or trial ends, its computers now stop running workflows and schedules until it renews, and nothing is deleted. Your own AI can only be switched on with Business or Enterprise.
+— 2026-12-07
+
+**The difficulty charts now use websites you can test on today — 2026-12-07**
+The example jobs in both charts were mostly sites we could not safely try, such as tax portals. We swapped them for real sites with free accounts, like GitHub, Google Forms, Google Sheets and a free Salesforce developer account. The break chart also now says how to cause each break on purpose, for example by renaming a field in your own test account. Now every row can be tried, not just read.
+— 2026-12-07
+
+**Both difficulty charts now say how much Conxa has built and proven — 2026-12-07**
+Each chart now opens with a short table showing, for every difficulty tier, whether Conxa has built it and whether it has been shown to work reliably. Easy and Medium are built and pass on practice sites, but no tier has been measured on real sites yet because the planned nightly check has not been built. The table says so plainly instead of claiming more.
+— 2026-12-07
+
+**Both difficulty charts rewritten to work for any tool — 2026-12-07**
+The two charts, one for how hard a job is to run and one for how hard a break is to fix, leaned on how Conxa works and on a few countries' websites. We rewrote them so they describe any browser tool and use well-known sites from around the world. Each level now adds exactly one new difficulty to the one before it, so the climb is smooth.
+— 2026-12-07
+
+**A second chart sorting website breaks by how hard they are to fix — 2026-12-07**
+Some breaks fix themselves in a second, like a button that is slow to turn on. Others need a person, and a few, like a payment that may or may not have gone through, have no safe automatic fix. We wrote a chart with fifteen levels, from "fixed on its own" to "needs the site's own support", and put three real examples in each. It shows which breaks Conxa handles today and where it must stop and tell you instead of guessing.
+— 2026-12-07
+
+**The difficulty chart now has a missing step filled in — 2026-12-07**
+The chart jumped from "hard but doable" straight to "impossible", with nothing in between. We added a new "Difficult" level for jobs that are tough but possible, such as sites that redesign often or tasks that wait days for an email. We also moved "can this be undone?" into its own separate check, so a simple job is no longer ranked as hard just because it sends something.
+— 2026-12-07
+
+**A new chart sorting every kind of web task by difficulty — 2026-12-07**
+We had no single place showing how hard different website jobs are. We wrote a chart with twelve levels, from Easy to Complex, and put three real examples in each, such as downloading a report, filing a tax return and booking a train ticket. It shows which jobs Conxa handles today and which, like ones guarded by picture puzzles, are not offered yet. It is a proposal to discuss, not a promise.
+— 2026-12-07
+
+**The chat beside Human Edit now opens at its widest — 2026-12-07**
+The conversation panel on the Human Edit page started narrow, so messages and cards felt cramped. It now opens at its widest size, and you can still drag it narrower; your own choice is remembered.
+— 2026-12-07
+
+**Human Edit now folds the left menu out of the way — 2026-12-07**
+The left menu stayed wide while editing a workflow's steps, squeezing the editor. It now shrinks to a thin strip, just as it does when the browser is open, and returns when you leave Human Edit.
+— 2026-12-07
+
 **The dashboard now shows its full layout before any runs happen — 2026-12-07**
 A new company saw only a short "No runs yet" message on the dashboard, with nothing to show what the page would hold. The health line and the four boxes (Runs, Worked, Needed a person, Failed) now always appear, all at 0, with flat lines that fill in once the team runs a workflow. It makes the page look the same on day one as on day thirty.
 — 2026-12-07
@@ -272,4 +308,12 @@ The website's new pages had nothing to read from. The service behind them now co
 
 **Plans now match the price list, and the app asks you to sign in to the group first — 2026-12-07**
 The company plans on the website now follow the new price list: a 14-day trial, then Office, Company, Business and Enterprise, each with its own computers, builds and AI credits. In the app, starting a new workflow first asks you to sign in inside the group, with Google first. If you sign in to an app while recording that the group does not have yet, you are asked to add it before anything else happens. A person whose email is not on any company now sees a clear message.
+— 2026-12-07
+
+**Sign-ins are now saved once for the whole computer — 2026-12-07**
+Before, every app in every group kept its own saved sign-in, so signing in to Google again and again for each one. Now there is one place for building and one for running, and a Google sign-in made once works for every app. When you run a workflow from Chat and some sign-ins are missing, one tab opens for each app of the group and closes itself when you are signed in.
+— 2026-12-07
+
+**Office and Company plans, add-ons, and five plan cards in a row — 2026-12-07**
+Office and Company now each have their own price on the payment service, and Company is marked as the one we suggest. You can add extra computers, builds and AI credits as monthly add-ons, and a data privacy add-on that you can pay monthly or yearly. On the Subscription Plans page all five plans now sit in one row with less empty space at the sides.
 — 2026-12-07

@@ -22,7 +22,9 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | OPS — Operations | 1 | OPS-1 |
 | LF — Local-first | 10 | LF-2 (2026-12-05), 1 (built parts), 3 (built parts), 4 (built parts), 5 (built parts), 6 (built parts), 7 (built parts), 8 (built parts), 9 (built parts), 10 (built parts) |
 | PROOF — Proof of Done | 1 | PROOF-1 (stages 1–5, proof picker) |
-| **Total** | **224** | |
+| APP — App sign-ins | 2 | APP-1, 2 |
+| DASH — Dashboard | 4 | DASH-1, 2, 3, 4 |
+| **Total** | **227** | |
 
 ---
 
@@ -2565,3 +2567,6 @@ Runs at below-normal priority; one scheduled run at a time with a queue that dro
 - **DASH-1 Backend for the new company dashboard.** **Resolved:** 2026-12-07. Fleet health, attention list, AI fix cards (deploy, undo, reject, not now), groups made only by the admin, computers instead of seats, people with run and build group lists, group access, workflow runs, honest numbers and impact, all behind admin-only routes; docs in TRD 16 and Backend-Schema.
 - **DASH-2 Plans follow the cost model.** **Resolved:** 2026-12-07. Trial (14 days), Office, Company, Business, Enterprise with their prices, computers, builds and AI credits; full history and the admin dashboard on every plan; own AI from Business; limits in config and in `PLAN_LIMITS`.
 - **DASH-3 App group flow.** **Resolved:** 2026-12-07. New workflow asks to sign in inside the group first (Google first); a sign-in during a recording to an app the group lacks is caught before any AI call and sends the person to the group page with the app filled in; the "your email is not on a company" screen.
+- **APP-1 Two browser buckets.** **Resolved:** 2026-12-07. One sign-in file for building (Studio `data/auth/builder.json`, runtime `{ws}__builder`) and one for every other run (`{ws}__chat`), holding every app's cookies, so Google signed in once serves every app. Per-app bookkeeping stays on each app; old per-app files merge in once and are deleted only after a read-back check. An older engine without the `session_buckets` flag keeps the per-app staged files.
+- **APP-2 Chat run: a sign-in tab for every missing app.** **Resolved:** 2026-12-07. A run with a person watching now checks every app of the group, not only the apps the workflow visits, and opens one login tab per missing app; scheduled runs still check only the visited apps and stop and alert.
+- **DASH-4 Fixed Cashfree plan ids, add-on bundles and the privacy add-on.** **Resolved:** 2026-12-07. Office and Company each have their own plan ids (Company recommended); add-ons follow `docs/cost_model.md` §3 as monthly subscriptions (Small, Medium, Large; privacy monthly or yearly) recorded under the workspace's billing and never touching the plan; the subscription plans page shows five cards in one row.
