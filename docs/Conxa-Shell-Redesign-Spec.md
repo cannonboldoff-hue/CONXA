@@ -211,6 +211,8 @@ The sidebar footer shows one small line: "Syncing…" then "Up to date · just n
 
 ## A.11 Notifications: the bell
 
+> **Changed 2026-12-06 (owner):** the bell is on the cloud dashboard only (admin lines). The app title bar has no bell. Lines below for the app bell are no longer built.
+
 A **bell icon sits at the top right** of the window (in the title bar, on both tabs, the same place always), and the same bell sits at the top right of the cloud dashboard for the admin. A small number on it counts what is unread. Clicking it opens a list, newest first; each line is one plain sentence, a time, and a click target that opens the right place. **Mark all as read** sits at the top.
 
 **What a person gets in the app bell:**

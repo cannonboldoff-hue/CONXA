@@ -1073,6 +1073,24 @@ async function _handleToolCall(name, args, extra) {
     }, null, 2));
   }
 
+  // ── update_schedule: pause or resume one schedule (its stored `enabled`; the daemon skips a disabled one) ──
+  if (name === "update_schedule") {
+    try {
+      const rec = await _schedulerStore().update(String(args.id || ""), { enabled: args.enabled === true });
+      return text(JSON.stringify({ id: rec.id, enabled: rec.enabled }));
+    } catch (e) {
+      return err(`Could not change schedule: ${e.message}`);
+    }
+  }
+
+  // ── run_schedule_now: ask the scheduler's own process to run it (one at a time, same lock as any run) ──
+  if (name === "run_schedule_now") {
+    const id = String(args.id || "");
+    if (!_schedulerStore().listSync().some((s) => s.id === id)) return err(`No such schedule: ${id}`);
+    const sent = await require("./scheduler_cli")._sendCommand(CONXA_DATA_DIR, { type: "run_now", schedule_id: id });
+    return text(JSON.stringify({ started: sent, id, ...(sent ? {} : { reason: "The part of Conxa that runs schedules is not running." }) }));
+  }
+
   // ── delete_schedule (PROD-5) ─────────────────────────────────────────────────
   if (name === "delete_schedule") {
     try {

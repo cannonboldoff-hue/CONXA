@@ -218,14 +218,18 @@ class MyWorkflowsMixin:
         try:
             answer = self._ask_running_ai(run_chat.payload(message, flows, cr.waiting_history(cr.home())))
         except CloudUnreachable as exc:
-            raise _CommandError("ai_unavailable", plain_ai_error(exc)) from exc
+            said = plain_ai_error(exc)
+            self._save_run_turn(payload.get("chat_id"), message, None, said)  # the thread says it too, not only a pop-up
+            raise _CommandError("ai_unavailable", said) from exc
         except RuntimeError as exc:   # out of allowance, or the plan does not include it
-            raise _CommandError("ai_unavailable", "The AI could not be used just now. The forms below still work.") from exc
+            said = "The AI could not be used just now. The forms below still work."
+            self._save_run_turn(payload.get("chat_id"), message, None, said)
+            raise _CommandError("ai_unavailable", said) from exc
         reply = run_chat.read(answer, flows)
         self._save_run_turn(payload.get("chat_id"), message, reply)
         return {"reply": reply, "goes_to": goes_to}
 
-    def _save_run_turn(self, chat_id: Any, message: str, reply: dict[str, Any]) -> None:
+    def _save_run_turn(self, chat_id: Any, message: str, reply: dict[str, Any] | None, text: str = "") -> None:
         """Keep both turns of a Chat-tab chat on this computer (never synced), and name the chat after its first
         message. The model is sent exactly what it was sent before: history is for the person, not the AI."""
         from conxa_compile.conversation import thread_store as ts
@@ -240,7 +244,7 @@ class MyWorkflowsMixin:
                 return
             first = not any(i.get("kind") == "user_message" for i in ts.read_raw(thread))
             ts.append(thread, "user_message", text=message)
-            ts.append(thread, "assistant_message", text="", reply=reply)
+            ts.append(thread, "assistant_message", text=text, **({"reply": reply} if reply is not None else {}))
             ts.touch_chat(chat_id, title=ts.title_from(message) if chat.get("title") == "New chat" else None)
             if first and chat.get("mode") == "run" and not chat.get("title_locked"):
                 threading.Thread(target=self._auto_title, args=(chat_id, message), daemon=True).start()

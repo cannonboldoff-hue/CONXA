@@ -112,7 +112,6 @@ function useCompileEventBridge() {
     if (ev.phase === 'compile_done' || ev.phase === 'step_saved' || workflowThread) askSync()
     if (ev.phase === 'run_log' || ev.phase === 'run_detail') useRunStore.getState().onEvent(ev)
     // A chat's name arrives a moment after its first answer.
-    if (ev.phase === 'notice') qc.invalidateQueries({ queryKey: ['notices'] })
     if (ev.phase === 'chat_title') qc.invalidateQueries({ queryKey: ['chats'] })
     if (ev.phase === 'quota') qc.invalidateQueries({ queryKey: ['entitlements'] })
     if (ev.phase === 'compile_done' || ev.phase === 'compile_error') {

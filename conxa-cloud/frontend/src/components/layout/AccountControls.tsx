@@ -2,10 +2,12 @@
 
 import { OrganizationSwitcher, UserButton } from '@clerk/nextjs'
 import { clerkAppearance } from '@/lib/clerkAppearance'
+import { NotificationBell } from '@/components/layout/NotificationBell'
 
 export function AccountControls() {
   return (
     <div className="hidden shrink-0 items-center gap-3 md:flex">
+      <NotificationBell />
       <OrganizationSwitcher
         afterSelectOrganizationUrl="/dashboard"
         afterSelectPersonalUrl="/dashboard"

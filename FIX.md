@@ -2,20 +2,12 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
-**A workflow you are still building is now private to you — 2026-12-06**
-Before, every other builder in the same group could see and change a workflow while its author was still working on it. Now a workflow stays with its author and the admin until the author approves it. Next to the workflow's name there is now a small "Saved" mark, and a list of earlier saves. If the internet is gone it says the work will be saved when it is back. The company also now checks, when a workflow is approved, that it was tested as it stands, so changing it after a test means testing again.
+**The notification bell moved to the company dashboard — 2026-12-06**
+The bell used to sit at the top of the Conxa app. Now it lives on the company dashboard, where the admin works. It tells the admin when a workflow is waiting to be released and when an AI fix is waiting for approval, and each line opens the Approvals page. The app no longer shows a bell.
 — 2026-12-06
 
-**Conxa now offers updates quietly — 2026-12-06**
-Before, a new version of Conxa stopped everything until you installed it. Now a thin bar says "A new version of Conxa is ready" with Restart and update, or Later. It waits if you are running a workflow, recording or testing, and asks again every six hours. The app only blocks when your version is older than the minimum the company sets.
-— 2026-12-06
-
-**Conxa now keeps a record of what is built and run — 2026-12-06**
-Before, the company's activity record only showed some actions, so building a workflow, testing it, approving it, archiving it or setting up a schedule left no trace. Now each of these is noted on the computer and sent to the company's record as soon as the internet is there, or at the next sync if it is not. Only plain facts are sent, such as who did what and when, never anything typed or shown on a page. The admin can pick these actions in the Audit page.
-— 2026-12-06
-
-**Small fixes to the new two-tab layout — 2026-12-06**
-A message that opened a workflow from the bell could land on the wrong page when the company name had capital letters. Saving work in the background also stopped whenever the left menu was folded narrow, started before the terms were accepted, and fired after every chat message. Now it keeps running, waits until you are let in, saves again when you come back after a long break, and ignores Chat messages. An approved workflow that could not be sent to the admin before Conxa closed is now remembered and sent later, and two workflows with the same name are now caught and flagged.
+**The chat now tells you where your messages go — 2026-12-06**
+Before, the chat box never said which AI reads what you type, and when it could not understand you it gave one vague answer. Now a line under the box says whether your messages go to Conxa's AI, your company's AI or this computer, and that your workflows still run on this computer. If nothing is shared with you yet, or Conxa did not catch which workflow you mean, it now says so plainly. If the AI cannot be reached, that message now stays in the chat instead of vanishing as a pop-up, and chats saved before the two tabs now open as read-only history with a note to start a new chat.
 — 2026-12-06
 
 **Conxa now has two tabs: Chat and Builder — 2026-12-06**

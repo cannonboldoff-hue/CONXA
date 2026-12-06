@@ -582,4 +582,4 @@ if (require.main === module) {
     .catch((e) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });
 }
 
-module.exports = { run, _parseArgs, _daemonStatus, autostartEnv, _launchAgentPlist, windowsStartupCommand };
+module.exports = { run, _parseArgs, _daemonStatus, _sendCommand, autostartEnv, _launchAgentPlist, windowsStartupCommand };

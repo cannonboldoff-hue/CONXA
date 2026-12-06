@@ -35,7 +35,9 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
   }
   const found = reply.tool !== 'help' && workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
   if (reply.tool === 'help' || !found) {
-    return <AssistantMessage ts={ts} text="I can list your workflows, run one, tell you how recent runs went, or schedule one." />
+    return <AssistantMessage ts={ts} text={workflows.length
+      ? 'I did not catch which workflow you mean. Try its name, for example "Run Download GST returns for April". I can also list your workflows, tell you how recent runs went, or schedule one.'
+      : 'Nothing has been shared with you yet, so there is nothing to run. Ask your admin to release a workflow to your group.'} />
   }
   const missing = found.inputs.some((i) => !i.optional && !values[i.name]?.trim())
   const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill })

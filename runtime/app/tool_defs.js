@@ -130,6 +130,27 @@ const CORE_TOOL_DEFS = [
     },
   },
   {
+    name: "update_schedule",
+    description: "Conxa automation: pause or resume one scheduled skill (by id from list_schedules). A paused schedule stays and keeps its inputs; it just does not fire.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "Schedule id from list_schedules" },
+        enabled: { type: "boolean", description: "false pauses it, true resumes it" },
+      },
+      required: ["id", "enabled"],
+    },
+  },
+  {
+    name: "run_schedule_now",
+    description: "Conxa automation: run one scheduled skill right now with its saved inputs, without moving its next scheduled time.",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "string", description: "Schedule id from list_schedules" } },
+      required: ["id"],
+    },
+  },
+  {
     name: "get_skill_inputs",
     description: "Conxa automation: return the required input fields for a skill. Always call this after list_skills and before execute_skill so you know exactly what to ask the user for. These are also the semantic fields to map a user's dataset columns onto.",
     inputSchema: {

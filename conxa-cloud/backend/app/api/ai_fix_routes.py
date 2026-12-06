@@ -28,6 +28,7 @@ from app.api.skillpack_storage import (
 from app.services import access, release_channel
 from app.services.ai_fix_guard import AiFixRefused, check
 from app.services.rbac import require_admin
+from app.services import notices
 from app.services.saas import add_audit_event
 
 router = APIRouter(prefix="/workflows", tags=["ai-fixes"])
@@ -138,6 +139,9 @@ def post_ai_fix(installer_version: str, body: AiFixBody, request: Request) -> di
         release_version(principal, slug, skill_slug, version)
         add_audit_event(principal, "ai_fix_released", resource_type="skill_pack", resource_id=slug,
                         metadata={"skill_slug": skill_slug, "version": version, "approver": "auto"})
+    if not auto:
+        notices.add(principal.workspace_id, "ai_fix_waiting", "An AI fix is waiting for your approval.",
+                    "/approvals", f"ai_fix:{slug}:{skill_slug}:{version}")
     return {"version": version, "status": "released" if auto else "waiting_for_admin", "release_notes": note}
 
 

@@ -4,13 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { CalendarClock, CircleHelp, ListChecks, Play } from 'lucide-react'
 import { chatCreate, chatList } from '@/api/conversationApi'
-import { runChat } from '@/api/myWorkflowsApi'
+import { runChat, runChatInfo } from '@/api/myWorkflowsApi'
+import { CmdError } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
-
-const NOTE = 'General chat · can read your groups and workflow names, can’t change anything'
 
 /** Ideas under a new Chat-tab chat's composer. */
 const RUN_STARTERS = [
@@ -51,14 +50,13 @@ function Starters({ items, heading, fill }: { items: Starter[]; heading: string;
 /**
  * The Chat tab. Ask in plain words: Conxa can list, report, and fill a form for a workflow; the
  * person's own button runs or schedules it. Chats from before the two tabs were planning chats
- * (read-only over groups and workflow names) and still open as they were.
+ * and open read-only.
  */
 export function ChatPage() {
   const { chatId } = useParams<{ chatId?: string }>()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const location = useLocation()
-  const send = useThreadStore((s) => s.send)
   const threadId = chatId ? `chat:${chatId}` : null
   const loaded = useThreadStore((s) => selectThread(threadId)(s).loaded)
   const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
@@ -66,6 +64,9 @@ export function ChatPage() {
   const title = chat?.title ?? 'Chat'
   const first = (location.state as { first?: string } | null)
   const plan = chat ? chat.mode !== 'run' : false
+  // Where messages go (positioning §13); hidden when the cloud cannot be reached.
+  const infoQ = useQuery({ queryKey: ['run-chat-info'], queryFn: runChatInfo, retry: false, staleTime: 60_000, enabled: !plan })
+  const info = infoQ.data
 
   const sendRun = useCallback(async (text: string) => {
     if (!threadId || !chatId) return
@@ -75,7 +76,8 @@ export function ChatPage() {
     try {
       await runChat(text, chatId)
     } catch (e) {
-      toast.error(errorMessage(e, 'Chat could not answer.'))
+      // An AI problem is saved in the thread by the backend; only other failures need a pop-up.
+      if (!(e instanceof CmdError && e.code === 'ai_unavailable')) toast.error(errorMessage(e, 'Chat could not answer.'))
     } finally {
       t.onItem(threadId, { id: `retract-${local}`, ts: '', kind: 'retract', ids: [local] })
       await t.load(threadId)
@@ -89,10 +91,9 @@ export function ChatPage() {
     if (threadId && loaded && pending.current) {
       const text = pending.current
       pending.current = null
-      if (plan) void send(threadId, text).then(() => qc.invalidateQueries({ queryKey: ['chats'] }))
-      else void sendRun(text)
+      void sendRun(text)
     }
-  }, [threadId, loaded, send, qc, plan, sendRun])
+  }, [threadId, loaded, sendRun])
 
   const startChat = async (text: string) => {
     const { chat: made } = await chatCreate(undefined, 'run')
@@ -108,8 +109,8 @@ export function ChatPage() {
           <Conversation
             key={threadId ?? 'new'}
             threadId={threadId ?? 'chat:__new__'}
-            placeholder="Plan a workflow, or ask how something works"
-            composerNote={<>{NOTE}. Replies use your workspace’s AI credits.</>}
+            noEdit
+            disabledReason="This is an older chat, kept for reading. Start a new chat to run or schedule workflows."
           />
         ) : (
           <Conversation
@@ -120,7 +121,11 @@ export function ChatPage() {
             noEdit
             centerWhenEmpty
             placeholder="What do you need done?"
-            composerNote={<>Conxa sees your workflow names and whether recent runs finished. What a run reads or returns is never sent.</>}
+            composerNote={<>
+              {info?.goes_to ? <>Chat messages go to {info.goes_to}. Workflows still run on this computer. </> : null}
+              Conxa sees your workflow names and whether recent runs finished. What a run reads or returns is never sent.
+              {info?.local ? <> {info.local}</> : null}
+            </>}
             empty={
               <div className="flex flex-col items-center gap-3 text-center">
                 <h2 className="text-[2rem] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">What do you need done?</h2>

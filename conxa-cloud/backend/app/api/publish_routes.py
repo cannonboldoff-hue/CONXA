@@ -54,7 +54,7 @@ from app.services.entitlements import (
     normalize_plan,
     record_published_workflow,
 )
-from app.services import access
+from app.services import access, notices
 from app.services.rbac import require_admin
 from app.services.saas import add_audit_event, billing_for
 from app.services import release_channel
@@ -412,6 +412,8 @@ def _publish_skill_pack_impl(
             resource_id=slug,
             metadata={"skill_slug": skill_slug, "version": skill_pack_version, "files_written": len(decoded_files)},
         )
+        notices.add(principal.workspace_id, "workflow_waiting", f"{body.workflow_name.strip() or 'A workflow'} is waiting for your release.",
+                    "/approvals", f"publish:{slug}:{skill_slug}:{skill_pack_version}")
         release_channel.record_release_event(
             principal, slug, skill_slug, release_channel.EVT_PUBLISH_SUCCEEDED, metadata={"version": skill_pack_version}
         )
