@@ -145,7 +145,7 @@ function classifyRunResult(text) {
   if (/^(Done\.|Done, please check\.|Submitted\.)/.test(trimmed)) return "completed";
   if (t.includes("Too many workflows are already running")) return "busy";
   // Nothing ran: a sign-in is missing and nobody is there to give it. The run waits for a person instead of failing.
-  if (t.includes("a scheduled run has nobody to sign in")) return "waiting";
+  if (/a scheduled run has nobody to sign in/i.test(t)) return "waiting";
   return "failed";
 }
 

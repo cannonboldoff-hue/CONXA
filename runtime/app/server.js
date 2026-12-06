@@ -2579,6 +2579,13 @@ async function _handleToolCall(name, args, extra) {
           : (_effAgentEnabled && failedAt !== null
               ? ` Once signed in, call execute_skill again for "${(runErr.fromEntry || primary.entry).slug}" with resume_from: ${failedAt}.`
               : ` Once signed in, call execute_skill again to run this skill.`);
+        // A scheduled run that lost its sign-in with nothing yet done: it waits for a person and starts again from the
+        // top later (the scheduler reads this wording, scheduler_daemon.js::classifyRunResult). One that had already
+        // changed something cannot: a hidden page cannot be signed in on, and a second run could repeat the change.
+        if (trigger === "scheduled" && _restartable && runErr.authWindowOpened === false) {
+          return { ...err(`${runErr.message} A scheduled run has nobody to sign in, so it waits and starts again from the top once someone signs in on this computer. Nothing was changed. (run_id: ${_runId})`),
+            _meta: { "conxa/session_expired": { run_id: _runId, step_index: failedAt, apps: runErr.apps || [] } } };
+        }
         // `_meta` lets a programmatic caller (Build Studio's test) tell "the saved sign-in expired" from
         // a step failure without parsing prose; the text is unchanged for every other client.
         return { ...err(`${runErr.message}${resumeHint} (run_id: ${_runId})`),

@@ -199,3 +199,7 @@ test("a schedule waiting for a person is not fired before its next try, then is,
   const fire = computeActions([s], later, { inflight: [], maxParallel: 5, queued }).find((a) => a.action === "fire");
   assert.ok(fire);
 });
+
+test("a scheduled run that lost its sign-in mid-run (nothing changed) is also 'waiting'", () => {
+  assert.strictEqual(classifyRunResult("GST's saved sign-in expired mid-run. A scheduled run has nobody to sign in, so it waits. (run_id: r1)"), "waiting");
+});

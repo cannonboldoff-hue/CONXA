@@ -225,3 +225,7 @@ The product guides did not mention saving status, drafts that only their author 
 **A scheduled run with no sign-in now waits for you instead of failing — 2026-12-06**
 If a scheduled run found that a sign-in was missing, it used to fail and move on. Now nothing runs, you get a notice, the Schedule page says "Waiting for you to sign in", and Conxa tries again every few minutes. After 12 hours with no sign-in it stops and says so. Your bell also tells you when a new workflow is ready or an existing one has a new version.
 — 2026-12-06
+
+**A scheduled run that loses its sign-in partway now waits too, when nothing had changed yet — 2026-12-06**
+If a sign-in ran out after a scheduled run had started but before it had changed anything, the run used to fail. Now it waits for you to sign in and then starts again from the top. If it had already changed something, it still stops, because starting over could repeat that change and nobody can sign in on a page you cannot see.
+— 2026-12-06
