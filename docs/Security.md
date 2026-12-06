@@ -951,3 +951,10 @@ The version is stored `ready` and goes live only when the admin releases it, unl
 `ai_fix_submitted`, `ai_fix_refused`, `ai_fix_released` (approver `auto`), `ai_fix_policy`. **Residual:** a runner can still
 submit a harmless-looking click on the wrong element inside the declared range; the admin's diff review (or the owner's
 decision to auto-approve) is what stops it, and rollback is one click.
+
+## SG-34 — Events, test results and the shared Google sign-in (2026-12-06)
+- `POST /events` keeps only allowlisted kinds and fields; others are dropped, and an event id is never stored twice.
+- A test result stores outcome and build fingerprint only. Approval is checked server-side against it.
+- The group app list holds names and addresses without query or fragment, never a cookie or session.
+- One Google session file is copied between groups on the same computer only; it is never in the sync allowlist.
+- A sign-in park keeps a live page open until the person answers or the park times out; the slot and host lock are released for the wait.

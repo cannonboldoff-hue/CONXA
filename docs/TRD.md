@@ -2692,3 +2692,12 @@ Build Studio, the runtime host and the deps bootstrap run on macOS. Windows beha
 - **Machine id.** On a Mac `X-Conxa-Machine` hashes the hardware UUID (`IOPlatformUUID`).
 - **Signing.** CI signs and notarizes when the `APPLE_*` secrets exist; without them Studio is unsigned and the host binaries are ad-hoc signed.
 - **Not done yet.** Customer installers built in cloud jobs (Windows `.exe` + Mac `.pkg`), the Mac Execute app. See TODO.md MAC-3 and MAC-4.
+
+### 16.x Shell redesign additions (2026-12-06)
+- **Drafts.** A workflow's bundle `rev` is its draft revision; the submitted version is the skill-pack semver. Until first approval (`approved_once`) only the author and the admin see the bundle (`studio_sync_routes.py::_visible`). `GET /studio-sync/bundles/{id}/revisions` lists a bounded history.
+- **Approve is tied to a test.** `test_finished` events carry `skill_sha` (fingerprint of the built skill). The cloud keeps the newest per workflow (`workflow-tests/<ws>`); publish answers `409 test_required` unless that test passed on the same `skill_sha`.
+- **Audit events.** `conxa_core/audit_events.py` is the one allowlist (kinds, fields). The computer queues to `shell/outbox.jsonl` and flushes to `POST /api/v1/events` (dedupe by `event_id`); a sync flushes before re-sending approvals.
+- **Update floor.** Studio manifest carries `min_app`; below it the app is blocked, otherwise a quiet banner. No update installs during a run, recording or test.
+- **Group app list.** `GET /groups/apps`, `PUT /groups/{id}/apps` (authors add, admin removes); names and addresses only. Pulled then pushed at each sync (`conxa_compile/shared_google.py`). Every group has Google as its first app, and one Google sign-in is copied to all groups on the computer.
+- **Mid-run sign-in expiry (watched, own panel).** Nothing with an effect ran: restart after sign-in. Effects ran but nothing irreversible: park the page (`signInStepIndex`), person signs in on it, Done saves that app's session (`browser.js::saveReAuthState`) and the run resumes at the failed step. Otherwise stop. Not for scheduled, loop, fork or second-tab failures.
+- **Not built:** separate Builder/Chat sign-in buckets, a question when restart and carry-on are both legal, scheduled runs that wait for a person (`waiting_for_person`).

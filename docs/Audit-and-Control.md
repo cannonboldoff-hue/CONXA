@@ -184,3 +184,6 @@ combination most likely to destroy evidence by accident.
 - **What happens on an unanswered require-approval step:** not applicable today — this
   step type is not yet built (§2).
 - **Data residency / retention:** see §4; write-side deletion is not yet enforced.
+
+## 8. Events from computers (2026-12-06)
+Computers send audit lines (`wf_created`, `test_finished`, `approved`, `run_started`, `run_finished`, `schedule_created`, `sync_failed`, and more) to `POST /api/v1/events`. Only the fields in `conxa_core/audit_events.py` are kept: ids, codes and counts, never a typed value, page text or address. Repeated sends make one line.

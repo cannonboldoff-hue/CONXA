@@ -217,3 +217,7 @@ Before, a run that lost its sign-in halfway just stopped and asked you to run it
 **A run that loses its sign-in halfway can now carry on from where it stopped — 2026-12-06**
 If you are watching a run and a sign-in runs out after the run has already changed something, starting over would be unsafe, so before it simply stopped. Now the page stays open, you sign in again on it, press Done, and the run carries on at the step it was on. If something that cannot be undone had already happened, it still stops and says so.
 — 2026-12-06
+
+**The written guides now describe the new shell — 2026-12-06**
+The product guides did not mention saving status, drafts that only their author sees, the test needed before approval, shared Google sign-in, schedule pause, or what happens when a sign-in runs out mid-run. They now do, and they say plainly what is not built yet.
+— 2026-12-06

@@ -1046,3 +1046,6 @@ A new sidebar entry, **App maps** (`/app-maps`, `AppMapPage`), under Build Insta
 - **Bell.** In the title bar; neutral count badge; a popover list, newest first, Mark all as read; opening it hides the browser like any dialog.
 - **Not built yet** (waiting on the backend): sign-in checklist per group, sign-in expiry and carry-on choices, paused and unattended run rows, folder trigger, draft save status and version list, update banner.
 
+
+## Shell redesign additions (2026-12-06)
+Saved status and Versions popover beside the workflow title; quiet update banner (Restart and update / Later); Schedule rows with Run now and Pause/Resume; "Run when a new list arrives" on a list; Google first in each group's sign-in list; a watched run that loses its sign-in shows the hand-over bar on the page ("sign in, then click Done").

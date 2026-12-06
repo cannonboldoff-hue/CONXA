@@ -448,3 +448,6 @@ Playwright storageState   AES-GCM file on disk      Target website session (cook
 ```
 
 No token ever leaves the machine it was issued for. The cloud does not hold Playwright sessions. The runtime does not hold Clerk tokens. Telemetry ingestion is authenticated separately — see `docs/TRD.md` §5.8 / `docs/Backend-Schema.md` for the tracking-endpoint contract.
+
+### Mid-run expiry (2026-12-06)
+A watched run restarts after sign-in when nothing with an effect ran, or parks and carries on at the failed step when nothing irreversible ran, saving the app's new session on Done. See TRD 16.x.

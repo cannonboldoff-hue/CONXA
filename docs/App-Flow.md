@@ -1067,3 +1067,11 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 3. They fill in the values and press **Run**. The run happens on their computer. If a website asks them to sign in, the run waits and starts by itself afterwards.
 4. If the admin takes access away, the workflows leave the computer at the next refresh.
 5. **Recent runs** on the same page shows the last 50 runs. They are kept only on this computer (`computer/run-history.json` in the account folder), without the values typed into the form.
+
+## 19. Shell redesign flows (2026-12-06)
+- **Saving.** Edits to a workflow sync in the background; the title bar says Saved, Saving, "Will save when back online" or "Not saved to the cloud yet. We'll keep trying." A Versions list shows older saves.
+- **Approve.** Test the workflow, then Approve. The cloud refuses if the newest test did not pass on this exact build.
+- **Sign-in.** Each group lists Google first, then its apps. Google is signed in once per computer and shared by all groups. A new computer starts with the company's app list.
+- **Sign-in runs out mid-run (watched).** Restart if nothing changed anything; otherwise sign in on the open page, press Done, and the run carries on; otherwise stop with words.
+- **Schedules.** Run now, Pause/Resume, and run when a new list arrives in a folder. A missing folder stops the run with a notice.
+- **Updates.** A quiet "Restart and update" banner; never during a run, recording or test.
