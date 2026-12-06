@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { flowBegin, getLifecycle } from '@/api/conversationApi'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SavedStatus } from '@/components/SavedStatus'
 import { Conversation } from '@/components/conversation/Conversation'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { ActionStrip } from '@/components/conversation/ActionStrip'
@@ -68,6 +69,7 @@ export function WorkflowConversationPage() {
     <>
       <PageHeader
         title={workflow.name}
+        titleBarActions={<SavedStatus workflowId={workflow.id} />}
         description={
           <span className="inline-flex items-center gap-1.5">
             {group.name} · <StatusGlyph kind={kind} /> {note || 'Ready'}

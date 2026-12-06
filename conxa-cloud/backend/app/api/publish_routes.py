@@ -30,6 +30,7 @@ from conxa_core.storage.skill_pack_store import (
     save_skill_pack,
 )
 from conxa_core.models.workflow import SkillPackBuild
+from app.api.events_routes import TEST_NS
 from app.api.deps import check_builder, check_group_perm, current_principal, entitlement_http_error
 from app.api.product_ownership import (
     SUPPORTED_INSTALLER_GENERATIONS,
@@ -106,6 +107,9 @@ class PublishBody(BaseModel):
     # publish — surfaced to Cloud admins reviewing a "ready for release"
     # version alongside its diff and artifact.
     tests_passed: bool = Field(default=False)
+    # Fingerprint of the built workflow the test ran on. The cloud holds the newest test result it was told of and
+    # refuses a version whose workflow was not passed as it stands. Empty from an older Studio: not checked.
+    skill_sha: str = Field(default="", max_length=64)
     # How long the human took to perform the workflow once, live, during recording
     # (Build Studio's Workflow.recording_duration_seconds). Seeds the ROI baseline —
     # see tracking_analytics.seed_recorded_baseline. None for a Build Studio that
@@ -260,6 +264,11 @@ def _publish_skill_pack_impl(
         ensure_workflow_publishable(principal, [skill_slug])
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
+
+    if body.skill_sha and body.workflow_id:
+        tested = db_get(TEST_NS.format(principal.workspace_id), body.workflow_id)
+        if not (isinstance(tested, dict) and tested.get("outcome") == "passed" and tested.get("skill_sha") == body.skill_sha):
+            raise HTTPException(status_code=409, detail="test_required")
 
     skill_pack_version = _validate_skill_pack_version(body.skill_pack_version)
     decoded_files = _decode_publish_files(body.files)

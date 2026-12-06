@@ -221,7 +221,7 @@ There are two independent auto-update mechanisms: one for **Build Studio** (the 
 
 ### 2.1 Build Studio Auto-Updater (Cloud manifest + differential download)
 
-The Build Studio uses a **Cloud `studio-manifest`** for app-level updates. Updates are **mandatory and blocking** — the app does not start until the user applies any available update.
+The Build Studio uses a **Cloud `studio-manifest`** for app-level updates. Since 2026-12-06 an update blocks the app **only** when the running version is below the cloud's floor (`min_app` in the studio-manifest, from env `CONXA_STUDIO_MIN_VERSION`, empty = no floor). A newer version above the floor is offered in a quiet banner (`UpdateBanner`: "A new version of Conxa is ready." with **Restart and update** / **Later**); it never installs while a run, recording or test is going, and the check repeats every 6 hours while the app stays open.
 
 **Installer:** per-user NSIS (`oneClick: true`, `perMachine: false`). No wizard, no UAC prompt on update. Installs under `%LOCALAPPDATA%`. electron-builder publishes three artifacts per release: the `.exe`, a `.blockmap`, and `latest.yml` — all required for differential downloads.
 

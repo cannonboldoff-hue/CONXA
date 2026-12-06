@@ -220,3 +220,10 @@ def _skill_response(
         "revalidation": revalidation or {},
         "workflow": workflow.model_dump(mode="json"),
     }
+
+
+def audit_wf(handler: Any, event: str, workflow: Any, /, **fields: Any) -> None:
+    """Tell the audit trail something happened to a workflow. A bare mixin (tests) has no audit, and says nothing."""
+    fn = getattr(handler, "_audit_wf", None)
+    if fn:
+        fn(event, workflow, **fields)

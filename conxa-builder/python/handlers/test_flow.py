@@ -28,7 +28,7 @@ from typing import Any
 
 from conxa_compile.plain_log import humanize as _humanize
 from conxa_core.redact import MASK, is_secret_input
-from handlers.protocol import _CommandError, _event_sink, _safe_id
+from handlers.protocol import _CommandError, _event_sink, _safe_id, audit_wf
 
 
 def _is_confirm_only_span(step: dict) -> bool:
@@ -1009,6 +1009,9 @@ class TestFlowMixin:
 
             set_workflow_test_result(workflow.id, status="passed", inputs=workflow.last_test_inputs or {}, run_id=workflow.last_test_run_id)
             workflow = get_workflow(workflow.id) or workflow
+            from services import studio_sync
+
+            audit_wf(self, "test_finished", workflow, outcome="passed", skill_sha=studio_sync.skill_sha(workflow))
         if workflow.last_test_status != "passed":
             raise _CommandError("test_required", "The workflow changed since that test. Test it again, then approve.")
         self._require_allowed(workflow.id, "approve")   # an unanswered question blocks approval
@@ -1026,7 +1029,14 @@ class TestFlowMixin:
                             actions=["test_again"], build_error=result.get("build_error"))
         from conxa_compile.conversation import thread_store as ts
 
+        try:  # the cloud checks the approval against the test result, so it goes first
+            from services import event_outbox
+
+            event_outbox.flush(self._cloud_json)
+        except Exception:  # noqa: BLE001 — offline: the approval is kept and sent after the next sync
+            pass
         sent = self._submit_approved(workflow, rid)
+        audit_wf(self, "approved", workflow, version=str(sent.get("version") or ""), result="sent" if sent["submitted"] else "pending")
         text = ("Approved and sent to your admin. It goes live when they release it." if sent["submitted"]
                 else "Approved. It couldn’t be sent to your admin just now, so it will be sent the next time Conxa syncs.")
         harness.emit_item(sink, _thread(workflow.id), ts.append(_thread(workflow.id), "assistant_message", text=text))

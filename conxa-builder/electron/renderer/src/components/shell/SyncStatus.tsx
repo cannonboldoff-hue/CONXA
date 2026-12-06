@@ -31,6 +31,8 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
       const next = await syncNow()
       if (next.state !== 'busy') setResult(next)
       if (next.state === 'done') setLastAt(next.last_at ?? Date.now())
+      // Roles and groups can have changed since the last sync: re-read them so a tab appears or goes at once.
+      if (next.state === 'done') void queryClient.invalidateQueries({ queryKey: ['access-me'] })
       if (next.downloaded) void queryClient.invalidateQueries()
     } catch {
       setResult({ state: 'offline' })

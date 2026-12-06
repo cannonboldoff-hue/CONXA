@@ -15,6 +15,7 @@ from services import bootstrap as _bootstrap_pkg
 from conxa_compile.recorder.session import registry as _recorder_registry
 from conxa_core.workspace import LOCAL_WORKSPACE_ID
 from handlers.protocol import (
+    audit_wf,
     _CommandError,
     _event_sink,
     _runtime_result_text,
@@ -25,6 +26,12 @@ from handlers.protocol import (
     _validate_release_version,
 )
 from handlers.status import derive_workflow_stage
+
+
+def _skill_sha(workflow: Any) -> str:
+    from services import studio_sync
+
+    return studio_sync.skill_sha(workflow)
 
 
 def _redact_sensitive_test_inputs(skill_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
@@ -627,7 +634,11 @@ class WorkflowsMixin:
         return self._workflow_mark(payload, "pinned")
 
     def cmd_workflow_archive(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        return self._workflow_mark(payload, "archived")
+        from conxa_core.storage.workflow_store import get_workflow
+
+        marks = self._workflow_mark(payload, "archived")
+        audit_wf(self, "archived" if payload.get("archived") else "unarchived", get_workflow(str(payload.get("workflow_id") or "")))
+        return marks
 
     def cmd_workflow_name_check(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Is this name free? Computer first, then the company's cloud list. ``available`` None: could not be checked."""
@@ -671,6 +682,7 @@ class WorkflowsMixin:
         from conxa_compile.conversation.harness import log_event
 
         log_event(f"wf:{workflow.id}", "Workflow created", glyph="ok", sink=_event_sink(rid), subject=name)
+        audit_wf(self, "wf_created", workflow)
         return {"workflow": workflow.model_dump(mode="json")}
 
     def cmd_list_workflows(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
@@ -914,6 +926,7 @@ class WorkflowsMixin:
             )
 
         from conxa_core.storage.group_store import get_group
+        from services import studio_sync
 
         group = get_group(workflow.group_id) if workflow.group_id else None
         sink = _event_sink(rid)
@@ -928,6 +941,7 @@ class WorkflowsMixin:
             group_name=group.name if group else "",
             workflow_name=workflow.name,
             tests_passed=workflow.last_test_status == "passed",
+            skill_sha=studio_sync.skill_sha(workflow),
             recording_duration_seconds=workflow.recording_duration_seconds,
             sink=sink,
         )
@@ -1457,12 +1471,15 @@ class WorkflowsMixin:
                 inputs=_redact_sensitive_test_inputs(workflow.skill_id, inputs),
                 run_id=_test_run_id, outcome=unsure,
             )
+            audit_wf(self, "test_finished", workflow, outcome=unsure or "failed", skill_sha=_skill_sha(workflow))
             raise _CommandError("workflow_test_failed", failure, run_id=_test_run_id, outcome=unsure)
 
         # "Submitted" (the app took the work but nothing could show it finished) and "Done, please check" (some step's
         # result was not proven) are not passes: the workflow stays "not tested yet" (Approve stays closed) until the
         # person says they looked at the result. What was left unproven is kept with the outcome, so it survives the card.
         unconfirmed = outcome in ("submitted", "done_please_check")
+        audit_wf(self, "test_finished", workflow, outcome="unconfirmed" if unconfirmed else "passed",
+                       skill_sha=_skill_sha(workflow))
         set_workflow_test_result(
             workflow_id, status="never" if unconfirmed else "passed",
             inputs=_redact_sensitive_test_inputs(workflow.skill_id, inputs),
@@ -1531,6 +1548,8 @@ class WorkflowsMixin:
         workflow_id = _safe_id(payload.get("workflow_id"), "workflow_id")
         workflow = get_workflow(workflow_id)
         deleted = bool(delete_workflow(workflow_id))
+        if deleted:
+            audit_wf(self, "deleted", workflow)
         if deleted and workflow is not None and workflow.skill_id:
             # The compiled skill file stays behind, but the workflow is gone: take its part out of the app maps.
             try:
@@ -1549,6 +1568,7 @@ class WorkflowsMixin:
         workflow = get_workflow(workflow_id)
         if workflow is None:
             raise _CommandError("workflow_not_found", f"No workflow {workflow_id}")
+        renamed = False
         if "skill_id" in payload:
             workflow.skill_id = payload["skill_id"]
         if "status" in payload:
@@ -1557,6 +1577,7 @@ class WorkflowsMixin:
             name = str(payload["name"] or "").strip()
             if not name:
                 raise _CommandError("invalid_input", "name cannot be empty")
+            renamed = name != workflow.name
             workflow.name = name  # slug is frozen at creation — it's the runtime skill key
         if "group_id" in payload:
             group_id = _safe_id(payload["group_id"], "group_id")
@@ -1568,6 +1589,8 @@ class WorkflowsMixin:
                 "needs_auth" if group.apps else workflow.status
             )
         save_workflow(workflow)
+        if renamed:
+            audit_wf(self, "renamed", workflow)
         return {"workflow_id": workflow_id, "skill_id": workflow.skill_id, "status": workflow.status, "group_id": workflow.group_id, "name": workflow.name}
 
     # ─── recording status ────────────────────────────────────────────────────

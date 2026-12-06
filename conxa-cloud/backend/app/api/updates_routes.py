@@ -96,6 +96,8 @@ _CHROMIUM_REVISION = os.environ.get("CONXA_CHROMIUM_REVISION", "1228")
 
 _STUDIO_VERSION = os.environ.get("CONXA_STUDIO_VERSION", "studio-v1.0.0")
 _STUDIO_BARE_VERSION = re.sub(r"^studio-v", "", _STUDIO_VERSION).lstrip("v")
+# Below this version the app is blocked until updated; at or above it a newer version only shows a quiet banner.
+_STUDIO_MIN_APP = re.sub(r"^studio-v", "", os.environ.get("CONXA_STUDIO_MIN_VERSION", "")).lstrip("v")
 _STUDIO_WIN_URL = os.environ.get(
     "CONXA_STUDIO_WIN_URL",
     f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Setup-{_STUDIO_BARE_VERSION}.exe",
@@ -308,6 +310,7 @@ def studio_manifest() -> dict:
         "win_sha256": _STUDIO_WIN_SHA256,
         "mac_url": _STUDIO_MAC_ARM64_URL,
         "mac_x64_url": _STUDIO_MAC_X64_URL,
+        "min_app": _STUDIO_MIN_APP,
     }
 
 

@@ -105,6 +105,14 @@ def _workflow_files(workflow: Any) -> dict[str, bytes]:
     return files
 
 
+def skill_sha(workflow: Any) -> str:
+    """A fingerprint of the built workflow as it stands. A test is tied to it: edit the workflow and it changes."""
+    from conxa_core.storage.json_store import read_skill
+
+    skill = read_skill(workflow.skill_id) if workflow.skill_id else None
+    return _sha(_canonical(skill)) if skill is not None else ""
+
+
 def _group_files(group: Any) -> dict[str, bytes]:
     record = group.model_dump(mode="json")
     for key in _LOCAL_GROUP_FIELDS:
@@ -371,15 +379,17 @@ class StudioSync:
     def _push(self, bundle_id: str, group_id: str, files: dict[str, bytes], base_rev: int,
               *, deleted: bool = False) -> int:
         listing = {path: self._upload(raw) for path, raw in files.items()}
-        name = ""
-        if "workflow.json" in files:  # the cloud keeps one live name per company
+        name, signed_off = "", False
+        if "workflow.json" in files:  # the cloud keeps one live name per company, and shows a draft only to its author
             try:
-                name = str(json.loads(files["workflow.json"]).get("name") or "")
+                record = json.loads(files["workflow.json"])
+                name, signed_off = str(record.get("name") or ""), bool(record.get("signed_off"))
             except (ValueError, AttributeError):
                 pass
         reply = self.api(
             f"/api/v1/studio-sync/bundles/{bundle_id}/commit", method="POST",
-            body={"group_id": group_id, "base_rev": base_rev, "files": listing, "deleted": deleted, "name": name},
+            body={"group_id": group_id, "base_rev": base_rev, "files": listing, "deleted": deleted, "name": name,
+                  "signed_off": signed_off},
         )
         return int(reply.get("rev") or base_rev + 1)
 

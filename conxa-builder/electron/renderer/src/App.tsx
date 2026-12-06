@@ -10,6 +10,7 @@ import { LoginOverlay } from '@/components/LoginOverlay'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { BootstrapScreen } from '@/pages/BootstrapScreen'
 import { UpdateRequiredScreen } from '@/pages/UpdateRequiredScreen'
+import { UpdateBanner } from '@/components/UpdateBanner'
 import { LegalGateScreen, type LegalStatus } from '@/pages/LegalGateScreen'
 import { accessMe } from '@/api/accessApi'
 import { HOME, allowedModes, modeForPath } from '@/lib/shellMode'
@@ -228,6 +229,9 @@ export function App() {
   // 'checking' = update check in-flight, 'required' = newer version exists, 'ok' = proceed
   const [updateState, setUpdateState] = useState<'checking' | 'required' | 'ok'>('checking')
   const [updateCheckResult, setUpdateCheckResult] = useState<UpdateCheckResult | null>(null)
+  // A newer version that is only offered (not required): a banner, hidden by "Later" until the next start.
+  const [updateOffered, setUpdateOffered] = useState(false)
+  const [updateLater, setUpdateLater] = useState(false)
   const [identity, setIdentity] = useState<Identity | null | 'checking'>('checking')
   const [depUpdateBanner, setDepUpdateBanner] = useState<DepUpdateBanner>({ phase: 'idle' })
 
@@ -251,12 +255,27 @@ export function App() {
       .then((result) => {
         if (result.available && !result.error) {
           setUpdateCheckResult(result)
-          setUpdateState('required')
+          if (result.required) setUpdateState('required')
+          else {
+            setUpdateOffered(true)
+            setUpdateState('ok')
+          }
         } else {
           setUpdateState('ok')
         }
       })
       .catch(() => setUpdateState('ok'))
+  }, [depsState])
+
+  // A computer left on for days still hears about an update: ask again every 6 hours.
+  useEffect(() => {
+    if (depsState !== 'ready' || !window.conxa.isPackaged) return
+    const timer = setInterval(() => {
+      window.conxa.update.check()
+        .then((r) => { if (r.available && !r.error && !r.required) setUpdateOffered(true) })
+        .catch(() => undefined)
+    }, 6 * 60 * 60 * 1000)
+    return () => clearInterval(timer)
   }, [depsState])
 
   // Identity check runs only after update check passes.
@@ -344,7 +363,7 @@ export function App() {
   return (
     <AuthContext.Provider value={{ identity: resolvedIdentity, setIdentity, logout }}>
       <ErrorBoundary>
-        <AppChrome>
+        <AppChrome banner={updateOffered && !updateLater ? <UpdateBanner onLater={() => setUpdateLater(true)} /> : undefined}>
           <LegalGate>
           <AccessGate onSignOut={() => void logout()}>
           <DeepLinkHandler />

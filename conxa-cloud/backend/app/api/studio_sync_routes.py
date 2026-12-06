@@ -43,6 +43,7 @@ router = APIRouter(tags=["studio-sync"])
 _BUNDLES = "studio_bundle"
 _FILES = "studio_file"
 SYNC_MODES = ("conxa", "local", "customer_bucket")
+MAX_HISTORY = 30
 
 
 class FileBody(BaseModel):
@@ -56,6 +57,7 @@ class CommitBody(BaseModel):
     files: dict[str, str] = Field(default_factory=dict)
     deleted: bool = False
     name: str = Field(default="", max_length=200)  # a workflow bundle's name, for the one-name-per-company rule
+    signed_off: bool = False  # the author approved this version: from then on the group's builders may see the workflow
 
 
 class StorageBody(BaseModel):
@@ -116,7 +118,13 @@ def _can(principal: Principal, kind: str, row_or_group: str, perm: str, owner: s
 
 
 def _visible(principal: Principal, row: dict[str, Any]) -> bool:
-    return _can(principal, row["kind"], row.get("group_id", ""), "view", row.get("owner", ""))
+    if not _can(principal, row["kind"], row.get("group_id", ""), "view", row.get("owner", "")):
+        return False
+    if row["kind"] != "workflow" or access.is_admin(principal) or row.get("owner") == principal.user_id:
+        return True
+    # A draft is its author's (and the admin's) until it has been approved once. Rows saved before this rule
+    # carry no mark and stay visible.
+    return bool(row.get("approved_once", True))
 
 
 @router.get("/studio-sync/status")
@@ -200,6 +208,17 @@ def get_file(sha: str, bundle_id: str, request: Request) -> dict[str, Any]:
     return {"mode": mode, "content_base64": base64.b64encode(raw).decode("ascii")}
 
 
+@router.get("/studio-sync/bundles/{bundle_id}/revisions")
+def get_revisions(bundle_id: str, request: Request) -> dict[str, Any]:
+    """The Version list of one workflow: its current revision and when the earlier ones were saved."""
+    principal, _mode = _builder(request)
+    row = _bundle(principal.workspace_id, bundle_id)
+    if row is None or not _visible(principal, row):
+        raise HTTPException(status_code=404, detail="bundle_not_found")
+    history = [{"rev": h.get("rev"), "at": h.get("at"), "by": h.get("by")} for h in row.get("history") or []]
+    return {"rev": row.get("rev", 0), "updated_at": row.get("updated_at"), "history": history[::-1]}
+
+
 @router.post("/studio-sync/bundles/{bundle_id}/commit")
 def post_commit(bundle_id: str, body: CommitBody, request: Request) -> dict[str, Any]:
     principal, _mode = _builder(request)
@@ -250,7 +269,12 @@ def post_commit(bundle_id: str, body: CommitBody, request: Request) -> dict[str,
         missing = [s for s in set(body.files.values()) if not db_get(_ns(_FILES, workspace_id), s)]
         if missing:
             raise HTTPException(status_code=412, detail="sync_files_missing")
+        history = [h for h in (current or {}).get("history") or [] if isinstance(h, dict)]
+        if current:  # the Version list: when each earlier revision was saved and by whom (no contents)
+            history.append({"rev": rev, "at": current.get("updated_at"), "by": current.get("updated_by")})
         row = {
+            "approved_once": kind != "workflow" or bool((current or {}).get("approved_once", False)) or body.signed_off,
+            "history": history[-MAX_HISTORY:],
             "bundle_id": bundle_id, "kind": kind, "group_id": group_id, "owner": owner, "rev": rev + 1,
             "files": {} if body.deleted else body.files, "deleted": body.deleted,
             "updated_by": principal.user_id, "updated_at": time.time(),

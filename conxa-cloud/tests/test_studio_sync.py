@@ -94,12 +94,12 @@ def _grant(world: World, group_id: str, members: dict) -> None:
 ALL = ["view", "create", "edit", "submit"]
 
 
-def _make_workflow(world: World, group_id: str = "") -> tuple[str, str]:
+def _make_workflow(world: World, group_id: str = "", signed_off: bool = True) -> tuple[str, str]:
     world.on("a")
     group = get_group(group_id) if group_id else create_group("Sales")
     workflow = save_workflow(Workflow(
         id="wf_quote", slug="quote", name="Quote", group_id=group.id, target_url="https://app.test",
-        workspace_id="wrk_local", session_id="sess_1", last_test_inputs={"amount": "5"},
+        workspace_id="wrk_local", session_id="sess_1", last_test_inputs={"amount": "5"}, signed_off=signed_off,
     ))
     session = settings.data_dir / "sessions" / "sess_1"
     session.mkdir(parents=True, exist_ok=True)
@@ -309,3 +309,34 @@ def test_one_live_name_per_company_and_a_name_check_that_agrees(world):
     assert check("name=MONTH END 2")["available"] is False
     assert check("name=month end 2&exclude=w1")["available"] is True
     assert check("name=Month End")["available"] is True  # w1 was renamed away
+    clash = _commit("kim@x.test", "workflow:w2", {**body, "base_rev": 1, "name": "month end 2"})  # rename into a taken name
+    assert clash.status_code == 409 and clash.json()["detail"] == "name_taken"
+    manifest = client.get("/api/v1/studio-sync/manifest", headers=kim).json()["bundles"]
+    assert all(b["name_key"] for b in manifest if b["bundle_id"].startswith("workflow:"))
+
+
+def test_a_draft_stays_with_its_author_until_it_is_approved(world):
+    wid, _gid = _make_workflow(world, signed_off=False)
+    assert world.sync("a")["uploaded"] >= 2
+    world.sync("b", "kim@x.test")
+    world.on("b")
+    assert get_workflow(wid) is None  # the other builder never gets a draft
+
+    world.on("a")
+    save_workflow(get_workflow(wid).model_copy(update={"signed_off": True}))  # the author approves
+    world.sync("a")
+    world.sync("b", "kim@x.test")
+    world.on("b")
+    assert get_workflow(wid) is not None
+
+    world.on("a")  # an edit after approval does not hide it again
+    save_workflow(get_workflow(wid).model_copy(update={"signed_off": False, "name": "Quote v2"}))
+    world.sync("a")
+    world.sync("b", "kim@x.test")
+    world.on("b")
+    assert get_workflow(wid).name == "Quote v2"
+
+    world.on("cloud")  # the Version list shows the earlier saves, newest first
+    revisions = client.get("/api/v1/studio-sync/bundles/workflow:" + wid + "/revisions",
+                           headers={"Authorization": "Bearer sam@x.test|member|studio"}).json()
+    assert revisions["rev"] >= 3 and [h["rev"] for h in revisions["history"]] == sorted((h["rev"] for h in revisions["history"]), reverse=True)

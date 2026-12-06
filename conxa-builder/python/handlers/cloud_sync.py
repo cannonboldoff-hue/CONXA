@@ -2,17 +2,35 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from typing import Any
 
 from handlers.protocol import _CommandError, _event_sink
 
+logger = logging.getLogger(__name__)
+
 # One sync at a time: two would write the same files.
 _SYNC_LOCK = threading.Lock()
 
 
 class CloudSyncMixin:
+    def _audit(self, event: str, /, **fields: Any) -> None:
+        """Tell the audit trail something was built or run: queued on this computer, sent as soon as the cloud answers."""
+        from services import event_outbox
+
+        event_outbox.emit(self._cloud_json, event, **fields)
+
+    def _audit_wf(self, event: str, workflow: Any, /, **fields: Any) -> None:
+        """``_audit`` for one workflow. A practice demo never reaches the cloud, so it says nothing."""
+        from conxa_compile.practice import replay
+
+        if workflow is None or replay.is_demo(workflow):
+            return
+        self._audit(event, workflow_id=workflow.id, skill=getattr(workflow, "slug", "") or "",
+                    group_id=getattr(workflow, "group_id", "") or "", **fields)
+
     def cmd_access_me(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Roles and group permissions of the signed-in person, as the cloud holds them."""
         return {"me": self._cloud_json("/api/v1/me")}
@@ -34,6 +52,28 @@ class CloudSyncMixin:
         identity = self._auth_service().current_identity() or {}
         return StudioSync(self._cloud_json, str(identity.get("user_id") or ""))
 
+    def cmd_workflow_versions(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Is this workflow's latest work saved to the company copy, and when were its earlier revisions saved?"""
+        from urllib.parse import quote
+
+        from handlers.protocol import _safe_id
+        from services.studio_sync import _sha, local_bundles
+
+        bundle = f"workflow:{_safe_id(payload.get('workflow_id'), 'workflow_id')}"
+        sync = self._studio_sync()
+        known = sync._state().get(bundle)
+        mine = local_bundles(sync.user_id).get(bundle)
+        saved = bool(known and mine and {p: _sha(r) for p, r in mine["files"].items()} == known.get("local"))
+        out: dict[str, Any] = {"saved": saved, "tracked": mine is not None, "versions": []}
+        try:
+            reply = self._cloud_json(f"/api/v1/studio-sync/bundles/{quote(bundle, safe='')}/revisions")
+        except _CommandError as exc:
+            if exc.code in ("cloud_unreachable", "cloud_auth_required", "sync_disabled", "sync_local_only", "bundle_not_found"):
+                return {**out, "offline": exc.code in ("cloud_unreachable", "cloud_auth_required")}
+            raise
+        out["versions"] = [{"rev": reply.get("rev"), "at": reply.get("updated_at")}, *reply.get("history", [])]
+        return out
+
     def cmd_sync_status(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         status = self._cloud_json("/api/v1/studio-sync/status")
         return {**status, "conflicts": self._studio_sync().conflicts()}
@@ -48,10 +88,22 @@ class CloudSyncMixin:
             return {"state": "busy"}
         try:
             # Anything that writes the same files must not be running underneath the sync.
+            started = time.time()
             done = {"state": "done", **self._studio_sync().run(progress), "last_at": int(time.time() * 1000)}
+            # One line per sync in the local log: counts and time only, never a name or a value.
+            logger.info("sync done uploaded=%s downloaded=%s failed=%s conflicts=%s ms=%d", done.get("uploaded"),
+                        done.get("downloaded"), len(done.get("failed") or []), len(done.get("conflicts") or []),
+                        int((time.time() - started) * 1000))
+            try:  # the cloud checks an approval against its test result: events first
+                from services import event_outbox
+
+                event_outbox.flush(self._cloud_json)
+            except _CommandError:
+                pass
             self._resubmit_approved(rid)
             if done.get("failed"):
                 self._notify("sync_failed", "Some of your work couldn’t be synced. Conxa will try again.", "/chat", "sync_failed")
+                self._audit("sync_failed", reason="items_failed", count=len(done["failed"]))
             return done
         except _CommandError as exc:
             if exc.code in ("cloud_unreachable", "cloud_auth_required"):

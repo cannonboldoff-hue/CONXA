@@ -87,6 +87,8 @@ class MyWorkflowsMixin:
             if found is None:
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
             started = time.time()
+            if answer is None:  # an answer to a question continues a run that already started
+                self._audit_run("run_started", skill=skill, trigger="chat" if log_id else "manual")
             result = {"ok": False, "message": "This run could not be followed to its end."}
             if log_id:
                 active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
@@ -117,6 +119,11 @@ class MyWorkflowsMixin:
             _ACTIVE.pop(log_id, None)
             _LOCK.release()
 
+    def _audit_run(self, event: str, /, **fields: Any) -> None:
+        audit = getattr(self, "_audit", None)  # a bare mixin (tests) has none
+        if audit:
+            audit(event, **fields)
+
     def _notify_run(self, name: str, workspace_id: str, skill: str, log_id: str, result: dict[str, Any]) -> None:
         """A bell note when a run ends or needs the person. Fixed words and the workflow's name only, never the
         run's own message."""
@@ -130,9 +137,12 @@ class MyWorkflowsMixin:
         if notify:
             route = f"/my-workflows/{quote(workspace_id, safe='')}/{quote(skill, safe='')}"
             notify(kind, text, route, f"{kind}:{log_id}" if log_id else "")
-        from services import event_outbox
-
-        event_outbox.add(kind, skill=skill, kind=str(result.get("kind") or ""))
+        # "run_waiting" is the cloud's one-hour mark (spec B.16), sent by the parked run itself; a question put to the
+        # person now is only a pause in the record.
+        event = {"run_waiting": "run_paused", "run_done": "run_finished", "run_failed": "run_finished"}[kind]
+        self._audit_run(event, skill=skill, kind=str(result.get("kind") or ""),
+                        result="paused" if "ask" in result else "ok" if result.get("ok") else "failed",
+                        **({"reason": "decision"} if "ask" in result else {}))
 
     @staticmethod
     def _end_log(sink: Any, log_id: str, rid: str, result: dict[str, Any]) -> None:
@@ -279,6 +289,7 @@ class MyWorkflowsMixin:
             raise _CommandError("schedule_failed", str(exc)) from exc
         finally:
             _LOCK.release()
+        self._audit_run("schedule_created", skill=skill)
         out = {"when": run_chat.when(cron)}
         if not started:
             out["problem"] = "Saved, but the part of Conxa that starts it on time did not start. Press Refresh."
@@ -302,7 +313,9 @@ class MyWorkflowsMixin:
         ]}
 
     def cmd_my_schedule_delete(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        self._schedule_call("delete_schedule", {"id": str(payload.get("id") or "")})
+        schedule_id = str(payload.get("id") or "")
+        self._schedule_call("delete_schedule", {"id": schedule_id})
+        self._audit_run("schedule_removed", schedule_id=schedule_id)
         return {"ok": True}
 
     def _schedule_call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:

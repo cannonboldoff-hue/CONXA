@@ -329,7 +329,7 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
-export function AppChrome({ children }: { children: ReactNode }) {
+export function AppChrome({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
   const { identity } = useAuth()
 
   return (
@@ -339,6 +339,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         <WindowTitleBar />
         {/* Before sign-in there is nothing to navigate to — and the shell's data commands
             need an identity — so only the title bar and the login surface render. */}
+        {identity && banner}
         {identity ? (
           <Shell>{children}</Shell>
         ) : (

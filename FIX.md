@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A workflow you are still building is now private to you — 2026-12-06**
+Before, every other builder in the same group could see and change a workflow while its author was still working on it. Now a workflow stays with its author and the admin until the author approves it. Next to the workflow's name there is now a small "Saved" mark, and a list of earlier saves. If the internet is gone it says the work will be saved when it is back. The company also now checks, when a workflow is approved, that it was tested as it stands, so changing it after a test means testing again.
+— 2026-12-06
+
+**Conxa now offers updates quietly — 2026-12-06**
+Before, a new version of Conxa stopped everything until you installed it. Now a thin bar says "A new version of Conxa is ready" with Restart and update, or Later. It waits if you are running a workflow, recording or testing, and asks again every six hours. The app only blocks when your version is older than the minimum the company sets.
+— 2026-12-06
+
+**Conxa now keeps a record of what is built and run — 2026-12-06**
+Before, the company's activity record only showed some actions, so building a workflow, testing it, approving it, archiving it or setting up a schedule left no trace. Now each of these is noted on the computer and sent to the company's record as soon as the internet is there, or at the next sync if it is not. Only plain facts are sent, such as who did what and when, never anything typed or shown on a page. The admin can pick these actions in the Audit page.
+— 2026-12-06
+
+**Small fixes to the new two-tab layout — 2026-12-06**
+A message that opened a workflow from the bell could land on the wrong page when the company name had capital letters. Saving work in the background also stopped whenever the left menu was folded narrow, started before the terms were accepted, and fired after every chat message. Now it keeps running, waits until you are let in, saves again when you come back after a long break, and ignores Chat messages. An approved workflow that could not be sent to the admin before Conxa closed is now remembered and sent later, and two workflows with the same name are now caught and flagged.
+— 2026-12-06
+
 **Conxa now has two tabs: Chat and Builder — 2026-12-06**
 Before, everyone saw one long menu, and people who only run workflows had a cut-down screen. Now the left side has a Chat tab (talk to Conxa, your workflows, your schedule) and a Builder tab (make and review workflows), and each person sees only the tabs their admin gave them. Running a workflow now shows what it is doing step by step, and its browser stays open until you press Done. The old Publish page is gone, and there is a bell for things that need you.
 — 2026-12-06

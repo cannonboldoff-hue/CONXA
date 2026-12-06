@@ -657,6 +657,7 @@ class Backend(
         group_name: str = "",
         workflow_name: str = "",
         tests_passed: bool = False,
+        skill_sha: str = "",
         recording_duration_seconds: float | None = None,
         workflow_id: str = "",
         sink: Callable[[dict[str, Any]], None],
@@ -711,6 +712,7 @@ class Backend(
                 "skill_pack_version": version,
                 "release_notes": release_notes,
                 "tests_passed": tests_passed,
+                "skill_sha": skill_sha,
                 "recording_duration_seconds": recording_duration_seconds,
                 "files": files,
             }

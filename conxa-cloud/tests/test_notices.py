@@ -38,10 +38,11 @@ def test_dedupe_until_read_route_check_and_cap():
 def test_a_runs_own_message_never_reaches_the_bell_or_the_outbox(monkeypatch):
     from handlers import notifications, my_workflows
     from handlers.my_workflows import MyWorkflowsMixin
+    from handlers.cloud_sync import CloudSyncMixin
     from handlers.notifications import NotificationsMixin
 
-    class App(MyWorkflowsMixin, NotificationsMixin):
-        pass
+    class App(MyWorkflowsMixin, NotificationsMixin, CloudSyncMixin):
+        _cloud_json = None  # offline: the event is queued, not sent
 
     monkeypatch.setattr(notifications, "_emit_event", lambda *a, **k: None)
     App()._notify_run("Pay invoice", "Org_X", "pay", "L1", {"ok": False, "message": "ZZSECRET balance 4,200", "kind": "app_fault"})
@@ -49,7 +50,7 @@ def test_a_runs_own_message_never_reaches_the_bell_or_the_outbox(monkeypatch):
     assert "ZZSECRET" not in seen and "4,200" not in seen
     row = notices.list_()["notices"][0]
     assert row["text"] == "Pay invoice didn't finish." and row["route"] == "/my-workflows/Org_X/pay"  # a mixed-case id is a fine in-app path
-    assert event_outbox.pending()[0]["fields"] == {"skill": "pay", "kind": "app_fault"}
+    assert event_outbox.pending()[0]["fields"] == {"skill": "pay", "kind": "app_fault", "result": "failed"}
 
 
 def test_outbox_keeps_what_the_cloud_did_not_accept():

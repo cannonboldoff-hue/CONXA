@@ -435,7 +435,7 @@ ipcMain.handle("app:version", () => app.getVersion());
 ipcMain.handle("update:check", async () => {
   const currentVersion = app.getVersion();
   if (process.env.CONXA_FORCE_UPDATE_SCREEN === "1") {
-    return { available: true, currentVersion, latestVersion: "99.0.0" };
+    return { available: true, required: process.env.CONXA_FORCE_UPDATE_SCREEN_SOFT !== "1", currentVersion, latestVersion: "99.0.0" };
   }
   if (IS_DEV) {
     return { available: false, currentVersion };
@@ -466,7 +466,11 @@ ipcMain.handle("update:check", async () => {
     }
     const latestVersion = stripVersion(r.updateInfo.version || "");
     const available = semverGt(latestVersion, currentVersion);
-    return { available, currentVersion, latestVersion };
+    // `required`: this version is below the floor the cloud set, so the app is blocked until updated.
+    // Otherwise a newer version is only offered, in a banner.
+    const minApp = stripVersion(manifest.min_app || "");
+    const required = available && Boolean(minApp) && semverGt(minApp, currentVersion);
+    return { available, required, currentVersion, latestVersion };
   } catch (err) {
     return { available: false, currentVersion, error: err.message };
   }

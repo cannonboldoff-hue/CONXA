@@ -28,6 +28,8 @@ export type UpdateStatusEvent =
 
 export interface UpdateCheckResult {
   available: boolean;
+  /** True when this version is below the cloud's minimum: the app is blocked until updated. */
+  required?: boolean;
   currentVersion: string;
   latestVersion?: string;
   error?: string;

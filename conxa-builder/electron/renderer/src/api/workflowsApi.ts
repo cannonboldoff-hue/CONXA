@@ -476,6 +476,10 @@ export type NameCheck = { available: boolean | null; reason?: 'taken' | 'offline
 export const workflowNameCheck = (name: string, excludeWorkflowId?: string) =>
   cmd<NameCheck>('workflow_name_check', { name, exclude_workflow_id: excludeWorkflowId })
 
+export type WorkflowVersions = { saved: boolean; tracked: boolean; offline?: boolean; versions: { rev: number; at: number | null }[] }
+/** Whether the latest work of a workflow is saved to the company copy, and its earlier saved revisions (newest first). */
+export const workflowVersions = (workflowId: string) => cmd<WorkflowVersions>('workflow_versions', { workflow_id: workflowId })
+
 export type WorkflowMarks = { pinned: string[]; archived: string[] }
 export const workflowMarks = () => cmd<WorkflowMarks>('workflow_marks')
 export const workflowPin = (workflowId: string, pinned: boolean) => cmd<WorkflowMarks>('workflow_pin', { workflow_id: workflowId, pinned })
