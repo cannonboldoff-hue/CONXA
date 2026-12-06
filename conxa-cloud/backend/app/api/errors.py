@@ -68,6 +68,7 @@ ERROR_MESSAGES: dict[str, str] = {
     "agent_access_denied": "This account doesn't have access to this company's workflows.",
     "sign_in_required": "Sign in to Conxa to get your workflows.",
     "company_ai_required": "Your company uses its own AI. Update Conxa so this computer can reach it.",
+    "plan_required": "Your own AI comes with the Business and Enterprise plans.",
     "invalid_ai_config": "Enter a web address that starts with http:// or https:// and ends in /v1, and a model name.",
     "key_storage_not_configured": "The server can't store AI keys yet. Contact Conxa support.",
     "desktop_app_required": "Open this in the Conxa app.",

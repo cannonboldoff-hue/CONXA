@@ -84,6 +84,14 @@ def test_a_removed_person_gets_nothing():
     assert _computer(SAM).status_code == 401
 
 
+@pytest.mark.parametrize("plan", ["free", "starter", "company"])
+def test_own_ai_needs_business_or_enterprise(plan):
+    upsert_billing(ORG, {"plan": plan})
+    r = _set("building", COMPANY)
+    assert r.status_code == 403 and r.json()["detail"] == "plan_required"
+    assert _set("building", {"source": "conxa"}).status_code == 200
+
+
 def test_an_address_that_is_not_a_web_address_is_refused():
     assert _set("building", {**COMPANY, "endpoint": "ai.acme.test"}).status_code == 400
 

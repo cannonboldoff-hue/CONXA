@@ -224,6 +224,7 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   for (const s of delta.skills || []) {
     if (s.name) pack.skill_groups[s.name] = s.group || "_default";
   }
+  if (delta.plan && typeof delta.plan === "object") pack.plan = delta.plan; // kept so a plan that has ended stops runs offline too (plan_gate.js)
   pack.last_synced = new Date().toISOString();
   pack.last_sync_errors = syncErrors;
   const packTmp = packPath + ".tmp";

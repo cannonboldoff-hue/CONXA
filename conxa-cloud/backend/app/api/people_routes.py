@@ -21,7 +21,7 @@ from app.services.saas import add_audit_event
 from app.services import access, agent_auth
 from conxa_core.config import settings
 from app.services import notices
-from app.services.entitlements import EntitlementError, _locked_store
+from app.services.entitlements import EntitlementError, _locked_store, plan_status
 from app.services.rbac import require_admin
 from app.services.saas import Principal
 
@@ -244,6 +244,7 @@ def post_computer_sign_in(body: ComputerSignInBody, request: Request) -> dict[st
         "workspace_id": slug,
         "email": email,
         "token": token,
+        "plan": plan_status(ws),
         "sync_endpoint": f"{api_base}{sync_delta_path(slug)}",
         "tracking": {
             "enabled": True,

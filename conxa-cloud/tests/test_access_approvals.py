@@ -355,4 +355,4 @@ def test_signing_in_again_on_the_same_computer_replaces_its_token_and_revoke_emp
     assert _delta(first, "a").status_code == 401
     client.post(f"/api/v1/people/{RIA}/revoke", headers=ADMIN)
     assert _computer_sign_in(RIA).status_code == 401  # a revoked person is refused everywhere
-    assert _delta(second, "b").json() == {"skills": []}
+    assert _delta(second, "b").json()["skills"] == []

@@ -59,7 +59,7 @@ def test_signing_out_a_computer_frees_its_place():
     assert _in(EVE, "m3").status_code == 409
     assert client.post("/api/v1/computers/m1/sign-out", headers=ADMIN).status_code == 200
     assert _in(EVE, "m3").status_code == 200
-    assert _delta(token, "m1").json() == {"skills": []}
+    assert _delta(token, "m1").json()["skills"] == []
 
 
 def test_an_existing_computer_survives_a_lowered_limit(monkeypatch):
@@ -98,3 +98,12 @@ def test_computers_list_names_the_person_and_never_an_address():
     assert "last_ip" not in res.text
     assert client.get("/api/v1/computers", headers=_as(RIA)).status_code == 403
     assert client.post("/api/v1/computers/m1/sign-out", headers=_as(RIA)).status_code == 403
+
+
+def test_a_computer_is_told_whether_the_plan_is_on():
+    _live_skill()
+    grant = _in(RIA, "m1").json()
+    assert grant["plan"] == {"plan": "starter", "active": True, "paid_until": None}
+    upsert_billing(ORG, {"plan": "free", "trial_started_at": 1})
+    plan = _delta(grant["token"], "m1").json()["plan"]
+    assert plan == {"plan": "free", "active": False, "paid_until": 1 + 14 * 86400}

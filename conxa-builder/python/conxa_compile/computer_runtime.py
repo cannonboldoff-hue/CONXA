@@ -149,6 +149,8 @@ def write_sign_in(conxa_dir: Path, data_dir: Path, grant: dict[str, Any]) -> Non
     pack.pop("sync_token", None)
     pack.pop("last_synced", None)  # the person asked: do not wait out the five-minute rest
     pack.update(workspace_id=workspace_id, sync_endpoint=grant["sync_endpoint"], tracking=grant.get("tracking") or {})
+    if isinstance(grant.get("plan"), dict):
+        pack["plan"] = grant["plan"]  # the runtime stops runs once the plan has ended (runtime/app/plan_gate.js)
     pack.setdefault("skills", [])
     _write_json(pack_path, pack)
     _write_json(

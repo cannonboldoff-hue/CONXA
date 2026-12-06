@@ -28,6 +28,7 @@ from app.api.skillpack_storage import list_known_skills, skill_packs_dir, skillp
 from app.services import access, agent_auth
 from app.services.saas import principal_from_request, ensure_principal
 from app.services.rbac import require_admin
+from app.services.entitlements import plan_status
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/skill-packs", tags=["skill-packs"])
@@ -302,9 +303,15 @@ def _delta_impl(workspace_id: str, since: str, request: Request) -> dict[str, An
         logger.warning("skillpack_delta_since_unparseable workspace_id=%s since=%r", workspace_id, since)
         since_map = {}
     allowed = None if group_ids is None else _skills_in_groups(workspace_id, group_ids)
+    agent = agent_auth.lookup(token)
+    plan = plan_status(agent["workspace_id"]) if agent and agent.get("workspace_id") else None
     if allowed is not None and not allowed:
-        return {"skills": []}
-    return _build_delta(workspace_id, {str(k): str(v) for k, v in since_map.items()}, allowed)
+        out: dict[str, Any] = {"skills": []}
+    else:
+        out = _build_delta(workspace_id, {str(k): str(v) for k, v in since_map.items()}, allowed)
+    if plan is not None:
+        out["plan"] = plan  # the computer keeps it, so a plan that has ended stops runs even offline
+    return out
 
 
 @router.get("/{workspace_id}/delta")
