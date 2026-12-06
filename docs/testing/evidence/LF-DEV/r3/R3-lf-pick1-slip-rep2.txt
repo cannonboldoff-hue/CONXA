@@ -1,0 +1,56 @@
+opts {"inputs":{"type_choose_qr_recent_qr_old_cash_maharashtra_mumbai_city_item_2_item_3_item":"Maharastra"},"ask":true,"tag":"slip-rep2"}
+ms 16718 err 
+ASK null
+--- response
+Execution failed at step 2: Step 2 (select) failed: The box did not keep what was typed. It may take fewer characters, or the page changed it. (Verification failed: value_equals)
+Page URL: http://127.0.0.1:8098/lf/pick.html
+Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery).
+Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash maharashtra mumbai city item 2 item 3 item 20 >10 20 ₹100 200 c"},"anchors":["choose... qr recent qr old cash maharashtra mumbai city item 2 item 3 item 20 >10 20 ₹100 200 c","choose... qr recent qr old cash maharashtra mumbai city","reptype"]}
+(run_id: r_mxbgm41w_k7oda)
+--- response after answer
+
+--- page log
+pick:sel:Maharashtra
+pick:sel:Maharashtra
+--- saved picks
+
+--- recovery.log
+{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:52.738Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:53.008Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:53.275Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:53.545Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:53.814Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:54.086Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:54.363Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:54.635Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:54.917Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:55.187Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:55.465Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:55.735Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:56.004Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:56.273Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:56.550Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"found","score":1,"margin":1,"signal":"#rep","unique_margin":0.15,"signals":[{"selector":"#rep","matches":1}]}
+{"ts":"2026-12-06T06:27:56.617Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"transient","ok":false,"duration_ms":5290}
+{"ts":"2026-12-06T06:27:56.618Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"dialog","ok":false,"duration_ms":0}
+{"ts":"2026-12-06T06:27:56.619Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"step_decision","type":"select","duration_ms":15252,"tab":"http://127.0.0.1:8098/lf/pick.html","outcome":"failed"}
+{"ts":"2026-12-06T06:27:56.620Z","event":"terminal_failure","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","error":"Step 2 (select) failed: The box did not keep what was typed. It may take fewer characters, or the page changed it. (Verification failed: value_equals)"}
+{"ts":"2026-12-06T06:27:56.622Z","event":"recovery_ceiling_reached","tier":2,"slug":"lf-pick1","step_index":1}
+{"ts":"2026-12-06T06:27:56.652Z","run_id":"r_mxbgm41w_k7oda","slug":"lf-pick1","step_index":1,"step_key":"rec1","event":"resolve","outcome":"miss","unique_margin":0.15,"signals":[{"selector":"#rep","matches":0}]}
+
+--- stderr tail
+\.conxa\\skill-packs","cache_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf3-L74GrN\\data\\cache","log_file":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf3-L74GrN\\data\\logs\\runtime.log"}
+{"ts":"2026-12-06T06:27:40.641Z","level":"info","msg":"skill_index_loaded","count":1}
+{"ts":"2026-12-06T06:27:40.645Z","level":"info","msg":"mcp_connected","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf3-L74GrN\\.conxa","max_recovery_tier":2,"agent_recovery":false}
+{"ts":"2026-12-06T06:27:40.658Z","level":"info","msg":"sync_complete","count":1}
+{"ts":"2026-12-06T06:27:40.676Z","level":"info","msg":"tool_call","tool":"execute_skill"}
+{"ts":"2026-12-06T06:27:40.685Z","level":"info","msg":"execute_start","run_id":"r_mxbgm41w_k7oda","tool":"execute_skill","run_count":1,"skill":"lf-pick1","workspace_id":"lf","total_steps":2,"watch":false,"trigger":"chat","max_recovery_tier":2,"concurrent_runs":1,"tracking":{"enabled":false,"tracking_url_present":false,"tracking_token_present":false,"company_id":"","workspace_id":"lf","sync_endpoint":""}}
+{"ts":"2026-12-06T06:27:40.685Z","level":"info","msg":"tracking_disabled","workspace_id":"","workflow_id":"lf-pick1"}
+{"ts":"2026-12-06T06:27:41.131Z","level":"info","msg":"test_phase","run_id":"r_mxbgm41w_k7oda","phase":"host_lock_acquired","ms":446}
+{"ts":"2026-12-06T06:27:41.238Z","level":"info","msg":"test_phase","run_id":"r_mxbgm41w_k7oda","phase":"browser_context_ready","ms":553}
+{"ts":"2026-12-06T06:27:41.305Z","level":"info","msg":"test_phase","run_id":"r_mxbgm41w_k7oda","phase":"step_0_navigate_start","ms":620,"step":0,"path":[0],"step_total":2,"intent":null,"destructive":false,"source_step_key":"a5ab38333c309ba2#1"}
+{"ts":"2026-12-06T06:27:41.367Z","level":"info","msg":"test_phase","run_id":"r_mxbgm41w_k7oda","phase":"step_1_select_start","ms":682,"step":1,"path":[1],"step_total":2,"intent":null,"destructive":false,"source_step_key":"rec1"}
+{"ts":"2026-12-06T06:27:56.619Z","level":"info","msg":"test_phase","run_id":"r_mxbgm41w_k7oda","phase":"steps_failed:unknown","ms":15934}
+{"ts":"2026-12-06T06:27:56.620Z","level":"error","msg":"execute_failed","run_id":"r_mxbgm41w_k7oda","skill":"lf-pick1","error":"Step 2 (select) failed: The box did not keep what was typed. It may take fewer characters, or the page changed it. (Verification failed: value_equals)"}
+{"ts":"2026-12-06T06:27:56.649Z","level":"info","msg":"test_phase","run_id":"r_mxbgm41w_k7oda","phase":"tracking_flushed","ms":15964}
+

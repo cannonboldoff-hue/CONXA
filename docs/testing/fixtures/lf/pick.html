@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>LF pick</title>
+<style>body{font:15px sans-serif;margin:32px}select,button{padding:8px 14px;font-size:15px}</style>
+<h1>Pick a type</h1>
+<!-- One list for every near-match case of the ask-below-90 retest. The run input is what differs. -->
+<label>Type <select id="rep" name="reptype">
+<option value="">Choose...</option>
+<option>QR Recent</option><option>QR Old</option><option>Cash</option><option>Maharashtra</option><option>Mumbai City</option>
+<option>Item 2</option><option>Item 3</option><option>Item 20</option><option>&gt;10</option><option>20</option>
+<option>&#8377;100</option><option>200</option><option>C</option><option>Go</option><option>Bank transfer (NEFT)</option><option>Bank transfer (RTGS)</option>
+</select></label>
+<button id="go" type="button">Pay now</button>
+<p id="out"></p>
+<script>
+const rep=document.getElementById('rep'),out=document.getElementById('out');
+rep.addEventListener('change',()=>fetch('/__log?pick:sel:'+encodeURIComponent(rep.value)));
+document.getElementById('go').addEventListener('click',()=>{fetch('/__log?pick:go:'+encodeURIComponent(rep.value),{method:'POST'});out.textContent='Paid with '+rep.value});
+</script>

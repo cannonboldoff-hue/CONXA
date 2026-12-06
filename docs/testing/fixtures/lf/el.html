@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>LF el</title>
+<style>body{font:15px sans-serif;margin:32px}button{padding:8px 14px;font-size:15px;margin:4px}</style>
+<h1>Element names</h1>
+<!-- ?t= first button text, ?t2= second button, ?t3= third (optional). The last fixed button is "Pay now" unless ?pay= says otherwise.
+     Every click is logged to /__log?el:<text>. Used by the ask-below-90 retest (R3). -->
+<div id="box"></div><p id="out"></p>
+<script>
+const q=new URLSearchParams(location.search), box=document.getElementById('box');
+const names=[q.get('t')||'Save', q.get('t2'), q.get('t3'), q.get('pay')===null?'Pay now':q.get('pay')].filter(x=>x);
+names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.type='button';
+ b.addEventListener('click',()=>{fetch('/__log?el:'+encodeURIComponent(n));document.getElementById('out').textContent='Done: '+n});box.appendChild(b)});
+</script>
