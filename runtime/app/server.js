@@ -2503,7 +2503,9 @@ async function _handleToolCall(name, args, extra) {
           && !["send", "delete"].includes(proofMod.effectKind(s));
         const _restartable = failedAt !== null && Array.isArray(primary.steps)
           && primary.steps.slice(0, failedAt).every(_harmless);
-        if (runErr.hasAuthDefinition && runErr.authWindowOpened === false && _effAgentEnabled
+        // A person is watching (their own panel, not a scheduled run) and nothing with an effect ran: starting over
+        // is the one safe answer (spec O-9), for any app, learned sign-in or not, and it asks no AI.
+        if (runErr.authWindowOpened === false && trigger !== "scheduled" && _hostOwned
             && _restartable && !args._mid_run_reauth) {
           const retrySlug = (runErr.fromEntry || primary.entry).slug;
           log("info", "mid_run_reauth_retry", { run_id: _runId, skill: retrySlug, step_index: failedAt });

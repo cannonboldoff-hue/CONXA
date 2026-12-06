@@ -209,3 +209,7 @@ Every group now lists Google first, because every group needs it. When you sign 
 **The test plan now says which parts of the new shell are built — 2026-12-06**
 The checklist used for testing the redesigned app listed several things as missing that now exist, such as saved-status, version lists, the update banner and schedule pause. It now lists what is built and what is still to come, so nobody tests a feature that is not there.
 — 2026-12-06
+
+**When a sign-in runs out in the middle of a run you are watching, Conxa now starts over by itself — 2026-12-06**
+Before, a run that lost its sign-in halfway just stopped and asked you to run it again. Now, if you are watching and nothing the run did so far changed anything, it opens the sign-in for you and starts again from the top once you are signed in. If something had already been sent or changed, it still stops and tells you, because starting over could repeat it.
+— 2026-12-06
