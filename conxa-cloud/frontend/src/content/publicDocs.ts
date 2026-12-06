@@ -1054,7 +1054,7 @@ export const publicDocs = [
             items: [
               'CONXA sends requests to outside AI model providers when the app compiles or repairs a workflow, asks you questions about it, answers in chat, or reads a spreadsheet you uploaded, if your workspace uses CONXA’s AI for that job. A run itself asks no AI unless you choose, after a failure, to let an AI finish the run and fix the workflow.',
               'What is sent depends on the feature. It can include screenshots, details of the page and its elements, step descriptions, your answers, your chat messages and the results of chat actions. It should not include saved sign-in files or passwords.',
-              'At the date of this policy, requests for Trial and Team go through OpenRouter to models from DeepSeek and Z.ai. Requests for Business and Enterprise go to Anthropic (Claude), with a Z.ai model through OpenRouter as a backup. OpenRouter may send a request to any hosting company that serves the model, in any country.',
+              'At the date of this policy, requests for Trial, Office and Company go through OpenRouter to models from DeepSeek and Z.ai. Requests for Business and Enterprise go to Anthropic (Claude), with a Z.ai model through OpenRouter as a backup. OpenRouter may send a request to any hosting company that serves the model, in any country.',
               'For steps that start work, such as sending or saving, a short description of the step is also sent through OpenRouter to an OpenAI model that helps choose how to check the result. It is not sent typed values, file names, web addresses or screenshots. A name written in plain words inside a description can still be included.',
               'On every plan, your admin can choose the AI for building and the AI for running. If a job is set to your company’s own AI, your computer calls that AI directly and CONXA Cloud does not see the request. If your company gives the AI’s key to computers, a person who controls their computer could read it, so CONXA also offers a company gateway: the computer gets a short-lived sign-in ticket from CONXA and your gateway checks it. If a company AI fails, the job waits or stops. It never falls back to CONXA’s AI. The recording video and the step-check model described above are not covered by this choice unless your admin sets video to be skipped.',
               'On a computer with 12 GB or more of memory, your admin can set chat to use a small AI model that runs on that computer. The app downloads the model and its runner once, and chat then does not leave the computer.',
@@ -1086,7 +1086,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Sync never copies screen video, screenshots, downloaded files, saved sign-ins and cookies, or the values you typed into a test.',
-              'Where synced files are stored depends on your plan. On Trial, Team and Business they are stored on CONXA Cloud. On Enterprise they stay on your computers unless your admin connects your company storage, in which case file contents go to that storage and CONXA keeps only the list of files, who changed them and who may see them.',
+              'Where synced files are stored depends on your plan. On Trial, Office, Company and Business they are stored on CONXA Cloud. On Enterprise they stay on your computers unless your admin connects your company storage, in which case file contents go to that storage and CONXA keeps only the list of files, who changed them and who may see them.',
               'People your admin gives permission to the group, and your admin, can see synced work. Deleting a workflow in the app removes it from sync. Ask your admin, or contact us, to have stored copies erased.',
             ],
           },
@@ -1159,7 +1159,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'CONXA keeps information for as long as needed to provide the service, maintain business records, comply with legal obligations, resolve disputes, enforce agreements, and protect the service.',
-              'Retention may vary by plan and data type. Run reports are not retained on the free trial tier, is kept 90 days on Team and 1 year on Business, and follows contract terms on Enterprise. Support records and billing records may be kept longer when needed for accounting, tax, fraud prevention, or legal reasons.',
+              'Retention may vary by plan and data type. Run reports are not retained on the free trial tier, is kept 90 days on Office and Company and 1 year on Business, and follows contract terms on Enterprise. Support records and billing records may be kept longer when needed for accounting, tax, fraud prevention, or legal reasons.',
             ],
           },
         ],
@@ -1365,7 +1365,7 @@ export const publicDocs = [
             type: 'paragraphs',
             items: [
               'Paid plans are subscription services unless an order form says otherwise. Self-serve paid checkout uses Cashfree or another payment provider. Enterprise plans may use custom procurement, invoicing, and written commercial terms.',
-              'Plan limits may include seats, computers, monthly builds, and AI credits, along with which capabilities a plan unlocks, such as dashboard and audit-log depth. Every plan can use the company’s own AI. CONXA may enforce these limits automatically through the dashboard, the Conxa app, backend APIs, or support processes.',
+              'Plan limits may include seats, computers, monthly builds, and AI credits, along with which capabilities a plan unlocks, such as dashboard and audit-log depth. Only Business and Enterprise can use the company’s own AI. CONXA may enforce these limits automatically through the dashboard, the Conxa app, backend APIs, or support processes.',
               'Taxes, payment fees, foreign exchange costs, and bank charges may apply depending on the payment method, jurisdiction, and customer setup.',
             ],
           },
@@ -1576,7 +1576,7 @@ export const publicDocs = [
     lastUpdated: UPDATED,
     readingTime: '9 min read',
     summary: [
-      'Four plans: Trial, Team, Business and Enterprise. Each has visible limits for Builder seats, computers, builds and AI credits. Every plan can use the company’s own AI for building and for running.',
+      'Five plans: Trial, Office, Company, Business and Enterprise. Each has visible limits for computers, builds and AI credits. Runs are unlimited while the plan is on. Business and Enterprise can use the company’s own AI for building and for running.',
       'Self-serve checkout uses Cashfree. Enterprise customers can use custom procurement and written order forms.',
       'Refunds are reviewed case by case unless mandatory law or a signed agreement requires a different result.',
     ],
@@ -1591,22 +1591,27 @@ export const publicDocs = [
             rows: [
               [
                 'Trial',
-                'A 30-day trial to prove the product works, on one computer, before bringing it to a team.',
+                'A 14-day trial to prove the product works before bringing it to the office.',
                 'No paid subscription required.',
               ],
               [
-                'Team',
-                'One product team automating its own processes internally.',
+                'Office',
+                'A small office automating its own repetitive browser work: 15 computers, 50 builds and 5M AI credits a month.',
+                'Monthly or yearly self-serve subscription where checkout is available.',
+              ],
+              [
+                'Company',
+                'A larger firm with many teams: 50 computers, 200 builds and 25M AI credits a month.',
                 'Monthly or yearly self-serve subscription where checkout is available.',
               ],
               [
                 'Business',
-                'An enterprise running its own cross-system processes — more Builder seats, compile volume and AI credits, plus the full dashboard.',
+                'A company wanting its own AI and data privacy: 150 computers, 500 builds and 75M AI credits a month.',
                 'Monthly or yearly self-serve subscription where checkout is available.',
               ],
               [
                 'Enterprise',
-                'A larger company or consultancy with custom needs — custom seats, support, and usage overrides.',
+                'A large company with custom needs: 500 computers, 1,000 builds and 150M AI credits a month, from ₹99,999.',
                 'Custom annual or contract terms.',
               ],
             ],
@@ -1620,9 +1625,7 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Builder seats: people who build and edit workflows in Conxa. Your admin assigns them and decides which groups each one may use.',
-              'Computers: distinct devices a workspace can build from — the control that keeps a trial from becoming a free seat.',
-              'People who only run workflows need no seat. They still need your admin’s permission.',
+              'Computers: laptops or desktops signed in during the last 30 days. When all places are used, new computers wait; existing ones keep working.',
               'Builds: monthly fresh workflow compiles.',
               'AI credits: a monthly allowance used by questions, workflow edits, repairs, chat and reading a spreadsheet when the workspace uses Conxa’s AI. Your admin can set limits per person and per app. Jobs set to the company’s own AI do not use credits.',
             ],
@@ -1655,7 +1658,7 @@ export const publicDocs = [
           {
             type: 'bullets',
             items: [
-              'Monthly meters reset on the workspace billing cycle shown in the dashboard.',
+              'Monthly meters reset on the billing cycle shown in the dashboard.',
               'Upgrades may unlock higher limits after payment verification or enterprise provisioning.',
               'Downgrades may take effect at the next renewal, immediately, or by support action depending on the checkout provider and current implementation.',
               'Enterprise changes are governed by the signed order form or procurement process.',

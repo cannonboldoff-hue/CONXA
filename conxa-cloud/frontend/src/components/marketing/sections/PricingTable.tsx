@@ -23,34 +23,43 @@ export const STATIC_PLANS: Plan[] = [
     currency: 'INR',
     period: null,
     features: [
-      '1 Builder seat',
-      'Unlimited people who only run workflows',
-      '1 computer',
-      '25 builds/month',
-      '5M AI tokens/month',
-      'No ops dashboard',
-      'No analytics retention',
+      '5 computers',
+      '15 builds/month',
+      '2M AI credits/month',
+      'Unlimited runs while the plan is on',
       'Group permissions and admin approval',
-      'Your own AI for building and running (provider key, company gateway or local model)',
     ],
   },
   {
     tier: 'starter',
-    name: 'Team',
+    name: 'Office',
+    amount: 5999,
+    annual_amount: 59990,
+    currency: 'INR',
+    period: 'monthly',
+    features: [
+      '15 computers',
+      '50 builds/month',
+      '5M AI credits/month',
+      'Unlimited runs while the plan is on',
+      'Group permissions and admin approval',
+      'Data privacy available as an add-on',
+    ],
+  },
+  {
+    tier: 'company',
+    name: 'Company',
     amount: 19999,
     annual_amount: 199990,
     currency: 'INR',
     period: 'monthly',
     features: [
-      '3 Builder seats',
-      'Unlimited people who only run workflows',
-      '3 computers',
+      '50 computers',
       '200 builds/month',
-      '20M AI tokens/month',
-      'Basic dashboard',
-      '90-day analytics retention',
+      '25M AI credits/month',
+      'Unlimited runs while the plan is on',
       'Group permissions and admin approval',
-      'Your own AI for building and running (provider key, company gateway or local model)',
+      'Data privacy available as an add-on',
     ],
   },
   {
@@ -61,33 +70,29 @@ export const STATIC_PLANS: Plan[] = [
     currency: 'INR',
     period: 'monthly',
     features: [
-      '10 Builder seats',
-      'Unlimited people who only run workflows',
-      '10 computers',
+      '150 computers',
       '500 builds/month',
-      '60M AI tokens/month',
-      'Full dashboard, drift detection, audit export',
-      '365-day analytics retention',
+      '75M AI credits/month',
+      'Unlimited runs while the plan is on',
       'Group permissions and admin approval',
+      'Data privacy included',
       'Your own AI for building and running (provider key, company gateway or local model)',
     ],
   },
   {
     tier: 'enterprise',
     name: 'Enterprise',
-    amount: 149999,
-    annual_amount: 1499990,
+    amount: 99999,
+    annual_amount: 999990,
     currency: 'INR',
     period: 'monthly',
     features: [
-      '25 Builder seats',
-      'Unlimited people who only run workflows',
-      '25 computers',
-      '1500 builds/month',
-      '300M AI tokens/month',
-      'Full dashboard, drift detection, audit export',
-      'Custom analytics retention',
+      '500 computers',
+      '1,000 builds/month',
+      '150M AI credits/month',
+      'Unlimited runs while the plan is on',
       'Group permissions and admin approval',
+      'Data privacy included',
       'Your own AI for building and running (provider key, company gateway or local model)',
       'Keep workflow data local, or in your own S3-compatible storage',
     ],
@@ -99,15 +104,17 @@ export const STATIC_PLANS: Plan[] = [
  * is written around — the card states it, so the page doesn't need a separate ladder rail.
  */
 const TIER_RUNG: Record<string, string> = {
-  free: 'Prove it works, on one computer',
-  starter: 'Run it across your team',
-  pro: 'Run it across your company',
+  free: 'Prove it works, free for 14 days',
+  starter: 'Run it across your office',
+  company: 'Run it across your company',
+  pro: 'Run it with your own AI and full privacy',
   enterprise: 'Run it your way, with your own AI and storage',
 }
 
 export const TIER_CTA: Record<string, { label: string; href: string }> = {
   free: { label: 'Start for free', href: '/sign-up' },
-  starter: { label: 'Start on Team', href: '/sign-up' },
+  starter: { label: 'Start on Office', href: '/sign-up' },
+  company: { label: 'Start on Company', href: '/sign-up' },
   pro: { label: 'Start on Business', href: '/sign-up' },
   enterprise: { label: 'Talk to us', href: BOOKING_HREF },
 }
@@ -190,16 +197,16 @@ function TierCard({ plan, highlighted }: { plan: Plan; highlighted: boolean }) {
 export function PricingTable({ compact = false }: { compact?: boolean } = {}) {
   return (
     <section id="pricing" className="relative scroll-mt-20 bg-[#0b0f14] px-6 py-28">
-      <div className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-7xl">
         <SectionHeader
           headline="Pay for reach, not for runs."
           sub="Unlimited installs and unlimited executions on every tier — including the free one — because execution happens on your machines and costs us nothing. What you pay for is how far your skills are allowed to travel."
         />
 
         <Reveal className="mt-14">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
             {STATIC_PLANS.map((plan) => (
-              <TierCard key={plan.tier} plan={plan} highlighted={normalizePlan(plan.tier) === 'pro'} />
+              <TierCard key={plan.tier} plan={plan} highlighted={normalizePlan(plan.tier) === 'company'} />
             ))}
           </div>
         </Reveal>
@@ -232,15 +239,14 @@ export function PricingTable({ compact = false }: { compact?: boolean } = {}) {
           <div>
             <p className="text-sm font-medium text-[#f4f5f7]">AI models</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Every plan can use the company's own AI for building and for running chat, with a provider key, a
-              company gateway or a small model on each computer. Without that, Conxa's AI is used. The model
-              Conxa uses can differ between plans.
+              Business and Enterprise can use the company's own AI for building and for running chat, with a
+              provider key, a company gateway or a small model on each computer. Other plans use Conxa's AI.
             </p>
           </div>
           <div>
             <p className="text-sm font-medium text-[#f4f5f7]">AI tokens</p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#9ba3af]">
-              Used by questions, workflow edits, repairs, chat and reading a spreadsheet when the workspace uses
+              Used by questions, workflow edits, repairs, chat and reading a spreadsheet when the company uses
               Conxa's AI, separate from builds. A job set to your own AI does not use these tokens.
             </p>
           </div>
