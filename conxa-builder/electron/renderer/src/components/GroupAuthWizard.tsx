@@ -354,7 +354,8 @@ export function GroupAuthWizard({
 
   const autoStartedRef = useRef(false)
   useEffect(() => {
-    if (!autoStart || autoStartedRef.current || !statusQ.data) return
+    if (!autoStart) { autoStartedRef.current = false; return }   // so a later "sign in now" can start it again
+    if (autoStartedRef.current || !statusQ.data) return
     autoStartedRef.current = true
     const first = statusQ.data.apps.find((a) => a.state !== 'ready' && (!appIds || appIds.includes(a.id)))
     if (first) startMut.mutate(first.id)

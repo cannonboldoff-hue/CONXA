@@ -42,12 +42,10 @@ export const errorMessages: Record<string, string> = {
     "You've used all of this month's builds. Upgrade your plan or wait for the next cycle.",
   human_edit_pool_exceeded:
     "You've used all of this month's AI Usage Credits. Upgrade your plan or wait for the next cycle.",
-  seat_limit_exceeded:
-    "Your workspace is at its seat limit. Upgrade your plan to add more members.",
-  machine_limit_exceeded:
-    "This workspace's plan allows fewer build machines than are currently registered. Revoke an old machine in Settings, or upgrade.",
-  execute_seat_limit_exceeded:
-    "Your workspace is at its Conxa Execute seat limit. Upgrade your plan or revoke an existing grant to invite someone new.",
+  computer_limit: "Your company has used all its computers. Ask your admin.",
+  not_invited: "This email has not been given access to Conxa. Ask your admin to invite you.",
+  employee_email: "This email belongs to a person on a company's team. Use the Conxa app to sign in.",
+  groups_admin_only: "Only your admin can add or rename groups, on the Conxa website.",
   trial_expired:
     "Your 30-day free trial has ended. Upgrade to keep building and publishing.",
   invalid_usage_class: "Something went wrong charging this action. Please try again.",

@@ -104,8 +104,15 @@ export const flowPauseRecording = (workflowId: string, cardId: string) =>
   cmd<{ ok: boolean }>('flow_pause_recording', { workflow_id: workflowId, card_id: cardId })
 export const flowResumeRecording = (workflowId: string, cardId: string) =>
   cmd<{ ok: boolean }>('flow_resume_recording', { workflow_id: workflowId, card_id: cardId })
-export const flowFinishRecording = (workflowId: string, cardId: string) =>
-  cmd<{ ok: boolean; event_count: number }>('flow_finish_recording', { workflow_id: workflowId, card_id: cardId })
+export const flowFinishRecording = async (workflowId: string, cardId: string) => {
+  const r = await cmd<{ ok: boolean; event_count: number; needs_sign_in?: { name: string; login_url: string }[]; group_id?: string }>(
+    'flow_finish_recording', { workflow_id: workflowId, card_id: cardId })
+  if (r.needs_sign_in?.length) {
+    window.dispatchEvent(new CustomEvent('conxa:sign-in-needed', { detail: { workflowId, groupId: r.group_id ?? '', apps: r.needs_sign_in } }))
+  }
+  return r
+}
+export const flowContinueAfterSignIn = (workflowId: string) => cmd<{ ok: boolean }>('flow_continue_after_sign_in', { workflow_id: workflowId })
 export const flowDiscardRecording = (workflowId: string, cardId: string) =>
   cmd<{ ok: boolean }>('flow_discard_recording', { workflow_id: workflowId, card_id: cardId })
 /** "Read this": the next click in the recording browser reads that element's value into an output, instead of clicking it. */

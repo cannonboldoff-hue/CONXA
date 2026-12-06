@@ -785,11 +785,21 @@ class SessionMixin:
             from conxa_compile.recorder.session import extract_visited_hosts
 
             wf = get_workflow(workflow_id)
+            signed_in_new: list[dict[str, str]] = []
             if wf is not None:
                 wf.visited_hosts = extract_visited_hosts(events)
                 wf.recording_duration_seconds = _recording_duration_seconds(events)
                 save_workflow(wf)
+                # Before any AI call: a sign-in to an app the group does not list is for the person to add first.
+                from conxa_compile.new_sign_ins import new_sign_ins
+                from conxa_core.storage.group_store import get_group
+
+                group = get_group(wf.group_id) if getattr(wf, "group_id", "") else None
+                if group is not None:
+                    signed_in_new = new_sign_ins(getattr(sess, "_login_sites", None) or [], group.apps)
             return {
+                "needs_sign_in": signed_in_new,
+                "group_id": getattr(wf, "group_id", "") if wf is not None else "",
                 "session_id": session_id,
                 "event_count": len(events),
                 "action_count": _action_count(events),

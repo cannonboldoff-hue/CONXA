@@ -97,6 +97,7 @@ class CloudSyncMixin:
             try:  # the company's app lists: take what is missing here, send what is new here
                 from conxa_compile import shared_google
 
+                shared_google.pull_groups(self._cloud_json)
                 shared_google.pull_group_apps(self._cloud_json)
                 shared_google.push_group_apps(self._cloud_json)
             except _CommandError:

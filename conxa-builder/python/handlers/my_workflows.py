@@ -528,13 +528,15 @@ class MyWorkflowsMixin:
             raise _CommandError("bad_fix", f"The fix could not be built: {exc}") from exc
         fixed_steps = [*steps[:first], *new, *steps[last + 1:]]
         fixed = {**document, "steps": fixed_steps} if isinstance(document, dict) else fixed_steps
-        reply = self._cloud_json("/api/v1/workflows/v2/ai-fixes", method="POST", body={
+        body = {
             "skill_slug": skill, "base_version": str(manifest.get("version") or ""), "first_step": first, "last_step": last,
             "execution_json_base64": base64.b64encode(json.dumps(fixed).encode("utf-8")).decode("ascii"),
-            "ai_source": str(payload.get("ai_source") or "")[:32], "model": str(payload.get("model") or "")[:80]})
-        return {"version": reply.get("version"), "released": reply.get("status") == "released",
-                "message": ("The fix is live for everyone." if reply.get("status") == "released"
-                            else "The fix was sent to your admin to approve.")}
+            "ai_source": str(payload.get("ai_source") or "")[:32], "model": str(payload.get("model") or "")[:80]}
+        f = payload.get("failure")
+        if isinstance(f, dict) and re.fullmatch(r"[a-z0-9_]{1,40}", str(f.get("code") or "")):   # codes and numbers only, never page text
+            body["failure"] = {k: f[k] for k in ("code", "step_index", "run_id", "at", "trigger") if k in f}
+        reply = self._cloud_json("/api/v1/workflows/v2/ai-fixes", method="POST", body=body)
+        return {"version": reply.get("version"), "released": False, "message": "The fix was sent to your admin to approve."}
 
     def cmd_list_step(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Run exactly one row. The window calls this again for the next, so it can stop between any two."""

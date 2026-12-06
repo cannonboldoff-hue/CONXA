@@ -1,8 +1,7 @@
 import { cmd } from '@/lib/ipc'
 
 export type EntitlementMeterKey =
-  | 'seats'
-  | 'machines'
+  | 'computers'
   | 'compile_credits'
   // "human_edit_tokens" is the legacy wire name, kept for as long as the
   // backend dual-emits it; "ai_usage_credits" is the canonical name.

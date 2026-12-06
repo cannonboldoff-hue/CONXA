@@ -529,6 +529,8 @@ class RecordingSession:
     # written to login_drops.json so the compile report can say so. Never holds a typed value.
     _login_flow: LoginFlowTracker = field(default_factory=LoginFlowTracker)
     _login_drops: list[dict[str, Any]] = field(default_factory=list)
+    # Where the person signed in (address only, no query), so the app can ask to add the site to the group. Never in the compile ledger.
+    _login_sites: list[dict[str, str]] = field(default_factory=list)
     binding_errors: list[str] = field(default_factory=list)
     browser_open: bool = False
     ended_by_user: bool = False
@@ -2150,6 +2152,8 @@ class RecordingSession:
                 # Except the arrival a person's own click caused ("Log out" landing on the sign-in page): it is
                 # that click's result, not something done on the sign-in page. Kept only for the compiler to fold
                 # onto the click (navigation_effects.py), which drops it otherwise (WF-1 Leg B, 2026-11-16).
+                if len(self._login_sites) < 50:
+                    self._login_sites.append({"url": str((payload.get("page") or {}).get("url") or "").split("?")[0].split("#")[0]})
                 if not _mark_sign_in_arrival(payload):
                     if len(self._login_drops) < 200:
                         self._login_drops.append({

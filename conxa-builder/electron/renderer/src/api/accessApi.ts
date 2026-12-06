@@ -4,6 +4,7 @@ export type Me = {
   status: 'active' | 'invited' | 'revoked' | 'none'
   roles: { builder: boolean; runner: boolean }
   is_admin: boolean
+  email?: string
   all_groups: boolean
   groups: Record<string, string[]>
   can_chat: boolean

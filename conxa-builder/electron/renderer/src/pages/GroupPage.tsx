@@ -1,5 +1,6 @@
 import { getDemo } from '@/lib/tourScripts'
 import { tourActive, useTourStore } from '@/store/tourStore'
+import { flowContinueAfterSignIn } from '@/api/conversationApi'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -41,11 +42,12 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Layers, Loader2, MessageSquare, Pencil, Plus } from 'lucide-react'
 
-function AddAppDialog({ groupId }: { groupId: string }) {
+function AddAppDialog({ groupId, prefill, onAdded }: { groupId: string; prefill?: { name: string; url: string } | null; onAdded?: () => void }) {
   const qc = useQueryClient()
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [loginUrl, setLoginUrl] = useState('')
+  // Sent here from "please sign in inside the group" after a recording: the app's name and address are already filled in.
+  const [open, setOpen] = useState(Boolean(prefill))
+  const [name, setName] = useState(prefill?.name ?? '')
+  const [loginUrl, setLoginUrl] = useState(prefill?.url ?? '')
   const [error, setError] = useState('')
 
   // Success URL is no longer collected here (P0: Application Authentication Recording) — sign-in
@@ -62,6 +64,7 @@ function AddAppDialog({ groupId }: { groupId: string }) {
       qc.invalidateQueries({ queryKey: ['group', groupId] })
       qc.invalidateQueries({ queryKey: ['group-auth-status', groupId] })
       qc.invalidateQueries({ queryKey: ['groups'] })
+      onAdded?.()
     },
     onError: (e: Error) => setError(e.message),
   })
@@ -358,6 +361,9 @@ export function GroupPage() {
   const location = useLocation()
   // Set by NewGroupDialog's "Create group & sign in": start Connect as soon as the page opens.
   const autoConnect = Boolean((location.state as { autoConnect?: boolean } | null)?.autoConnect)
+  const addApp = (location.state as { addApp?: { name: string; url: string } } | null)?.addApp ?? null
+  // Sent here after a recording that signed in to a new app: once the group is signed in, the workflow carries on.
+  const [continueId] = useState(() => (location.state as { continueWorkflow?: string } | null)?.continueWorkflow ?? '')
   const qc = useQueryClient()
   // Browser pane: open while a Connect window is up, then briefly shows "connected".
   const [signIn, setSignIn] = useState<SignInSession | null>(null)
@@ -424,6 +430,10 @@ export function GroupPage() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['group', groupId] })
     qc.invalidateQueries({ queryKey: ['groups'] })
+    if (continueId) {
+      flowContinueAfterSignIn(continueId).catch(() => undefined)
+      navigate(`/w/${continueId}`, { replace: true })
+    }
   }
 
   return (
@@ -483,7 +493,11 @@ export function GroupPage() {
                   {checkAllMut.isPending ? <Loader2 className="size-3 animate-spin" /> : 'Check all'}
                 </Button>
               )}
-              <AddAppDialog groupId={group.id} />
+              <AddAppDialog
+                groupId={group.id}
+                prefill={addApp}
+                onAdded={addApp ? () => navigate(location.pathname, { replace: true, state: { autoConnect: true } }) : undefined}
+              />
             </div>
           </div>
           <div className="-mx-2 min-h-0 flex-1 overflow-y-auto pt-2">

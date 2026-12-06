@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { accessMe } from '@/api/accessApi'
 import { cmd } from '@/lib/ipc'
 import { createWorkflow } from '@/api/workflowsApi'
+import { getGroupAuthStatus } from '@/api/groupsApi'
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { useShellData } from '@/hooks/useShellData'
 import { useShellStore } from '@/store/shellStore'
 import { useBrowserStore } from '@/store/browserStore'
+import { tourActive, useTourStore } from '@/store/tourStore'
 import { cn } from '@/lib/utils'
 
 /** http(s) with a non-empty host; local pages (localhost, 127.0.0.1) are fine. */
@@ -45,6 +48,7 @@ export function NewWorkflowPage() {
   const [url, setUrl] = useState(draft?.starting_page ?? '')
   const [groupId, setGroupId] = useState('')
   const [tried, setTried] = useState(false)
+  const [signInFirst, setSignInFirst] = useState(false)
 
   useEffect(() => {
     if (groupId) return
@@ -79,8 +83,15 @@ export function NewWorkflowPage() {
   const cantCheck = nameOk && !checking && (checkQ.isError || checkQ.data?.available === null)
 
   const create = useMutation({
-    mutationFn: () => createWorkflow({ name: name.trim(), target_url: url.trim(), group_id: groupId }),
-    onSuccess: ({ workflow }) => {
+    mutationFn: async () => {
+      // Every app of the group (Google first) must be signed in before a recording starts. Unreadable status never blocks.
+      const auth = tourActive(useTourStore.getState()) ? null : await getGroupAuthStatus(groupId).catch(() => null)   // the practice tour has its own demo sign-in
+      if (auth && !auth.ready) return null
+      return createWorkflow({ name: name.trim(), target_url: url.trim(), group_id: groupId })
+    },
+    onSuccess: (made) => {
+      if (!made) { setSignInFirst(true); return }
+      const { workflow } = made
       qc.invalidateQueries({ queryKey: ['workflows'] })
       qc.invalidateQueries({ queryKey: ['groups'] })
       setDraft(null)
@@ -105,6 +116,19 @@ export function NewWorkflowPage() {
 
   return (
     <>
+      <AlertDialog open={signInFirst} onOpenChange={setSignInFirst}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>First sign in in the group</AlertDialogTitle>
+            <AlertDialogDescription>
+              Conxa records with the same sign-ins it will use to run. Sign in to Google and to each app of this group once, then come back and start your workflow.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => navigate(`/groups/${groupId}`, { state: { autoConnect: true } })}>OK</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="h-full overflow-y-auto">
         <form className="mx-auto max-w-[36rem] space-y-6 px-4 py-8" onSubmit={(e) => { e.preventDefault(); submit() }}>
           <p className="text-[0.9375rem] leading-[1.65] text-[var(--text-secondary)]">

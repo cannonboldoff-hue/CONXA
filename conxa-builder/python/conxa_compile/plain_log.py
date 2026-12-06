@@ -7,16 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-_GENERIC = {
-    "fill": "Filling in a field", "type": "Filling in a field", "select": "Choosing an option",
-    "upload": "Uploading a file", "extract": "Reading a value",
-}
-
-
-def humanize(intent: str) -> str:
-    text = str(intent or "").replace("_", " ").strip()
-    return (text[:1].upper() + text[1:]) if text else "A step"
-
+from conxa_core.step_words import GENERIC as _GENERIC, humanize  # noqa: F401  (humanize is imported from here elsewhere)
 
 def line_for(entry: dict[str, Any]) -> dict[str, Any] | None:
     """A ``{step, text, state:'running'}`` row for a ``step_<i>_<kind>_start`` marker, else None."""

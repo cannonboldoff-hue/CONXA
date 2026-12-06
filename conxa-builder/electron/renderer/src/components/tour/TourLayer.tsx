@@ -36,7 +36,7 @@ export function DemoPicker() {
     const demo = getDemo(id)
     try {
       const found = (await fetchGroups()).groups.find((g) => g.name === 'Practice')
-      const groupId = found?.id ?? (await createGroup('Practice')).group.id
+      const groupId = found?.id ?? (await createGroup('Practice', { practice: true })).group.id
       if (!found) {
         await addGroupApp(groupId, 'Conxa practice', `${window.conxa.webOrigin}/sign-in?redirect_url=%2Fpractice`, `${window.conxa.webOrigin}/practice`)
       }

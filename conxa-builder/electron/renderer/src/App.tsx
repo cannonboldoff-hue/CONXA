@@ -13,6 +13,7 @@ import { UpdateRequiredScreen } from '@/pages/UpdateRequiredScreen'
 import { UpdateBanner } from '@/components/UpdateBanner'
 import { LegalGateScreen, type LegalStatus } from '@/pages/LegalGateScreen'
 import { accessMe } from '@/api/accessApi'
+import { SignInNeededDialog } from '@/components/SignInNeededDialog'
 import { HOME, allowedModes, modeForPath } from '@/lib/shellMode'
 import { fetchWorkflow } from '@/api/workflowsApi'
 import { useShellStore } from '@/store/shellStore'
@@ -107,7 +108,20 @@ function AccessGate({ children, onSignOut }: { children: React.ReactNode; onSign
   if (q.isPending) return <SplashScreen />
   const removed = (q.error as { code?: string } | null)?.code === 'account_revoked' || q.data?.status === 'revoked'
   const noAccess = !!q.data && allowedModes(q.data).length === 0
-  if (!removed && !noAccess) return <>{children}</>
+  const notInvited = (q.error as { code?: string } | null)?.code === 'not_invited' || (q.data?.status === 'none' && !q.data?.is_admin)
+  if (!removed && !noAccess && !notInvited) return <>{children}<SignInNeededDialog /></>
+  if (notInvited) {
+    return (
+      <BlockingNotice
+        title="Your email is not on a company yet"
+        body="Ask your admin to add you in the Conxa dashboard with the same email you signed in with, then sign in again."
+        detail={q.data?.email ? `You signed in as ${q.data.email}.` : undefined}
+        actionLabel="Sign out"
+        onAction={onSignOut}
+        disabled={false}
+      />
+    )
+  }
 
   return (
     <BlockingNotice

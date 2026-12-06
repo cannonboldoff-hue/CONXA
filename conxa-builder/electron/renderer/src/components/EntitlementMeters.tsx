@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { PencilLine, Users, Monitor, Zap, type LucideIcon } from 'lucide-react'
+import { PencilLine, Monitor, Zap, type LucideIcon } from 'lucide-react'
 import { fetchEntitlements, planName, type EntitlementMeter, type EntitlementMeterKey } from '@/api/usageApi'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 const LABELS: Record<EntitlementMeterKey, string> = {
-  seats: 'Seats',
-  machines: 'Machines',
+  computers: 'Computers',
   compile_credits: 'Builds',
   // "human_edit_tokens" is the legacy wire name — kept only for as long as
   // the backend dual-emits it; both are shown as "AI credits".
@@ -15,14 +14,13 @@ const LABELS: Record<EntitlementMeterKey, string> = {
 }
 
 const ICONS: Record<EntitlementMeterKey, LucideIcon> = {
-  seats: Users,
-  machines: Monitor,
+  computers: Monitor,
   compile_credits: Zap,
   human_edit_tokens: PencilLine,
   ai_usage_credits: PencilLine,
 }
 
-const DEFAULT_METERS: EntitlementMeterKey[] = ['seats', 'machines', 'compile_credits', 'ai_usage_credits']
+const DEFAULT_METERS: EntitlementMeterKey[] = ['computers', 'compile_credits', 'ai_usage_credits']
 
 function formatCount(value: number | null | undefined, key: EntitlementMeterKey) {
   if (value == null) return 'Unlimited'
@@ -46,8 +44,8 @@ function barColor(pct: number) {
   return 'bg-zinc-400'
 }
 
-// Seats and machines in use are a headcount, not an allowance running out: "1 of 1" is not an error (BUG-002).
-const isCount = (key: EntitlementMeterKey) => key === 'seats' || key === 'machines'
+// Computers in use are a headcount, not an allowance running out: "1 of 1" is not an error (BUG-002).
+const isCount = (key: EntitlementMeterKey) => key === 'computers'
 
 function formatResetDate(resetAt: string | undefined) {
   if (!resetAt) return null

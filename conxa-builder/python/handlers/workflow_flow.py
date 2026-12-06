@@ -474,6 +474,12 @@ class WorkflowFlowMixin:
         seconds = int(getattr(saved, "recording_duration_seconds", 0) or 0)
         count = int(result.get("action_count", result.get("event_count")) or 0)
         harness.update_card(_thread(workflow.id), card["card_id"], state="saved", count=count, duration_seconds=seconds, actions=[], sink=sink)
+        needs = result.get("needs_sign_in") or []
+        if needs and payload.get("auto_compile", True):
+            names = ", ".join(n["name"] for n in needs)
+            self._flow_say(workflow.id, f"Got it — {plural(count, 'action')}. You signed in to {names} while recording, and that app is not "
+                           "in this group yet. Please sign in inside the group first; I carry on right after.", sink)
+            return {"ok": True, "event_count": count, "session_id": sid, "needs_sign_in": needs, "group_id": result.get("group_id") or ""}
         if payload.get("auto_compile", True):
             self._flow_say(workflow.id, f"Got it — {plural(count, 'action')}. I’m watching the recording back and lining it up with "
                            "what the browser saw. I’ll ask you a few things before I build it." + capture_gap_note(result) + ignored_click_note(result), sink)
@@ -481,6 +487,12 @@ class WorkflowFlowMixin:
         else:
             self._flow_say(workflow.id, f"Got it — {plural(count, 'action')}." + capture_gap_note(result) + ignored_click_note(result), sink)
         return {"ok": True, "event_count": count, "session_id": sid}
+
+    def cmd_flow_continue_after_sign_in(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """The person added the missing app in the group: carry on with what finishing a recording starts."""
+        workflow = self._flow_workflow(payload)
+        self._flow_start_understand(workflow.id)
+        return {"ok": True}
 
     # ── re-record from a step ───────────────────────────────────────────────────────────────
 

@@ -91,16 +91,9 @@ export function fetchGroup(groupId: string): Promise<{ group: Group; auth: Group
   return cmd('get_group', { group_id: groupId })
 }
 
-export function createGroup(name: string): Promise<{ group: Group }> {
-  return cmd('create_group', { name })
-}
-
-export function renameGroup(groupId: string, name: string): Promise<{ group: Group }> {
-  return cmd('rename_group', { group_id: groupId, name })
-}
-
-export function deleteGroup(groupId: string): Promise<{ deleted: boolean; reassigned_to: string }> {
-  return cmd('delete_group', { group_id: groupId })
+// Only the admin makes groups, on the website. The practice tour's own local group is the one exception.
+export function createGroup(name: string, opts: { practice: true }): Promise<{ group: Group }> {
+  return cmd('create_group', { name, practice: opts.practice })
 }
 
 export function addGroupApp(groupId: string, name: string, loginUrl: string, successUrl: string): Promise<{ group: Group }> {

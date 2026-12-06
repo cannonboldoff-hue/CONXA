@@ -9,8 +9,9 @@ from typing import Any
 
 from conxa_core.models.workflow import GroupApp
 from conxa_core.storage.group_store import (
-    get_group, group_auth_dir, list_groups, save_group, set_group_app_auth,
+    create_group, get_group, group_auth_dir, list_groups, save_group, set_group_app_auth,
 )
+from conxa_core.sync_paths import DEFAULT_GENERATION
 
 GOOGLE_ID = "google"
 GOOGLE_LOGIN = "https://accounts.google.com/"
@@ -56,6 +57,27 @@ def share_google(from_group_id: str, workspace_id: str = "") -> None:
     for other in list_groups(workspace_id or src_group.workspace_id):
         if other.id != from_group_id and any(a.id == GOOGLE_ID for a in other.apps):
             _copy_to(src, other.id)
+
+
+def pull_groups(cloud_json, workspace_id: str = "") -> int:
+    """The company's groups, made by the admin on the website, become this computer's groups. Returns how many changed.
+    A group the admin deleted is marked deleted here; a local group the cloud does not know is left alone."""
+    changed = 0
+    for row in cloud_json(f"/api/v1/workflows/{DEFAULT_GENERATION}/groups").get("groups") or []:
+        gid, name, status = str(row.get("group_id") or ""), str(row.get("group_name") or "").strip(), str(row.get("status") or "")
+        if not gid or gid == "_default" or not name:
+            continue
+        group = get_group(gid)
+        if status == "deleted":
+            if group is not None and group.cloud_status != "deleted":
+                save_group(group.model_copy(update={"cloud_status": "deleted"}))
+                changed += 1
+        elif status == "approved":
+            if group is None or group.name != name or group.cloud_status != "approved":
+                group = group or create_group(name, workspace_id, group_id=gid)
+                save_group(group.model_copy(update={"name": name, "cloud_status": "approved", "cloud_pending_name": ""}))
+                changed += 1
+    return changed
 
 
 def pull_group_apps(cloud_json) -> int:

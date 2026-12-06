@@ -57,7 +57,7 @@ export function LoginOverlay({ onLogin }: { onLogin: (identity: Identity) => voi
           onClick={handleSignIn}
           disabled={loading}
         >
-          {loading ? 'Opening browser…' : 'Sign in'}
+          {loading ? 'Opening browser…' : 'Sign in with Google'}
         </Button>
 
         {loading && (
