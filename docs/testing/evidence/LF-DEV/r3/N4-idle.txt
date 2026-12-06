@@ -1,8 +1,0 @@
-before []
-run {'ok': True, 'message': 'Done. URL: http://127.0.0.1:8098/lf/app.html\n(run_id: r_mxbi1yw1_hvsf0)'}
-after run ['35756 conxa-runtime.exe prio=6']
-60 s ['35756 conxa-runtime.exe prio=6']
-100 s ['35756 conxa-runtime.exe prio=6']
-125 s ['35756 conxa-runtime.exe prio=6']
-150 s ['35756 conxa-runtime.exe prio=6']
-200 s ['35756 conxa-runtime.exe prio=6']

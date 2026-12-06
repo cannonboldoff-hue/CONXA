@@ -66,11 +66,11 @@ class CloudSyncMixin:
 
     def _resubmit_approved(self, rid: str) -> None:
         """Approved workflows whose send to the admin failed earlier are sent again now that the cloud answered."""
-        from conxa_compile.conversation import runtime_state
+        from conxa_compile import submit_pending
         from conxa_core.storage.workflow_store import list_workflows
 
         for wf in list_workflows():
-            if wf.signed_off and runtime_state.get_flags(wf.id).get("submit_pending"):
+            if wf.signed_off and submit_pending.is_pending(wf.id):
                 self._submit_approved(wf, rid)
 
     def cmd_sync_resolve(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:

@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, MessageSquare, Pin, Play, Plus } from 'lucide-react'
-import { chatListFlagged, type ChatRow } from '@/lib/shellCmd'
+import { chatList, type ChatRow } from '@/api/conversationApi'
 import { ChatMenu } from '@/components/shell/ChatMenu'
 import { cn } from '@/lib/utils'
 import { FOCUS, NavItem, REST, ROW, SELECTED } from '@/components/shell/navStyles'
@@ -9,7 +9,7 @@ import { FOCUS, NavItem, REST, ROW, SELECTED } from '@/components/shell/navStyle
 /** The Chat tab: run workflows in plain words, see what is scheduled, pick an earlier chat. */
 export function ChatNav({ rail }: { rail: boolean }) {
   const { pathname } = useLocation()
-  const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatListFlagged(false), retry: false })
+  const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
   const chats = chatsQ.data?.chats ?? []
   const pinned = chats.filter((c) => c.pinned)
   const rest = chats.filter((c) => !c.pinned)

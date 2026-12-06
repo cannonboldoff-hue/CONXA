@@ -1,1 +1,0 @@
-chrome=29 electron=4 node=7 

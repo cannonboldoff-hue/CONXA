@@ -1,24 +1,0 @@
-== R3-lf-pick1-d-exact 2568ms 
-   page: pick:sel:QR Recent
-   ask: -
-   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html (run_id: r_mxbgoq3u_ur2az)
-== R3-lf-pick1-d-near-watched 2218ms 
-   page: 
-   ask: -
-   resp: Execution failed at step 2: Step 2 (select) failed: "Mumbai" is not in the list. The closest is "Mumbai City". Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash mahara
-== R3-lf-pick1-d-tie-watched 2047ms 
-   page: 
-   ask: -
-   resp: Execution failed at step 2: Step 2 (select) failed: "QR" fits more than one option: QR Old, QR Recent Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash maharashtra mum
-== R3-lf-pick1-d-reorder-watched 2367ms 
-   page: 
-   ask: -
-   resp: Execution failed at step 2: Step 2 (select) failed: "Recent QR" is not in the list. The closest is "QR Recent". Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash mahar
-== R3-lf-el-e-clean 17707ms 
-   page: el:Save ; el:Pay now
-   ask: -
-   resp: Execution failed at step 3: Step 3 (click) failed: The step ran, but the page did not show what it should afterwards. (Verification failed: state_changed) Page URL: http://127.0.0.1:8098/lf/el.html?t=Save Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_pay_now","target":{"role":"button","text":"
-== R3-lf-el-e-case 24860ms 
-   page: el:Save ; el:Pay now
-   ask: -
-   resp: Execution failed at step 3: Step 3 (click) failed: The step ran, but the page did not show what it should afterwards. (Verification failed: state_changed) Page URL: http://127.0.0.1:8098/lf/el.html?t=Save Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_pay_now","target":{"role":"button","text":"

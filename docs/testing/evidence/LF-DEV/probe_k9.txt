@@ -1,6 +1,0 @@
-{'batch_id': '4501a4c9633edd8d', 'total': 2, 'done': 2, 'failed': 0, 'remaining': 0, 'unknown': [], 'results_path': 'C:\\Users\\kiran\\AppData\\Local\\Temp\\claude\\s\\811832342249\\scratchpad\\k9\\j\\4501a4c9633edd8d.csv', 'row': 2, 'ok': True, 'stopped': None}
-['j', 'list - results.csv', 'list - results.csv.tmp', 'list.csv']
-Client,Conxa result,Conxa details
-A,finished,'=HYPERLINK(1)
-B,finished,'=HYPERLINK(1)
-

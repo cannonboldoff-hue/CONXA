@@ -25,7 +25,7 @@ def test_dedupe_until_read_route_check_and_cap():
     assert a and notices.add("run_waiting", "again", "/chat", "run_waiting:1") is None
     notices.mark_read([a["id"]])
     assert notices.add("run_waiting", "again", "/chat", "run_waiting:1")
-    for bad in ("https://evil.test", "/Chat", "chat", "/a b"):
+    for bad in ("https://evil.test", "chat", "/a b", "//x:y", "/a?b"):
         with pytest.raises(ValueError):
             notices.add("x", "t", bad)
     for n in range(250):
@@ -48,7 +48,7 @@ def test_a_runs_own_message_never_reaches_the_bell_or_the_outbox(monkeypatch):
     seen = str(notices.list_()) + str(event_outbox.pending())
     assert "ZZSECRET" not in seen and "4,200" not in seen
     row = notices.list_()["notices"][0]
-    assert row["text"] == "Pay invoice didn't finish." and row["route"] == "/chat"  # a mixed-case id is not an in-app path
+    assert row["text"] == "Pay invoice didn't finish." and row["route"] == "/my-workflows/Org_X/pay"  # a mixed-case id is a fine in-app path
     assert event_outbox.pending()[0]["fields"] == {"skill": "pay", "kind": "app_fault"}
 
 

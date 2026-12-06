@@ -107,7 +107,9 @@ function useCompileEventBridge() {
 
   useBackendEvents((ev) => {
     applyEvent(ev)
-    if (ev.phase === 'compile_done' || ev.phase === 'thread_item' || ev.phase === 'step_saved') askSync()
+    // A workflow's own thread changed (answer, test, approve) counts; a Chat-tab message never does (chats stay local).
+    const workflowThread = ev.phase === 'thread_item' && typeof ev.thread_id === 'string' && ev.thread_id.startsWith('wf:')
+    if (ev.phase === 'compile_done' || ev.phase === 'step_saved' || workflowThread) askSync()
     if (ev.phase === 'run_log' || ev.phase === 'run_detail') useRunStore.getState().onEvent(ev)
     // A chat's name arrives a moment after its first answer.
     if (ev.phase === 'notice') qc.invalidateQueries({ queryKey: ['notices'] })

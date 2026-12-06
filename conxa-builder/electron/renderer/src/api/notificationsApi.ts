@@ -1,6 +1,6 @@
 import { cmd } from '@/lib/ipc'
 
-/** `route` is always an in-app path matching /^\/[a-z0-9/_-]*$/. Push event: `{phase:'notice', notice: NoticeRow}`. */
+/** `route` is always an in-app path matching /^\/[A-Za-z0-9/_.~%-]*$/. Push event: `{phase:'notice', notice: NoticeRow}`. */
 export type NoticeRow = {
   id: string
   kind: string

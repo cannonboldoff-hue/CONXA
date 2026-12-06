@@ -23,7 +23,7 @@ export function NotificationBell() {
   const pick = (n: NoticeRow) => {
     if (!n.read_at) read.mutate([n.id])
     setOpen(false)
-    if (/^\/[a-z0-9/_-]*$/.test(n.route)) navigate(n.route)
+    if (/^\/[A-Za-z0-9/_.~%-]*$/.test(n.route)) navigate(n.route)
   }
 
   return (

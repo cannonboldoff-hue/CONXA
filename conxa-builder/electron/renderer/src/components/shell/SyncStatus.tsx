@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { syncNow, syncResolve, type SyncResult } from '@/api/accessApi'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { accessMe, syncNow, syncResolve, type SyncResult } from '@/api/accessApi'
 import { Button } from '@/components/ui/button'
-import { syncAgo } from '@/lib/shellMode'
+import { allowedModes, syncAgo } from '@/lib/shellMode'
+import type { LegalStatus } from '@/pages/LegalGateScreen'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const EVERY_MS = 5 * 60 * 1000
+const FOCUS_RESYNC_MS = 15 * 60 * 1000
 
 /** One line in the sidebar saying whether this computer's work is in step with the company's,
  * plus the one question sync ever asks: which copy to keep after two people changed the same thing. */
-export function SyncStatus() {
+export function SyncStatus({ compact = false }: { compact?: boolean }) {
   const queryClient = useQueryClient()
+  // Nothing syncs before the person has accepted the terms and been let in.
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
+  const legal = queryClient.getQueryData<LegalStatus>(['legal-status'])
+  const allowed =
+    !!me && me.status !== 'revoked' && allowedModes(me).length > 0 && (!window.conxa.isPackaged || legal?.accepted === true)
   const [result, setResult] = useState<SyncResult | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [open, setOpen] = useState(false)
@@ -33,6 +40,7 @@ export function SyncStatus() {
   }, [queryClient])
 
   useEffect(() => {
+    if (!allowed) return
     const unsubscribe = window.conxa.onEvent((event) => {
       if (event.phase === 'sync_progress') setProgress({ done: Number(event.done), total: Number(event.total) })
     })
@@ -42,14 +50,24 @@ export function SyncStatus() {
     void run()
     const timer = setInterval(() => void run(), EVERY_MS)
     const tick = setInterval(() => setNow(Date.now()), 60_000) // keeps "N min ago" honest
+    // Back to the window after a long time away: catch up.
+    let hiddenAt = document.hidden ? Date.now() : 0
+    const onVisible = () => {
+      if (document.hidden) hiddenAt = Date.now()
+      else if (hiddenAt && Date.now() - hiddenAt > FOCUS_RESYNC_MS) void run()
+      if (!document.hidden) hiddenAt = 0
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
+      document.removeEventListener('visibilitychange', onVisible)
       unsubscribe()
       window.removeEventListener('conxa:sync-now', onAsk)
       clearInterval(timer)
       clearInterval(tick)
     }
-  }, [run])
+  }, [run, allowed])
 
+  if (!allowed) return null
   if (result?.state === 'off') return null
   const conflicts = result?.conflicts ?? []
   const label = progress
@@ -60,12 +78,14 @@ export function SyncStatus() {
       ? "Couldn't reach the cloud. Using what's on this computer."
       : conflicts.length
         ? `${conflicts.length} item${conflicts.length === 1 ? '' : 's'} changed by two people`
+        : result?.name_clash?.length
+          ? 'Two workflows share a name. Rename one so it can sync.'
         : result?.failed?.length
           ? "Some items didn't sync. We'll try again."
           : result
             ? `Up to date · ${syncAgo(lastAt ?? now, now)}`
             : ''
-  if (!label) return null
+  if (!label && !compact) return null
 
   async function choose(bundleId: string, keep: 'mine' | 'theirs') {
     await syncResolve(bundleId, keep)
@@ -75,6 +95,7 @@ export function SyncStatus() {
 
   return (
     <>
+      {!compact && (
       <div className="flex items-center gap-1 px-2.5 pt-1 text-xs text-[#8e8e8e]">
         {conflicts.length ? (
           <button type="button" className="min-w-0 flex-1 truncate text-left hover:text-[#e8e6e3]" onClick={() => setOpen(true)}>
@@ -94,6 +115,7 @@ export function SyncStatus() {
           </button>
         )}
       </div>
+      )}
       <Dialog open={open && conflicts.length > 0} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>

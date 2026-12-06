@@ -1,8 +1,0 @@
-conxa_dir C:\Users\kiran\.conxa-build-studio-dev\computer\.conxa data C:\Users\kiran\.conxa-build-studio-dev\computer\data
-before []
-run {'ok': False, 'message': 'This run is waiting for your decision.', 'ask': {'step_index': 1, 'title': 'Is this the right one?', 'message': 'Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.', 'choices':  3 s
-20 s ['36148 conxa-runtime.exe prio=6']
-130 s ['36148 conxa-runtime.exe prio=6']
-200 s ['36148 conxa-runtime.exe prio=6']
-290 s ['36148 conxa-runtime.exe prio=6']
-400 s ['36148 conxa-runtime.exe prio=6']

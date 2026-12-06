@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { Archive, MoreHorizontal, Pencil, Pin, PinOff } from 'lucide-react'
-import { workflowArchive, workflowPin } from '@/lib/shellCmd'
+import { workflowArchive, workflowPin } from '@/api/workflowsApi'
 import { useWorkflowMarks } from '@/hooks/useWorkflowMarks'
 
 /** The sidebar's "…" menu on a workflow row: Pin, Rename and Archive (Delete for good lives in Settings → Archived). */

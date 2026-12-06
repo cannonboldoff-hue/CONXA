@@ -1,2 +1,0 @@
-K10 file still being saved at due time exit 3 “live.csv” was still being saved when the list was due, so nothing was run. It will be picked up next time. | ran: []
- took 60 s; left: ['live.csv']

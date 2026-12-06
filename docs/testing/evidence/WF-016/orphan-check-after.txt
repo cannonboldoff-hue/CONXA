@@ -1,3 +1,0 @@
-chrome 29
-node 7
-python 3

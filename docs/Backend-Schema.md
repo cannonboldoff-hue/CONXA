@@ -2914,7 +2914,7 @@ Studio stdio RPC (`handlers/conversation.py`), not cloud HTTP. Thread ids are `w
 | `thread_cancel{turn_id}` | | `{cancelled}` |
 | `thread_new_conversation{thread_id}` | appends a `new_conversation` divider; waits for a running turn | `{item}` (`null` when nothing was said since the last divider) |
 | `card_action{thread_id, card_id, action, payload?}` | `pending_change`: apply / undo / dismiss; `draft_workflow`: create / create_and_record / edit_details / dismiss; `error`: retry | `{ok, ...}`; draft: `{workflow_id, start_recording}` or `{needs, open_form}` |
-| `get_lifecycle{workflow_id}` / `list_lifecycles` / `count_publishable` | | `{lifecycle}` / `{lifecycles}` / `{count}` |
+| `get_lifecycle{workflow_id}` / `list_lifecycles` | | `{lifecycle}` / `{lifecycles}` |
 
 Events (id = request id): `thread_item{thread_id, item}` (an appended item, or a card's new revision; an item of kind `retract` carries `ids` the screen drops), `thread_delta{thread_id, turn_id, text}`, `thread_turn{thread_id, turn_id, status: started or queued}`.
 

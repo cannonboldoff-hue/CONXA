@@ -93,12 +93,6 @@ class ConversationMixin:
             out[wf.id] = {k: lc[k] for k in ("stage", "substate", "glyph", "note", "allowed_actions")}
         return {"lifecycles": out}
 
-    def cmd_count_publishable(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        """Workflows a person has approved — what the sidebar's Publish badge counts."""
-        from conxa_core.storage.workflow_store import list_workflows
-
-        return {"count": sum(1 for wf in list_workflows() if wf.signed_off)}
-
     # ── threads ─────────────────────────────────────────────────────────────────────────────
 
     def cmd_thread_load(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { BackendEvent } from '@/lib/ipc'
-import { runMyWorkflowLogged, myWorkflowStop } from '@/lib/shellCmd'
+import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
 import { settleLines, upsertLine, type RunLine } from '@/lib/runLog'
 import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
 
@@ -38,7 +38,7 @@ type Store = {
 
 async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkflow, inputs: Record<string, string>, logId: string, answer?: RunAnswer) {
   try {
-    const result = await runMyWorkflowLogged(w, inputs, logId, answer)
+    const result = await runMyWorkflow(w, inputs, answer, logId)
     set((s) => (s.active?.logId !== logId ? {} : {
       active: { ...s.active, status: 'finished', result, lines: settleLines(s.active.lines, result.ask ? 'needs_you' : result.ok ? 'done' : 'failed') },
     }))
@@ -68,7 +68,7 @@ export const useRunStore = create<Store>((set, get) => ({
   },
   stop: async () => {
     const a = get().active
-    if (a) await myWorkflowStop(a.logId).catch(() => undefined)
+    if (a) await stopMyWorkflow(a.logId).catch(() => undefined)
   },
   abandon: () =>
     set((s) => (s.active ? { active: { ...s.active, status: 'finished', result: { ok: false, message: 'You stopped this run.' }, lines: settleLines(s.active.lines, 'failed') } } : {})),

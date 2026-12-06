@@ -1,4 +1,0 @@
-M1 allBusy while held: true
-holder killed
-M3 got slot after 1643 ms; waited announced true
-M3 files [ 'run-slot-0.lock' ]

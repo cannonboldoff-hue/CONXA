@@ -8,6 +8,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from handlers.protocol import _CommandError, _emit_event, _safe_id
 
@@ -127,7 +128,8 @@ class MyWorkflowsMixin:
             kind, text = "run_failed", f"{name} didn't finish."
         notify = getattr(self, "_notify", None)  # the bell lives in NotificationsMixin; a bare mixin has none
         if notify:
-            notify(kind, text, f"/my-workflows/{workspace_id}/{skill}", f"{kind}:{log_id}" if log_id else "")
+            route = f"/my-workflows/{quote(workspace_id, safe='')}/{quote(skill, safe='')}"
+            notify(kind, text, route, f"{kind}:{log_id}" if log_id else "")
         from services import event_outbox
 
         event_outbox.add(kind, skill=skill, kind=str(result.get("kind") or ""))

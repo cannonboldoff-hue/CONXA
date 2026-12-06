@@ -427,7 +427,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
         footer={
           <>
             {!approved && !careful && (
-              <Button variant="brand" size="sm" data-tour="approve" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId))}>Approve for packaging</Button>
+              <Button variant="brand" size="sm" data-tour="approve" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId))}>Approve</Button>
             )}
             {!approved && careful && (
               <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true))}>I checked — it worked</Button>

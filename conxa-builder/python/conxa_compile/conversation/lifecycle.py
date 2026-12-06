@@ -323,7 +323,9 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
     # The thread file is read and folded once: the screen asks for the lifecycle after every new
     # chat item, so reading it per helper made the cost grow with the length of the chat.
     items = _thread_items(workflow.id)
-    flags = runtime_state.get_flags(workflow.id)
+    from conxa_compile import submit_pending
+
+    flags = {**runtime_state.get_flags(workflow.id), "submit_pending": submit_pending.is_pending(workflow.id)}
     lc = derive_lifecycle(
         workflow,
         auth_missing=auth_missing,

@@ -1034,9 +1034,8 @@ class TestFlowMixin:
 
     def _submit_approved(self, workflow: Any, rid: str) -> dict[str, Any]:
         """Send an approved workflow to the admin as the next version. Every check in publish still runs. A failure
-        is remembered (``submit_pending``) and tried again after the next sync; it never undoes the approval.
-        shortcut: the pending mark lives in memory, so it is lost if the app closes before a retry; Approve again."""
-        from conxa_compile.conversation import runtime_state
+        is remembered on disk (``submit_pending``) and tried again after the next sync; it never undoes the approval."""
+        from conxa_compile import submit_pending
 
         def bump(v: str) -> str:
             m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v or "")
@@ -1060,9 +1059,9 @@ class TestFlowMixin:
                         continue
                     raise
         except _CommandError as exc:
-            runtime_state.set_flags(workflow.id, submit_pending=True)
+            submit_pending.mark(workflow.id, True)
             return {"submitted": False, "submit_error": exc.message}
-        runtime_state.set_flags(workflow.id, submit_pending=False)
+        submit_pending.mark(workflow.id, False)
         return {"submitted": True, "version": version}
 
     # ── settings ────────────────────────────────────────────────────────────────────────────

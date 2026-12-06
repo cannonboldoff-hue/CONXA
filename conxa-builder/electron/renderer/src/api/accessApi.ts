@@ -29,6 +29,8 @@ export type SyncResult = {
   uploaded?: number
   conflicts?: SyncConflict[]
   failed?: { bundle_id: string; error: string }[]
+  /** Workflows whose name is already taken in the company: the person must rename one. */
+  name_clash?: string[]
 }
 
 export const accessMe = () => cmd<{ me: Me }>('access_me').then((r) => r.me)

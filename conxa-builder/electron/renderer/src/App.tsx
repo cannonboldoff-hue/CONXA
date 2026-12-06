@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cmd, type UpdateCheckResult } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
 import { Button } from '@/components/ui/button'
@@ -54,6 +54,7 @@ function SplashScreen() {
  */
 function LegalGate({ children }: { children: React.ReactNode }) {
   const [accepted, setAccepted] = useState(false)
+  const queryClient = useQueryClient()
 
   const q = useQuery({
     queryKey: ['legal-status'],
@@ -87,6 +88,7 @@ function LegalGate({ children }: { children: React.ReactNode }) {
       onAccept={async (payload) => {
         const app_version = await window.conxa.update.getVersion().catch(() => '')
         await cmd('legal_accept', { ...payload, app_version })
+        queryClient.setQueryData<LegalStatus>(['legal-status'], { ...q.data, accepted: true })
         setAccepted(true)
       }}
     />

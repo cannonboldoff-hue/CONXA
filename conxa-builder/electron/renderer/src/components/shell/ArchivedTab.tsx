@@ -5,7 +5,8 @@ import { fetchWorkflows } from '@/api/workflowsApi'
 import { DeleteWorkflowButton } from '@/components/DeleteWorkflowButton'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { chatArchive, chatListFlagged, workflowArchive, workflowMarks } from '@/lib/shellCmd'
+import { chatArchive, chatList } from '@/api/conversationApi'
+import { workflowArchive, workflowMarks } from '@/api/workflowsApi'
 import { allowedModes } from '@/lib/shellMode'
 
 const when = (t: string | undefined) => (t ? new Date(t).toLocaleDateString() : '')
@@ -13,7 +14,7 @@ const when = (t: string | undefined) => (t ? new Date(t).toLocaleDateString() : 
 /** Chats and workflows the person archived. Unarchive puts them back in the sidebar. */
 export function ArchivedTab() {
   const qc = useQueryClient()
-  const chatsQ = useQuery({ queryKey: ['chats-archived'], queryFn: () => chatListFlagged(true), retry: false })
+  const chatsQ = useQuery({ queryKey: ['chats-archived'], queryFn: () => chatList(true), retry: false })
   const marksQ = useQuery({ queryKey: ['workflow-marks'], queryFn: workflowMarks, retry: false })
   const wfQ = useQuery({ queryKey: ['workflows'], queryFn: fetchWorkflows })
   const canBuild = allowedModes(useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data).includes('builder')

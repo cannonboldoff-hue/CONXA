@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { workflowMarks } from '@/lib/shellCmd'
+import { workflowMarks } from '@/api/workflowsApi'
 
 /** Which workflows this person pinned or archived (kept on this computer only). */
 export function useWorkflowMarks() {

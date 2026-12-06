@@ -418,7 +418,10 @@ class StudioSync:
                 self._one(bundle_id, remote.get(bundle_id), local.get(bundle_id), state, result)
             except Exception as exc:  # noqa: BLE001 — one bad bundle never stops the rest
                 logger.warning("studio_sync_bundle_failed bundle=%s error=%s", bundle_id, exc)
-                result["failed"].append({"bundle_id": bundle_id, "error": getattr(exc, "code", type(exc).__name__)})
+                code = getattr(exc, "code", type(exc).__name__)
+                result["failed"].append({"bundle_id": bundle_id, "error": code})
+                if code == "name_taken":  # the person must rename one; plain sync can't fix it
+                    result.setdefault("name_clash", []).append(bundle_id)
             self._save_state(state)  # after every bundle, so a cut-off sync carries on from here
         if progress:
             progress(len(ids), len(ids), "done")
@@ -460,7 +463,8 @@ class StudioSync:
             return
 
         if known is not None and known.get("rev") == rev and mine is not None:
-            if dirty:
+            # A workflow the cloud holds without a name key is saved once more so name checks can see it.
+            if dirty or (bundle_id.startswith("workflow:") and not theirs.get("name_key")):
                 new_rev = self._push(bundle_id, mine["group_id"], mine["files"], rev)
                 state[bundle_id] = {"rev": new_rev, "local": mine_hashes}
                 result["uploaded"] += 1

@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { CalendarClock, CircleHelp, ListChecks, Play } from 'lucide-react'
-import { chatCreateRun, chatListFlagged, runChatIn } from '@/lib/shellCmd'
+import { chatCreate, chatList } from '@/api/conversationApi'
+import { runChat } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
@@ -60,7 +61,7 @@ export function ChatPage() {
   const send = useThreadStore((s) => s.send)
   const threadId = chatId ? `chat:${chatId}` : null
   const loaded = useThreadStore((s) => selectThread(threadId)(s).loaded)
-  const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatListFlagged(false), retry: false })
+  const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
   const chat = chatsQ.data?.chats.find((c) => c.id === chatId)
   const title = chat?.title ?? 'Chat'
   const first = (location.state as { first?: string } | null)
@@ -72,7 +73,7 @@ export function ChatPage() {
     const local = `local-${Date.now()}`
     t.onItem(threadId, { id: local, ts: new Date().toISOString(), kind: 'user_message', text })
     try {
-      await runChatIn(text, chatId)
+      await runChat(text, chatId)
     } catch (e) {
       toast.error(errorMessage(e, 'Chat could not answer.'))
     } finally {
@@ -94,7 +95,7 @@ export function ChatPage() {
   }, [threadId, loaded, send, qc, plan, sendRun])
 
   const startChat = async (text: string) => {
-    const { chat: made } = await chatCreateRun()
+    const { chat: made } = await chatCreate(undefined, 'run')
     qc.invalidateQueries({ queryKey: ['chats'] })
     navigate(`/chat/${made.id}`, { replace: true, state: { first: text } })
   }

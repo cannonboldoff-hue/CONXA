@@ -1,9 +1,0 @@
-card text:
-"●\nWorkflow created · QA-LF-W1 login\n5:02 AM\n◐\nRecording started · the-internet.herokuapp.com\n5:02 AM\nC\n\nConxa · 5:02 AM\n\nDo the task in the browser on the right. Each step you take appears here as you go. \n\n●\nRecording saved\n\n1 action\n\nC\n\nConxa · 5:06 AM\n\nGot it — 1 action. I’m watching the recording back and lining it up with what the browser saw. I’ll ask you a few things before I build it. You also clicked 1 time on parts of the page that aren't buttons or boxes, like a heading. Those weren't buttons or boxes, so the workflow won't repeat them.\n\n◐\nWatching the recording back\n\nvideo_unavailable\n\nQA-LF-W1 login"
-
-buttons:
-"Send"
-
-backend 503 count:
-10
-Sun, Dec  6, 2026  5:09:31 AM

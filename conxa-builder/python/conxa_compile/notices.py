@@ -14,7 +14,7 @@ from typing import Any
 
 from conxa_core.config import settings
 
-ROUTE = re.compile(r"^/[a-z0-9/_-]*$")
+ROUTE = re.compile(r"^/[A-Za-z0-9/_.~%-]*$")
 _MAX = 200
 _lock = threading.Lock()
 

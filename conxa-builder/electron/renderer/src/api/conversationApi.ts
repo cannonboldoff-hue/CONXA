@@ -81,7 +81,6 @@ export const cardAction = (threadId: string, cardId: string, action: string, pay
 export const getLifecycle = (workflowId: string) => cmd<{ lifecycle: Lifecycle }>('get_lifecycle', { workflow_id: workflowId })
 export const listLifecycles = () =>
   cmd<{ lifecycles: Record<string, Omit<Lifecycle, 'rows'>> }>('list_lifecycles')
-export const countPublishable = () => cmd<{ count: number }>('count_publishable')
 
 // ── sign-in and recording, driven from the conversation (BUILD-38) ──────────────────────────
 

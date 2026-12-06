@@ -76,7 +76,7 @@ export function Sidebar({ rail }: { rail: boolean }) {
             </>
           )}
         </button>
-        {!rail && <SyncStatus />}
+        <SyncStatus compact={rail} />{/* stays mounted in rail mode so background sync never stops */}
         {!rail && (
           <div className="px-2.5 pt-1 text-xs text-[#8e8e8e]">
             {(compile || aiPct !== null) && (

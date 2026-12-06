@@ -93,7 +93,7 @@ def _builder(request: Request) -> tuple[Principal, str]:
 
 def name_taken(workspace_id: str, name: str, exclude: str = "") -> bool:
     """True when a live workflow bundle in this company already has this name. ``exclude`` is a workflow id.
-    shortcut: bundles saved before name checks carry no key until their next sync; one full sync closes that."""
+    A bundle saved before name checks carries no key; the computer saves it once more (the manifest shows the gap)."""
     key = name_key(name)
     if not key:
         return False
@@ -131,7 +131,7 @@ def get_manifest(request: Request) -> dict[str, Any]:
     """Everything the caller may see. A full list each time, so lost permissions show up too."""
     principal, mode = _builder(request)
     bundles = [
-        {k: row.get(k) for k in ("bundle_id", "kind", "group_id", "rev", "files", "deleted", "updated_by", "updated_at")}
+        {k: row.get(k) for k in ("bundle_id", "kind", "group_id", "rev", "files", "deleted", "updated_by", "updated_at", "name_key")}
         for row in db_list(_ns(_BUNDLES, principal.workspace_id))
         if isinstance(row, dict) and _visible(principal, row)
     ]
@@ -242,7 +242,10 @@ def post_commit(bundle_id: str, body: CommitBody, request: Request) -> dict[str,
         rev = int((current or {}).get("rev") or 0)
         if body.base_rev != rev:
             raise HTTPException(status_code=409, detail="sync_conflict")
-        if kind == "workflow" and current is None and not body.deleted and name_taken(workspace_id, body.name):
+        # New, or renamed (a bundle saved before name checks has no key yet, so its first save is checked too).
+        if (kind == "workflow" and not body.deleted and body.name
+                and (current is None or name_key(body.name) != (current or {}).get("name_key"))
+                and name_taken(workspace_id, body.name, exclude=ident)):
             raise HTTPException(status_code=409, detail="name_taken")
         missing = [s for s in set(body.files.values()) if not db_get(_ns(_FILES, workspace_id), s)]
         if missing:
