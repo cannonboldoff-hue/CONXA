@@ -28,7 +28,16 @@ Built (test these):
 - Notification bell
 - Chat history no longer synced
 
-NOT built (do not test; confirm they are absent, no dead buttons): sign-in checklist/buckets, update banner, draft-save status and version list, sign-in-expired / carry-on / waiting-run rows, Pause / Run now / folder trigger, cloud events endpoint, admin bell.
+Also built since (2026-12-06, build phases 0-4, 7; test these):
+- Audit events from the computer to `POST /api/v1/events`; audit page shows the new kinds
+- Drafts private to author + admin until first approval; "Saved" status and Versions list near the title
+- Approve refused by the cloud (`409 test_required`) unless the newest test of this exact build passed
+- Quiet "Restart and update" banner; blocking screen only below the cloud `min_app` floor; no update during a run, recording or test
+- Schedule: Pause / Resume, Run now, "Run when a new list arrives", missing folder stops with a notice
+- Google row first in every group, one Google sign-in shared by all groups on this computer; group app list pulled and pushed at sync
+- Name check also on rename
+
+NOT built (do not test; confirm they are absent, no dead buttons): the separate Builder/Chat sign-in buckets and full checklist screen (Google is a normal first row of the existing sign-in list), sign-in-expired park and carry-on mid-run (a mid-run expiry still stops or restarts as before), waiting-for-you rows for unattended runs (they still stop), person-side cloud notices in the bell. Admin bell is built by a separate track.
 
 ---
 

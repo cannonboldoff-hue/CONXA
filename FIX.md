@@ -205,3 +205,7 @@ On the Schedule page, each schedule now has Run now and Pause or Resume buttons,
 **Google is now signed in once and shared by every group — 2026-12-06**
 Every group now lists Google first, because every group needs it. When you sign in to Google in one group, all your other groups use that same sign-in, so you do not repeat it. A new computer also starts with the same list of apps the company already set up, ready to sign in to.
 — 2026-12-06
+
+**The test plan now says which parts of the new shell are built — 2026-12-06**
+The checklist used for testing the redesigned app listed several things as missing that now exist, such as saved-status, version lists, the update banner and schedule pause. It now lists what is built and what is still to come, so nobody tests a feature that is not there.
+— 2026-12-06
