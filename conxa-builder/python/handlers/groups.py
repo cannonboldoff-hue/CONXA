@@ -461,7 +461,9 @@ class GroupsMixin:
         from conxa_core.storage.group_store import get_group
 
         group_id = _safe_id(payload.get("group_id"), "group_id")
-        group = get_group(group_id)
+        from conxa_compile.shared_google import ensure_google
+
+        group = ensure_google(group_id) or get_group(group_id)
         if group is None:
             raise _CommandError("group_not_found", f"No group {group_id}")
         return group_auth_status(group)
@@ -659,6 +661,10 @@ class GroupsMixin:
             if learned:
                 group = update_app(group_id, app_id, success_url=learned) or group
 
+        if app_id == "google":
+            from conxa_compile.shared_google import share_google
+
+            share_google(group_id, group.workspace_id)
         status = group_auth_status(group)
         for wf in list_workflows(group.workspace_id):
             if wf.group_id == group_id:

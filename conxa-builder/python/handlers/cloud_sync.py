@@ -94,6 +94,13 @@ class CloudSyncMixin:
             logger.info("sync done uploaded=%s downloaded=%s failed=%s conflicts=%s ms=%d", done.get("uploaded"),
                         done.get("downloaded"), len(done.get("failed") or []), len(done.get("conflicts") or []),
                         int((time.time() - started) * 1000))
+            try:  # the company's app lists: take what is missing here, send what is new here
+                from conxa_compile import shared_google
+
+                shared_google.pull_group_apps(self._cloud_json)
+                shared_google.push_group_apps(self._cloud_json)
+            except _CommandError:
+                pass
             try:  # the cloud checks an approval against its test result: events first
                 from services import event_outbox
 

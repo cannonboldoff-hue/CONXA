@@ -201,3 +201,7 @@ After a run, Conxa kept a helper program waiting for 16 minutes, even when the r
 **Schedules can now be paused, run on the spot, and start when a new list arrives — 2026-12-06**
 On the Schedule page, each schedule now has Run now and Pause or Resume buttons, and a paused one says so. A list can also be set to run whenever a new list shows up in its folder. If that folder has been moved or deleted, the run now stops and tells you, instead of quietly doing nothing.
 — 2026-12-06
+
+**Google is now signed in once and shared by every group — 2026-12-06**
+Every group now lists Google first, because every group needs it. When you sign in to Google in one group, all your other groups use that same sign-in, so you do not repeat it. A new computer also starts with the same list of apps the company already set up, ready to sign in to.
+— 2026-12-06
