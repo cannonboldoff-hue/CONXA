@@ -1496,6 +1496,21 @@ async function _waitForSessionLogin(key, opened, opts = {}) {
     : `The sign-in tab for ${key} was closed before sign-in finished.`);
 }
 
+// A person signed in again on a run's own page, mid-run (server.js sign-in park): keep that app's fresh session so
+// the next run starts signed in. Sliced to the one app, same as a sign-in window's save (refreshAppState).
+async function saveReAuthState(workspace_id, groupId, appId, context, hostOwned, pages, authManager, logFn) {
+  const group = _resolveGroup(workspace_id, groupId);
+  const app = group && (group.apps || []).find((a) => a.id === appId);
+  if (!app) return false;
+  const key = _appKey(workspace_id, app);
+  const hostsOf = (a) => [_hostOf(a.login_url), _hostOf(a.success_url)].filter(Boolean);
+  const { stored } = await _loadSessionForKey(key, authManager, logFn);
+  const state = refreshAppState(stored, await _captureState(context, hostOwned, pages), hostsOf(app),
+    group.apps.filter((a) => a.id !== app.id).flatMap(hostsOf));
+  await _persistSession(key, state, authManager, SESSIONS_DIR, logFn);
+  return true;
+}
+
 // Per-workspace handle for an in-flight (or just-finished) interactive login window, so a
 // second execute_skill call while the window is open doesn't spawn a second one.
 const _pendingAuth = new Map();
@@ -1802,6 +1817,7 @@ module.exports = {
   getAuthContext,
   getGroupAuthContext,
   captureReAuth,
+  saveReAuthState,
   beginInteractiveAuth,
   awaitInteractiveAuth,
   awaitAuthPending,

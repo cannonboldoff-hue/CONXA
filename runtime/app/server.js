@@ -274,6 +274,7 @@ let authAppStatus;
 let releaseCachedBrowser;
 let teardownExecBrowser;
 let captureReAuth;
+let saveReAuthState;
 let gracefulShutdown;
 let resolveGroup;
 let resolveTargetHosts;
@@ -293,7 +294,7 @@ try {
   sync         = require("./sync");
   authManager  = require("./auth_manager");
   ({ runPlan, enrichStepsWithRecovery, applyStepOverrides, appendRecoveryEvent, clearRetryBudget, checkRetryBudget, isAuthFailure, stepAssertions, frameScopedInventory, uniqueDownloadName, sweepOldRuns, extractZipOnce, declaredOutputNames, flattenAnswer, dismissNativeQuestions } = require("./run"));
-  ({ getCachedBrowser, releaseCachedBrowser, teardownExecBrowser, captureReAuth, gracefulShutdown,
+  ({ getCachedBrowser, releaseCachedBrowser, teardownExecBrowser, captureReAuth, saveReAuthState, gracefulShutdown,
      getAuthContext, awaitAuthPending, describeAuthWait, authAppStatus,
      _resolveGroup: resolveGroup } = require("./browser"));
   ({ resolveTargetHosts } = require("./target_hosts"));
@@ -1736,7 +1737,8 @@ async function _handleToolCall(name, args, extra) {
     // gated on `_park.hostRelease == null`, right where the fresh-run branch first acquires it.
     const _resumeHandoverStep = resolved.length === 1 && primary.isResume
       && primary.steps[primary.resumeFrom]
-      && (primary.steps[primary.resumeFrom].type === "handover" || primary.steps[primary.resumeFrom].on_missing === "ask");
+      && (primary.steps[primary.resumeFrom].type === "handover" || primary.steps[primary.resumeFrom].on_missing === "ask"
+        || (_getParkedRecovery(_parkKey) || {}).signInStepIndex === primary.resumeFrom);
     if (_resumeHandoverStep) {
       const handoverPark = _getParkedRecovery(_parkKey);
       if (!handoverPark) {
@@ -2475,6 +2477,49 @@ async function _handleToolCall(name, args, extra) {
       // no recovery payload, just a clear instruction to sign in and re-run. Handled here
       // rather than in _buildFailureResponse because the pre-run auth-pending case (session
       // expired before any step ran) never has a `page` to build a response around.
+      // Watched, in the person's own panel, and starting over is not safe (something earlier changed a thing) but
+      // nothing earlier was irreversible (spec O-9): keep the page, let the person sign in again on it, then carry
+      // on at the step that met the login wall. Same park as a hand-over; only the resume differs.
+      const _siFailedPage = runErr.failedPage || page;
+      const _siStep = typeof runErr.failedAt === "number" ? primary.steps[runErr.failedAt] : null;
+      if (runErr.session_expired && runErr.authWindowOpened === false && trigger !== "scheduled" && _hostOwned
+          && resolved.length === 1 && _siStep && !_siStep.body && !_siStep.options && !_siStep.steps
+          && _siFailedPage === page && !(typeof _siFailedPage.isClosed === "function" && _siFailedPage.isClosed())
+          && primary.steps.slice(0, runErr.failedAt).every((s) => !!s && s.destructive !== true && s.consequence_unknown !== true
+            && !["send", "delete"].includes(proofMod.effectKind(s)))
+          && !(primary.steps.slice(0, runErr.failedAt).every((s) => !!s && proofMod.safeToRepeat(s) && s.consequence_unknown !== true
+            && !["send", "delete"].includes(proofMod.effectKind(s))))) {
+        const _appName = (runErr.apps && runErr.apps[0] && (runErr.apps[0].name || runErr.apps[0].id)) || "your";
+        const _askStep = { type: "handover", message: `${_appName === "your" ? "Your" : _appName + "'s"} sign-in ran out. Sign in on this page, then click Done and the run carries on.` };
+        const armed = await handoverMod.arm(_context, _siFailedPage, _askStep, _runId, { hostOwned: _hostOwned, hostRunId: _hostRunId });
+        const _failedAt = runErr.failedAt;
+        if (_hostRelease) { try { _hostRelease(); } catch (_) {} }
+        const timer = setTimeout(() => { armed.disarm().catch(() => {}); _discardPark(_parkKey, "ttl"); }, HANDOVER_PARK_TTL_MS);
+        if (timer.unref) timer.unref();
+        _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
+          page: _siFailedPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch,
+          handoverStepIndex: _failedAt, signInStepIndex: _failedAt, timer, producedInputs: _producedInputs(primary),
+          pageFingerprint: await capturePageFingerprint(_siFailedPage),
+          leaseKey: _leaseKey, hostRelease: null,
+          attachPageListeners: _attachPageListeners, trackOpenedTab: _trackOpenedTab, armed });
+        log("info", "sign_in_park_created", { run_id: _runId, skill: primary.entry.slug, step_index: _failedAt });
+        _runTracker.emit("park_created", { si: _failedAt, kind: "sign_in" });
+        armed.signal.then(async (via) => {
+          log("info", "sign_in_signalled", { skill: primary.entry.slug, step_index: _failedAt, via });
+          // Keep the new sign-in for the next run; a failure to save never stops this run from carrying on.
+          try {
+            await saveReAuthState(primary.entry.workspace_id, primary.entry.manifest && primary.entry.manifest.group_id,
+              runErr.apps && runErr.apps[0] && runErr.apps[0].id, _context, _hostOwned, [_siFailedPage], authManager, log);
+          } catch (e) { log("warn", "sign_in_save_failed", { error: e && e.message }); }
+          _handleTool("execute_skill", {
+            skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt,
+            _run_id: _runId, inputs: args.inputs, watch: true, dry_run: args.dry_run,
+          }).catch((e) => log("error", "sign_in_self_resume_failed", { error: e && e.message }));
+        }).catch(() => {});
+        return await handoverMod.buildHandoverRequest(_siFailedPage, _askStep, _failedAt, {
+          runId: _runId, httpPort: armed.httpPort, token: armed.token, cmdFile: armed.cmdFile,
+        });
+      }
       if (runErr.session_expired) {
         if (page) await page.close().catch(() => {});
         await closeExtraTabs(_openedTabs);
