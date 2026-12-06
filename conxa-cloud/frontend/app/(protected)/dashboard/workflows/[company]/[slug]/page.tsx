@@ -1,16 +1,8 @@
-import { Suspense } from 'react'
-import { WorkflowDetailPage } from '@/dashboard/WorkflowDetailPage'
-import { DashboardSkeleton } from '@/dashboard/DashboardStates'
+import { redirect } from 'next/navigation'
 
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ company: string; slug: string }>
-}) {
-  const { company, slug } = await params
-  return (
-    <Suspense fallback={<DashboardSkeleton />}>
-      <WorkflowDetailPage company={decodeURIComponent(company)} slug={decodeURIComponent(slug)} />
-    </Suspense>
-  )
+// The workflow page moved under Workflows; "-" means "find its group for me".
+export default async function Route({ params, searchParams }: { params: Promise<{ company: string; slug: string }>; searchParams: Promise<{ range?: string }> }) {
+  const { slug } = await params
+  const { range } = await searchParams
+  redirect(`/workflows/-/${slug}${range ? `?range=${encodeURIComponent(range)}` : ''}`)
 }

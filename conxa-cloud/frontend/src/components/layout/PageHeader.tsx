@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 import { Info } from 'lucide-react'
-import { AccountControls } from '@/components/layout/AccountControls'
+import { HeaderTools } from '@/components/layout/HeaderTools'
 import { cn } from '@/lib/utils'
 
 type PageHeaderProps = {
@@ -10,12 +10,15 @@ type PageHeaderProps = {
   /** Longer detail revealed by hovering/focusing the info icon. */
   info?: ReactNode
   actions?: ReactNode
+  /** Shown above the title row, e.g. <Breadcrumb />. */
+  breadcrumb?: ReactNode
   className?: string
 }
 
-export function PageHeader({ title, description, info, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, description, info, actions, breadcrumb, className }: PageHeaderProps) {
   return (
     <div className={cn('border-b border-white/8 px-4 py-4 sm:px-6', className)}>
+      {breadcrumb}
       <div className="flex h-9 items-center gap-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h1 className="shrink-0 text-base font-semibold text-white">{title}</h1>
@@ -48,7 +51,7 @@ export function PageHeader({ title, description, info, actions, className }: Pag
           </div>
         ) : null}
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-        <AccountControls />
+        <div className="hidden md:flex"><HeaderTools /></div>
       </div>
     </div>
   )

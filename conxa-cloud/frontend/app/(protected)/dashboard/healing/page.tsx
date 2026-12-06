@@ -1,11 +1,6 @@
-import { Suspense } from 'react'
-import { HealingPage } from '@/dashboard/HealingPage'
-import { DashboardSkeleton } from '@/dashboard/DashboardStates'
+import { redirect } from 'next/navigation'
 
-export default function Page() {
-  return (
-    <Suspense fallback={<DashboardSkeleton />}>
-      <HealingPage />
-    </Suspense>
-  )
+// The Healing page is gone; its numbers live on each workflow and in Fleet.
+export default function Route() {
+  redirect('/dashboard')
 }

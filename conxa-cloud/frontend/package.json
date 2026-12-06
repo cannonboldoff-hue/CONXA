@@ -11,6 +11,7 @@
     "build": "next build",
     "lint": "eslint .",
     "start": "next start",
+    "test:access": "node --experimental-strip-types --test test/accessRules.test.mjs",
     "test:release-state": "node --experimental-strip-types --test test/releaseState.test.mjs",
     "test:legal": "node --experimental-strip-types test/legalSnapshot.test.mjs"
   },

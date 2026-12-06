@@ -1,5 +1,6 @@
-import { SettingsPage } from '@/SettingsPage'
+import { redirect } from 'next/navigation'
 
-export default function SettingsRoute() {
-  return <SettingsPage />
+// Settings is now a pop-up.
+export default function Route() {
+  redirect('/dashboard?settings=account')
 }

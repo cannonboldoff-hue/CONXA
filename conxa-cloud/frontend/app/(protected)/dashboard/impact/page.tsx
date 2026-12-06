@@ -1,11 +1,6 @@
-import { Suspense } from 'react'
-import { ImpactPage } from '@/dashboard/ImpactPage'
-import { DashboardSkeleton } from '@/dashboard/DashboardStates'
+import { redirect } from 'next/navigation'
 
-export default function Page() {
-  return (
-    <Suspense fallback={<DashboardSkeleton />}>
-      <ImpactPage />
-    </Suspense>
-  )
+// Impact has its own page.
+export default function Route() {
+  redirect('/impact')
 }

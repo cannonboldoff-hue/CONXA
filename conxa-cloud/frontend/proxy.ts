@@ -18,7 +18,7 @@ const isPublic = createRouteMatcher([
 ])
 // The Build Studio tour's practice company needs a Conxa sign-in, but not a workspace.
 // Connecting a computer needs a sign-in too: an agent-only person belongs to no organization.
-const isPractice = createRouteMatcher(['/practice(.*)', '/connect(.*)'])
+const isPractice = createRouteMatcher(['/practice(.*)', '/connect(.*)', '/employee-email(.*)'])
 const isOnboarding = createRouteMatcher(['/onboarding(.*)'])
 
 export default clerkMiddleware(async (auth, req) => {
@@ -36,9 +36,6 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL('/onboarding', req.url))
   }
 
-  if (orgId && isOnboarding(req)) {
-    return NextResponse.redirect(new URL('/dashboard', req.url))
-  }
 })
 
 export const config = {

@@ -1,5 +1,6 @@
-import { SkillPackagesPage } from '@/SkillPackagesPage'
+import { redirect } from 'next/navigation'
 
-export default function SkillPackagesRoute() {
-  return <SkillPackagesPage />
+// Packages are Workflows now.
+export default function Route() {
+  redirect('/workflows')
 }

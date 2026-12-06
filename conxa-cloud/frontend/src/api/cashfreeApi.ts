@@ -23,7 +23,7 @@ export type VerifySubscriptionResponse = {
   success: boolean
 }
 
-export type CheckoutTier = 'starter' | 'pro'
+export type CheckoutTier = 'starter' | 'company' | 'pro'
 
 // An add-on offer is shaped identically to a subscription Plan (tier, name,
 // price, features) — the backend describes both the same way, and the two

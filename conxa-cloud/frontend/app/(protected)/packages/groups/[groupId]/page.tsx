@@ -1,6 +1,7 @@
-import { GroupPage } from '@/GroupPage'
+import { redirect } from 'next/navigation'
 
-export default async function GroupRoute({ params }: { params: Promise<{ groupId: string }> }) {
+// Group pages moved under Workflows.
+export default async function Route({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = await params
-  return <GroupPage groupId={groupId} />
+  redirect(`/workflows/${groupId}`)
 }

@@ -6,16 +6,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell } from 'lucide-react'
 import { listNotices, markNoticesRead, type Notice } from '@/api/noticesApi'
 import { Button } from '@/components/ui/button'
+import { ago } from '@/lib/ago'
 
 const KEY = ['notices']
-
-function ago(ms: number): string {
-  const m = Math.max(0, Math.round((Date.now() - ms) / 60_000))
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m} min ago`
-  const h = Math.round(m / 60)
-  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`
-}
 
 /** The admin's bell: what needs the admin, newest first. A line opens the page it is about. */
 export function NotificationBell() {
@@ -81,7 +74,7 @@ export function NotificationBell() {
                   <button type="button" onClick={() => pick(n)} className="flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-white/[0.04] focus-visible:bg-white/[0.06] focus-visible:outline-none">
                     <span aria-label={n.read ? undefined : 'Unread'} className="mt-1 w-3 shrink-0 text-[10px] text-cyan-400">{n.read ? '' : '●'}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm text-zinc-100">{n.text}</span>
+                      <span className={`block text-sm ${n.resolved ? 'text-zinc-400' : 'text-zinc-100'}`}>{n.text}{n.resolved ? ' (done)' : ''}</span>
                       <span className="block text-xs text-zinc-500">{ago(n.created_at)}</span>
                     </span>
                   </button>

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 
-// The Team page became People.
-export default function TeamRoute() {
-  redirect('/people')
+// The Team page moved into Approvals.
+export default function Route() {
+  redirect('/approvals')
 }

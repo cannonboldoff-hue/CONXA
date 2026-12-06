@@ -1,9 +1,9 @@
 'use client'
 
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { OrganizationSwitcher, UserButton, useOrganization } from '@clerk/nextjs'
+import { usePathname, useRouter } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -15,8 +15,6 @@ import {
 } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import {
-  BadgeCheck,
-  Gauge,
   Bug,
   ChevronLeft,
   ChevronRight,
@@ -26,37 +24,33 @@ import {
   Menu,
   PackageCheck,
   Server,
-  Settings,
-  Users,
+  TrendingUp,
+  UserPlus,
 } from 'lucide-react'
-import { clerkAppearance } from '@/lib/clerkAppearance'
+import { fetchAttention } from '@/api/adminApi'
+import { fetchMe } from '@/api/productApi'
+import { AccountButton } from '@/components/layout/AccountButton'
+import { HeaderTools } from '@/components/layout/HeaderTools'
 import { TrialBanner } from '@/components/layout/TrialBanner'
+import { ApiError } from '@/lib/apiBase'
+import { queryKeys } from '@/lib/queryKeys'
+import { SettingsDialog } from '@/settings/SettingsDialog'
+import { useMe } from '@/settings/useMe'
 
 const SIDEBAR_KEY = 'conxa-sidebar-collapsed'
 
-const operateNavGroup = {
-  label: 'Operate',
-  items: [
-    { to: '/dashboard', label: 'Dashboard', icon: Home },
-    { to: '/packages', label: 'Workflows', icon: PackageCheck },
-    { to: '/approvals', label: 'Approvals', icon: BadgeCheck },
-    { to: '/audit', label: 'Audit', icon: ClipboardCheck },
-    { to: '/fleet', label: 'Fleet', icon: Server },
-  ],
-} as const
+type BadgeKey = 'releases_waiting' | 'fixes_waiting'
+const NAV = [
+  { to: '/dashboard', label: 'Dashboard', icon: Home },
+  { to: '/workflows', label: 'Workflows', icon: PackageCheck, badge: 'releases_waiting' },
+  { to: '/approvals', label: 'Approvals', icon: UserPlus },
+  { to: '/fleet', label: 'Fleet', icon: Server, badge: 'fixes_waiting' },
+  { to: '/impact', label: 'Impact', icon: TrendingUp },
+  { to: '/audit', label: 'Audit', icon: ClipboardCheck },
+  { to: '/usage', label: 'Usage & billing', icon: CreditCard },
+] as const satisfies readonly { to: string; label: string; icon: typeof Home; badge?: BadgeKey }[]
 
-const manageNavGroup = {
-  label: 'Manage',
-  items: [
-    { to: '/people', label: 'People', icon: Users },
-    { to: '/usage', label: 'Usage', icon: Gauge },
-    { to: '/billing', label: 'Billing', icon: CreditCard },
-    { to: '/settings', label: 'Settings', icon: Settings },
-    { to: '/report-bug', label: 'Report a bug', icon: Bug },
-  ],
-} as const
-
-type NavGroup = typeof operateNavGroup | typeof manageNavGroup
+const BUG = { to: '/report-bug', label: 'Report a bug', icon: Bug } as const
 
 function ProductMark() {
   return (
@@ -69,57 +63,73 @@ function ProductMark() {
   )
 }
 
-function SidebarNav({
-  groups,
+function useCounts() {
+  const q = useQuery({ queryKey: ['attention', 'counts'], queryFn: () => fetchAttention(true), refetchInterval: 60_000, retry: false })
+  return q.data?.counts
+}
+
+function NavLink({
+  item,
   collapsed,
+  count,
   onNavigate,
 }: {
-  groups: readonly NavGroup[]
+  item: { to: string; label: string; icon: typeof Home }
   collapsed: boolean
+  count?: number
   onNavigate?: () => void
 }) {
   const pathname = usePathname()
+  const Icon = item.icon
+  const active = pathname === item.to || pathname.startsWith(`${item.to}/`)
+  const n = count ?? 0
   return (
-    <nav className="space-y-1.5" aria-label="Primary">
-      {groups.map((group) => (
-        <div key={group.label} className="space-y-1.5">
-          <p className={cn('px-3 pt-3 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-600', collapsed && 'sr-only')}>
-            {group.label}
-          </p>
-          {group.items.map((item) => {
-            const Icon = item.icon
-            const active = pathname === item.to || pathname.startsWith(`${item.to}/`)
-            return (
-              <Link
-                key={item.to}
-                href={item.to}
-                onClick={onNavigate}
-                className={cn(
-                  'group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm transition-colors',
-                  'hover:border-white/8 hover:bg-white/[0.045] hover:text-white',
-                  active ? 'border-white/10 bg-white/[0.07] text-white' : 'text-zinc-400',
-                  collapsed && 'justify-center px-2.5',
-                )}
-                title={collapsed ? item.label : undefined}
-              >
-                <Icon className="size-4 shrink-0" />
-                <span className={cn('truncate', collapsed && 'hidden')}>{item.label}</span>
-              </Link>
-            )
-          })}
-        </div>
+    <Link
+      href={item.to}
+      onClick={onNavigate}
+      aria-label={n > 0 ? `${item.label}, ${n} waiting for you` : undefined}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'group flex min-h-11 items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm outline-none transition-colors md:min-h-0',
+        'hover:border-white/8 hover:bg-white/[0.045] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400/70',
+        active ? 'border-white/10 bg-white/[0.07] text-white' : 'text-zinc-400',
+        collapsed && 'justify-center px-2.5',
+      )}
+      title={collapsed ? item.label : undefined}
+    >
+      <span className="relative">
+        <Icon className="size-4 shrink-0" aria-hidden />
+        {collapsed && n > 0 && <span aria-hidden className="absolute -right-1 -top-1 size-1.5 rounded-full bg-zinc-200" />}
+      </span>
+      <span className={cn('truncate', collapsed && 'hidden')}>{item.label}</span>
+      {!collapsed && n > 0 && (
+        <span aria-hidden className="ml-auto rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums text-zinc-200">{n}</span>
+      )}
+    </Link>
+  )
+}
+
+function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const counts = useCounts()
+  return (
+    <nav className="flex min-h-0 flex-1 flex-col gap-1.5" aria-label="Primary">
+      {NAV.map((item) => (
+        <NavLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} count={'badge' in item ? counts?.[item.badge] : undefined} />
       ))}
+      <div className="mt-auto pb-2 pt-3">
+        <NavLink item={BUG} collapsed={collapsed} onNavigate={onNavigate} />
+      </div>
     </nav>
   )
 }
 
 function OrgName({ collapsed }: { collapsed: boolean }) {
-  const { organization } = useOrganization()
+  const { me } = useMe()
   if (collapsed) return null
   return (
     <div className="min-w-0">
-      <p className="truncate text-sm font-semibold text-white">{organization?.name ?? 'Conxa'}</p>
-      <p className="truncate text-xs text-zinc-500">Workspace</p>
+      <p className="truncate text-sm font-semibold text-white">{me?.workspace.name ?? 'Conxa'}</p>
+      <p className="truncate text-xs text-zinc-400">Admin</p>
     </div>
   )
 }
@@ -166,29 +176,19 @@ function DesktopSidebar({ collapsed, setCollapsed }: { collapsed: boolean; setCo
             </Button>
           </div>
         )}
-        <SidebarNav groups={[operateNavGroup]} collapsed={collapsed} />
-        <div className="mt-auto border-t border-white/8 pt-3">
-          <SidebarNav groups={[manageNavGroup]} collapsed={collapsed} />
-          {!collapsed && (
-            <p className="px-3 pt-3 text-[11px] leading-relaxed text-zinc-600">
-              <Link href="/docs/terms" className="hover:text-zinc-400">
-                Terms
-              </Link>
-              {' · '}
-              <Link href="/docs/privacy" className="hover:text-zinc-400">
-                Privacy
-              </Link>
-            </p>
-          )}
-        </div>
+        <SidebarNav collapsed={collapsed} />
       </div>
+      <AccountButton collapsed={collapsed} />
     </aside>
   )
 }
 
 export function AppChrome({ children }: { children: ReactNode }) {
+  const router = useRouter()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const meQ = useQuery({ queryKey: queryKeys.me, queryFn: fetchMe, retry: false })
+  const code = meQ.error instanceof ApiError ? meQ.error.code : undefined
 
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(SIDEBAR_KEY) === 'true')
@@ -197,6 +197,16 @@ export function AppChrome({ children }: { children: ReactNode }) {
   useEffect(() => {
     window.localStorage.setItem(SIDEBAR_KEY, collapsed ? 'true' : 'false')
   }, [collapsed])
+
+  // An employee email never sees the dashboard; an unfinished company profile goes back to the form.
+  useEffect(() => {
+    if (code === 'employee_email') router.replace('/employee-email')
+    else if (code === 'profile_incomplete') router.replace('/onboarding')
+  }, [code, router])
+
+  if (meQ.isPending || code === 'employee_email' || code === 'profile_incomplete') {
+    return <div className="h-dvh bg-[#0a0c0f]" aria-busy="true" />
+  }
 
   return (
     <div className="h-dvh overflow-hidden bg-[#0a0c0f] text-zinc-100">
@@ -212,17 +222,16 @@ export function AppChrome({ children }: { children: ReactNode }) {
         <DesktopSidebar collapsed={collapsed} setCollapsed={setCollapsed} />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {/* Mobile-only topbar — desktop merges the account controls into the page header */}
+          {/* Mobile-only top bar; on desktop the page header carries Refresh and the bell */}
           <header className="sticky top-0 z-30 border-b border-white/8 bg-[#0b0d10]/88 backdrop-blur md:hidden">
             <div className="flex min-h-14 items-center gap-3 px-4 sm:px-6">
-              {/* Mobile nav sheet */}
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
                   <Button
                     type="button"
                     variant="outline"
                     size="icon-sm"
-                    className="border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08] md:hidden"
+                    className="min-h-11 min-w-11 border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08] md:hidden"
                     aria-label="Open navigation"
                   >
                     <Menu className="size-4" />
@@ -233,51 +242,20 @@ export function AppChrome({ children }: { children: ReactNode }) {
                     <div className="flex items-center gap-3">
                       <ProductMark />
                       <div>
-                        <SheetTitle className="text-white">Conxa</SheetTitle>
-                        <SheetDescription className="text-zinc-500">Workspace</SheetDescription>
+                        <SheetTitle className="text-white">{meQ.data?.workspace.name ?? 'Conxa'}</SheetTitle>
+                        <SheetDescription className="text-zinc-400">Admin</SheetDescription>
                       </div>
                     </div>
                   </SheetHeader>
                   <div className="flex min-h-0 flex-1 flex-col px-3 py-4">
-                    <SidebarNav groups={[operateNavGroup]} collapsed={false} onNavigate={() => setMobileOpen(false)} />
-                    <div className="mt-auto border-t border-white/8 pt-3">
-                      <SidebarNav groups={[manageNavGroup]} collapsed={false} onNavigate={() => setMobileOpen(false)} />
-                    </div>
+                    <SidebarNav collapsed={false} onNavigate={() => setMobileOpen(false)} />
                   </div>
+                  <AccountButton onOpen={() => setMobileOpen(false)} />
                 </SheetContent>
               </Sheet>
 
               <div className="flex-1" />
-
-              {/* Org switcher */}
-              <OrganizationSwitcher
-                hidePersonal
-                afterSelectOrganizationUrl="/dashboard"
-                afterCreateOrganizationUrl="/dashboard"
-                appearance={{
-                  ...clerkAppearance,
-                  elements: {
-                    ...clerkAppearance.elements,
-                    rootBox: 'text-zinc-300',
-                    organizationSwitcherTrigger:
-                      'flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.06] transition-colors',
-                    organizationSwitcherPopoverCard: 'bg-[#0d0f12] border border-white/10 shadow-xl',
-                    organizationSwitcherPopoverActionButton: 'text-zinc-300 hover:bg-white/5',
-                    organizationPreviewTextContainer: 'text-zinc-200',
-                  },
-                }}
-              />
-
-              <UserButton
-                appearance={{
-                  ...clerkAppearance,
-                  elements: {
-                    ...clerkAppearance.elements,
-                    avatarBox: 'size-8',
-                    userButtonAvatarBox: 'size-8',
-                  },
-                }}
-              />
+              <HeaderTools />
             </div>
           </header>
 
@@ -286,6 +264,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
           <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <SettingsDialog />
+      </Suspense>
     </div>
   )
 }

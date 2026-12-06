@@ -93,7 +93,7 @@ export function UpgradeRequired() {
         <path d="M26 33.25V37" stroke="var(--tier-3)" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
       <div>
-        <p className="text-sm font-medium text-zinc-200">Operations analytics isn&apos;t on your plan</p>
+        <p className="text-sm font-medium text-zinc-200">The Dashboard numbers aren&apos;t on your plan</p>
         <p className="mx-auto mt-1.5 max-w-md text-[11px] leading-relaxed text-zinc-500">
           Health, reliability, and recovery data across your deployed workflows is a Team-plan
           feature. Your workflows keep running either way — execution is local and unaffected.

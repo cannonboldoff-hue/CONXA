@@ -118,7 +118,7 @@ export function failingAnswer(failedByWorkflow: number[], totalFailed: number): 
     : `Failures are spread across ${plural(failedByWorkflow.length, 'workflow')}.`
 }
 
-// ── Self-healing ─────────────────────────────────────────────────────────────────────────
+// ── Handled by rules ─────────────────────────────────────────────────────────────────────────
 
 export function healingAnswer(cascade: Pick<TrackingCascade, 'entered_recovery' | 'healed' | 'heal_rate'>): string {
   const { entered_recovery: entered, healed } = cascade

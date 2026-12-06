@@ -20,9 +20,13 @@ export type MeResponse = {
     id: string
     email?: string | null
     name?: string | null
+    first_name?: string | null
+    last_name?: string | null
     auth_provider: string
   }
-  workspace: Workspace
+  workspace: Workspace & { is_admin?: boolean }
+  profile?: { phone: string; position: string } | null
+  memberships?: number
   auth_required: boolean
   identity_source?: 'trusted_proxy' | 'clerk_jwt' | 'local'
   proxy_identity_trusted?: boolean
@@ -31,6 +35,7 @@ export type MeResponse = {
 
 export type EntitlementMeterKey =
   | 'seats'
+  | 'computers'
   | 'skill_pack_slots'
   | 'compile_credits'
   // "human_edit_tokens" is the legacy wire name, kept for as long as the
@@ -53,7 +58,7 @@ export type EntitlementsResponse = {
   trial_ends_at?: string | null
   trial_expired?: boolean
   wallet?: { compile_credits: number; human_edit_tokens: number; ai_usage_credits: number }
-  meters: Record<EntitlementMeterKey, EntitlementMeter>
+  meters: Partial<Record<EntitlementMeterKey, EntitlementMeter>>
 }
 
 export type SubscriptionResponse = {

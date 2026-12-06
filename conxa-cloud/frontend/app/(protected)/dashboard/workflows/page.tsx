@@ -1,11 +1,6 @@
-import { Suspense } from 'react'
-import { WorkflowsPage } from '@/dashboard/WorkflowsPage'
-import { DashboardSkeleton } from '@/dashboard/DashboardStates'
+import { redirect } from 'next/navigation'
 
-export default function Page() {
-  return (
-    <Suspense fallback={<DashboardSkeleton />}>
-      <WorkflowsPage />
-    </Suspense>
-  )
+// Workflows have their own page.
+export default function Route() {
+  redirect('/workflows')
 }

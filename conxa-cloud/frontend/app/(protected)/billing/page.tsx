@@ -1,5 +1,6 @@
-import { BillingPage } from '@/BillingPage'
+import { redirect } from 'next/navigation'
 
-export default function BillingRoute() {
-  return <BillingPage />
+// Billing is a section of Usage & billing.
+export default function Route() {
+  redirect('/usage#billing')
 }

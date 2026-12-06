@@ -288,6 +288,7 @@ export type TrackingWorkflowVersion = {
 }
 
 export type TrackingWorkflowRow = {
+  needed_person?: number
   company: string
   workflow: string
   runs: number
@@ -429,6 +430,8 @@ export type TrackingWorkflowDetail = {
   failure_codes: TrackingFailureCode[]
   assertion_health: TrackingAssertionRow[]
   recent_runs: TrackingActivityRow[]
+  /** C-7: the honest numbers (docs/Cloud-Dashboard-UIUX-Plan.md section 3). */
+  honest?: import('@/api/adminApi').HonestNumbers
 }
 
 export type TrackingDriftEntry = {
@@ -551,6 +554,10 @@ export type SkillPackVersion = {
   artifact_sha256?: string
   status?: ReleaseStatus
   is_latest: boolean
+  /** C-9 */
+  origin?: 'recorded' | 'edited' | 'ai_fix'
+  made_by?: { email: string; name: string } | null
+  fix_id?: string | null
 }
 
 export type SkillPackVersionsResponse = {
@@ -604,10 +611,12 @@ export type ReleaseResult = { slug: string; skill_slug: string; released: string
 /** The Release/Deploy action — Cloud-only, the only place a "ready" version
  * ever becomes the live stable release. Requires the target version's status
  * to already be "ready" server-side (require_admin-gated, same as rollback). */
-export function releaseVersion(skillSlug: string, version: string): Promise<ReleaseResult> {
+export function releaseVersion(skillSlug: string, version: string, groupId?: string): Promise<ReleaseResult> {
   return apiFetch(
     `/workflows/${RELEASE_GENERATION}/releases/${encodeURIComponent(version)}/release?skill_slug=${encodeURIComponent(skillSlug)}`,
-    { method: 'POST' },
+    groupId
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group_id: groupId }) }
+      : { method: 'POST' },
   ).then((r) => json<ReleaseResult>(r))
 }
 
@@ -679,7 +688,6 @@ export type GroupWorkflowSummary = {
   has_ready_version: boolean
   ready_version: string | null
   archived: boolean
-  auto_approve_ai_fixes?: boolean
 }
 
 export type Group = {
@@ -707,15 +715,6 @@ export function archiveSkill(skillSlug: string): Promise<ArchiveResult> {
     `/workflows/${RELEASE_GENERATION}/skills/archive?skill_slug=${encodeURIComponent(skillSlug)}`,
     { method: 'POST' },
   ).then((r) => json<ArchiveResult>(r))
-}
-
-/** Admin only. Off by default: a fix an AI made while someone ran this workflow waits in Approvals. On: it goes live at once. */
-export function setAiFixPolicy(skillSlug: string, autoApprove: boolean): Promise<{ auto_approve_ai_fixes: boolean }> {
-  return apiFetch(`/workflows/${RELEASE_GENERATION}/ai-fix-policy`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ skill_slug: skillSlug, auto_approve_ai_fixes: autoApprove }),
-  }).then((r) => json<{ auto_approve_ai_fixes: boolean }>(r))
 }
 
 export function unarchiveSkill(skillSlug: string): Promise<ArchiveResult> {

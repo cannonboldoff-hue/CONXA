@@ -47,7 +47,7 @@ export function formatIsoDateTime(value?: string | null, fallback = 'Never'): st
  *  type any string into a ROI assumption, so an unknown code must not throw. */
 export function money(amount: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)
   } catch {
     return `${new Intl.NumberFormat().format(amount || 0)} ${currency}`
   }

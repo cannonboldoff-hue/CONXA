@@ -19,10 +19,13 @@ export function apiFetch(input: string, init?: RequestInit): Promise<Response> {
  *  reference alongside `message`. */
 export class ApiError extends Error {
   requestId?: string
-  constructor(message: string, requestId?: string) {
+  /** The server's machine code (the string `detail`), e.g. `employee_email`. */
+  code?: string
+  constructor(message: string, requestId?: string, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.requestId = requestId
+    this.code = code
   }
 }
 
@@ -36,12 +39,11 @@ function errorFromRaw(raw: string, fallback: string): ApiError {
     // environment is past this change.
     // ponytail: remove the `detail` fallback once backend and frontend are both
     // deployed past this error-contract change (see docs/TRD.md's back-compat table).
+    const code = typeof parsed.detail === 'string' && parsed.detail.trim() ? parsed.detail.trim() : undefined
     if (typeof parsed.message === 'string' && parsed.message.trim()) {
-      return new ApiError(parsed.message.trim(), requestId)
+      return new ApiError(parsed.message.trim(), requestId, code)
     }
-    if (typeof parsed.detail === 'string' && parsed.detail.trim()) {
-      return new ApiError(parsed.detail.trim(), requestId)
-    }
+    if (code) return new ApiError(code, requestId, code)
   } catch {
     // Non-JSON error bodies are common (e.g. plain "Internal Server Error").
   }

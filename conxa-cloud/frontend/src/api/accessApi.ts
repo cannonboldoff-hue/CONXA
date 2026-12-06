@@ -54,11 +54,6 @@ export const revokePerson = (email: string) => send<Person>(`/people/${e(email)}
 export const reinvitePerson = (email: string) => send<Person>(`/people/${e(email)}/reinvite`, 'POST')
 export const reassignPerson = (email: string, to_email: string) =>
   send<Person>(`/people/${e(email)}/reassign`, 'POST', { to_email })
-export const fetchDevices = (email: string) =>
-  get<{ devices: { token_id: string; device_name: string; last_seen: number }[] }>(`/people/${e(email)}/devices`)
-export const removeDevice = (email: string, tokenId: string) =>
-  send(`/people/${e(email)}/devices/${e(tokenId)}`, 'DELETE')
-
 export const fetchGroupAccess = (groupId: string) =>
   get<{ members: Record<string, Perm[]> }>(`/groups/${e(groupId)}/access`)
 export const saveGroupAccess = (groupId: string, members: Record<string, Perm[]>) =>
@@ -79,27 +74,6 @@ export const deleteGroup = (groupId: string, confirm_name: string, state_hash: s
   send(`/groups/${e(groupId)}`, 'DELETE', { confirm_name, state_hash })
 export const restoreGroup = (groupId: string) => send(`/groups/${e(groupId)}/restore`, 'POST')
 
-export type Approvals = {
-  total: number
-  groups: { group_id: string; group_name: string; pending_name: string; is_rename: boolean }[]
-  versions: {
-    skill_slug: string
-    workflow_name: string
-    version: string
-    group_id: string
-    group_name: string
-    group_status: string
-    submitted_by: string
-    release_notes: string
-    tests_passed: boolean
-    is_revision: boolean
-    live_version: string | null
-  }[]
-}
-
-export const fetchApprovals = () => get<Approvals>('/approvals')
-export const decideGroup = (groupId: string, decision: 'approve' | 'reject', reason = '') =>
-  send(`/approvals/groups/${e(groupId)}`, 'POST', { decision, reason })
 export const rejectVersion = (skillSlug: string, version: string, reason: string) =>
   send(`/workflows/v2/releases/${e(version)}/reject?skill_slug=${e(skillSlug)}`, 'POST', { reason })
 

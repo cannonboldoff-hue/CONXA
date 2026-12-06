@@ -1,5 +1,5 @@
-import { UsagePage } from '@/UsagePage'
+import { UsageBillingPage } from '@/UsageBillingPage'
 
 export default function Route() {
-  return <UsagePage />
+  return <UsageBillingPage />
 }

@@ -3,16 +3,13 @@ import { errorMessage } from '@/lib/apiBase'
 import { queryKeys } from '@/lib/queryKeys'
 import {
   displayPlanName,
-  formatMeterValue,
   formatPeriod,
   formatPrice,
   formatUnixDate,
-  meterPercent,
-  meterTone,
   normalizePlan,
 } from '@/billing/billingData'
 
-import { useEffect, useMemo, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
@@ -22,11 +19,8 @@ import {
   CreditCard,
   Loader2,
   Mail,
-  PackageCheck,
   PhoneCall,
   RefreshCw,
-  Users,
-  Wand2,
 } from 'lucide-react'
 import {
   buyAddon,
@@ -42,10 +36,9 @@ import {
 import {
   fetchEntitlements,
   fetchSubscription,
-  type EntitlementMeter,
-  type EntitlementMeterKey,
 } from '@/api/productApi'
-import { PageHeader } from '@/components/layout/PageHeader'
+import { ConfirmSheet } from '@/components/admin/ConfirmSheet'
+import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -57,13 +50,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-
-type UsageMeterConfig = {
-  key: EntitlementMeterKey
-  label: string
-  description: string
-  icon: ComponentType<{ className?: string }>
-}
 
 const SALES_EMAIL = 'founder@conxa.in'
 const SALES_PHONE_DISPLAY = process.env.NEXT_PUBLIC_SALES_PHONE_DISPLAY ?? '+91 9970257247'
@@ -77,41 +63,13 @@ const ENTERPRISE_PLAN: Plan = {
   currency: 'INR',
   period: 'custom',
   features: [
-    'Custom Builder seats',
+    'Custom number of computers',
     'Custom builds',
     'Custom AI tokens',
     'Dedicated onboarding and support',
     'Security review and procurement support',
   ],
 }
-
-const METER_CONFIGS: UsageMeterConfig[] = [
-  {
-    key: 'seats',
-    label: 'Builder seats',
-    description: 'People who build workflows in Conxa',
-    icon: Users,
-  },
-  {
-    key: 'skill_pack_slots',
-    label: 'Published workflows',
-    description: 'Workflows released to your groups',
-    icon: PackageCheck,
-  },
-  {
-    key: 'compile_credits',
-    label: 'Builds',
-    description: 'Fresh workflow compiles',
-    icon: Code2,
-  },
-  {
-    key: 'ai_usage_credits',
-    label: 'AI credits',
-    description: 'AI-assisted repairs, edits, chat and list reading on Conxa’s AI',
-    icon: Wand2,
-  },
-]
-
 
 // Server codes in plain words. Nothing is charged when checkout fails to open.
 function checkoutError(error: unknown, fallback: string) {
@@ -121,10 +79,11 @@ function checkoutError(error: unknown, fallback: string) {
   return `${fallback} Nothing was charged. Please try again or contact us.`
 }
 
-export function BillingPage() {
+export function BillingSection() {
   const queryClient = useQueryClient()
   const [processingTier, setProcessingTier] = useState<string | null>(null)
   const [yearly, setYearly] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
 
   const plansQuery = useQuery({
     queryKey: queryKeys.billingPlans,
@@ -195,7 +154,7 @@ export function BillingPage() {
     const hasEnterprise = remotePlans.some((plan) => normalizePlan(plan.tier) === 'enterprise')
     const visiblePlans = hasEnterprise ? remotePlans : [...remotePlans, ENTERPRISE_PLAN]
     return [...visiblePlans].sort((a, b) => {
-      const order = ['free', 'starter', 'pro', 'enterprise']
+      const order = ['free', 'starter', 'company', 'pro', 'enterprise']
       return order.indexOf(normalizePlan(a.tier)) - order.indexOf(normalizePlan(b.tier))
     })
   }, [plansQuery.data?.plans])
@@ -220,9 +179,9 @@ export function BillingPage() {
   }
 
   async function cancelPlan() {
-    if (!window.confirm('Cancel your subscription? It will not renew. There is no refund for the current period.')) return
     try {
       await cancelSubscription()
+      setConfirmCancel(false)
       await refreshBilling()
     } catch {
       toast.error('The subscription could not be cancelled. Nothing changed. Please try again or contact us.')
@@ -232,7 +191,7 @@ export function BillingPage() {
   async function subscribe(tier: string) {
     const normalizedTier = normalizePlan(tier)
 
-    const checkoutTiers: readonly CheckoutTier[] = ['starter', 'pro']
+    const checkoutTiers: readonly CheckoutTier[] = ['starter', 'company', 'pro']
     if (!checkoutTiers.includes(normalizedTier as CheckoutTier)) {
       toast.info('This plan does not require checkout.')
       return
@@ -284,34 +243,8 @@ export function BillingPage() {
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-[#0b0d10]">
-      <PageHeader
-        title="Billing"
-        description="Plans and payment controls."
-        info="Plans, usage, and payment controls for this workspace."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="cursor-pointer border-white/8 bg-white/[0.03] text-zinc-200 hover:bg-white/[0.06] disabled:cursor-not-allowed"
-              onClick={refreshBilling}
-              disabled={plansQuery.isFetching || subscriptionQuery.isFetching || entitlementsQuery.isFetching}
-            >
-              <RefreshCw
-                className={`mr-2 h-4 w-4 ${
-                  plansQuery.isFetching || subscriptionQuery.isFetching || entitlementsQuery.isFetching
-                    ? 'animate-spin'
-                    : ''
-                }`}
-              />
-              Refresh
-            </Button>
-          </div>
-        }
-      />
-
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6">
+    <div>
+      <div className="flex w-full flex-col gap-4">
         {hasError ? (
           <BillingErrorBanner
             onRetry={refreshBilling}
@@ -320,28 +253,6 @@ export function BillingPage() {
             }
           />
         ) : null}
-
-        <section className="space-y-3">
-          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-white">Workspace Usage</h2>
-              <p className="text-xs text-zinc-500">
-                Customer-visible meters for the current billing cycle.
-              </p>
-            </div>
-            {/* removed workspace badge per request */}
-          </div>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {METER_CONFIGS.map((config) => (
-              <UsageMeterCard
-                key={config.key}
-                config={config}
-                meter={entitlements?.meters?.[config.key]}
-                loading={entitlementsQuery.isLoading}
-              />
-            ))}
-          </div>
-        </section>
 
         <CompileCreditAddonPanel
           wallet={entitlements?.wallet ?? { compile_credits: 0, human_edit_tokens: 0, ai_usage_credits: 0 }}
@@ -359,9 +270,9 @@ export function BillingPage() {
               </p>
             </div>
             {plansQuery.data?.annual_available ? (
-              <label className="flex items-center gap-2 text-xs text-zinc-300">
-                <input type="checkbox" checked={yearly} onChange={(event) => setYearly(event.target.checked)} />
-                Pay yearly (2 months free)
+              <label htmlFor="pay-yearly" className="flex items-center gap-2 text-xs text-zinc-300">
+                <Switch id="pay-yearly" checked={yearly} onCheckedChange={setYearly} />
+                <span>Pay yearly (2 months free)</span>
               </label>
             ) : null}
           </div>
@@ -383,7 +294,7 @@ export function BillingPage() {
           )}
         </section>
 
-        {subscription?.status === 'active' && (currentPlan === 'starter' || currentPlan === 'pro') ? (
+        {subscription?.status === 'active' && (currentPlan === 'starter' || currentPlan === 'company' || currentPlan === 'pro') ? (
           <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
             {subscription.cancel_at_period_end ? (
               <span>
@@ -393,7 +304,7 @@ export function BillingPage() {
             ) : (
               <>
                 <span>You can cancel any time. Your plan stays until the end of the period you paid for.</span>
-                <Button variant="outline" size="sm" onClick={() => void cancelPlan()}>
+                <Button variant="outline" size="sm" className="min-h-11 sm:min-h-7" onClick={() => setConfirmCancel(true)}>
                   Cancel subscription
                 </Button>
               </>
@@ -401,105 +312,22 @@ export function BillingPage() {
           </div>
         ) : null}
 
+        <ConfirmSheet
+          open={confirmCancel}
+          onOpenChange={setConfirmCancel}
+          title="Cancel your plan?"
+          sentence={`Your plan stays until ${formatUnixDate(subscription?.current_period_end)}, then returns to Trial.`}
+          confirmLabel="Cancel plan"
+          destructive
+          onConfirm={() => void cancelPlan()}
+        />
+
         <PaymentOperationsPanel
           currentPlan={currentPlan}
           currentPeriodEnd={subscription?.current_period_end}
         />
-      </main>
+      </div>
     </div>
-  )
-}
-
-function UsageMeterCard({
-  config,
-  meter,
-  loading,
-}: {
-  config: UsageMeterConfig
-  meter?: EntitlementMeter
-  loading?: boolean
-}) {
-  const Icon = config.icon
-  const percent = meterPercent(meter)
-  const tone = meterTone(meter)
-  const progressClass =
-    tone === 'danger'
-      ? 'bg-red-500'
-      : tone === 'warning'
-        ? 'bg-amber-400'
-        : 'bg-cyan-400/80'
-  const statusLabel =
-    tone === 'danger' ? 'Exhausted' : tone === 'warning' ? 'Near limit' : meter?.unlimited ? 'Unlimited' : 'Available'
-
-  return (
-    <Card className="gap-0 border-white/8 bg-white/[0.025] py-0 shadow-none">
-      <CardContent className="flex min-h-[9.25rem] flex-col p-4">
-        <div className="flex min-h-9 items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-white">{config.label}</p>
-            <p className="mt-1 truncate text-[11px] leading-none text-zinc-500">
-              {config.description}
-            </p>
-          </div>
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/8 bg-white/[0.03] text-zinc-400">
-            <Icon className="h-3.5 w-3.5" />
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="mt-auto space-y-3 pt-5">
-            <div className="h-7 w-24 animate-pulse rounded bg-white/8" />
-            <div className="h-1.5 w-full animate-pulse rounded-full bg-white/8" />
-            <div className="flex items-center justify-between">
-              <div className="h-3 w-16 animate-pulse rounded bg-white/8" />
-              <div className="h-3 w-24 animate-pulse rounded bg-white/8" />
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="mt-5 flex items-end justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-baseline gap-1.5 tabular-nums">
-                  <span className="text-2xl font-semibold leading-none tracking-tight text-white">
-                    {formatMeterValue(meter?.used, config.key)}
-                  </span>
-                  <span className="text-sm font-medium leading-none text-zinc-600">/</span>
-                  <span className="truncate text-sm font-medium leading-none text-zinc-300">
-                    {formatMeterValue(meter?.limit, config.key)}
-                  </span>
-                </div>
-              </div>
-              <Badge
-                variant="outline"
-                className={
-                  tone === 'danger'
-                    ? 'h-6 rounded-full border-red-500/40 bg-red-500/10 px-2 text-[11px] text-red-200'
-                    : tone === 'warning'
-                      ? 'h-6 rounded-full border-amber-500/40 bg-amber-500/10 px-2 text-[11px] text-amber-200'
-                      : 'h-6 rounded-full border-cyan-400/30 bg-white/[0.03] px-2 text-[11px] text-cyan-300'
-                }
-              >
-                {statusLabel}
-              </Badge>
-            </div>
-            <div className="mt-auto pt-4">
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                <div
-                  className={`h-1.5 rounded-full transition-all ${progressClass}`}
-                  style={{ width: meter?.unlimited ? '100%' : `${percent}%` }}
-                />
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3 text-[11px] leading-none text-zinc-500">
-                <span className="shrink-0">{meter?.unlimited ? 'No cap' : `${percent}% used`}</span>
-                <span className="truncate text-right">
-                  {formatMeterValue(meter?.remaining, config.key)} remaining
-                </span>
-              </div>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
   )
 }
 
@@ -632,7 +460,7 @@ function PlanCard({
   const isCurrent = tier === currentPlan
   const isRecommended = tier === 'starter'
   const isEnterprise = tier === 'enterprise'
-  const isPaidCheckoutPlan = tier === 'starter' || tier === 'pro'
+  const isPaidCheckoutPlan = tier === 'starter' || tier === 'company' || tier === 'pro'
   const isProcessing = processingTier === tier
   const disabled =
     isCurrent ||
@@ -805,7 +633,7 @@ function PaymentOperationsPanel({
       <CardHeader className="border-b border-white/8 p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <CardTitle className="text-base text-white">Billing Operations</CardTitle>
+            <CardTitle className="text-base text-white">Payments</CardTitle>
             <p className="mt-0.5 text-xs text-zinc-500">Payment readiness and account timing.</p>
           </div>
           <div className="rounded-md border border-white/8 bg-black/20 p-1.5 text-zinc-400">
@@ -825,7 +653,7 @@ function PaymentOperationsPanel({
         <div className="rounded-md border border-white/8 bg-black/20 p-2.5">
           <p className="text-sm font-medium text-cyan-300">Metering policy</p>
           <p className="mt-1.5 text-xs text-zinc-500">
-            Workflow creation and recording stay unlimited. Only Builder seats, computers, builds and AI credits are limited. People who only run workflows are unlimited.
+            Workflow creation and recording stay unlimited. Only computers, builds and AI credits are limited. Everyone in your company can be invited.
           </p>
         </div>
       </CardContent>

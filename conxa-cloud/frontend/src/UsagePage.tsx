@@ -3,10 +3,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchBreakdown, fetchCompiles, type CompileUsage } from '@/api/accessApi'
-import { fetchEntitlements } from '@/api/productApi'
-import { PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/product/ProductPrimitives'
-import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { errorMessage } from '@/lib/apiBase'
 
 const VIEWS = [
@@ -25,43 +23,32 @@ function part(p?: { input_tokens: number; output_tokens: number }) {
   return p ? millions(p.input_tokens + p.output_tokens) : '–'
 }
 
-export function UsagePage() {
+export function UsageSection() {
   const [by, setBy] = useState<(typeof VIEWS)[number]['key']>('user')
-  const entitlementsQ = useQuery({ queryKey: ['entitlements'], queryFn: fetchEntitlements })
   const breakdownQ = useQuery({ queryKey: ['usage', by], queryFn: () => fetchBreakdown(by) })
   const compilesQ = useQuery({ queryKey: ['usage-compiles'], queryFn: fetchCompiles })
-  const ai = entitlementsQ.data?.meters.ai_usage_credits ?? entitlementsQ.data?.meters.human_edit_tokens
-  const compile = entitlementsQ.data?.meters.compile_credits
 
   return (
-    <div className="h-full overflow-y-auto">
-      <PageHeader title="Usage" description="AI tokens and builds this period." />
-      <main className="flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border border-white/8 bg-white/[0.03] px-4 py-3">
-            <p className="text-xs text-zinc-500">AI tokens used</p>
-            <p className="text-lg font-semibold text-white">
-              {ai ? `${millions(ai.used)}${ai.limit ? ` of ${millions(ai.limit)}` : ''}` : '–'}
-            </p>
-            <p className="text-xs text-zinc-500">{ai?.remaining != null ? `${millions(ai.remaining)} left` : ''}</p>
-          </div>
-          <div className="rounded-lg border border-white/8 bg-white/[0.03] px-4 py-3">
-            <p className="text-xs text-zinc-500">Builds used</p>
-            <p className="text-lg font-semibold text-white">
-              {compile ? `${compile.used}${compile.limit ? ` of ${compile.limit}` : ''}` : '–'}
-            </p>
-            <p className="text-xs text-zinc-500">{compile?.remaining != null ? `${compile.remaining} left` : ''}</p>
-          </div>
-        </div>
+    <div className="flex w-full flex-col gap-4">
         <p className="text-xs text-zinc-500">
           AI agents such as Claude use your own AI subscription, so their runs use no Conxa tokens.
         </p>
 
-        <div className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-label="Show usage" className="inline-flex w-fit rounded-lg border border-white/8 bg-white/[0.03] p-0.5">
           {VIEWS.map((view) => (
-            <Button key={view.key} size="sm" variant={by === view.key ? 'default' : 'outline'} onClick={() => setBy(view.key)}>
+            <button
+              key={view.key}
+              type="button"
+              role="radio"
+              aria-checked={by === view.key}
+              onClick={() => setBy(view.key)}
+              className={cn(
+                'min-h-11 rounded-md px-3 text-xs outline-none focus-visible:outline-2 focus-visible:outline-cyan-400/70 md:min-h-7',
+                by === view.key ? 'bg-white/[0.1] text-white' : 'text-zinc-400 hover:text-zinc-100',
+              )}
+            >
               {view.label}
-            </Button>
+            </button>
           ))}
         </div>
         {breakdownQ.isLoading ? (
@@ -118,7 +105,6 @@ export function UsagePage() {
             <p className="pt-2 text-xs text-zinc-500">* Part of this was estimated because the provider reported no count.</p>
           </div>
         </details>
-      </main>
     </div>
   )
 }

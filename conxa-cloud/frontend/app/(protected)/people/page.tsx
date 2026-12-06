@@ -1,5 +1,6 @@
-import { PeoplePage } from '@/PeoplePage'
+import { redirect } from 'next/navigation'
 
+// People moved into Approvals.
 export default function Route() {
-  return <PeoplePage />
+  redirect('/approvals')
 }

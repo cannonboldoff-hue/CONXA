@@ -1,8 +1,10 @@
 'use client'
 
-import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
+import { fetchGroupsSummary } from '@/api/adminApi'
 import { fetchTrackingRun } from '@/api/workflowsApi'
+import { Breadcrumb } from '@/components/layout/Breadcrumb'
+import { useWorkflowRow } from '@/workflows/useWorkflowRow'
 import { queryKeys } from '@/lib/queryKeys'
 import { ExecutionFlow } from '@/components/viz/ExecutionFlow'
 import { STATUS_COLORS } from '@/components/viz/chartTheme'
@@ -18,8 +20,11 @@ const STATUS = {
   running: { label: 'Running', text: 'text-cyan-300', dot: 'var(--tier-4)' },
 } as const
 
-export function RunDetailPage({ company, runId }: { company: string; runId: string }) {
+export function RunDetailPage({ company, runId, groupId, skillSlug }: { company: string; runId: string; groupId: string; skillSlug: string }) {
   const [range] = useRange()
+  const { row } = useWorkflowRow(groupId, skillSlug, range)
+  const groups = useQuery({ queryKey: ['groups-summary', range], queryFn: () => fetchGroupsSummary(range), retry: false })
+  const groupName = groups.data?.groups.find((g) => g.group_id === (row?.group_id ?? groupId))?.name ?? 'Group'
   const run = useQuery({
     queryKey: queryKeys.trackingRun(company, runId),
     queryFn: () => fetchTrackingRun(company, runId),
@@ -32,7 +37,10 @@ export function RunDetailPage({ company, runId }: { company: string; runId: stri
   const data = run.data
   const summary = data.summary
   const status = STATUS[summary?.status ?? 'running'] ?? STATUS.running
-  const workflowHref = `/dashboard/workflows/${encodeURIComponent(company)}/${encodeURIComponent(data.workflow_id)}?range=${range}`
+  const groupHref = `/workflows/${encodeURIComponent(row?.group_id ?? groupId)}`
+  const workflowHref = `${groupHref}/${encodeURIComponent(skillSlug)}`
+  const workflowName = row?.name ?? data.workflow_id
+  const when = summary?.started_at ? new Date(summary.started_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : data.run_id.slice(0, 8)
   const repaired = data.steps.filter((s) => s.status === 'recovered').length
   const reached = data.steps.filter((s) => s.status !== 'not_reached' && s.status !== 'failed').length
 
@@ -40,17 +48,7 @@ export function RunDetailPage({ company, runId }: { company: string; runId: stri
     <DashboardPageBody>
       <section aria-label="Summary" className="space-y-9">
         <div className="space-y-5">
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-zinc-400">
-            <Link href={`/dashboard/workflows?range=${range}`} className="transition-colors hover:text-zinc-100">
-              Workflows
-            </Link>
-            <span aria-hidden>/</span>
-            <Link href={workflowHref} className="truncate transition-colors hover:text-zinc-100">
-              {data.workflow_id}
-            </Link>
-            <span aria-hidden>/</span>
-            <span className="text-zinc-100">Run {data.run_id.slice(0, 8)}</span>
-          </nav>
+          <Breadcrumb items={[{ label: 'Workflows', href: '/workflows' }, { label: groupName, href: groupHref }, { label: workflowName, href: workflowHref }, { label: `Run of ${when}` }]} />
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-2xl font-semibold tracking-[-0.02em] text-zinc-100 sm:text-3xl">{runTitle(data)}</h2>
             <span className={`inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1 text-xs ${status.text}`}>

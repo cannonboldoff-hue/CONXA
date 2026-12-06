@@ -1,10 +1,7 @@
-import { WorkflowReleasePage } from '@/WorkflowReleasePage'
+import { redirect } from 'next/navigation'
 
-export default async function WorkflowReleaseRoute({
-  params,
-}: {
-  params: Promise<{ groupId: string; skillSlug: string }>
-}) {
+// The workflow page moved under Workflows.
+export default async function Route({ params }: { params: Promise<{ groupId: string; skillSlug: string }> }) {
   const { groupId, skillSlug } = await params
-  return <WorkflowReleasePage groupId={groupId} skillSlug={skillSlug} />
+  redirect(`/workflows/${groupId}/${skillSlug}?tab=versions`)
 }
