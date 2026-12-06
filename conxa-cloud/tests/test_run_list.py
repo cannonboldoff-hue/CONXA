@@ -242,3 +242,49 @@ def test_a_confirmed_reading_is_what_every_row_is_given_and_is_part_of_the_lists
     seen = []
     one.step(lambda v: seen.append(v) or {"ok": True, "message": "Done."})
     assert seen == [{"due": "2026-01-05"}]
+
+
+def test_a_row_with_more_values_than_columns_is_refused_not_cut(tmp_path):
+    with pytest.raises(run_list.ListError, match="Row 2 has more values"):
+        run_list.read_table(_csv(tmp_path, "Client,Amount\nAcme,Rs 4,85,000\n"))
+    assert run_list.read_table(_csv(tmp_path, 'Client,Amount\nAcme,"Rs 4,85,000"\n'))[1] == [{"Client": "Acme", "Amount": "Rs 4,85,000"}]
+    assert run_list.read_table(_csv(tmp_path, "Client,Amount,\nAcme,5,\n"))[1] == [{"Client": "Acme", "Amount": "5"}]
+
+
+@pytest.mark.parametrize("value,decimal,thousands", [
+    ("1,5", ".", ","), ("12,50", ".", ","), ("1.234,56", ".", ","), ("1.5", ",", "."), ("1,2,3", ".", ","),
+])
+def test_a_thousands_mark_out_of_place_is_never_just_deleted(value, decimal, thousands):
+    with pytest.raises(run_list.ListError):
+        run_list.normalize(value, {"kind": "number", "decimal": decimal, "thousands": thousands})
+
+
+@pytest.mark.parametrize("value,decimal,thousands,want", [
+    ("Rs 4,85,000", ".", ",", "485000"), ("₹1,49,999.50", ".", ",", "149999.50"), ("12,34,567", ".", ",", "1234567"),
+    ("-1,000", ".", ",", "-1000"), ("1 234,5", ",", " ", "1234.5"),
+])
+def test_currency_marks_and_indian_grouping_are_read(value, decimal, thousands, want):
+    assert run_list.normalize(value, {"kind": "number", "decimal": decimal, "thousands": thousands}) == want
+
+
+def test_a_rupee_column_gets_a_reading_offered():
+    assert run_list.infer_reading(["Rs 4,85,000.50", "Rs 900.00"]) == {"kind": "number", "decimal": ".", "thousands": ","}
+    ask = run_list.readings_payload(["Amount"], [{"Amount": "Rs 4,85,000"}], {"amount": "Amount"}, [{"name": "amount"}])
+    assert ask and "Rs 4,85,000" in ask["user_text"]
+
+
+def test_the_results_file_runs_no_formula_from_the_list(tmp_path):
+    path = _csv(tmp_path, 'A,B,C,D\n"=HYPERLINK(""http://evil"",""x"")",@SUM(1),-500,+91\n')
+    batch = run_list.open_batch(tmp_path / "j", path, "w", "pay", {"a": "A"})
+    batch.step(lambda v: {"ok": True, "message": "Done."})
+    row = list(csv.reader((tmp_path / f"{path.stem} - results.csv").read_text(encoding="utf-8-sig").splitlines()))[1]
+    assert row[:4] == ["'=HYPERLINK(\"http://evil\",\"x\")", "'@SUM(1)", "-500", "+91"]
+
+
+def test_a_utf16_file_is_read_and_a_binary_one_refused(tmp_path):
+    path = tmp_path / "u.tsv"
+    path.write_bytes("Client\tAmount\nAcme\t5\n".encode("utf-16"))
+    assert run_list.read_table(path)[0] == ["Client", "Amount"]
+    path.write_bytes("Client\tAmount\nAcme\t5\n".encode("utf-16-le"))
+    with pytest.raises(run_list.ListError, match="not a text list"):
+        run_list.read_table(path)

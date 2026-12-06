@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>LF record</title><body style="font:15px sans-serif;margin:32px">
+<h1>Recorder checks</h1>
+<label>User <input id="u" placeholder="User"></label><label>Password <input id="p" type="password" placeholder="Password"></label>
+<button id="menu">Wrong menu</button><button id="back">Back</button><button id="go">Show list</button><button id="dbl">Refresh view</button>
+<button id="ghost" onclick="document.title='x'">Auto button</button><p id="o"></p><div style="height:2500px"></div><button id="low">Bottom action</button>
+<script>
+document.getElementById('go').onclick=()=>{document.getElementById('o').textContent='List shown';setTimeout(()=>{document.getElementById('ghost').click();document.getElementById('u').dispatchEvent(new Event('input',{bubbles:true}))},300)};
+</script>

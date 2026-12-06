@@ -14,6 +14,9 @@ from typing import Any
 # or a pause for a person.
 ALLOWED_TYPES = frozenset({"click", "fill", "type", "select", "select_option", "set_radio", "set_checkbox", "press_key", "check", "uncheck"})
 MAX_REPLACED = 20
+# Everything a replacement step may carry (compiler/ai_fix.py builds these; `selector` is its display form). No policy,
+# address or "skip if missing" can ride in on a fix.
+_FIX_KEYS = frozenset({"type", "tab", "origin", "target", "identity_bundle", "intent", "value", "input_binding", "destructive", "selector"})
 
 
 class AiFixRefused(Exception):
@@ -22,9 +25,9 @@ class AiFixRefused(Exception):
         self.code = code
 
 
-def check(live: Any, fixed: Any, first: int, last: int) -> int:
+def check(live: Any, fixed: Any, first: int, last: int) -> list[dict[str, Any]]:
     """Raise AiFixRefused unless ``fixed`` is ``live`` with steps ``first``..``last`` (counted from 0, both included)
-    replaced. Returns how many steps the fix put in their place."""
+    replaced. Returns the steps the fix put in their place."""
     if not isinstance(live, list) or not isinstance(fixed, list):
         raise AiFixRefused("ai_fix_not_steps")
     if not (isinstance(first, int) and isinstance(last, int) and 0 <= first <= last < len(live)) or last - first + 1 > MAX_REPLACED:
@@ -37,9 +40,14 @@ def check(live: Any, fixed: Any, first: int, last: int) -> int:
     inside = fixed[first:len(fixed) - len(after)]
     if not inside:
         raise AiFixRefused("ai_fix_removes_steps")
+    replaced_irreversible = any(isinstance(s, dict) and s.get("destructive") is True for s in live[first:last + 1])
     for step in inside:
         if not isinstance(step, dict) or step.get("type") not in ALLOWED_TYPES:
             raise AiFixRefused("ai_fix_step_not_allowed")
-        if step.get("destructive") is True and not any(isinstance(s, dict) and s.get("destructive") is True for s in live[first:last + 1]):
+        if set(step) - _FIX_KEYS:
+            raise AiFixRefused("ai_fix_step_field_not_allowed")
+        if step.get("destructive") is True and not replaced_irreversible:
             raise AiFixRefused("ai_fix_adds_irreversible_step")
-    return len(inside)
+    if replaced_irreversible and not any(s.get("destructive") is True for s in inside):
+        raise AiFixRefused("ai_fix_drops_irreversible_step")
+    return inside

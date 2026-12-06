@@ -122,4 +122,22 @@ function faultMessage(fault) {
   return fault.source === "text" ? `${lead}${where}: "${fault.evidence}"` : `${lead} (${fault.evidence})`;
 }
 
-module.exports = { KINDS, classifyFault, alertFault, classifyCompletionFailure, faultMessage, statusKind, NEEDS_ACTED };
+/** After the plan's last acting step looked finished: did it land on a refusal or a sign-in page that was not there
+ * before the action? `before`/`after` are faultProbe() results; before = null when there is nothing to compare with. */
+function wallAfter(before, after, { signInPath = false, landedAsRecorded = false, signsOut = false } = {}) {
+  const b = before || {};
+  const a = after || {};
+  const words = (p) => [...(p.alerts || []), ...(p.invalid || []), ...(p.fields || []).map((f) => f && f.text)].map(short);
+  const old = new Set(words(b));
+  const fresh = words(a).filter((t) => t && !old.has(t));
+  const signedOutOnPurpose = landedAsRecorded || signsOut;
+  const typed = classifyFault({ alerts: fresh, mayHaveActed: true });
+  // "No results found" is a normal answer to a search, never a refusal here.
+  if (typed && typed.kind !== "not_found" && !(typed.kind === "auth_expired" && signedOutOnPurpose)) return typed;
+  if (fresh.length && (a.invalidCount || 0) > (b.invalidCount || 0)) return { kind: "validation", source: "text", evidence: fresh[0] };
+  const askedToSignIn = a.passwordBox && !b.passwordBox && (signInPath || TEXT_RULES[0][1].test(String(a.heading || "")));
+  if (askedToSignIn && !signedOutOnPurpose) return { kind: "auth_expired", source: "page", evidence: "the page now asks to sign in" };
+  return null;
+}
+
+module.exports = { KINDS, classifyFault, alertFault, classifyCompletionFailure, wallAfter, faultMessage, statusKind, NEEDS_ACTED };

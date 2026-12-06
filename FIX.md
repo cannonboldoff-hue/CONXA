@@ -2,6 +2,54 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Cookie notices may be accepted, agreements never — 2026-12-06**
+When something covered the page, Conxa pressed any "Accept" it knew, even on a page asking you to accept terms of service, and could press a button like "Close account" because it contained the word "Close". Now it first reads the box around the button. It accepts only an ordinary cookie notice, never terms or any other agreement, and closes other pop-ups only with a plain "Close" or "Cancel".
+— 2026-12-06
+
+**A renamed button is no longer swapped for a different one — 2026-12-06**
+If the button Conxa had learned disappeared, it could click the only other button under the same heading, even "Close my account". It now takes a renamed button only when the new name still shares a word with the old one ("Show details" and "Show all details"), and never one that reads like deleting or paying. Otherwise the run stops and says which step.
+— 2026-12-06
+
+**A click that only sent a background request is not called "Done" — 2026-12-06**
+After an ordinary last click, a website could send a hidden request and show nothing, and Conxa said "Done". It now says "Done, please check" when you are watching, and stops and alerts when the run was scheduled. Steps that cannot be undone, and steps with their own checks, are judged as before.
+— 2026-12-06
+
+**The same list dropped again is not run again — 2026-12-06**
+Putting an identical list into a scheduled folder a second time used to report "All finished" although nothing ran. Conxa now runs nothing, tells you plainly that every row had already run, and puts the file away. To run it again, open it in Conxa and choose to start over.
+— 2026-12-06
+
+**The video step and the screens speak plainly — 2026-12-06**
+On a server without the video service, Conxa kept retrying for a whole day, showing an internal code and no buttons. It now says the service is not set up and offers to try again or record again. The Publish page and the web dashboard also use today's names and plain words, with technical details tucked behind a Details line.
+— 2026-12-06
+
+**Schedules for days that never come are refused — 2026-12-06**
+You could set a schedule for 31 February, or type a time that makes no sense, and it would simply never run. Conxa now refuses it and says why. Two rules for reading dates and amounts on websites, and for finding a row across pages, were also corrected before they are switched on.
+— 2026-12-06
+
+**A repair made by AI cannot slip anything extra in — 2026-12-06**
+A repaired workflow sent to the cloud could quietly lose the mark that a step cannot be undone, carry extra settings, or arrive in a shape that would break every computer. The cloud now refuses these and builds the new version from the live one, changing only the repaired steps. Your admin still decides what goes live.
+— 2026-12-06
+
+**Clearer reasons when a run stops, and fewer false alarms — 2026-12-06**
+An error page saved in place of your file now counts as a failed download, and a box the website quietly rewrote is caught before the last button is pressed. Most runs warned that the website "may have been redesigned" when it had not, and ordinary problems were reported as "Something unexpected went wrong". The warning now appears only when it should, and the message says what actually happened.
+— 2026-12-06
+
+**Lists are read exactly as written, or refused — 2026-12-06**
+An amount like Rs 4,85,000 could be silently cut to Rs 4, other amounts could change when read, and an old kind of spreadsheet text file came out as nonsense. Conxa now reads rupee amounts correctly, stops with the row number when something does not fit, and keeps formulas in a list from running in the results file. A scheduled list also waits for a file that is still being saved, and tells you which row to check by hand if Conxa closed in the middle of it.
+— 2026-12-06
+
+**"Done" is no longer said over an error or a sign-in page — 2026-12-06**
+After the last step, a website could show a red "not registered" message, throw you back to its sign-in page or ask for a robot check, and Conxa still reported success. It now looks once more after the last step and stops with the website's own words. Steps that send something also no longer sit for half a minute when the website has already answered.
+— 2026-12-06
+
+**Conxa no longer picks a look-alike option — 2026-12-06**
+When choosing from a list on a website, Conxa could treat different things as the same: A+ and A-, 500 and -500 or 500.75, "Applicable" and "Not Applicable", or two different words written in Hindi. It now reads signs, decimal points and every language as part of the choice, and never picks an option that says "not" when you did not. If nothing truly matches, it stops and shows you the choices.
+— 2026-12-06
+
+**A fresh copy of Conxa's engine can be built again — 2026-12-06**
+Three pieces added recently were left off the list of files that go into Conxa's engine, so building a new copy of it failed. They are on the list now, and the everyday tests stop if a file is ever left off again.
+— 2026-12-06
+
 **The guides for our coding assistants now describe today's Conxa — 2026-12-06**
 The instructions our coding assistants read before every task still described Conxa as a tool for software companies, with a separate run app and a link to outside AI assistants. They now describe what the product plan says: one app for the whole office, no AI while a task runs, data that stays on the company's computers, and asking instead of guessing. This keeps new work in line with what we promise customers. Some broken links to older documents were also fixed.
 — 2026-12-06

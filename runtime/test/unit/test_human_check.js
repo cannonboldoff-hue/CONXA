@@ -34,3 +34,14 @@ test("the runtime and the compiler name the same robot-check frames", { skip: !f
     assert.ok(py.includes(host), `compiler is missing ${host}`);
   }
 });
+
+test("robotCheckShowing: a provider's visible frame only (LFB-018)", async () => {
+  const { robotCheckShowing } = require("../../app/human_check");
+  const frame = (url, visible = true) => ({ url: () => url, frameElement: async () => ({ isVisible: async () => visible }) });
+  const page = (...frames) => ({ frames: () => frames });
+  const anchor = "https://www.google.com/recaptcha/api2/anchor?ar=1&k=x";
+  assert.strictEqual(await robotCheckShowing(page(frame("https://app.test/"), frame(anchor))), true);
+  assert.strictEqual(await robotCheckShowing(page(frame("about:blank"))), false, "a frame only titled reCAPTCHA");
+  assert.strictEqual(await robotCheckShowing(page(frame(anchor, false))), false, "hidden");
+  assert.strictEqual(await robotCheckShowing(page(frame(`${anchor}&size=invisible`))), false, "the corner badge of an invisible check");
+});

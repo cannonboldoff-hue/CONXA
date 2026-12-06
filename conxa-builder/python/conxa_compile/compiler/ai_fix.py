@@ -44,8 +44,10 @@ def _bundle(target: dict[str, Any]) -> tuple[IdentityBundle, str, list[str]]:
     return bundle, signals[0].selector, [s.selector for s in signals[1:]]
 
 
-def steps_from_actions(actions: list[dict[str, Any]], run_inputs: dict[str, Any] | None = None, *, intent_prefix: str = "") -> list[dict[str, Any]]:
-    """Plain steps for the actions that changed the page. ``run_inputs`` maps an input name to the value it held in this run."""
+def steps_from_actions(actions: list[dict[str, Any]], run_inputs: dict[str, Any] | None = None, *, intent_prefix: str = "",
+                       replaces_irreversible: bool = False) -> list[dict[str, Any]]:
+    """Plain steps for the actions that changed the page. ``run_inputs`` maps an input name to the value it held in this run.
+    ``replaces_irreversible``: a replaced step cannot be undone, so every click in its place is treated the same."""
     held = {str(v): k for k, v in (run_inputs or {}).items() if str(v).strip()}
     steps: list[dict[str, Any]] = []
     for action in actions or []:
@@ -53,6 +55,8 @@ def steps_from_actions(actions: list[dict[str, Any]], run_inputs: dict[str, Any]
         if not kind:
             continue
         step: dict[str, Any] = {"type": kind, "tab": "tab_0", "origin": "ai_fix"}
+        if replaces_irreversible and kind == "click":
+            step["destructive"] = True
         target = action.get("target")
         if kind == "press_key":
             step["value"] = str(action.get("value") or "")

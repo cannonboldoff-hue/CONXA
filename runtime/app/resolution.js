@@ -330,6 +330,11 @@ const LANDMARK_NAME_FIELDS = ["aria_label", "alt", "title", "placeholder", "valu
 // The recorded element without its name (that is what changed), plus the compiled page landmarks beside it.
 function landmarkFingerprint(fp, step) {
   const out = { ...fp };
+  // The old name is kept in one field the resolver reads to tell a renamed element from a different one (LFB-021).
+  // A caption beside it (label_text) is part of the name only for a form box, or when there is nothing else to go by.
+  const own = [fp.aria_label, fp.inner_text, fp.title, fp.alt, fp.placeholder, fp.value_label].filter(Boolean);
+  if (!own.length || ["input", "select", "textarea"].includes(String(fp.tag || "").toLowerCase())) own.push(fp.label_text);
+  out.recorded_name = own.filter(Boolean).join(" ");
   for (const f of LANDMARK_NAME_FIELDS) delete out[f];
   const anchors = asArray(step.anchors).map(a => String((a && a.text) || "").trim()).filter(Boolean);
   out.anchor_phrases = unique([...asArray(fp.anchor_phrases), ...anchors]);

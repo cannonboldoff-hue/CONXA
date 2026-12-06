@@ -97,3 +97,19 @@ for (const [error, message] of [
     assert.strictEqual(inputs.downloaded_file, undefined);
   });
 }
+
+test("an error web page saved under the file's name is not the file (LFB-022)", async () => {
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-dl-"));
+  const save = (name, body) => { const p = path.join(dir, name); fs.writeFileSync(p, body); return [Promise.resolve({ filename: name, path: p })]; };
+  const page = "\uFEFF  <!DOCTYPE html><h1>Error 500</h1>";
+  await assert.rejects(
+    () => executeStep(null, { type: "download_observed" }, {}, { downloadQueue: save("statement.csv", page) }),
+    (e) => e.fileNotDownloaded === true && /web page instead of the file/.test(e.message),
+  );
+  for (const [name, body] of [["report.html", page], ["clients.csv", "Client,Amount\nAcme,5\n"], ["data.xml", "<?xml version=\"1.0\"?><a/>"]]) {
+    const inputs = {};
+    await executeStep(null, { type: "download_observed" }, inputs, { downloadQueue: save(name, body) });
+    assert.ok(inputs.downloaded_file.endsWith(name), name);
+  }
+});

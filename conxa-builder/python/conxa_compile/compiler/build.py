@@ -2038,11 +2038,14 @@ def mark_typed_rechecks(steps: list[SkillStep]) -> None:
     the person filled from a suggestion list (a combobox, or an option picked before the send) is left out: the list
     puts its own words in the box, so "what was typed" is not what it holds. Only boxes on the send's own page count:
     the walk back stops at a step recorded on another page or one that left its page (BUILD-117 (1): a box typed on
-    the page before was looked for on the next page, found as a hidden empty copy, and stopped the run)."""
+    the page before was looked for on the next page, found as a hidden empty copy, and stopped the run).
+    The plan's last press counts as a send even with nothing of its own to prove: the run's "Done" rests on it
+    (LFB-026)."""
     keys = step_keys(steps)
+    last_press = max((i for i, s in enumerate(steps) if _step_action_name(s) in {"click", "dblclick", "keyboard_shortcut"}), default=-1)
     last_send = -1
     for i, step in enumerate(steps):
-        if not _sends_form(steps, i):
+        if not (_sends_form(steps, i) or i == last_press):
             continue
         boxes: list[str] = []
         picked_after = False

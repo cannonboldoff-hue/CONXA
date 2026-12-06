@@ -360,3 +360,16 @@ test("host-owned: no shim where nobody may be asked, or where the recording answ
   await runPlan(rec.page, steps, {}, 0, "native-box", { tracker: { emit: () => {} }, dialogQueue: q, hostOwned: true, answerPopups: true }).catch(() => {});
   assert.deepStrictEqual(rec.seen.armed.filter(Boolean), [], "a recorded box is answered by the browser, not the shim");
 });
+
+test("a rewrite that lands after the run noted what it typed is a change (LFB-026)", () => {
+  const b = box("Bharat Traders");
+  pageScripts.noteTypedBox(b); // noted straight after typing, before the page's delayed rewrite
+  b.value = "Someone Else";
+  assert.strictEqual(pageScripts.typedBoxHolds(b, "Bharat Traders"), "different");
+});
+
+test("the run notes a typed box before it verifies or waits", () => {
+  const src = require("node:fs").readFileSync(require.resolve("../../app/run"), "utf8");
+  const afterTyping = [...src.matchAll(/await executeStep\(page, step, state\.inputs, io2?\);\n\s+await noteTypedBox\(ctx, state, step, page\);/g)];
+  assert.strictEqual(afterTyping.length, 2, "the first try and the settle retry");
+});

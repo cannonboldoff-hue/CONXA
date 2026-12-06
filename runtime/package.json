@@ -12,7 +12,7 @@
     "build:mac-arm64": "node host/vendor-sdk.js && npx @yao-pkg/pkg@6.22.0 host/bootstrap.js --config package.json --targets node24-mac-arm64 --output dist/conxa-runtime-mac-arm64 --public --no-bytecode --public-packages \"*\"",
     "build:mac": "npm run build:mac-x64 && npm run build:mac-arm64",
     "build:all": "npm run build:win && npm run build:mac",
-    "test": "node --test \"test/unit/*.js\""
+    "test": "node check_app_layer_files.js && node --test \"test/unit/*.js\""
   },
   "pkg": {
     "targets": [

@@ -75,7 +75,7 @@ function FolderContents({ group }: { group: Group }) {
   if (visible.length === 0) {
     return (
       <p className="text-xs text-zinc-600">
-        Empty — publish a workflow from Build Studio to fill this folder.
+        Empty — publish a workflow from Conxa to fill this folder.
       </p>
     )
   }
@@ -194,7 +194,7 @@ export function SkillPackagesPage() {
   return (
     <div className="h-full overflow-y-auto">
       <PageHeader
-        title="Skill Packages"
+        title="Workflows"
         description={
           groupsQ.isSuccess && groups.length > 0
             ? `${groups.length} group${groups.length !== 1 ? 's' : ''}`
@@ -203,7 +203,7 @@ export function SkillPackagesPage() {
         info="Workflows your team has published. People get the released ones by signing in to Conxa."
         actions={
           <>
-            <OpenInStudioButton label="Open Build Studio" primary />
+            <OpenInStudioButton label="Open Conxa" primary />
             <CompileCreditsSummary />
           </>
         }
@@ -236,10 +236,10 @@ export function SkillPackagesPage() {
               <FolderOpen className="size-7 text-zinc-600" />
               <p className="text-sm font-medium text-zinc-300">No groups yet</p>
               <p className="max-w-xs text-xs text-zinc-500">
-                Create a group in Build Studio — it appears here immediately, even before any
+                Create a group in Conxa — it appears here immediately, even before any
                 workflow is published.
               </p>
-              <OpenInStudioButton label="Open Build Studio" primary />
+              <OpenInStudioButton label="Open Conxa" primary />
               <Button
                 variant="outline"
                 size="sm"
@@ -247,7 +247,7 @@ export function SkillPackagesPage() {
                 onClick={() => setDownloadOpen(true)}
               >
                 <Download className="size-3.5" />
-                Download Build Studio
+                Download Conxa
               </Button>
             </CardContent>
           </Card>

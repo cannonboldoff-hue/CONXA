@@ -1081,6 +1081,12 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 **Later the same day:** the window's minimize, maximize and close stay usable during the tour (an added window lock was removed). The tour now runs on after the test: Approve (pretend, nothing signed off), the sidebar's Publish, the Publish page (a pretend one while touring: version, note, Publish; nothing is sent) and a blue closing pop-up telling the person to ask their admin to release the workflows so they reach the users.
 **Tests:** `test_practice_demo_airgap.py`, `test_practice_replay.py`, `tour.test.mjs`, `browser_panel.test.js`.
 
+### BUILD-123 (part) — Local-first dev test fixes that waited for the owner
+**Resolved:** 2026-12-06
+**Fix:** Owner answers of 2026-12-06 built (`docs/testing/10-LOCAL-FIRST-DEV-FIX-PLAN.md` B2, B3, LFB-019, LFB-005). LFB-015/016: every popup candidate, known or learned, is read before it is clicked; a cookie or consent notice may be accepted, terms of service and every other agreement never, and a whole-label close only for other popups ("Close account" is never pressed). LFB-021: a renamed button heals only when its new name keeps a word of the old one and never onto a name that reads as a step that cannot be undone. LFB-019: an ordinary last click with no checks of its own that only sent a request is "couldn't confirm". LFB-005: an identical list dropped again is not run and says so.
+**Tests:** `test_dismiss_patterns.js`, `test_site_rules.js` (`accept_cookies` cases), `test_cascade_landmark.js`, `test_completion.js`, `proof_must_not_pass.json`, `test_scheduled_list.py`. Changed on purpose: the two EXEC-28 heal tests (`Go` to `Dispatch`, `Show details` to `View breakdown`) now expect a stop (OD-2).
+**Not done:** see BUILD-123 in `TODO.md`.
+
 ## EXEC — Execution & Recovery (39 done)
 
 

@@ -235,7 +235,7 @@ export const publicDocs = [
           {
             type: 'paragraphs',
             items: [
-              'Build Studio launches a controlled browser session and injects a capture bridge into pages and frames. The bridge records user actions such as clicks, typing, selection changes, navigation, uploads, scrolling, tabs, popups, and frame transitions.',
+              'Conxa launches a controlled browser session and injects a capture bridge into pages and frames. The bridge records user actions such as clicks, typing, selection changes, navigation, uploads, scrolling, tabs, popups, and frame transitions.',
               'The recorder captures more than coordinates. It keeps element signals, surrounding context, URL information, iframe chain information, timestamps, and visual references where available. This gives the compiler enough context to produce a workflow that can cope with small interface changes.',
             ],
           },
@@ -388,7 +388,7 @@ export const publicDocs = [
             type: 'bullets',
             items: [
               'Multiple tabs: opening a new tab mid-task, or switching between tabs, is captured in order and replayed the same way later.',
-              "File uploads: Build Studio remembers the file's name, not its location on your computer, so anyone running the automation later supplies their own copy.",
+              "File uploads: Conxa remembers the file's name, not its location on your computer, so anyone running the automation later supplies their own copy.",
               'Optional pop-ups: a cookie banner or confirm dialog you interacted with is flagged during review as a candidate to treat as optional, rather than guessed at automatically.',
             ],
           },

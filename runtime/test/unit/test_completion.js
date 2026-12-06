@@ -222,6 +222,54 @@ test("a request that stays open with nothing on screen is done with a warning af
   assert.match(v.warning, /still sending data/);
 });
 
+// LFB-019: an analytics beacon looks exactly like the app taking the work, so the gate says when a request was all it saw.
+test("a full wait that saw only a data request says so; new words on the page do not", async () => {
+  for (const [after, requestOnly] of [[CLEAN, true], [DONE_TRAY, undefined]]) {
+    const { page, handlers } = mockPage([after]);
+    const r = req("POST");
+    handlers.request(r);
+    handlers.response(resp(r, 200));
+    handlers.requestfinished(r);
+    const v = await waitForCompletion(page, opts());
+    assert.strictEqual(v.status, "done");
+    assert.strictEqual(v.requestOnly, requestOnly);
+  }
+});
+
+// A click whose request the app answers; `after` is what the page shows once it has been pressed.
+function postingPage(after) {
+  const page = runPage([CLEAN, after]);
+  const listeners = {};
+  page.on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
+  const emit = (ev, x) => (listeners[ev] || []).forEach((f) => f(x));
+  page.keyboard.press = async (k) => {
+    page.pressed.push(k);
+    const r = req("POST", "https://drive.test/collect");
+    emit("request", r);
+    emit("response", resp(r, 200));
+    emit("requestfinished", r);
+  };
+  return page;
+}
+const PLAIN = [{ type: "keyboard_shortcut", value: "Enter", intent: "Show the report" }];
+const quiet = { emit: () => {} };
+
+test("runPlan: an ordinary last step that only sent a request is 'please check' when watched, a stop when scheduled", async () => {
+  const watched = await runPlan(postingPage(CLEAN), PLAIN, {}, 0, "slug-requestonly", { tracker: quiet });
+  assert.strictEqual(watched.proof.steps[0].verdict, "couldnt_confirm");
+  assert.strictEqual(watched.proof.notes.length, 1);
+  await assert.rejects(runPlan(postingPage(CLEAN), PLAIN, {}, 0, "slug-requestonly-sched", { tracker: quiet, scheduled: true }),
+    (e) => e.couldntConfirm === true);
+});
+
+test("runPlan: a request plus new words on the page, or a step that cannot be undone, still proves", async () => {
+  const shown = await runPlan(postingPage(DONE_TRAY), PLAIN, {}, 0, "slug-request-shown", { tracker: quiet, scheduled: true });
+  assert.strictEqual(shown.proof.steps[0].verdict, "proven");
+  const risky = [{ ...PLAIN[0], destructive: true }];
+  const sent = await runPlan(postingPage(CLEAN), risky, {}, 0, "slug-request-risky", { tracker: quiet });
+  assert.strictEqual(sent.proof.steps[0].verdict, "proven");
+});
+
 test("a short wait ignores open requests", async () => {
   const { page, handlers } = mockPage([CLEAN]);
   handlers.request(req("POST"));

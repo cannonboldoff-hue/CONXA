@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><body style="font:15px sans-serif"><button id="in">Show detail</button><p id="o"></p>
+<script>
+const v=new URLSearchParams(location.search).get('v')||'clean';const log=n=>fetch('/__log?'+v+':'+n);
+document.getElementById('in').onclick=()=>{log('inner-clicked');document.getElementById('o').textContent='Detail shown'};
+if(v==='reload'&&!sessionStorage.r){sessionStorage.r=1;setTimeout(()=>location.reload(),2500)}
+</script>

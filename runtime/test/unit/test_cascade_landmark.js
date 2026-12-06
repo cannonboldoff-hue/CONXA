@@ -59,35 +59,45 @@ async function open(url) {
   return page;
 }
 
-test("the renamed mutator button heals at Tier 2 through its heading", async () => {
+// LFB-021 (owner, 2026-12-06): a name that keeps no word of the old one is a different button, so it is not taken.
+test("a button renamed to something else entirely is not taken, whatever its heading", async () => {
   const page = await open(fixture("mutator.html", "renamed=1"));
   await assert.rejects(() => resolveStep(page, MUTATOR_STEP, {}), (e) => e.resolveMiss === true,
     "every recorded signal must be dead, or this proves nothing");
-  const { result, events } = await recover(page, MUTATOR_STEP);
-  assert.deepStrictEqual(result, { tier: "L2", method: "landmark" });
-  assert.ok(events.includes("tier2_landmark"));
-  assert.strictEqual(await page.locator("#out").isVisible(), true, "the button was really clicked");
+  const { result } = await recover(page, MUTATOR_STEP);
+  assert.strictEqual(result, false);
+  assert.strictEqual(await page.locator("#out").isVisible(), false, "nothing was clicked");
   await page.close();
 });
 
-test("the runbook's t2l variant heals, one click on the target", async () => {
-  const page = await open(fixture("recovery-fixture.html", "v=t2l"));
-  const step = {
-    type: "click",
-    anchors: [{ text: "3 items in basket", priority: 1 }],
-    identity_bundle: {
-      signals: [
-        { engine: "testid", selector: 'internal:testid=[data-testid="details-btn"]', durability: 0.95 },
-        { engine: "role", selector: 'internal:role=button[name="Show details"]', durability: 0.9 },
-        { engine: "css-id", selector: "#details-btn", durability: 0.43 },
-      ],
-      fingerprint: { role: "button", tag: "button", inner_text: "Show details", aria_label: "Show details",
-        element_id: "details-btn", data_testid: "details-btn", section_heading: "Order summary" },
-    },
-  };
-  const { result } = await recover(page, step);
+const DETAILS_STEP = {
+  type: "click",
+  anchors: [{ text: "3 items in basket", priority: 1 }],
+  identity_bundle: {
+    signals: [
+      { engine: "testid", selector: 'internal:testid=[data-testid="details-btn"]', durability: 0.95 },
+      { engine: "role", selector: 'internal:role=button[name="Show details"]', durability: 0.9 },
+      { engine: "css-id", selector: "#details-btn", durability: 0.43 },
+    ],
+    fingerprint: { role: "button", tag: "button", inner_text: "Show details", aria_label: "Show details",
+      element_id: "details-btn", data_testid: "details-btn", section_heading: "Order summary" },
+  },
+};
+
+test("the runbook's t2w variant heals, one click on the target", async () => {
+  const page = await open(fixture("recovery-fixture.html", "v=t2w"));
+  const { result, events } = await recover(page, DETAILS_STEP);
   assert.deepStrictEqual(result, { tier: "L2", method: "landmark" });
+  assert.ok(events.includes("tier2_landmark"));
   assert.match(await page.locator("#clicklog").innerText(), /\n\s*target$/);
+  await page.close();
+});
+
+test("the runbook's t2l variant, renamed with no word kept, is left alone", async () => {
+  const page = await open(fixture("recovery-fixture.html", "v=t2l"));
+  const { result } = await recover(page, DETAILS_STEP);
+  assert.strictEqual(result, false);
+  assert.doesNotMatch(await page.locator("#clicklog").innerText(), /target/);
   await page.close();
 });
 
@@ -110,6 +120,26 @@ async function clicksOn(html, step = MUTATOR_STEP, flags) {
   await page.close();
   return { result, events, n };
 }
+
+const reportStep = { type: "click", identity_bundle: {
+  signals: [{ engine: "role", selector: 'internal:role=button[name="Show report"]', durability: 0.9 }],
+  fingerprint: { role: "button", tag: "button", inner_text: "Show report", section_heading: "Reports", label_text: "Client name" },
+} };
+const section = (button) => `<h2>Reports</h2><label>Client name <input></label><button type=button>${button}</button>`;
+
+test("the only other button in the section is never taken for the one that is gone", async () => {
+  for (const other of ["Close my account", "Delete report"]) {
+    const r = await clicksOn(section(other), reportStep);
+    assert.strictEqual(r.result, false, other);
+    assert.strictEqual(r.n, 0, other);
+  }
+});
+
+test("a button renamed but keeping a word of its name heals, one click", async () => {
+  const r = await clicksOn(section("Show full report"), reportStep);
+  assert.deepStrictEqual(r.result, { tier: "L2", method: "landmark" });
+  assert.strictEqual(r.n, 1);
+});
 
 test("two look-alikes in the same section: no click", async () => {
   const r = await clicksOn("<h1>Shapeshifter</h1><button type=button>Dispatch</button><button type=button>Forward</button>");

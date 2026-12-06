@@ -123,6 +123,7 @@ async function waitForCompletion(page, o) {
   let lastChangeAt = Date.now();
   let sawBusy = false;
   let sawOpenRequest = false;
+  let sawVisible = false;
 
   for (;;) {
     if (cancelCheck && cancelCheck()) return out("still_working", { reason: "cancelled" });
@@ -151,8 +152,11 @@ async function waitForCompletion(page, o) {
     const stalled = !!(o.stallMs && c.busy && Date.now() - lastChangeAt >= o.stallMs) || staticBar || fullBars;
     if (c.busy) sawBusy = true;
     const urlNow = baseUrl ? pageUrl(page) : null;
+    // Something the person could see: an indicator, new words, a new address, a download or a new tab.
+    const visible = c.busy || newTexts(sample, baseline).length > 0 || !!(urlNow && urlNow !== baseUrl) || !!(nb && nb.sawVisibleStart && nb.sawVisibleStart());
+    if (visible) sawVisible = true;
     // A first sign the app took the work. Silence before this proves nothing: a tray can open late.
-    if (c.busy || newTexts(sample, baseline).length || (urlNow && urlNow !== baseUrl)
+    if (visible
         || (nb && nb.sawStart())
         || (full && (nb ? nb.mutationStarted() : pageStatus.mutationStarted(page, sinceMs)))) started = true;
 
@@ -203,6 +207,8 @@ async function waitForCompletion(page, o) {
           const quiet = !started && !(nb ? nb.mutationStarted() : pageStatus.mutationStarted(page, sinceMs));
           return out("done", {
             ...(quiet ? { quiet: true } : {}),
+            // A data request was sent and nothing showed: an analytics beacon looks exactly like that (LFB-019).
+            ...(full && !quiet && !sawVisible ? { requestOnly: true } : {}),
             ...(c.busy && stalled && !seenEnd ? { still: true, busyWhat: sample.busyWhat || "", busyText: c.busyText || "" } : {}),
             ...(leftOpen ? { leftOpen } : {}),
             ...(sawPendingGrace ? { warning: "The app was still sending data in the background when this step ended." } : {}),

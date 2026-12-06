@@ -20,7 +20,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { parseCron } = require("./cron_lite");
+const { parseCron, nextAfter } = require("./cron_lite");
 
 const ID_RE = /^sch_[A-Za-z0-9]+$/;
 
@@ -59,9 +59,14 @@ const ALLOWED_PATCH_FIELDS = ["name", "enabled", "catchup_grace_minutes", "cron"
  * Fields every schedule record carries. Kept flat and JSON-only — no dates as
  * Date objects on disk, ISO strings everywhere (same convention as run_registry).
  */
+function _checkCron(cron) {
+  const parsed = parseCron(cron); // throws with a clear message when unparseable
+  if (!nextAfter(parsed, new Date())) throw new Error("This schedule never comes round: that day does not exist (for example 31 February). Pick another day.");
+}
+
 function _validate(fields) {
   if (!fields.slug || typeof fields.slug !== "string") throw new Error("schedule needs a skill slug");
-  parseCron(fields.cron); // throws with a clear message when unparseable
+  _checkCron(fields.cron);
   const grace = fields.catchup_grace_minutes === undefined ? 60 : Number(fields.catchup_grace_minutes);
   if (!Number.isInteger(grace) || grace < 0) throw new Error("catchup_grace_minutes must be a non-negative integer");
   if (fields.inputs !== undefined && fields.inputs !== null && (typeof fields.inputs !== "object" || Array.isArray(fields.inputs))) {
@@ -205,7 +210,7 @@ function createStore(opts) {
     for (const k of Object.keys(patch)) {
       if (!ALLOWED_PATCH_FIELDS.includes(k)) throw new Error(`field not updatable: ${k}`);
     }
-    if (patch.cron !== undefined) parseCron(patch.cron);
+    if (patch.cron !== undefined) _checkCron(patch.cron);
     if (patch.catchup_grace_minutes !== undefined && (!Number.isInteger(Number(patch.catchup_grace_minutes)) || Number(patch.catchup_grace_minutes) < 0)) {
       throw new Error("catchup_grace_minutes must be a non-negative integer");
     }

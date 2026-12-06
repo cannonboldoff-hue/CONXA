@@ -9,10 +9,14 @@
 // through handler_hints.choice.options).
 
 function _norm(s) {
-  return String(s == null ? "" : s)
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+  return String(s == null ? "" : s).normalize("NFC").toLowerCase()
+    // Letters and digits of any script are kept, and so are the marks that change a value: a sign ("A+", "-500")
+    // and a number's own point or comma ("500.75", "1,500"). Everything else separates words.
+    .replace(/[^\p{L}\p{M}\p{N}+\-.,]+/gu, " ")
+    .replace(/(?<!\p{N})[.,]|[.,](?!\p{N})/gu, " ")
+    .replace(/(?<=[\p{L}\p{N}])[+-](?=[\p{L}\p{N}])/gu, " ")
+    .replace(/(^|\s)[+-]+(?=\s|$)/gu, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
@@ -33,9 +37,30 @@ function _rung(options, pred) {
 }
 
 // Words with a digit in them (account numbers, ids, amounts, years): a near match must carry each one whole.
+// "500" and "500.00" are the same number; "007" and "7" are not the same code.
+const _PLAIN_NUMBER = /^[+-]?(0|[1-9]\d*)(\.\d+)?$/;
+function _sameWord(a, b) {
+  return a === b || (_PLAIN_NUMBER.test(a) && _PLAIN_NUMBER.test(b) && Number(a) === Number(b));
+}
+function _hasWord(words, w) {
+  return words.some((x) => _sameWord(x, w));
+}
 function _codesAgree(wanted, text) {
-  const have = new Set(text.split(" "));
-  return wanted.split(" ").every((w) => !/[0-9]/.test(w) || have.has(w));
+  const have = text.split(" ");
+  return wanted.split(" ").every((w) => !/\p{N}/u.test(w) || _hasWord(have, w));
+}
+// A word that turns an option into its opposite: "Applicable" never picks "Not Applicable".
+const _NEGATIONS = new Set(["not", "no", "non", "never", "without", "नहीं", "गैर"]);
+function _addsNegation(wanted, text) {
+  const asked = new Set(wanted.split(" "));
+  return text.split(" ").some((w) => _NEGATIONS.has(w) && !asked.has(w));
+}
+
+// A value is often a slug of the label ("-500" kept as "_500", "500.75" as "500_75"): a match on the value never
+// claims a number the label writes differently.
+function _labelKeepsNumbers(wanted, label) {
+  const have = label.split(" ");
+  return wanted.split(" ").every((w) => !/\p{N}/u.test(w) || !label.includes(w) || _hasWord(have, w));
 }
 
 // One letter added, dropped, or two neighbours swapped. A changed letter is another word ("Iceland", "Ireland").
@@ -85,7 +110,8 @@ function matchOption(userValue, options, { strict = false, onTie = null } = {}) 
   hit = _rung(opts, (o) => _norm(o.label) === normRaw);
   if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
-  hit = _rung(opts, (o) => _norm(o.value) === normRaw);
+  const byValue = (o) => _labelKeepsNumbers(normRaw, _norm(o.label));
+  hit = _rung(opts, (o) => _norm(o.value) === normRaw && byValue(o));
   if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
 
@@ -97,13 +123,13 @@ function matchOption(userValue, options, { strict = false, onTie = null } = {}) 
     // Rung 3: unique prefix match ("M" -> Male, but never when "Married" also starts with "M").
     (text) => text.startsWith(normRaw),
     // Rung 4: every word asked for is a whole word of the option.
-    (text) => { const have = new Set(text.split(" ")); return words.every((w) => have.has(w)); },
+    (text) => { const have = text.split(" "); return words.every((w) => _hasWord(have, w)); },
     // Rung 5, last: one spelling slip, only in longer values without numbers.
-    (text) => normRaw.length >= _MIN_SPELLING_LENGTH && !/[0-9]/.test(normRaw) && _oneSlip(text, normRaw),
+    (text) => normRaw.length >= _MIN_SPELLING_LENGTH && !/\p{N}/u.test(normRaw) && _oneSlip(text, normRaw),
   ];
   for (const rule of near) {
-    for (const read of [(o) => _norm(o.label), (o) => _norm(o.value)]) {
-      hit = _rung(opts, (o) => _codesAgree(normRaw, read(o)) && rule(read(o)));
+    for (const [read, fits] of [[(o) => _norm(o.label), () => true], [(o) => _norm(o.value), byValue]]) {
+      hit = _rung(opts, (o) => fits(o) && _codesAgree(normRaw, read(o)) && !_addsNegation(normRaw, read(o)) && rule(read(o)));
       if (hit === AMBIGUOUS) return tied();
       if (hit) return hit;
     }
@@ -173,4 +199,4 @@ function optionSelector(option, choice) {
   return `input[type="${kind}"][name="${esc(choice.group_key)}"][value="${esc(option.value)}"]`;
 }
 
-module.exports = { matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };
+module.exports = { normLabel: _norm, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };

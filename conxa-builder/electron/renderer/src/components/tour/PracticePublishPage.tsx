@@ -26,7 +26,7 @@ export function PracticePublishPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader title="Publish Skill Package" description="Practice only: nothing here is sent anywhere." />
+      <PageHeader title="Publish" description="Practice only: nothing here is sent anywhere." />
       <div className="mx-auto w-full max-w-[640px] space-y-5 px-6 py-6">
         <div className="flex items-center gap-2.5 rounded-lg border border-[var(--border-default)] px-4 py-3">
           <CheckCircle2 className="size-4 shrink-0 text-emerald-400" />

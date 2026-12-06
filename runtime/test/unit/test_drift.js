@@ -168,3 +168,32 @@ test("detectPreExecDrift: captioned boxes gone → drift", async () => {
   const r = await detectPreExecDrift(labelPage(["Search"]), labelled);
   assert.deepStrictEqual([r.total, r.missing, r.drift], [2, 2, true]);
 });
+
+// ── the gate's place in a run (LFB-028) ─────────────────────────────────────
+
+test("a plan that opens its own start page is checked after that step, not on the blank tab", async () => {
+  const { runPlan } = require("../../app/run");
+  const fp = { landmarks: [{ intent: "a", data_testid: "a", inner_text: "Alpha" }, { intent: "b", data_testid: "b", inner_text: "Beta" }] };
+  const both = [{ testid: "a", name: "Alpha", text: "Alpha" }, { testid: "b", name: "Beta", text: "Beta" }];
+  const run = async (shownAfterOpening) => {
+    let url = "about:blank";
+    const shown = () => (url === "about:blank" ? [] : shownAfterOpening).map((d) => ({ evaluate: async () => d }));
+    const page = Object.assign(new (require("node:events").EventEmitter)(), {
+      url: () => url, title: async () => "", mainFrame: () => "main", context: () => ({ on: () => {} }), frames: () => [],
+      goto: async (to) => { url = to; }, waitForLoadState: async () => {}, waitForTimeout: async () => {},
+      waitForURL: async () => {}, screenshot: async () => Buffer.from(""), evaluate: async () => null,
+      locator: () => ({ all: async () => shown(), count: async () => 0 }),
+      getByText: () => ({ all: async () => shown() }), getByRole: () => ({ all: async () => shown() }),
+    });
+    const events = [];
+    const result = await runPlan(page, [{ type: "navigate", url: "https://example.test/app" }], {}, 0, "drift-order",
+      { structuralFingerprint: fp, tracker: { emit: (c) => events.push(c) } });
+    return { events, warnings: (result && result.warnings) || [] };
+  };
+  const fine = await run(both);
+  assert.ok(!fine.events.includes("drift_detected"));
+  assert.ok(!fine.warnings.some((w) => /redesigned/.test(w)));
+  const gone = await run([]);
+  assert.ok(gone.events.includes("drift_detected"), "a page really missing both landmarks still warns");
+  assert.ok(gone.warnings.some((w) => /redesigned/.test(w)));
+});

@@ -35,6 +35,8 @@ function mockPage({ probe = null, present = {} } = {}) {
     evaluate: async () => probe,
     locator: (sel) => ({
       count: async () => (present[sel] ? 1 : 0),
+      // The ladder reads each candidate before clicking it: here, an ordinary cookie banner's "Accept all".
+      nth: () => ({ evaluate: async () => ({ label: "Accept all", inDialogChrome: false, noticeText: "We use cookies Accept all", noticeButtons: ["Accept all"] }), click: async () => { clicks.push(sel); } }),
       first: () => ({ evaluate: async () => ({ label: "", inDialogChrome: false }), click: async () => { clicks.push(sel); } }),
     }),
     keyboard: { press: async () => { escapes.push(1); } },

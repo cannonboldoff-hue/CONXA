@@ -2,6 +2,15 @@
   "$comment": "Check answers that must never be judged 'proven'. Read by runtime/test/unit/test_proof.js. `observed` marks a result the recording itself saw. Add a case here for every false success found in the field.",
   "cases": [
     {
+      "name": "LFB-019: a click sent only a background request, nothing on the page changed, and the recording saw a result",
+      "options": { "requiredRung": "completed", "quorum": { "witnesses": 1 } },
+      "verdict": "couldnt_confirm",
+      "checks": [
+        { "rung": "performed", "witness": "target", "role": "support", "answer": "yes" },
+        { "rung": "completed", "witness": "renderer", "role": "support", "answer": "cant_tell" }
+      ]
+    },
+    {
       "name": "2026-11-13 Drive upload: the step ran, the app's background request was answered, the recorded 'upload complete' never appeared, the fresh look could not tell",
       "options": { "requiredRung": "completed", "quorum": { "witnesses": 1 } },
       "verdict": "couldnt_confirm",

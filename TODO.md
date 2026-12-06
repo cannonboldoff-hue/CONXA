@@ -30,12 +30,12 @@ Counts are still-open items only.
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 1 |
 | PILOT — P1 · Should fix | Before pilot | 30 |
-| PILOT — P2 · Verify live & polish | Before pilot | 37 |
+| PILOT — P2 · Verify live & polish | Before pilot | 41 |
 | LAUNCH — P1 · Required | Before launch | 15 |
 | LAUNCH — P2 · Should have | Before launch | 53 |
 | AFTER LAUNCH | After launch | 34 |
 | PARKED | Only if it starts to hurt | 16 |
-| **Total** | | **187** |
+| **Total** | | **191** |
 
 ---
 
@@ -597,9 +597,17 @@ The open items below are kept word for word. This block groups their open parts 
 - **Why required:** found by the WF-019 test (`docs/testing/workflow-handoffs/WF-019.md`); none blocks a run now that the page-size and tool-only-reply bugs are fixed.
 - **Complexity:** M (each item is S-M on its own).
 
-## PILOT — P2: Verify live and polish (37 remaining)
+## PILOT — P2: Verify live and polish (41 remaining)
 
 Residue from the E2E campaigns and the "what X left open" lists: mostly checks that still need one live run, small wording and ordering fixes, and test hygiene. Run them as one batch during pilot prep.
+
+- [ ] **BUILD-123 — what the local-first dev test fixes left open (2026-12-06).** `docs/testing/10-LOCAL-FIRST-DEV-FIX-PLAN.md` is built (see `Done.md`). Left: say in the run result when a cookie notice was accepted or a popup was closed by the run; the live reruns (`lf-report` cookie1/cookie2/agree/closeacct/news/discard/other/bgonly/clean, `lf-frames noshadow`, `lf-dl`, `lf-row`, `lf-tabs`) and `runtime/test/e2e/integration_overlay_dismiss.js` (its third case still expects the old refusal word) have not been run on this build; the Studio and dashboard screens have not been seen running. **Complexity:** M.
+
+- [ ] **EXEC-75 — popup buttons and titles in other scripts have no signature (2026-12-06).** `runtime/app/fork.js` and `compiler/outcome_fork.py` normalise popup button labels and titles the ASCII-only way, so a non-Latin recorded popup never matches and the run stops (it fails closed). Fix both sides together with `decision_surface_cases.json` when non-Latin popups are recorded. **Complexity:** S.
+
+- [ ] **EXEC-76 — a download link that answers 404 waits the full 120 s (2026-12-06).** `runtime/app/handlers.js` `download_observed` notices nothing until its time limit (`docs/testing/evidence/LF-DEV/R-lf-dl-404.txt`). **Complexity:** S.
+
+- [ ] **TEST-17 — a dev lane without a video service cannot compile (gap G8, 2026-12-06).** No product change. For a dev recording, write an empty analysis into the session's video cache with a scratch script (`prepare_video` then `video.signals.write_cache(session, prepared.fingerprint, {"segments": [], "duration_s": ...})`), then press Retry. Full recipe: `docs/testing/10-LOCAL-FIRST-DEV-FIX-PLAN.md`, "Retest blockers". **Complexity:** S.
 
 - [ ] **BUILD-115 — left open from BUILD-85 (DT15-2, 2026-11-21).** (1) Driven headless, not in the Build Studio window. (2) A caption that comes back 1.5 s after the click is missed on both steps (simulated only): each step reads its caption again once, within 250 ms for a click and 1.5 s after typing. The real OrangeHRM page draws captions with the boxes, so no live miss; add a later read only if a real site shows it. (3) The caption fix was not followed through a compile and replay, the full `pytest -q tests` was not run, and no site was checked for relying on a nearby `<label>` naming a button or link.
 
@@ -2046,7 +2054,7 @@ Direction: [`docs/Positioning-Local-First.md`](docs/Positioning-Local-First.md).
 - **LF-8 Running from a list.** Complexity: L. Done when a spreadsheet runs one row at a time from a saved, confirmed column match.
   - Done 2026-12-05: CSV or Excel list per workflow, saved column match, AI suggestion on request, all rows checked first, one at a time with stop, never repeated after a crash, results file.
   - Done 2026-12-06: AI-suggested and confirmed date and number readings; stop at once on a website fault; scheduled lists from a folder (the scheduler starts the app's backend, needs the new engine host release).
-  - Left: try with a large real list; confirm the packaged backend starts without a window on Windows and Mac.
+  - Left: try with a large real list; confirm the packaged backend starts without a window on Windows and Mac; let the AI convert values no reading can (gap G5; currency marks and Indian grouping are read since 2026-12-06).
 - **LF-9 Rules, the 50-workflow test set and failure types.** Complexity: XL. Done when a nightly scoreboard exists and each new rule has fixture tests. Also: the company permission for sending the shape of an unplaced popup or a redesigned page (not sent since LF-2, so the dashboard's popup counts and missing-item names stay empty).
   - Done 2026-12-05: near-match pick rules with the safety pattern and fixture tests; a kind on every failed run and the known share on the Audit page; the scoreboard runner.
   - Done 2026-12-06: saved picks; strictness across loop ends; the rules (dates and numbers in the site's shape, table row across pages, page ready, cookie notices, download arrived) written and tested as pure code; new kinds; weekly trend on the Audit page; the admin's consent switch; the five scoreboard numbers; the test-set folder and nightly scripts.

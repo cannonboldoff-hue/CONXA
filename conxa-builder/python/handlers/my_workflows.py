@@ -335,12 +335,13 @@ class MyWorkflowsMixin:
             manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
             document = json.loads((current / "execution.json").read_text(encoding="utf-8"))
             inputs = payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {}
-            new = ai_fix.steps_from_actions(payload.get("actions") or [], inputs)
+            steps = document.get("steps") if isinstance(document, dict) else document
+            if not isinstance(steps, list) or last >= len(steps):
+                raise _CommandError("bad_fix", "That step is not in this workflow any more.")
+            irreversible = any(isinstance(s, dict) and s.get("destructive") is True for s in steps[first:last + 1])
+            new = ai_fix.steps_from_actions(payload.get("actions") or [], inputs, replaces_irreversible=irreversible)
         except (OSError, ValueError) as exc:
             raise _CommandError("bad_fix", f"The fix could not be built: {exc}") from exc
-        steps = document.get("steps") if isinstance(document, dict) else document
-        if not isinstance(steps, list) or last >= len(steps):
-            raise _CommandError("bad_fix", "That step is not in this workflow any more.")
         fixed_steps = [*steps[:first], *new, *steps[last + 1:]]
         fixed = {**document, "steps": fixed_steps} if isinstance(document, dict) else fixed_steps
         reply = self._cloud_json("/api/v1/workflows/v2/ai-fixes", method="POST", body={

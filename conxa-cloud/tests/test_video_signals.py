@@ -101,10 +101,20 @@ def test_client_uploads_then_polls_until_succeeded(monkeypatch, video):
 
 def test_client_retries_5xx_and_network_errors_then_succeeds(monkeypatch, video):
     client, calls, waits = make_client(monkeypatch, [
-        http_error(503, "video_unavailable"), urllib.error.URLError("down"),
+        http_error(503, "overloaded"), urllib.error.URLError("down"),
         {"job_id": "j1"}, {"status": "succeeded", "result": {"segments": []}}])
     assert client.analyze(video)["segments"] == []
     assert [w["state"] for w in waits].count("retrying") == 2
+
+
+def test_a_server_with_no_video_service_is_said_at_once(monkeypatch, video):
+    client, calls, _ = make_client(monkeypatch, [http_error(503, "video_unavailable")])
+    with pytest.raises(vac.VideoBlocked) as blocked:
+        client.analyze(video)
+    assert blocked.value.code == "video_unavailable" and len(calls) == 1
+    for code, detail in ((502, "video_unavailable"), (504, ""), (503, "")):
+        client, calls, _ = make_client(monkeypatch, [http_error(code, detail), {"job_id": "j"}, {"status": "succeeded", "result": {}}])
+        assert client.analyze(video) == {} and len(calls) == 3
 
 
 def test_client_gives_up_as_unavailable_after_the_wait_budget(monkeypatch, video):

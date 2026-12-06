@@ -251,3 +251,54 @@ test("detectFault: a data-changing request whose connection dropped during the s
   assert.strictEqual(f.kind, "network");
   assert.strictEqual(f.source, "connection");
 });
+
+// ── wallAfter: the look after the plan's last step (LFB-017, LFB-018) ───────
+
+const { wallAfter } = require("../../app/fault_classify");
+const clean = { alerts: [], invalid: [], fields: [], invalidCount: 0, passwordBox: false, heading: "Reports" };
+const now = (extra) => ({ ...clean, ...extra });
+
+test("wallAfter: a new refusal beside a newly invalid field, a duplicate, and a sign-in page are all stops", () => {
+  const refused = wallAfter(clean, now({ alerts: ["Client name is not registered."], invalidCount: 1 }));
+  assert.deepStrictEqual([refused.kind, refused.evidence], ["validation", "Client name is not registered."]);
+  assert.strictEqual(wallAfter(clean, now({ alerts: ["A record with this name already exists."] })).kind, "duplicate");
+  assert.strictEqual(wallAfter(clean, now({ passwordBox: true, heading: "Your session has expired" })).kind, "auth_expired");
+  assert.strictEqual(wallAfter(clean, now({ passwordBox: true }), { signInPath: true }).kind, "auth_expired");
+  assert.strictEqual(wallAfter(null, now({ alerts: ["Access denied"] })).kind, "no_permission");
+});
+
+test("wallAfter near-misses: ordinary pages after a good step", () => {
+  const said = now({ alerts: ["Client name is not registered."], invalidCount: 1 });
+  assert.strictEqual(wallAfter(said, said), null, "already there before the action");
+  assert.strictEqual(wallAfter(clean, now({ alerts: ["No results found"] })), null);
+  assert.strictEqual(wallAfter(clean, now({ alerts: ["Saved successfully"] })), null);
+  assert.strictEqual(wallAfter(clean, now({ passwordBox: true, heading: "Change password" })), null);
+  assert.strictEqual(wallAfter(now({ passwordBox: true }), now({ passwordBox: true }), { signInPath: true }), null);
+  assert.strictEqual(wallAfter(clean, now({ passwordBox: true }), { signInPath: true, landedAsRecorded: true }), null);
+  assert.strictEqual(wallAfter(clean, now({ passwordBox: true }), { signInPath: true, signsOut: true }), null);
+  assert.strictEqual(wallAfter(clean, now({ alerts: ["You have been logged out"] }), { signsOut: true }), null);
+});
+
+test("a run whose last step lands on a new refusal stops with the app's words", async () => {
+  const { EventEmitter } = require("node:events");
+  const pageScripts = require("../../app/page_scripts");
+  const { runPlan } = require("../../app/run");
+  const run = async (after) => {
+    let pressed = false;
+    const page = Object.assign(new EventEmitter(), {
+      url: () => "https://app.test/form", title: async () => "Form", mainFrame: () => "main", context: () => ({ on: () => {} }),
+      frames: () => ["main"], waitForLoadState: async () => {}, waitForTimeout: async () => {}, screenshot: async () => Buffer.from(""),
+      keyboard: { press: async () => { pressed = true; } },
+      evaluate: async (script) => {
+        if (script === pageScripts.faultProbe) return pressed ? after : clean;
+        if (script === pageScripts.completionProbe) return { busyCount: 0, regions: pressed ? ["Saved"] : [] };
+        return null;
+      },
+    });
+    return runPlan(page, [{ type: "keyboard_shortcut", value: "Enter", intent: "Show report" }], {}, 0, "wall-after",
+      { tracker: { emit: () => {} } });
+  };
+  await assert.rejects(run(now({ alerts: ["Client name is not registered."], invalidCount: 1 })),
+    (e) => /rejected what was entered/.test(e.message) && e.completionGate === true);
+  await run(clean);
+});

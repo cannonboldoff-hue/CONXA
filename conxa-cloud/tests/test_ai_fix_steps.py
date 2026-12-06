@@ -38,4 +38,10 @@ def test_an_element_that_cannot_be_described_is_refused():
 
 def test_the_steps_pass_the_cloud_check_for_their_place():
     live = [{"type": "click", "selector": "#a"}, {"type": "click", "selector": "#b"}, {"type": "click", "selector": "#c"}]
-    assert check(live, [live[0], *steps_from_actions(ACTIONS), live[2]], 1, 1) == 2
+    assert len(check(live, [live[0], *steps_from_actions(ACTIONS), live[2]], 1, 1)) == 2
+
+
+def test_clicks_that_replace_a_step_that_cannot_be_undone_cannot_be_undone_either():
+    click, fill = steps_from_actions(ACTIONS, replaces_irreversible=True)
+    assert click["destructive"] is True and "destructive" not in fill
+    assert all("destructive" not in s for s in steps_from_actions(ACTIONS))

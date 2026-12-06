@@ -265,3 +265,21 @@ test("a step page that cannot answer reads as 'cannot tell', not as quiet", asyn
   assert.strictEqual(v.status, "cant_tell");
   nb.close();
 });
+
+test("an answered data request is no longer pending even if its body is never read (LFB-020)", async () => {
+  const { EventEmitter } = require("node:events");
+  const pageStatus = require("../../app/page_status");
+  const page = Object.assign(new EventEmitter(), { url: () => "https://app.test/", mainFrame: () => "main", context: () => ({ on: () => {} }),
+    frames: () => [], evaluate: async () => ({ busyCount: 0, regions: [] }) });
+  pageStatus.attach(page);
+  const nb = await evidence.open({ page, pagesOf: () => [page] });
+  const request = (url) => ({ resourceType: () => "fetch", method: () => "POST", url: () => url, isNavigationRequest: () => false });
+  const sent = request("https://app.test/api/report");
+  const sending = request("https://app.test/api/upload");
+  page.emit("request", sent);
+  page.emit("request", sending);
+  page.emit("response", { request: () => sent, status: () => 200, headers: () => ({ "content-length": "999999" }) });
+  assert.strictEqual(nb.pendingMutations(), 1, "the upload still sending stays pending");
+  assert.strictEqual(pageStatus.pendingMutations(page, 0), 1);
+  nb.close();
+});

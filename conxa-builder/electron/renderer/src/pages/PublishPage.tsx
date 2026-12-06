@@ -185,11 +185,11 @@ function RealPublishPage() {
   if (packQ.isLoading) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Publish Skill Package" />
+        <PageHeader title="Publish" />
         <div className="flex flex-1 items-center justify-center">
           <div className="flex items-center gap-2 text-zinc-500">
             <Loader2 className="size-4 animate-spin" />
-            <span className="text-sm">Loading package…</span>
+            <span className="text-sm">Loading…</span>
           </div>
         </div>
       </div>
@@ -199,10 +199,10 @@ function RealPublishPage() {
   if (packQ.isError) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <PageHeader title="Publish Skill Package" />
+        <PageHeader title="Publish" />
         <div className="mx-6 mt-6 flex items-start gap-2.5 rounded-lg border border-red-500/20 bg-red-500/[0.06] px-4 py-3">
           <XCircle className="mt-0.5 size-4 shrink-0 text-red-400" />
-          <p className="text-sm text-red-300">{(packQ.error as Error)?.message ?? 'Failed to load the skill package'}</p>
+          <p className="text-sm text-red-300">{(packQ.error as Error)?.message ?? 'This workflow could not be loaded.'}</p>
         </div>
       </div>
     )
@@ -211,11 +211,11 @@ function RealPublishPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
-        title="Publish Skill Package"
+        title="Publish"
         description={
           currentStableVersion
             ? `Current release: v${currentStableVersion} — Published, Stable`
-            : 'Ship a version-controlled skill update — the primary way to release changes to customers who already have Conxa installed.'
+            : 'Send a new version of this workflow to your admin to release.'
         }
       />
 
@@ -226,9 +226,9 @@ function RealPublishPage() {
               <UploadCloud className="size-9 text-zinc-700" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-zinc-400">No skill package built yet</p>
+              <p className="text-sm font-semibold text-zinc-400">Nothing ready to publish yet</p>
               <p className="mt-1 text-xs text-zinc-600">
-                Sign off a workflow to auto-build its skill, then return here to publish it.
+                Approve a workflow, then come back here to publish it.
               </p>
             </div>
           </div>
@@ -237,7 +237,7 @@ function RealPublishPage() {
             {/* Left pane — skill list; every pane to the right is scoped to this one skill */}
             <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border-subtle bg-card">
               <div className="flex items-baseline justify-between px-3.5 pb-2 pt-3.5">
-                <p className="text-xs font-medium text-muted-foreground">Skills</p>
+                <p className="text-xs font-medium text-muted-foreground">Workflows</p>
                 <span className="text-xs text-muted-foreground">{workflows.length}</span>
               </div>
               <div className="scrollbar-none flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2">
@@ -278,7 +278,7 @@ function RealPublishPage() {
                     Not passed
                   </span>
                 </div>
-                <p className="mt-1.5 leading-relaxed">Each skill releases on its own.</p>
+                <p className="mt-1.5 leading-relaxed">Each workflow is released on its own.</p>
               </div>
             </div>
 
@@ -291,11 +291,14 @@ function RealPublishPage() {
                   <h3 className="text-base font-semibold leading-snug text-white">
                     {selectedWorkflow?.name ?? pack.display_name}
                   </h3>
-                  <p className="mt-0.5 break-all font-mono text-xs text-zinc-500">{pack.build.output_path}</p>
+                  <details className="mt-0.5 text-xs text-zinc-500">
+                    <summary className="cursor-pointer">Details</summary>
+                    <p className="break-all font-mono">{pack.build.output_path}</p>
+                  </details>
                   <p className="mt-1 text-[11px] text-zinc-600">
                     {versions.length > 0
                       ? 'Once your admin releases it, the new version reaches everyone who can run it.'
-                      : 'First publish claims this skill its own version history — starting at v1.0.0.'}
+                      : 'The first publish starts this workflow’s version history at v1.0.0.'}
                   </p>
                 </div>
                 {currentStable && <ReleaseStatusBadge row={currentStable} currentStableVersion={currentStableVersion} />}
@@ -488,8 +491,7 @@ function RealPublishPage() {
                   <p className="text-sm font-semibold text-emerald-300">Uploaded to Conxa Cloud</p>
                 </div>
                 <p className="text-xs text-emerald-300/90">
-                  v{publishResult.version} is waiting for approval. A Cloud admin must review and approve it — open
-                  Skill Packages in Conxa Cloud to deploy it to customer machines.
+                  v{publishResult.version} is waiting for your admin to approve it.
                 </p>
               </div>
             )}

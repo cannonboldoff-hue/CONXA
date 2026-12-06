@@ -42,10 +42,11 @@ def test_a_send_lists_the_boxes_typed_on_its_page_since_the_last_send():
 
 def test_enter_straight_after_typing_is_a_send_and_a_plain_click_is_not():
     enter = SkillStep(step_id="e", action={"action": "keyboard_shortcut"}, intent="press", url=URL, value="Enter")
-    steps = [_typed("a", "q"), enter, _typed("b", "x"), _click("next")]
+    steps = [_typed("a", "q"), enter, _typed("b", "x"), _click("next"), _typed("c", "y"), _click("show")]
     mark_typed_rechecks(steps)
     assert steps[1].handler_hints.recheck_typed == ["a"]
     assert steps[3].handler_hints.recheck_typed == [], "a click with nothing to prove sends nothing"
+    assert steps[5].handler_hints.recheck_typed == ["b", "c"], "unless it is the plan's last press (LFB-026)"
 
 
 def test_a_file_pick_is_not_a_send_and_another_page_s_boxes_are_not_listed():

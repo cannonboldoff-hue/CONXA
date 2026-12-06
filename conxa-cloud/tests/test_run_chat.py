@@ -135,3 +135,10 @@ def test_the_bake_off_cases_are_ones_the_menu_can_actually_answer():
         assert got["tool"] == want["tool"], case["say"]
         if want["tool"] in ("run", "schedule"):
             assert got["skill"] == flows[want["workflow"] - 1]["skill"]
+
+
+def test_a_schedule_is_checked_field_by_field():
+    for bad in ("- - - - -", "99 99 99 99 99", "0 24 * * *", "*/0 * * * *", "5-1 * * * *", "* * 0 * *"):
+        assert not run_chat.valid_cron(bad), bad
+    for good in ("0 9 * * 1-5", "*/15 * * * *", "0 9 1,15 * *", "30 8 * * 7", "5/10 * * * *", "0 8 * * *"):
+        assert run_chat.valid_cron(good), good

@@ -3,13 +3,15 @@
 Started by the scheduler as ``backend --run-list <job.json>`` so it works with Conxa closed. It uses the same
 reading, checking and journal as a list run from the app (``run_list``), so a row is never run twice. It asks no
 question: a changed set of columns, a row that needs a look, a website question or an outage stops it and says why.
-Exit code: 0 finished (or nothing new), 1 some rows did not finish, 3 stopped before or part-way.
+Exit code: 0 finished (or nothing new), 1 some rows did not finish or may not have run (Conxa closed under them),
+3 stopped before or part-way, every row had already run (nothing was run again), the file was still being saved, or it
+could not be moved to the done folder.
 """
 
 from __future__ import annotations
 
 import json
-import shutil
+import os
 import sys
 import time
 from pathlib import Path
@@ -19,6 +21,7 @@ from conxa_compile import computer_runtime as cr
 from conxa_compile import run_list
 
 _LISTS = (".csv", ".tsv", ".xlsx")
+_SETTLED_S = 60   # a file written this recently may still be being saved
 
 
 def newest_list(folder: Path) -> Path | None:
@@ -34,7 +37,7 @@ def _move_to_done(file: Path) -> None:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     for source in (file, file.with_name(f"{file.stem} - results.csv")):
         if source.is_file():
-            shutil.move(str(source), done / f"{stamp} {source.name}")
+            os.replace(source, done / f"{stamp} {source.name}")   # atomic: never a copy left in both places
 
 
 def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None) -> int:
@@ -53,6 +56,14 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
     if file is None:
         return finish(0, "No new list was waiting in the folder.", nothing=True)
     try:
+        before = file.stat()
+        age = time.time() - before.st_mtime
+        if age < _SETTLED_S:
+            time.sleep(min(_SETTLED_S, _SETTLED_S - age))
+            now = file.stat()
+            if (now.st_size, now.st_mtime) != (before.st_size, before.st_mtime):
+                return finish(3, f"“{file.name}” was still being saved when the list was due, so nothing was run. "
+                                 "It will be picked up next time.")
         headers, rows = run_list.read_table(file)
         if headers != spec["headers"]:
             return finish(3, f"The columns in “{file.name}” are not the same as when this was set up. Nothing was run.")
@@ -68,16 +79,32 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
             conxa_dir, data_dir = cr.prepare()
             call = cr.call_tool(conxa_dir, data_dir)
         last: dict[str, Any] = {}
+        ran = 0
         while True:
             last = batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values, attended=False))
+            ran += last.get("row") is not None
             if last.get("stopped") or last["remaining"] <= 0:
                 break
     except (run_list.ListError, cr.ComputerRuntimeError, OSError) as exc:
         return finish(3, str(exc))
-    summary = {"done": last["done"], "failed": last["failed"], "total": last["total"], "file": file.name}
+    summary = {"done": last["done"], "failed": last["failed"], "total": last["total"], "file": file.name, "unknown": last["unknown"]}
     if last.get("stopped"):
         return finish(3, last["stopped"], **summary)
-    _move_to_done(file)
+    unsure = ""
+    if last["unknown"]:
+        unsure = (f"Row {', '.join(map(str, last['unknown']))} in “{file.name}” may or may not have run: Conxa closed "
+                  "while it was running. Check it by hand; it will not be run again.")
+    try:
+        _move_to_done(file)
+    except OSError:
+        moved = (f"{'The rows ran, but' if ran else 'Nothing was run, and'} “{file.name}” could not be moved to the done folder "
+                 "because another program has it open. Close it and move it there yourself.")
+        return finish(3, f"{unsure} {moved}".strip(), **summary)
+    if unsure:
+        return finish(1, unsure, **summary)
+    if not ran:   # the same list dropped again: never run twice, and never reported as finished (owner, 2026-12-06)
+        return finish(3, f"Every row in “{file.name}” had already run on this computer, so nothing was run again. "
+                         "To run it again, open it in Conxa and choose to start over.", **summary)
     if last["failed"]:
         return finish(1, f"{last['failed']} of {last['total']} rows in “{file.name}” did not finish.", **summary)
     return finish(0, f"All {last['total']} rows in “{file.name}” finished.", **summary)

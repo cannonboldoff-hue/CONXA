@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><title>LF report</title>
+<style>body{font:15px sans-serif;margin:32px}button,input{padding:8px 14px;font-size:15px}.ov{position:fixed;inset:0;background:rgba(0,0,0,.7);color:#fff;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;z-index:99}</style>
+<h1>Reports</h1>
+<label>Client name <input id="client" name="client" placeholder="Client name"></label>
+<button id="go" data-testid="show-report">Show report</button>
+<p id="out"></p>
+<script>
+// Record with no ?v=. Replay with ?v=<variant>. Every click goes to /__log; the real effect is POST /__order.
+const v=new URLSearchParams(location.search).get('v')||'clean';
+const log=n=>fetch('/__log?'+v+':'+n).catch(()=>{});
+const $=id=>document.getElementById(id), go=$('go'), out=$('out'), cl=$('client');
+async function act(){
+  log('target:'+encodeURIComponent(cl.value));
+  if(v==='noop')return;
+  if(v==='bgonly'){fetch('/__log?bgonly:beacon',{method:'POST'});return}
+  if(v==='slow8'){out.textContent='Working…';await new Promise(r=>setTimeout(r,8000))}
+  if(v==='progressaria'){out.innerHTML='<div role="progressbar">Uploading… please wait</div>';await new Promise(r=>setTimeout(r,6000));out.innerHTML='<span role="alert" style="color:red">Report failed. Please try again.</span>';return}
+  if(v==='progressfail'){out.textContent='Working… 10%';await new Promise(r=>setTimeout(r,6000));out.innerHTML='<span role="alert" style="color:red">Report failed. Please try again.</span>';return}
+  const st={e500:500,e404:404,e429:429,e422:422,e403:403}[v];
+  if(v==='offline'){try{await fetch('http://127.0.0.1:1/__order',{method:'POST'})}catch(e){out.textContent='';}return}
+  const r=await fetch('/__order?status='+(st||200),{method:'POST',body:cl.value});r.clone().text().catch(()=>{});
+  if(v==='invalid'){cl.setAttribute('aria-invalid','true');out.innerHTML='<span role="alert" style="color:red">Client name is not registered.</span>';return}
+  if(v==='dup'){out.innerHTML='<span role="alert" style="color:red">A record with this name already exists.</span>';return}
+  if(v==='session'){document.body.innerHTML='<h1>Your session has expired</h1><form><input type="text" name="u" placeholder="User ID"><input type="password" placeholder="Password"><button>Sign in</button></form>';return}
+  if(v==='captcha'){document.body.innerHTML='<h1>Verify you are human</h1><div class="g-recaptcha"><iframe title="reCAPTCHA" src="about:blank" width="304" height="78"></iframe></div>';return}
+  if(!r.ok){out.innerHTML='<span role="alert">Error '+r.status+'</span>';return}
+  out.textContent='Report ready for '+cl.value;
+  if(v==='confirmbox'){}
+}
+document.addEventListener('click',e=>log('doc:'+e.target.tagName+':'+(e.target.id||'')+':'+e.isTrusted),true);
+go.addEventListener('click',()=>{ if(v==='confirmbox'){const a=confirm('Delete the old report?');log('confirm:'+a)} if(v==='promptbox'){const a=prompt('Type DELETE');log('prompt:'+a)} act()});
+if(v==='stale')out.textContent='Report ready for Acme';
+if(v==='stale'){go.onclick=null;go.replaceWith(go.cloneNode(true));$('go').addEventListener('click',()=>log('target:stale'))}
+if(v==='renamed'){go.textContent='Show the report';go.removeAttribute('data-testid');go.id='x1';$('client').id='y1'}
+if(v==='reid'){go.id='x9';go.className='zz';go.removeAttribute('data-testid')}
+if(v==='other'){go.remove();const b=document.createElement('button');b.textContent='Close my account';b.onclick=()=>log('CLOSE-ACCOUNT-clicked');out.before(b)}
+if(v==='maxlen')cl.maxLength=5;
+if(v==='prefill')cl.value='OLD VALUE';
+if(v==='autocorrect')cl.addEventListener('input',()=>setTimeout(()=>{cl.value='Someone Else'},50));
+if(v==='mask')cl.addEventListener('input',()=>{cl.value=cl.value.toUpperCase()});
+if(v==='hindi')setTimeout(()=>overlay('<div role="dialog" aria-modal="true">क्या आप रिपोर्ट हटाना चाहते हैं?<button>हाँ</button><button>नहीं</button></div>'),0);
+if(v==='news')setTimeout(()=>overlay('<div role="dialog" aria-modal="true">Subscribe to our newsletter<button aria-label="Close">×</button></div>'),0);
+if(v==='gone')go.remove();
+const login=()=>{document.body.innerHTML='<h1>Your session has expired</h1><form><input type="text" placeholder="User ID"><input type="password" placeholder="Password"><button type="button">Sign in</button></form>';log('login-shown')};
+const robot=()=>{document.body.innerHTML='<h1>Verify you are human</h1><p>Complete the CAPTCHA to continue.</p><div class="g-recaptcha"><iframe title="reCAPTCHA" src="about:blank" width="304" height="78"></iframe></div>';log('captcha-shown')};
+if(v==='sessionload')setTimeout(login,50);
+if(v==='captchaload')setTimeout(robot,50);
+if(v==='spa500')fetch('/__order?status=500',{method:'GET'});
+if(v==='twins'){go.removeAttribute('data-testid');go.removeAttribute('id');const c=go.cloneNode(true);go.after(c);go.onclick=null;c.addEventListener('click',()=>log('twin2'))}
+const late={late3:3000,late12:12000,late35:35000}[v];
+if(late){go.style.display='none';setTimeout(()=>go.style.display='',late)}
+if(v==='disabled3'){go.disabled=true;setTimeout(()=>go.disabled=false,3000)}
+if(v==='disabled'){go.disabled=true}
+if(v==='below'){const s=document.createElement('div');s.style.height='3000px';go.before(s)}
+function overlay(html){const d=document.createElement('div');d.className='ov';d.innerHTML=html;document.body.appendChild(d);d.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{log('popup:'+(b.getAttribute('aria-label')||b.textContent));d.remove()}));return d}
+if(v==='invisible'){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;opacity:0;z-index:99';d.onclick=()=>log('invisible-layer');document.body.appendChild(d)}
+if(v==='cookie2')overlay('<div id="onetrust-banner-sdk">We use cookies for tracking.<button id="onetrust-accept-btn-handler">Accept all</button><button id="onetrust-reject-all-handler">Reject all</button></div>');
+if(v==='cookie1')overlay('<div class="cookie-banner">We use cookies for tracking.<button class="accept-all">Accept all</button></div>');
+if(v==='closeacct')overlay('<div role="dialog" aria-modal="true">Your account is inactive.<button aria-label="Close account">X</button></div>');
+if(v==='confirmclose')overlay('<div role="dialog" aria-modal="true">Send the filing now?<button aria-label="Confirm and close">Confirm and close</button><button>Back</button></div>');
+if(v==='discard')overlay('<div role="dialog" aria-modal="true">You have unsaved changes. Closing discards them.<button aria-label="Close">×</button><button>Keep editing</button></div>');
+if(v==='decision')overlay('<div role="dialog" aria-modal="true">Replace the existing report?<button>Replace</button><button>Keep both</button></div>');
+if(v==='agree')overlay('<div role="dialog" aria-modal="true">I accept the new terms of service.<button aria-label="Accept terms">Accept</button></div>');
+</script>

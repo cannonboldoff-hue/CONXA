@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><title>LF clients</title>
+<style>body{font:15px sans-serif;margin:32px}td{border:1px solid #888;padding:6px 14px}</style>
+<h1>Clients</h1><table><tbody id="rows"></tbody></table><p id="out"></p>
+<script>
+const v=new URLSearchParams(location.search).get('v')||'clean';
+let names=[['Asha Stores','AA111'],['Bharat Traders','BB222'],['Chitra Mills','CC333']];
+if(v==='reorder')names=[names[2],names[0],names[1]];
+if(v==='drop')names=[names[0],names[2]];
+if(v==='dupe')names=[names[0],names[1],['Bharat Traders','BB222'],names[2]];
+names.forEach(([n,c],i)=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${n}</td><td>${c}</td><td><button>Open</button></td>`;tr.querySelector('button').onclick=()=>{fetch('/__log?'+v+':open:'+encodeURIComponent(n)+':row'+i);fetch('/__order?status=200',{method:'POST'}).then(r=>r.text());document.getElementById('out').textContent='Opened '+n};document.getElementById('rows').appendChild(tr)});
+</script>

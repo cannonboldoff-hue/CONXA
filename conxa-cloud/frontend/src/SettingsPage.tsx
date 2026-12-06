@@ -164,11 +164,11 @@ function MachineDeviceList() {
   const machines: MachineDevice[] = machinesQ.data?.machines ?? []
 
   return (
-    <SettingsCard title="Build Studio Devices" icon={Monitor}>
+    <SettingsCard title="Computers" icon={Monitor}>
       {machinesQ.isLoading ? <LoadingState /> : null}
       {machinesQ.isError ? <ErrorState message={errorMessage(machinesQ.error)} /> : null}
       {!machinesQ.isLoading && !machinesQ.isError && machines.length === 0 ? (
-        <EmptyState title="No devices registered yet" description="Devices appear here the first time Build Studio compiles or signs in from a new machine." />
+        <EmptyState title="No devices registered yet" description="Computers appear here the first time Conxa signs in on them." />
       ) : null}
       {machines.length > 0 ? (
         <div className="overflow-x-auto">

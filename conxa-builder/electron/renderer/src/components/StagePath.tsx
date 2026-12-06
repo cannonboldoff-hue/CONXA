@@ -286,7 +286,7 @@ export function WorkflowStageRail({
       disabledTitle: !hasSkill
         ? 'Compile the workflow first'
         : !packBuilt
-        ? 'Build the skill package first'
+        ? 'Build the workflow first'
         : stale
         ? 'Edited since last build — rebuild before testing'
         : undefined,

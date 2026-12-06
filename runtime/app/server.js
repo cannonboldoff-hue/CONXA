@@ -1176,7 +1176,7 @@ async function _handleToolCall(name, args, extra) {
         return v === undefined || v === null || String(v).trim() === "";
       });
       if (missingInputs.length) {
-        return err(`Skill ${run.skill} is missing required input(s): ${missingInputs.join(", ")}. Call get_skill_inputs first.`);
+        return err(`This workflow needs: ${missingInputs.join(", ")}. Fill them in and run it again.`);
       }
       const badPattern = inputsFailingPattern(declaredInputs, effectiveInputs);
       if (badPattern.length) {

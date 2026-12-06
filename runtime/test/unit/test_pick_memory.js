@@ -29,3 +29,13 @@ test("an unreadable file means nothing is remembered, and the oldest are dropped
   assert.strictEqual(mem.recall(kept, "k0", "v"), null);
   assert.strictEqual(mem.recall(kept, "k204", "v"), "L204");
 });
+
+test("a saved pick never crosses to another value that only looked the same", () => {
+  assert.notStrictEqual(mem.keyOf("s", "महाराष्ट्र"), mem.keyOf("s", "गोवा"));
+  assert.notStrictEqual(mem.keyOf("s", "A+"), mem.keyOf("s", "A-"));
+  assert.notStrictEqual(mem.keyOf("s", "-500"), mem.keyOf("s", "500"));
+  assert.strictEqual(mem.keyOf("s", " QR "), mem.keyOf("s", "qr"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-picks-"));
+  mem.remember(dir, "w", "s", "step", "\u{1F600}", "Smile");
+  assert.strictEqual(mem.recall(mem.load(dir, "w", "s"), "step", "महाराष्ट्र"), null);
+});

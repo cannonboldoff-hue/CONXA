@@ -1,6 +1,7 @@
 "use strict";
 const { evalOn, countOn, EVAL_TIMED_OUT } = require("./page_eval");
 const pageScripts = require("./page_scripts");
+const { mayAcceptCookies } = require("./site_rules");
 
 // Known-pattern overlay dismissal — EXEC-5's "dismiss-known-pattern library", Tier 1 slice.
 //
@@ -12,11 +13,14 @@ const pageScripts = require("./page_scripts");
 // deterministically — zero tokens, zero network (cascade.js's purity constraint).
 //
 // Safety rules — do not loosen:
-// - Accept/close affordances ONLY. Never decline buttons (a legal choice the customer must
-//   make themselves) and never bare `.modal button` / footer selectors (could confirm a
-//   load-bearing dialog like "Confirm delete?"). Every entry names a dismiss control
-//   specifically; close-style entries are scoped to dialog/modal containers so unrelated
-//   page chrome (sticky headers with X icons) can never match.
+// - A selector only FINDS a candidate. Every candidate, known or learned, is read before it is clicked (mayPress).
+// - An accept is pressed only on a cookie or consent notice, never on terms of service or any other agreement, and
+//   never on a decision popup (owner, 2026-12-06; site_rules.mayAcceptCookies). Anything else is closed only by a
+//   button whose whole label is a way out (isSafeDismissLabel): "Close", never "Close account" or "Skip payment".
+// - Never decline buttons (a legal choice the customer must make themselves) and never bare `.modal button` / footer
+//   selectors (could confirm a load-bearing dialog like "Confirm delete?"). Every entry names a dismiss control
+//   specifically; close-style entries are scoped to dialog/modal containers so unrelated page chrome (sticky headers
+//   with X icons) can never match.
 // - Reactive only: this ladder fires solely after an INTERCEPTED classification — never as
 //   a proactive sweep — so UI the workflow intends to interact with is only ever touched
 //   after it actually blocked a recorded target.
@@ -50,7 +54,24 @@ const KNOWN_DISMISS_SELECTORS = [
   ".modal button[class*='close' i]",
 ];
 
-// Try every candidate in order and click EVERY one that exists and clicks cleanly — not
+const DIALOG_CHROME_SEL = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal, dialog';
+const MATCHES_READ = 5; // per selector: the first match may be an "Accept" elsewhere that must not be pressed
+
+async function readCandidate(locator, timeoutMs) {
+  const info = await evalOn(locator, pageScripts.dismissLabelInfo, DIALOG_CHROME_SEL, timeoutMs).catch(() => null);
+  return info === EVAL_TIMED_OUT ? null : info;
+}
+
+// May this candidate of the known-pattern ladder be pressed? An unlabelled button found by an accept selector cannot
+// be read, so it is left alone.
+function mayPress(selector, info) {
+  if (!info) return false;
+  const inDialogChrome = info.inDialogChrome && !/accept|allow|optin|agree/i.test(selector);
+  return isSafeDismissLabel(info.label, { inDialogChrome })
+    || mayAcceptCookies(info.noticeText, info.label, info.noticeButtons);
+}
+
+// Try every candidate selector in order and click one safe match of EVERY one that has it — not
 // just the first. Two reasons this is deliberate:
 //   1. Consent stacks are layered in the wild (banner accept → preferences dialog accept):
 //      stopping at the first click would strand mid-stack and degrade to paid recovery.
@@ -74,11 +95,16 @@ async function dismissKnownOverlay(page, { learned = [], timeoutMs = DISMISS_PRO
       const locator = page.locator(selector);
       const n = await countOn(locator, DISMISS_PROBE_TIMEOUT_MS);
       if (n === EVAL_TIMED_OUT || n < 1) continue;
-      await locator.first().click({ timeout: timeoutMs });
-      clicked.push(selector);
-      if (learned.includes(selector)) sawLearned = true;
+      for (let k = 0; k < Math.min(n, MATCHES_READ); k++) {
+        const match = locator.nth(k);
+        if (!mayPress(selector, await readCandidate(match, timeoutMs))) continue;
+        try { await match.click({ timeout: timeoutMs }); } catch (_) { continue; }
+        clicked.push(selector);
+        if (learned.includes(selector)) sawLearned = true;
+        break;
+      }
     } catch (_) {
-      // present but unclickable right now → try the next candidate
+      // present but unreadable right now → try the next candidate
     }
   }
   if (!clicked.length) return null;
@@ -93,7 +119,8 @@ async function dismissKnownOverlay(page, { learned = [], timeoutMs = DISMISS_PRO
 // picking an element off a live, previously-unseen page, and it can only ever act on it if the
 // label reads as an incidental dismissal, never a commit. Deny wins on any conflict (a button
 // labelled "Confirm and close" must never be clicked).
-const DISMISS_ALLOW_RE = /\b(close|dismiss|cancel|skip|not now|no thanks|maybe later|later|continue without)\b|[×✕✖]/i;
+// The whole label is a way out and nothing else: "Close" yes, "Close account" / "Skip payment" / "Cancel subscription" no.
+const DISMISS_ALLOW_RE = /^(close|dismiss|cancel|skip|not now|no,? thanks|maybe later|later|×|✕|✖|x|(close|dismiss) (this |the )?((cookie|consent) )?(dialog|window|pop-?up|modal|banner|notice|message|panel))[.!]?$/i;
 const DISMISS_DENY_RE = /\b(confirm|accept|agree|allow|submit|save|delete|remove|pay|buy|order|subscribe|decline|reject|opt[\s-]?out)\b/i;
 
 // label: the element's accessible-name-ish string (aria-label || innerText || title).
@@ -105,8 +132,6 @@ function isSafeDismissLabel(label, { inDialogChrome = false } = {}) {
   if (DISMISS_ALLOW_RE.test(text)) return true;
   return !text && inDialogChrome;
 }
-
-const DIALOG_CHROME_SEL = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal, dialog';
 
 // Click an element the agent nominated for overlay dismissal, gated by isSafeDismissLabel.
 // Mirrors dismissKnownOverlay's caution but for a single, untrusted, agent-picked selector:

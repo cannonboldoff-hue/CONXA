@@ -153,6 +153,8 @@ class VideoAnalysisClient:
                 if self._auth_failures > 1:
                     raise VideoBlocked("unauthorized") from exc
                 raise _Retry("sign-in refreshed, retrying") from exc
+            if exc.code == 503 and detail == "video_unavailable":
+                raise VideoBlocked(detail) from exc   # not set up on that server: waiting changes nothing (LFB-027)
             if exc.code in _RETRY_STATUSES:
                 raise _Retry(detail or f"cloud answered {exc.code}") from exc
             raise VideoBlocked(detail or f"http_{exc.code}") from exc

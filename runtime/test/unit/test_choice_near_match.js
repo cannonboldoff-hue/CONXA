@@ -101,3 +101,26 @@ test("a pick inside a loop is strict when a step that cannot be undone follows t
   markPick(body, 0, lone);
   assert.strictEqual(body[0]._strict_pick, false);
 });
+
+test("signs, decimals and other scripts are part of a value, and an added \"not\" is its opposite", () => {
+  const refused = [
+    ["गोवा", ["दिल्ली"]], ["गोवा", ["दिल्ली", "Other"]], ["A+", ["A-", "B+"]], ["-500", ["500", "1000"]],
+    ["500", ["-500", "5000"]], ["500", ["500.75", "5000"]], ["500", ["1,500", "5,000"]], ["José", ["Jos", "Zed"]],
+    ["Applicable", ["Not Applicable", "Other"]], ["Approved", ["Not Approved", "Pending"]],
+    ["Resident", ["Non-Resident", "Foreign"]], ["No", ["Not applicable", "Yes"]], ["007", ["7", "8"]],
+  ];
+  for (const [value, labels] of refused) {
+    assert.strictEqual(pick(value, labels), null, `${value} in ${labels}`);
+    assert.strictEqual(pick(value, labels, { strict: true }), null, `${value} in ${labels} (strict)`);
+  }
+});
+
+test("near-miss: values that are the same still pick", () => {
+  const picked = [
+    ["गोवा", ["गोवा", "दिल्ली"], "गोवा"], ["a+", ["A+", "A-"], "A+"], ["josé", ["José"], "José"],
+    ["Not Applicable", ["Not Applicable", "Applicable"], "Not Applicable"], ["500", ["Rs 500", "Rs 5000"], "Rs 500"],
+    ["500", ["Rs. 500.00", "Rs. 5000.00"], "Rs. 500.00"], ["INV-7", ["INV-7 old", "INV-70"], "INV-7 old"],
+    ["Other!", ["Other"], "Other"], ["male.", ["Male"], "Male"], ["1 May", ["11 May", "1 May 2026"], "1 May 2026"],
+  ];
+  for (const [value, labels, want] of picked) assert.strictEqual(pick(value, labels), want, value);
+});

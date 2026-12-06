@@ -191,6 +191,9 @@ async function open(o) {
         if (!entry) return; // started before the notebook opened: not this step's
         const status = resp.status();
         entry.s = status;
+        // An answered request is no longer pending, even while the page leaves the reply body unread and no
+        // "requestfinished" comes (LFB-020). It stays in openReqs so a later "requestfailed" is still read.
+        entry.open = false;
         try {
           const len = Number(resp.headers && resp.headers()["content-length"]);
           if (Number.isFinite(len)) entry.sz = len;
@@ -286,6 +289,13 @@ async function open(o) {
 
     /** Every text that appeared since the notebook opened, even one that has gone again (a "complete" toast). */
     seenNew() { return [...seenNew]; },
+
+    /** A sign a person could see, so not a data request alone: a download, a new tab or a new address. */
+    sawVisibleStart() {
+      if (state.downloads || state.newPages) return true;
+      for (const [p, url0] of urlAtOpen) { const u = safeUrl(p); if (url0 && u && u !== url0) return true; }
+      return false;
+    },
 
     /** Any sign the app took the work: a data-changing request, a download, a new tab, a new address. */
     sawStart() {

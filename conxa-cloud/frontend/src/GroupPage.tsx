@@ -59,7 +59,7 @@ export function GroupPage({ groupId }: { groupId: string }) {
               <PackageCheck className="size-7 text-zinc-600" />
               <p className="text-sm font-medium text-zinc-300">No workflows published in this group yet</p>
               <p className="max-w-xs text-xs text-zinc-500">
-                Publish a workflow from Build Studio into this group to see it here as Ready for Release.
+                Publish a workflow from Conxa into this group to see it here as Ready for Release.
               </p>
             </CardContent>
           </Card>

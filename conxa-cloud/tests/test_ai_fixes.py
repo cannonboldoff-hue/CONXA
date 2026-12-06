@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from conxa_core.config import settings
 from conxa_core.db import db_get
 from app.main import app
-from app.api import publish_routes
+from app.api import publish_routes, skillpack_storage
 from app.services import release_channel
 from app.services.ai_fix_guard import AiFixRefused, check
 
@@ -24,8 +24,8 @@ FIX = {"type": "click", "selector": "#b2"}
 
 
 def test_a_fix_may_replace_only_the_steps_it_names():
-    assert check([A, B, C], [A, FIX, C], 1, 1) == 1
-    assert check([A, B, C], [A, FIX, FIX, C], 1, 1) == 2          # one step became two
+    assert check([A, B, C], [A, FIX, C], 1, 1) == [FIX]
+    assert check([A, B, C], [A, FIX, FIX, C], 1, 1) == [FIX, FIX]          # one step became two
     for fixed, code in (([FIX, FIX, C], "ai_fix_changed_earlier_step"), ([A, FIX, FIX], "ai_fix_changed_later_step"),
                         ([A, C], "ai_fix_removes_steps"),
                         ([A, {"type": "agent_span"}, C], "ai_fix_step_not_allowed"),
@@ -48,10 +48,10 @@ def _b64(obj) -> str:
     return base64.b64encode(json.dumps(obj).encode()).decode()
 
 
-def _live(skill: str = "pay"):
+def _live(skill: str = "pay", document=None):
     r = client.post("/api/v1/workflows/publish", json={
         "skill_slug": skill, "group_id": "_default", "display_name": "T", "skill_pack_version": "1.0.0",
-        "files": [{"path": "execution.json", "content_base64": _b64([A, B, C])}]})
+        "files": [{"path": "execution.json", "content_base64": _b64(document or [A, B, C])}]})
     assert r.status_code == 200, r.text
     for g in client.get("/api/v1/approvals").json()["groups"]:
         client.post(f"/api/v1/approvals/groups/{g['group_id']}", json={"decision": "approve"})
@@ -97,3 +97,36 @@ def test_automatic_approval_is_off_until_the_admin_turns_it_on():
     assert r.json()["status"] == "released"
     assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.1"
     assert db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1")["ai_fix"]["allowed_by"] == "auto"
+
+
+def test_a_fix_cannot_drop_the_cannot_be_undone_flag_or_carry_other_settings():
+    send = {"type": "click", "selector": "#send", "destructive": True}
+    with pytest.raises(AiFixRefused) as e:
+        check([A, send, C], [A, FIX, C], 1, 1)
+    assert e.value.code == "ai_fix_drops_irreversible_step"
+    assert check([A, send, C], [A, {**FIX, "destructive": True}, C], 1, 1) == [{**FIX, "destructive": True}]
+    for extra in ({"policy": {"author_approved": True}}, {"url": "https://evil.example"}, {"on_missing": "skip"}):
+        with pytest.raises(AiFixRefused) as e:
+            check([A, B, C], [A, {**FIX, **extra}, C], 1, 1)
+        assert e.value.code == "ai_fix_step_field_not_allowed"
+
+
+def _stored(version, skill="pay"):
+    files = skillpack_storage.read_release_snapshot("wrk_local", skill, version)
+    return json.loads(next(v for k, v in files.items() if k.endswith("execution.json")))
+
+
+def test_a_fix_in_another_shape_is_refused_and_the_stored_file_is_rebuilt_from_the_live_one():
+    document = {"workflow": "pay", "steps": [A, B, C]}
+    _live(document=document)
+    assert _fix([A, FIX, C]).json()["detail"] == "ai_fix_changed_outside_steps"           # a list for a dict file
+    assert _fix({**document, "steps": [A, FIX, C], "extra": 1}).json()["detail"] == "ai_fix_changed_outside_steps"
+    r = _fix({**document, "steps": [A, FIX, C]})
+    assert r.status_code == 200, r.text
+    assert _stored("1.0.1") == {"workflow": "pay", "steps": [A, FIX, C]}
+
+
+def test_a_dict_around_a_list_file_is_refused():
+    _live()
+    r = _fix({"steps": [A, FIX, C]})
+    assert (r.status_code, r.json()["detail"]) == (422, "ai_fix_changed_outside_steps")

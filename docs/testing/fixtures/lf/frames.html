@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>LF frames</title><body style="font:15px sans-serif;margin:32px"><h1>Outer</h1>
+<button id="outer">Show detail</button><iframe id="fr" name="work" width="500" height="200"></iframe><div id="host"></div>
+<script>
+const v=new URLSearchParams(location.search).get('v')||'clean';const log=n=>fetch('/__log?'+v+':'+n);
+document.getElementById('outer').onclick=()=>log('OUTER-clicked');
+const f=document.getElementById('fr');if(v==='noframe')f.remove();else f.src='frame_inner.html?v='+v;
+const s=document.getElementById('host').attachShadow({mode:'open'});s.innerHTML='<button id="sh">Shadow action</button>';
+const b=s.getElementById('sh');b.onclick=()=>log('shadow-clicked');if(v==='noshadow')b.remove();
+</script>

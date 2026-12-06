@@ -50,7 +50,7 @@ function HourlyRate({ assumptions }: { assumptions: RoiAssumptions }) {
   return (
     <div className="space-y-3">
       <p className="text-sm leading-relaxed text-zinc-400">
-        Each workflow&apos;s recorded time in Build Studio × the runs it finished on its own, valued at your
+        Each workflow&apos;s recorded time in Conxa × the runs it finished on its own, valued at your
         hourly rate of{' '}
         <span className="font-medium text-zinc-100">{money(assumptions.hourly_rate, assumptions.currency)}</span>.{' '}
         {!editing ? (

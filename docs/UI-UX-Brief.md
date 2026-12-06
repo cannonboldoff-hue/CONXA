@@ -349,7 +349,9 @@ choice; a choice that changes or removes data is red and says so. No answer is p
 
 ---
 
-### 2.11 Publish Skill Package — the Release Center (`PublishPage.tsx`)
+### 2.11 Publish — the Release Center (`PublishPage.tsx`)
+
+**Words (2026-12-06):** the page is titled **Publish** and speaks of workflows, not skills or packages. The built folder's path sits behind a **Details** line under the workflow's name. The dashboard says "Conxa", never the old product name, and its list of published work is titled **Workflows**.
 
 **Purpose:** The primary, mandatory, version-controlled release-management action — ship a skill-pack update to customers who already have Conxa installed, via the runtime's delta-sync, with zero installer rebuild required. As of the release system (2026-08-19) this is a full enterprise release workflow, not a bare upload form: release candidate → what will change → where it will go → publish → release history → deployment status → audit trail.
 **Inputs:** Version (semver), release notes — no per-workflow selector; the page acts on the workspace's one shared skill pack, fetched via `fetchSkillPack()`.
@@ -576,7 +578,7 @@ with a muted dash instead of a cyan tick — a tick beside a negative statement 
 
 ---
 
-### 3.3 Skill Packages Page (`app/(protected)/packages/page.tsx`)
+### 3.3 Workflows Page, formerly Skill Packages (`app/(protected)/packages/page.tsx`)
 
 **Purpose:** List the workspace's groups (folders of published skills), not the workspace itself as one card.
 **Inputs:** Clerk auth; `GET /workflows/skill-packs` then `GET .../groups` per company slug.

@@ -486,7 +486,7 @@ export function HumanEditPage() {
       <div className="h-full overflow-y-auto">
         <PageHeader
           title="Edit Skill"
-          description="After recording compiles into a skill, open it here — your edits overwrite that same skill package (same id/title)."
+          description="After a recording is built, open it here. Your edits change that same workflow."
           actions={
             <>
               <Button variant="outline" size="sm" asChild className="border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]">

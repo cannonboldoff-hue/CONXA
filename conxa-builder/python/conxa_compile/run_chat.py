@@ -58,8 +58,30 @@ def when(cron: str) -> str:
     return f"on the schedule {cron}"
 
 
+# minute, hour, day of month, month, day of week: the same grammar as runtime/app/cron_lite.js.
+_CRON_RANGES = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7))
+_CRON_PART = re.compile(r"(?:\*|([0-9]+)(?:-([0-9]+))?)(?:/([0-9]+))?")
+
+
+def _cron_field(field: str, low: int, high: int) -> bool:
+    for part in field.split(","):
+        found = _CRON_PART.fullmatch(part)
+        if not found:
+            return False
+        first, last, step = found.groups()
+        if step is not None and int(step) < 1:
+            return False
+        if first is not None:
+            end = int(last) if last is not None else (high if step is not None else int(first))
+            if not low <= int(first) <= end <= high:
+                return False
+    return True
+
+
 def valid_cron(cron: Any) -> bool:
-    return isinstance(cron, str) and len(cron) <= 64 and len(cron.split()) == 5 and bool(re.fullmatch(r"[0-9*,/\- ]+", cron))
+    if not isinstance(cron, str) or len(cron) > 64 or len(cron.split()) != 5:
+        return False
+    return all(_cron_field(field, low, high) for field, (low, high) in zip(cron.split(), _CRON_RANGES))
 
 
 def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:

@@ -573,7 +573,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
         title="Preview finished"
         footer={<Button variant="outline" size="sm" onClick={() => run(() => flowTestPrepare(wf))}>Test again</Button>}
       >
-        This test engine is older than the safety guard, so I previewed instead: steps that can’t be undone were checked but not run. A preview doesn’t count as a pass — update Build Studio to run a full test.
+        This test engine is older than the safety guard, so I previewed instead: steps that can’t be undone were checked but not run. A preview doesn’t count as a pass — update Conxa to run a full test.
       </CardShell>
     )
   }

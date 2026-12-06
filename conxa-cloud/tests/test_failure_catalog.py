@@ -27,6 +27,7 @@ def test_a_sentence_that_names_an_action_names_one_the_person_has():
 
 @pytest.mark.parametrize("raw, expect", [
     ('Skill "wf" is missing required input(s): po_number. Call get_skill_inputs first.', "needs a value"),
+    ("This workflow needs: po_number. Fill them in and run it again.", "needs a value"),
     ("Skill not found: wrk. Call list_skills first.", "Build again"),
     ("navigation_error: Page.goto: net::ERR_X", "start page can’t be reached"),
     ("The test browser is not showing the page at its normal size, so a click ... Run the test again.", "minimized"),

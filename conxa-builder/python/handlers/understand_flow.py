@@ -151,8 +151,9 @@ class UnderstandFlowMixin:
             if now - last["t"] < _CARD_THROTTLE_S:
                 return
             last["t"] = now
-            harness.update_card(thread, card_id, sink=sink, state="watching",
-                                elapsed_s=info.get("elapsed_s", 0), reason=str(info.get("reason") or ""))
+            # Never the service's own words on the card: they are codes.
+            harness.update_card(thread, card_id, sink=sink, state="watching", elapsed_s=info.get("elapsed_s", 0),
+                                reason="Waiting for the video service to answer. Trying again." if info.get("reason") else "")
 
         job = video_job.VideoJob(session_dir)   # the saved cloud job id, attempts and next try (C2)
         from services import attribution

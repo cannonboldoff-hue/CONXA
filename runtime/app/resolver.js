@@ -1,5 +1,6 @@
 "use strict";
 const { fingerprintName, stripKeyboardShortcutTail } = require("./accessible_name");
+const { isIrreversibleLabel } = require("./fork");
 
 // Pure, browser-independent element resolver (Phase 8 — Final Selector Architecture).
 //
@@ -211,6 +212,24 @@ function stableHashMatch(node, fingerprint) {
   return node.stableHash === fp.stable_hash || node.legacyStableHash === fp.stable_hash;
 }
 
+const RENAME_STOP_WORDS = new Set(["the", "and", "for", "your", "you", "this", "our", "with", "from"]);
+// A name made only of short words ("Go", "OK") keeps them: it is still a name, not a nameless icon.
+function nameWords(s) {
+  const all = norm(s).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  const telling = all.filter((w) => w.length > 2 && !RENAME_STOP_WORDS.has(w));
+  return new Set(telling.length ? telling : all);
+}
+
+// LFB-021: a renamed element is the same one only when its new name keeps a word of the old one, and never when the new
+// name reads as a step that cannot be undone while the old one did not. A nameless icon keeps the landmark-only rule.
+function slightRename(fp, node) {
+  const was = str(fp && fp.recorded_name);
+  const now = str(node && (node.name || node.text));
+  if (isIrreversibleLabel(now) && !isIrreversibleLabel(was)) return false;
+  const old = nameWords(was);
+  return !old.size || [...nameWords(now)].some((w) => old.has(w));
+}
+
 // resolve(signals, fingerprint, root, opts)
 //   → { node, score, margin, signalUsed } | { miss: true } | { ambiguous: true, tied: [...] }
 function resolve(signals, fingerprint, root, opts) {
@@ -241,7 +260,7 @@ function resolve(signals, fingerprint, root, opts) {
     } catch (_) {
       continue;
     }
-    if (strict) candidates = candidates.filter(c => !contradicts(c, fingerprint) && corroboratingClues(c, fingerprint).length);
+    if (strict) candidates = candidates.filter(c => !contradicts(c, fingerprint) && corroboratingClues(c, fingerprint).length && slightRename(fingerprint, c));
     if (!candidates.length) continue;
 
     if (candidates.length === 1) {

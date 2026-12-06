@@ -216,6 +216,21 @@ def test_video_blocked_stops_at_once_and_retry_resumes(flow, monkeypatch):
     assert runtime_state.get_flags(wf.id) == {}
 
 
+def test_a_server_with_no_video_service_ends_in_a_card_with_buttons(flow, monkeypatch):
+    from services.video_analysis_client import VideoBlocked
+
+    b, wf, _ = flow
+
+    def down(d, c, blur_all=False, job=None, no_video=False):
+        raise VideoBlocked("video_unavailable")
+
+    monkeypatch.setattr(track_a, "run_track_a", down)
+    b._flow_understand(wf.id, "rid")
+    card = _cards(wf.id, "watching_video")[0]
+    assert (card["state"], card["actions"]) == ("failed", ["retry_video", "re_record"])
+    assert "The video service isn’t set up on this server yet." in json.dumps(card, ensure_ascii=False)
+
+
 def test_a_failed_model_call_still_asks_about_the_value_it_could_not_judge(flow, monkeypatch):
     b, wf, _ = flow
 

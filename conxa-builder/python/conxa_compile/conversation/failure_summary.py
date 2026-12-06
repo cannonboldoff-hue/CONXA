@@ -29,7 +29,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"none of the candidate selectors appeared", re.I), "None of the expected results appeared on the page in time."),
     (re.compile(r"Authentication session was not captured", re.I), "Sign-in wasn’t completed or saved. Sign in again."),
     (re.compile(r"upload step has no file path", re.I), "This step needs a file to upload, but none was given."),
-    (re.compile(r"is missing required input\(s\)|needs .+, but the value is empty", re.I),
+    (re.compile(r"is missing required input\(s\)|This workflow needs: |needs .+, but the value is empty", re.I),
      "This workflow needs a value that wasn’t given. Fill in every box on the test card, then run it again."),
     (re.compile(r"Skill not found", re.I),
      "Studio couldn’t find this workflow in its built copy. Choose “Build again”, then test it."),

@@ -53,10 +53,15 @@ def _raw_rows(path: Path) -> list[list[str]]:
     if path.suffix.lower() not in (".csv", ".tsv", ".txt"):
         raise ListError("Choose a CSV or Excel (.xlsx) file.")
     data = path.read_bytes()
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = data.decode("cp1252", errors="replace")
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = data.decode("utf-16")
+    else:
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = data.decode("cp1252", errors="replace")
+    if "\x00" in text:   # cp1252 accepts any bytes
+        raise ListError("That file is not a text list Conxa can read. Save it from Excel as “CSV UTF-8”.")
     first = text.split("\n", 1)[0]
     delimiter = max((",", ";", "\t"), key=first.count)
     return [[_cell(v) for v in row] for row in csv.reader(text.splitlines(keepends=True), delimiter=delimiter)]
@@ -73,6 +78,10 @@ def read_table(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     if len(raw) < 2:
         raise ListError("The file needs a row of column names and at least one row under it.")
     names, body = raw[0], raw[1:]
+    extra = next((n for n, r in enumerate(body, 2) if any(r[len(names):])), None)
+    if extra is not None:
+        raise ListError(f"Row {extra} has more values than there are column names. A value with a comma in it "
+                        "(like 4,85,000) needs quotes around it, or save the file from Excel as CSV.")
     keep = [i for i, name in enumerate(names) if name or any(i < len(r) and r[i] for r in body)]
     headers = [names[i] for i in keep]
     if "" in headers or len(set(headers)) != len(headers):
@@ -148,6 +157,13 @@ def check(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[s
 _DATE = re.compile(r"^\s*(\d{1,4})[/.\-\s](\d{1,2})[/.\-\s](\d{1,4})\s*$")
 _ORDERS = ("DMY", "MDY", "YMD")
 _NUMBER = re.compile(r"^\s*[-+]?\d[\d.,\s']*\s*$")
+_CURRENCY = re.compile(r"^\s*(?:rs\.?|inr|₹|\$|€|£)\s*|\s*(?:rs\.?|inr|₹|\$|€|£)\s*$", re.I)
+
+
+def _grouped(thousands: str) -> str:
+    """1,234,567 or the Indian 12,34,567: a thousands mark only where a group of digits ends."""
+    t = re.escape(thousands)
+    return rf"\d{{1,3}}(?:{t}\d{{3}})+|\d{{1,2}}(?:{t}\d{{2}})*{t}\d{{3}}"
 
 
 def normalize(value: str, reading: dict[str, str]) -> str:
@@ -166,17 +182,17 @@ def normalize(value: str, reading: dict[str, str]) -> str:
             raise ListError(f"“{value[:30]}” is not a real date.") from None
     if reading.get("kind") == "number":
         decimal, thousands = reading.get("decimal", "."), reading.get("thousands", "")
-        text = value.strip().replace(" ", "")
-        if not _NUMBER.match(value) or (thousands and thousands == decimal):
+        text = _CURRENCY.sub("", value).strip()
+        if not _NUMBER.match(text) or (thousands and thousands == decimal):
             raise ListError(f"“{value[:30]}” is not a number.")
-        if thousands:
-            text = text.replace(thousands, "")
-        text = text.replace(decimal, ".")
-        try:
-            float(text)
-        except ValueError:
-            raise ListError(f"“{value[:30]}” is not a number written this way.") from None
-        return text
+        if thousands != " ":
+            text = text.replace(" ", "")
+        sign = text[0] if text[:1] in "+-" else ""
+        whole, point, frac = text[len(sign):].partition(decimal)
+        grouped = thousands and re.fullmatch(_grouped(thousands), whole)
+        if not (re.fullmatch(r"\d+", whole) or grouped) or (point and not re.fullmatch(r"\d+", frac)):
+            raise ListError(f"“{value[:30]}” is not a number written this way.")
+        return sign + (whole.replace(thousands, "") if thousands else whole) + ("." + frac if point else "")
     return value
 
 
@@ -195,9 +211,10 @@ def infer_reading(column: list[str]) -> dict[str, str] | None:
         if any(s > 12 for s in seconds) and all(f <= 12 for f in firsts):
             return {"kind": "date", "order": "MDY"}
         return None
+    cells = [_CURRENCY.sub("", c) for c in cells]
     if all(_NUMBER.match(c) for c in cells) and any(re.search(r"[.,]", c) for c in cells):
         for decimal, thousands in ((".", ","), (",", ".")):
-            ok = [re.fullmatch(rf"[-+]?\d{{1,3}}(\{thousands}\d{{3}})*(\{decimal}\d+)?|[-+]?\d+(\{decimal}\d+)?", c) for c in cells]
+            ok = [re.fullmatch(rf"[-+]?(?:{_grouped(thousands)}|\d+)(\{decimal}\d+)?", c) for c in cells]
             has_both = any(thousands in c for c in cells) and any(decimal in c for c in cells)
             if all(ok) and has_both:
                 return {"kind": "number", "decimal": decimal, "thousands": thousands}
@@ -216,7 +233,8 @@ def readings_payload(headers: list[str], rows: list[dict[str, str]], match: dict
         if field["name"] in skip:
             continue
         cells = [r.get(column, "") for r in rows[:50]] if column else []
-        if column and column not in hidden and any(_DATE.match(c) or (_NUMBER.match(c) and re.search(r"[.,]", c)) for c in cells if c):
+        bare = [_CURRENCY.sub("", c) for c in cells if c]
+        if column and column not in hidden and any(_DATE.match(c) or (_NUMBER.match(c) and re.search(r"[.,]", c)) for c in bare):
             asked.append({"field": field["name"], "label": field.get("label") or field["name"],
                           "examples": [c[:30] for c in cells if c][:_SAMPLE_ROWS]})
     return {"user_text": json.dumps({"fields": asked}, ensure_ascii=False)} if asked else None
@@ -253,7 +271,9 @@ def _write(path: Path, text: str, encoding: str = "utf-8") -> None:
 
 
 def _safe_cell(text: str) -> str:
-    """Words from a web page must not be run as a formula when the results are opened."""
+    """Words from a web page or from the list itself must not be run as a formula when the results are opened."""
+    if re.fullmatch(r"[-+][\d.,]+", text):
+        return text   # a plain signed number
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
@@ -334,10 +354,10 @@ class Batch:
             write = staticmethod(lines.append)
 
         out = csv.writer(_Out())
-        out.writerow([*headers, "Conxa result", "Conxa details"])
+        out.writerow([*(_safe_cell(h) for h in headers), "Conxa result", "Conxa details"])
         for n, row in enumerate(rows, 1):
             got = self.data["rows"].get(str(n), {})
-            out.writerow([*(row[h] for h in headers), words.get(got.get("state"), "not run"), _safe_cell(got.get("details", ""))])
+            out.writerow([*(_safe_cell(row[h]) for h in headers), words.get(got.get("state"), "not run"), _safe_cell(got.get("details", ""))])
         source = Path(self.data["path"])
         for target in (source.with_name(f"{source.stem} - results.csv"), self.journal.with_suffix(".csv")):
             try:

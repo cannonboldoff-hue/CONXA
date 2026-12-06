@@ -76,10 +76,11 @@
       d1:    [btn({ id:"checkout-btn", "data-testid":"buy-btn", "aria-label":"Buy Now",
                     class:"btn-primary" }, "Confirm Purchase", "target")],
     };
-    if (v === "l0" || v === "t2l") {
+    if (v === "l0" || v === "t2l" || v === "t2w") {
       // EXEC-31: record on `l0`, replay on `t2l`. In `t2l` every compiled signal is dead (id, test id, label,
       // text, place in the page); only the heading above and the words beside the button are the same. The button
       // is harmless on purpose: "Buy Now" compiles as irreversible, and recovery never re-identifies those.
+      // LFB-021: `t2w` keeps a word of the old name ("Show all details") and heals; `t2l` keeps none and stops.
       const section = document.createElement("section");
       const heading = document.createElement("h2");
       heading.textContent = "Order summary";
@@ -88,7 +89,7 @@
       const wrap = document.createElement("div");
       wrap.append(note, v === "l0"
         ? btn({ id:"details-btn", "data-testid":"details-btn", "aria-label":"Show details" }, "Show details", "target")
-        : btn({}, "View breakdown", "target"));
+        : btn({}, v === "t2w" ? "Show all details" : "View breakdown", "target"));
       if (v === "l0") section.append(heading, wrap);
       else { const deeper = document.createElement("div"); deeper.appendChild(wrap); section.append(heading, deeper); }
       controls.appendChild(section);

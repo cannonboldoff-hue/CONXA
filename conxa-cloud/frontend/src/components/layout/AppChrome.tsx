@@ -38,7 +38,7 @@ const operateNavGroup = {
   label: 'Operate',
   items: [
     { to: '/dashboard', label: 'Dashboard', icon: Home },
-    { to: '/packages', label: 'Skill Packages', icon: PackageCheck },
+    { to: '/packages', label: 'Workflows', icon: PackageCheck },
     { to: '/approvals', label: 'Approvals', icon: BadgeCheck },
     { to: '/audit', label: 'Audit', icon: ClipboardCheck },
     { to: '/fleet', label: 'Fleet', icon: Server },

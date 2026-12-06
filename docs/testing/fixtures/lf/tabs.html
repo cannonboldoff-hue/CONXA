@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>LF tabs</title><body style="font:15px sans-serif;margin:32px"><h1>Home</h1>
+<button id="open">Open details</button> <button id="here">Show detail</button>
+<script>
+const v=new URLSearchParams(location.search).get('v')||'clean';const log=n=>fetch('/__log?'+v+':'+n);
+document.getElementById('here').onclick=()=>log('clicked-on-HOME-tab');
+document.getElementById('open').onclick=()=>{log('open');if(v==='nopopup')return;const w=window.open('tabs_child.html?v='+v);if(v==='two')window.open('tabs_child.html?v=two-second&second=1')};
+</script>

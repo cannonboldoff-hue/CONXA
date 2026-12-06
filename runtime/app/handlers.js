@@ -1111,6 +1111,20 @@ HANDLERS["tab_open"] = async () => {};
 HANDLERS["tab_switch"] = async () => {};
 HANDLERS["popup"] = async () => {};
 
+/** The first 512 bytes of a saved file as lower-case text, BOM and leading space removed; "" when it cannot be read. */
+function fileHead(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, "r");
+    const buf = Buffer.alloc(512);
+    return buf.toString("utf8", 0, fs.readSync(fd, buf, 0, 512, 0)).replace(/^\uFEFF/, "").trimStart().toLowerCase();
+  } catch (_) {
+    return "";
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 HANDLERS["download_observed"] = async (_page, _step, inputs, ctx) => {
   const queue = ctx && ctx.downloadQueue;
   // Used to silently `return` on every one of these three paths — this step "succeeded" having
@@ -1164,6 +1178,9 @@ HANDLERS["download_observed"] = async (_page, _step, inputs, ctx) => {
   }
   if (!entry || !entry.path) {
     noDownload(`it did not finish downloading within ${waitSecs}`);
+  }
+  if (!/\.html?$/i.test(entry.path) && /^<(!doctype html|html)/.test(fileHead(entry.path))) {
+    noDownload("the website sent a web page instead of the file (it may say the sign-in ran out)");
   }
   // Bind the saved path into `inputs` so a later `upload` step in this same run can reference
   // it — `downloaded_file` always holds the latest download, `downloaded_file_N` (1-indexed,

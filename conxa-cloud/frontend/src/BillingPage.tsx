@@ -89,7 +89,7 @@ const METER_CONFIGS: UsageMeterConfig[] = [
   {
     key: 'seats',
     label: 'Builder seats',
-    description: 'People who build in Build Studio',
+    description: 'People who build workflows in Conxa',
     icon: Users,
   },
   {

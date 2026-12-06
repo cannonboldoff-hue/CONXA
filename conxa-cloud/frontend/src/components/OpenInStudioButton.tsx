@@ -91,7 +91,7 @@ export function OpenInStudioButton({ workflowId, size = 'sm', label = 'Open in S
           size="icon-sm"
           variant="ghost"
           className="text-zinc-400 hover:text-white cursor-pointer"
-          title="Open in Build Studio"
+          title="Open in Conxa"
           onClick={launch}
         >
           <Monitor className="size-4" />

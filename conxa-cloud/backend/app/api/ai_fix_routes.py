@@ -88,21 +88,27 @@ def post_ai_fix(installer_version: str, body: AiFixBody, request: Request) -> di
     if not path:
         raise HTTPException(status_code=409, detail="release_snapshot_unavailable")
     try:
-        fixed_raw = base64.b64decode(body.execution_json_base64, validate=True)
-        fixed = json.loads(fixed_raw.decode("utf-8"))
+        fixed = json.loads(base64.b64decode(body.execution_json_base64, validate=True).decode("utf-8"))
         live = json.loads(live_files[path].decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         raise HTTPException(status_code=400, detail="ai_fix_not_json") from None
     live_steps = live.get("steps") if isinstance(live, dict) else live
     fixed_steps = fixed.get("steps") if isinstance(fixed, dict) else fixed
     try:
-        n_new = check(live_steps, fixed_steps, body.first_step, body.last_step)
+        if type(fixed) is not type(live) or (isinstance(live, dict) and {k: v for k, v in fixed.items() if k != "steps"}
+                                             != {k: v for k, v in live.items() if k != "steps"}):
+            raise AiFixRefused("ai_fix_changed_outside_steps")
+        inside = check(live_steps, fixed_steps, body.first_step, body.last_step)
     except AiFixRefused as exc:
         add_audit_event(principal, "ai_fix_refused", resource_type="skill_pack", resource_id=slug,
                         metadata={"skill_slug": skill_slug, "reason": exc.code})
         raise HTTPException(status_code=422, detail=exc.code) from exc
 
-    files = {**live_files, path: fixed_raw}
+    # Built from the live snapshot, never the submitted bytes: only the checked steps come from the submitter.
+    rebuilt_steps = [*live_steps[:body.first_step], *inside, *live_steps[body.last_step + 1:]]
+    rebuilt = {**live, "steps": rebuilt_steps} if isinstance(live, dict) else rebuilt_steps
+    files = {**live_files, path: json.dumps(rebuilt, ensure_ascii=False).encode("utf-8")}
+    n_new = len(inside)
     version = _next_version(slug, skill_slug, stable)
     note = f"Fixed by AI at step {body.first_step + 1}" + (f" ({n_new} steps)" if n_new > 1 else "")
     sha = hashlib.sha256(b"".join(k.encode() + v for k, v in sorted(files.items()))).hexdigest()

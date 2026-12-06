@@ -32,7 +32,7 @@ const { MAX_CALL_DEPTH } = require("./call_workflow");
 const fork = require("./fork");
 const pickMemory = require("./pick_memory");
 const pageStatus = require("./page_status");
-const { classifyFault, alertFault, faultMessage } = require("./fault_classify");
+const { classifyFault, alertFault, faultMessage, wallAfter } = require("./fault_classify");
 const appKnowledge = require("./app_knowledge");
 const {
   PAGE_LOAD_TIMEOUT_MS,
@@ -102,7 +102,7 @@ const {
   maybeCapturePreStep,
 } = require("./cascade");
 const { checkGeometry } = require("./page_geometry");
-const { HUMAN_CHECK_MESSAGE, humanCheckBlocking } = require("./human_check");
+const { HUMAN_CHECK_MESSAGE, humanCheckBlocking, robotCheckShowing } = require("./human_check");
 const {
   resolveUploadPaths,
   extractZipOnce,
@@ -411,6 +411,35 @@ function stallAfterMs(step) {
   return s > 0 ? Math.round(s * 1000) : 0;
 }
 
+// "Looked finished" is not "was accepted": after the plan's last acting step the page may be showing a refusal, a
+// sign-in page or a robot check that the gate's own narrow reading does not see (LFB-017, LFB-018).
+async function wallAfterStep(step, page, completion) {
+  const before = completion.faultBefore;
+  // A read that failed before the action leaves nothing to compare with. `undefined` is a re-check after a pause.
+  if (before !== null && before !== EVAL_TIMED_OUT) {
+    const after = await evalOn(page, pageScripts.faultProbe).catch(() => null);
+    if (after && after !== EVAL_TIMED_OUT) {
+      const target = asObject(asObject(step.identity_bundle).fingerprint);
+      let url = "";
+      try { url = page.url(); } catch (_) { /* gone */ }
+      const wall = wallAfter(before, after, {
+        signInPath: SIGN_IN_PAGE_RE.test(pathOf(url)) && !SIGN_IN_PAGE_RE.test(pathOf(asObject(completion.baseline).url)),
+        landedAsRecorded: landedAsRecorded(step, page),
+        signsOut: /\b(log ?out|sign ?out)\b/i.test(`${target.inner_text || ""} ${target.aria_label || ""}`),
+      });
+      if (wall) return { kind: wall.kind, message: faultMessage(wall) };
+    }
+  }
+  return !completion.robotBefore && await robotCheckShowing(page) ? { kind: "human_check", message: HUMAN_CHECK_MESSAGE } : null;
+}
+
+function stopOnWallAfter(ctx, state, step, i, preShot, wall) {
+  if (!wall) return;
+  ctx.tracker.emit("step_fail", { si: i, fc: `fault_${wall.kind}` });
+  const cause = Object.assign(new Error(wall.message), { fault: true, faultKind: wall.kind, actionMayHaveTakenEffect: true });
+  throw Object.assign(stepFailure(step, i, cause, preShot, state.warnings), { completionGate: true });
+}
+
 async function confirmCompletedInner(ctx, state, step, i, page, completion, preShot) {
   const full = proof.effectKind(step) === "upload" || step === ctx.lastActStep;
   const mode = full ? "full" : "short";
@@ -460,6 +489,7 @@ async function confirmCompletedInner(ctx, state, step, i, page, completion, preS
   const deadlineHit = v.status === "still_working" && v.reason === "deadline";
   // "You logged out" on the page this step was recorded landing on is what the step did, not a failure.
   if (v.status === "failed" && v.kind === "auth_expired" && landedAsRecorded(step, page)) return { ...v, status: "done" };
+  if (full && v.status !== "failed" && v.status !== "handoff") stopOnWallAfter(ctx, state, step, i, preShot, await wallAfterStep(step, page, completion));
   if (v.status !== "failed" && v.status !== "timed_out" && !(deadlineHit && full)) return v;
   if (deadlineHit && full && !state.loopDepth && !state.forkDepth && !ctx.dryRun) {
     // The work is still going and this call is out of time. Pause instead of failing: the run ends "Submitted.", the
@@ -627,7 +657,9 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   }
   // A quiet screen is not evidence for a step that cannot be undone: a click that did nothing leaves it just as quiet
   // (owner decision 2026-11-29). Steps that are safe to repeat keep the old reading.
-  const g = gate && gate.quiet && !proof.safeToRepeat(step) ? "cant_tell" : gateAnswer(gate);
+  // A data request alone does not show that an ordinary click with no checks of its own finished (LFB-019).
+  const weak = gate && ((gate.quiet && !proof.safeToRepeat(step)) || (gate.requestOnly && !effect && !hasReq && proof.safeToRepeat(step)));
+  const g = weak ? "cant_tell" : gateAnswer(gate);
   if (g) checks.push({ rung: "completed", witness: "renderer", role: "support", answer: g });
   // A file pick the page keeps for a later press is proven by the box holding the files, read back (handlers.js). It
   // starts no work, so no gate runs for it; the press that sends the files is gated like an upload.
@@ -1381,6 +1413,11 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   if (COMPLETION_GATE_ENABLED && isNonIdempotent(step)) {
     const notebook = await openNotebook(ctx, page, null, uploadFileName(step, state.inputs, ctx.steps) || identityNeedle(step, state.inputs));
     completion = { baseline: await captureCompletionBaseline(page, notebook), sinceMs: Date.now(), attempted: true, notebook };
+    // What the app already says is wrong, so the look after the plan's last step (or an upload) counts only what is new.
+    if (proof.effectKind(step) === "upload" || step === ctx.lastActStep) {
+      completion.faultBefore = await evalOn(page, pageScripts.faultProbe).catch(() => null);
+      completion.robotBefore = await robotCheckShowing(page);
+    }
   }
 
   // EXEC-29 — a native dialog blocks the very Playwright call that opens it: click()/fill()/
@@ -1424,6 +1461,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   try {
     const io = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue, runKeep: state };
     await executeStep(page, step, state.inputs, io);
+    await noteTypedBox(ctx, state, step, page);
     failOnUnexpectedAlert(ctx, state, step, i, nextStep, preShot);
     await askAboutNativeQuestion(ctx, state, step, i, page, nextStep, queuedBefore, stateBaseline);
     // Phase 8: independent post-condition verification.
@@ -1440,7 +1478,6 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     }
     const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
     await proveStep(ctx, state, step, i, { verify: verdict, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io.filesChosen });
-    await noteTypedBox(ctx, state, step, page);
     // BUILD-30: set by resolution.js::maybeScrollForVirtualization when this step only
     // resolved after a scroll pass — a distinct success reason so BUILD-28's drift dashboard
     // stops classifying a virtualized row as drift; it isn't a page redesign, it's a scroll
@@ -1557,12 +1594,12 @@ async function runStepFrame(ctx, state, steps, i, frame) {
         try {
           const io2 = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue, runKeep: state };
           await executeStep(page, step, state.inputs, io2);
+          await noteTypedBox(ctx, state, step, page);
           const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue);
           emitVerifyResult(ctx, i, verdict2);
           if (verdict2.pass) {
             const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
             await proveStep(ctx, state, step, i, { verify: verdict2, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io2.filesChosen });
-            await noteTypedBox(ctx, state, step, page);
             ctx.tracker.emit("tier_ok", { si: i, tier: "tier1_compiled_settled" });
             state.hasExecutedStep = true;
             state.prevStepType = step.type;
@@ -2708,16 +2745,18 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
   // pack's recorded structural landmarks are still present. If most have vanished
   // the target app was likely redesigned — emit a signal for the fleet dashboard.
   // This NEVER blocks: execution proceeds and per-step recovery still applies.
-  if (startFrom === 0 && structuralFingerprint && Array.isArray(structuralFingerprint.landmarks) && structuralFingerprint.landmarks.length) {
+  // A plan that opens its start page itself (step 1 is navigate) is checked after that step: before it the tab is blank.
+  async function driftGate(page) {
+    if (!(startFrom === 0 && structuralFingerprint && Array.isArray(structuralFingerprint.landmarks) && structuralFingerprint.landmarks.length)) return;
     try {
-      const verdict = await detectPreExecDrift(startPage, structuralFingerprint);
+      const verdict = await detectPreExecDrift(page, structuralFingerprint);
       if (verdict.drift) {
         t.emit("drift_detected", {
           total: verdict.total,
           missing: verdict.missing,
           drift_ratio: Number(verdict.driftRatio.toFixed(3)),
           missing_intents: (verdict.missingIntents || []).slice(0, 5),
-          url: (() => { try { return startPage.url(); } catch (_) { return ""; } })(),
+          url: (() => { try { return page.url(); } catch (_) { return ""; } })(),
         });
         // BUILD-28(a): drift_detected used to be telemetry-only — reached the fleet dashboard
         // and stopped there, never the user running the skill. Route it through the same
@@ -2729,6 +2768,8 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
       }
     } catch (_) { /* advisory gate never affects execution */ }
   }
+  const driftAfterFirst = startFrom === 0 && !!steps[0] && steps[0].type === "navigate";
+  if (!driftAfterFirst) await driftGate(startPage);
 
   // EXEC-36 — pre-execution environment-mismatch check (advisory only, same shape as the drift
   // gate above). Compares the recorded environment against the live browser's; a material
@@ -2807,6 +2848,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     for (let i = startFrom; i < steps.length; i++) {
       try {
         await raceCancel(executeOneStep(ctx, state, steps, i), ctx.cancelCheck);
+        if (i === 0 && driftAfterFirst) await driftGate(state.prevPage || startPage);
         const skipped = [...state.dryRunSkipped, ...state.skippedByInput].some((s) => s.index === i);
         if (steps[i] && steps[i].source_step_key && !skipped) ran.add(steps[i].source_step_key);
         settlePending(ctx, state, ran);

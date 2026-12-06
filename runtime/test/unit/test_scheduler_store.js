@@ -151,3 +151,11 @@ test("a schedule with no inputs configured never carries inputs_decrypt_failed",
   assert.strictEqual(row.inputs_decrypt_failed, false);
   assert.deepStrictEqual(row.inputs, {});
 });
+
+test("a schedule that never comes round is refused, at create and at change", async () => {
+  const store = makeStore(tmpDataDir());
+  for (const cron of ["0 9 31 2 *", "0 0 30 2 *"]) await assert.rejects(() => store.create({ slug: "x", cron }), /never comes round/);
+  const kept = await store.create({ slug: "x", cron: "0 9 29 2 *" }); // a leap day does come
+  await store.create({ slug: "x", cron: "0 9 31 * *" });
+  await assert.rejects(() => store.update(kept.id, { cron: "0 9 31 2 *" }), /never comes round/);
+});

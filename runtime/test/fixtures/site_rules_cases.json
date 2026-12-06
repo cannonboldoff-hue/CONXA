@@ -32,6 +32,22 @@
     {"text": "Replace the existing file?", "buttons": ["Replace", "Keep both", "Close"], "out": null},
     {"text": "We use cookies", "buttons": ["Delete account", "Reject all"], "out": null}
   ],
+  "accept_cookies": [
+    {"text": "We use cookies to improve your visit Accept all Reject all", "label": "Accept all", "buttons": ["Accept all", "Reject all"], "out": true},
+    {"text": "By clicking Accept you agree to our use of cookies. Privacy Policy", "label": "I agree", "buttons": ["I agree"], "out": true},
+    {"text": "We value your privacy", "label": "Agree and Proceed", "buttons": ["Agree and Proceed", "Confirm my choices"], "out": true},
+    {"text": "This site uses cookies", "label": "OK", "buttons": ["OK", "Save preferences"], "out": true},
+    {"text": "I accept the new terms of service.", "label": "Accept terms", "buttons": ["Accept terms"], "out": false},
+    {"text": "We use cookies. By continuing you accept our Terms of Use.", "label": "Accept", "buttons": ["Accept"], "out": false},
+    {"text": "Cookie and licence agreement", "label": "Accept", "buttons": ["Accept"], "out": false},
+    {"text": "Our terms and conditions have changed (cookies too)", "label": "I agree", "buttons": ["I agree"], "out": false},
+    {"text": "I consent to share my bank statements", "label": "Allow", "buttons": ["Allow"], "out": false},
+    {"text": "You were invited to the team", "label": "Accept", "buttons": ["Accept"], "out": false},
+    {"text": "Delete all cookies and your saved data?", "label": "OK", "buttons": ["Delete", "OK"], "out": false},
+    {"text": "We use cookies", "label": "Reject all", "buttons": ["Accept all", "Reject all"], "out": false},
+    {"text": "We use cookies", "label": "Don't allow", "buttons": ["Don't allow"], "out": false},
+    {"text": "We use cookies", "label": "Close account", "buttons": ["Close account"], "out": false}
+  ],
   "ready": [
     {"name": "quiet and still", "samples": [{"t": 0, "pending": 0, "busy": false, "sig": "a"}, {"t": 700, "pending": 0, "busy": false, "sig": "a"}], "out": {"ready": true}},
     {"name": "a request is in flight", "samples": [{"t": 0, "pending": 0, "busy": false, "sig": "a"}, {"t": 700, "pending": 1, "busy": false, "sig": "a"}], "out": {"ready": false}},

@@ -50,6 +50,7 @@ function attach(page) {
       const req = resp.request();
       if (isMutation(req)) {
         const m = mutState(page);
+        m.open.delete(req); // answered: no longer pending, whether or not the page ever reads the body
         if (MUTATION_REFUSED.has(status) || status >= 500) m.failed = { at: Date.now(), key: endpointKey(req), why: `status ${status}` };
         else if (m.failed && m.failed.key === endpointKey(req)) m.failed = null;
       }

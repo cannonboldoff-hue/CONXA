@@ -628,7 +628,12 @@ function faultProbe() {
     invalid.push(t);
     fields.push({ field: nameOf(beside[0]), text: t });
   }
-  return { offline: navigator.onLine === false, alerts, invalid, fields };
+  // For the look after the plan's last step (fault_classify.js::wallAfter): did a refusal or a sign-in page appear?
+  const invalidCount = Array.from(document.querySelectorAll('[aria-invalid="true"]')).filter(visible).length;
+  const passwordBox = Array.from(document.querySelectorAll("input[type=password]")).some(visible);
+  const top = Array.from(document.querySelectorAll("h1, h2")).find(visible);
+  const heading = clean(`${document.title || ""} ${top ? top.innerText || top.textContent : ""}`);
+  return { offline: navigator.onLine === false, alerts, invalid, fields, invalidCount, passwordBox, heading };
 }
 
 // EXEC-30 — live overlay probe. domInventory() truncates at 50 entries IN DOM ORDER, so a modal
@@ -1183,11 +1188,26 @@ function firstMouseMove() {
   });
 }
 
-// A dismiss candidate's label and whether it sits in dialog chrome. Called via Locator.evaluate(el, dialogSel).
+// A dismiss candidate's label, whether it sits in dialog chrome, and the notice around it (its words and buttons).
+// The notice is the outermost box that calls itself a cookie or consent notice, never looking past a dialog and never
+// the whole page; a button with no such box gets its parent. Called via Locator.evaluate(el, dialogSel).
 function dismissLabelInfo(el, dialogSel) {
+  const name = (b) => (b.getAttribute("aria-label") || b.innerText || b.getAttribute("title") || "").trim().slice(0, 120);
+  const noticeSel = '[id*="cookie" i], [class*="cookie" i], [id*="consent" i], [class*="consent" i], [id*="onetrust" i], '
+    + '[id*="cybot" i], [id*="truste" i], [id*="iubenda" i], [id*="qc-cmp" i], [class*="cmplz" i]';
+  let box = null;
+  for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    const dialog = n.matches(dialogSel);
+    if (dialog || n.matches(noticeSel)) box = n;
+    if (dialog) break;
+  }
+  if (!box && el.parentElement !== document.body) box = el.parentElement;
   return {
-    label: (el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || "").trim().slice(0, 120),
+    label: name(el),
     inDialogChrome: !!el.closest(dialogSel),
+    // Long enough for a whole consent text, so a line about terms near its end is read too.
+    noticeText: box ? String(box.innerText || "").replace(/\s+/g, " ").slice(0, 20000) : "",
+    noticeButtons: box ? Array.from(box.querySelectorAll('button, [role="button"]')).filter((b) => b.getClientRects().length).slice(0, 30).map(name) : [],
   };
 }
 

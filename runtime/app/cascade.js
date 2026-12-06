@@ -312,7 +312,7 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
       // Historical remedy first, unchanged: Escape closes OS-style dialogs.
       await page.keyboard.press("Escape").catch(() => {});
       // EXEC-5 known-pattern ladder: a never-recorded popup is usually built from one of a
-      // few ubiquitous consent toolkits — try their accept/close affordances (plus anything
+      // few ubiquitous consent toolkits — try their cookie-accept / close affordances, each read before it is clicked, (plus anything
       // previously learned on THIS host) before giving up on Tier 1. Zero-token by
       // construction; reactive only (we got here because something actually intercepted).
       let dismissHit = null;

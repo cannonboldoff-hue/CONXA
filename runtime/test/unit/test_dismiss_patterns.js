@@ -23,9 +23,15 @@ const learned = require("../../app/learned_dismissals");
 const { layer1Ladder } = require("../../app/run");
 const { applyStepOverrides } = require("../../app/handlers");
 
+// What the page reads for an ordinary cookie banner's accept button.
+const COOKIE_ACCEPT = { label: "Accept all", inDialogChrome: false, noticeText: "We use cookies Accept all", noticeButtons: ["Accept all"] };
+// A notice saying `text` whose candidate is labelled `label`, beside the buttons `buttons`.
+const notice = (text, label, buttons = [label], inDialogChrome = true) =>
+  ({ label, inDialogChrome, noticeText: `${text} ${buttons.join(" ")}`, noticeButtons: buttons });
+
 // Mock page: `present` maps selector -> count; `failClicks` lists selectors whose click throws.
-// `labels` (EXEC-30) maps selector -> { label, inDialogChrome } for the agent-nominated path's
-// evaluate() call.
+// `labels` maps selector -> what dismissLabelInfo reads there; unlisted, the ladder meets a cookie banner and the
+// agent-nominated path an unlabeled button.
 function mockPage({ present = {}, failClicks = [], labels = {}, url = "https://shop.test/page" } = {}) {
   const clicks = [];
   const escapes = [];
@@ -33,6 +39,13 @@ function mockPage({ present = {}, failClicks = [], labels = {}, url = "https://s
     url: () => url,
     locator: (sel) => ({
       count: async () => (present[sel] ? 1 : 0),
+      nth: () => ({
+        evaluate: async () => labels[sel] || COOKIE_ACCEPT,
+        click: async () => {
+          if (failClicks.includes(sel)) throw new Error("intercepts pointer events");
+          clicks.push(sel);
+        },
+      }),
       first: () => ({
         evaluate: async () => labels[sel] || { label: "", inDialogChrome: false },
         click: async () => {
@@ -123,6 +136,34 @@ test("learned candidates are tried before the static list", async () => {
   assert.strictEqual(hit.selectors[0], "#my-banner-x");
   assert.strictEqual(hit.source, "mixed");
   assert.deepStrictEqual(page._clicks, ["#my-banner-x", "#onetrust-accept-btn-handler"]);
+});
+
+// ─── every candidate is read before it is clicked (LFB-015, LFB-016) ───────────
+
+test("an accept is pressed on a cookie notice, never on terms, an agreement or another popup", async () => {
+  const sel = "#onetrust-accept-btn-handler"; // a known entry, or one a host taught: read either way
+  for (const [info, pressed] of [
+    [notice("We use cookies. You agree to our use of cookies. Privacy policy", "Accept all", ["Accept all", "Reject all"]), true],
+    [notice("I accept the new terms of service.", "Accept terms"), false],
+    [notice("By using cookies you accept our Terms of Service", "Accept"), false],
+    [notice("Please sign the services agreement", "I agree"), false],
+    [notice("Replace the file? We use cookies", "Accept", ["Delete", "Accept"]), false],
+    [notice("Your account is inactive.", "Close account"), false],
+    [notice("Your plan", "Cancel subscription"), false],
+    [notice("Payment due", "Skip payment"), false],
+    [notice("Join our newsletter", "Close"), true],
+    [notice("Terms of service updated", "×"), true],
+  ]) {
+    const page = mockPage({ present: { [sel]: true }, labels: { [sel]: info } });
+    await dismissKnownOverlay(page, { learned: [sel] });
+    assert.deepStrictEqual(page._clicks, pressed ? [sel] : [], `${info.label}: ${info.noticeText}`);
+  }
+});
+
+test("an unlabeled button found by an accept selector cannot be read, so it is left alone", async () => {
+  const sel = ".cky-btn-accept";
+  const page = mockPage({ present: { [sel]: true }, labels: { [sel]: notice("Terms of service", "") } });
+  assert.strictEqual(await dismissKnownOverlay(page), null);
 });
 
 // ─── learned_dismissals store ──────────────────────────────────────────────────
@@ -251,13 +292,20 @@ test("a known-pattern SUCCESS must not also set unknownOverlay", async () => {
 // ─── isSafeDismissLabel (EXEC-30 gate) ──────────────────────────────────────────
 
 test("isSafeDismissLabel: allow-list phrasing passes", () => {
-  for (const label of ["Close", "×", "✕", "No thanks", "Not now", "Skip", "Maybe later", "Dismiss", "Cancel"]) {
+  for (const label of ["Close", "×", "✕", "No thanks", "Not now", "Skip", "Maybe later", "Dismiss", "Cancel", "Close dialog", "Close cookie banner"]) {
     assert.strictEqual(isSafeDismissLabel(label), true, label);
   }
 });
 
 test("isSafeDismissLabel: deny-list phrasing fails, even with allow-ish words nearby", () => {
   for (const label of ["Confirm", "Accept all", "Delete", "Pay now", "Decline", "Submit", "Agree and close", "Confirm and dismiss"]) {
+    assert.strictEqual(isSafeDismissLabel(label), false, label);
+  }
+});
+
+test("isSafeDismissLabel: a way-out word inside a longer label is not a way out", () => {
+  for (const label of ["Close account", "Cancel subscription", "Skip payment", "Discard and close", "Close the deal",
+    "Cancel order", "Close books", "Continue without saving"]) {
     assert.strictEqual(isSafeDismissLabel(label), false, label);
   }
 });
@@ -360,4 +408,34 @@ test("applyStepOverrides: an unresolvable dismiss.candidate_index (no map fn) is
   const out = applyStepOverrides([...steps], { "0": { dismiss: { candidate_index: 2 } } });
   assert.strictEqual(out[0]._dismiss_selector, undefined);
   assert.strictEqual(out[0]._agent_override, undefined, "no patch applied → no override flag either");
+});
+
+// ─── the page's own reading of a notice, in real Chromium ───────────────────────
+
+test("in a real page: cookie banners are accepted; terms, agreements and 'Close account' are left alone", async () => {
+  const { chromium } = require("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const button = (attrs, label) => `<button ${attrs} onclick="document.title+='[${label}]'">${label}</button>`;
+  const cases = [
+    // The words are in an outer box; the button's own wrappers and id say nothing about cookies.
+    [`<div id="onetrust-banner-sdk"><p>We use cookies. <a href="#">Privacy Policy</a></p><div id="onetrust-button-group">${button('id="onetrust-accept-btn-handler"', "Accept all")}</div></div>`, "[Accept all]"],
+    [`<div id="truste-consent-track"><span>This site uses cookies.</span>${button('id="truste-consent-button"', "Agree and Proceed")}</div>`, "[Agree and Proceed]"],
+    // Terms outside the button row, inside a box that calls itself a consent notice.
+    [`<div class="consent-modal"><p>Please read our new terms of service and cookie policy.</p><div class="consent-actions">${button('class="accept"', "Accept")}</div></div>`, ""],
+    [`<div role="dialog"><p>I accept the new terms of service.</p>${button('aria-label="Accept terms"', "Accept terms")}</div>`, ""],
+    // A button of the page itself is not a cookie notice just because the page mentions cookies somewhere.
+    [`${button('aria-label="Accept invitation"', "Accept invitation")}<footer>Cookies</footer>`, ""],
+    [`<div role="dialog"><p>Your account is inactive.</p>${button('aria-label="Close account"', "Close account")}</div>`, ""],
+    [`<div role="dialog"><p>Join our newsletter</p>${button('aria-label="Close"', "×")}</div>`, "[×]"],
+  ];
+  try {
+    const page = await browser.newPage();
+    for (const [html, pressed] of cases) {
+      await page.setContent(`<title></title><body>${html}</body>`);
+      await dismissKnownOverlay(page, { timeoutMs: 10000 });
+      assert.strictEqual(await page.title(), pressed, html);
+    }
+  } finally {
+    await browser.close();
+  }
 });

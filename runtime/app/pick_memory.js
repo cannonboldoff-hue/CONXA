@@ -5,10 +5,10 @@
 
 const fs = require("fs");
 const path = require("path");
+const { normLabel: norm } = require("./choice");
 
 const MAX_KEEP = 200;
 const safe = (s) => String(s || "_").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80);
-const norm = (s) => String(s == null ? "" : s).trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const keyOf = (stepKey, asked) => `${stepKey}|${norm(asked)}`;
 const fileFor = (dataDir, workspaceId, slug) => path.join(dataDir, "picks", safe(workspaceId), `${safe(slug)}.json`);
 

@@ -9,7 +9,7 @@ import time
 import pytest
 
 from conxa_compile import computer_runtime as cr
-from conxa_compile import scheduled_list
+from conxa_compile import run_list, scheduled_list
 
 FLOW = [{"workspace_id": "w", "skill": "pay", "name": "Pay", "inputs": [{"name": "invoice"}, {"name": "due"}]}]
 
@@ -21,6 +21,7 @@ def setup(monkeypatch, tmp_path):
     folder.mkdir()
     monkeypatch.setattr(cr, "home", lambda: home)
     monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOW)
+    monkeypatch.setattr(scheduled_list, "_SETTLED_S", 0)
 
     def job(**spec):
         body = {"id": "sch_1", "slug": "pay", "workspace_id": "w", "status_file": str(tmp_path / "status.json"),
@@ -138,3 +139,58 @@ def test_a_list_is_scheduled_from_the_app_with_its_columns_and_readings(monkeypa
         app.cmd_list_schedule({**who, "cron": "* * * * *"}, "2")
     with pytest.raises(_CommandError):
         app.cmd_list_schedule({**who, "cron": "0 8 * * *", "folder": str(tmp_path / "nowhere")}, "3")
+
+
+def test_a_row_conxa_closed_under_is_named_and_never_run_again(setup):
+    folder, job, status = setup
+    file = folder / "x.csv"
+    file.write_text("Bill,Due\nA,05/01/2026\nB,06/01/2026\nC,07/01/2026\n")
+    spec = json.loads(job().read_text())["list"]
+    batch = run_list.open_batch(cr.home() / "lists", file, "w", "pay", spec["match"], readings=spec["readings"])
+    batch.data["rows"] = {"1": {"state": "done"}, "2": {"state": "started"}}
+    batch._save()
+    call = _call(["Done. c"])
+    assert scheduled_list.run(job(), call=call) == 1
+    assert [a["inputs"]["invoice"] for a in call.seen] == ["C"]
+    assert "Row 2 " in status()["message"] and "may or may not have run" in status()["message"]
+    assert not file.exists() and list((folder / "done").glob("* x.csv"))
+
+
+def test_a_file_still_being_saved_is_left_for_next_time(setup, monkeypatch):
+    folder, job, status = setup
+    file = folder / "x.csv"
+    file.write_text("Bill,Due\nA,05/01/2026\n")
+    monkeypatch.setattr(scheduled_list, "_SETTLED_S", 60)
+    monkeypatch.setattr(scheduled_list.time, "sleep", lambda s: file.write_text("Bill,Due\nA,05/01/2026\nB,06/01/2026\n"))
+    call = _call([])
+    assert scheduled_list.run(job(), call=call) == 3 and not call.seen
+    assert "still being saved" in status()["message"] and file.exists()
+
+
+def test_a_file_another_program_holds_open_is_said_not_crashed_on(setup, monkeypatch):
+    folder, job, status = setup
+    (folder / "x.csv").write_text("Bill,Due\nA,05/01/2026\n")
+    real = os.replace
+
+    def held(source, target):
+        if str(source).endswith("x.csv"):
+            raise PermissionError("in use")
+        return real(source, target)
+
+    monkeypatch.setattr(scheduled_list.os, "replace", held)
+    assert scheduled_list.run(job(), call=_call(["Done. a"])) == 3
+    assert "could not be moved" in status()["message"] and (folder / "x.csv").exists()
+
+
+def test_the_same_list_dropped_again_is_not_run_and_is_not_called_finished(setup):
+    folder, job, status = setup
+    text = "Bill,Due\nA,05/01/2026\nB,06/01/2026\n"
+    (folder / "x.csv").write_text(text)
+    assert scheduled_list.run(job(), call=_call(["Done. a", "Done. b"])) == 0
+    (folder / "x.csv").write_text(text)
+    call = _call([])
+    assert scheduled_list.run(job(), call=call) == 3 and not call.seen
+    assert "already run" in status()["message"] and "start over" in status()["message"]
+    assert not (folder / "x.csv").exists(), "the duplicate is put away, not met again next time"
+    (folder / "x.csv").write_text("Bill,Due\nC,07/01/2026\n")
+    assert scheduled_list.run(job(), call=_call(["Done. c"])) == 0, "a different list still runs"

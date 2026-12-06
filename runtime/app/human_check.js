@@ -37,4 +37,22 @@ async function humanCheckBlocking(page, step) {
   return null;
 }
 
-module.exports = { HUMAN_CHECK_FRAME, HUMAN_CHECK_MESSAGE, humanCheckBlocking, stepInHumanCheck };
+// The small badge of an invisible reCAPTCHA sits in the corner of ordinary pages and asks nobody anything.
+const INVISIBLE_CHECK = /[?&]size=invisible\b/i;
+
+// Looked at after the plan's last step: is any robot check on screen now, the "I'm not a robot" box included? Never throws.
+async function robotCheckShowing(page) {
+  const frames = page && typeof page.frames === "function" ? page.frames() : [];
+  for (const f of frames) {
+    let url = "";
+    try { url = f.url(); } catch (_) { continue; }
+    if (!HUMAN_CHECK_FRAME.test(url) || INVISIBLE_CHECK.test(url)) continue;
+    try {
+      const el = await f.frameElement();
+      if (el && await el.isVisible()) return true;
+    } catch (_) { /* detached or unreadable: not shown */ }
+  }
+  return false;
+}
+
+module.exports = { HUMAN_CHECK_FRAME, HUMAN_CHECK_MESSAGE, humanCheckBlocking, robotCheckShowing, stepInHumanCheck };

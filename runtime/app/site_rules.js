@@ -5,20 +5,27 @@
 // 1. Dates and numbers are typed the way the SITE writes them (read from what was recorded), not the way the caller wrote them.
 // 2. A row in a table is found by its content across the pages the table has, up to a bound.
 // 3. "Page ready" means the network is quiet, nothing says it is busy and the page stopped changing, for a bounded time.
-// 4. A cookie banner, notice or chat bubble is closed or declined; "Accept" is never pressed, and a decision popup is never touched.
+// 4. A cookie banner may be accepted (owner, 2026-12-06). Terms of service and every other agreement are never accepted,
+//    and a decision popup is never touched.
 // 5. A download counts only when the file is there and not empty.
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 // ── 1. dates and numbers ─────────────────────────────────────────────────────────────────────────────────────────────
 
+const realDate = (y, m, d) => {
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
+
 /** A date as `[y, m, d]` from "2026-12-31", "31/12/2026" (day first only when the first part is above 12) or "12/31/2026". */
 function parseDate(text) {
   const t = String(text == null ? "" : text).trim();
+  const real = (ymd) => (realDate(...ymd) ? ymd : null); // "31/02/2026" is no date
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
-  if (m) return [+m[1], +m[2], +m[3]];
+  if (m) return real([+m[1], +m[2], +m[3]]);
   m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(t);
-  if (m) return +m[1] > 12 ? [+m[3], +m[2], +m[1]] : null; // ambiguous without a reading: the caller must say
+  if (m) return +m[1] > 12 ? real([+m[3], +m[2], +m[1]]) : null; // ambiguous without a reading: the caller must say
   return null;
 }
 
@@ -44,7 +51,7 @@ function formatDate(value, shape, valueOrder) {
   }
   if (!ymd) return null;
   const [y, mo, d] = ymd;
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  if (!realDate(y, mo, d)) return null;
   const two = (n) => (shape.pad ? String(n).padStart(2, "0") : String(n));
   const parts = shape.order === "YMD" ? [y, two(mo), two(d)] : shape.order === "DMY" ? [two(d), two(mo), y] : [two(mo), two(d), y];
   return parts.join(shape.sep);
@@ -58,32 +65,41 @@ function numberShape(example) {
   const tail = last >= 0 ? t.slice(last + 1) : "";
   const decimalMark = last >= 0 && tail.length !== 3 ? t[last] : "";
   const groupMark = (t.match(/[.,' ]/g) || []).find((c) => c !== decimalMark) || (decimalMark === "" && last >= 0 ? t[last] : "");
-  return { decimal: decimalMark, thousands: groupMark || "", places: decimalMark ? tail.length : 0 };
+  const indian = /\d,\d\d,\d{3}(?!\d)/.test(t);
+  return { decimal: decimalMark, thousands: groupMark || "", places: decimalMark ? tail.length : 0, indian };
 }
 
-/** A plain number (a JS number or "1234.5") written in the site's shape. */
+/** A plain number (a JS number or "1234.5") written in the site's shape; null when it cannot be written there unchanged. */
 function formatNumber(value, shape) {
-  const n = Number(String(value).replace(/,/g, ""));
-  if (!shape || !Number.isFinite(n)) return null;
-  const fixed = Math.abs(n).toFixed(shape.places);
-  const [whole, frac] = fixed.split(".");
-  const grouped = shape.thousands ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, shape.thousands) : whole;
+  const text = String(value);
+  if (!shape || !/^-?\d+(\.\d+)?$/.test(text)) return null; // "1.234,56" and "" are not plain numbers
+  if ((text.split(".")[1] || "").replace(/0+$/, "").length > shape.places) return null; // never rounded away
+  const n = Number(text);
+  const [whole, frac] = Math.abs(n).toFixed(shape.places).split(".");
+  let grouped = whole;
+  if (shape.thousands && shape.indian) {
+    const last3 = whole.slice(-3), rest = whole.slice(0, -3);
+    grouped = rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, shape.thousands) + shape.thousands + last3 : last3;
+  } else if (shape.thousands) {
+    grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, shape.thousands);
+  }
   return (n < 0 ? "-" : "") + grouped + (frac ? shape.decimal + frac : "");
 }
 
 // ── 2. a row across pages ────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Look for a row on this page, then on each next page, up to `maxPages`. `readRows()` gives the rows now showing,
+/** Look for a row on this page and on every next page, up to `maxPages`. `readRows()` gives the rows now showing,
  * `isMatch(row)` says whether it is the one, `goNext()` moves to the next page and returns false when there is none.
- * One match is the answer; two on the same page or across pages mean "ambiguous"; none anywhere means "absent". */
+ * One match is the answer; two on the same page or across pages mean "ambiguous"; none anywhere means "absent". The
+ * pages are read to the end even after a match, so a caller that acts must first go back to `found.page`; a bound
+ * reached before the end is "unknown", match or not. */
 async function findRowAcrossPages({ readRows, isMatch, goNext, maxPages = 10 }) {
   let found = null;
   for (let page = 1; page <= maxPages; page++) {
     const hits = (await readRows()).filter(isMatch);
     if (hits.length + (found ? 1 : 0) > 1) return { kind: "ambiguous" };
     if (hits.length === 1) found = { kind: "found", page, row: hits[0] };
-    if (found) return found; // stop at the first page that holds it: a later copy is not looked for
-    if (!(await goNext())) return { kind: "absent", pages: page };
+    if (!(await goNext())) return found || { kind: "absent", pages: page };
   }
   return { kind: "unknown", pages: maxPages }; // more pages than the bound: neither found nor proven absent
 }
@@ -112,8 +128,25 @@ const DECLINE = /^(reject( all| non-?essential)?|decline( all)?|deny|only (neces
 const ACCEPT = /\b(accept|agree|allow|ok|yes|continue|enable|opt in)\b/i;
 const DECISION = /\b(delete|remove|replace|overwrite|discard|pay|send|submit|publish|confirm|save|keep both|cancel subscription)\b/i;
 
-/** For a notice with `text` and visible `buttons` (labels): the label to press, or null to leave it alone.
- * Only something that reads as a cookie or privacy notice is touched; any button of a decision or an "accept" is never pressed. */
+const COOKIE_NOTICE = /\bcookies?\b|\bgdpr\b|\btracking technolog|\b(value|respects?) your privacy\b|\bprivacy (preference|choice|setting)s?\b/i;
+const AGREEMENT = /\bterms\b|\bconditions\b|\bt ?& ?cs?\b|\btos\b|\beula\b|\bagreements?\b|\bcontracts?\b|\blicen[cs](e|es|ing)\b/i;
+const ACCEPTS = /\b(accept|agree|allow|enable|opt[\s-]?in|ok|okay|yes|got it|understood|understand|continue)\b/i;
+// An "accept" that also does something else, or says no, is not an accept of cookies.
+const NOT_AN_ACCEPT = /\b(delete|remove|replace|overwrite|discard|pay|buy|purchase|order|checkout|subscribe|send|submit|publish|transfer|cancel|decline|reject|don'?t|do not|opt[\s-]?out)\b/i;
+// "Save preferences" and "Confirm my choices" belong to a cookie notice; any other save, confirm or delete does not.
+const PREFERENCE = /\b(preferences?|choices?|settings?|selections?|cookies?)\b/i;
+
+/** May the button labelled `label` be pressed to accept this notice? Only when the words around it (`text`) are about
+ * cookies and not about terms or any other agreement, and none of its `buttons` makes it a decision. */
+function mayAcceptCookies(text, label, buttons) {
+  const words = `${text || ""} ${label || ""}`;
+  if (!COOKIE_NOTICE.test(String(text || "")) || AGREEMENT.test(words)) return false;
+  if ((buttons || []).some((b) => DECISION.test(b) && !DECLINE.test(b) && !PREFERENCE.test(b))) return false;
+  return ACCEPTS.test(String(label || "")) && !NOT_AN_ACCEPT.test(String(label));
+}
+
+/** For a notice with `text` and visible `buttons` (labels): the way to refuse or close it, or null when it offers none.
+ * It never picks an "accept" (that is mayAcceptCookies) and no run calls it yet. */
 function noticeButton(text, buttons) {
   const labels = (buttons || []).map((b) => String(b || "").trim()).filter(Boolean);
   if (!NOTICE_HINT.test(String(text || "")) || labels.some((l) => DECISION.test(l) && !DECLINE.test(l))) return null;
@@ -126,4 +159,4 @@ function noticeButton(text, buttons) {
 /** `stat` is {exists, size}. A file that is not there, or empty, is not a download. */
 const fileArrived = (stat) => !!(stat && stat.exists === true && Number(stat.size) > 0);
 
-module.exports = { parseDate, dateShape, formatDate, numberShape, formatNumber, findRowAcrossPages, pageReady, noticeButton, fileArrived, MONTHS };
+module.exports = { parseDate, dateShape, formatDate, numberShape, formatNumber, findRowAcrossPages, pageReady, mayAcceptCookies, noticeButton, fileArrived, MONTHS };

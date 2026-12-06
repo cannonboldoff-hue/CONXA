@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>LF child</title><body style="font:15px sans-serif;margin:32px"><h1>Details</h1>
+<button id="here">Show detail</button><p id="o"></p>
+<script>
+const q=new URLSearchParams(location.search),v=q.get('v')||'clean';const log=n=>fetch('/__log?'+v+':'+n);
+document.getElementById('here').onclick=()=>{log('child-clicked'+(q.get('second')?'-SECOND':''));document.getElementById('o').textContent='Detail shown'};
+if(v==='closes')setTimeout(()=>window.close(),100);
+</script>

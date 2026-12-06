@@ -542,3 +542,18 @@ test("handoverFailed gives a plain summary and no element list or candidate_inde
   assert.ok(!/candidate_index|Interactive elements NOW|step_overrides/.test(text), "no recovery protocol");
   assert.ok(!/unexpected/.test(text));
 });
+
+test("the runtime's own stops are said in plain words, with the raw line kept (LFB-030)", () => {
+  const { plainCause } = require("../../app/errors");
+  for (const [flag, words] of [["resolveMiss", /not on the page/], ["ambiguous", /More than one thing/], ["tabNotFound", /tab or window/],
+    ["entityNotFound", /row this step works on/], ["frameNotFound", /part of the page/]]) {
+    const c = plainCause(Object.assign(new Error("internal words\nCall log:\n  x"), { [flag]: true }));
+    assert.match(c.summary, words, flag);
+    assert.strictEqual(c.detail, "internal words");
+  }
+  assert.match(plainCause(Object.assign(new Error("Verification failed: value_equals"), { verifyFail: true })).summary, /did not keep what was typed/);
+  assert.match(plainCause(new Error("Verification failed: url_pattern")).summary, /did not show what it should/);
+  assert.match(plainCause(new Error("Element is disabled")).summary, /greyed out/);
+  assert.strictEqual(plainCause(Object.assign(new Error("Offline."), { fault: true, ambiguous: true })).summary, "Offline.");
+  assert.match(plainCause(new Error("boom")).summary, /unexpected/);
+});

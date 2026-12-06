@@ -941,9 +941,11 @@ signed ticket is the proof) and the gateway itself must be run safely by the com
 **Component:** `POST /api/v1/workflows/{gen}/ai-fixes`, `PUT .../ai-fix-policy`. **Severity:** Medium. **Status:** mitigated by the cloud's own check and the admin.
 
 Anyone allowed to run a workflow (`run` on its released group) may send a repaired version. The cloud never trusts the
-computer: it rebuilds the candidate from the **live** snapshot, replaces only the declared run of steps (at most 20), and
-refuses the whole fix when any earlier or later step differs, when a replacement step is not a plain page action (an agent
-span, script, called workflow or hand-over is refused), when it adds an irreversible step, or when the live version moved on.
+computer: the stored file is rebuilt from the **live** snapshot with only the declared run of steps (at most 20) taken from
+the submission, never the submitted bytes. The whole fix is refused when any earlier or later step differs, when the file's
+shape or anything outside `steps` differs, when a replacement step is not a plain page action (an agent span, script, called
+workflow or hand-over is refused) or carries a key outside the page-action set (no `policy`, `url`, `on_missing`), when it adds
+an irreversible step or drops the flag from the steps it replaces, or when the live version moved on.
 The version is stored `ready` and goes live only when the admin releases it, unless the admin switched
 `auto_approve_ai_fixes` on for that workflow (default off); even then the same check has already passed. Audit:
 `ai_fix_submitted`, `ai_fix_refused`, `ai_fix_released` (approver `auto`), `ai_fix_policy`. **Residual:** a runner can still
