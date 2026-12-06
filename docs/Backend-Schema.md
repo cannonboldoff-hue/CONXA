@@ -3364,3 +3364,23 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 - `shell/notifications.json`: newest 200 of `{id, kind, text, route, created_at, read_at, source, dedupe_key}`.
 - `shell/outbox.jsonl`: `{event_id, kind, at, fields}`; `fields` is allowlisted per kind (codes, counts, names).
 - Cloud studio bundle row gains `name_key` (workflow bundles only); `POST .../commit` body gains `name`.
+
+
+## Addendum 2026-12-07: admin website endpoints (all under `/api/v1`, admin dashboard token only)
+
+| Endpoint | Answer |
+|---|---|
+| `GET /dashboard/fleet?range=7d\|30d\|90d` | `{state, runs, worked, needed_person, failed, previous, series[], computers_online, computers_total, judged}` |
+| `GET /dashboard/attention?range=&counts_only=1` | `{items[{id, kind, severity, workflow, group, person, since, ...}], counts{fixes_waiting, releases_waiting}}` |
+| `GET /groups/summary`, `POST /groups`, `PATCH /groups/{id}` | group rows with `word`, `needs_you`, `workflows`, `people`; create/rename `{group_id, name}` |
+| `GET /workflows/summary?group=`, `GET /workflows/{skill}/runs?result=&person=&cursor=` | workflow rows; run rows `{run_id, at, person, computer, result, stopped_at_step, failure_type}` (cursor = last `at` ms, 50 per page) |
+| `GET /fixes?status=waiting\|history`, `GET /fixes/{id}`, `POST /fixes/{id}/deploy\|undo\|reject\|snooze` | fix card (see TRD 16.y) |
+| `GET /computers`, `POST /computers/{id}/sign-out` | computer rows `{computer_id, name, person, app_version, last_seen, online, status}`, `used`, `limit` |
+| `POST /onboarding` | company sign-up form (name, phone `+` digits, position); `GET /me` adds `profile_complete` |
+| `GET /people?status=`, `POST /people`, `PATCH /people/{email}`, `POST /people/{email}/revoke`, `GET /groups/{id}/access`, `PUT /groups/{id}/access/{email}` | `PersonV2 {email, first_name, last_name, status, is_admin, run_groups, build_groups, last_seen, invited_at}`; body lists `run_groups`, `build_groups`, `confirm_text` (kept in the audit as `reason`); member role `run\|build\|none` |
+| `GET /impact?range=` | `{hours_saved, value_amount, by_group[], by_workflow[], monthly[6], excluded[]}` |
+| `GET /workflows/v2/skill-packs/versions` | each row adds `origin` (`recorded\|ai_fix`), `made_by`, `fix_id` |
+
+- **Data.** Version row `ai_fix` block: `first_step, last_step, base_version, failure{code, step_index, run_id, at, trigger}, deployed_at/by, rolled_back_at/by, rejected_at/by, snoozed_until`; row `released_at`. KV: `person_email_index`, `onboarding_by_user`, `org_settings.profile`. Notice kinds added: `fix_deployed`, `fix_rolled_back`, `run_waiting`, `computer_limit`. Entitlement meter `computers` replaces seats. Known-group row: `status` loses `pending`, `pending_name` gone, new `dir_name`.
+- **Removed.** `seats`, `machines`, `workspace_devices`, `/entitlements/machines*`, `PUT /ai-fix-policy`, `POST /approvals/groups/{id}`, `groups` in `GET /approvals`, the app's group create/rename routes.
+- **Error codes added.** `employee_email`, `not_invited`, `email_is_admin`, `email_exists`, `group_not_found`, `group_name_taken`, `group_name_required`, `groups_admin_only`, `cannot_change_admin`, `profile_incomplete`, `computer_limit`, `fix_not_found`, `fix_cannot_be_undone`, `ai_fix_failure_step_out_of_range`, `group_required`.

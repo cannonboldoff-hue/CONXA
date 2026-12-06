@@ -108,6 +108,9 @@ On HTTP 401, `LLMProxyClient` retries once after triggering token refresh. On HT
 
 ---
 
+#### Sign-in screen and the password spike (2026-12-07)
+The app's sign-in screen is meant to offer two ways: an in-app email and password form, and a "Sign in with Google" button that opens the browser to the Clerk sign-in page (as before), the in-app email and password form, if Clerk lets the app turn a password sign-in into the same app token (a token that keeps its `client_id`, is never admin, and whose password goes straight to Clerk, never through Conxa servers). The spike could not be run: it needs a real Clerk instance and its credentials, which the build did not have. So only the "Sign in with Google" browser button ships, and no email box was kept. Clerk settings the access model needs either way: organisation creation off, email verification on.
+
 ### 1.1b Per-account local data (AUTH-26)
 
 Build Studio keeps each signed-in account's local work in its own folder: `<studio home>/accounts/<account key>/` holds `data/` (workflows, groups, chats, saved sign-ins), `sandbox/` (test runs) and `output/` (built bundles). The key is the cloud's own workspace rule: the Clerk `org_id`, else `personal_<user_id>` (`conxa_core.workspace.account_key`). Signed out uses an empty `accounts/_signed_out/` folder, so nothing shows at the sign-in screen.

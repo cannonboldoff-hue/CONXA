@@ -171,7 +171,7 @@ failures stop the card, with Retry and Record again.
 
 ## 4. Group Page — Workflow Lifecycle Rail
 
-The Group Page (`/groups/:groupId`) is the primary interface for recording and managing every workflow in a group — there is no separate per-workflow page (removed 2026-08-13; see `docs/UI-UX-Brief.md` §2.3a). Each workflow's row carries a five-node `WorkflowStageRail` — Record → Compile → Review → Test → Ready to Package — where each node is the action for that stage, gated on the previous one's completion. Creating or renaming the group in Build Studio also creates/renames the matching folder under Conxa Cloud Skill Packages (same id and name), even if no workflow in it has been published yet. Cloud is not a second place to create groups.
+The Group Page (`/groups/:groupId`) is the primary interface for recording and managing every workflow in a group — there is no separate per-workflow page (removed 2026-08-13; see `docs/UI-UX-Brief.md` §2.3a). Each workflow's row carries a five-node `WorkflowStageRail` — Record → Compile → Review → Test → Ready to Package — where each node is the action for that stage, gated on the previous one's completion. New workflow first checks the group's sign-ins (Google first, then each app): if one is missing it says "First sign in in the group" and opens the group page, which starts the first missing sign-in. When a recording stops, before any AI call, a sign-in to an app the group lacks shows "Please sign in inside the group"; OK opens the group page with that app's name and login address filled in, and the workflow carries on once the group is signed in. A person whose email is on no company sees "Your email is not on a company yet". Since 2026-12-07 the admin makes, renames and deletes groups on the website; the app pulls them and never creates or renames one.
 
 ### 4.1 Authentication is set up once per group, not per workflow
 
@@ -1059,6 +1059,13 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 7. **Remove.** Admin → People → Remove access: signed out at once; their computers empty at the next sync.
 8. **Delete a group.** Admin → group → Delete: shows what stops and who loses it; type the name. It can be restored.
 
+
+### Admin flows after the dashboard redesign (2026-12-07)
+
+- **Sign up.** The admin signs up with Clerk, then fills one company form (company, name, phone, position) before the dashboard opens. An email already used as a Conxa employee lands on a calm page and is asked to use a different email.
+- **Add a person.** Admin → Approvals, left half: who, what they can do (groups to run, groups to build; a build group is also a run group), then a sentence that says exactly what will happen. The right half lists everyone with access and holds Change access, Remove from company, Resend and Cancel invitation. Groups are made, renamed, deleted and restored only on the website, in Workflows.
+- **A fix.** When an AI repairs a failed run with the person's OK, the Dashboard shows a card: what broke, why, how it was fixed. The admin deploys it (a sentence names the computers), can undo for 60 seconds on the card and later from Fleet → History, or taps Not now (hidden for a day, still in Fleet → Waiting).
+- **Computers.** Fleet → Computers is the one list; signing one out frees its place under the plan's limit.
 
 ## Getting and running shared workflows (2026-12-05)
 

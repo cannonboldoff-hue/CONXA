@@ -2558,3 +2558,10 @@ Runs at below-normal priority; one scheduled run at a time with a queue that dro
 
 **Engine idle (resolved 2026-12-06, LFB-040).** The app's engine closes 2 minutes after a run, not 16, unless the engine's answer shows the run waiting for a person (question, guard, agent span, proof wait: park window plus a minute; hand-over: its full 30 minutes plus a minute).
 
+---
+
+## DASH — Cloud dashboard backend (2026-12-07)
+
+- **DASH-1 Backend for the new company dashboard.** **Resolved:** 2026-12-07. Fleet health, attention list, AI fix cards (deploy, undo, reject, not now), groups made only by the admin, computers instead of seats, people with run and build group lists, group access, workflow runs, honest numbers and impact, all behind admin-only routes; docs in TRD 16 and Backend-Schema.
+- **DASH-2 Plans follow the cost model.** **Resolved:** 2026-12-07. Trial (14 days), Office, Company, Business, Enterprise with their prices, computers, builds and AI credits; full history and the admin dashboard on every plan; own AI from Business; limits in config and in `PLAN_LIMITS`.
+- **DASH-3 App group flow.** **Resolved:** 2026-12-07. New workflow asks to sign in inside the group first (Google first); a sign-in during a recording to an app the group lacks is caught before any AI call and sends the person to the group page with the app filled in; the "your email is not on a company" screen.

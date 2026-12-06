@@ -2648,19 +2648,19 @@ The recorder numbers events, and Conxa numbers timeline rows, in an order that s
 ### 16.1 Who is who
 - Identity stays Clerk. Invitations are Clerk emails; Conxa never stores or sends a password.
 - `Principal.client` is derived from the verified token: no `client_id` is `dashboard`; the Studio and Execute OAuth client ids give `studio` / `execute`; any other is `unknown`. **A token with a `client_id` is never admin** (`rbac.require_admin`).
-- The roster (`services/access.py`) holds one row per person per workspace, keyed by email: roles `builder` (a seat), `execute` (a licence), `agent` (neither), status `invited|active|revoked`.
-- Group permissions: `view, create, edit, submit, run`. `create/edit/submit` imply `view`. The admin implies all. Every Builder may use the shared `_default` group.
+- The roster (`services/access.py`) holds one row per person per workspace, keyed by email, with `first_name`, `last_name`, status `invited|active|revoked`. A person's access is two lists of groups: **run** (`view, run`) and **build** (`view, create, edit, submit, run`); build always includes run. `roles.builder`/`roles.runner` are derived from the group rows after every change (`sync_roles`), so `can_build`, `can_chat` and the builder gates keep working. The private `_default` group is never listed or written by these routes. There are no seats and no invite limit.
+- The admin's own row is first in `GET /people` (`is_admin`), holds every group, and cannot be removed or have groups changed (`409 cannot_change_admin`).
 - A revoked person gets 401 `account_revoked` on every request through `current_principal`; their sessions are revoked and their organization membership removed.
-- First access migrates a workspace once: existing members become Builders (even above the cap), keep their groups, Execute grants become Execute rows with `run`, existing groups count as approved, and Enterprise keeps unlimited compiles through an override.
+- An email is an admin or an employee, never both (`403 employee_email`, `person_email_index`). Every admin route answers `403 profile_incomplete` until the company profile exists; a company is created only by `POST /onboarding`.
 
-### 16.2 Licences
-Builder seats come from the plan; Execute licences are 10 per seat (Trial: 1). Builders use Execute without a licence. External AI agent users are unlimited.
+### 16.2 Computers and plans
+Plans follow `docs/cost_model.md` section 2: Trial (14 days, 5 computers), Office 15, Company 50, Business 150, Enterprise 500; builds 15/50/200/500/1,000 and AI credits 2M/5M/25M/75M/150M a month (`PLAN_LIMITS`, computers in `SKILL_PLAN_COMPUTERS`). Runs and video are never limited, history is full and the admin dashboard is on every plan, and saving a company AI needs Business or Enterprise (`403 plan_required`). The plan limits computers, not seats. One computer is one `install_id` (counted from `agent_tokens`). The limit is checked only at `POST /computer-sign-in` (`409 computer_limit`, a `computer_limit` bell line); a computer already signed in is never switched off. The admin lists computers and signs one out from `GET /computers`, `POST /computers/{id}/sign-out`. `SKILL_PLAN_COMPUTERS` holds the per-plan numbers.
 
-### 16.3 Approval
-- A new group, or a new name for an approved one, waits for the admin. `released_group_id` on a skill is written at release and is what permissions follow.
+### 16.3 Groups and approval
+- Only the admin makes, renames and deletes groups, on the website (`POST /groups`, `PATCH /groups/{id}`): no approval step. The app pulls them (`shared_google.pull_groups`) and never creates or renames one (`403 groups_admin_only`); only the local practice group is made on a computer. The group row freezes `dir_name`, so a rename never moves a computer's folders. `released_group_id` on a skill is written at release and is what permissions follow. Release into a company that has approved groups needs a group (`409 group_required`; companies with none keep the old `_default` path).
 - Publish: `workflow_id` stops two workflows sharing one skill name; a submitted version number is immutable (an identical retry succeeds); a newer submission supersedes the one waiting.
 - Release is approval; `reject` (with a reason) and `withdraw` close a submission. Release needs the group approved.
-- Delete group: preview (`delete-impact`) returns a `state_hash`; delete needs the typed name and that hash. It is soft: skills are archived with `archived_reason=group:<id>`, pending versions withdrawn; `restore` undoes exactly that.
+- Delete group: preview (`delete-impact`) returns a `state_hash`; delete needs the typed name and that hash. It is soft: skills are archived with `archived_reason=group:<id>`, pending versions withdrawn (deleted reason `request_closed` for old open requests); `restore` undoes exactly that.
 
 ### 16.4 AI tokens and usage
 - The plan allowance (`human_edit_tokens`) covers questions, edits and Execute chat. Compile uses compile credits; its tokens are recorded, not deducted.
@@ -2670,7 +2670,7 @@ Builder seats come from the plan; Execute licences are 10 per seat (Trial: 1). B
 
 ### 16.5 Computer sign-in
 
-The signed-in app calls `POST /computer-sign-in` and writes a per-person machine token for the engine (`app/agent_signin.js::readToken`). The delta and artifact routes serve only groups where that person has `run`; there is no company-wide key. A revoked person is answered with an empty list so the computer empties. A computer that stays offline keeps its last workflows.
+The signed-in app ("Sign in with Google" opens the browser) calls `POST /computer-sign-in` and writes a per-person machine token for the engine (`app/agent_signin.js::readToken`). The delta and artifact routes serve only groups where that person has `run`; there is no company-wide key. A revoked person is answered with an empty list so the computer empties. A computer that stays offline keeps its last workflows. A person on no roster is refused `403 not_invited`; an app token with no company finds its company by verified email (`access.home_workspace`).
 
 
 ### 16.6 Studio workspace sync
@@ -2692,6 +2692,13 @@ Build Studio, the runtime host and the deps bootstrap run on macOS. Windows beha
 - **Machine id.** On a Mac `X-Conxa-Machine` hashes the hardware UUID (`IOPlatformUUID`).
 - **Signing.** CI signs and notarizes when the `APPLE_*` secrets exist; without them Studio is unsigned and the host binaries are ad-hoc signed.
 - **Not done yet.** Customer installers built in cloud jobs (Windows `.exe` + Mac `.pkg`), the Mac Execute app. See TODO.md MAC-3 and MAC-4.
+
+### 16.y Admin dashboard data (2026-12-07)
+- **Fleet** (`services/fleet.py`, `GET /dashboard/fleet`, `/dashboard/attention`, `/groups/summary`, `/workflows/summary`, `/workflows/{skill}/runs`, `/impact`). A run is **worked**, **needed a person** (failure kind in popup, sign_in, unanswered, human_check, ambiguous, stopped_by_person) or **failed**; running or abandoned runs are not counted. State: trouble when a workflow is failing or success is below 85 %, needs_you when anything is waiting or success is below 95 %, else all_good; success is judged only from 10 runs. A workflow is failing with 3 failed runs in 24 h and the newest failed, or success below 85 %; slipping below 95 %. Run records are memoised 30 s per process. Free plan keeps 7 days.
+- **Attention items** (closed by their cause, never dismissed): `ai_fix_waiting`, `workflow_failing`, `run_waiting` (audit `run_waiting` not followed by finish, resume or 12 h), `release_waiting`, `sign_in_expired` (newest run stopped at sign-in), `success_below_target`. `?counts_only=1` reads version rows only, no runs.
+- **Fix cards** (`services/fixes.py`): id `{skill_slug}@{version}`. `GET /fixes`, `POST /fixes/{id}/deploy|undo|reject|snooze`; each is a wrapper over `release_version`, `rollback_version` or `reject_version`, so the audit lines and stamps are the same as the release route's. `can_undo` needs the fix to be the current stable version and its base version still published. The failure record (`ai_fix.failure`: code, step_index, run_id, at, trigger) is sent by the computer and checked against the live step count (`ai_fix_failure_step_out_of_range`). Words come from `failure_words.py` and `conxa_core/step_words.py` (templates over codes and step kinds; no page text).
+- **Honest numbers** (`tracking_analytics.workflow_detail.honest`): worked-unchanged rate, time to fix, fix-held rate, by-kind split; `wrong_actions` is always `null` ("Not measured yet").
+- **Impact** (`GET /impact`): hours = worked runs x minutes by hand minus 20 s of oversight; a workflow with no minutes figure is listed in `excluded`, never guessed. The recording-length seed is written under the workspace slug.
 
 ### 16.x Shell redesign additions (2026-12-06)
 - **Drafts.** A workflow's bundle `rev` is its draft revision; the submitted version is the skill-pack semver. Until first approval (`approved_once`) only the author and the admin see the bundle (`studio_sync_routes.py::_visible`). `GET /studio-sync/bundles/{id}/revisions` lists a bounded history.

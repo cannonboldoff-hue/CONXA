@@ -2,6 +2,26 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The dashboard now shows its full layout before any runs happen — 2026-12-07**
+A new company saw only a short "No runs yet" message on the dashboard, with nothing to show what the page would hold. The health line and the four boxes (Runs, Worked, Needed a person, Failed) now always appear, all at 0, with flat lines that fill in once the team runs a workflow. It makes the page look the same on day one as on day thirty.
+— 2026-12-07
+
+**A written plan for a simpler company dashboard — 2026-12-06**
+The company dashboard had too many pages, repeated settings and tick boxes that were hard to read. We wrote a plan, not the change itself. The admin sees at a glance how healthy everything is, then what needs them, with a plain "what broke, why, how it was fixed" and one confirmed click to send out a fix. Settings become a pop-up from the bottom left, like the app, and adding a new person becomes a short form.
+— 2026-12-06
+
+**The plan now manages access on the group page and gives Impact its own page — 2026-12-06**
+In the written plan, who can use a set of workflows is shown and changed on the group's page, because access is given per group and not per workflow. The single-workflow page no longer carries an access panel. Impact is now its own item in the left menu, with a page showing the hours and money Conxa saved, where the saving came from, and how it was worked out.
+— 2026-12-06
+
+**The plan now sets who can sign in where, and how access is given — 2026-12-06**
+In the written plan, fixes always wait for the admin, and there are no builder seats: the limit is the number of computers. When adding a person, the admin picks two dropdowns, "Run workflows" and "Build workflows", both starting at "None", and chooses groups; with Build on "None" the person never sees the Builder in Conxa. The admin signs up on the website with a required company form, and an email that belongs to an employee cannot sign in or sign up there and must use a different one. Conxa itself opens with a sign-in screen for admins and employees, with email and password or Google.
+— 2026-12-06
+
+**The plan now keeps the dashboard short and puts the details in Workflows — 2026-12-06**
+In the written plan, the dashboard no longer has a big table of every workflow or an Impact button. To look closer, the admin opens Workflows, picks a group, then picks a workflow. That one clean page shows everything about it: its runs, steps, versions, fixes, impact and settings. Who can use the workflow is shown in a side panel, where access can be taken away.
+— 2026-12-06
+
 **The notification bell moved to the company dashboard — 2026-12-06**
 The bell used to sit at the top of the Conxa app. Now it lives on the company dashboard, where the admin works. It tells the admin when a workflow is waiting to be released and when an AI fix is waiting for approval, and each line opens the Approvals page. The app no longer shows a bell.
 — 2026-12-06
@@ -233,3 +253,23 @@ If a sign-in ran out after a scheduled run had started but before it had changed
 **Scheduled runs now use a real window, so you can sign in when one needs you — 2026-12-06**
 Scheduled runs used to work in a hidden browser, which made it impossible to help one that lost its sign-in. They now open a normal window, minimized so it does not take over your screen. If a sign-in runs out partway, the window comes forward, you sign in and press Done, and the run carries on where it stopped. It waits up to 12 hours.
 — 2026-12-06
+
+**A new notebook for funding and investor questions — 2026-12-06**
+Funding forms and investors keep asking the same questions, and answers were being rewritten each time. There is now one document that holds our ready answers, starting with "What is your solution and how does it work". It keeps every answer consistent and free of claims we cannot back up.
+— 2026-12-06
+
+**The investor answers are rewritten in plainer words — 2026-12-07**
+The ready-made answers for funding forms were a bit stiff and used too much product talk. They are now written so a sharp young reader with no tech background can follow them at once, in three sizes each. This helps us answer investors clearly and the same way every time.
+— 2026-12-07
+
+**The company dashboard on the website is rebuilt around what needs you — 2026-12-07**
+The old dashboard was a wall of charts and many separate pages. Now the first thing you see is one plain sentence about how your runs went, then a short list of what needs you, such as an AI fix waiting to be deployed. Adding people, groups, computers, fixes, impact and billing each have one clear page, and every action asks first in a sentence that names who and what it affects.
+— 2026-12-07
+
+**Behind the new dashboard: the numbers, the fixes and the people lists now work — 2026-12-07**
+The website's new pages had nothing to read from. The service behind them now counts how runs went, lists AI fixes waiting for the admin with Deploy, Undo and Not now, shows who runs or builds in each group, and works out hours given back. Adding a person now takes a name and two lists of groups, and the company's limit is on computers, not seats. Nothing goes live without the admin.
+— 2026-12-07
+
+**Plans now match the price list, and the app asks you to sign in to the group first — 2026-12-07**
+The company plans on the website now follow the new price list: a 14-day trial, then Office, Company, Business and Enterprise, each with its own computers, builds and AI credits. In the app, starting a new workflow first asks you to sign in inside the group, with Google first. If you sign in to an app while recording that the group does not have yet, you are asked to add it before anything else happens. A person whose email is not on any company now sees a clear message.
+— 2026-12-07

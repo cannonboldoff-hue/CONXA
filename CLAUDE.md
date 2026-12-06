@@ -104,12 +104,16 @@ Each is explained in full in `docs/TRD.md`.
 - A token with a `client_id` (Build Studio, Execute) is never admin. The admin is the dashboard only.
 - Roles and group permissions come from `services/access.py`, never from what a client says; permissions follow a skill's `released_group_id`.
 - Nothing is released without the admin. A submitted version number is never overwritten. Approve is the author's sign-off plus a submit (`test_flow.py::_submit_approved`, next version number automatic); there is no separate Publish step, and the admin still releases.
+- A person's access is two lists of groups, run and build; a build group is always also a run group, and `can_build`/`can_chat` follow from them (`access.person_groups`, `sync_roles`). There are no seats: the plan limits computers, checked only at `POST /computer-sign-in` (`409 computer_limit`); a computer already signed in is never switched off by the limit.
+- An email is an admin or an employee, never both. A browser token whose email is an employee's gets `403 employee_email` on every route (`deps.current_principal`); an app token with no company is matched to its company by its verified email (`access.home_workspace`). There is no public email lookup.
+- Every admin route answers `403 profile_incomplete` until the company profile exists (`rbac.require_admin`); a company is created only by `POST /onboarding`.
+- Only the admin makes, renames and deletes groups, on the website (`POST/PATCH /groups`, no approval step). The app pulls the company's groups and never creates or renames one (`403 groups_admin_only`); the only local-only group it may make is the practice group. A rename keeps `group_id` and the computer folder (`dir_name`).
 - A revoked agent sign-in is answered with an empty skill list, never an error, so the machine empties.
 - Studio sync moves only what `conxa_core/studio_sync_files.py` allows. Never video, screenshots, downloads or saved sign-ins. Chat history (the Chat tab's chats), pins, archives and the bell stay on the computer and never sync.
 
 **AI fixes** (`docs/Security.md` SG-33)
 - The steps of an AI fix are built by code from the AI's recorded actions (`compiler/ai_fix.py`: `IdentityBundle` + `selector_grammar.py`); the model never writes a selector.
-- A fix reaches others only through `POST /workflows/{gen}/ai-fixes`: the cloud rebuilds it from the live snapshot, `ai_fix_guard.check` must pass (only the declared steps changed, plain page actions only), and the admin releases it unless the workflow's `auto_approve_ai_fixes` (default off) is on.
+- A fix reaches others only through `POST /workflows/{gen}/ai-fixes`: the cloud rebuilds it from the live snapshot, `ai_fix_guard.check` must pass (only the declared steps changed, plain page actions only), and only the admin releases it: there is no automatic approval (`POST /fixes/{id}/deploy` or the release route, admin token only).
 
 **Questions and chat (Build Studio)**
 - The understanding check labels meaning only; code does every rewrite (`parameterize_literal`, and `parameterize_click_text` only on a person's explicit act). One exception, at compile: a click whose own words are exactly what an earlier step typed follows that input (`build.py::rebind_searched_clicks`; never a button, tab, menu or password). Second exception (owner, 2026-12-05): a list option picked right after typing, whose words contain what was typed, is at run time the one option containing that input, none or several fail (`build.py::bind_suggestion_picks`).

@@ -104,7 +104,7 @@ While the browser is open the overlay shows a "Cancel" link (`cancel_login`); ca
 
 ### 2.3 Workflow List Page (`/workflows`)
 
-**Purpose:** Primary landing page: browse Workflow Groups (business-domain folders — "Sales", "Marketing"), create a new group. Workflow-level create/search/delete moved to each group's own page (§2.3a).
+**Purpose:** Primary landing page: browse Workflow Groups (business-domain folders — "Sales", "Marketing"), create a new group (since 2026-12-07 only the admin does that, on the website: the app shows no New group, Rename or waiting-for-approval state). Workflow-level create/search/delete moved to each group's own page (§2.3a).
 **Inputs:** Workspace context; no selection required to load this page.
 **Outputs:** A created group, or navigation to a specific group's page.
 **User goal:** See the business domains at a glance and how far along each one's app logins are.
@@ -545,111 +545,27 @@ with a muted dash instead of a cyan tick — a tick beside a negative statement 
 
 ---
 
-### 3.2 Operations Dashboard (`app/(protected)/dashboard/`)
+### 3.2 Cloud dashboard redesign (2026-12-07)
 
-**Purpose:** The enterprise AI-operations control center — the landing surface after login.
-**Inputs:** Clerk auth context; `?range=` in the URL (`24h` / `7d` / `30d` / `90d`).
-**User goal:** Answer, in order — is the platform healthy, what needs attention, how much is running and what is failing, which workflows are slipping, is self-healing keeping up, and what is this worth.
+Built from `docs/Cloud-Dashboard-UIUX-Plan.md`. The admin is the only person here. Every screen has loading, empty and error states (error = what failed, the server's reason, "Reference: id" when there is one, and Retry). Status is always an icon plus a word. Confirmations are sentences that name the person, the workflow or group and the number of computers, never a browser dialog.
 
-**Structure (2026-08 redesign).** One sidebar entry, five routes behind a sub-navigation tab row. The range picker and refresh live in the shared shell (`src/dashboard/DashboardShell.tsx`) and the selected range is held in the URL so a link shows the recipient the same window.
+**Shell (`AppChrome.tsx`).** One sidebar list: Dashboard, Workflows, Approvals, Fleet, Impact, Audit, Usage & billing; Report a bug above the footer; the footer account button (initials, name, company) opens Settings. Workflows and Fleet show a small count of things waiting. The top right of every page is only Refresh ("Updated 2 min ago") and the bell. There is no organisation switcher and no avatar menu. On a phone-width screen the same list sits in a sheet. An employee email is sent to `/employee-email`; an unfinished company profile is sent to `/onboarding`.
 
-| Route | Answers |
-|---|---|
-| `/dashboard` | One-sentence summary + health dial and status pills, KPI strip, reach line, [health factors \| insights], [execution trend \| what is failing most], self-healing outcome bar |
-| `/dashboard/workflows` | Status-mix summary, per-skill list with last-period → this-period success dot-plot, share-of-runs bar, failure reasons in plain words |
-| `/dashboard/workflows/[company]/[slug]` | Verdict sentence + "Fix in Studio", stat strip, trend with "vX first ran" marker, version comparison, step list, recent runs, recovery outcome bar |
-| `/dashboard/healing` | Summary sentence + 4 stats, repair-method ladder (Tier A → Tier B), flaky-hours heatmap, drift queue, check pass rates vs last period |
-| `/dashboard/impact` | Hours/value sentence, one-line method (recorded Build Studio time × unattended runs × hourly rate) with a "Change hourly rate" control, Estimate/Measured stats, hours by workflow, measured reliability cost |
-| `/dashboard/runs/[company]/[runId]` | "Run X stopped at step N" + plain-language cause, step timeline with the recovery path each repaired/failed step took, raw events collapsed |
+**Settings (a pop-up, `?settings=account|company|ai|alerts|about`).** Account (name, company, Sign out, Switch company only when there is more than one), Company (read-only, "To change these, write to support"; details and storage behind a fold), AI (whose AI for building and for everyday running; switches; asks before closing with unsaved edits), Alerts (two switches that save on toggle), About. Back and Esc close it.
 
-**Plain-language redesign (2026-09-29).** Every section keeps its question and adds a large *answer* sentence under it, computed by fixed rules in `src/dashboard/narrative.ts` (tested in `frontend/test/narrative.test.mjs`) — the reader gets the conclusion before the chart. Sections are unboxed (question, answer, visual, separated by space and hairlines), laid out on one two-column grid (`minmax(0,1fr) 25rem`). Colour is reserved for what needs attention: healthy data is neutral ink (`INK` in `chartTheme.ts`), slipping is amber, failing is red, and cyan marks AI (Tier B) or the one signal per screen. Runtime failure codes are shown in plain words (`failureLabel`) with the raw code as a subline. The Overview no longer carries the live-activity feed or the ROI summary (Impact covers value); the Sankey and fleet-topology charts were replaced by proportional `SplitBar`s, and per-skill success uses the `RateShift` dot-plot. Workflow status thresholds: failing below 80% success, slipping when down 3+ points on the previous period.
+**Dashboard (`/dashboard`).** Top: one plain sentence ("All good. 1,184 of 1,206 runs this week worked.") with four quiet numbers (Runs, Worked, Needed a person, Failed), each with a small trend and "up/down on the period before", and "Computers online: 12 of 15". Below: **Needs you**, most urgent first. A waiting AI fix is a card with three sentences (what broke, why, how it was fixed), **Deploy fix to n computers** (asks first, then shows Undo for 60 seconds), **See what changed**, **Not now** (hides it for a day). Other rows: a workflow that failed, a run waiting for a person, a version waiting to be released (Release… asks which group when it has none), a sign-in that expired, success under the 95% aim. Range: 7, 30 or 90 days.
 
-**Prior state.** The dashboard was a single 631-line page (`src/DashboardPage.tsx`, now removed) with six metric tiles, a hand-drawn bar chart, and four ranked lists. It answered "what broke" but not whether the platform was healthy, which workflows were degrading, or what any of it was worth. Its sections were re-homed: risk queue → Overview, recovery/assertion/drift panels → Self-healing, trend → the shared `TrendChart`.
+**Approvals (`/approvals`).** Left: add a person in three steps (who, what they can do, check and confirm). "Run workflows" and "Build workflows" are two group pickers; a group someone builds is also one they run ("also builds"). The last step reads out exactly what will happen in a sentence. Right: everyone with access, who runs and builds what, and Change access, Remove from company, Resend or Cancel invitation, each confirmed with a sentence. The admin row says "You · Admin".
 
-**Design decisions worth keeping.**
-- **KPIs are one divided strip, not a tile grid.** Five boxed hero-metric cards is the marketing reflex; a strip with hairline dividers reads as one instrument panel. Each cell carries value, sparkline, and a delta against the prior equal period followed by its meaning in words ("fewer failures"), with per-KPI `direction` so a rising failure count is never painted green.
-- **Health score is decomposed on screen.** The arc is the headline; the five weighted factors (success rate, assertion pass rate, drift resistance, zero-token healing, runtime freshness) are listed beside it with their own values and contributions. A score nobody can decompose is a score nobody acts on. No telemetry yields `score: null` / grade "No telemetry" — never a red zero for a workspace that has done nothing wrong.
-- **Section headings are questions.** "Where does recovery spend its budget?" rather than "Recovery" — each panel states the job it does.
-- **Estimates are visibly separated from measurements.** Hours saved uses each workflow's recorded time in Build Studio (seeded into the ROI baseline on first publish) as the manual-time baseline — nobody types minutes per run (2026-09-29: the minutes field was removed; workflows with no recording fall back to the workspace default and say so). The only input a person supplies is the hourly rate, editable inline. Estimates are tagged "Estimate"; counts derived purely from telemetry are tagged "Measured".
-- **Insights are rule-derived, never model-generated.** Each carries the metric behind it and links to the evidence.
-- **Chart palette is separate from the status palette** (`--chart-1..4` plus an "Other" slot and `--tier-1..4` in `src/index.css`; the heatmap now uses neutral ink for volume and red for flaky hours). A series painted emerald would read as "healthy" when it only means "workflow 4". Four categorical hues, not six — six do not survive the all-pairs colour-vision check on this surface.
+**Workflows (three levels).** `/workflows`: group cards with a status word; this is the only place groups are created, renamed, deleted and restored. `/workflows/{group}`: the group's workflows as a sortable table, plus "Who can use this group" (let build, stop building, remove, give access). `/workflows/{group}/{workflow}`: header with version, status and one main action (Release… or Review fix), and tabs Overview (four numbers, how it is doing, weakest step, last five runs), Runs (filters live in the address), Steps, Versions & fixes (what changed in plain words, technical detail behind a fold) and Settings (archive and restore). A single run opens at `.../runs/{run}`. Old addresses under `/packages` and `/dashboard/workflows` redirect.
 
-**Visualizations** live in `src/components/viz/`: `Sparkline`, `TrendChart` (stacked outcome bars, optional version marker), `HealthArc`, `SplitBar` (one whole split into parts), `RateShift` (last period → this period dot-plot), `TierLadder` (repair methods grouped by tier), `Heatmap` (hour-of-week, red = more than 5% of runs failed), `ExecutionFlow` (step timeline with recovery path). d3 supplies scale/arc maths only; all markup is local so theming stays in the design system.
+**Fleet (`/fleet?tab=waiting|history|computers`).** Waiting: fix cards you can tick and deploy together, then versions waiting for release. History: every fix and what happened, filters in the address, Undo while it is live. Computers: one list with "used of limit", Sign out this computer; at the limit it says so and links to Change plan.
 
-**Assertion health (2026-07, post-condition validation):** sourced from `assertion_health_by_step` (`app.services.tracking._assertion_health_by_step`, aggregating the runtime's `verify_result` event). Steps worst-pass-rate-first with this period's pass-rate bar (neutral ≥95%, amber ≥80%, red below) above last period's (`previous_pass_rate`, grey), check count, and advisory-failure count — the fleet-wide early warning for an assertion decaying before it becomes a hard step failure. Now lives on `/dashboard/healing`.
+**Impact (`/impact`).** "Conxa saved your team N hours / ₹X" over the range, where it came from by group or workflow, the sum worked out in one line, "Change the numbers" for the hourly rate, and a list of workflows left out because their by-hand time is unknown.
 
----
+**Usage & billing (`/usage`, `#usage`, `#billing`).** A strip with plan, renewal date and three meters (AI use, Builds, Computers), then Usage and Billing sections. Cancelling a plan asks in a sentence.
 
-### 3.3 Workflows Page, formerly Skill Packages (`app/(protected)/packages/page.tsx`)
-
-**Purpose:** List the workspace's groups (folders of published skills), not the workspace itself as one card.
-**Inputs:** Clerk auth; `GET /workflows/skill-packs` then `GET .../groups` per company slug.
-**Outputs:** Group cards (name, workflow count, ready count). Click opens `/packages/{slug}/groups/{groupId}`. Header **Installer** opens `/packages/{slug}` (company-level installer downloads). If the workspace has more than one company slug, each group card shows the company name as a subtitle and each slug gets its own Installer control.
-**User goal:** Open a group and review its workflows / release status.
-
-**Note:** A skill package is still company-scoped (installer + sync live at the slug). Groups are the listing unit because one workspace holds many groups. Empty folders appear as soon as they are created in Build Studio. Deleted groups are left out of the grid and the header count; a **Show deleted (n)** link below it lists them dimmed, and opening one offers **Restore group**.
-
----
-
-### 3.4 Skill Package Versions Page (`app/(protected)/packages/[slug]/page.tsx`)
-
-**Purpose:** Version history and installer release management for one skill package.
-**Inputs:** Company slug (not workspace ID — derived from the authenticated workspace context).
-**Outputs:** Skill package versions (release notes, publish timestamp, skill list, file count), installer versions (if any) with download buttons, version-specific metadata, and a Groups grid. Groups appear as soon as they are created in Build Studio (empty folders with zero workflows); publishing a workflow fills the matching folder. Click a group to see its workflows, click a workflow to reach its release/deployment page.
-**User goal:** Audit release history, download previous versions, compare versions, and open a group's workflows.
-
-**UX issues:**
-- No filter by status (ok/fail).
-- No drill-down from run summary to individual step events.
-- No time range filter.
-
-**Archive / Restore (shipped 2026-09-24, per-workflow page header):** an Archive button (Restore once archived) next to Back, backed by `POST .../skills/archive` / `.../unarchive`. Archiving is Cloud's "delete a workflow" action — it pulls the workflow out of every installed customer's next sync (`list_skills` stops showing it) while leaving its files on their machines and its version history/release intact, so Restore brings it straight back. While archived, the Release and Rollback buttons are hidden on this page, and the workflow's card on the Group page (§ groups grid) sorts to the end, dims, and shows an "Archived" badge instead of "Ready for Release". Archived workflows are also left out of the folder preview and workflow counts on the Skill Packages page (§3.3).
-
----
-
-### 3.5 Compile Page (Cloud) — removed
-
-**Purpose (historical):** Trigger re-compilation of a published workflow. This route (`app/(protected)/plugins/[id]/workflows/[workflowId]/compile/page.tsx`) never had working functionality behind it — cloud compilation is **not implemented** (cloud has no compiler, see CLAUDE.md's "cloud does not compile or execute" invariant) — and the placeholder file itself no longer exists on disk after the 2026-08-12 `/plugins` → `/packages` rename. Recompiling a workflow remains a Build Studio–only action (§2.8).
-
----
-
-### 3.6 Billing Page (`app/(protected)/billing/page.tsx`)
-
-**Purpose:** Subscription management via Cashfree.  
-**Inputs:** Plan selection.  
-**Outputs:** Checkout readiness, plan tier, and workspace usage meters.
-**User goal:** Upgrade or manage subscription.
-
-**Meter behavior:** Shows all four customer meters first: seats, machines, compile credits, and Human Edit pool (`installer slots` renamed/removed 2026-08-08 — see `docs/PRD.md` §11). Account timing and checkout state live in the Billing Operations panel rather than top summary cards. The panel shows active plan and Usage reset only; Usage reset uses the Cashfree monthly payment/renewal timestamp, and the separate Billing period end row is not shown.
-
-**UX issues:**
-- No invoice history.
-- **Compile Credit Add-Ons panel (shipped 2026-08-22, four-SKU ladder same day):** a card between the usage meters and the plan grid lists every add-on from `GET /subscriptions/addons` — ₹3,999/+20 compiles+200k tokens, ₹9,999/+50+500k, ₹19,999/+100+1M, ₹49,999/+250+2.5M (Human Edit tokens ride along at ~10k per compile). Each row shows its active-pack badge (`addons` on `GET /entitlements/current`), a Buy button running the standard Cashfree checkout flow (`POST /subscriptions/create` with that tier), and a Cancel button (`POST /subscriptions/addon/cancel` with `{tier}`) that cancels the mandate at Cashfree; the webhook then decrements the pack count.
-- **Free-trial banner (shipped 2026-08-22):** a global banner under the dashboard topbar (not page-local) consumes `trial_ends_at`/`trial_expired` from `GET /entitlements/current`. Amber countdown with days remaining while the free trial runs, red expiry notice once `trial_expired` is set; both deep-link to `/billing`. Hidden for paid plans.
-
----
-
-### 3.7 Team Page (`app/(protected)/team/page.tsx`)
-
-**Purpose:** Manage workspace members, roles, and seats.
-**Outputs:** Workspace/team summary, seat usage, current role, last team activity, role guide, billing/audit links, organization member controls, and — below the member directory — a Conxa Execute Seats panel (shipped 2026-09-16, CLOUD-22).
-**Meter behavior:** Shows seat usage before member controls. Hard enforcement still requires Conxa-owned invites or Clerk webhook cleanup; raw `OrganizationProfile` alone is metered/audited, not a complete hard gate.
-**Status:** Company-facing team UI is implemented. Member operations remain handled by Clerk organization controls.
-
-**Conxa Execute Seats panel — removed 2026-12-06.** There is no Execute app and no per-person seat. People are invited as a builder or a runner; running workflows and the Running AI chat need no extra seat, and the chat draws on the shared AI credits.
-
----
-
-### 3.8 Settings Page (`app/(protected)/settings/page.tsx`)
-
-**Purpose:** Compact workspace settings and administration hub.
-**Outputs:** Workspace identity, current user role, auth/session verification status, signed-in user context, and shortcuts to Team, Billing, and Audit.
-**User goal:** Confirm they are in the right workspace and quickly reach the admin areas that change company state.
-**Status:** Implemented as a read-oriented settings page backed by `/me`; real mutations remain in Team, Billing, and Audit instead of being implied by inactive settings controls.
-
-**Whose AI your company uses (2026-12-05, replaces the key panel):** two forms, **Building AI** and **Running AI**, each a choice of Conxa's AI or the company's own (address, model, screenshot model, key, Azure key style; building also has the video tick box). Owner/admin only. In the app, Settings → Account shows a company AI row with **Test this model** and a plain yes/no list.
-
----
+**Sign-up.** `/onboarding` is one form (company, name, phone, position) shown after Clerk sign-up; `/employee-email` is the calm page for an email already used as a Conxa employee.
 
 ### 3.8a Report a Bug Page (`app/(protected)/report-bug/page.tsx`, shipped 2026-09-24)
 
@@ -676,9 +592,8 @@ with a muted dash instead of a cyan tick — a tick beside a negative statement 
 
 ### 3.10 Sign-In / Sign-Up
 
-**Paths:** `app/sign-in/[[...sign-in]]/page.tsx`, `app/sign-up/[[...sign-up]]/page.tsx`  
-**Purpose:** Clerk-hosted auth UI embedded in Next.js.  
-**Status:** Standard Clerk Next.js integration.
+**Paths:** `app/sign-in/[[...sign-in]]/page.tsx`, `app/sign-up/[[...sign-up]]/page.tsx`, `app/onboarding/page.tsx`, `app/employee-email/page.tsx`  
+**Purpose:** Clerk-hosted auth UI embedded in Next.js, then the company form (`CompanyProfileForm.tsx`) and the employee-email gate (see 3.2).
 
 ---
 
@@ -737,16 +652,23 @@ published.
 
 (protected)/  [requires Clerk auth]
 ├── /dashboard
-├── /packages
-│   └── /packages/[slug]
+├── /workflows
+│   └── /workflows/[group]
+│       └── /workflows/[group]/[workflow]   (?tab=overview|runs|steps|versions|settings)
+│           └── /runs/[runId]
+├── /approvals
+├── /fleet                                  (?tab=waiting|history|computers)
+├── /impact
 ├── /audit
-├── /billing
-├── /team
-└── /settings
+├── /usage                                  (#usage, #billing)
+└── /report-bug
+    (Settings is a pop-up: ?settings=account|company|ai|alerts|about)
+    (old /packages, /people, /team, /settings, /billing, /dashboard/* redirect)
 
 /sign-in
 /sign-up
 /onboarding
+/employee-email
 ```
 
 ---

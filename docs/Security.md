@@ -938,7 +938,7 @@ signed ticket is the proof) and the gateway itself must be run safely by the com
 
 ## SG-33 — An AI fix is a new version sent by someone who only runs the workflow (2026-12-06)
 
-**Component:** `POST /api/v1/workflows/{gen}/ai-fixes`, `PUT .../ai-fix-policy`. **Severity:** Medium. **Status:** mitigated by the cloud's own check and the admin.
+**Component:** `POST /api/v1/workflows/{gen}/ai-fixes`, the admin's fix actions (`/fixes/{id}/...`). **Severity:** Medium. **Status:** mitigated by the cloud's own check and the admin.
 
 Anyone allowed to run a workflow (`run` on its released group) may send a repaired version. The cloud never trusts the
 computer: the stored file is rebuilt from the **live** snapshot with only the declared run of steps (at most 20) taken from
@@ -946,11 +946,9 @@ the submission, never the submitted bytes. The whole fix is refused when any ear
 shape or anything outside `steps` differs, when a replacement step is not a plain page action (an agent span, script, called
 workflow or hand-over is refused) or carries a key outside the page-action set (no `policy`, `url`, `on_missing`), when it adds
 an irreversible step or drops the flag from the steps it replaces, or when the live version moved on.
-The version is stored `ready` and goes live only when the admin releases it, unless the admin switched
-`auto_approve_ai_fixes` on for that workflow (default off); even then the same check has already passed. Audit:
-`ai_fix_submitted`, `ai_fix_refused`, `ai_fix_released` (approver `auto`), `ai_fix_policy`. **Residual:** a runner can still
-submit a harmless-looking click on the wrong element inside the declared range; the admin's diff review (or the owner's
-decision to auto-approve) is what stops it, and rollback is one click.
+The version is stored `ready` and goes live only when the admin releases it: there is no automatic approval (removed 2026-12-07; an old stored flag is ignored). Audit:
+`ai_fix_submitted`, `ai_fix_refused`, `ai_fix_released`, `ai_fix_rejected`, `ai_fix_rolled_back`. **Residual:** a runner can still
+submit a harmless-looking click on the wrong element inside the declared range; the admin's diff review (is what stops it, and rollback is one click.
 
 ## SG-34 — Events, test results and the shared Google sign-in (2026-12-06)
 - `POST /events` keeps only allowlisted kinds and fields; others are dropped, and an event id is never stored twice.
@@ -958,3 +956,10 @@ decision to auto-approve) is what stops it, and rollback is one click.
 - The group app list holds names and addresses without query or fragment, never a cookie or session.
 - One Google session file is copied between groups on the same computer only; it is never in the sync allowlist.
 - A sign-in park keeps a live page open until the person answers or the park times out; the slot and host lock are released for the wait.
+
+
+## SG-36 — Employee email gate (2026-12-07)
+
+**Component:** `deps.current_principal`, `access.home_workspace`, `person_email_index`. **Severity:** Medium. **Status:** mitigated.
+
+One email is an admin or an employee, never both. After Clerk has verified the token and its email, a browser (dashboard) token whose email is on any company's roster as an employee is refused `403 employee_email` on every route, so an employee can never reach admin pages by creating a company. An app token that carries no company is matched to its company by its verified primary email. There is deliberately no endpoint that tells a caller whether an email is known (it would let anyone list customers' staff); the app learns only its own answer at sign-in (`403 not_invited`). **Residual:** trust rests on Clerk's email verification, so email verification must stay on and organisation creation must stay off in Clerk. (Numbered SG-36: SG-34 and SG-35 were already taken.) The in-app password sign-in (plan SG-35) is not built: its Clerk spike could not be verified without credentials.
