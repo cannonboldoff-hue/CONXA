@@ -24,6 +24,9 @@ export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, ans
 export type PlainLogLine = { step: number; text: string; state: 'running' | 'done' | 'failed' | 'needs_you'; ts: number }
 export const stopMyWorkflow = (logId: string) => cmd<{ stopped: boolean }>('my_workflow_stop', { log_id: logId })
 
+export const pauseSchedule = (id: string, enabled: boolean) => cmd<{ enabled: boolean }>('my_schedule_pause', { id, enabled })
+export const runScheduleNow = (id: string) => cmd<{ started: boolean }>('my_schedule_run_now', { id })
+
 export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number; waiting?: boolean; kind?: string }
 
 export type ChatReply =
@@ -41,7 +44,7 @@ export const runChat = (message: string, chatId?: string) => cmd<{ reply: ChatRe
 export const scheduleMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, cron: string) =>
   cmd<{ when: string; problem?: string }>('my_workflow_schedule', { workspace_id: w.workspace_id, skill: w.skill, inputs, cron })
 
-export type MySchedule = { id: string; name: string; when: string; next_run_at: string | null; last: string | null }
+export type MySchedule = { id: string; name: string; when: string; next_run_at: string | null; last: string | null; enabled: boolean }
 
 export const mySchedules = () => cmd<{ schedules: MySchedule[] }>('my_schedules')
 

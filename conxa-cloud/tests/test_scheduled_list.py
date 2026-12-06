@@ -70,6 +70,13 @@ def test_a_folder_with_nothing_new_is_a_quiet_success(setup):
     assert status().get("nothing") is True
 
 
+def test_a_folder_that_is_gone_stops_and_says_so(setup):
+    folder, job, status = setup
+    folder.rmdir()
+    assert scheduled_list.run(job(), call=_call([])) == 3
+    assert "isn't there any more" in status()["message"] and not status().get("nothing")
+
+
 def test_a_changed_set_of_columns_stops_before_anything_runs(setup):
     folder, job, status = setup
     (folder / "x.csv").write_text("Bill,Due,Extra\nINV-1,05/01/2026,1\n")

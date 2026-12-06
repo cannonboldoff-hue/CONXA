@@ -52,6 +52,8 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
         out.write_text(json.dumps(status), encoding="utf-8")
         return code
 
+    if not folder.is_dir():  # a list that was meant to be picked up is never silently skipped
+        return finish(3, f"The folder “{folder.name}” isn't there any more. Nothing was run.")
     file = newest_list(folder)
     if file is None:
         return finish(0, "No new list was waiting in the folder.", nothing=True)

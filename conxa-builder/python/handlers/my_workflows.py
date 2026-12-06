@@ -14,6 +14,7 @@ from handlers.protocol import _CommandError, _emit_event, _safe_id
 
 # The runtime has one browser; a second download or run at the same time would trip over the first.
 _LOCK = threading.Lock()
+_ARRIVAL_CRON = "*/5 * * * *"
 # log_id -> the engine's run id and a way to stop it, for the run this computer is showing now.
 _ACTIVE: dict[str, dict[str, Any]] = {}
 
@@ -312,9 +313,24 @@ class MyWorkflowsMixin:
         return {"schedules": [
             {"id": r["id"], "name": names.get((r.get("workspace_id"), r.get("slug")), r.get("slug")),
              "when": run_chat.when(str(r.get("cron") or "")), "next_run_at": r.get("next_run_at"),
-             "last": (r.get("last_run") or {}).get("status")}
+             "last": (r.get("last_run") or {}).get("status"), "enabled": r.get("enabled") is not False}
             for r in rows
         ]}
+
+    def cmd_my_schedule_pause(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Pause or resume one schedule. A paused schedule keeps its inputs and simply does not fire."""
+        enabled = payload.get("enabled") is True
+        schedule_id = str(payload.get("id") or "")
+        self._schedule_call("update_schedule", {"id": schedule_id, "enabled": enabled})
+        self._audit_run("schedule_changed" if enabled else "schedule_paused", schedule_id=schedule_id)
+        return {"enabled": enabled}
+
+    def cmd_my_schedule_run_now(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Run one schedule now with its saved inputs. The scheduler's own process runs it, one run at a time."""
+        reply = self._schedule_call("run_schedule_now", {"id": str(payload.get("id") or "")})
+        if not reply.get("started"):
+            raise _CommandError("not_running", str(reply.get("reason") or "It could not be started."))
+        return {"started": True}
 
     def cmd_my_schedule_delete(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         schedule_id = str(payload.get("id") or "")
@@ -424,7 +440,9 @@ class MyWorkflowsMixin:
         if not folder.is_dir():
             raise _CommandError("list_problem", "That folder was not found.")
         cron = str(payload.get("cron") or "")
-        if not re.fullmatch(r"\d{1,2} \d{1,2} \* \* (\*|[0-6](,[0-6])*|1-5)", cron):
+        # "When a list arrives": the same list run, looked at every five minutes. A list already run sits in the
+        # "done" folder and is never run again; nothing waiting is a quiet no-op.
+        if cron != _ARRIVAL_CRON and not re.fullmatch(r"\d{1,2} \d{1,2} \* \* (\*|[0-6](,[0-6])*|1-5)", cron):
             raise _CommandError("list_problem", "Pick a time for the list to run.")
         match = run_list.read_match(payload.get("match"), headers, flow["inputs"])
         readings = run_list.read_readings(payload.get("readings"), flow["inputs"])

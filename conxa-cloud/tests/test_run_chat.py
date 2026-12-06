@@ -119,9 +119,11 @@ def test_a_person_can_see_and_remove_what_they_scheduled(monkeypatch, tmp_path):
     (tmp_path / "data" / "scheduler").mkdir(parents=True)
     assert app.cmd_my_schedules({}, "2") == {"schedules": [
         {"id": "sch_1", "name": "Pay invoice", "when": "every day at 06:00",
-         "next_run_at": "2026-12-06T00:30:00.000Z", "last": "failed"}]}
+         "next_run_at": "2026-12-06T00:30:00.000Z", "last": "failed", "enabled": True}]}
     app.cmd_my_schedule_delete({"id": "sch_1"}, "3")
     assert made[-1] == ("delete_schedule", {"id": "sch_1"})
+    assert app.cmd_my_schedule_pause({"id": "sch_1", "enabled": False}, "4") == {"enabled": False}
+    assert made[-1] == ("update_schedule", {"id": "sch_1", "enabled": False})
 
 
 def test_the_bake_off_cases_are_ones_the_menu_can_actually_answer():

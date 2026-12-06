@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { deleteMySchedule, mySchedules, type MySchedule } from '@/api/myWorkflowsApi'
+import { deleteMySchedule, mySchedules, pauseSchedule, runScheduleNow, type MySchedule } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -30,8 +30,13 @@ export function SchedulePage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
     onSettled: () => setRemoving(null),
   })
+  const pause = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => pauseSchedule(id, enabled),
+    onSuccess: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
+  })
+  const runNow = useMutation({ mutationFn: runScheduleNow, onSuccess: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }) })
   const rows = q.data?.schedules ?? []
-  const problem = q.error ?? remove.error
+  const problem = q.error ?? remove.error ?? pause.error ?? runNow.error
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 overflow-y-auto p-6">
@@ -51,10 +56,16 @@ export function SchedulePage() {
             <li key={s.id} className="flex items-center justify-between gap-3 py-3 text-sm">
               <span className="min-w-0">
                 <span className="block truncate text-[#e8e6e3]">{s.name}</span>
-                <span className="block text-xs text-[#8e8e8e]">{s.when}</span>
+                <span className="block text-xs text-[#8e8e8e]">{s.when}{s.enabled ? '' : ' · Paused'}</span>
                 <span className={`block text-xs ${r.tone}`}><span aria-hidden>{r.glyph}</span> {r.text}</span>
               </span>
-              <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => setRemoving(s)}>Remove</Button>
+              <span className="flex shrink-0 items-center gap-1">
+                <Button size="sm" variant="ghost" disabled={runNow.isPending || !s.enabled} onClick={() => runNow.mutate(s.id)}>Run now</Button>
+                <Button size="sm" variant="ghost" disabled={pause.isPending} onClick={() => pause.mutate({ id: s.id, enabled: !s.enabled })}>
+                  {s.enabled ? 'Pause' : 'Resume'}
+                </Button>
+                <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => setRemoving(s)}>Remove</Button>
+              </span>
             </li>
           )
         })}

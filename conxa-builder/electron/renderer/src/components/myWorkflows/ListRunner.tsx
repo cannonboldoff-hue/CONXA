@@ -86,6 +86,14 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
       setScheduled(`${weekdays ? 'Every weekday' : 'Every day'} at ${at}, the newest list in ${done.folder} will be run, even when Conxa is closed.${done.running ? '' : ' Open Conxa again if it does not start.'}`)
     })
 
+  const scheduleOnArrival = () =>
+    attempt('reading', async () => {
+      const picked = await window.conxa.pickFile({ directory: true })
+      if (!picked?.[0]) return
+      const done = await scheduleList(workflow, path, picked[0], '*/5 * * * *', match, readings)
+      setScheduled(`Every time a new list lands in ${done.folder}, it will be run, even when Conxa is closed.${done.running ? '' : ' Open Conxa again if it does not start.'}`)
+    })
+
   const check = (restart: boolean) =>
     attempt('reading', async () => {
       setProgress(undefined)
@@ -189,6 +197,7 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
                 <input type="checkbox" checked={weekdays} onChange={(e) => setWeekdays(e.target.checked)} /> Weekdays only
               </label>
               <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={schedule}>Choose the folder and schedule</Button>
+              <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={scheduleOnArrival}>Run when a new list arrives</Button>
             </div>
             {scheduled && <p role="status" className="text-sm text-[#e8e6e3]">{scheduled}</p>}
           </div>

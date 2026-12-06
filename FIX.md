@@ -197,3 +197,7 @@ If the AI service was not answering, the chat showed a technical message full of
 **Conxa now lets go of its helper program two minutes after a run — 2026-12-06**
 After a run, Conxa kept a helper program waiting for 16 minutes, even when the run never asked you anything. It now lets go after 2 minutes, and waits longer only while a run is really waiting for you: 15 minutes for a question, the full 30 minutes when you have taken over the page yourself. That keeps a small laptop free for your own work.
 — 2026-12-06
+
+**Schedules can now be paused, run on the spot, and start when a new list arrives — 2026-12-06**
+On the Schedule page, each schedule now has Run now and Pause or Resume buttons, and a paused one says so. A list can also be set to run whenever a new list shows up in its folder. If that folder has been moved or deleted, the run now stops and tells you, instead of quietly doing nothing.
+— 2026-12-06
