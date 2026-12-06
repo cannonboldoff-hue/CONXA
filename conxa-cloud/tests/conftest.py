@@ -19,3 +19,22 @@ try:
     _core_llm.set_router(LLMRouter())
 except Exception:  # pragma: no cover - router optional for non-compile tests
     pass
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _company_profile_done(request, monkeypatch):
+    """The profile gate (403 profile_incomplete) is tested on its own; every other test has a finished profile."""
+    if "profile_gate" not in request.keywords:
+        monkeypatch.setattr("app.services.access.profile_complete", lambda _workspace_id: True)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_fleet_memo():
+    """The fleet page keeps run records for 30 s per workspace; tests reuse workspace ids."""
+    from app.services import fleet
+
+    fleet._memo.clear()
+    yield

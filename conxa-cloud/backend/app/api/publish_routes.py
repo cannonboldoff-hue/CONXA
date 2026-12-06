@@ -413,7 +413,7 @@ def _publish_skill_pack_impl(
             metadata={"skill_slug": skill_slug, "version": skill_pack_version, "files_written": len(decoded_files)},
         )
         notices.add(principal.workspace_id, "workflow_waiting", f"{body.workflow_name.strip() or 'A workflow'} is waiting for your release.",
-                    "/approvals", f"publish:{slug}:{skill_slug}:{skill_pack_version}")
+                    "/workflows", f"publish:{slug}:{skill_slug}:{skill_pack_version}")
         release_channel.record_release_event(
             principal, slug, skill_slug, release_channel.EVT_PUBLISH_SUCCEEDED, metadata={"version": skill_pack_version}
         )
@@ -487,6 +487,11 @@ def _skill_pack_versions_impl(slug: str, skill_slug: str, request: Request) -> d
         if isinstance(row, dict) and row.get("workspace_id") == principal.workspace_id
     ]
     versions.sort(key=lambda item: float(item.get("published_at") or 0), reverse=True)
+    for v in versions:   # the Versions tab tells a recorded version from an AI fix
+        by = v.get("published_by") or {}
+        v["origin"] = "ai_fix" if v.get("origin") == "ai_fix" else "recorded"
+        v["made_by"] = {"email": by.get("email") or "", "name": by.get("name") or ""} if by else None
+        v["fix_id"] = f"{skill_slug}@{v.get('version')}" if v["origin"] == "ai_fix" else None
 
     current_stable_version = release_channel.get_stable_version(slug, skill_slug)
     current_stable = next((v for v in versions if v.get("version") == current_stable_version), None)

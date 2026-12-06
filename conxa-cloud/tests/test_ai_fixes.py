@@ -9,10 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conxa_core.config import settings
-from conxa_core.db import db_get
+from conxa_core.db import db_get, db_set
 from app.main import app
 from app.api import publish_routes, skillpack_storage
-from app.services import release_channel
+from app.services import notices, release_channel
 from app.services.ai_fix_guard import AiFixRefused, check
 
 client = TestClient(app)
@@ -53,8 +53,6 @@ def _live(skill: str = "pay", document=None):
         "skill_slug": skill, "group_id": "_default", "display_name": "T", "skill_pack_version": "1.0.0",
         "files": [{"path": "execution.json", "content_base64": _b64(document or [A, B, C])}]})
     assert r.status_code == 200, r.text
-    for g in client.get("/api/v1/approvals").json()["groups"]:
-        client.post(f"/api/v1/approvals/groups/{g['group_id']}", json={"decision": "approve"})
     assert client.post(f"/api/v1/workflows/v2/releases/1.0.0/release?skill_slug={skill}").status_code == 200
 
 
@@ -90,13 +88,22 @@ def test_a_fix_for_a_version_that_is_no_longer_live_is_refused():
     assert _fix([A, FIX, C], base="0.9.0").status_code == 409
 
 
-def test_automatic_approval_is_off_until_the_admin_turns_it_on():
+def test_every_fix_waits_even_when_an_old_auto_flag_is_stored():
     _live()
-    assert client.put("/api/v1/workflows/v2/ai-fix-policy", json={"skill_slug": "pay", "auto_approve_ai_fixes": True}).json()["auto_approve_ai_fixes"]
+    key = "wrk_local:pay"
+    row = db_get(skillpack_storage.skillpack_known_skills_ns(), key)
+    db_set(skillpack_storage.skillpack_known_skills_ns(), key, {**row, "auto_approve_ai_fixes": True})
     r = _fix([A, FIX, C])
-    assert r.json()["status"] == "released"
-    assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.1"
-    assert db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1")["ai_fix"]["allowed_by"] == "auto"
+    assert r.json()["status"] == "waiting_for_admin"
+    assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.0"
+    v = db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1")
+    assert v["status"] == "ready" and v["ai_fix"]["allowed_by"] == ""
+    notes = [n for n in notices.listing("wrk_local", "u")["notices"] if n["kind"] == "ai_fix_waiting"]
+    assert notes and notes[0]["route"] == "/fleet?tab=waiting"
+
+
+def test_the_auto_approve_route_is_gone():
+    assert client.put("/api/v1/workflows/v2/ai-fix-policy", json={"skill_slug": "pay", "auto_approve_ai_fixes": True}).status_code in (404, 405)
 
 
 def test_a_fix_cannot_drop_the_cannot_be_undone_flag_or_carry_other_settings():
@@ -130,3 +137,25 @@ def test_a_dict_around_a_list_file_is_refused():
     _live()
     r = _fix({"steps": [A, FIX, C]})
     assert (r.status_code, r.json()["detail"]) == (422, "ai_fix_changed_outside_steps")
+
+
+def test_a_fix_keeps_the_failure_code_and_its_kind():
+    _live()
+    r = client.post("/api/v1/workflows/v2/ai-fixes", json={
+        "skill_slug": "pay", "base_version": "1.0.0", "first_step": 1, "last_step": 1,
+        "execution_json_base64": _b64([A, FIX, C]),
+        "failure": {"code": "selector_missing", "step_index": 1, "run_id": "r_1", "at": 1700000000000, "trigger": "manual"}})
+    assert r.status_code == 200, r.text
+    row = db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1")
+    assert row["ai_fix"]["failure"] == {"code": "selector_missing", "step_index": 1, "run_id": "r_1", "at": 1700000000000,
+                                        "trigger": "manual", "type": "element_moved"}
+
+
+def test_a_failure_with_text_in_it_is_refused():
+    _live()
+    base = {"skill_slug": "pay", "base_version": "1.0.0", "first_step": 1, "last_step": 1, "execution_json_base64": _b64([A, FIX, C])}
+    good = {"code": "selector_missing", "step_index": 1, "run_id": "r_1", "at": 1, "trigger": "manual"}
+    for bad in ({"code": "Click here"}, {"run_id": "a b"}, {"trigger": "boss"}, {"step_index": 999}):
+        r = client.post("/api/v1/workflows/v2/ai-fixes", json={**base, "failure": {**good, **bad}})
+        assert r.status_code == 422, (bad, r.text)
+    assert db_get(publish_routes.skillpack_versions_ns("wrk_local", "pay"), "1.0.1") is None

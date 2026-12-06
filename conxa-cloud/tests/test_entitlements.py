@@ -31,12 +31,11 @@ def test_basic_plan_maps_to_starter(monkeypatch, tmp_path):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["plan"] == "starter"
-    assert body["meters"]["seats"]["limit"] == 3
-    assert body["meters"]["machines"]["limit"] == 3
-    assert body["meters"]["compile_credits"]["limit"] == 200
-    assert body["meters"]["human_edit_tokens"]["limit"] == 20_000_000
+    assert body["meters"]["computers"]["limit"] == 15
+    assert body["meters"]["compile_credits"]["limit"] == 50
+    assert body["meters"]["human_edit_tokens"]["limit"] == 5_000_000
     assert "distribution" not in body["capabilities"] and "white_label" not in body["capabilities"]
-    assert body["capabilities"]["ops_tier"] == "basic"
+    assert body["capabilities"]["ops_tier"] == "full"
     assert body["capabilities"]["vision_fallback_on_exhaustion"] is False
 
 
@@ -121,8 +120,8 @@ def test_compile_reserve_commit_release_idempotency(monkeypatch, tmp_path):
 
     assert first.status_code == 200, first.text
     assert duplicate.status_code == 200, duplicate.text
-    assert first.json()["remaining_compile_credits"] == 24
-    assert duplicate.json()["remaining_compile_credits"] == 24
+    assert first.json()["remaining_compile_credits"] == 14
+    assert duplicate.json()["remaining_compile_credits"] == 14
     assert commit.status_code == 200, commit.text
     assert duplicate_commit.status_code == 200, duplicate_commit.text
     assert release_after_commit.status_code == 200, release_after_commit.text
@@ -130,7 +129,7 @@ def test_compile_reserve_commit_release_idempotency(monkeypatch, tmp_path):
 
     entitlements = client.get("/api/v1/entitlements/current").json()
     assert entitlements["meters"]["compile_credits"]["used"] == 1
-    assert entitlements["meters"]["compile_credits"]["remaining"] == 24
+    assert entitlements["meters"]["compile_credits"]["remaining"] == 14
 
 
 def test_compile_refund_gives_back_a_committed_credit(monkeypatch, tmp_path):
@@ -155,7 +154,7 @@ def test_compile_refund_gives_back_a_committed_credit(monkeypatch, tmp_path):
 
     entitlements = client.get("/api/v1/entitlements/current").json()
     assert entitlements["meters"]["compile_credits"]["used"] == 0
-    assert entitlements["meters"]["compile_credits"]["remaining"] == 25
+    assert entitlements["meters"]["compile_credits"]["remaining"] == 15
 
 
 def test_compile_refund_is_idempotent(monkeypatch, tmp_path):
@@ -355,51 +354,6 @@ def test_downgrade_soft_locks_oldest_excess_workflows(monkeypatch, tmp_path):
     assert entitlements["workflow_lock"]["active"] == 2
 
 
-def test_machine_limit_blocks_new_device_but_allows_known_one(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    from app.services.entitlements import EntitlementError, ensure_machine_slot
-
-    _set_plan("free")  # free's machine limit is 1
-    principal = Principal(
-        user_id="u1", workspace_id="wrk_local", workspace_slug="local", workspace_name="Local",
-        role="owner", email=None, name=None, auth_provider="local",
-    )
-
-    first = ensure_machine_slot(principal, "machine-a", "10.0.0.1")
-    assert first["used"] == 1
-
-    with pytest.raises(EntitlementError) as exc_info:
-        ensure_machine_slot(principal, "machine-b", "10.0.0.2")
-    assert exc_info.value.code == "machine_limit_exceeded"
-
-    # Re-registering the already-known machine keeps working — it doesn't
-    # double-count against the limit.
-    again = ensure_machine_slot(principal, "machine-a", "10.0.0.1")
-    assert again["used"] == 1
-
-
-def test_builder_seat_limit_counts_the_roster_not_everyone_who_signs_in(monkeypatch, tmp_path):
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    monkeypatch.setattr(settings, "entitlements_enforce_seats", True)
-    from app.services import access
-    from app.services.entitlements import EntitlementError
-
-    upsert_billing("org_seat_test", {"plan": "free"})  # free's seat limit is 1
-    admin = Principal(
-        user_id="u_founder", workspace_id="org_seat_test", workspace_slug="seat-test",
-        workspace_name="Seat Test", role="admin", email="founder@x.test", auth_provider="clerk",
-    )
-    access.invite(admin, "one@x.test", roles={"builder": True})
-    with pytest.raises(EntitlementError) as exc_info:
-        access.invite(admin, "two@x.test", roles={"builder": True})
-    assert exc_info.value.code == "seat_limit_exceeded"
-
-    upsert_billing("org_seat_test", {"entitlement_overrides": {"seats": "unlimited"}})
-    access.invite(admin, "two@x.test", roles={"builder": True})  # does not raise
-
-
 def test_trial_expired_blocks_compile_but_not_sync(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
@@ -471,15 +425,13 @@ def test_ops_tier_gates_dashboard_and_drift_by_plan(monkeypatch, tmp_path):
 
     _set_plan("free")
     free_dashboard = client.get("/api/v1/tracking/dashboard")
-    assert free_dashboard.status_code == 403
-    assert free_dashboard.json()["detail"] == "ops_tier_required"
+    assert free_dashboard.status_code == 200   # every plan has the admin dashboard and full history (cost_model.md)
 
     _set_plan("starter")
     starter_runs = client.get("/api/v1/tracking/some-company/runs")
     starter_drift = client.get("/api/v1/tracking/drift")
     assert starter_runs.status_code == 200, starter_runs.text
-    assert starter_drift.status_code == 403
-    assert starter_drift.json()["detail"] == "ops_tier_required"
+    assert starter_drift.status_code == 200
 
     _set_plan("pro")
     pro_drift = client.get("/api/v1/tracking/drift")
@@ -490,7 +442,7 @@ def test_addon_wallet_grant_and_overflow_consumption(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "entitlements_enforce_compile", True)
-    _set_plan("starter")  # 200 compile credits/mo base
+    _set_plan("starter")  # 50 compile credits/mo base
 
     from app.services.entitlements import grant_credit_wallet
 
@@ -502,14 +454,14 @@ def test_addon_wallet_grant_and_overflow_consumption(monkeypatch, tmp_path):
     entitlements = client.get("/api/v1/entitlements/current")
     assert entitlements.status_code == 200, entitlements.text
     body = entitlements.json()
-    # Plan limit stays at the base 200 — packs no longer stack onto it.
-    assert body["meters"]["compile_credits"]["limit"] == 200
+    # Plan limit stays at the base 50 — packs no longer stack onto it.
+    assert body["meters"]["compile_credits"]["limit"] == 50
     assert body["wallet"]["compile_credits"] == 20
     assert body["wallet"]["human_edit_tokens"] == 200_000
 
     # Exhaust the monthly allowance; the next reserve draws from the wallet.
     upsert_billing("wrk_local", {})
-    for i in range(200):
+    for i in range(50):   # the starter plan's 50 builds
         rid = f"cmp_base_{i}"
         client.post("/api/v1/usage/compile/reserve", json={"reservation_id": rid})
         client.post("/api/v1/usage/compile/commit", json={"reservation_id": rid})
@@ -543,7 +495,7 @@ def test_development_plan_is_unlimited(monkeypatch, tmp_path):
 
     assert entitlements.status_code == 200, entitlements.text
     assert entitlements.json()["meters"]["compile_credits"]["unlimited"] is True
-    assert entitlements.json()["meters"]["machines"]["unlimited"] is True
+    assert entitlements.json()["meters"]["computers"]["unlimited"] is True
     assert reserve.status_code == 200, reserve.text
     assert reserve.json()["remaining_compile_credits"] is None
 
@@ -665,7 +617,6 @@ def test_ai_credits_tokens_never_block_compile_backstop(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "entitlements_enforce_compile", False)
-    monkeypatch.setattr(settings, "entitlements_enforce_machines", False)
     monkeypatch.setattr(settings, "llm_proxy_monthly_token_quota", 1_000)
     _set_plan("pro")
     from app.api import llm_proxy_routes
@@ -701,15 +652,15 @@ def test_enterprise_without_overrides_is_usable_and_admin_can_raise_limits(monke
         role="owner", email=None, name=None, auth_provider="clerk",
     )
     meters = current_entitlements(principal)["meters"]
-    assert meters["seats"]["limit"] == 25 and meters["machines"]["limit"] == 25
-    assert "execute_seats" not in meters and meters["human_edit_tokens"]["limit"] == 300_000_000
+    assert meters["computers"]["limit"] == 500
+    assert "execute_seats" not in meters and meters["human_edit_tokens"]["limit"] == 150_000_000
 
     monkeypatch.setattr("app.api.updates_routes._ADMIN_TOKEN", "adm")
     r = client.post(
         "/api/v1/entitlements/admin/billing",
-        json={"workspace_id": "org_ent", "plan": "enterprise", "entitlement_overrides": {"seats": 99}},
+        json={"workspace_id": "org_ent", "plan": "enterprise", "entitlement_overrides": {"computers": 99}},
         headers={"Authorization": "Bearer adm"},
     )
     assert r.status_code == 200, r.text
-    assert r.json()["limits"]["seats"] == 99
-    assert current_entitlements(principal)["meters"]["seats"]["limit"] == 99
+    assert r.json()["limits"]["computers"] == 99
+    assert current_entitlements(principal)["meters"]["computers"]["limit"] == 99

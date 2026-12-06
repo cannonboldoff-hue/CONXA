@@ -27,7 +27,6 @@ def _reset_quota(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "entitlements_enforce_compile", False)
     monkeypatch.setattr(settings, "entitlements_enforce_human_edit", False)
-    monkeypatch.setattr(settings, "entitlements_enforce_machines", False)
     yield
     settings.llm_proxy_monthly_token_quota = original
     settings.api_proxy_shared_secret = original_proxy_secret

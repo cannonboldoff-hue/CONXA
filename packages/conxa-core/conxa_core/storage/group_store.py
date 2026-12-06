@@ -133,9 +133,10 @@ def _write_raw(group: WorkflowGroup) -> None:
         pass
 
 
-def create_group(name: str, workspace_id: str = "") -> WorkflowGroup:
+def create_group(name: str, workspace_id: str = "", group_id: str = "") -> WorkflowGroup:
+    """``group_id`` is given for a group the admin made on the website, so the id is the same on every computer."""
     slug_base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "group"
-    group_id = str(uuid.uuid4())
+    group_id = group_id or str(uuid.uuid4())
     now = time.time()
     group = WorkflowGroup(
         id=group_id,

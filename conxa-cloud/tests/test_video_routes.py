@@ -23,7 +23,6 @@ SEGMENTS = [{"start_time": 0.0, "end_time": 3.0, "metadata": {"action_kind": "cl
 def _env(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
-    monkeypatch.setattr(settings, "entitlements_enforce_machines", False)
     monkeypatch.setattr(settings, "twelvelabs_api_key", "tl-test")
     monkeypatch.setattr(settings, "video_model", "test-video-model")
     monkeypatch.setattr(twelvelabs, "POLL_INTERVAL_S", 0)

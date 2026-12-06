@@ -339,9 +339,10 @@ class Settings(BaseSettings):
     # unaffected. Tests that need enforcement off flip these per-case.
     entitlements_enforce_compile: bool = True
     entitlements_enforce_human_edit: bool = True
-    entitlements_enforce_machines: bool = True
-    entitlements_enforce_seats: bool = True
-    # Builder seats and per-group permissions (app/services/access.py).
+    entitlements_enforce_computers: bool = True
+    # per-plan computer limits (owner sets the numbers, O-11); env SKILL_PLAN_COMPUTERS
+    plan_computers: str = '{"free": 5, "starter": 15, "company": 50, "pro": 150, "enterprise": 500}'
+    # Per-group permissions (app/services/access.py).
     entitlements_enforce_access: bool = True
     # Build Studio workspace sync. Off until the database can hold it and the privacy policy
     # that describes it is published (docs/cost_model.md section 7, docs/Security.md).

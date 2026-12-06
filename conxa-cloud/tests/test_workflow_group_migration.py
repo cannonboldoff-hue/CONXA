@@ -82,8 +82,7 @@ def test_empty_default_group_is_hidden_from_the_group_list(tmp_data_dir):
     group_store.ensure_default_group(LOCAL_WORKSPACE_ID)
     group_store.create_group("Sales", workspace_id=LOCAL_WORKSPACE_ID)
 
-    with patch.object(GroupsMixin, "_sync_group_to_cloud", return_value=True):
-        names = [g["name"] for g in backend.cmd_list_groups({}, "r1")["groups"]]
+    names = [g["name"] for g in backend.cmd_list_groups({}, "r1")["groups"]]
     assert names == ["Sales"]
 
     workflow_store.create_workflow(
@@ -91,6 +90,5 @@ def test_empty_default_group_is_hidden_from_the_group_list(tmp_data_dir):
         target_url="https://example.com",
         workspace_id=LOCAL_WORKSPACE_ID,
     )
-    with patch.object(GroupsMixin, "_sync_group_to_cloud", return_value=True):
-        names = [g["name"] for g in backend.cmd_list_groups({}, "r1")["groups"]]
+    names = [g["name"] for g in backend.cmd_list_groups({}, "r1")["groups"]]
     assert sorted(names) == ["Default", "Sales"]

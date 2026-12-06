@@ -104,6 +104,11 @@ def save(principal: Principal, job: str, body: dict[str, Any]) -> dict[str, Any]
     if body.get("source") != "company":
         cfg: dict[str, Any] = {"source": "conxa"}
     else:
+        from app.services.entitlements import _limits_from_billing
+        from app.services.saas import billing_for_workspace
+
+        if not _limits_from_billing(billing_for_workspace(principal.workspace_id)).get("own_ai"):
+            raise AiSettingsError("plan_required", 403)   # your own AI comes with Business and Enterprise
         endpoint = str(body.get("endpoint") or "").strip().rstrip("/")
         model = str(body.get("model") or "").strip()
         parts = urlsplit(endpoint)

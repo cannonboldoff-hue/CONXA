@@ -59,6 +59,12 @@ def _request(method: str, path: str, body: dict[str, Any] | None = None, timeout
     return None
 
 
+def create_organization(name: str, created_by: str) -> str | None:
+    """A new company in Clerk with this person as its admin. The organisation id, or None when Clerk could not do it."""
+    data = _request("POST", "/organizations", {"name": name, "created_by": created_by})
+    return str(data.get("id")) if isinstance(data, dict) and data.get("id") else None
+
+
 def user_memberships(user_id: str) -> list[dict[str, Any]] | None:
     data = _request("GET", f"/users/{quote(user_id, safe='')}/organization_memberships?limit=100", timeout=5)
     if not isinstance(data, dict):

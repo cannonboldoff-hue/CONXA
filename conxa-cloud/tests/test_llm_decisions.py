@@ -16,7 +16,7 @@ STUDIO_HEADER = {"X-Conxa-Client": settings.llm_proxy_client_header}
 def _env(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
-    for flag in ("compile", "human_edit", "machines"):
+    for flag in ("compile", "human_edit"):
         monkeypatch.setattr(settings, f"entitlements_enforce_{flag}", False)
     monkeypatch.setattr(settings, "llm_proxy_monthly_token_quota", 1_000_000)
     monkeypatch.setattr(settings, "llm_decisions_model", "vendor/decisions-model")

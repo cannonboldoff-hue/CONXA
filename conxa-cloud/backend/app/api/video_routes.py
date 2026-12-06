@@ -18,7 +18,6 @@ from fastapi import APIRouter, HTTPException, Request
 from conxa_core.config import settings
 from app.api.deps import check_builder, current_principal, entitlement_http_error
 from app.api.llm_proxy_routes import _require_known_client
-from app.api.machine_binding import register_request_machine
 from app.services import ai_settings
 from app.services import access, llm_metering, twelvelabs, usage_reports
 from app.services.entitlements import ensure_trial_active
@@ -44,7 +43,6 @@ async def post_analyze(request: Request) -> dict[str, Any]:
     if not settings.twelvelabs_api_key or not settings.video_model:
         raise HTTPException(status_code=503, detail="video_unavailable")
     try:
-        register_request_machine(request, principal)
         ensure_trial_active(principal)
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc

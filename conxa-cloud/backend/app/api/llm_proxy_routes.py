@@ -25,7 +25,6 @@ from pydantic import BaseModel, Field
 
 from conxa_core.config import settings
 from app.api.deps import current_principal, entitlement_http_error
-from app.api.machine_binding import register_request_machine
 from app.llm import decisions
 from app.llm.router import usage_report
 from app.llm.router import get_router
@@ -191,9 +190,6 @@ def _meter_and_call(
 
     try:
         ensure_trial_active(principal)
-        if usage_class != "running_ai":
-            # There is no limit on how many people may run workflows, so chat takes no machine slot.
-            register_request_machine(request, principal)
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
 
@@ -292,8 +288,6 @@ def _meter_and_stream(request: Request, body: ProxyBody, *, vision: bool) -> Str
 
     try:
         ensure_trial_active(principal)
-        if usage_class != "running_ai":
-            register_request_machine(request, principal)
     except EntitlementError as exc:
         raise entitlement_http_error(exc) from exc
 

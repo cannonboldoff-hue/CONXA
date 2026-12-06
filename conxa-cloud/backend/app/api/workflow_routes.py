@@ -142,6 +142,28 @@ def get_name_check(request: Request, name: str = "", exclude: str = "") -> dict[
     return {"available": not name_taken(principal.workspace_id, name, exclude), "checked": True}
 
 
+@router.get("/summary")
+def get_workflows_summary(request: Request, group: str = "", range: str = "7d") -> dict[str, Any]:  # noqa: A002
+    """One row per workflow with its health word and counts. Registered before ``/{workflow_id}`` so it matches literally."""
+    from app.services import fleet
+
+    principal = current_principal(request)
+    require_admin(principal)
+    return fleet.workflow_rows(principal, group, range)
+
+
+@router.get("/{skill_slug}/runs")
+def get_workflow_runs(skill_slug: str, request: Request, range: str = "7d", result: str = "", person: str = "",  # noqa: A002
+                      trigger: str = "", cursor: str = "") -> dict[str, Any]:
+    """The runs of one workflow. ``trigger`` is accepted and ignored until runs carry it."""
+    from app.services import fleet
+
+    principal = current_principal(request)
+    require_admin(principal)
+    return fleet.workflow_runs(principal, skill_slug, range_value=range, result=result, person=person, trigger=trigger,
+                               cursor=cursor if cursor.isdigit() else "")
+
+
 @router.get("/{workflow_id}")
 def get_workflow_detail(workflow_id: str, request: Request) -> dict[str, Any]:
     principal = principal_from_request(request)

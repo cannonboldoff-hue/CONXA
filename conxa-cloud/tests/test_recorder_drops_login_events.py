@@ -63,6 +63,7 @@ def _bare_session(auth_mode: bool) -> RecordingSession:
     sess.auth_mode = auth_mode
     sess._login_flow = LoginFlowTracker()
     sess._login_drops = []
+    sess._login_sites = []
     return sess
 
 

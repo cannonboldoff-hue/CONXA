@@ -30,7 +30,7 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "clerk_secret_key", "")
     monkeypatch.setattr(settings, "byok_encryption_key", TEST_KEY_B64)
     monkeypatch.setattr("app.api.security.verify_clerk_jwt", _claims)
-    upsert_billing(ORG, {"plan": "starter"})
+    upsert_billing(ORG, {"plan": "pro"})
     assert _invite(SAM, {"builder": True}, {SALES: ["view", "create"]}).status_code == 200
     assert _invite(RIA, {"runner": True}, {SALES: ["run"]}).status_code == 200
 

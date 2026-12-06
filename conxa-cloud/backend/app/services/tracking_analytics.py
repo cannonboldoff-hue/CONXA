@@ -16,6 +16,7 @@ import time
 from typing import Any
 
 from conxa_core.db import db_get, db_set
+from conxa_core.workspace import workspace_dir_slug
 from app.services.saas import Principal
 from app.services.tracking import (
     _DAY_MS,
@@ -1101,7 +1102,7 @@ def seed_recorded_baseline(workspace_id: str, skill_slug: str, recording_duratio
     """
     if not recording_duration_seconds or recording_duration_seconds <= 0:
         return
-    key = f"{workspace_id}/{skill_slug}"
+    key = f"{workspace_dir_slug(workspace_id)}/{skill_slug}"   # the form roi() looks up (company = workspace slug)
     stored = db_get(ROI_NAMESPACE, workspace_id)
     stored = dict(stored) if isinstance(stored, dict) else {}
     per_workflow = stored.get("per_workflow")
@@ -1116,6 +1117,68 @@ def seed_recorded_baseline(workspace_id: str, skill_slug: str, recording_duratio
 # ---------------------------------------------------------------------------
 # composition — one KV scan per request
 # ---------------------------------------------------------------------------
+
+def impact(principal: Principal, range_value: str) -> dict[str, Any]:
+    """Hours given back, from runs that worked and the minutes-by-hand the admin (or the recording) gave.
+    A workflow with no such figure is listed in ``excluded`` and never counted: nothing here is guessed."""
+    from app.api.skillpack_storage import get_known_group, list_known_skills
+    from app.services import fleet
+
+    spec = range_spec(range_value if range_value in ("7d", "30d", "90d") else "7d")
+    settings = normalize_assumptions(read_assumptions(principal.workspace_id))
+    rate = float(settings["hourly_rate"])
+    slug = workspace_dir_slug(principal.workspace_id)
+    known = {k["skill_slug"]: k for k in list_known_skills(slug)}
+    worked = [r for r in _visible_run_records(principal) if fleet.classify(r) == "worked"]
+
+    def minutes_for(skill: str) -> float:
+        per = settings["per_workflow"]
+        return float(per.get(f"{slug}/{skill}") or per.get(f"{principal.workspace_id}/{skill}") or 0)
+
+    def hours(runs: int, minutes: float) -> float:
+        return max(0.0, runs * minutes - runs * HUMAN_OVERSIGHT_SECONDS / 60) / 60
+
+    def per_skill(records: list[dict[str, Any]]) -> dict[str, int]:
+        out: dict[str, int] = {}
+        for r in records:
+            skill = str((r.get("summary") or {}).get("workflow_id") or "")
+            out[skill] = out.get(skill, 0) + 1
+        return out
+
+    end = int(time.time() * 1000)
+    in_range = window_records(worked, end - spec["days"] * _DAY_MS, end + 1)
+    rows, excluded = [], []
+    for skill, runs in sorted(per_skill(in_range).items()):
+        row = known.get(skill) or {}
+        gid = str(row.get("released_group_id") or row.get("group_id") or "")
+        name = row.get("workflow_name") or skill
+        minutes = minutes_for(skill)
+        if minutes <= 0:
+            excluded.append({"skill_slug": skill, "group_id": gid, "name": name})
+            continue
+        h = round(hours(runs, minutes), 2)
+        rows.append({"skill_slug": skill, "group_id": gid, "name": name, "minutes_by_hand": minutes, "runs_worked": runs,
+                     "hours": h, "value": round(h * rate)})
+    groups: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        g = groups.setdefault(r["group_id"], {"group_id": r["group_id"], "name": (get_known_group(slug, r["group_id"]) or {}).get("group_name", ""),
+                                              "hours": 0.0, "value": 0})
+        g["hours"] = round(g["hours"] + r["hours"], 2)
+        g["value"] += r["value"]
+    monthly = []
+    now = time.gmtime()
+    for back in range(5, -1, -1):
+        y, m = divmod(now.tm_year * 12 + now.tm_mon - 1 - back, 12)
+        key = f"{y:04d}-{m + 1:02d}"
+        month_runs = per_skill([r for r in worked if time.strftime("%Y-%m", time.gmtime(_record_time_ms(r) / 1000)) == key])
+        h = round(sum(hours(n, minutes_for(sk)) for sk, n in month_runs.items() if minutes_for(sk) > 0), 2)
+        monthly.append({"month": key, "hours": h, "value": round(h * rate)})
+    total = round(sum(r["hours"] for r in rows), 2)
+    return {"currency": settings["currency"], "hourly_rate": rate, "hours_saved": total, "value_amount": round(total * rate),
+            "runs_worked": sum(r["runs_worked"] for r in rows), "hours_per_day": round(total / spec["days"], 2), "monthly": monthly,
+            "by_group": sorted(groups.values(), key=lambda g: -g["hours"]), "by_workflow": sorted(rows, key=lambda r: -r["hours"]),
+            "excluded": excluded}
+
 
 def _stale_runtime_count(registrations: list[dict[str, Any]], now_ms: int) -> int:
     cutoff = now_ms - (30 * _DAY_MS)
@@ -1337,13 +1400,19 @@ def workflow_detail(
     previous = window_records(all_records, start_ms - window_ms, start_ms)
 
     rollups = workflow_analytics(current, previous)
+    from app.services import fleet  # fleet builds on this module
+
+    summary = rollups[0] if rollups else None
+    if summary is not None:
+        summary = {**summary, "needed_person": fleet.counts(current)["needed_person"]}
     return {
         "company": company,
         "workflow": slug,
         "range": spec["token"],
         "granularity": spec["granularity"],
         "generated_at": now_ms,
-        "summary": rollups[0] if rollups else None,
+        "summary": summary,
+        "honest": fleet.honest_numbers(principal, slug, current),
         "series": bucket_series(current, end_ms=now_ms, spec=spec),
         "steps": step_analytics(current),
         "recovery_cascade": recovery_cascade(current),

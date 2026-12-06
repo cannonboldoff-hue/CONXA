@@ -57,7 +57,14 @@ def _env(monkeypatch, tmp_path):
 
 
 def _invite(email: str, roles: dict, groups: dict | None = None):
-    return client.post("/api/v1/people", json={"email": email, "roles": roles, "groups": groups or {}}, headers=ADMIN)
+    """Old shape in, new body out: "create" in a group's perms means build there, any group means at least run."""
+    groups = groups or {}
+    for gid in groups:
+        _make_group(gid, {SALES: "Sales", HR: "HR"}.get(gid, gid))
+    first = email.split("@")[0].title()
+    body = {"email": email, "first_name": first, "last_name": "Test", "confirm_text": "test",
+            "run_groups": list(groups), "build_groups": [g for g, p in groups.items() if "create" in p]}
+    return client.post("/api/v1/people", json=body, headers=ADMIN)
 
 
 def _setup_people():
@@ -69,6 +76,17 @@ def _put_group(gid: str, name: str, headers=BUILDER):
     return client.put(f"/api/v1/workflows/v2/groups/{gid}", json={"group_name": name}, headers=headers)
 
 
+def _make_group(gid: str, name: str):
+    """A group the admin made on the website (the app can no longer make one)."""
+    import time
+
+    from app.api.skillpack_storage import save_known_group
+    from conxa_core.storage.skill_pack_store import get_or_create_skill_pack
+
+    get_or_create_skill_pack(ORG, display_name="Acme")
+    save_known_group({"slug": SLUG, "group_id": gid, "group_name": name, "status": "approved", "created_at": time.time()})
+
+
 def _publish(skill: str, version: str, group: str, headers=BUILDER, marker: str = "a", workflow_id: str = ""):
     body = {
         "skill_slug": skill, "group_id": group, "skill_pack_version": version, "release_notes": "notes",
@@ -78,19 +96,14 @@ def _publish(skill: str, version: str, group: str, headers=BUILDER, marker: str 
     return client.post("/api/v1/workflows/v2/skill-packs/upload", json=body, headers=headers)
 
 
-def _approve_group(gid: str):
-    return client.post(f"/api/v1/approvals/groups/{gid}", json={"decision": "approve"}, headers=ADMIN)
-
-
 def _release(skill: str, version: str, headers=ADMIN):
     return client.post(f"/api/v1/workflows/v2/releases/{version}/release?skill_slug={skill}", headers=headers)
 
 
 def _live_skill():
     _setup_people()
-    assert _put_group(SALES, "Sales").status_code == 200
+    _make_group(SALES, "Sales")
     assert _publish("quote", "1.0.0", SALES).status_code == 200
-    assert _approve_group(SALES).status_code == 200
     assert _release("quote", "1.0.0").status_code == 200
 
 
@@ -116,26 +129,10 @@ def test_org_member_in_dashboard_is_not_admin():
     assert client.get("/api/v1/people", headers=_as(EVE, "member", "dashboard")).status_code == 403
 
 
-# ── seats and licences ──────────────────────────────────────────────────────
+# ── reassign ────────────────────────────────────────────────────────────────
 
 
-def test_trial_is_one_builder_and_runners_are_unlimited():
-    upsert_billing(ORG, {"plan": "free"})
-    assert _invite(SAM, {"builder": True}).status_code == 200
-    assert _invite(EVE, {"builder": True}).json()["detail"] == "seat_limit_exceeded"
-    for n in range(5):
-        assert _invite(f"runner{n}@acme.test", {"runner": True}).status_code == 200
-
-
-def test_revoking_a_builder_frees_the_seat():
-    upsert_billing(ORG, {"plan": "free"})
-    _invite(SAM, {"builder": True, "runner": True})
-    assert client.post(f"/api/v1/people/{SAM}/revoke", headers=ADMIN).status_code == 200
-    assert access.builder_count(ORG) == 0
-    assert _invite(EVE, {"builder": True}).status_code == 200
-
-
-def test_reassign_moves_the_seat_and_the_group_permissions():
+def test_reassign_moves_the_group_permissions():
     _setup_people()
     res = client.post(f"/api/v1/people/{SAM}/reassign", json={"to_email": EVE}, headers=ADMIN)
     assert res.status_code == 200, res.text
@@ -154,7 +151,7 @@ def test_me_says_which_shell_tabs_a_person_gets():
     _setup_people()
     _invite(EVE, {"builder": True, "runner": True}, {HR: ["view", "run", "create"]})
     sam = client.get("/api/v1/me", headers=BUILDER).json()
-    assert (sam["can_chat"], sam["can_build"], sam["build_group_ids"]) == (False, True, sorted([SALES, "_default"]))
+    assert (sam["can_chat"], sam["can_build"], sam["build_group_ids"]) == (True, True, sorted([SALES, "_default"]))
     ria = client.get("/api/v1/me", headers=_as(RIA)).json()
     assert (ria["can_chat"], ria["can_build"], ria["build_group_ids"]) == (True, False, [])
     eve = client.get("/api/v1/me", headers=_as(EVE)).json()
@@ -177,8 +174,8 @@ def test_revoked_person_is_refused_on_every_request():
 
 def test_builder_sees_and_publishes_only_into_assigned_groups():
     _setup_people()
-    _put_group(SALES, "Sales")
-    assert _put_group(HR, "HR", headers=ADMIN).status_code == 200
+    _make_group(SALES, "Sales")
+    _make_group(HR, "HR")
     shown = client.get("/api/v1/workflows/v2/groups", headers=BUILDER).json()["groups"]
     assert [g["group_id"] for g in shown] == [SALES]
     res = _publish("payroll", "1.0.0", HR)
@@ -194,7 +191,7 @@ def test_person_without_a_builder_seat_cannot_publish_or_create_groups():
 
 def test_two_workflows_cannot_share_a_skill_name():
     _setup_people()
-    _put_group(SALES, "Sales")
+    _make_group(SALES, "Sales")
     assert _publish("quote", "1.0.0", SALES, workflow_id="wf_a").status_code == 200
     res = _publish("quote", "1.1.0", SALES, workflow_id="wf_b", marker="b")
     assert res.status_code == 409 and res.json()["detail"] == "skill_slug_taken"
@@ -203,15 +200,12 @@ def test_two_workflows_cannot_share_a_skill_name():
 # ── approvals ───────────────────────────────────────────────────────────────
 
 
-def test_nothing_reaches_machines_before_both_approvals():
+def test_nothing_reaches_machines_before_the_release():
     _setup_people()
-    _put_group(SALES, "Sales")
+    _make_group(SALES, "Sales")
     _publish("quote", "1.0.0", SALES)
     queue = client.get("/api/v1/approvals", headers=ADMIN).json()
-    assert [g["group_id"] for g in queue["groups"]] == [SALES]
-    assert [v["skill_slug"] for v in queue["versions"]] == ["quote"]
-    assert _release("quote", "1.0.0").json()["detail"] == "group_not_approved"
-    _approve_group(SALES)
+    assert "groups" not in queue and [v["skill_slug"] for v in queue["versions"]] == ["quote"]
     assert _release("quote", "1.0.0", headers=BUILDER).status_code == 403  # a Builder cannot approve
     assert _release("quote", "1.0.0").status_code == 200
 
@@ -226,13 +220,6 @@ def test_a_rejected_revision_leaves_the_live_version_and_tells_the_builder_why()
     mine = client.get("/api/v1/me/submissions", headers=BUILDER).json()["workflows"]["quote"]
     assert mine["latest_status"] == "rejected" and mine["reason"] == "wrong total"
     assert mine["live_version"] == "1.0.0"
-
-
-def test_renaming_an_approved_group_waits_for_the_admin():
-    _live_skill()
-    renamed = _put_group(SALES, "Revenue").json()
-    assert (renamed["group_name"], renamed["pending_name"], renamed["status"]) == ("Sales", "Revenue", "approved")
-    assert _approve_group(SALES).json()["group_name"] == "Revenue"
 
 
 # ── group deletion ──────────────────────────────────────────────────────────
@@ -320,7 +307,7 @@ def test_run_analytics_and_the_audit_log_are_for_the_admin_only():
 def test_an_org_admin_can_run_a_new_group_and_access_changes_are_audited():
     upsert_billing(ORG, {"plan": "pro"})
     _setup_people()
-    assert _put_group(SALES, "Sales").status_code == 200
+    _make_group(SALES, "Sales")
     assert client.get("/api/v1/me", headers=_as(ADMIN_EMAIL, "admin", "studio")).status_code == 200
     assert set(access.groups_for_email(ORG, ADMIN_EMAIL)[SALES]) == set(access.PERMS)
     res = client.put(f"/api/v1/groups/{SALES}/access", json={"members": {SAM: ["run"]}}, headers=ADMIN)
@@ -352,7 +339,8 @@ def test_signing_in_to_conxa_gives_this_computer_the_persons_workflows():
 
 def test_a_person_with_no_run_permission_gets_an_empty_computer():
     _live_skill()
-    token = _computer_sign_in(SAM).json()["token"]  # builds in Sales, may not run it
+    _invite(EVE, {"runner": True}, {HR: ["view", "run"]})
+    token = _computer_sign_in(EVE).json()["token"]  # may run HR only, and the skill is in Sales
     assert _delta(token).json()["skills"] == []
 
 

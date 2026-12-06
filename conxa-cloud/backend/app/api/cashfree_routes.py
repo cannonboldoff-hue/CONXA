@@ -22,6 +22,7 @@ from app.api.deps import current_principal
 from app.services.entitlements import (
     ADDON_TIERS,
     PLAN_LIMITS,
+    _plan_computers,
     grant_credit_wallet,
 )
 from app.services import access
@@ -48,27 +49,22 @@ def _plan_features(tier: str) -> list[str]:
 
     # Enterprise carries 0 for the numeric limits because they come from contractual
     # overrides in billing metadata, not from this table. Rendering that 0 literally put
-    # "0 seats" on the public pricing cards, which reads as a broken tier rather than a
+    # "0 computers" on the public pricing cards, which reads as a broken tier rather than a
     # negotiated one — so 0 means "agreed per contract" here, never a real ceiling.
-    def _seat(n: int | None) -> str:
-        if n is None:
-            return "Unlimited seats"
-        return "Seats agreed per contract" if n == 0 else f"{n} seat" + ("s" if n != 1 else "")
-
     def _machine(n: int | None) -> str:
         if n is None:
             return "Unlimited computers"
         return "Computers agreed per contract" if n == 0 else f"{n} computer" + ("s" if n != 1 else "")
 
     def _credits(n: int | None) -> str:
-        return "Unlimited builds/month" if n is None else f"{n} builds/month"
+        return "Unlimited builds/month" if n is None else f"{n:,} builds/month"
 
     def _tokens(n: int | None) -> str:
         if n is None:
-            return "Unlimited AI tokens/month"
+            return "Unlimited AI credits/month"
         if n >= 1_000_000:
-            return f"{n // 1_000_000}M AI tokens/month"
-        return f"{n // 1_000}K AI tokens/month"
+            return f"{n // 1_000_000}M AI credits/month"
+        return f"{n // 1_000}K AI credits/month"
 
     def _ops(ops_tier: str) -> str:
         return {"none": "No ops dashboard", "basic": "Basic dashboard", "full": "Full dashboard, drift detection, audit export"}.get(
@@ -77,20 +73,21 @@ def _plan_features(tier: str) -> list[str]:
 
     def _retention(n: int | None) -> str:
         if n is None:
-            return "Custom analytics retention"
+            return "Full activity history"
         return "No analytics retention" if n == 0 else f"{n}-day analytics retention"
 
     features = [
-        _seat(limits.get("seats")).replace("seat", "Builder seat"),
-        "Unlimited people who only run workflows",
-        _machine(limits.get("machines")),
+        "Unlimited people to run and build workflows",
+        _machine(_plan_computers().get(tier) if tier != "development" else None),
         _credits(limits.get("compile_credits")),
         _tokens(limits.get("human_edit_tokens")),
         _ops(str(limits.get("ops_tier") or "none")),
         _retention(limits.get("analytics_retention_days")),
     ]
     features.append("Group permissions and admin approval")
-    features.append("Your own AI for building and running (provider key, company gateway or local model)")
+    if limits.get("own_ai"):
+        features.append("Your own AI for building and running (provider key, company gateway or local model)")
+    features.append("Unlimited runs while the plan is on")
     if tier in ("enterprise", "development"):
         features.append("Keep workflow data local, or in your own S3-compatible storage")
     return features
@@ -100,9 +97,10 @@ def _plan_features(tier: str) -> list[str]:
 # Internal keys stay free/starter/pro/enterprise; "name" is what customers see.
 _TIER_PRICES = {
     "free": ("Trial", 0, 0),
-    "starter": ("Team", 19_999, 199_990),
+    "starter": ("Office", 5_999, 59_990),
+    "company": ("Company", 19_999, 199_990),
     "pro": ("Business", 49_999, 499_990),
-    "enterprise": ("Enterprise", 149_999, 1_499_990),  # floor of a negotiated price
+    "enterprise": ("Enterprise", 99_999, 999_990),  # floor of a negotiated price
 }
 TIER_INFO = {
     tier: {
@@ -312,7 +310,7 @@ def list_plans() -> dict[str, Any]:
     return {
         "plans": [
             {"tier": tier, **TIER_INFO[tier]}
-            for tier in ("free", "starter", "pro", "enterprise")
+            for tier in ("free", "starter", "company", "pro", "enterprise")
         ],
         # Yearly is offered only when both yearly Cashfree plans exist (a local dev setup creates them on demand).
         "annual_available": not settings.auth_required
@@ -357,8 +355,8 @@ async def create_subscription(
     """Create a Cashfree subscription for a tier. Returns subscription_id and auth_link."""
     require_admin(principal)
     tier = _normalize_tier(body.get("tier", ""))
-    if tier not in ("starter", "pro"):
-        raise HTTPException(status_code=400, detail="tier must be 'starter' or 'pro'")
+    if tier not in ("starter", "company", "pro"):
+        raise HTTPException(status_code=400, detail="tier must be 'starter', 'company' or 'pro'")
     interval = str(body.get("interval") or "monthly").strip().lower()
     if interval not in INTERVALS:
         raise HTTPException(status_code=400, detail="interval must be 'monthly' or 'annual'")

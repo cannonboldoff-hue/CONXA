@@ -3,8 +3,9 @@
 The signed-in app asks for a token for its computer (``issue``). Only the token's hash is
 stored, and no Clerk token is ever kept for the engine to use.
 
-There is no licence and no limit on how many people or machines may sign in; what a token
-can download is the person's ``run`` permission, read fresh on every sync.
+The plan limits how many computers may sign in (one ``install_id`` is one computer), checked only
+at sign-in; a computer already signed in is never switched off by the limit. What a token can
+download is the person's ``run`` permission, read fresh on every sync.
 """
 
 from __future__ import annotations
@@ -15,8 +16,6 @@ import time
 from typing import Any
 
 from conxa_core.db import db_delete, db_get, db_list, db_set
-
-from app.services.entitlements import EntitlementError, _locked_store
 
 _TOKENS = "agent_tokens"
 
@@ -113,3 +112,29 @@ def allowed_group_ids(row: dict[str, Any]) -> set[str] | None:
         return None
     groups = access.groups_for_email(row["workspace_id"], row["email"])
     return {g for g, perms in groups.items() if "run" in perms}
+
+
+def computers(workspace_id: str) -> dict[str, dict[str, Any]]:
+    """install_id -> its newest non-revoked token row: the computers using a place."""
+    out: dict[str, dict[str, Any]] = {}
+    for r in db_list(_TOKENS):
+        if isinstance(r, dict) and r.get("workspace_id") == workspace_id and r.get("install_id") and not r.get("revoked"):
+            old = out.get(r["install_id"])
+            if old is None or float(r.get("created_at") or 0) > float(old.get("created_at") or 0):
+                out[r["install_id"]] = r
+    return out
+
+
+def computer_count(workspace_id: str) -> int:
+    return len(computers(workspace_id))
+
+
+def sign_out_computer(workspace_id: str, install_id: str) -> int:
+    """Revoke every token on this computer (all people). Rows are kept, so its next sync empties it."""
+    n = 0
+    for r in db_list(_TOKENS):
+        if (isinstance(r, dict) and r.get("workspace_id") == workspace_id and r.get("install_id") == install_id
+                and not r.get("revoked")):
+            db_set(_TOKENS, r["token_id"], {**r, "revoked": True})
+            n += 1
+    return n

@@ -25,14 +25,15 @@ def _env(monkeypatch, tmp_path):
 
 def test_tier_names_prices_and_allowances():
     plans = {p["tier"]: p for p in client.get("/api/v1/subscriptions/plans").json()["plans"]}
-    assert [plans[t]["name"] for t in ("free", "starter", "pro", "enterprise")] == [
-        "Trial", "Team", "Business", "Enterprise"
-    ]
-    assert (plans["starter"]["annual_amount"], plans["enterprise"]["amount"]) == (199_990, 149_999)
-    assert [PLAN_LIMITS[t]["human_edit_tokens"] for t in ("free", "starter", "pro", "enterprise")] == [
-        5_000_000, 20_000_000, 60_000_000, 300_000_000
-    ]
-    for tier in ("free", "starter", "pro", "enterprise"):
+    tiers = ("free", "starter", "company", "pro", "enterprise")
+    assert [plans[t]["name"] for t in tiers] == ["Trial", "Office", "Company", "Business", "Enterprise"]
+    assert [plans[t]["amount"] for t in tiers] == [0, 5_999, 19_999, 49_999, 99_999]
+    assert [plans[t]["annual_amount"] for t in tiers] == [0, 59_990, 199_990, 499_990, 999_990]
+    assert [PLAN_LIMITS[t]["human_edit_tokens"] for t in tiers] == [2_000_000, 5_000_000, 25_000_000, 75_000_000, 150_000_000]
+    assert [PLAN_LIMITS[t]["compile_credits"] for t in tiers] == [15, 50, 200, 500, 1_000]
+    assert PLAN_LIMITS["free"]["trial_days"] == 14
+    assert [PLAN_LIMITS[t]["own_ai"] for t in tiers] == [False, False, False, True, True]
+    for tier in tiers:
         assert not {"execute_seats", "distribution", "white_label", "byok"} & set(PLAN_LIMITS[tier])
 
 

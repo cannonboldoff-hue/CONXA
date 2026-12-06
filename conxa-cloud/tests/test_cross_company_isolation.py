@@ -34,7 +34,6 @@ def api(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "auth_required", True)
-    monkeypatch.setattr(settings, "entitlements_enforce_machines", False)
 
     def fake_verify(token: str) -> dict:
         if token not in CLAIMS:

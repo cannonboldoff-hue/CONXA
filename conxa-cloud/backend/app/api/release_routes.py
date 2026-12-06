@@ -43,7 +43,7 @@ from app.api.skillpack_storage import (
 from conxa_core.storage.skill_pack_store import get_skill_pack, get_or_create_skill_pack
 from app.api.skillpack_update_routes import _STALE_RUNTIME_DAYS
 from app.api.updates_routes import _COMPONENT_VERSIONS_NS, _MANIFEST_NS, _compose_manifest
-from app.services import access, release_channel, release_diff
+from app.services import access, notices, release_channel, release_diff
 from app.services.rbac import require_admin
 from app.services.saas import add_audit_event
 
@@ -77,11 +77,16 @@ def _skill_dir_group(slug: str, group_id: str) -> str:
     (e.g. a pre-Groups publish, or a group Studio never upserted via PUT .../groups/{id})."""
     if not group_id or group_id == access.DEFAULT_GROUP_ID:
         return group_id
-    name = (get_known_group(slug, group_id) or {}).get("group_name", "").strip()
+    row = get_known_group(slug, group_id) or {}
+    if row.get("dir_name"):
+        return str(row["dir_name"])   # frozen the first time: a rename never moves skills already on computers
+    name = row.get("group_name", "").strip()
     if not name:
         return group_id
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "group"
-    return f"{base}-{group_id[:8]}"
+    value = f"{base}-{group_id[:8]}"
+    save_known_group({**row, "dir_name": value})
+    return value
 
 
 def _require_owned_slug(request: Request):
@@ -304,6 +309,11 @@ def post_release_rollback(
     skill_slug = str(skill_slug or "").strip()
     if not skill_slug:
         raise HTTPException(status_code=400, detail="skill_slug_required")
+    return rollback_version(principal, slug, skill_slug, version)
+
+
+def rollback_version(principal: Any, slug: str, skill_slug: str, version: str, reason: str = "") -> dict[str, Any]:
+    """The rollback itself, shared by the Roll back button and the fix Undo button."""
     _require_not_archived(slug, skill_slug)
 
     target_row = _version_row(slug, skill_slug, version)
@@ -324,6 +334,16 @@ def post_release_rollback(
         principal, slug, skill_slug, release_channel.EVT_ROLLBACK_STARTED,
         metadata={"from": current_stable_version, "to": version},
     )
+
+    current_row = _version_row(slug, skill_slug, current_stable_version) if current_stable_version else None
+    if current_row and current_row.get("origin") == "ai_fix":
+        db_set(skillpack_versions_ns(slug, skill_slug), current_stable_version, {
+            **current_row, "ai_fix": {**(current_row.get("ai_fix") or {}), "rolled_back_at": time.time(),
+                                      "rolled_back_by": {"user_id": principal.user_id, "name": principal.name or principal.email or ""}}})
+        add_audit_event(principal, "ai_fix_rolled_back", resource_type="skill_pack", resource_id=slug,
+                        metadata={"skill_slug": skill_slug, "from": current_stable_version, "to": version, "reason": reason})
+        notices.add(principal.workspace_id, "fix_rolled_back", f"A fix for {_skill_name(slug, skill_slug)} was undone.",
+                    f"/workflows/{_skill_group_id(slug, skill_slug)}/{skill_slug}?tab=versions", "")
 
     # 1. Move the pointer — the single act of activation, same as publish.
     release_channel.set_stable_version(
@@ -380,9 +400,14 @@ def post_release_rollback(
     return {"slug": slug, "skill_slug": skill_slug, "rolled_back_to": version, "previous_stable": current_stable_version}
 
 
+class ReleaseBody(BaseModel):
+    group_id: str = Field(default="", max_length=64)
+    reason: str = Field(default="", max_length=300)
+
+
 @router.post("/{installer_version}/releases/{version}/release")
 def post_release_release(
-    installer_version: str, version: str, skill_slug: str, request: Request
+    installer_version: str, version: str, skill_slug: str, request: Request, body: ReleaseBody | None = None
 ) -> dict[str, Any]:
     """Activate ONE skill's "ready" (published-but-undeployed) version — the
     Cloud-only Release/Deploy action. This is what "publish ≠ deploy" means in
@@ -402,12 +427,12 @@ def post_release_release(
     skill_slug = str(skill_slug or "").strip()
     if not skill_slug:
         raise HTTPException(status_code=400, detail="skill_slug_required")
-    return release_version(principal, slug, skill_slug, version)
+    return release_version(principal, slug, skill_slug, version, reason=body.reason if body else "",
+                           group_id=body.group_id if body else "")
 
 
-def release_version(principal: Any, slug: str, skill_slug: str, version: str) -> dict[str, Any]:
-    """Move one skill's "ready" version live. The admin's Release button, and the automatic approval of an AI fix
-    the workflow's owner allowed (ai_fix_routes), both come through here: one set of rules."""
+def release_version(principal: Any, slug: str, skill_slug: str, version: str, *, reason: str = "", group_id: str = "") -> dict[str, Any]:
+    """Move one skill's "ready" version live. The admin's Release button and the fix Deploy button come through here: one set of rules."""
     _require_not_archived(slug, skill_slug)
 
     target_row = _version_row(slug, skill_slug, version)
@@ -415,6 +440,13 @@ def release_version(principal: Any, slug: str, skill_slug: str, version: str) ->
         raise HTTPException(status_code=404, detail="release_not_found")
     if target_row.get("status") != "ready":
         raise HTTPException(status_code=400, detail="release_not_ready")
+    group_id = str(group_id or "").strip()
+    if group_id:
+        if get_known_group(slug, group_id) is None:
+            raise HTTPException(status_code=404, detail="group_not_found")
+        target_row["group_id"] = group_id
+    elif _needs_group(slug, target_row):
+        raise HTTPException(status_code=409, detail="group_required")
     target_group = str(target_row.get("group_id") or "")
     if target_group and group_status(get_known_group(slug, target_group)) != "approved":
         raise HTTPException(status_code=409, detail="group_not_approved")
@@ -475,6 +507,10 @@ def release_version(principal: Any, slug: str, skill_slug: str, version: str) ->
         #    version history.
         target_row["status"] = "published"
         target_row["is_latest"] = True
+        target_row["released_at"] = time.time()
+        if target_row.get("origin") == "ai_fix":
+            target_row["ai_fix"] = {**(target_row.get("ai_fix") or {}), "deployed_at": time.time(),
+                                    "deployed_by": {"user_id": principal.user_id, "name": principal.name or principal.email or ""}}
         db_set(skillpack_versions_ns(slug, skill_slug), version, target_row)
         for _key, row in db_list_kv(skillpack_versions_ns(slug, skill_slug)):
             if not isinstance(row, dict):
@@ -488,6 +524,13 @@ def release_version(principal: Any, slug: str, skill_slug: str, version: str) ->
             principal, "release", resource_type="skill_pack", resource_id=slug,
             metadata={"skill_slug": skill_slug, "from": current_stable_version, "to": version},
         )
+        if target_row.get("origin") == "ai_fix":
+            add_audit_event(
+                principal, "ai_fix_released", resource_type="skill_pack", resource_id=slug,
+                metadata={"skill_slug": skill_slug, "version": version, "approver": principal.user_id, "reason": reason},
+            )
+            notices.add(principal.workspace_id, "fix_deployed", f"A fix for {_skill_name(slug, skill_slug)} was deployed.",
+                        f"/workflows/{target_group}/{skill_slug}?tab=versions", "")
         release_channel.record_release_event(
             principal, slug, skill_slug, release_channel.EVT_CHANNEL_CHANGED,
             metadata={"channel": release_channel.STABLE, "from": current_stable_version, "to": version},
@@ -504,6 +547,18 @@ def release_version(principal: Any, slug: str, skill_slug: str, version: str) ->
         raise
 
     return {"slug": slug, "skill_slug": skill_slug, "released": version, "previous_stable": current_stable_version}
+
+
+def _skill_name(slug: str, skill_slug: str) -> str:
+    return str((_known_skill_row(slug, skill_slug) or {}).get("workflow_name") or "A workflow")
+
+
+def _needs_group(slug: str, row: dict[str, Any]) -> bool:
+    """A version still in the private default group reaches nobody who only runs: the admin must pick the group,
+    once the company has an approved one to pick."""
+    if str(row.get("group_id") or "") not in ("", access.DEFAULT_GROUP_ID):
+        return False
+    return any(g["group_id"] != access.DEFAULT_GROUP_ID and group_status(g) == "approved" for g in list_known_groups(slug))
 
 
 def _set_released_group(slug: str, skill_slug: str, group_id: str) -> None:
@@ -531,15 +586,26 @@ def post_release_reject(
     """The admin's "no", with a reason the Builder sees. The live version is untouched."""
     validate_installer_version(installer_version)
     principal, slug = _require_owned_slug(request)
-    _close_submission(
-        slug, skill_slug, version, "rejected",
-        reason=body.reason.strip(), reviewed_by=principal.user_id, reviewed_at=time.time(),
+    reject_version(principal, slug, skill_slug, version, body.reason.strip())
+    return {"slug": slug, "skill_slug": skill_slug, "rejected": version}
+
+
+def reject_version(principal: Any, slug: str, skill_slug: str, version: str, reason: str = "") -> dict[str, Any]:
+    """The admin's "no", shared by the Reject button and the fix Reject button."""
+    row = _close_submission(
+        slug, skill_slug, version, "rejected", reason=reason, reviewed_by=principal.user_id, reviewed_at=time.time(),
     )
     add_audit_event(
         principal, "release_reject", resource_type="skill_pack", resource_id=slug,
         metadata={"skill_slug": skill_slug, "version": version},
     )
-    return {"slug": slug, "skill_slug": skill_slug, "rejected": version}
+    if row.get("origin") == "ai_fix":
+        db_set(skillpack_versions_ns(slug, skill_slug), version,
+               {**row, "ai_fix": {**(row.get("ai_fix") or {}), "rejected_at": time.time(),
+                                  "rejected_by": {"user_id": principal.user_id, "name": principal.name or principal.email or ""}}})
+        add_audit_event(principal, "ai_fix_rejected", resource_type="skill_pack", resource_id=slug,
+                        metadata={"skill_slug": skill_slug, "version": version, "reason": reason})
+    return row
 
 
 @router.post("/{installer_version}/releases/{version}/withdraw")
@@ -646,9 +712,8 @@ def unarchive_skill(principal: Any, slug: str, row: dict[str, Any]) -> bool:
 def put_group(
     installer_version: str, group_id: str, body: UpsertGroupBody, request: Request
 ) -> dict[str, Any]:
-    """Build Studio group create/rename. A new group, and a new name for an approved one,
-    wait for the admin. Studio repeats this call for every local group, so sending an
-    unchanged name changes nothing."""
+    """The app no longer makes or renames groups (owner decision 2026-12-06); an older app still calls this for
+    every local group, so an unchanged name answers quietly."""
     validate_installer_version(installer_version)
     principal = current_principal(request)
     check_builder(principal)
@@ -663,29 +728,17 @@ def put_group(
     if group_status(row) == "deleted":
         raise HTTPException(status_code=410, detail="group_deleted")
     if row is None:
-        is_default = gid == access.DEFAULT_GROUP_ID
+        if gid != access.DEFAULT_GROUP_ID:
+            raise HTTPException(status_code=403, detail="groups_admin_only")
         row = save_known_group({
             "slug": slug, "group_id": gid, "group_name": name, "created_at": time.time(),
-            "submitted_by": principal.user_id, "status": "approved" if is_default else "pending",
+            "submitted_by": principal.user_id, "status": "approved",
         })
-        creator = access.email_for(principal) if not access.is_local(principal) else ""
-        if creator and not is_default:
-            access.grant(principal.workspace_id, gid, creator, ["view", "create", "edit", "submit"])
-    elif gid != access.DEFAULT_GROUP_ID and name != (row.get("pending_name") or row.get("group_name")):
-        check_group_perm(principal, gid, "edit")
-        if group_status(row) == "approved" and row.get("group_name"):
-            if name == row["group_name"]:
-                row.pop("pending_name", None)
-            else:
-                row["pending_name"] = name
-        else:
-            row.update(group_name=name, status="pending")
-            row.pop("reason", None)
-        row["submitted_by"] = principal.user_id
-        row = save_known_group(row)
+    elif gid != access.DEFAULT_GROUP_ID and name != row.get("group_name"):
+        raise HTTPException(status_code=403, detail="groups_admin_only")
     return {
         "slug": slug, "group_id": gid, "group_name": row.get("group_name", name),
-        "status": group_status(row), "pending_name": row.get("pending_name", ""),
+        "status": group_status(row), "pending_name": "",
     }
 
 
@@ -699,6 +752,9 @@ def get_groups(installer_version: str, request: Request) -> dict[str, Any]:
     principal = current_principal(request)
     check_builder(principal)
     slug = workspace_dir_slug(principal.workspace_id)
+    from app.api.approval_routes import close_group_requests
+
+    close_group_requests(principal.workspace_id)
     visible = access.visible_group_ids(principal, "view")
 
     groups: dict[str, dict[str, Any]] = {}
@@ -740,7 +796,6 @@ def get_groups(installer_version: str, request: Request) -> dict[str, Any]:
                 "has_ready_version": ready_row is not None,
                 "ready_version": ready_row.get("version") if ready_row else None,
                 "archived": bool(row.get("archived")),
-                "auto_approve_ai_fixes": bool(row.get("auto_approve_ai_fixes")),
             }
         )
 

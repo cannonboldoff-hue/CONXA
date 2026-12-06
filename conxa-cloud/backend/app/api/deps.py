@@ -22,10 +22,19 @@ def current_principal(request: Request) -> Principal:
     a plain helper (``current_principal(request)``).
 
     A person the admin revoked is refused on every request, before anything is
-    written. Seats are enforced where a seat is used (``access.require_builder``
-    and the invite itself), not on simply signing in.
+    written. The computer limit is checked only when a computer signs in
+    (``POST /computer-sign-in``), never here.
     """
     principal = principal_from_request(request)
+    if principal.auth_provider == "clerk" and principal.client != "dashboard" and principal.workspace_id.startswith("personal_"):
+        principal = access.with_home_workspace(principal)   # unchanged when the email is on no roster
+    if principal.auth_provider == "clerk" and principal.client == "dashboard":
+        email = access.email_for(principal)
+        if access.is_admin(principal) and principal.workspace_id.startswith("org_"):
+            if email:
+                access.note_admin(principal)   # admin wins over any roster row elsewhere
+        elif access.is_employee_email(email):
+            raise HTTPException(status_code=403, detail="employee_email")
     if access.is_revoked(principal):
         raise HTTPException(status_code=401, detail="account_revoked")
     ensure_principal(principal)
@@ -41,7 +50,7 @@ def own_workspace_slug(principal: Principal, path_value: str) -> str:
 
 
 def check_builder(principal: Principal) -> None:
-    """Builder seat (or dashboard admin), as an HTTP error."""
+    """Builder role (or dashboard admin), as an HTTP error."""
     try:
         access.require_builder(principal)
     except EntitlementError as exc:
@@ -62,7 +71,7 @@ def entitlement_http_error(exc: Exception) -> HTTPException:
     reported as a 503 so a transient store outage never leaks a 500.
     """
     if isinstance(exc, HTTPException):
-        return exc  # e.g. current_principal's 402 seat_limit_exceeded: keep it, never a 503
+        return exc  # e.g. a 402 from the plan: keep it, never a 503
     if isinstance(exc, EntitlementError):
         return HTTPException(status_code=exc.status_code, detail=exc.code)
     return HTTPException(status_code=503, detail="entitlements_unavailable")

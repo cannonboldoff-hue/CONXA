@@ -1,4 +1,4 @@
-"""Who may do what: the people roster, per-group permissions and seat counts.
+"""Who may do what: the people roster and per-group permissions.
 
 One row per person per workspace, keyed by email (an invitation exists before a
 Clerk user id does). Group permissions are one row per group. Nothing here is
@@ -7,7 +7,7 @@ kept in the shared ``saas/metadata`` document.
 Rules:
 * The admin is an org admin/owner **signed in through the dashboard**. A Build
   desktop-app token is never admin, whatever the org role says.
-* "Build workflows" is the person's ``builder`` role (a seat); "run workflows" is ``runner``. Group
+* "Build workflows" is the person's ``builder`` role; "run workflows" is ``runner``. Group
   permissions say which groups.
 * ``create``, ``edit`` and ``submit`` imply ``view``.
 * Local development (no sign-in) may do everything.
@@ -29,11 +29,13 @@ from app.services.entitlements import (
     _limits_from_billing,
     _locked_store,
 )
-from app.services.saas import Principal, add_audit_event, billing_for_workspace
+from app.services.saas import Principal, add_audit_event, billing_for_workspace, record_audit
 
 logger = logging.getLogger(__name__)
 
 PERMS = ("view", "create", "edit", "submit", "run")
+RUN_PERMS = ["view", "run"]
+BUILD_PERMS = ["view", "create", "edit", "submit", "run"]
 ROLES = ("builder", "runner")
 _NEEDS_BUILDER = ("create", "edit", "submit")
 # Studio's per-machine "Default" group has a different local id on every computer; the cloud keys
@@ -45,6 +47,7 @@ _PEOPLE = "org_people"
 _BY_USER = "org_person_by_user"
 _ACCESS = "group_access"
 _SETTINGS = "org_settings"
+_EMAIL_INDEX = "person_email_index"   # email -> {"workspaces": {workspace_id: {"admin", "live", "at"}}}
 
 
 def _ns(base: str, workspace_id: str) -> str:
@@ -95,7 +98,88 @@ def _save_person(workspace_id: str, row: dict[str, Any]) -> dict[str, Any]:
     db_set(_ns(_PEOPLE, workspace_id), row["email"], row)
     if row.get("user_id"):
         db_set(_ns(_BY_USER, workspace_id), row["user_id"], {"email": row["email"]})
+    _index(workspace_id, row["email"], admin=bool(row.get("org_admin")), live=row.get("status") in ("invited", "active"))
     return row
+
+
+# ── email index: one email is an admin or an employee, never both ───────────
+
+
+def _index(workspace_id: str, email: str, *, admin: bool, live: bool) -> None:
+    with _locked_store(f"email-index:{email}") as store:
+        entry = store.get(_EMAIL_INDEX, email)
+        workspaces = dict((entry or {}).get("workspaces") or {}) if isinstance(entry, dict) else {}
+        if workspace_id in workspaces and workspaces[workspace_id].get("admin") == admin and workspaces[workspace_id].get("live") == live:
+            return
+        workspaces[workspace_id] = {"admin": admin, "live": live, "at": _now()}
+        store.set(_EMAIL_INDEX, email, {"workspaces": workspaces})
+
+
+def _ensure_index() -> None:
+    if db_get(_EMAIL_INDEX, "_built"):
+        return
+    from app.services import saas
+
+    # shortcut: scans every roster once per deployment; fine for hundreds of companies.
+    for ws in saas.all_workspace_ids():
+        for row in list_people(ws):
+            _index(ws, row["email"], admin=bool(row.get("org_admin")), live=row.get("status") in ("invited", "active"))
+    db_set(_EMAIL_INDEX, "_built", {"at": _now()})
+
+
+def _memberships(email: str) -> dict[str, dict[str, Any]]:
+    _ensure_index()
+    entry = db_get(_EMAIL_INDEX, normalize_email(email))
+    return dict(entry.get("workspaces") or {}) if isinstance(entry, dict) else {}
+
+
+def is_admin_email(email: str) -> bool:
+    return any(m.get("admin") and m.get("live") for m in _memberships(email).values())
+
+
+def is_employee_email(email: str) -> bool:
+    """A live, non-admin person on some company's roster, and nobody's admin."""
+    if not email:
+        return False
+    rows = _memberships(email).values()
+    return any(m.get("live") and not m.get("admin") for m in rows) and not any(m.get("admin") and m.get("live") for m in rows)
+
+
+def memberships(email: str) -> int:
+    return sum(1 for m in _memberships(email).values() if m.get("live"))
+
+
+def home_workspace(email: str) -> tuple[str, bool] | None:
+    """(workspace_id, is_admin): the workspace where this email is admin, else the one they were added to last."""
+    rows = [(ws, m) for ws, m in _memberships(email).items() if m.get("live")]
+    if not rows:
+        return None
+    admins = [r for r in rows if r[1].get("admin")]
+    ws, m = max(admins or rows, key=lambda r: float(r[1].get("at") or 0))
+    return ws, bool(m.get("admin"))
+
+
+def with_home_workspace(principal: Principal) -> Principal:
+    """An app token with no company (a run-only person has no organisation) is put in the company its verified email belongs to."""
+    import dataclasses
+
+    from app.services import saas
+
+    home = home_workspace(email_for(principal))
+    if home is None:
+        return principal
+    ws, admin = home
+    return dataclasses.replace(
+        principal, workspace_id=ws, workspace_slug=workspace_dir_slug(ws), workspace_name=saas.workspace_name_for(ws),
+        role="admin" if admin else "basic_member",
+    )
+
+
+def note_admin(principal: Principal) -> None:
+    """A signed-in dashboard admin counts as an admin email even before they have a roster row."""
+    email = email_for(principal)
+    if email and not (_memberships(email).get(principal.workspace_id) or {}).get("admin"):
+        _index(principal.workspace_id, email, admin=True, live=True)
 
 
 def _new_person(email: str, *, name: str = "", roles: dict[str, bool] | None = None, **extra: Any) -> dict[str, Any]:
@@ -126,6 +210,12 @@ def email_for(principal: Principal) -> str:
     if email:
         db_set(_ns(_BY_USER, principal.workspace_id), principal.user_id, {"email": email})
     return email
+
+
+def person_by_user(workspace_id: str, user_id: str) -> dict[str, Any] | None:
+    """The roster row of whoever has this sign-in id (an audit line carries the id, never the email)."""
+    row = db_get(_ns(_BY_USER, workspace_id), user_id) if user_id else None
+    return get_person(workspace_id, row["email"]) if isinstance(row, dict) and row.get("email") else None
 
 
 def person_for(principal: Principal) -> dict[str, Any] | None:
@@ -167,7 +257,7 @@ def is_revoked(principal: Principal) -> bool:
     return bool(row and row.get("status") == "revoked")
 
 
-# ── seats ───────────────────────────────────────────────────────────────────
+# ── limits ───────────────────────────────────────────────────────────────────
 
 
 def limits_for(workspace_id: str) -> dict[str, Any]:
@@ -176,22 +266,6 @@ def limits_for(workspace_id: str) -> dict[str, Any]:
 
 def _live(row: dict[str, Any]) -> bool:
     return row.get("status") != "revoked"
-
-
-def builder_count(workspace_id: str, *, excluding: str = "") -> int:
-    return sum(
-        1 for r in list_people(workspace_id)
-        if _live(r) and r["roles"].get("builder") and r["email"] != excluding
-    )
-
-
-def _check_seats(workspace_id: str, email: str, roles: dict[str, bool]) -> None:
-    limits = limits_for(workspace_id)
-    if roles.get("builder"):
-        limit = limits.get("seats")
-        if (settings.entitlements_enforce_seats and limit is not None
-                and builder_count(workspace_id, excluding=email) >= int(limit)):
-            raise EntitlementError("seat_limit_exceeded", 402)
 
 
 # ── group permissions ───────────────────────────────────────────────────────
@@ -278,7 +352,7 @@ def visible_group_ids(principal: Principal, perm: str = "view") -> set[str] | No
 
 
 def require_builder(principal: Principal) -> dict[str, Any] | None:
-    """A Builder seat, or the dashboard admin. Returns the roster row (None for the admin)."""
+    """The builder role, or the dashboard admin. Returns the roster row (None for the admin)."""
     if is_admin(principal) or not settings.entitlements_enforce_access:
         return None
     row = person_for(principal)
@@ -292,13 +366,12 @@ def require_builder(principal: Principal) -> dict[str, Any] | None:
 
 
 def _seat_admin(principal: Principal, row: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The workspace's own admin gets a Builder seat the first time they open Studio."""
+    """The workspace's own admin gets the builder role the first time they open Studio."""
     email = email_for(principal)
     if not email:
         return row
     row = row or _new_person(email, name=principal.name or "", user_id=principal.user_id, org_admin=True)
     roles = {**row["roles"], "builder": True}
-    _check_seats(principal.workspace_id, email, roles)
     row.update(roles=roles, status="active", user_id=principal.user_id, org_admin=True)
     saved = _save_person(principal.workspace_id, row)
     if principal.workspace_id.startswith("personal_"):
@@ -334,6 +407,65 @@ def may_run(principal: Principal, workspace_id: str) -> bool:
     return not list_people(workspace_id)
 
 
+def _profile_for_admin(principal: Principal) -> dict[str, Any] | None:
+    p = get_settings(principal.workspace_id).get("profile")
+    return {"phone": p.get("phone", ""), "position": p.get("position", "")} if isinstance(p, dict) else None
+
+
+POSITIONS = ("owner", "director", "finance_head", "manager", "it_ops", "other")
+
+
+def profile_complete(workspace_id: str) -> bool:
+    return bool(get_settings(workspace_id).get("profile"))
+
+
+def person_groups(workspace_id: str, email: str) -> tuple[list[str], list[str]]:
+    """(run_groups, build_groups): approved groups where the person may run / create. The private default group is never listed."""
+    from app.api.skillpack_storage import group_status, list_known_groups
+
+    known = {g["group_id"] for g in list_known_groups(workspace_dir_slug(workspace_id)) if group_status(g) == "approved"}
+    run, build = [], []
+    for gid, members in _all_group_access(workspace_id).items():   # the raw rows: roles follow these, not the other way round
+        perms = members.get(normalize_email(email), [])
+        if gid in known:
+            if "run" in perms:
+                run.append(gid)
+            if "create" in perms:
+                build.append(gid)
+    return sorted(run), sorted(build)
+
+
+def create_company(principal: Principal, body: dict[str, Any]) -> dict[str, Any]:
+    """The sign-up form. A new company is made in Clerk once per person; an existing company without a profile only saves it."""
+    email = email_for(principal)
+    if is_employee_email(email):
+        raise EntitlementError("employee_email", 403)
+    profile = {k: body[k] for k in ("first_name", "last_name", "phone", "position", "position_other", "company_name")}
+    profile["at"] = _now()
+    if principal.workspace_id.startswith("org_"):
+        if not is_org_admin(principal):
+            raise EntitlementError("admin_role_required", 403)
+        org_id = principal.workspace_id
+        if profile_complete(org_id):
+            return {"org_id": org_id, "workspace_id": org_id}   # the profile is never edited through this route
+    else:
+        done = db_get("onboarding_by_user", principal.user_id)
+        if isinstance(done, dict) and done.get("org_id"):
+            return {"org_id": done["org_id"], "workspace_id": done["org_id"]}
+        org_id = clerk_api.create_organization(body["company_name"], principal.user_id) or ""
+        if not org_id:
+            raise EntitlementError("clerk_unavailable", 503)
+        db_set("onboarding_by_user", principal.user_id, {"org_id": org_id})
+    save_settings(org_id, {"profile": profile})
+    if get_person(org_id, email) is None and email:
+        row = _new_person(email, name=f"{body['first_name']} {body['last_name']}", roles={"builder": True, "runner": True},
+                          user_id=principal.user_id, org_admin=True, first_name=body["first_name"], last_name=body["last_name"])
+        row["status"] = "active"
+        _save_person(org_id, row)
+    record_audit(org_id, "company_created", resource_type="workspace", user_id=principal.user_id)
+    return {"org_id": org_id, "workspace_id": org_id}
+
+
 def me(principal: Principal) -> dict[str, Any]:
     ensure_migrated(principal.workspace_id, principal)
     row = None if is_local(principal) else person_for(principal)
@@ -351,6 +483,7 @@ def me(principal: Principal) -> dict[str, Any]:
         status, roles = row["status"], row["roles"]
     groups = groups_for_email(principal.workspace_id, row["email"]) if row else {}
     live = status == "active" or admin
+    run_groups, build_groups = person_groups(principal.workspace_id, row["email"]) if row and not is_local(principal) else ([], [])
     return {
         "workspace_id": principal.workspace_id,
         "workspace_name": principal.workspace_name,
@@ -365,6 +498,13 @@ def me(principal: Principal) -> dict[str, Any]:
         "can_chat": live and (admin or bool(roles.get("runner")) or bool(row and row.get("org_admin"))),
         "can_build": live and (admin or bool(roles.get("builder"))),
         "build_group_ids": sorted(g for g, p in groups.items() if "create" in p) if live else [],
+        "run_groups": run_groups,
+        "build_groups": build_groups,
+        "first_name": (row or {}).get("first_name", ""),
+        "last_name": (row or {}).get("last_name", ""),
+        "memberships": memberships(row["email"]) if row else 0,
+        "profile_complete": profile_complete(principal.workspace_id),
+        "profile": _profile_for_admin(principal) if admin else None,
     }
 
 
@@ -386,39 +526,113 @@ def _send_invite(principal: Principal, row: dict[str, Any]) -> bool:
     return bool(invitation)
 
 
+def check_groups(workspace_id: str, ids: Any) -> None:
+    """404 group_not_found unless every id is a known group the admin made and has not deleted."""
+    from app.api.skillpack_storage import group_status, list_known_groups
+
+    known = {g["group_id"] for g in list_known_groups(workspace_dir_slug(workspace_id)) if group_status(g) == "approved"}
+    if any(i not in known for i in ids):
+        raise EntitlementError("group_not_found", 404)
+
+
+def _put_member(workspace_id: str, group_id: str, email: str, perms: list[str] | None) -> None:
+    with _locked_store(f"access-group:{workspace_id}:{group_id}") as store:
+        ns = _ns(_ACCESS, workspace_id)
+        row = store.get(ns, group_id)
+        members = dict(row.get("members") or {}) if isinstance(row, dict) else {}
+        if perms:
+            members[email] = clean_perms(perms)
+        else:
+            members.pop(email, None)
+        store.set(ns, group_id, {"group_id": group_id, "members": members})
+
+
+def sync_roles(workspace_id: str, email: str) -> None:
+    """Builder / runner follow the group rows, so every older check keeps working unchanged."""
+    row = get_person(workspace_id, email)
+    if row is None or row.get("org_admin"):
+        return
+    run, build = person_groups(workspace_id, row["email"])
+    roles = {"builder": bool(build), "runner": bool(run)}
+    if roles != row["roles"]:
+        row["roles"] = roles
+        _save_person(workspace_id, row)
+
+
+def set_person_groups(principal: Principal, email: str, run_groups: list[str], build_groups: list[str]) -> None:
+    """Replace what a person may do: build -> build+run, run -> run, any other group -> nothing. The private default group is never touched."""
+    from app.api.skillpack_storage import group_status, list_known_groups
+
+    ws, email = principal.workspace_id, normalize_email(email)
+    run_groups = sorted(set(run_groups) | set(build_groups))
+    check_groups(ws, run_groups)
+    every = {g["group_id"] for g in list_known_groups(workspace_dir_slug(ws)) if group_status(g) != "deleted"} | set(_all_group_access(ws))
+    for gid in every - {DEFAULT_GROUP_ID}:
+        _put_member(ws, gid, email, BUILD_PERMS if gid in build_groups else RUN_PERMS if gid in run_groups else None)
+    sync_roles(ws, email)
+
+
+def set_member_role(principal: Principal, group_id: str, email: str, role: str) -> None:
+    row = _require_person(principal, email)
+    if row.get("org_admin"):
+        raise EntitlementError("cannot_change_admin", 409)
+    check_groups(principal.workspace_id, [group_id])
+    _put_member(principal.workspace_id, group_id, row["email"], {"build": BUILD_PERMS, "run": RUN_PERMS}.get(role))
+    sync_roles(principal.workspace_id, row["email"])
+
+
+def person_view(workspace_id: str, row: dict[str, Any]) -> dict[str, Any]:
+    from app.api.skillpack_storage import group_status, list_known_groups
+    from app.services import agent_auth
+
+    if row.get("org_admin"):
+        run = build = sorted(g["group_id"] for g in list_known_groups(workspace_dir_slug(workspace_id)) if group_status(g) == "approved")
+    else:
+        run, build = person_groups(workspace_id, row["email"])
+    devices = agent_auth.list_devices(workspace_id, row["email"])
+    seen = max((float(d.get("last_seen") or 0) for d in devices), default=0)
+    first, last = row.get("first_name", ""), row.get("last_name", "")
+    return {
+        "email": row["email"], "first_name": first, "last_name": last, "name": row.get("name") or f"{first} {last}".strip(),
+        "status": row["status"], "is_admin": bool(row.get("org_admin")), "run_groups": run, "build_groups": build,
+        "last_seen": int(seen * 1000) or None, "invited_at": int(float(row.get("invited_at") or 0) * 1000) or None,
+        "devices": len(devices), "ai_monthly_limit": row.get("ai_monthly_limit"), "channel_limits": row.get("channel_limits") or {},
+    }
+
+
 def invite(
-    principal: Principal, email: str, *, name: str = "", roles: dict[str, bool] | None = None,
-    groups: dict[str, list[str]] | None = None,
+    principal: Principal, email: str, *, first_name: str, last_name: str, run_groups: list[str], build_groups: list[str],
+    reason: str = "",
 ) -> dict[str, Any]:
-    """Add a person (or add roles to one). Idempotent per email."""
+    """Add a person with a name and the groups they run or build in. A revoked person is re-opened."""
     ensure_migrated(principal.workspace_id, principal)
     email = normalize_email(email)
     if "@" not in email:
         raise EntitlementError("invalid_email", 400)
+    if is_admin_email(email) or email == email_for(principal):
+        raise EntitlementError("email_is_admin", 409)
     if not is_local(principal) and principal.workspace_id.startswith("personal_"):
         raise EntitlementError("organization_required", 409)
-    wanted = {r: bool((roles or {}).get(r)) for r in ROLES}
-    if not any(wanted.values()):
+    run_groups = sorted(set(run_groups) | set(build_groups))
+    if not run_groups:
         raise EntitlementError("role_required", 400)
+    check_groups(principal.workspace_id, run_groups)
     with _locked_store(f"access-people:{principal.workspace_id}") as _store:
         existing = get_person(principal.workspace_id, email)
-        merged = {r: wanted[r] or bool(existing and existing["roles"].get(r)) for r in ROLES}
-        _check_seats(principal.workspace_id, email, merged)
-        row = existing or _new_person(email, name=name, invited_by=principal.user_id)
-        was_builder = bool(row["roles"].get("builder"))
-        row["roles"] = merged
-        if name:
-            row["name"] = name
-        if row.get("status") == "revoked":
-            row.update(status="invited", invited_at=_now())
+        if existing is not None and existing.get("status") != "revoked":
+            raise EntitlementError("email_exists", 409)
+        row = existing or _new_person(email, invited_by=principal.user_id)
+        row.update(first_name=first_name, last_name=last_name, name=f"{first_name} {last_name}".strip())
+        if existing is not None:
+            row.update(status="invited", invited_at=_now(), user_id="")
         _save_person(principal.workspace_id, row)
-    needs_email = existing is None or row["status"] == "invited" or (merged["builder"] and not was_builder)
-    sent = _send_invite(principal, row) if needs_email else False
+    set_person_groups(principal, email, run_groups, build_groups)
+    row = get_person(principal.workspace_id, email) or row
+    sent = _send_invite(principal, row)
     _save_person(principal.workspace_id, row)
-    for group_id, perms in (groups or {}).items():
-        grant(principal.workspace_id, group_id, email, perms)
-    add_audit_event(principal, "person_invite", resource_type="person", resource_id=email, metadata={"roles": merged})
-    return {**row, "invite_sent": sent}
+    add_audit_event(principal, "person_invite", resource_type="person", resource_id=email,
+                    metadata={"run_groups": run_groups, "build_groups": sorted(build_groups), "reason": reason})
+    return {**person_view(principal.workspace_id, row), "invite_sent": sent}
 
 
 def _require_person(principal: Principal, email: str) -> dict[str, Any]:
@@ -431,23 +645,27 @@ def _require_person(principal: Principal, email: str) -> dict[str, Any]:
 
 def update_person(principal: Principal, email: str, patch: dict[str, Any]) -> dict[str, Any]:
     row = _require_person(principal, email)
-    if "roles" in patch and patch["roles"] is not None:
-        roles = {r: bool(patch["roles"].get(r, row["roles"].get(r))) for r in ROLES}
-        if _live(row):
-            _check_seats(principal.workspace_id, row["email"], roles)
-        newly_builder = roles["builder"] and not row["roles"].get("builder")
-        row["roles"] = roles
-        if newly_builder:
-            _send_invite(principal, row)
+    reason = str(patch.pop("confirm_text", "") or "")
+    if "run_groups" in patch or "build_groups" in patch:
+        if row.get("org_admin"):
+            raise EntitlementError("cannot_change_admin", 409)
+        run, build = patch.pop("run_groups", None), patch.pop("build_groups", None)
+        if run is None or build is None:
+            raise EntitlementError("role_required", 400)
+        if not set(run) | set(build):
+            raise EntitlementError("role_required", 400)
+        set_person_groups(principal, row["email"], run, build)
+        row = get_person(principal.workspace_id, row["email"]) or row
+        patch = {**patch, "run_groups": sorted(set(run) | set(build)), "build_groups": sorted(build)}
     for key in ("name", "ai_monthly_limit", "channel_limits"):
         if key in patch:
             row[key] = patch[key]
     _save_person(principal.workspace_id, row)
-    add_audit_event(principal, "person_update", resource_type="person", resource_id=row["email"], metadata=patch)
-    return row
+    add_audit_event(principal, "person_update", resource_type="person", resource_id=row["email"], metadata={**patch, "reason": reason})
+    return person_view(principal.workspace_id, row)
 
 
-def revoke(principal: Principal, email: str) -> dict[str, Any]:
+def revoke(principal: Principal, email: str, reason: str = "") -> dict[str, Any]:
     """Set the status first (the real gate, checked on every request), then tell Clerk."""
     row = _require_person(principal, email)
     if row.get("user_id") == principal.user_id or row["email"] == email_for(principal):
@@ -464,14 +682,13 @@ def revoke(principal: Principal, email: str) -> dict[str, Any]:
     from app.services.agent_auth import revoke_for_email
 
     revoke_for_email(principal.workspace_id, row["email"])
-    add_audit_event(principal, "person_revoke", resource_type="person", resource_id=row["email"])
+    add_audit_event(principal, "person_revoke", resource_type="person", resource_id=row["email"], metadata={"reason": reason})
     return row
 
 
 def reinvite(principal: Principal, email: str) -> dict[str, Any]:
     row = _require_person(principal, email)
     if row.get("status") == "revoked":
-        _check_seats(principal.workspace_id, row["email"], row["roles"])
         row.update(status="invited", user_id="")
     row["invited_at"] = _now()
     sent = _send_invite(principal, row)
@@ -485,14 +702,15 @@ def reassign(principal: Principal, email: str, to_email: str) -> dict[str, Any]:
     to_email = normalize_email(to_email)
     if to_email == old["email"]:
         raise EntitlementError("invalid_email", 400)
-    held = {g: m[old["email"]] for g, m in _all_group_access(principal.workspace_id).items() if old["email"] in m}
-    roles = dict(old["roles"])
+    run, build = person_groups(principal.workspace_id, old["email"])
     revoke(principal, old["email"])
-    return invite(principal, to_email, roles=roles, groups=held)
+    return invite(principal, to_email, first_name=old.get("first_name", ""), last_name=old.get("last_name", ""),
+                  run_groups=run, build_groups=build)
 
 
 def forget(workspace_id: str, email: str) -> None:
     db_delete(_ns(_PEOPLE, workspace_id), normalize_email(email))
+    _index(workspace_id, normalize_email(email), admin=False, live=False)
 
 
 # ── one-time migration ──────────────────────────────────────────────────────

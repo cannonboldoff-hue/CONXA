@@ -34,8 +34,11 @@ def cloud(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "clerk_secret_key", "")
     monkeypatch.setattr("app.api.security.verify_clerk_jwt", _claims)
     upsert_billing(ORG, {"plan": "starter"})
+    from app.api.skillpack_storage import save_known_group
+    save_known_group({"slug": "org_apps", "group_id": "gx", "group_name": "X", "status": "approved", "created_at": 1.0})
     for email in ("sam@x.test", "kim@x.test"):
-        assert client.post("/api/v1/people", json={"email": email, "roles": {"builder": True}}, headers=ADMIN).status_code == 200
+        body = {"email": email, "first_name": "A", "last_name": "B", "run_groups": ["gx"], "build_groups": ["gx"]}
+        assert client.post("/api/v1/people", json=body, headers=ADMIN).status_code == 200
     access.set_group_access(ORG, "g1", {"sam@x.test": ["view", "create", "edit", "submit"]})
 
 

@@ -596,6 +596,11 @@ def workspace_ids_for_email(email: str) -> list[str]:
         )
 
 
+def all_workspace_ids() -> list[str]:
+    with _lock:
+        return sorted(k for k in _read_state().get("workspaces", {}) if isinstance(k, str))
+
+
 def membership_count_for(workspace_id: str) -> int:
     """Best-effort local/dev seat count backed by SaaS membership state."""
     with _lock:

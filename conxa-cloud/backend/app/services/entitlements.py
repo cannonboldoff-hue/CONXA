@@ -19,13 +19,11 @@ from app.services.saas import (
     Principal,
     billing_for,
     billing_for_workspace,
-    membership_count_for,
     upsert_billing,
 )
 
 USAGE_NS = "entitlement_usage"
 RESERVATION_NS = "compile_reservations"
-DEVICE_NS = "workspace_devices"
 WORKFLOW_NS = "entitlement_workflows"
 
 _DOMAIN_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
@@ -70,68 +68,70 @@ logger = logging.getLogger(__name__)
 # has its own credits; "compile_token_backstop" and "video_seconds" only bound runaway use.
 # See docs/cost_model.md section 6.
 PLAN_LIMITS: dict[str, dict[str, Any]] = {
+    # docs/cost_model.md section 2 is the table. Keys stay free/starter/pro/enterprise; the names a company sees are
+    # Trial/Office/Business/Enterprise, and "company" is the new middle plan. Builds = compile_credits, AI credits =
+    # human_edit_tokens. Runs are never limited. Video has no limit and history is full on every plan.
     "free": {
-        "seats": 1,
-        "machines": 1,
-        "compile_credits": 25,
-        "human_edit_tokens": 5_000_000,
-        "compile_token_backstop": 4_000_000,
-        "video_seconds": 3_600,
-        "trial_days": 30,
-        "ops_tier": "none",
-        "analytics_retention_days": 0,
+        "compile_credits": 15,
+        "human_edit_tokens": 2000000,
+        "compile_token_backstop": 2500000,
+        "video_seconds": None,
+        "trial_days": 14,
+        "ops_tier": "full",
+        "analytics_retention_days": None,
         "compile_pool": "free",
+        "own_ai": False,
         "vision_fallback_on_exhaustion": False,
     },
     "starter": {
-        "seats": 3,
-        "machines": 3,
-        "compile_credits": 200,
-        "human_edit_tokens": 20_000_000,
-        "compile_token_backstop": 30_000_000,
-        "video_seconds": 20_000,
+        "compile_credits": 50,
+        "human_edit_tokens": 5000000,
+        "compile_token_backstop": 6250000,
+        "video_seconds": None,
         "trial_days": None,
-        "ops_tier": "basic",
-        "analytics_retention_days": 90,
+        "ops_tier": "full",
+        "analytics_retention_days": None,
         "compile_pool": "starter",
+        "own_ai": False,
+        "vision_fallback_on_exhaustion": False,
+    },
+    "company": {
+        "compile_credits": 200,
+        "human_edit_tokens": 25000000,
+        "compile_token_backstop": 31250000,
+        "video_seconds": None,
+        "trial_days": None,
+        "ops_tier": "full",
+        "analytics_retention_days": None,
+        "compile_pool": "starter",
+        "own_ai": False,
         "vision_fallback_on_exhaustion": False,
     },
     "pro": {
-        "seats": 10,
-        "machines": 10,
         "compile_credits": 500,
-        "human_edit_tokens": 60_000_000,
-        "compile_token_backstop": 75_000_000,
-        "video_seconds": 45_000,
+        "human_edit_tokens": 75000000,
+        "compile_token_backstop": 93750000,
+        "video_seconds": None,
         "trial_days": None,
         "ops_tier": "full",
-        "analytics_retention_days": 365,
+        "analytics_retention_days": None,
         "compile_pool": "pro",
+        "own_ai": True,
         "vision_fallback_on_exhaustion": False,
     },
-    # Enterprise numbers are the floor of a contract; a bigger or smaller contract is set with
-    # entitlement_overrides on the admin billing route. Workspaces that had unlimited compiles
-    # keep them the same way (access.ensure_migrated).
     "enterprise": {
-        "seats": 25,
-        "machines": 25,
-        "compile_credits": 1_500,
-        "human_edit_tokens": 300_000_000,
-        "compile_token_backstop": 225_000_000,
-        "video_seconds": 135_000,
+        "compile_credits": 1000,
+        "human_edit_tokens": 150000000,
+        "compile_token_backstop": 187500000,
+        "video_seconds": None,
         "trial_days": None,
         "ops_tier": "full",
         "analytics_retention_days": None,
         "compile_pool": "premium",
-        # Unlike the other capabilities here, this isn't plan-gated — it's an
-        # ops reliability lever, not a paid feature. Conxa can enable it for
-        # any workspace on any plan (including Free) via entitlement_overrides;
-        # the plan default is False everywhere.
+        "own_ai": True,
         "vision_fallback_on_exhaustion": False,
     },
     "development": {
-        "seats": None,
-        "machines": None,
         "compile_credits": None,
         "human_edit_tokens": None,
         "compile_token_backstop": None,
@@ -140,6 +140,7 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
         "ops_tier": "full",
         "analytics_retention_days": None,
         "compile_pool": "premium",
+        "own_ai": True,
         "vision_fallback_on_exhaustion": False,
     },
 }
@@ -326,7 +327,7 @@ def normalize_plan(billing: dict[str, Any]) -> str:
     if billing.get("cancel_at_period_end") and period_end is not None and time.time() >= period_end:
         return "free"
     value = str(billing.get("plan") or "free").strip().lower()
-    if value == "basic":
+    if value in ("basic", "team"):
         return "starter"
     if value in PLAN_LIMITS:
         return value
@@ -340,10 +341,10 @@ def normalize_plan(billing: dict[str, Any]) -> str:
 
 
 _QUOTA_ALIASES = {
-    "seats": "seats",
-    "seat_limit": "seats",
-    "machines": "machines",
-    "machine_limit": "machines",
+    "machines": "computers",       # an old contract's machine limit carries over; an old seats override is ignored
+    "machine_limit": "computers",
+    "computers": "computers",
+    "computer_limit": "computers",
     "compile_credits": "compile_credits",
     "monthly_compile_credits": "compile_credits",
     "human_edit_tokens": "human_edit_tokens",
@@ -352,9 +353,19 @@ _QUOTA_ALIASES = {
     "video_seconds": "video_seconds",
 }
 
+def _plan_computers() -> dict[str, int]:
+    """How many computers each plan may sign in (config). A plan missing here is unlimited, and that is logged."""
+    try:
+        return {str(k): int(v) for k, v in json.loads(settings.plan_computers).items()}
+    except (ValueError, TypeError, AttributeError):
+        logger.error("invalid_plan_computers value=%r", settings.plan_computers)
+        return {}
+
+
 def _limits_from_billing(billing: dict[str, Any]) -> dict[str, Any]:
     plan = normalize_plan(billing)
     limits = dict(PLAN_LIMITS[plan])
+    limits["computers"] = None if plan == "development" else _plan_computers().get(plan)
     overrides = billing.get("entitlement_overrides") or billing.get("limits") or {}
     if not isinstance(overrides, dict):
         return limits
@@ -566,90 +577,6 @@ def _active_reserved_amount(store: _FileKvStore | _SqlKvStore, workspace_id: str
     return total
 
 
-def _device_key(workspace_id: str, machine_hash: str) -> str:
-    return f"{workspace_id}:{machine_hash}"
-
-
-def _workspace_devices(store: _FileKvStore | _SqlKvStore, workspace_id: str) -> list[dict[str, Any]]:
-    """Active (non-revoked) devices — a revoked machine frees its slot
-    immediately rather than counting against the limit forever."""
-    rows: list[dict[str, Any]] = []
-    for row in store.list(DEVICE_NS, workspace_id):
-        if isinstance(row, dict) and row.get("workspace_id") == workspace_id and not row.get("revoked"):
-            rows.append(row)
-    return rows
-
-
-def list_machines(workspace_id: str) -> list[dict[str, Any]]:
-    """All devices ever seen for this workspace, including revoked ones, for
-    the Settings device-list UI — unlike _workspace_devices, this doesn't
-    filter revoked rows out, so the UI can show revocation history."""
-    with _locked_store(f"machines:{workspace_id}") as store:
-        rows = [
-            row for row in store.list(DEVICE_NS, workspace_id)
-            if isinstance(row, dict) and row.get("workspace_id") == workspace_id
-        ]
-    rows.sort(key=lambda row: str(row.get("last_seen") or ""), reverse=True)
-    return rows
-
-
-def machine_count(workspace_id: str) -> int:
-    with _locked_store(f"machines:{workspace_id}") as store:
-        return len(_workspace_devices(store, workspace_id))
-
-
-def ensure_machine_slot(principal: Principal, machine_hash: str, ip: str = "") -> dict[str, Any]:
-    """Register a build-side device against the workspace's machine limit.
-
-    Known hash: touch last_seen/last_ip and allow, uncounted. New hash within
-    the limit: register and allow. New hash at the limit: reject — this is the
-    control that stops a single-machine free trial from quietly becoming a
-    free Pro seat (see docs/PRD.md §11).
-    """
-    machine_hash = str(machine_hash or "").strip()
-    if not machine_hash:
-        raise EntitlementError("invalid_machine_id", 400)
-    billing = billing_for(principal)
-    limits = _limits_from_billing(billing)
-    limit = limits["machines"]
-    workspace_id = principal.workspace_id
-    with _locked_store(f"machines:{workspace_id}") as store:
-        existing = store.get(DEVICE_NS, _device_key(workspace_id, machine_hash))
-        now_iso = _iso(_now())
-        # A revoked machine is treated as brand-new — falls through to the
-        # limit check below rather than silently un-revoking on next touch.
-        if isinstance(existing, dict) and existing.get("revoked"):
-            existing = None
-        if isinstance(existing, dict):
-            existing["last_seen"] = now_iso
-            if ip:
-                existing["last_ip"] = ip
-            store.set(DEVICE_NS, _device_key(workspace_id, machine_hash), existing)
-            used = len(_workspace_devices(store, workspace_id))
-            return {"machine_hash": machine_hash, "registered": True, "used": used, "limit": limit}
-        used = len(_workspace_devices(store, workspace_id))
-        if settings.entitlements_enforce_machines and limit is not None and used >= int(limit):
-            raise EntitlementError("machine_limit_exceeded", 402)
-        row = {
-            "workspace_id": workspace_id,
-            "machine_hash": machine_hash,
-            "last_ip": ip,
-            "first_seen": now_iso,
-            "last_seen": now_iso,
-        }
-        store.set(DEVICE_NS, _device_key(workspace_id, machine_hash), row)
-        used += 1
-    return {"machine_hash": machine_hash, "registered": True, "used": used, "limit": limit}
-
-
-def revoke_machine(principal: Principal, machine_hash: str) -> None:
-    workspace_id = principal.workspace_id
-    with _locked_store(f"machines:{workspace_id}") as store:
-        existing = store.get(DEVICE_NS, _device_key(workspace_id, machine_hash))
-        if isinstance(existing, dict) and existing.get("workspace_id") == workspace_id:
-            store.set(DEVICE_NS, _device_key(workspace_id, machine_hash), {**existing, "revoked": True})
-
-
 def trial_expired(billing: dict[str, Any]) -> bool:
     """True only for a free-plan workspace past its trial window. Paid and
     development plans never expire regardless of trial_started_at."""
@@ -732,7 +659,7 @@ def _meter(used: int, limit: int | None, *, reserved: int = 0) -> dict[str, Any]
 
 
 def current_entitlements(principal: Principal) -> dict[str, Any]:
-    from app.services import access  # access builds on this module
+    from app.services import access, agent_auth  # access builds on this module
 
     access.ensure_migrated(principal.workspace_id, principal)
     billing = billing_for(principal)
@@ -761,12 +688,7 @@ def current_entitlements(principal: Principal) -> dict[str, Any]:
         # "human_edit_tokens" key — see the meters block above for why.
         "wallet": {**_wallet(billing), "ai_usage_credits": _wallet(billing)["human_edit_tokens"]},
         "meters": {
-            # Before anyone is on the roster (local development), count the members we have seen.
-            "seats": _meter(
-                access.builder_count(workspace_id) or membership_count_for(workspace_id),
-                limits["seats"],
-            ),
-            "machines": _meter(machine_count(workspace_id), limits["machines"]),
+            "computers": _meter(agent_auth.computer_count(workspace_id), limits["computers"]),
             "compile_credits": _meter(
                 int(usage.get("compile_credits_used") or 0),
                 limits["compile_credits"],

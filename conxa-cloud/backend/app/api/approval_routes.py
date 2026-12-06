@@ -30,11 +30,6 @@ from app.services.saas import Principal, add_audit_event
 router = APIRouter(tags=["approvals"])
 
 
-class GroupDecisionBody(BaseModel):
-    decision: Literal["approve", "reject"]
-    reason: str = Field(default="", max_length=500)
-
-
 class DeleteGroupBody(BaseModel):
     confirm_name: str = Field(..., max_length=128)
     state_hash: str = Field(..., max_length=64)
@@ -44,6 +39,22 @@ def _admin(request: Request) -> tuple[Principal, str]:
     principal = current_principal(request)
     require_admin(principal)
     return principal, workspace_dir_slug(principal.workspace_id)
+
+
+def close_group_requests(workspace_id: str) -> None:
+    """Groups the app asked for before the admin alone made them are closed once, as deleted (the admin can restore one).
+    Never approved on anyone's behalf."""
+    if access.get_settings(workspace_id).get("groups_d5_at"):
+        return
+    slug = workspace_dir_slug(workspace_id)
+    for g in list_known_groups(slug):
+        if group_status(g) == "pending":
+            save_known_group({**g, "previous_status": "approved", "status": "deleted", "reason": "request_closed",
+                              "deleted_at": time.time()})
+        elif g.get("pending_name"):
+            g.pop("pending_name")
+            save_known_group(g)
+    access.save_settings(workspace_id, {"groups_d5_at": time.time()})
 
 
 def _versions(slug: str, skill_slug: str) -> list[dict[str, Any]]:
@@ -65,17 +76,6 @@ def _group_row(slug: str, group_id: str) -> dict[str, Any]:
 def get_approvals(request: Request) -> dict[str, Any]:
     _principal, slug = _admin(request)
     names = {g["group_id"]: g.get("group_name", "") for g in list_known_groups(slug)}
-    groups = [
-        {
-            "group_id": g["group_id"],
-            "group_name": g.get("group_name", ""),
-            "pending_name": g.get("pending_name", ""),
-            "is_rename": bool(g.get("pending_name")),
-            "submitted_by": g.get("submitted_by", ""),
-        }
-        for g in list_known_groups(slug)
-        if group_status(g) == "pending" or g.get("pending_name")
-    ]
     versions = []
     for skill in list_known_skills(slug):
         stable = release_channel.get_stable_version(slug, skill["skill_slug"])
@@ -98,36 +98,7 @@ def get_approvals(request: Request) -> dict[str, Any]:
                 "live_version": stable,
             })
     versions.sort(key=lambda v: float(v["submitted_at"] or 0))
-    return {"slug": slug, "groups": groups, "versions": versions, "total": len(groups) + len(versions)}
-
-
-@router.post("/approvals/groups/{group_id}")
-def post_group_decision(group_id: str, body: GroupDecisionBody, request: Request) -> dict[str, Any]:
-    """Approve or reject a new group, or a new name for an approved one. Workflows are decided
-    separately (release / reject)."""
-    principal, slug = _admin(request)
-    row = _group_row(slug, group_id)
-    renaming = bool(row.get("pending_name"))
-    if group_status(row) != "pending" and not renaming:
-        raise HTTPException(status_code=400, detail="group_not_pending")
-    if body.decision == "approve":
-        if renaming:
-            row["group_name"] = row.pop("pending_name")
-        row["status"] = "approved"
-        row.pop("reason", None)
-    else:
-        row["reason"] = body.reason.strip()
-        if renaming:
-            row.pop("pending_name")  # the approved name stays
-        else:
-            row["status"] = "rejected"
-    row.update(reviewed_by=principal.user_id, reviewed_at=time.time())
-    save_known_group(row)
-    add_audit_event(
-        principal, f"group_{body.decision}", resource_type="group", resource_id=group_id,
-        metadata={"name": row.get("group_name", ""), "rename": renaming},
-    )
-    return {"group_id": group_id, "status": group_status(row), "group_name": row.get("group_name", "")}
+    return {"slug": slug, "versions": versions, "total": len(versions)}
 
 
 @router.get("/me/submissions")

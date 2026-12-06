@@ -45,10 +45,27 @@ def _add(workspace_id: str, kind: str, text: str, route: str, dedupe_key: str) -
     return row
 
 
+_OLD_ROUTES = {"ai_fix_waiting": "/fleet?tab=waiting", "workflow_waiting": "/workflows"}
+
+
+def _resolved(row: dict[str, Any]) -> bool:
+    """A fix or release line is resolved once its version is no longer waiting. One read per such line."""
+    key = str(row.get("dedupe_key") or "")
+    parts = key.split(":")
+    if parts[0] not in ("ai_fix", "publish") or len(parts) != 4:
+        return False
+    from app.api.skillpack_storage import skillpack_versions_ns
+
+    version = db_get(skillpack_versions_ns(parts[1], parts[2]), parts[3])
+    return isinstance(version, dict) and version.get("status") != "ready"
+
+
 def listing(workspace_id: str, user_id: str) -> dict[str, Any]:
     rows = _rows(workspace_id)
-    out = [{"id": r["id"], "kind": r.get("kind"), "text": r.get("text"), "route": r.get("route"),
-            "created_at": r.get("created_at"), "read": user_id in (r.get("read_by") or [])} for r in rows if r.get("id")]
+    out = [{"id": r["id"], "kind": r.get("kind"), "text": r.get("text"),
+            "route": _OLD_ROUTES.get(r.get("kind") or "") if r.get("route") == "/approvals" else r.get("route"),
+            "created_at": r.get("created_at"), "read": user_id in (r.get("read_by") or []),
+            "resolved": _resolved(r)} for r in rows if r.get("id")]
     return {"notices": out, "unread": sum(1 for r in out if not r["read"])}
 
 

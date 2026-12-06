@@ -79,8 +79,10 @@ def _publish(
 def _release(slug: str, skill_slug: str, version: str):
     """Activate an already-"ready" version — the only thing that moves the
     stable channel and makes it runtime-visible."""
-    for group in client.get("/api/v1/approvals").json()["groups"]:
-        client.post(f"/api/v1/approvals/groups/{group['group_id']}", json={"decision": "approve"})
+    from app.api.skillpack_storage import list_known_groups, save_known_group
+
+    for group in list_known_groups(slug):   # the admin made the group on the website: nothing waits for approval
+        save_known_group({**group, "status": "approved"})
     return client.post(f"/api/v1/workflows/v2/releases/{version}/release?skill_slug={skill_slug}")
 
 
@@ -543,51 +545,6 @@ def test_rolling_back_one_skill_never_touches_a_siblings_files_or_version():
 # ---------------------------------------------------------------------------
 # Studio-synced groups (empty folders before first publish)
 # ---------------------------------------------------------------------------
-
-def test_put_group_shows_up_empty_on_get_and_rename_updates_name():
-    gid = "11111111-1111-1111-1111-111111111111"
-    r = client.put(
-        f"/api/v1/workflows/v2/groups/{gid}",
-        json={"group_name": "Sales", "company_name": "Acme"},
-    )
-    assert r.status_code == 200, r.text
-    assert r.json() == {
-        "slug": "wrk_local", "group_id": gid, "group_name": "Sales", "status": "pending", "pending_name": "",
-    }
-
-    listed = client.get("/api/v1/workflows/v2/groups")
-    assert listed.status_code == 200, listed.text
-    groups = listed.json()["groups"]
-    assert len(groups) == 1
-    assert groups[0]["group_id"] == gid
-    assert groups[0]["group_name"] == "Sales"
-    assert groups[0]["workflows"] == []
-
-    renamed = client.put(
-        f"/api/v1/workflows/v2/groups/{gid}",
-        json={"group_name": "Revenue"},
-    )
-    assert renamed.status_code == 200, renamed.text
-    groups = client.get("/api/v1/workflows/v2/groups").json()["groups"]
-    assert len(groups) == 1
-    assert groups[0]["group_name"] == "Revenue"
-
-
-def test_publish_attaches_to_existing_synced_group_without_duplicating():
-    gid = "22222222-2222-2222-2222-222222222222"
-    assert client.put(
-        f"/api/v1/workflows/v2/groups/{gid}",
-        json={"group_name": "Sales"},
-    ).status_code == 200
-    p = _publish("wrk_local", "create-a-lead", "1.0.0", "v1", group_id=gid)
-    assert p.status_code == 200, p.text
-
-    groups = client.get("/api/v1/workflows/v2/groups").json()["groups"]
-    assert len(groups) == 1
-    assert groups[0]["group_id"] == gid
-    assert groups[0]["group_name"] == "Sales"
-    assert [w["skill_slug"] for w in groups[0]["workflows"]] == ["create-a-lead"]
-
 
 def test_get_groups_still_includes_skills_never_synced_as_a_group():
     p = _publish("wrk_local", "orphan", "1.0.0", "v1", group_id="legacy-grp")
