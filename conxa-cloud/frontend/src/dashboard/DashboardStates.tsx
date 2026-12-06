@@ -137,9 +137,9 @@ export function NoTelemetry() {
       <div>
         <p className="text-sm font-medium text-zinc-200">No production telemetry yet</p>
         <p className="mx-auto mt-1.5 max-w-md text-[11px] leading-relaxed text-zinc-500">
-          This dashboard fills up the first time a customer&apos;s runtime executes one of your
-          skills. Publish a skill pack, install it on a customer machine, and run it once — health,
-          reliability, and recovery data will appear here within seconds.
+          This page fills up the first time someone in your company runs a released workflow.
+          Release one to a group and run it once: health, reliability and recovery numbers
+          appear here within seconds.
         </p>
       </div>
     </div>

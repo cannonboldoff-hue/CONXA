@@ -10,9 +10,12 @@
 
 function _norm(s) {
   return String(s == null ? "" : s).normalize("NFC").toLowerCase()
+    .replace(/−/g, "-") // the typographic minus is the same sign as "-"
     // Letters and digits of any script are kept, and so are the marks that change a value: a sign ("A+", "-500")
     // and a number's own point or comma ("500.75", "1,500"). Everything else separates words.
-    .replace(/[^\p{L}\p{M}\p{N}+\-.,]+/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\p{Sc}<>=≠≤≥±≈#%+\-.,]+/gu, " ")
+    // A sign that changes what a value means is a word of its own: "<10" is not ">10", "$100" not "₹100", "C#" not "C".
+    .replace(/[\p{Sc}<>=≠≤≥±≈#%]/gu, " $& ")
     .replace(/(?<!\p{N})[.,]|[.,](?!\p{N})/gu, " ")
     .replace(/(?<=[\p{L}\p{N}])[+-](?=[\p{L}\p{N}])/gu, " ")
     .replace(/(^|\s)[+-]+(?=\s|$)/gu, " ")
@@ -45,9 +48,13 @@ function _sameWord(a, b) {
 function _hasWord(words, w) {
   return words.some((x) => _sameWord(x, w));
 }
+const _SIGN = /^[\p{Sc}<>=≠≤≥±≈#%]$/u;
 function _codesAgree(wanted, text) {
   const have = text.split(" ");
-  return wanted.split(" ").every((w) => !/\p{N}/u.test(w) || _hasWord(have, w));
+  const asked = wanted.split(" ");
+  // Numbers and signs are carried whole, and an option never adds a sign the person did not write ("C" is not "C#").
+  return asked.every((w) => !(/\p{N}/u.test(w) || _SIGN.test(w)) || _hasWord(have, w))
+    && have.every((w) => !_SIGN.test(w) || asked.includes(w));
 }
 // A word that turns an option into its opposite: "Applicable" never picks "Not Applicable".
 const _NEGATIONS = new Set(["not", "no", "non", "never", "without", "नहीं", "गैर"]);
@@ -58,9 +65,12 @@ function _addsNegation(wanted, text) {
 
 // A value is often a slug of the label ("-500" kept as "_500", "500.75" as "500_75"): a match on the value never
 // claims a number the label writes differently.
+// Nor a sign the label carries and the person did not write ("c" is the slug of both "C" and "C#").
 function _labelKeepsNumbers(wanted, label) {
   const have = label.split(" ");
-  return wanted.split(" ").every((w) => !/\p{N}/u.test(w) || !label.includes(w) || _hasWord(have, w));
+  const asked = wanted.split(" ");
+  return asked.every((w) => !/\p{N}/u.test(w) || !label.includes(w) || _hasWord(have, w))
+    && have.every((w) => !_SIGN.test(w) || asked.includes(w));
 }
 
 // One letter added, dropped, or two neighbours swapped. A changed letter is another word ("Iceland", "Ireland").

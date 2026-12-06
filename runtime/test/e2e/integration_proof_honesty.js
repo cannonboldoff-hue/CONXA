@@ -33,6 +33,7 @@ const PAGE = `<!doctype html><html><head><title>t</title></head><body>
 <input data-testid="amount" aria-label="Amount"><button data-testid="send">Send</button>
 <button data-testid="post">Post</button><button data-testid="close">Close</button><div id="panel"></div>
 <input data-testid="keep" aria-label="Kept"><button data-testid="store">Store</button><button data-testid="go">Go</button>
+<button data-testid="report">Report</button><p id="note"></p><span id="clock"></span>
 <table id="items"><tbody></tbody></table>
 <script>
   const q = new URLSearchParams(location.search);
@@ -62,6 +63,9 @@ const PAGE = `<!doctype html><html><head><title>t</title></head><body>
   el('keep').value = localStorage.getItem('keep') || '';
   el('store').onclick = () => localStorage.setItem('keep', el('keep').value);
   el('go').onclick = () => history.pushState({}, '', '/orders/42');
+  // LFB-033: a result written into a plain paragraph (no status region); ?clock=1 adds a ticking clock under 20 characters.
+  el('report').onclick = () => fetch('/items/' + Date.now(), { method: 'POST' }).then(() => { document.getElementById('note').textContent = 'Report ready for Acme, quarter four'; });
+  if (q.get('clock')) setInterval(() => { document.getElementById('clock').textContent = new Date().toISOString().slice(11, 19); }, 200);
   el('post').onclick = () => fetch('/items/' + Date.now(), { method: 'POST' });
 </script></body></html>`;
 
@@ -203,6 +207,23 @@ async function main() {
       };
       assert.strictEqual(await answerOf("POST /items/:id"), "yes");
       assert.notStrictEqual(await answerOf("POST /orders"), "yes", "an unrelated request must not answer the check");
+    });
+
+    // LFB-033: a last click whose result shows on the page is Done; one that only sent a request is still "couldn't confirm".
+    const ownCheck = { validation: { assertions: [{ type: "text_present", target: "Report ready for Acme", required: false }] } };
+    const lastClick = async (query, step) => {
+      const { result, error } = await run(query, [step]);
+      return error ? (error.couldntConfirm ? "couldnt_confirm" : `failed: ${error.message}`) : result.proof.steps[0].verdict;
+    };
+
+    await check("a last click whose result shows in a plain paragraph is proven, with or without a check of its own", async () => {
+      assert.strictEqual(await lastClick("", click("report", "Report", ownCheck)), "proven");
+      assert.strictEqual(await lastClick("", click("report", "Report")), "proven");
+    });
+
+    await check("a last click that only sends a request stays couldn't confirm, ticking clock or not", async () => {
+      assert.strictEqual(await lastClick("", click("post", "Post")), "couldnt_confirm");
+      assert.strictEqual(await lastClick("?clock=1", click("post", "Post")), "couldnt_confirm");
     });
 
     const send = () => click("send", "Send", { handler_hints: { recheck_typed: ["type_amount#0"] } });

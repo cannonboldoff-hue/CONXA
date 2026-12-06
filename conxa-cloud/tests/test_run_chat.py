@@ -142,3 +142,10 @@ def test_a_schedule_is_checked_field_by_field():
         assert not run_chat.valid_cron(bad), bad
     for good in ("0 9 * * 1-5", "*/15 * * * *", "0 9 1,15 * *", "30 8 * * 7", "5/10 * * * *", "0 8 * * *"):
         assert run_chat.valid_cron(good), good
+
+
+def test_a_schedule_for_a_day_that_never_comes_is_not_offered():
+    for cron in ("0 9 31 2 *", "0 9 30 2 *", "0 9 31 4,6 *", "0 9 30-31 2 *"):
+        assert not run_chat.valid_cron(cron), cron
+    for cron in ("0 9 29 2 *", "0 9 31 1-12 *", "0 9 * 2 *", "0 9 31 2 1", "*/5 * * * *", "0 9 1-5/2 */3 *", "0 9 * * *"):
+        assert run_chat.valid_cron(cron), cron

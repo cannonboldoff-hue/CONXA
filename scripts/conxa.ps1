@@ -62,6 +62,8 @@ if ($Env -eq "dev") {
   # spawns it — set it here too so `conxa.ps1 dev backend` boots standalone
   # the same way. Dev-only: prod must have real provider keys.
   if (-not $env:SKILL_ALLOW_NO_PROVIDERS) { $env:SKILL_ALLOW_NO_PROVIDERS = "1" }
+  # The sync address the backend hands out to computers: the local one in dev, never the production address from .env.
+  if (-not $env:SKILL_API_BASE_URL) { $env:SKILL_API_BASE_URL = "http://127.0.0.1:$(if ($env:PORT) { $env:PORT } else { '8000' })" }
   # Vision-anchor LLM calls on/off switch. Skips the anchor_vision proxy call
   # entirely and falls straight to DOM-only anchors (existing, already-recoverable
   # fallback path in build.py) instead of waiting on it. Flip to "0" once the

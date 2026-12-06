@@ -124,3 +124,34 @@ test("near-miss: values that are the same still pick", () => {
   ];
   for (const [value, labels, want] of picked) assert.strictEqual(pick(value, labels), want, value);
 });
+
+// LFB-031: a sign that changes what a value means is a word of its own, strict or not.
+test("two values that differ only by a sign are different options (LFB-031)", () => {
+  const none = (value, labels) => [{}, { strict: true }].forEach((how) => assert.strictEqual(pick(value, labels, how), null, `${value} in ${labels}`));
+  none("<10", [">10", "20"]);
+  none("<10", [">10", "10+"]);
+  none("≥5", ["≤5", "9"]);
+  none("$100", ["₹100", "200"]);
+  none("€100", ["£100", "200"]);
+  none("C#", ["C", "Go"]);
+  none("C#", ["C", "C++"]);
+  none("C", ["C#", "Go"]);
+  none("10%", ["10", "20%"]);
+});
+
+test("the typographic minus is the same sign as the hyphen (LFB-031)", () => {
+  assert.strictEqual(pick("−500", ["-500", "500"]), "-500");
+  assert.strictEqual(pick("−500", ["-500", "500"], { strict: true }), "-500");
+});
+
+test("ordinary punctuation and signs still match (LFB-031 near misses)", () => {
+  assert.strictEqual(pick("₹100", ["₹ 100", "₹200"]), "₹ 100");
+  assert.strictEqual(pick("$100", ["$100.00", "$200"]), "$100.00");
+  assert.strictEqual(pick("Male.", ["Male", "Female"]), "Male");
+  assert.strictEqual(pick("Pvt Ltd", ["Pvt. Ltd.", "LLP"]), "Pvt. Ltd.");
+  assert.strictEqual(pick("R&D", ["R&D", "Sales"]), "R&D");
+  assert.strictEqual(pick("A+", ["A+", "A-"]), "A+");
+  assert.strictEqual(pick("Option (A)", ["Option (A)", "Option (B)"]), "Option (A)");
+  assert.strictEqual(pick("Next", ["Next →", "Back"], { strict: false }), "Next →");
+  assert.strictEqual(pick("M", ["Male", "Female"]), "Male");
+});

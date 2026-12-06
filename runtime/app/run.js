@@ -71,6 +71,7 @@ const {
 const {
   stepAssertions,
   capturePreStepSignature,
+  signatureChanged,
   verifyStep,
   hasRequiredAssertion,
   needsStateChangedBaseline,
@@ -473,6 +474,11 @@ async function confirmCompletedInner(ctx, state, step, i, page, completion, preS
   appendRecoveryEvent({ event: "completion", mode, status: v.status, waited_ms: v.waitedMs, ...(v.reason ? { reason: v.reason } : {}),
     ...(v.still ? { still: true } : {}), ...(v.busyWhat ? { busy_what: v.busyWhat } : {}),
     ...(v.busyText ? { busy_text: String(v.busyText).slice(0, 120) } : {}) }); // page text: local log only, never the tracker
+  // LFB-033: the page's words or controls changed beyond a clock's flicker (the state_changed rule): something a person
+  // could see, even outside a status region. Not proof on its own; proveStep weighs it with the step's own checks.
+  if (v.requestOnly && completion.sigBefore && signatureChanged(completion.sigBefore, await capturePreStepSignature(page).catch(() => null))) {
+    v.pageMoved = true;
+  }
   warn(v.warning);
   if (v.status === "handoff") {
     // A native alert no later step answers is the app speaking, not a popup to hand on: stop on it.
@@ -637,6 +643,17 @@ function unconfirmedStop(ctx, state, step, i, preShot, more = "") {
   });
 }
 
+// LFB-019/033: "a request alone" means nothing a person could see changed. The step's own check seeing its result, or
+// the page visibly changing (when no own check said "not there"), is a visible change; the click is then judged as before.
+// A box still holding what was typed (value_equals) says nothing about the click.
+function requestOnlyWeak(gate, verify, { effect, hasReq, safe }) {
+  if (!gate) return false;
+  if (gate.quiet && !safe) return true;
+  const own = verify && Array.isArray(verify.results) ? verify.results.filter((r) => r.type !== "value_equals") : [];
+  const sawChange = own.some((r) => r.answer === "yes") || (!own.some((r) => r.answer === "no") && !!gate.pageMoved);
+  return !!(gate.requestOnly && !sawChange && !effect && !hasReq && safe);
+}
+
 async function proveStep(ctx, state, step, i, { verify = null, gate = null, recovered = false, preShot = null, notebook = null, filesChosen = null } = {}) {
   const hasReq = hasRequiredAssertion(step);
   const full = (proof.effectKind(step) === "upload" || step === ctx.lastActStep) && !!gate;
@@ -658,7 +675,7 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   // A quiet screen is not evidence for a step that cannot be undone: a click that did nothing leaves it just as quiet
   // (owner decision 2026-11-29). Steps that are safe to repeat keep the old reading.
   // A data request alone does not show that an ordinary click with no checks of its own finished (LFB-019).
-  const weak = gate && ((gate.quiet && !proof.safeToRepeat(step)) || (gate.requestOnly && !effect && !hasReq && proof.safeToRepeat(step)));
+  const weak = requestOnlyWeak(gate, verify, { effect, hasReq, safe: proof.safeToRepeat(step) });
   const g = weak ? "cant_tell" : gateAnswer(gate);
   if (g) checks.push({ rung: "completed", witness: "renderer", role: "support", answer: g });
   // A file pick the page keeps for a later press is proven by the box holding the files, read back (handlers.js). It
@@ -1415,6 +1432,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     completion = { baseline: await captureCompletionBaseline(page, notebook), sinceMs: Date.now(), attempted: true, notebook };
     // What the app already says is wrong, so the look after the plan's last step (or an upload) counts only what is new.
     if (proof.effectKind(step) === "upload" || step === ctx.lastActStep) {
+      completion.sigBefore = await capturePreStepSignature(page).catch(() => null);
       completion.faultBefore = await evalOn(page, pageScripts.faultProbe).catch(() => null);
       completion.robotBefore = await robotCheckShowing(page);
     }
@@ -3068,6 +3086,7 @@ function planTypesPassword(steps) {
 }
 
 module.exports = {
+  requestOnlyWeak, // exported for tests only
   spanBeforeIrreversible,
   markPick,
   askWhichOption,

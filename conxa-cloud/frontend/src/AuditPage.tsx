@@ -298,7 +298,7 @@ export function AuditPage() {
       <PageHeader
         title="Audit"
         description="Workspace activity trail. Entries cannot be edited or deleted."
-        info="Workspace event history for skill package operations, releases, billing, and administrative actions."
+        info="Everything that happened in this workspace: workflows, releases, billing and admin changes."
         actions={
           <>
             <Button
@@ -331,7 +331,7 @@ export function AuditPage() {
         {auditQ.isError && errorMessage(auditQ.error) === 'ops_tier_required' ? (
           <EmptyState
             title="Audit log isn't on your plan"
-            description="Workspace event history for skill package operations, releases, billing, and administrative actions is a Team-plan feature."
+            description="The workspace history is a Team-plan feature."
             action={
               <Button asChild size="sm" variant="outline" className="border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]">
                 <Link href="/billing">View plans</Link>

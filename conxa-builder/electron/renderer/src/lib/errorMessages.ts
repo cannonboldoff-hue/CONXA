@@ -76,24 +76,24 @@ export const errorMessages: Record<string, string> = {
   skill_pack_version_exists:
     "This version was already published and can never be overwritten. Bump the version and publish again.",
   skill_pack_artifact_unchanged:
-    "Nothing has changed since the current stable release — this exact skill pack is already published.",
+    "Nothing has changed since the current stable release — this exact workflow is already published.",
   release_not_found: "That release no longer exists.",
   release_not_published: "That release never finished publishing, so it can't be rolled back to.",
   already_stable: "That release is already the stable channel — there's nothing to roll back.",
   release_snapshot_unavailable:
     "This release predates version history and has no saved snapshot, so it can't be rolled back to.",
   slug_owned_by_another_workspace:
-    "This skill pack's slug is already published by a different Conxa workspace.",
+    "This workflow's name is already published by a different Conxa workspace.",
   "admin role required":
     "Publishing and rollback require an admin or owner role in this Conxa workspace.",
 
   // Build / compile / test
-  pack_not_built: "Build this skill pack before continuing.",
-  skill_package_not_built: "Build the skill package before testing its workflows.",
-  not_built: "The skill package hasn't been built yet.",
+  pack_not_built: "Build this workflow before continuing.",
+  skill_package_not_built: "Build the workflow before testing it.",
+  not_built: "The workflow hasn't been built yet.",
   workflow_not_compiled: "Compile this workflow before testing it.",
   workflow_test_failed: "The workflow test didn't pass. Review the steps and try again.",
-  skill_pack_not_found: "No skill package has been built for this workspace yet.",
+  skill_pack_not_found: "No workflow has been built in this workspace yet.",
   invalid_document: "This skill file is missing its skills and can't be opened.",
   invalid_bbox: "That selection isn't a valid region. Try drawing the box again.",
   invalid_selector:

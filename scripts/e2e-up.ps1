@@ -23,6 +23,8 @@ if (-not $SkipRuntimeBuild) { & "$Root\scripts\build-app-local.ps1" *> "$Log\run
 
 # 3. cloud backend (no --reload)
 $env:CONXA_ENV = "dev"; $env:CONXA_DEV_SKIP_AUTH = "1"; $env:SKILL_ALLOW_NO_PROVIDERS = "1"
+# The test lane never talks to production: the sync address the backend hands out is the local one (a value in .env must not win).
+$env:SKILL_API_BASE_URL = "http://127.0.0.1:8000"
 Start-Process python -ArgumentList "-m uvicorn app.main:app --host 127.0.0.1 --port 8000" -WorkingDirectory "$Root\conxa-cloud\backend" -WindowStyle Hidden -RedirectStandardOutput "$Log\backend.out.log" -RedirectStandardError "$Log\backend.err.log"
 
 # 4. fixture server

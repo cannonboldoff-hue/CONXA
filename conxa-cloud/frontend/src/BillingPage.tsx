@@ -94,8 +94,8 @@ const METER_CONFIGS: UsageMeterConfig[] = [
   },
   {
     key: 'skill_pack_slots',
-    label: 'Skill Pack Slots',
-    description: 'Published skill pack products',
+    label: 'Published workflows',
+    description: 'Workflows released to your groups',
     icon: PackageCheck,
   },
   {

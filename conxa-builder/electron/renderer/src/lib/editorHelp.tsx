@@ -24,25 +24,25 @@ function Mono({ children }: { children: ReactNode }) {
 export const editorHelp = {
   // ── "No skill" landing ────────────────────────────────────────────────
   openSkill: {
-    label: "Editing a skill",
+    label: "Editing a workflow",
     summary:
-      "A skill is one recorded workflow turned into repeatable steps. Open it here to fine-tune those steps before you publish.",
+      "Open a recorded workflow here to fine-tune its steps before you publish.",
     details: (
       <p>
-        Recording then compiling produces a skill package on disk. Editing updates that{" "}
-        <em>same</em> package (same id and title). Use “Rebuild from recording” only to discard
-        your edits and regenerate from the raw captured events.
+        Recording and building a workflow saves it on this computer. Editing updates that{" "}
+        <em>same</em> workflow (same id and title). Use “Rebuild from recording” only to discard
+        your edits and build it again from the recording.
       </p>
     ),
   },
   resume: {
-    label: "Resume a skill",
+    label: "Open a saved workflow",
     summary:
-      "Pick a saved skill from the dropdown, or paste its id, then choose “Load and edit”.",
+      "Pick a saved workflow from the dropdown, or paste its id, then choose “Load and edit”.",
     details: (
       <p>
-        The dropdown lists every compiled skill in this workspace with its version and step count.
-        The id field accepts a raw skill id (e.g. <Mono>skill_abc123</Mono>) when you’re linking
+        The dropdown lists every built workflow in this workspace with its version and step count.
+        The id field accepts a workflow id (e.g. <Mono>skill_abc123</Mono>) when you’re linking
         from elsewhere.
       </p>
     ),

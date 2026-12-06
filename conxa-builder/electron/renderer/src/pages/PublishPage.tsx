@@ -176,7 +176,7 @@ function RealPublishPage() {
       void entitlementsQ.refetch()
       void qc.invalidateQueries({ queryKey: ['skill-pack'] })
     } catch (err) {
-      setPublishError(errorMessage(err, 'Skill pack publish failed'))
+      setPublishError(errorMessage(err, 'Publishing failed'))
     } finally {
       setPublishing(false)
     }

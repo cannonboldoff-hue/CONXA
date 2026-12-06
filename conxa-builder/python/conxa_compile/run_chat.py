@@ -78,10 +78,32 @@ def _cron_field(field: str, low: int, high: int) -> bool:
     return True
 
 
+def _cron_values(field: str, low: int, high: int) -> set[int]:
+    """Every number a checked field names (``*`` is all of them)."""
+    out: set[int] = set()
+    for part in field.split(","):
+        first, last, step = _CRON_PART.fullmatch(part).groups()
+        start = int(first) if first is not None else low
+        end = (int(last) if last is not None else high if step is not None or first is None else start)
+        out.update(range(start, end + 1, int(step) if step is not None else 1))
+    return out
+
+
+_DAYS_IN_MONTH = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
 def valid_cron(cron: Any) -> bool:
     if not isinstance(cron, str) or len(cron) > 64 or len(cron.split()) != 5:
         return False
-    return all(_cron_field(field, low, high) for field, (low, high) in zip(cron.split(), _CRON_RANGES))
+    fields = cron.split()
+    if not all(_cron_field(field, low, high) for field, (low, high) in zip(fields, _CRON_RANGES)):
+        return False
+    # A date that never comes ("31 February") would be offered as a schedule that never runs.
+    # A weekday set makes cron run on those weekdays as well, so only the all-weekdays form is checked.
+    if fields[4] == "*":
+        days, months = _cron_values(fields[2], 1, 31), _cron_values(fields[3], 1, 12)
+        return any(day <= _DAYS_IN_MONTH[month - 1] for month in months for day in days)
+    return True
 
 
 def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:

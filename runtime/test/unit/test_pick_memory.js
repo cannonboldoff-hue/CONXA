@@ -39,3 +39,11 @@ test("a saved pick never crosses to another value that only looked the same", ()
   mem.remember(dir, "w", "s", "step", "\u{1F600}", "Smile");
   assert.strictEqual(mem.recall(mem.load(dir, "w", "s"), "step", "महाराष्ट्र"), null);
 });
+
+test("a pick saved for '<10' is not recalled for '>10' (LFB-031)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-picks-"));
+  mem.remember(dir, "ws_1", "pay", "step_a", "<10", "Under 10");
+  const kept = mem.load(dir, "ws_1", "pay");
+  assert.strictEqual(mem.recall(kept, "step_a", "<10"), "Under 10");
+  assert.strictEqual(mem.recall(kept, "step_a", ">10"), null);
+});

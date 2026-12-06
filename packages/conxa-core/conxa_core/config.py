@@ -55,7 +55,8 @@ def _load_env_files_into_process() -> None:
     from dotenv import load_dotenv  # hard pinned dependency (pyproject.toml) — ImportError
     # propagates rather than silently skipping .env loading, which would leave every setting
     # on its hardcoded default with no visible sign why (e.g. missing API keys/DB URL).
-    for _f in env_files():
+    # override=False means the first file to set a key wins, so the lane's own file is loaded first.
+    for _f in reversed(env_files()):
         load_dotenv(_f, override=False)
 
 

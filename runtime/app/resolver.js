@@ -123,14 +123,33 @@ const CONTAINED_CREDIT = 0.4;
 // live count, never part of the name: dropped on both sides, the recorded tab is still the same words (EXEC-67).
 // Only the echoed form: a lone trailing number ("Page 2") may be what tells two links apart.
 const COUNT_ECHO_RE = /\s+(\d[\d.,]*[km]?\+?)\s+\(\1\)$/i;
-function textCredit(recorded, live) {
+function textCredit(recorded, live, keepNumbers) {
   const r = norm(recorded);
   const l = norm(stripKeyboardShortcutTail(str(live)));
   if (!r || !l) return 0;
   if (l === r) return 1;
   const rBare = r.replace(COUNT_ECHO_RE, "");
   if (rBare !== r && rBare && rBare === l.replace(COUNT_ECHO_RE, "")) return 1;
-  return l.includes(r) || r.includes(l) ? CONTAINED_CREDIT : 0;
+  if (containedWhole(l, r)) return CONTAINED_CREDIT;
+  // Among look-alikes, a live name that drops a number of the recorded one is another item ("Pick item" for "Pick item 27").
+  return containedWhole(r, l) && !(keepNumbers && droppedNumber(r, l)) ? CONTAINED_CREDIT : 0;
+}
+
+// LFB-032: a name contained in another counts only where it does not cut a number in two: "Pick item 2" is not part of
+// "Pick item 27", "Page 1" not part of "Page 12".
+function containedWhole(longer, shorter) {
+  const digit = (c) => !!c && /\p{N}/u.test(c);
+  for (let i = longer.indexOf(shorter); i !== -1; i = longer.indexOf(shorter, i + 1)) {
+    const cutsBefore = digit(longer[i - 1]) && digit(shorter[0]);
+    const cutsAfter = digit(longer[i + shorter.length]) && digit(shorter[shorter.length - 1]);
+    if (!cutsBefore && !cutsAfter) return true;
+  }
+  return false;
+}
+const numberWords = (s) => s.split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => /\p{N}/u.test(w));
+function droppedNumber(recorded, live) {
+  const have = new Set(numberWords(live));
+  return numberWords(recorded).some((w) => !have.has(w));
 }
 
 // A recorded "role" that is only the element's tag, with no role the live extractor can report for it ("li", "div"),
@@ -145,7 +164,7 @@ function textAnchor(a) {
   return !!a && !/^[a-z0-9_-]*[#.[][^\s]*$/i.test(a);
 }
 
-function scoreCandidate(node, fingerprint) {
+function scoreCandidate(node, fingerprint, keepNumbers) {
   if (!node) return 0;
   const fp = fingerprint || {};
   let score = 0;
@@ -164,11 +183,11 @@ function scoreCandidate(node, fingerprint) {
   // A name taken only from label_text may have been read from text beside the box (a <p>, not a <label>); the live
   // box then has no name at all, which is absence, not disagreement (EXEC-10: "Number" on the-internet /inputs).
   const nameFromCaptionOnly = fpName === norm(fp.label_text) && !norm(node.name || node.text);
-  if (fpName && !nameFromCaptionOnly) add(0.25, textCredit(fpName, node.name || node.text));
+  if (fpName && !nameFromCaptionOnly) add(0.25, textCredit(fpName, node.name || node.text, keepNumbers));
 
   const isOptionContent = OPTION_CONTENT_TAGS.has(norm(fp.tag)) || OPTION_CONTENT_TAGS.has(norm(fp.role));
   const fpText = norm(isOptionContent ? "" : fp.inner_text);
-  if (fpText) add(0.15, textCredit(fpText, node.text));
+  if (fpText) add(0.15, textCredit(fpText, node.text, keepNumbers));
 
   // Absence of neighbour text is not disagreement — the same principle contradicts() encodes.
   // extractDescriptor only collects neighbour text under 60 chars, so an element whose parent
@@ -226,6 +245,10 @@ function slightRename(fp, node) {
   const was = str(fp && fp.recorded_name);
   const now = str(node && (node.name || node.text));
   if (isIrreversibleLabel(now) && !isIrreversibleLabel(was)) return false;
+  // OD-R2-2: a recorded number that turns into a different one is another item ("Pick item 27" is not "Pick item 3");
+  // a count that disappears altogether ("Inbox 3" to "Inbox") still heals.
+  const nowNumbers = numberWords(norm(now));
+  if (nowNumbers.length && numberWords(norm(was)).some((w) => !nowNumbers.includes(w))) return false;
   const old = nameWords(was);
   return !old.size || [...nameWords(now)].some((w) => old.has(w));
 }
@@ -244,7 +267,7 @@ function resolve(signals, fingerprint, root, opts) {
   // requireCorroboration (EXEC-28): the signals only name a KIND of element, so a node counts at all only when
   // something else about it still matches the recording. Same threshold and margin as every other resolution.
   const strict = !!options.requireCorroboration;
-  const score = (c) => scoreCandidate(c, strict ? withoutLostIds(fingerprint || {}, c) : fingerprint);
+  const score = (c, many) => scoreCandidate(c, strict ? withoutLostIds(fingerprint || {}, c) : fingerprint, many);
 
   const ordered = Array.isArray(signals)
     ? signals.filter(s => s && s.selector).slice().sort((a, b) => (b.durability || 0) - (a.durability || 0))
@@ -282,7 +305,7 @@ function resolve(signals, fingerprint, root, opts) {
 
     // Multi-match → uniqueness gate via scored margin.
     const scored = candidates
-      .map(c => ({ c, s: score(c), h: stableHashMatch(c, fingerprint) }))
+      .map(c => ({ c, s: score(c, true), h: stableHashMatch(c, fingerprint) }))
       .sort((a, b) => b.s - a.s);
     const margin = scored[0].s - (scored[1] ? scored[1].s : 0);
     if (margin >= uniqueMargin && scored[0].s >= confidenceThreshold) {
@@ -293,6 +316,8 @@ function resolve(signals, fingerprint, root, opts) {
     if (hashMatches.length === 1 && hashMatches[0].s >= confidenceThreshold) {
       return { node: hashMatches[0].c, score: hashMatches[0].s, margin, signalUsed: signal, stableHashTieBreak: true };
     }
+    // None of them looks like the recorded element: that is a miss, not a choice between look-alikes (LFB-032).
+    if (scored[0].s < confidenceThreshold) continue;
     sawAmbiguous = true;
     // Kept so the failure can say WHICH elements tied, not just that something did.
     tied.push({

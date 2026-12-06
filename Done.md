@@ -6,11 +6,11 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 89 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29) |
-| EXEC — Execution & Recovery | 39 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29) |
+| BUILD — Build Studio | 96 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06) |
+| EXEC — Execution & Recovery | 42 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29), 21 (built parts, 2026-12-06), 44 (built parts, 2026-12-06), 49 (built parts, 2026-12-06) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
-| RT — Runtime | 16 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29) |
-| PROD — Product | 5 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3) |
+| RT — Runtime | 17 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29), 10 (built parts, 2026-12-06) |
+| PROD — Product | 7 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3), 11 (built parts, 2026-12-06), 17 (built parts, 2026-12-06) |
 | ARCH — Architecture | 3 | ARCH-1, 2, 3 |
 | MCP — MCP | 1 | MCP-4 |
 | TEST — Testing & Cleanup | 7 | TEST-6, 11, 12, 14, 15, TEST-FLAKE, 4 (2026-11-29) |
@@ -20,12 +20,13 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | COMPILE — Compiler Correctness | 3 | COMPILE-3, 4, 1 (2026-11-29) |
 | UPD — Auto Updates | 1 | UPD-5 |
 | OPS — Operations | 1 | OPS-1 |
-| LF — Local-first | 1 | LF-2 (2026-12-05) |
-| **Total** | **201** | |
+| LF — Local-first | 10 | LF-2 (2026-12-05), 1 (built parts), 3 (built parts), 4 (built parts), 5 (built parts), 6 (built parts), 7 (built parts), 8 (built parts), 9 (built parts), 10 (built parts) |
+| PROOF — Proof of Done | 1 | PROOF-1 (stages 1–5, proof picker) |
+| **Total** | **224** | |
 
 ---
 
-## BUILD — Build Studio (89 done)
+## BUILD — Build Studio (96 done)
 
 ### BUILD-4 — Wire the "Current identity" summary into Pick Element; show pruned signals in Review Selectors — **Resolved 2026-07-10 (partially by design)
 **Resolved:** 2026-07-10 (partially by design)
@@ -157,6 +158,10 @@ the new item below this one.
   rebinds the click selector to the input when (and only when) the click's own recorded text
   matches the typed value; an unrelated click (e.g. a Login button after a password field) is
   never touched.
+
+### BUILD-25 — Compile-time semantic pass: one model layer for the edge-case families (stages a–f built)
+**Resolved:** 2026-09-10; (f) 2026-11-29
+Built: the reviewer edit log (`editor/edit_log.py`, keyed on `compiler/step_key.py`, never `step_index`); the eval harness (`conxa-cloud/scripts/eval_suggestions.py`); the second whole-workflow model call (`llm/workflow_semantics.py`, gated by `SKILL_LLM_SEMANTIC_SUGGESTIONS_ENABLED`, sharing `llm/llm_cache.py`) deciding `rename_binding`, `parameterize_literal`, `suggest_optional`, `label_phase`, `suggest_assertion` and `flag_noise`; uncertainty routing and sibling-workflow binding names; the applier `compiler/second_opinion.py` that writes findings onto the compiled steps (Human Review is the gate; no renderer badge); `suggest_assertion` only appends advisory text/URL/state checks grounded in the workflow's own text; `flag_noise` archives (`compile_report["archived_steps"]`) and only when the recorder's `post_condition.classified_effect == "none"`; `label_phase` is read by the Tier B recovery prompt; (f) `group_steps` (`aa9adc00`, `test_group_steps.py`). Still open in `TODO.md`: a before/after eval number and per-kind model routing.
 
 ### BUILD-26 — Human Review Copilot: a conversational repair agent inside Human Edit, driving the editor commands that already exist
 **Resolved:** 2026-09-10
@@ -764,6 +769,10 @@ inferred from `outer_html`, not read directly.
 **Resolved:** 2026-10-25
 - **Resolution:** a branch-kind insert copied a root `identity_bundle` the gate refuses; `copilot_proposals.identity_patch_from_source` now re-anchors the element into the branch body (`wait_for_one_of` option / `target`).
 
+### BUILD-55 — Post-compile questions and chat harness hardening (audit 2026-10-26): F01–F09, F14, F15, part of F20
+**Resolved:** 2026-10-26
+Guarded chat calls with the reply saved first (F01, F02); Clarify answers all-or-nothing with an `applying` marker, interrupted-attempt guard and one lock for reads, writes and `clear` (F03, F06; also fixes a Windows file lock that could drop a write); interactive text tasks get a real deadline in `llm_proxy_client.py` (F04); every open question blocks Test (F05); post-compile calls folded into the compile's `workflow_review` call plus one cached background wording call (F07–F09); rebuild after restart via a `building` marker (F15). Left in `TODO.md`: Phase C (F10–F13, F16, F17) and Phase D (F18, F19, F21–F23).
+
 ### BUILD-56 — Test card reads `required` but the input model field is `optional`
 **Resolved:** 2026-10-25
 - **Resolution:** `cmd_flow_test_prepare` derives `required` from `optional`.
@@ -771,6 +780,26 @@ inferred from `outer_html`, not read directly.
 ### BUILD-57 — Input `pattern` is declared but never enforced at run time
 **Resolved:** 2026-10-25
 - **Resolution:** the packager now ships `pattern` in `inputs.json`; `server.js` refuses a non-matching value by input name before any step (`interpolate.js::inputsFailingPattern`) and forwards `pattern` in the tool schema.
+
+### BUILD-58 — Understanding-first pipeline: video endpoint, pre-compile understanding, decision replay
+**Resolved:** 2026-10-27
+Cloud video endpoint, TwelveLabs client and metering; Track A (prepare, upload client, cache, rows) and Track B plus merge; pre-compile understanding with ranked pre-filled Q1 and decisions stored per event; `_flow_understand` replacing the auto-compile, the `understand` lifecycle stage and `retry_video`; decision replay onto the compiled workflow; `video_context` on steps, in `recovery.json` and in the Tier B prompt. The compile no longer cuts frames, prefetches or generates vision anchors or sends step screenshots to the review call (`workflow_review` is a text task, prompt v5); anchors come from the recorded DOM; `video/frame_at.py` cuts one frame on demand. Removals, renderer cards, docs and the live trial are left in `TODO.md`.
+
+### BUILD-59 — The "nothing pauses by default" pass (superseded for watched runs by "ask if watched, stop if not", 2026-12-05)
+**Resolved:** 2026-11-02
+Unknown surfaces are left alone and a pause needs `policy.reviewed`; one decision-surface fixture for JS and Python; a structural "picked from a list" signal (`entity_binding.py::repeating_peers`) that asks instead of defaulting to fixed; unmatched pre-compile answers reported; derived copies scrubbed on parameterize; popup stops recorded as their own test ending and kept on the workflow (`Workflow.last_test_outcome`, lifecycle substate `partial`); explicit `SkillStep.produces`/`consumes` slots for download→upload (`upload_binding.py`); readable titles for synthetic navigate and marker steps; the fold report names what each folded action sat next to; the understanding fallback reason is recorded (`understanding.json` `fallback_reason`). Causal grouping is display-only by decision.
+
+### BUILD-60 — Event provenance: script clicks dropped, login-URL filter replaced
+**Resolved:** 2026-11-04
+`bridge.js` stamps `origin: "script"` at capture and such events are dropped (ledgered as `not_from_user`) before any step is built. The weaker `session.py::looks_like_login_page` filter was replaced by `frame_utils.LoginFlowTracker` (strict sign-in paths; SSO hops only mid sign-in) and ledgers what it drops (BUILD-61). Left in `TODO.md`: a Restore list and one live confirmation.
+
+### BUILD-61 — Architecture audit 2026-11-03: stateful login drop, per-pass switches and provenance (built parts)
+**Resolved:** 2026-11-04
+Login drop (stateful, ledgered, shared fixture); per-pass compile switches; shortcut-tail fixture plus `OPTION_CONTENT_TAGS` parity test; gap-note rule in code; whole-word ephemeral anchors; recorder bridge-ready announcement with probe back-off; navigation provenance (`manual_navigate` tagged `action`/`redirect`/`user`; untagged old sessions keep the 5 s rule); upstream drops in the compile ledger (`upstream_dedupe`, no values); a review step with no index is skipped; date picks judged by the field's before/after value; anchors flagged `ephemeral` by structure; runtime a11y name no longer truncated to 80 for an exact text; positional passes via `compiler/step_events.py::events_for_steps`; name matching via `accessible_name.js::fingerprintName` checked by `fingerprint_name_cases.json`.
+
+### BUILD-62 — Second architecture audit 2026-11-05: patches that moved or were missed (built parts)
+**Resolved:** 2026-11-05
+`cause_source` and `decided_by` in the compile ledger; one sign-in path rule (`conxa_core/login_paths.py` + `runtime/app/login_paths.js`, parity test; `classify_login_flow` deleted); `DESTRUCTIVE_TOKENS` moved to policy data with `destructive_cases.json` and a `confirm_before` question for a click before a decision popup; one "same site" definition (`conxa_core/site.py`, vendored Public Suffix List); model request extras and per-task output budgets as tables (`router._MODEL_REQUEST_EXTRAS`, `client.TASK_OUTPUT_BUDGET`); `bridge.js::_looksLikeMonthGrid` recognises a month grid by shape.
 
 ### BUILD-65 — Clarifying questions: one ledger of unknowns, decided by value, re-evaluated, measured (phases 0-4)
 **Resolved:** 2026-11-06 (behind settings; see `TODO.md` BUILD-65 for what is left)
@@ -1087,7 +1116,13 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 **Tests:** `test_dismiss_patterns.js`, `test_site_rules.js` (`accept_cookies` cases), `test_cascade_landmark.js`, `test_completion.js`, `proof_must_not_pass.json`, `test_scheduled_list.py`. Changed on purpose: the two EXEC-28 heal tests (`Go` to `Dispatch`, `Show details` to `View breakdown`) now expect a stop (OD-2).
 **Not done:** see BUILD-123 in `TODO.md`.
 
-## EXEC — Execution & Recovery (39 done)
+### BUILD-123 (part 2) — Local-first dev test, round 2 fixes (LFB-014 card, LFB-031..035)
+**Resolved:** 2026-12-06
+**Fix:** Built from `docs/testing/11-LOCAL-FIRST-DEV-FIX-PLAN-R2.md`. LFB-032: a name inside another no longer cuts a number in two, so "Pick item 2" is not "Pick item 27", and look-alikes that all score low are a miss that waits, not a tie (`resolver.js`); a rename heal never crosses a different number (OD-R2-2). LFB-031: currency signs, `< > = <= >= +/- ~=`, `#` and `%` are words of their own in option matching, and the typographic minus is the hyphen (`choice.js`, OD-R2-1). LFB-033: a clean last click whose own check saw its result, or whose page visibly moved, reads Done; a request with no visible change still reads "couldn't confirm" (`run.js::requestOnlyWeak`). LFB-034: the dev start scripts set the local sync address and `.env.<env>` now beats `.env` (`config.py`). LFB-035: old "skill pack" words replaced on the Audit, Billing, dashboard-empty, Human Edit help, error and Publish screens; the legal summary left for the owner (BUILD-124). LFB-014 card: chat refuses a schedule for a day that never comes (`run_chat.py::valid_cron`).
+**Tests:** new `test_resolver_numbers.js`, `test_request_only.js`, `test_env_file_order.py`; added cases in `test_choice_near_match.js`, `test_pick_memory.js`, `test_run_chat.py`, `integration_proof_honesty.js`. No existing test was changed.
+**Not done:** see BUILD-124 to BUILD-127 in `TODO.md`.
+
+## EXEC — Execution & Recovery (42 done)
 
 
 ### BUILD-119 (part) — Practice demos: a demo no longer reads this machine's saved answers
@@ -1243,6 +1278,10 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 - **Why required:** direct user design discussion during this session — an inferred "upload target is a zip, so let's unzip it" is wrong the moment someone genuinely wants to upload the zip itself, or wants to hand-pick specific files out of it rather than the whole batch.
 - **Compatibility note:** any skill compiled under EXEC-17's old behavior that relies on "zip in, contents out" needs re-recording (or hand-pointing its `file_path` input at the already-extracted folder) to keep working under the new, literal contract — this is the direct, intended consequence of replacing an inference with fidelity.
 - **Found via:** direct user question and design discussion during this session (2026-08-16).
+
+### EXEC-21 — Human review points: the hand-over step shipped
+**Resolved:** 2026-09-15
+A first-class `handover` step type (`runtime/app/handover.js`, `run.js` pre-dispatch interception, `server.js` park and resume; authoring through `action_registry.py`, `patch_gate.py`, `skill_package_builder_saved_skill.py`; TRD §11.4, Backend-Schema §3.4k). It reuses EXEC-13's park-and-resume primitive; the host lock is released for the pause and it has its own person-scale `HANDOVER_PARK_TTL_MS` (30 min); three resume signals (an in-page banner via `context.exposeBinding`, a file drop plus `conxa-runtime.exe resume`, and a token-gated loopback listener armed only while a hand-over is pending). Approve/reject, supply-a-judgement and the missing compile-time guard for a hand-over inside `for_each` are left in `TODO.md` under LF-6.
 
 ### EXEC-24 — Recovery attempts mutate the page, and no tier accounts for what the previous one did
 **Resolved:** 2026-08-26
@@ -1494,6 +1533,10 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 - **Tests:** 4 new cases in `conxa-cloud/tests/test_apply_for_each_loop_suggestion.py` (entity_binding templated when it matches, left alone when it doesn't, invalid input name raises, archive survives a simulated recompile); 1 existing test updated to read the new field. Full suite: 1568 passed.
 - **Found via:** direct trace of a user's real accepted-suggestion workflow, 2026-09-18 (same session as BUILD-31).
 
+### EXEC-44 — Outcome forks: first release (popups that need a decision)
+**Resolved:** 2026-10-24
+A recorded decision popup ("file already exists: Replace / Keep both / Cancel") compiles to an `outcome_fork` step with a per-state policy, is asked about in Clarify, can be compared with a second "no popup" recording, pauses for a person on a risky or unrecognised popup, and decision popups are never auto-dismissed (TRD §11.4). Follow-ups are in `TODO.md` under Popups and dialogs.
+
 ### EXEC-45 — Login-wait `context.on("page")` listens on Execute's shared context, so it can see other runs' pages
 **Resolved:** 2026-09-21
 - **Category:** Execution & Recovery / Conxa Execute
@@ -1519,6 +1562,10 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 - **Complexity:** L
 
 ---
+
+### EXEC-49 — One model for popups, faults and silent state changes: G1–G10 built
+**Resolved:** 2026-11-05
+Gaps G1–G10 of `docs/Popup-and-State-Handling.md` §9 built across runtime, compile, Studio, recorder and telemetry (TRD 10.1/11.4), including G3 (per-button choices before the compile, replayed onto the compiled option; "it shows up every time" flattens a single-state fork). Left in `TODO.md`: counting Tier A dismissals toward the loop guard, a pause-resume test through `server.js` at tier 4, a live run.
 
 ### EXEC-60 — A loop cannot carry several values per row (`{{row.to}}`)
 **Resolved:** 2026-11-15
@@ -1763,7 +1810,7 @@ https://claude.ai/code/artifact/eb3fdd7c-d73e-46fa-b146-18c8e491829c
 - **Category:** Cloud
 ---
 
-## RT — Runtime (16 done)
+## RT — Runtime (17 done)
 
 ### RT-REFACTOR-1 — Runtime refactor audit follow-up: safety nets, boundary, monolith seams
 **Resolved:** 2026-08-22 (all follow-ups closed)
@@ -1851,6 +1898,10 @@ Updater.md` §1.3.
 
 ---
 
+### RT-10 — The hand-over banner draws only on the run's own pages
+**Resolved:** 2026-11-22
+After the WF-018 test the banner answers a ping per page, so it draws only on the run's own pages. The binding and init script stay context-wide; install them per page only if that ever matters.
+
 ### RT-11 — The author cannot yet say "how we know it worked" for an upload or submit
 **Resolved:** 2026-11-09
 - **Category:** Runtime
@@ -1918,7 +1969,7 @@ RT-APPFILES-1 — LOOKS FIXED ALREADY (checked 2026-11-22: both files are in `ru
 **Resolved:** 2026-11-29 — built (`abdcf997`, `integration_proof_honesty.js` 15/15). The runtime hands back the unfinished inputs and redoes nothing. The rest of PROOF-1 stays in `TODO.md`.
 Still open: **5** later-step proof (a later step that needs what this one made proves it), and per-item and final checks (`partly_done`, redoing only the unproven items of a loop).
 
-## PROD — Product (5 done)
+## PROD — Product (7 done)
 
 ### PROD-3 — Safe-action system (Strict Mode, entity binding, dry-run, compensation flows)
 **Resolved:** 2026-08-29
@@ -1998,6 +2049,14 @@ Still open: **5** later-step proof (a later step that needs what this one made p
 - **Resolution:** (a) The installer domain stays settable on every plan; the code comments now say paid plans name the installer from it and Free ignores it. (b) "Buy now", "buy it now" and "complete purchase" join `submit_text_tokens`, and `buy_now`, `buy_it_now`, `complete_purchase`, `place_order`, `pay_now` join `commit_intent_substrings`, so those clicks are irreversible; "Purchase history" and "Display options" are not. (c) A recording with no actions is still refused; the greyed-out Finish button now explains why. (d) A tied element match carries the names it was between into the failure evidence (`ambiguous_candidates`), and the failed-test sentence names them and sends the person to Human Edit.
 - **Category:** Product
 ---
+
+### PROD-11 — Skill health dashboard (the health half)
+**Resolved:** 2026-08-07
+The operations-dashboard redesign ships per-workflow rollups with success rate, period-over-period delta, p50/p95 duration and a per-version breakdown (`/dashboard/workflows`), a step-level drill-down, and drift status on `/dashboard/healing`. Fast re-record is in `TODO.md`; the "skill CI" half belongs to the retired vendor model and was dropped.
+
+### PROD-17 — Terms and Privacy: drafting, first-run gate and server-side acceptance
+**Resolved:** 2026-08-29
+Terms sections `build-studio-license`, `build-studio-restrictions`, `ownership-and-outputs` and a Privacy section `build-studio-local-data` (`conxa-cloud/frontend/src/content/publicDocs.ts`); a blocking first-run gate after sign-in (`LegalGateScreen.tsx`); an immutable per-(user, version) acceptance record in the cloud (`legal_acceptances` namespace; routes under `/api/v1/legal/`, `legal_routes.py`, `services/legal.py`; frozen snapshots in `app/legal/`; fail-closed; `test_legal_acceptance.py`); links in Settings → About and the dashboard sidebar. Re-issued as version 2026-12-06 for the one-app model (LF-1). Legal sign-off and wording changes are in `TODO.md`.
 
 ### PROD-18 (piece 1, piece 2's windows and deny-lists, piece 3) — Governance enforcement: tamper-evident audit, signed run policy, audit-and-control doc
 **Resolved:** 2026-08-29
@@ -2340,6 +2399,12 @@ Owner set the repo variable `CLOUD_API_URL` (`https://apis.conxa.in`) and the se
 **Resolved:** 2026-11-25
 Owner purged `data/installers/v1/`, `data/installers/v2/` and the `installer_versions__v1`/`__v2` rows on production after the SG-28 fix was deployed (P0-H2). Not checked from this session: `GET /api/v1/installers/v1` and `/v2` returning 404 (no network here), and vendor notification, which the owner handles.
 
+## PROOF — Proof of Done (1 done)
+
+### PROOF-1 — Proof of Done, stages 1–5 and the proof picker
+**Resolved:** 2026-11-14
+Design `docs/artifacts/post-action-verification.html`. Stages 1–4: a progress tray is no longer a question; every check answers yes/no/not_yet/cant_tell; a run ends `Done.`, `Done, please check.` or `Couldn't confirm.`; an evidence notebook reads every tab and visible frame the run owns plus request/response metadata; a step that starts work carries a checklist mined from the recording, agreed in chat, calibrated by a clean test and enforced at publish for steps that cannot be undone. Long waits are parked and re-checked (closes RT-13); the app map learns each app's own progress/success/failure words. Stage 5 (later-step, per-item and final checks, `partly_done`) built. Going to look is built for uploads; the healing page lists unconfirmed steps. The proof picker is built end to end (`compiler/proof_picker.py`, `proof_gates.py`, `POST /llm/proxy/decide`, `runtime/app/result_probes.js`): a decision model scores 10 probe types per step, code gates build `url_stays`, `row_with_identity`, `value_equals` and `later_step` checks. Unit-proven only; the wiring and live checks are in `TODO.md`.
+
 ## Backlog organisation log
 
 ### 2026-11-29 PILOT — P1 backlogs — plan refreshed, three more sessions delegated
@@ -2445,8 +2510,45 @@ Decisions given by the owner on 2026-11-21: `scripts/conxa.ps1` fix **done by th
 | E2E16-14 | BUILD-110 (1) re-read a typed box before a send; BUILD-110 (2) paste-detected "same value as the first box" binding (owner's rule: only when a Ctrl/Cmd+V into the second box is detected and the clipboard text came from a copy/cut in the first box); BUILD-106 (1) native OK/Cancel box (always ask the client, never decide) | `bridge.js`, `step_anchors.py`, `build.py`, `run.js`, `handlers.js`, `server.js`, `page_scripts.js` | **Reported 2026-11-22 (all three built, unit-proven only; fixed parts filed in `Done.md`; leftovers in BUILD-106 and BUILD-110)** — tests: pytest 3912 passed, 1 skipped, 0 failed; runtime 1548/1549, 0 failed. Extra files edited: `fork_pause.js`, `recorder/session.py` (two-line pass-through of `pasted_from`), `skill_spec.py` (`HandlerHints.recheck_typed`) |
 | E2E16-13 | Capture of the username typed in the sign-in window and its scrub from shipped step context (AUTH-24 (4)) | sign-in capture in `recorder/session.py`, `selector_filters.py` | **Reported 2026-11-21 (built, unit-proven only, not tried in the live Studio; stays open)** — the sign-in window now runs one small binding (`__conxaSignInName`) and one small script (no recorder bridge, no dialog override); it reads a box only after the box's markup says it is a user-name box (text or email box, not secret by `bridge.js::isSensitiveEditable` or `conxa_core/redact.py`, and email / autocomplete "username"/"email" / last text box before the first password box); Python keeps salted SHA-256 hashes of the lowercased value and of its word pieces (3+ characters; for an email the part before "@") in `data/groups/<id>/auth/signin-names.sealed` through the DPAPI `write_state`; `selector_filters.py::drop_personal_target_text` blanks `context` strings containing a remembered name as a whole word (target text and selectors deliberately untouched: OrangeHRM's "Admin" is also a menu item), and `recovery.json` `recorded_context` gets the same scrub, so older workflows are cleaned on rebuild. Changed: new `signin_names.py`, `recorder/session.py`, `selector_filters.py`, `skill_package_builder_saved_skill.py`, new `test_sign_in_name_scrub.py`, `test_recorder_host_view.py` (one test pinned the old "sign-in page gets nothing"). Tests: pytest 3899 passed, 1 skipped, 1 failed (that pinned test, since updated: 19 passed with the new file; full suite not re-run after the one-line edit); runtime not touched. Open: a sign-in that asks for the name on one page and shows the password box later is caught only if the name box is an email box or has autocomplete "username"; the scrub uses every group's names (compile does not know its group); names under 3 characters not kept; not covered: the page title, the video model's text in `recovery.json` `video_context`, the build-time `_assert_no_account_text`; shadow DOM caught only on submit; the name reaches Python at the next browser call (page leaves the login address, Done, or close) — not confirmed during a real sign-in |
 
-## LF — Local-first (1 done)
+## LF — Local-first (10 done)
+
+### LF-1 — Retire the old pieces: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+Sign-in sync and the My workflows page; the Execute app, the per-company installer (Studio, cloud, dashboard, build job), the shared company sync key, the `/api/tracking/{company}/events` alias and the outside-AI-app hookup in the engine are deleted; checked end to end on one Windows computer against a local cloud. Public website docs rewritten for one app; terms and privacy re-issued as version 2026-12-06; Execute seats, grants, the context switcher, the Execute client header and `white_label`/`distribution` plan limits deleted; chat bills as the Running AI in the shared AI credits.
 
 ### LF-2 — Running is fully local
 **Resolved:** 2026-12-05
 Every caller's recovery ceiling defaults to 2, usage reports are filtered to codes and counts in `tracker.js`, and a workspace with its own AI keys no longer reaches Conxa's decision model. Checked with a failing run against a local cloud: no AI call, no typed value or page text arrived.
+
+### LF-3 — One app: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+The app is named Conxa on screen and in the installer; run-only people get My workflows with sign-out; results show saved files and warnings; the last 50 runs are listed. Measured: the app's background process idles at about 64 MB, so lazy loading of building tools was not done. Download file names say `Conxa-Setup-<version>` / `Conxa-<version>-<arch>`.
+
+### LF-4 — Admin AI settings and the local chat model: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+Building AI and Running AI settings in the dashboard (replaces Azure-only BYOK), direct calls from the computer, proxy refusal, video skip-or-allow, "Test this model" in the app, audit entry on change. Chat on each computer (pinned llama.cpp and model, hash-checked, 12 GB or more, admin picks the fallback); company gateway tickets (SG-32); the Running AI can be tested and its reply shape is forced when it passes; every finished AI job is recorded in the audit trail; the pricing page no longer sells own-AI as Enterprise-only.
+
+### LF-5 — Audit trail: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+One append-only trail per workspace, run entries from usage reports, filters on the Audit page; each finished AI job recorded (which AI, model, call count); the trail is read a month at a time with "Show older".
+
+### LF-6 — Ask during a run and the failure choice: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+A watched run puts a popup decision to the person in the app and continues from the answer; a scheduled run that stops shows a desktop notification; ask which of 2–3 tied options was meant (watched runs only), saved per workflow; strict picks count steps after a loop; a question never answered is recorded; email alerts for stopped scheduled runs (Resend, once an hour, admin switch). The cloud half of "Let an AI fix it": steps built by code from the AI's actions, a guarded route that stores a fix as a new version, admin approval or the per-workflow automatic switch, audit (SG-33).
+
+### LF-7 — Chat on the Running AI: built parts
+**Resolved:** 2026-12-05
+Chat box on My workflows with a fixed menu (list, status, run, schedule) checked by code, never sent run results (tested), says where messages go; schedules listed and removable. Fixed: the packaged engine could not start the scheduler.
+
+### LF-8 — Running from a list: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+CSV or Excel list per workflow, saved column match, AI suggestion on request, all rows checked first, one at a time with stop, never repeated after a crash, results file; AI-suggested and confirmed date and number readings (currency marks and Indian grouping read); stop at once on a website fault; scheduled lists from a folder.
+
+### LF-9 — Rules, test set and failure types: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+Near-match pick rules with the safety pattern and fixture tests; a kind on every failed run and the known share on the Audit page; the scoreboard runner; saved picks; strictness across loop ends; the rules (dates and numbers in the site's shape, table row across pages, page ready, cookie notices, download arrived) written and tested as pure code; new failure kinds; weekly trend on the Audit page; the admin's consent switch; the five scoreboard numbers; the test-set folder and nightly scripts.
+
+### LF-10 — The 8 GB rule: built parts
+**Resolved:** 2026-12-05; 2026-12-06
+Runs at below-normal priority; one scheduled run at a time with a queue that drops nothing; missed runs announced; peak memory per run on the scoreboard; one queue across the app and scheduled runs (a shared turn lock); the waiting list survives a restart; the scheduler starts at login for the account's own folder; a recorded copy step no longer leaves the person's clipboard changed; idle engines stop after 2 minutes; `scripts/measure_memory.py`.
+

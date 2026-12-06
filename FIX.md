@@ -2,6 +2,30 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A button with a different number is no longer clicked by mistake — 2026-12-06**
+On a long list Conxa could click "Pick item 2" when you meant "Pick item 27", because one name sits inside the other. It now treats a number as a whole, so it keeps looking for the right item, and stops with a plain "not on the page" if it never shows up. A renamed button is also never taken for another with a different number.
+— 2026-12-06
+
+**"Under 10" is no longer mixed up with "Over 10" — 2026-12-06**
+When a run picked from a list of choices, signs such as <, >, $, ₹, # and % were ignored, so "<10" could pick ">10" and "C#" could pick "C". Each sign now counts as part of the choice, and if nothing matches exactly Conxa stops and lists the valid choices. This also applies before a step that cannot be undone.
+— 2026-12-06
+
+**A finished last click now says "Done" when the page shows the result — 2026-12-06**
+After a last click, Conxa sometimes said "couldn't confirm" even though the page clearly showed the result, for example a "Report ready" line. It now says "Done" when the step's own check saw the result or the page visibly changed. A click that only sent a hidden request and showed nothing is still reported as "couldn't confirm".
+— 2026-12-06
+
+**The test setup no longer hands out the live company address — 2026-12-06**
+When we tested on our own computers, the tool that tells each computer where to fetch workflows could give the real company web address instead of the local test one. The test scripts now always use the local address, and a test settings file now beats the shared one, as intended.
+— 2026-12-06
+
+**Plainer words on more screens — 2026-12-06**
+The activity history, billing, empty dashboard, Human Edit help, error messages and the Publish page still talked about "skill packs" and "customer machines". They now say workflows and your company. The wording of the terms you accept at sign-up was left alone until the terms themselves are updated.
+— 2026-12-06
+
+**Chat no longer offers a schedule for a day that never comes — 2026-12-06**
+Asking chat to run something on 31 February showed a confirm card with a hard-to-read schedule, and only failed after you pressed it. Chat now refuses such a day straight away.
+— 2026-12-06
+
 **Cookie notices may be accepted, agreements never — 2026-12-06**
 When something covered the page, Conxa pressed any "Accept" it knew, even on a page asking you to accept terms of service, and could press a button like "Close account" because it contained the word "Close". Now it first reads the box around the button. It accepts only an ordinary cookie notice, never terms or any other agreement, and closes other pop-ups only with a plain "Close" or "Cancel".
 — 2026-12-06
@@ -100,4 +124,12 @@ To know whether Conxa is getting better, it needs the same set of real workflows
 
 **Conxa gives your clipboard back and frees memory sooner — 2026-12-06**
 A workflow that copies and pastes text used to leave its text on your computer's clipboard, replacing whatever you had copied. Conxa now remembers what you had copied and puts it back when the run ends. Conxa's background parts also shut down after two quiet minutes instead of five or ten, so a small laptop stays fast, and there is now a small tool to measure how much memory Conxa uses.
+— 2026-12-06
+
+**The to-do list now only holds work that fits the new plan — 2026-12-06**
+The to-do list still carried work for things we no longer build: the separate run-only app, the per-company installer, the link to outside AI apps, and Conxa deciding things with AI mid-run. About 55 such items were moved to an archive page with the reason for each, and nothing was deleted. The list now starts with the local-first plan, so the next job is easy to see.
+— 2026-12-06
+
+**The to-do list was rewritten for the new plan — 2026-12-06**
+The to-do list was long, repeated itself and still held work from the old way of building Conxa. It was rewritten as about 70 grouped items that follow the new plan, from the first job to later ideas, and each old item number still appears so it can be found. Work that was already finished was moved to the finished list, and the full old wording was saved in the archive.
 — 2026-12-06
