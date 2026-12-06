@@ -49,6 +49,7 @@ def test_a_run_over_the_memory_limit_is_counted(tmp_path):
 def test_the_new_failures_have_kinds():
     assert [kind_of(c) for c in ("pick_ambiguous", "question_unanswered", "file_not_downloaded", "not_found")] == [
         "ambiguous", "unanswered", "file_not_downloaded", "not_found"]
+    assert kind_of("element_changed") == "element_moved"
 
 
 def test_the_five_numbers_separate_a_changed_site_from_a_steady_one():
@@ -64,3 +65,15 @@ def test_the_five_numbers_separate_a_changed_site_from_a_steady_one():
     assert (got["ai_fix_success"], got["ai_fix_held_for_approval"]) == (0.5, 1)
     assert got["self_healed_by_kind"] == {"element_moved": 1, "popup": 1}
     assert scoreboard.five_numbers([])["success_while_unchanged"] is None
+
+
+def test_the_nightly_scoreboard_runs_unwatched_so_a_question_is_a_stop(monkeypatch, tmp_path):
+    from conxa_compile import computer_runtime as cr
+
+    sent = []
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path, tmp_path))
+    monkeypatch.setattr(cr, "call_tool", lambda *a: lambda tool, args: sent.append(args) or {"content": [{"type": "text", "text": "Done."}]})
+    cases = tmp_path / "cases.json"
+    cases.write_text('[{"rung": "easy", "workspace_id": "w", "skill": "a"}]', encoding="utf-8")
+    scoreboard.main([str(cases), str(tmp_path / "s.jsonl")])
+    assert sent[0]["answer_popups"] is False and sent[0]["_trigger"] == "scheduled"

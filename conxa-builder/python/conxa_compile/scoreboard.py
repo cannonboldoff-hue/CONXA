@@ -142,7 +142,7 @@ def main(argv: list[str]) -> int:
     cases = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
     conxa_dir, data_dir = cr.prepare()
     call = cr.call_tool(conxa_dir, data_dir)
-    rows = run(cases, lambda c: cr.run_workflow(call, c["workspace_id"], c["skill"], c.get("inputs") or {}),
+    rows = run(cases, lambda c: cr.run_workflow(call, c["workspace_id"], c["skill"], c.get("inputs") or {}, attended=False),
                Path(argv[1] if len(argv) > 1 else "scores.jsonl"), memory=used_mb)
     table = tally(rows)
     print(json.dumps({"by_rung": table, "five_numbers": five_numbers(rows)}, indent=2))

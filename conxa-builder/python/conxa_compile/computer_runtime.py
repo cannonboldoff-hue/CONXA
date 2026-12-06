@@ -257,14 +257,15 @@ def _text(result: dict[str, Any]) -> str:
 
 def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
-    *, answer: tuple[int, str] | None = None, attended: bool = True,
+    *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True,
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
     sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked. ``attended=False``
-    is a scheduled run: no window, no question to ask."""
+    is a scheduled run: no window, no question to ask. ``ask=False`` is a person's run that must not stop to ask
+    (a list row): it still opens windows and sign-in."""
     # The person started this run and is watching it, so a popup nobody recorded is put to them too.
     args: dict[str, Any] = {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": attended,
-                            "answer_popups": attended}
+                            "answer_popups": attended and ask}
     if not attended:
         args["_trigger"] = "scheduled"   # nobody is there: a question stops the run cleanly and a window never opens
     if answer is not None:

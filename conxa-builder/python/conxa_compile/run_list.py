@@ -327,8 +327,11 @@ class Batch:
         result = run(values(rows[number - 1], self.data["match"], self.data.get("readings")))
         ok = bool(result.get("ok"))
         said = str(result.get("message") or "").strip().split("\n", 1)[0][:500]
+        needs_choice = result.get("kind") in ("ambiguous", "element_changed")
         if "ask" in result:
             said = "A website asked a question. Run this one by itself to answer it."
+        elif needs_choice:
+            said = "It needs your choice. Run this one by itself to choose."
         state[str(number)] = {"state": "done" if ok else "failed", "details": said}
         self.data["failures_in_a_row"] = 0 if ok else self.data.get("failures_in_a_row", 0) + 1
         stopped = None
@@ -336,6 +339,8 @@ class Batch:
             stopped = f"Stopped at row {number}: the website sign-in ran out. Sign in, then continue."
         elif "ask" in result:
             stopped = f"Stopped at row {number}: the website asked a question. Run that row by itself, then continue."
+        elif needs_choice:
+            stopped = f"Stopped at row {number}: it needs your choice. Run that row by itself, then continue."
         elif not ok and result.get("kind") in _WHOLE_LIST_FAULTS:
             stopped = (f"Stopped at row {number}: the website is not answering or not letting this through. "
                        "Check it, then continue; the rows already done will not run again.")

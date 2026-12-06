@@ -168,7 +168,8 @@ async function recoverWithA11y(page, step, inputs, slug, stepIndex, tracker, bas
   delete a11yStep._explicit_selector;  // force the PRIMARY (matcher) path, not string mode
 
   const outcome = await dispatchReidentified(page, step, a11yStep, inputs, baseline, guard);
-  if (!outcome) return false;
+  if (!outcome) { if (a11yStep._doubt) step._doubt = a11yStep._doubt; return false; }
+  if (a11yStep._element_note) step._element_note = a11yStep._element_note;
   const held = outcome === "already-held";
   appendRecoveryEvent({ event: "tier2_a11y", slug, step_index: stepIndex, recovery_method: held ? outcome : method });
   if (!held) tracker.emit("tier_ok", { si: stepIndex, tier: "tier2_a11y", sel: method });
@@ -225,7 +226,8 @@ async function recoverByLandmarks(page, step, inputs, slug, stepIndex, tracker, 
   delete landmarkStep._explicit_selector;
 
   const outcome = await dispatchReidentified(page, step, landmarkStep, inputs, baseline, guard);
-  if (!outcome) return false;
+  if (!outcome) { if (landmarkStep._doubt) step._doubt = landmarkStep._doubt; return false; }
+  if (landmarkStep._element_note) step._element_note = landmarkStep._element_note;
   const held = outcome === "already-held";
   const method = held ? outcome : `landmark:${(landmarkStep._landmark_clues || []).join("+")}`;
   appendRecoveryEvent({ event: "tier2_landmark", slug, step_index: stepIndex, recovery_method: method });

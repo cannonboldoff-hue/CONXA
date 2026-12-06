@@ -68,7 +68,7 @@ test("every near pick in a group of boxes is said", () => {
 test("a tie of two or three clearly different options can be put to the person; anything else cannot", () => {
   const { tiedLabels } = require("../../app/choice");
   const tie = (value, labels, how) => tiedLabels(value, opts(...labels), how);
-  assert.deepStrictEqual(tie("QR", ["QR Recent", "QR Old", "Annual"]), ["QR Recent", "QR Old"]);
+  assert.deepStrictEqual(tie("QR", ["QR Recent", "QR Old", "Annual"]), ["QR Old", "QR Recent"]);   // closest first (ASK-BELOW-90)
   assert.strictEqual(tie("QR", ["QR Recent", "Annual"]), null);                  // one winner: no question
   assert.strictEqual(tie("QR", ["Annual", "Monthly"]), null);                    // none fits: no question
   assert.strictEqual(tie("QR", ["QR 1", "QR 2", "QR 3", "QR 4"]), null);          // too many to choose between
@@ -88,7 +88,8 @@ test("a tied pick asks only a watched run outside loops and before nothing irrev
   assert.strictEqual(asks(ctx({ answerPopups: false }), quiet, { type: "select" }), false);   // nobody watching
   assert.strictEqual(asks(ctx({ dryRun: true }), quiet, { type: "select" }), false);
   assert.strictEqual(asks(ctx(), { loopDepth: 1, forkDepth: 0 }, { type: "select" }), false);
-  assert.strictEqual(asks(ctx(), quiet, { type: "select", _strict_pick: true }), false);       // an irreversible step lies ahead
+  assert.ok(asks(ctx(), quiet, { type: "select", _strict_pick: true }).forkPause);              // owner OD-1: an irreversible step lies ahead, this step is not it
+  assert.strictEqual(asks(ctx(), quiet, { type: "select", destructive: true }), false);        // the irreversible step itself never asks
 });
 
 test("a pick inside a loop is strict when a step that cannot be undone follows the loop", async () => {

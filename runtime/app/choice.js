@@ -86,12 +86,41 @@ function _oneSlip(a, b) {
 // Below this a one-letter slip is too likely to be another word.
 const _MIN_SPELLING_LENGTH = 8;
 
+// Owner 2026-12-06: a candidate that differs from what was recorded acts only at this score or higher; below it a
+// person chooses (watched run) or the run stops. The margin, exact numbers/signs and the irreversible rule stay on top.
+const ACT_AT_SCORE = 0.90;
+
+// How much of the option the person wrote: the same words 1; a near match the shorter/longer share; a slip all but one letter.
+function _nearScore(asked, text, slip) {
+  const long = Math.max(asked.length, text.length);
+  return !long ? 0 : slip ? 1 - 1 / long : Math.min(asked.length, text.length) / long;
+}
+
+/** How sure a match is, 0-1, for ranking and for the ACT_AT_SCORE gate: 1 for the same words (rungs 1-2), else the
+ * best of the near rungs' score over the label and the value. 0 when nothing fits. */
+function nearScore(userValue, option) {
+  if (!option) return 0;
+  const asked = _norm(userValue);
+  const words = asked.split(" ");
+  let best = 0;
+  for (const text of [_norm(option.label), _norm(option.value)]) {
+    if (!text) continue;
+    if (text === asked) return 1;
+    const slip = asked.length >= _MIN_SPELLING_LENGTH && !/\p{N}/u.test(asked) && _oneSlip(text, asked);
+    const contained = text.startsWith(asked) || words.every((w) => _hasWord(text.split(" "), w));
+    if (contained || slip) best = Math.max(best, _nearScore(asked, text, !contained));
+  }
+  return best;
+}
+
 /** The labels a person can choose between when `userValue` fits several options equally well, else null. Only when every
  * label is different and not empty: two options that look the same to the person cannot be told apart by a question. */
 function tiedLabels(userValue, options, how) {
   let tie = null;
   matchOption(userValue, options, { ...how, onTie: (opts) => { tie = opts; } });
   if (!tie || tie.length < 2 || tie.length > 3) return null;
+  // Closest first (a stable sort: equal scores keep the list's order).
+  tie = [...tie].sort((a, b) => nearScore(userValue, b) - nearScore(userValue, a));
   const labels = tie.map((o) => String(o.label || "").trim());
   return labels.every(Boolean) && new Set(labels.map(_norm)).size === labels.length ? labels : null;
 }
@@ -100,7 +129,7 @@ function tiedLabels(userValue, options, how) {
  * Returns the matched option, or null when nothing matches OR the match is ambiguous -- this
  * function never guesses; a null result means the caller must surface every valid option and
  * fail closed rather than act on a same-looking-but-wrong element. */
-function matchOption(userValue, options, { strict = false, onTie = null } = {}) {
+function matchOption(userValue, options, { strict = false, onTie = null, minScore = 0 } = {}) {
   const opts = Array.isArray(options) ? options.filter(Boolean) : [];
   const raw = String(userValue == null ? "" : userValue).trim();
   if (!raw || !opts.length) return null;
@@ -137,11 +166,12 @@ function matchOption(userValue, options, { strict = false, onTie = null } = {}) 
     // Rung 5, last: one spelling slip, only in longer values without numbers.
     (text) => normRaw.length >= _MIN_SPELLING_LENGTH && !/\p{N}/u.test(normRaw) && _oneSlip(text, normRaw),
   ];
-  for (const rule of near) {
+  for (const [rung, rule] of near.entries()) {
     for (const [read, fits] of [[(o) => _norm(o.label), () => true], [(o) => _norm(o.value), byValue]]) {
       hit = _rung(opts, (o) => fits(o) && _codesAgree(normRaw, read(o)) && !_addsNegation(normRaw, read(o)) && rule(read(o)));
       if (hit === AMBIGUOUS) return tied();
-      if (hit) return hit;
+      // Not sure enough: stop here, a looser rung must not answer instead.
+      if (hit) return minScore && _nearScore(normRaw, read(hit), rung === 2) < minScore ? null : hit;
     }
   }
 
@@ -209,4 +239,4 @@ function optionSelector(option, choice) {
   return `input[type="${kind}"][name="${esc(choice.group_key)}"][value="${esc(option.value)}"]`;
 }
 
-module.exports = { normLabel: _norm, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };
+module.exports = { normLabel: _norm, ACT_AT_SCORE, nearScore, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };

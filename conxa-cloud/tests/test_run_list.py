@@ -93,6 +93,8 @@ def test_results_go_to_a_file_beside_the_list(tmp_path):
 
 @pytest.mark.parametrize("result,word", [({"ok": False, "message": "x", "signed_out": True}, "sign"),
                                          ({"ok": False, "message": "x", "ask": {}}, "question"),
+                                         ({"ok": False, "message": "x", "kind": "ambiguous"}, "your choice"),
+                                         ({"ok": False, "message": "x", "kind": "element_changed"}, "your choice"),
                                          ({"ok": False, "message": "x", "kind": "fault:network"}, "not answering"),
                                          ({"ok": False, "message": "x", "kind": "fault:rate_limited"}, "not answering")])
 def test_the_list_stops_when_the_next_row_cannot_do_better(tmp_path, result, word):

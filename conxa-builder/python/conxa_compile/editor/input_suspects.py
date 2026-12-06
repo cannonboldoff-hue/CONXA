@@ -17,7 +17,7 @@ from typing import Any
 
 # A step that failed to FIND its element is where a wrong value shows up. Other failures (a
 # verification, a frame, a timeout) say nothing about what was typed.
-FIND_FAILURES = frozenset({"ambiguous", "not_found", "entity_not_found"})
+FIND_FAILURES = frozenset({"ambiguous", "not_found", "entity_not_found", "element_changed"})
 
 _REDACTED = "{{REDACTED}}"
 

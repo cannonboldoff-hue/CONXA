@@ -84,9 +84,16 @@ const DETAILS_STEP = {
   },
 };
 
-test("the runbook's t2w variant heals, one click on the target", async () => {
+// ASK-BELOW-90 (owner OD-2, 2026-12-06): a renamed element is never healed silently. It is offered as a question
+// (step._doubt); once the person has answered, the same step heals with exactly one click.
+test("the runbook's t2w variant is offered as a question, then heals once answered, one click on the target", async () => {
   const page = await open(fixture("recovery-fixture.html", "v=t2w"));
-  const { result, events } = await recover(page, DETAILS_STEP);
+  const step = { ...DETAILS_STEP };
+  const asked = await recover(page, step);
+  assert.strictEqual(asked.result, false);
+  assert.ok(step._doubt.candidates[0].name, "the new label is offered");
+  assert.doesNotMatch(await page.locator("#clicklog").innerText(), /target/, "nothing was clicked");
+  const { result, events } = await recover(page, { ...DETAILS_STEP, _element_answer: step._doubt.candidates[0].name });
   assert.deepStrictEqual(result, { tier: "L2", method: "landmark" });
   assert.ok(events.includes("tier2_landmark"));
   assert.match(await page.locator("#clicklog").innerText(), /\n\s*target$/);
@@ -135,8 +142,13 @@ test("the only other button in the section is never taken for the one that is go
   }
 });
 
-test("a button renamed but keeping a word of its name heals, one click", async () => {
-  const r = await clicksOn(section("Show full report"), reportStep);
+test("a button renamed but keeping a word of its name is offered as a question, then heals once answered, one click", async () => {
+  const step = { ...reportStep };
+  const first = await clicksOn(section("Show full report"), step);
+  assert.strictEqual(first.result, false);
+  assert.strictEqual(first.n, 0);
+  assert.strictEqual(step._doubt.candidates[0].name, "Show full report");
+  const r = await clicksOn(section("Show full report"), { ...reportStep, _element_answer: "Show full report" });
   assert.deepStrictEqual(r.result, { tier: "L2", method: "landmark" });
   assert.strictEqual(r.n, 1);
 });

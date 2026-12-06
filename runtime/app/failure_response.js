@@ -54,6 +54,7 @@ function failureKind(err) {
   if (err.forkDecisionNeeded) return "decision_needed";
   if (err.couldntConfirm) return "couldnt_confirm";
   if (err.fault) return `fault:${err.faultKind || "app"}`;
+  if (err.elementDoubt) return "element_changed"; // the page shows it under another name
   if (err.tiedLabels) return "ambiguous"; // two or three options fit the value equally well
   if (err.fileNotDownloaded) return "file_not_downloaded";
   if (err.badInput) return "bad_input";

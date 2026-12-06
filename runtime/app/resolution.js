@@ -3,9 +3,11 @@
 // primary identity-bundle resolution, the pre-action GATE, the agent-override
 // uniqueness gate, and the frame-scoped DOM inventory used by failure payloads.
 const pageScripts = require("./page_scripts");
-const { resolve: resolveSignals, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
+const { resolve: resolveSignals, sameName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
+const { fingerprintName } = require("./accessible_name");
+const { ACT_AT_SCORE, normLabel } = require("./choice");
 const { interpolate } = require("./interpolate");
 const { appendRecoveryEvent } = require("./recovery_log");
 const {
@@ -341,6 +343,39 @@ function landmarkFingerprint(fp, step) {
   return out;
 }
 
+// Owner 2026-12-06: an element whose name differs from the recording acts only at ACT_AT_SCORE; below it a person
+// chooses. The same name (any score), or no name on either side, is not a difference.
+function nameDoubt(step, recordedFp, node) {
+  const recorded = fingerprintName(recordedFp);
+  const live = String(node.name || node.text || "").trim();
+  if (!recorded || !live || sameName(recorded, live)) return null;
+  const chosen = step._element_answer || step._saved_element;
+  if (chosen && sameName(chosen, live)) {
+    if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose last time.`;
+    return null;
+  }
+  const score = scoreCandidate(node, recordedFp, true);
+  if (score >= ACT_AT_SCORE && step._strict_pick !== true) return null;
+  return { recorded, candidates: [{ name: live.slice(0, 80), score: Number(score.toFixed(2)) }] };
+}
+
+// The look-alikes a tie was between (2-3, each named and told apart by its words), closest first; else null.
+function tieDoubt(recorded, tied) {
+  const seen = new Set();
+  const candidates = [];
+  for (const t of tied || []) {
+    const names = (t.top || []).map((c) => normLabel(String(c.name || "")));
+    // Twins with the same name (or an unnamed one) cannot be told apart by a question.
+    if (names.some((n) => !n) || new Set(names).size < names.length) return null;
+    for (const c of t.top) {
+      const name = String(c.name).trim().slice(0, 80);
+      if (!seen.has(normLabel(name))) { seen.add(normLabel(name)); candidates.push({ name, score: c.score }); }
+    }
+  }
+  if (!recorded || candidates.length < 2 || candidates.length > 3) return null;
+  return { recorded, candidates: candidates.sort((a, b) => b.score - a.score) };
+}
+
 // Resolve the step's primary target through the pure resolver over the live DOM.
 // Returns a single Playwright locator for the chosen element, or throws a classified error.
 // `scrollState` (optional — see maybeScrollForVirtualization) lets a miss try one scroll pass
@@ -390,10 +425,11 @@ async function resolveStep(page, step, inputs, scrollState) {
     return roots[0];
   }
   const landmark = step._landmark_recovery === true;
-  let fp = bundleFingerprint(bundle, interpolate, inputs);
-  if (landmark) fp = landmarkFingerprint(fp, step);
+  const recordedFp = bundleFingerprint(bundle, interpolate, inputs);
+  const fp = landmark ? landmarkFingerprint(recordedFp, step) : recordedFp;
   const cap = landmark ? LANDMARK_CAP + 1 : undefined;
-  const resolveOpts = landmark ? { requireCorroboration: true } : {};
+  const resolveOpts = { ...(landmark ? { requireCorroboration: true } : {}),
+    ...(step._element_answer || step._saved_element ? { chosenName: step._element_answer || step._saved_element } : {}) };
   // Inside the bound row, a recorded absolute XPath is read from that row (BUILD-117 (3)).
   if (roots !== frameRoots) signals = await rowRelativeSignals(roots, signals);
   // The row the run's input names is on the page: a miss below is about the element, never the input (Studio's card).
@@ -421,11 +457,21 @@ async function resolveStep(page, step, inputs, scrollState) {
     ...frames,
   });
   if (result && result.node && result.node._loc) {
+    const doubt = nameDoubt(step, recordedFp, result.node);
+    if (doubt) {
+      step._doubt = doubt; // a recovery stage acts on a copy of the step: cascade.js hands this back
+      throw Object.assign(new Error(`"${doubt.recorded}" is not on the page; the closest is "${doubt.candidates[0].name}"`),
+        { elementDoubt: true, doubt });
+    }
     if (landmark) step._landmark_clues = corroboratingClues(result.node, fp);
     return result.node._loc;
   }
   // The primary attempt already waited for the page: a landmark search with no single winner ends at once.
-  if (landmark) throw Object.assign(new Error("No single element matches the recorded surroundings"), { landmarkRefused: true });
+  if (landmark) {
+    const doubt = result && result.ambiguous ? tieDoubt(fingerprintName(recordedFp), result.tied) : null;
+    if (doubt) step._doubt = doubt;
+    throw Object.assign(new Error("No single element matches the recorded surroundings"), { landmarkRefused: true });
+  }
   // How many elements each signal found: tells "matched nothing" from "matched several" on a miss too.
   const signalCounts = signals.map(s => ({ selector: s.selector, matches: (map[s.selector] || []).length }));
   if (result && result.ambiguous) {
@@ -444,6 +490,8 @@ async function resolveStep(page, step, inputs, scrollState) {
         ambiguousCandidates.push({ role: c.role || "", name });
       }
     }
+    const doubt = tieDoubt(fingerprintName(recordedFp), result.tied);
+    if (doubt) step._doubt = doubt;
     throw Object.assign(
       new Error(`Ambiguous element resolution (no signal cleared uniqueness gate)${why ? ` [${why}]` : ""}`),
       { ambiguous: true, signalCounts, ambiguousCandidates, ...(rowFound ? { rowFound } : {}) },

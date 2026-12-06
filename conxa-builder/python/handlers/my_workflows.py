@@ -367,7 +367,7 @@ class MyWorkflowsMixin:
             if not any(w["skill"] == skill and w["workspace_id"] == workspace_id for w in cr.installed_workflows(conxa_dir)):
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
             call = cr.call_tool(conxa_dir, data_dir)
-            return batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values))
+            return batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values, ask=False))
         except (run_list.ListError, cr.ComputerRuntimeError, RuntimeToolError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
         finally:

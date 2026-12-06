@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 _KINDS = {
-    "element_moved": ("selector_missing", "entity_not_found", "loop_row_missing", "typed_box_changed"),
+    "element_moved": ("selector_missing", "entity_not_found", "loop_row_missing", "typed_box_changed",
+                      "element_changed"),
     "popup": ("fork_decision_needed", "fork_choice_invalid", "fork_click_failed", "fork_dialog_still_open",
               "fork_resume_refused", "surface_loop"),
     "sign_in": ("auth_failure", "handover_timeout", "handover_revalidation_failed"),

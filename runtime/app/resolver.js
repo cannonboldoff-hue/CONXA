@@ -318,6 +318,11 @@ function resolve(signals, fingerprint, root, opts) {
     }
     // None of them looks like the recorded element: that is a miss, not a choice between look-alikes (LFB-032).
     if (scored[0].s < confidenceThreshold) continue;
+    // The person named one of the look-alikes (now or on an earlier run): exactly one with that name is taken.
+    if (options.chosenName) {
+      const named = scored.filter((x) => sameName(options.chosenName, x.c.name || x.c.text));
+      if (named.length === 1 && named[0].s >= confidenceThreshold) return { node: named[0].c, score: named[0].s, margin, signalUsed: signal, chosen: true };
+    }
     sawAmbiguous = true;
     // Kept so the failure can say WHICH elements tied, not just that something did.
     tied.push({
@@ -334,6 +339,9 @@ function resolve(signals, fingerprint, root, opts) {
   return sawAmbiguous ? { ambiguous: true, tied } : { miss: true };
 }
 
+// The same words (case, spaces, a shortcut tail, an echoed count): a name is not a different one.
+const sameName = (a, b) => textCredit(a, b) === 1;
+
 // Exported (read-only) so tests can pin the exact gate values — a silent drift
 // here would loosen the "never pick candidate[0]" invariant everywhere at once.
-module.exports = { resolve, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };
+module.exports = { resolve, sameName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };

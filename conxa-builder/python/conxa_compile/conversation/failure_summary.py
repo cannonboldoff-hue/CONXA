@@ -50,6 +50,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
 _BY_KIND = {
     "ambiguous": "Couldn’t tell which of several matching elements to use. The page may have changed since you recorded it.",
     "not_found": "The element this step needs wasn’t found on the page.",
+    "element_changed": "What this step clicks has a different name on the page now, so nothing was clicked.",
     "entity_not_found": "The item this step works on wasn’t found on the page.",
     "frame_not_found": "The embedded section holding this element couldn’t be found. The page may have changed.",
     "verify_fail": "The step ran, but the page didn’t end up where it should have.",

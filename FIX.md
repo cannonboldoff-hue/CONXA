@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa now asks you when it is not sure which one you meant — 2026-12-06**
+If a run reached a list choice or a button that was not exactly what was recorded, for example "QR" when the list only has "QR Recent", or a "Save" button that is now called "Save changes", Conxa used to just pick the nearest one. Now it only goes ahead when it is very sure. Otherwise, if you are watching, it shows the closest choices and lets you pick or stop, and it remembers your answer for next time. If nobody is watching, or it is a step that cannot be undone, it stops and says what it saw instead.
+— 2026-12-06
+
+**Lists and the nightly check no longer wait for an answer nobody is there to give — 2026-12-06**
+When Conxa ran a list of rows, or the nightly test set, a question could leave a page waiting for 15 minutes while nobody was watching. These runs now stop at once instead, and a list says which row needs your choice so you can run that row by itself and carry on.
+— 2026-12-06
+
+**The plan now says what happens each time Conxa starts — 2026-12-06**
+We added to the written plan: every time Conxa is opened or restarted it checks for a newer version and brings the person's workflows up to date from the company. If the company is unreachable, Conxa keeps working with what is on the computer. A new version never interrupts a run that is in progress.
+— 2026-12-06
+
+**A written plan for the new Conxa look — 2026-12-06**
+We wrote down how Conxa should look and work next: a Chat tab for running and scheduling workflows, a Builder tab for recording them, and two saved sign-in sets for each group instead of one per app. Nothing in the app has changed yet. The plan also lists where the new ideas meet existing safety rules and ten questions that need an answer first.
+— 2026-12-06
+
 **A button with a different number is no longer clicked by mistake — 2026-12-06**
 On a long list Conxa could click "Pick item 2" when you meant "Pick item 27", because one name sits inside the other. It now treats a number as a whole, so it keeps looking for the right item, and stops with a plain "not on the page" if it never shows up. A renamed button is also never taken for another with a different number.
 — 2026-12-06
@@ -132,4 +148,8 @@ The to-do list still carried work for things we no longer build: the separate ru
 
 **The to-do list was rewritten for the new plan — 2026-12-06**
 The to-do list was long, repeated itself and still held work from the old way of building Conxa. It was rewritten as about 70 grouped items that follow the new plan, from the first job to later ideas, and each old item number still appears so it can be found. Work that was already finished was moved to the finished list, and the full old wording was saved in the archive.
+— 2026-12-06
+
+**The to-do list is now ordered by when and how badly — 2026-12-06**
+The to-do list was grouped by topic, so it was hard to see what must happen first. It is now in tiers: must fix before any pilot customer, should fix before the pilot, checks and polish, then the two groups needed before the public launch, then later ideas. Inside each tier the worst problems come first, and each item shows its topic.
 — 2026-12-06

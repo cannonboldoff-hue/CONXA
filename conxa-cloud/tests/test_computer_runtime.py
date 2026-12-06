@@ -140,6 +140,14 @@ def test_a_popup_that_needs_a_decision_is_put_to_the_person_and_their_answer_con
     assert sent[1]["inputs"] == {"po": "1"}
 
 
+def test_a_list_row_is_watched_but_never_stops_to_ask_and_a_scheduled_run_asks_nothing():
+    sent = []
+    cr.run_workflow(lambda t, a: sent.append(a) or _text("Done."), "w", "s", {}, ask=False)
+    assert sent[0]["watch"] is True and sent[0]["answer_popups"] is False and "_trigger" not in sent[0]
+    cr.run_workflow(lambda t, a: sent.append(a) or _text("Done."), "w", "s", {}, attended=False)
+    assert sent[1]["watch"] is False and sent[1]["answer_popups"] is False and sent[1]["_trigger"] == "scheduled"
+
+
 def test_the_engine_holds_the_page_long_enough_for_a_person_to_answer(monkeypatch, tmp_path):
     from conxa_compile import runtime_tool
 

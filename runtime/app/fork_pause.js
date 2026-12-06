@@ -79,7 +79,9 @@ async function buildForkRequest(page, stepIndex, info, opts = {}) {
   if (info.agent) return buildAgentRequest(page, stepIndex, info, opts, { url, choices, lines });
 
   const header =
-    `Execution paused at step ${stepIndex + 1}: ${info.pickTie ? "more than one option fits what was asked" : "a popup needs a decision from the person running this"}.\n` +
+    `Execution paused at step ${stepIndex + 1}: ${info.element ? "the element this step uses has changed on the page"
+      : info.pickNear ? "the list has no exact match for what was asked"
+      : info.pickTie ? "more than one option fits what was asked" : "a popup needs a decision from the person running this"}.\n` +
     `Page URL: ${url}\n` +
     (info.pickTie
       ? `${info.text}\n\n`

@@ -37,7 +37,7 @@ const {
   dateFromOffset,
   MAX_NAV_CLICKS,
 } = require("./date_picker");
-const { matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
+const { ACT_AT_SCORE, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
 const {
   PRIMARY,
   markMayHaveActed,
@@ -179,12 +179,15 @@ function liveOptionIndex(label, texts) {
 // the recorded option set, or fail closed naming every valid option — never fall back to
 // whichever option happened to be recorded, which would silently submit a wrong answer.
 function _resolveChoiceOption(step, inputs, choice) {
+  const strict = step._strict_pick === true;
   const asked = interpolate(step.value || "", inputs);
+  // What was asked, if the list offers it exactly, beats an answer saved on an earlier run.
+  const exactAsked = matchOption(asked, choice.options, { strict: true });
   // A label the person chose last time this pick fitted several options, if it is still offered; else what was asked.
-  const remembered = step._pick_answer == null && step._saved_pick
+  const remembered = !exactAsked && step._pick_answer == null && step._saved_pick
     && (choice.options || []).some((o) => o && o.label === step._saved_pick) ? step._saved_pick : null;
   const userValue = step._pick_answer != null ? step._pick_answer : (remembered || asked);
-  const option = matchOption(userValue, choice.options, { strict: step._strict_pick === true });
+  const option = matchOption(userValue, choice.options, { strict, minScore: ACT_AT_SCORE });
   step._pick_note = remembered
     ? `You asked for "${String(asked).trim()}". I picked "${remembered}", as you chose last time.`
     : nearPickNote(userValue, option);
@@ -193,12 +196,17 @@ function _resolveChoiceOption(step, inputs, choice) {
     // upload-handler pattern): no amount of re-resolving the element fixes a value that doesn't
     // match any recorded option -- fail straight through instead of burning Tier 3+ LLM recovery
     // on a mistake this message already explains.
-    const tied = tiedLabels(userValue, choice.options, { strict: step._strict_pick === true });
+    // Not acted on, but named: a near match below ACT_AT_SCORE, or a tie. Whether to ask is run.js's decision.
+    const near = matchOption(userValue, choice.options);
+    const nearLabel = near && String(near.label || "").trim();
+    const labels = nearLabel ? [nearLabel] : tiedLabels(userValue, choice.options);
     throw Object.assign(
-      new Error(tied
-        ? `"${userValue}" fits more than one option: ${tied.join(", ")}`
-        : `Input "${step.input_binding}" = "${userValue}" is not one of: ${optionsSummary(choice.options)}`),
-      { badInput: true, ...(tied ? { tiedLabels: tied, pickAsked: String(userValue) } : {}) },
+      new Error(nearLabel
+        ? `"${userValue}" is not in the list. The closest is "${nearLabel}".`
+        : labels
+          ? `"${userValue}" fits more than one option: ${labels.join(", ")}`
+          : `Input "${step.input_binding}" = "${userValue}" is not one of: ${optionsSummary(choice.options)}`),
+      { badInput: true, ...(labels ? { tiedLabels: labels, pickAsked: String(userValue), pickNear: !!nearLabel } : {}) },
     );
   }
   return { option, userValue };
@@ -672,7 +680,7 @@ const HANDLERS = {
       // Read the raw input directly rather than through interpolate(): a checkbox group's answer
       // is a LIST, and interpolate() only substitutes {{var}} inside a string template.
       const rawValue = step.input_binding ? inputs[step.input_binding] : undefined;
-      const how = { strict: step._strict_pick === true };
+      const how = { strict: step._strict_pick === true, minScore: ACT_AT_SCORE };
       const picked = matchOptions(rawValue, choice.options, how);
       step._pick_note = nearPickNotes(rawValue, choice.options, how).join(" ") || null;
       if (picked === null) {
@@ -1469,6 +1477,6 @@ module.exports = {
   recordedDialogType,
   promptAnswer,
   _dateValueMatches,
-  _ensureChoiceMenuOpen, liveOptionIndex,
+  _ensureChoiceMenuOpen, liveOptionIndex, _resolveChoiceOption,
   readExtractValue,
 };

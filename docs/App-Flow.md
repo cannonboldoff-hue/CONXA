@@ -999,6 +999,14 @@ message. Scheduled workflows are listed with a Remove button.
 question with the buttons to choose from; the run continues from their answer. A scheduled run never asks: it stops and this
 computer shows a notification.
 
+**Asking when it is not an exact match** (2026-12-06): when a run reaches something that is not what was recorded, Conxa acts
+on its own only if it is at least 90% sure. A list option the run was told to pick but that is not quite in the list ("QR"
+when the list has "QR Recent"), or a button that now has another name ("Save" is now "Save changes"), is a question for a person
+who started and is watching the run: "Which one did you mean?" or "Is this the right one?", with the closest first and **None
+of these, stop the run**. The answer is kept for that workflow and used next time, and the result says so. A scheduled
+run, a list row, a dry run or a step that cannot be undone never asks: it stops, nothing is clicked, and the run says which name
+it saw instead. A list stops at the first row that needs a choice; the person runs that row by itself, then continues.
+
 **Whose AI** (every plan, 2026-12-05): the admin opens **Settings** in the dashboard and picks Conxa's AI or the company's own
 for **Building AI** and **Running AI**. With the company's own, their computers call it directly; if it does not answer, the
 job fails and Conxa's AI is not used instead. For building, the admin also says whether Conxa may still watch recording

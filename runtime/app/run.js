@@ -31,6 +31,9 @@ const { followStartOrigin } = require("./start_origin");
 const { MAX_CALL_DEPTH } = require("./call_workflow");
 const fork = require("./fork");
 const pickMemory = require("./pick_memory");
+const { fingerprintName } = require("./accessible_name");
+const { bundleFingerprint } = require("./resolve_adapter");
+const { normLabel } = require("./choice");
 const pageStatus = require("./page_status");
 const { classifyFault, alertFault, faultMessage, wallAfter } = require("./fault_classify");
 const appKnowledge = require("./app_knowledge");
@@ -222,6 +225,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
     if (cause.forkDecisionNeeded) err.forkDecisionNeeded = true;
     if (cause.badInput) err.badInput = true;
     if (Array.isArray(cause.tiedLabels)) err.tiedLabels = cause.tiedLabels;
+    if (cause.elementDoubt) { err.elementDoubt = true; err.doubt = cause.doubt; }
     if (cause.fileNotDownloaded) err.fileNotDownloaded = true;
     if (cause.agentSpanRefused) err.agentSpanRefused = cause.agentSpanRefused;
     if (cause.handoverFailed) err.handoverFailed = true;
@@ -974,8 +978,8 @@ async function executeOneStep(ctx, state, steps, i) {
     }
     throw e;
   } finally {
-    if (steps[i] && typeof steps[i] === "object") { delete steps[i]._pick_answer; delete steps[i]._saved_pick; }
-    takePickNote(state, asObject(steps[i])); // here, so a pick made on a retry or a recovery is said too
+    if (steps[i] && typeof steps[i] === "object") { delete steps[i]._pick_answer; delete steps[i]._saved_pick; delete steps[i]._element_answer; delete steps[i]._saved_element; delete steps[i]._doubt; }
+    takePickNote(state, asObject(steps[i]), i); // here, so a pick made on a retry or a recovery is said too
     state.stepPath.pop();
     state.irreversibleAfter.pop();
     // The run's own account of the step in one line (RT-17b): how it ended, how long it took, and which tab it ran on
@@ -1004,9 +1008,12 @@ function markPick(steps, i, state) {
 }
 
 // A near pick is said out loud in the run's result.
-function takePickNote(state, step) {
+function takePickNote(state, step, i) {
   if (step._pick_note && !state.warnings.includes(step._pick_note)) state.warnings.push(step._pick_note);
   delete step._pick_note;
+  const note = step._element_note && `Step ${i + 1}: ${step._element_note}`;
+  if (note && !state.warnings.includes(note)) state.warnings.push(note);
+  delete step._element_note;
 }
 
 async function runStepFrame(ctx, state, steps, i, frame) {
@@ -1042,6 +1049,22 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   } else if (ctx.savedPicks && step.handler_hints && step.handler_hints.choice && typeof step.value === "string") {
     // The person chose between these options on an earlier run: that label is tried first (handlers.js checks it is still offered).
     step._saved_pick = pickMemory.recall(ctx.savedPicks, step.source_step_key || String(i), interpolate(step.value, state.inputs));
+  }
+  // The same for an element whose name changed (the question is asked at the step; the answer is kept under "@element").
+  const elementKey = `__element_choice_${i}`;
+  if (Object.prototype.hasOwnProperty.call(state.inputs, elementKey)) {
+    const said = String(state.inputs[elementKey]);
+    delete state.inputs[elementKey];
+    if (said === fork.STOP_CHOICE) {
+      ctx.tracker.emit("fork_decided", { si: i, st: "element", mode: "stop", src: "human" });
+      ctx.tracker.emit("step_fail", { si: i, fc: "fork_stopped_by_user" });
+      throw stepFailure(step, i, Object.assign(new Error("Stopped at the question, as you chose."), { forkDecisionNeeded: true }), null, state.warnings);
+    }
+    ctx.tracker.emit("fork_decided", { si: i, st: "element", mode: "run", src: "human" });
+    step._element_answer = said;
+  } else if (ctx.savedPicks && step.identity_bundle) {
+    step._saved_element = pickMemory.recall(ctx.savedPicks, `${step.source_step_key || String(i)}@element`,
+      fingerprintName(bundleFingerprint(step.identity_bundle, interpolate, state.inputs)));
   }
   // An alert the previous step left behind, which this step does not answer: the app spoke between steps.
   failOnUnexpectedAlert(ctx, state, step, i, step, null);
@@ -1531,6 +1554,14 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
   }
 
+  // The page shows an element with a different name than the recorded one (resolution.js::nameDoubt). Before the cascade:
+  // a different-named element must never reach a string-mode retry (recoverWithSelector), which acts on a single match unchecked.
+  if (primaryErr && primaryErr.elementDoubt) {
+    if (!primaryErr.mayHaveActed) askWhichElement(ctx, state, step, page, i, primaryErr.doubt);
+    ctx.tracker.emit("step_fail", { si: i, fc: "element_changed" });
+    throw stepFailure(step, i, Object.assign(primaryErr, { message: elementChangedMessage(i, primaryErr.doubt) }), preShot, state.warnings);
+  }
+
   // PROD-3 — a bound step whose record can't be uniquely located isn't a selector problem the
   // cascade can fix: every stage re-resolves through the same identity_bundle + entity_binding,
   // so it would just fail the same way seven more times. Fail straight through rather than
@@ -1691,6 +1722,13 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     // on the guard; now that the same-element Layer 2 stages run for destructive steps too, the
     // rule is stated here instead of inferred from where the cascade stopped.
     if (step.destructive === true) primaryErr.destructiveHalt = true;
+    // A recovery stage found only elements with other names (or look-alikes): a person chooses, or the run stops.
+    if (step._doubt) {
+      Object.assign(primaryErr, { elementDoubt: true, doubt: step._doubt, message: elementChangedMessage(i, step._doubt) });
+      if (!guard.acted && !mayHaveActed) askWhichElement(ctx, state, step, page, i, step._doubt);
+      ctx.tracker.emit("step_fail", { si: i, fc: "element_changed" });
+      throw stepFailure(step, i, primaryErr, preShot, state.warnings);
+    }
     if (primaryErr.decisionDialog) {
       emitAppObs(ctx.tracker, i, safePageUrl(page), primaryErr.decisionDialog.title, primaryErr.decisionDialog.buttons, false);
       await askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, stateBaseline);
@@ -2287,13 +2325,23 @@ function agentPopupPause(ctx, state, step, page, i, probe, { acted = false, know
   });
 }
 
-// A pick fits two or three options equally well. A run someone is watching asks which one (the pick has not been made, so the
-// page is untouched); an unwatched run, a loop, a dry run or a pick before a step that cannot be undone stops instead, and
+// Ask if watched, stop if not (owner 2026-12-05, ASK-BELOW-90 2026-12-06): only a run a person is watching, outside
+// loops, option bodies and dry runs, never at a step that cannot be undone, and once per step. A step before an
+// irreversible one may ask (owner OD-1); the irreversible step itself never asks and never guesses.
+function mayAskPerson(ctx, state, step) {
+  return !!ctx.answerPopups && !ctx.scheduled && !ctx.dryRun && !(state.loopDepth > 0 || state.forkDepth > 0)
+    && step.destructive !== true && step._pick_answer == null && step._element_answer == null;
+}
+
+// A pick is not an exact match: it fits two or three options equally well, or the nearest is below ACT_AT_SCORE. A run
+// someone is watching asks which one (the pick has not been made, so the page is untouched); every other run stops and
 // the ordinary "did not match" failure follows. Throws the pause; returns when it should not ask.
 function askWhichOption(ctx, state, step, page, i, err) {
-  if (!ctx.answerPopups || ctx.dryRun || state.loopDepth > 0 || state.forkDepth > 0 || step._strict_pick === true) return;
-  ctx.tracker.emit("fork_paused", { si: i, st: "pick", src: "tie" });
-  appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: "pick_tied", source: "tie" });
+  if (!mayAskPerson(ctx, state, step)) return;
+  const near = err.pickNear === true;
+  const where = `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""}`;
+  ctx.tracker.emit("fork_paused", { si: i, st: "pick", src: near ? "near" : "tie" });
+  appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: near ? "pick_near" : "pick_tied", source: near ? "near" : "tie" });
   throw Object.assign(new Error("fork_pause"), {
     forkPause: true,
     stepIndex: i,
@@ -2301,16 +2349,56 @@ function askWhichOption(ctx, state, step, page, i, err) {
     page,
     stateBaseline: null,
     info: {
-      title: "Which one?",
-      text: `You asked for "${err.pickAsked}". More than one fits.`,
-      reason: "pick_tied",
+      title: "Which one did you mean?",
+      text: `${where}: you asked for "${err.pickAsked}". ${near ? 'The list has no "' + err.pickAsked + '".' : "More than one fits."} Closest first:
+
+Your answer is kept for this workflow and used next time.`,
+      reason: near ? "pick_near" : "pick_tied",
       suggested: null,
       unknown: false,
       pickTie: true,
+      pickNear: near,
       asked: String(err.pickAsked),
       stepIntent: step.intent || step.type || "",
       choices: [...err.tiedLabels.map((label) => ({ id: label, label, role: "normal" })),
-        { id: fork.STOP_CHOICE, label: "Stop the run", role: "stop" }],
+        { id: fork.STOP_CHOICE, label: "None of these, stop the run", role: "stop" }],
+    },
+  });
+}
+
+// What the run says when it stops at a changed element (nothing was clicked).
+function elementChangedMessage(i, doubt) {
+  return `Step ${i + 1} uses "${doubt.recorded}". The page now shows "${doubt.candidates[0].name}" instead, so nothing was clicked. `
+    + "Run it yourself once and choose; Conxa keeps your choice.";
+}
+
+// The element this step used has another name on the page now. A watched run asks which of the candidates it is (nothing
+// has been clicked); every other run stops. Throws the pause; returns when it should not ask.
+function askWhichElement(ctx, state, step, page, i, doubt) {
+  const names = doubt.candidates.map((c) => normLabel(c.name));
+  if (!mayAskPerson(ctx, state, step) || names.some((n) => !n) || new Set(names).size < names.length) return;
+  ctx.tracker.emit("fork_paused", { si: i, st: "element", src: "changed" });
+  appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: "element_changed", source: "changed" });
+  throw Object.assign(new Error("fork_pause"), {
+    forkPause: true,
+    stepIndex: i,
+    step,
+    page,
+    stateBaseline: null,
+    info: {
+      title: "Is this the right one?",
+      text: `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} uses "${doubt.recorded}". The page no longer shows "${doubt.recorded}". What it shows now, closest first:
+
+Your answer is kept for this workflow and used next time.`,
+      reason: "element_changed",
+      suggested: null,
+      unknown: false,
+      pickTie: true,
+      element: true,
+      asked: String(doubt.recorded),
+      stepIntent: step.intent || step.type || "",
+      choices: [...doubt.candidates.map(({ name }) => ({ id: name, label: name, role: "normal" })),
+        { id: fork.STOP_CHOICE, label: "None of these, stop the run", role: "stop" }],
     },
   });
 }
@@ -3089,7 +3177,9 @@ module.exports = {
   requestOnlyWeak, // exported for tests only
   spanBeforeIrreversible,
   markPick,
+  mayAskPerson,
   askWhichOption,
+  askWhichElement,
   takePickNote,
   uploadFileName,
   MAX_AGENT_SPANS_PER_RUN,

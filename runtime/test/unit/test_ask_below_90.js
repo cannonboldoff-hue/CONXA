@@ -1,0 +1,268 @@
+"use strict";
+// Owner 2026-12-06 (docs/testing/12-ASK-BELOW-90-PLAN.md): what differs from the recording acts only at ACT_AT_SCORE;
+// below it a watched run asks and every other run stops. Options here; elements are added in the same file below.
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+process.env.CONXA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-ask90-"));
+process.env.CONXA_ACTION_TIMEOUT_MS = "800";
+process.env.CONXA_SECONDARY_ACTION_TIMEOUT_MS = "400";
+const test = require("node:test");
+const assert = require("node:assert");
+const { ACT_AT_SCORE, nearScore, matchOption, tiedLabels } = require("../../app/choice");
+const { _resolveChoiceOption } = require("../../app/handlers");
+const { mayAskPerson, askWhichOption } = require("../../app/run");
+
+const opts = (...labels) => labels.map((label) => ({ label, value: label.toLowerCase().replace(/\W+/g, "_") }));
+const o = (label) => ({ label, value: label.toLowerCase().replace(/\W+/g, "_") });
+
+test("nearScore: same words 1, a near match its share, one slip all but one letter", () => {
+  assert.strictEqual(ACT_AT_SCORE, 0.9);
+  assert.strictEqual(nearScore("male", o("Male")), 1);
+  assert.ok(Math.abs(nearScore("QR", o("QR Recent")) - 2 / 9) < 1e-9);
+  assert.strictEqual(nearScore("Ltd Pvt", o("Pvt Ltd")), 1);
+  assert.ok(nearScore("Maharastra", o("Maharashtra")) >= 0.9);
+  assert.ok(nearScore("Recieved", o("Received")) < 0.9);
+});
+
+test("minScore: a near match under the bar is not picked, and no looser rung answers instead", () => {
+  assert.strictEqual(matchOption("QR", opts("QR Recent", "Annual"), { minScore: ACT_AT_SCORE }), null);
+  assert.strictEqual(matchOption("QR", opts("QR Recent", "Annual")).label, "QR Recent");     // without the bar, as before
+  assert.strictEqual(matchOption("Maharastra", opts("Maharashtra", "Karnataka"), { minScore: ACT_AT_SCORE }).label, "Maharashtra");
+  assert.strictEqual(matchOption("Ltd Pvt", opts("Pvt Ltd", "Other"), { minScore: ACT_AT_SCORE }).label, "Pvt Ltd");
+  assert.strictEqual(matchOption("male", opts("Male", "Female"), { minScore: ACT_AT_SCORE }).label, "Male");      // exact never asks
+  assert.strictEqual(matchOption("Next", opts("Next →"), { strict: true, minScore: ACT_AT_SCORE }).label, "Next →");   // the arrow is not a word
+});
+
+const choice = (...labels) => ({ options: opts(...labels), kind: "select" });
+const run = (value, labels, extra = {}) => {
+  const step = { input_binding: "x", value, ...extra };
+  try { return { ...(_resolveChoiceOption(step, {}, choice(...labels))), step }; } catch (e) { return { err: e, step }; }
+};
+
+test("a pick: an exact one acts, a near one under the bar is named for a question", () => {
+  const near = run("QR", ["QR Recent", "Annual"]).err;
+  assert.ok(near.badInput);
+  assert.deepStrictEqual(near.tiedLabels, ["QR Recent"]);
+  assert.strictEqual(near.pickNear, true);
+  assert.match(near.message, /not in the list\. The closest is "QR Recent"/);
+  const tie = run("QR", ["QR Recent", "QR Old", "Annual"]).err;
+  assert.deepStrictEqual(tie.tiedLabels, ["QR Old", "QR Recent"]);
+  assert.strictEqual(tie.pickNear, false);
+  const none = run("27", ["2", "20"]).err;                      // OD-5: no candidate at all, stops with every option
+  assert.ok(none.badInput && !none.tiedLabels);
+  assert.strictEqual(run("qr", ["QR", "QR Recent"]).option.label, "QR");
+  const slip = run("Maharastra", ["Maharashtra", "Karnataka"]);
+  assert.strictEqual(slip.option.label, "Maharashtra");
+  assert.match(slip.step._pick_note, /closest match/);
+});
+
+test("a pick before a step that cannot be undone: a near match is named but never taken", () => {
+  const e = run("QR", ["QR Recent", "Annual"], { _strict_pick: true }).err;
+  assert.deepStrictEqual(e.tiedLabels, ["QR Recent"]);
+  assert.strictEqual(run("QR Recent", ["QR Recent", "Annual"], { _strict_pick: true }).option.label, "QR Recent");
+});
+
+test("what was asked, when the list offers it exactly, beats an answer saved earlier", () => {
+  const exact = run("QR", ["QR", "QR Recent"], { _saved_pick: "QR Recent" });
+  assert.strictEqual(exact.option.label, "QR");
+  assert.strictEqual(exact.step._pick_note, null);
+  const saved = run("QR", ["QR Recent", "QR Old"], { _saved_pick: "QR Recent" });
+  assert.strictEqual(saved.option.label, "QR Recent");
+  assert.match(saved.step._pick_note, /as you chose last time/);
+  const gone = run("QR", ["QR Recent", "Annual"], { _saved_pick: "QR Old" });     // saved label no longer offered
+  assert.deepStrictEqual(gone.err.tiedLabels, ["QR Recent"]);
+  assert.strictEqual(run("QR", ["QR Recent", "Annual"], { _pick_answer: "QR Recent" }).option.label, "QR Recent");   // the person's answer is exact
+});
+
+test("a checkbox group picked below the bar fails the group; an exact one still checks its boxes", () => {
+  const { matchOptions } = require("../../app/choice");
+  const how = { strict: false, minScore: ACT_AT_SCORE };
+  assert.strictEqual(matchOptions("annual, Summary", opts("Annual Report", "Summary"), how), null);
+  assert.strictEqual(matchOptions("annual report, Summary", opts("Annual Report", "Summary"), how).length, 2);
+});
+
+test("only a watched run, outside loops, dry runs and the irreversible step itself, asks, and once", () => {
+  const ctx = (extra) => ({ answerPopups: true, slug: "s", tracker: { emit() {} }, ...extra });
+  const quiet = { loopDepth: 0, forkDepth: 0 };
+  const err = { tiedLabels: ["QR Recent"], pickAsked: "QR", pickNear: true };
+  const asks = (c, state, step) => { try { askWhichOption(c, state, step, {}, 3, err); return false; } catch (e) { return e; } };
+  const pause = asks(ctx(), quiet, { type: "select", intent: "Pick the report type" });
+  assert.ok(pause.forkPause && pause.info.pickNear);
+  assert.strictEqual(pause.info.title, "Which one did you mean?");
+  assert.match(pause.info.text, /^Step 4 \(Pick the report type\): you asked for "QR"\. The list has no "QR"\. Closest first:/);
+  assert.match(pause.info.text, /kept for this workflow/);
+  assert.deepStrictEqual(pause.info.choices.map((c) => c.label), ["QR Recent", "None of these, stop the run"]);
+  for (const [c, state, step] of [
+    [ctx({ answerPopups: false }), quiet, {}], [ctx({ scheduled: true }), quiet, {}], [ctx({ dryRun: true }), quiet, {}],
+    [ctx(), { loopDepth: 1, forkDepth: 0 }, {}], [ctx(), { loopDepth: 0, forkDepth: 1 }, {}],
+    [ctx(), quiet, { destructive: true }], [ctx(), quiet, { _pick_answer: "QR Recent" }], [ctx(), quiet, { _element_answer: "x" }],
+  ]) {
+    assert.strictEqual(mayAskPerson(c, state, step), false);
+    assert.strictEqual(asks(c, state, { type: "select", ...step }), false);
+  }
+  assert.strictEqual(mayAskPerson(ctx(), quiet, { _strict_pick: true }), true);     // OD-1: an irreversible step lies ahead
+});
+
+test("tiedLabels is closest first", () => {
+  assert.deepStrictEqual(tiedLabels("QR", opts("QR Recent", "QR Old")), ["QR Old", "QR Recent"]);
+});
+
+// ---- elements whose name changed (B2) and tied look-alikes (B3) ----
+const { chromium } = require("playwright");
+const { resolveStep } = require("../../app/resolution");
+const { executeStep } = require("../../app/handlers");
+const { recoverStep } = require("../../app/cascade");
+const { askWhichElement } = require("../../app/run");
+const { failureKind } = require("../../app/failure_response");
+const { mapErrorToCode } = require("../../app/tracker");
+const mem = require("../../app/pick_memory");
+
+let browser;
+test.before(async () => { browser = await chromium.launch({ headless: true }); });
+test.after(async () => { await browser.close(); });
+
+const button = (name, fp = {}, selector) => ({ type: "click", identity_bundle: {
+  signals: [{ engine: "role", selector: selector || `internal:role=button[name="${name}"]`, durability: 0.9 }],
+  fingerprint: { role: "button", tag: "button", inner_text: name, ...fp } } });
+const page_ = async (html) => {
+  const page = await browser.newPage();
+  await page.setContent(`${html}<script>window.n=0;document.addEventListener("click",()=>window.n++)</script>`);
+  return page;
+};
+const clicks = (page) => page.evaluate(() => window.n);
+const doubtOf = (step, page) => resolveStep(page, step, {}).then(() => null, (e) => e);
+
+test("a single button with a longer name is not the one that was recorded: doubt, nothing clicked", async () => {
+  const page = await page_("<button>Save changes</button>");
+  const step = button("Save");
+  await assert.rejects(() => executeStep(page, step, {}), (e) => e.elementDoubt === true && e.doubt.candidates[0].name === "Save changes");
+  assert.strictEqual(await clicks(page), 0);
+  assert.strictEqual(step._doubt.recorded, "Save");
+  await page.close();
+});
+
+test("LFB-032 shape: 'Pick item 3' is not 'Pick item 27'", async () => {
+  const page = await page_("<h2>Endless list</h2><button type=button>Pick item 3</button>");
+  const step = button("Pick item 27", { input_type: "button", anchor_phrases: ["Endless list"], section_heading: "Endless list" }, "internal:role=button");
+  assert.strictEqual((await doubtOf(step, page)).elementDoubt, true);
+  assert.strictEqual(await clicks(page), 0);
+  await page.close();
+});
+
+test("the person's answer, or one kept from an earlier run, lets that element act; a kept one says so", async () => {
+  const page = await page_("<button>Save changes</button>");
+  const asked = button("Save");
+  asked._element_answer = "Save changes";
+  assert.ok(await resolveStep(page, asked, {}));
+  const kept = button("Save");
+  kept._saved_element = "Save changes";
+  assert.ok(await resolveStep(page, kept, {}));
+  assert.match(kept._element_note, /"Save" is now "Save changes", as you chose last time/);
+  const other = await page_("<button>Save draft</button>");
+  const drift = button("Save");
+  drift._saved_element = "Save changes";
+  assert.strictEqual((await doubtOf(drift, other)).doubt.candidates[0].name, "Save draft");
+  await page.close(); await other.close();
+});
+
+test("the recorded name on the page beats a kept answer, with no note", async () => {
+  const page = await page_("<button>Save</button><button>Save changes</button>");
+  const step = button("Save");
+  step._saved_element = "Save changes";
+  assert.ok(await resolveStep(page, step, {}));
+  assert.strictEqual(step._element_note, undefined);
+  await page.close();
+});
+
+test("near-misses that are the same name never ask", async () => {
+  const cases = [
+    ["Buy Now", "buy now"], ["File upload", "File upload Alt+C then U"], ["Pull requests 58 (58)", "Pull requests 61 (61)"],
+    ["Show report", "Show report"],
+  ];
+  for (const [recorded, live] of cases) {
+    const page = await page_(`<button>${live}</button>`);
+    assert.ok(await resolveStep(page, button(recorded), {}), `${recorded} / ${live}`);
+    await page.close();
+  }
+  const icon = await page_("<button aria-label=''><svg width=10 height=10></svg></button>");
+  assert.ok(await resolveStep(icon, button("", {}, "internal:role=button"), {}));      // a nameless icon: nothing to compare
+  await icon.close();
+});
+
+test("a rename heals only once the person has said yes", async () => {
+  const html = "<h2>Reports</h2><label>Client name <input></label><button type=button>Show full report</button>";
+  const fp = { section_heading: "Reports", label_text: "Client name" };
+  const run = async (extra) => {
+    const page = await page_(html);
+    const step = { ...button("Show report", fp), ...extra };
+    const result = await recoverStep(page, step, {}, "s", 0, "", { emit() {} }, Object.assign(new Error("miss"), { resolveMiss: true }));
+    const n = await clicks(page);
+    await page.close();
+    return { result, n, step };
+  };
+  const first = await run({});
+  assert.strictEqual(first.result, false);
+  assert.strictEqual(first.n, 0);
+  assert.strictEqual(first.step._doubt.candidates[0].name, "Show full report");
+  const answered = await run({ _element_answer: "Show full report" });
+  assert.deepStrictEqual(answered.result, { tier: "L2", method: "landmark" });
+  assert.strictEqual(answered.n, 1);
+});
+
+test("two look-alikes with different names: doubt names both; the answer takes exactly one", async () => {
+  const html = "<h2>List</h2><button>Report 2025</button><button>Report 2026</button>";
+  const page = await page_(html);
+  const step = button("Report", { section_heading: "List" }, "internal:role=button");
+  const err = await doubtOf(step, page);
+  assert.ok(err.ambiguous);
+  assert.deepStrictEqual(step._doubt.candidates.map((c) => c.name).sort(), ["Report 2025", "Report 2026"]);
+  const chosen = { ...step, _element_answer: "Report 2026" };
+  const loc = await resolveStep(page, chosen, {});
+  assert.strictEqual(await loc.innerText(), "Report 2026");
+  const neither = { ...step, _element_answer: "Report 2027" };
+  assert.ok((await doubtOf(neither, page)).ambiguous);
+  await page.close();
+});
+
+test("twins with the same name are not a question", async () => {
+  const page = await page_("<h2>List</h2><button>Edit</button><button>Edit</button>");
+  const step = button("Edit", { section_heading: "List" }, "internal:role=button");
+  const err = await doubtOf(step, page);
+  assert.ok(err.ambiguous);
+  assert.strictEqual(step._doubt, undefined);
+  await page.close();
+});
+
+test("askWhichElement: the same guards as an option; distinct names only", () => {
+  const ctx = (extra) => ({ answerPopups: true, slug: "s", tracker: { emit() {} }, ...extra });
+  const quiet = { loopDepth: 0, forkDepth: 0 };
+  const doubt = { recorded: "Save", candidates: [{ name: "Save changes", score: 0.7 }, { name: "Save draft", score: 0.6 }] };
+  const asks = (c, state, step, d = doubt) => { try { askWhichElement(c, state, { type: "click", intent: "Save the client", ...step }, {}, 5, d); return false; } catch (e) { return e; } };
+  const pause = asks(ctx(), quiet, {});
+  assert.ok(pause.forkPause && pause.info.element && pause.info.pickTie);
+  assert.strictEqual(pause.info.title, "Is this the right one?");
+  assert.match(pause.info.text, /^Step 6 \(Save the client\) uses "Save"\. The page no longer shows "Save"\. What it shows now, closest first:/);
+  assert.deepStrictEqual(pause.info.choices.map((c) => c.label), ["Save changes", "Save draft", "None of these, stop the run"]);
+  assert.strictEqual(pause.info.asked, "Save");
+  for (const [c, state, step] of [[ctx({ answerPopups: false }), quiet, {}], [ctx({ scheduled: true }), quiet, {}], [ctx({ dryRun: true }), quiet, {}],
+    [ctx(), { loopDepth: 1, forkDepth: 0 }, {}], [ctx(), { loopDepth: 0, forkDepth: 1 }, {}], [ctx(), quiet, { destructive: true }],
+    [ctx(), quiet, { _element_answer: "Save draft" }]]) assert.strictEqual(asks(c, state, step), false);
+  assert.strictEqual(asks(ctx(), quiet, {}, { recorded: "Save", candidates: [{ name: "Edit", score: 1 }, { name: "edit", score: 1 }] }), false);
+});
+
+test("the failure is named element_changed everywhere, and the run's own sentence is the cause", () => {
+  const err = Object.assign(new Error("Step 6 uses \"Save\". The page now shows \"Save changes\" instead, so nothing was clicked."), { elementDoubt: true });
+  assert.strictEqual(failureKind(err), "element_changed");
+  assert.strictEqual(mapErrorToCode(err), "element_changed");
+  assert.strictEqual(require("../../app/errors").plainCause(err).summary, err.message);
+});
+
+test("an element answer is kept apart from an option answer of the same step and words", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-picks-"));
+  mem.remember(dir, "w", "s", "step_a", "Save", "Save As");
+  mem.remember(dir, "w", "s", "step_a@element", "Save", "Save changes");
+  const kept = mem.load(dir, "w", "s");
+  assert.strictEqual(mem.recall(kept, "step_a", "Save"), "Save As");
+  assert.strictEqual(mem.recall(kept, "step_a@element", "Save"), "Save changes");
+});

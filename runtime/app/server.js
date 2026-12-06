@@ -1687,10 +1687,11 @@ async function _handleToolCall(name, args, extra) {
       if (forkPark.forkInfo && forkPark.forkInfo.pickTie && validation.choice !== "__stop__") {
         try {
           const _s = primary.steps[primary.resumeFrom] || {};
-          pickMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, _s.source_step_key || String(primary.resumeFrom), forkPark.forkInfo.asked, validation.choice);
+          pickMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, `${_s.source_step_key || String(primary.resumeFrom)}${forkPark.forkInfo.element ? "@element" : ""}`, forkPark.forkInfo.asked, validation.choice);
         } catch (_) { /* not remembered: the next run asks again */ }
       }
-      primary.inputs[forkPark.forkInfo && forkPark.forkInfo.pickTie ? `__pick_choice_${primary.resumeFrom}` : `__fork_choice_${primary.resumeFrom}`] = validation.choice;
+      const _fi = forkPark.forkInfo || {};
+      primary.inputs[`${_fi.element ? "__element_choice_" : _fi.pickTie ? "__pick_choice_" : "__fork_choice_"}${primary.resumeFrom}`] = validation.choice;
       if (forkPark.forkInfo && forkPark.forkInfo.agent) {
         primary.inputs[`__fork_agent_${primary.resumeFrom}`] = 1;
         if (forkPark.forkInfo.acted) primary.inputs[`__fork_acted_${primary.resumeFrom}`] = 1;
@@ -2803,7 +2804,7 @@ async function _handleToolCall(name, args, extra) {
       const parkable = _failedPage && _effAgentEnabled && resolved.length === 1
         && typeof runErr.failedAt === "number" && !runErr.session_expired && !runErr.cancelled
         && !runErr.destructiveHalt && !runErr.entityNotFound && !runErr.partlyDone
-        && !runErr.forkDecisionNeeded && !runErr.badInput && !runErr.fault && !runErr.agentSpanRefused && !runErr.handoverFailed;
+        && !runErr.forkDecisionNeeded && !runErr.badInput && !runErr.elementDoubt && !runErr.fault && !runErr.agentSpanRefused && !runErr.handoverFailed;
       if (parkable) {
         const timer = setTimeout(() => { _discardPark(_parkKey, "ttl"); }, PARK_TTL_MS);
         if (timer.unref) timer.unref();
