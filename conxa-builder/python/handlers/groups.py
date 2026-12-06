@@ -9,7 +9,6 @@ conxa_core.storage.group_store.
 
 from __future__ import annotations
 
-import os
 import re
 import time
 from pathlib import Path
@@ -441,8 +440,21 @@ class GroupsMixin:
             # cancelled or half-done sign-in overwrite a working one.
             pending_path = _pending_auth_path(group_id, app_id)
             pending_path.unlink(missing_ok=True)
+            # Google signed in once makes "Sign in with Google" one click in every other app. Google's own sign-in
+            # starts clean.
+            seed_path = ""
+            if app_id != "google":
+                from conxa_compile.builder_bucket import google_seed
+                from conxa_compile.saved_session import write_state
+
+                seed = google_seed()
+                if seed:
+                    seed_file = pending_path.with_name(f"{app_id}.seed.json")
+                    write_state(seed_file, seed)
+                    seed_path = str(seed_file)
             sess = _recorder_registry.create(
                 start_url=app.login_url,
+                storage_state_path=seed_path,
                 storage_state_autosave_path=str(pending_path),
                 wait_for_url=app.success_url,
                 auth_mode=True,
@@ -470,6 +482,9 @@ class GroupsMixin:
             except RuntimeError as exc:
                 _recorder_registry.pop(sess.session_id)
                 raise _CommandError("recorder_launch_failed", str(exc)) from exc
+            finally:
+                if seed_path:
+                    Path(seed_path).unlink(missing_ok=True)  # read once at start; the cookies never stay in a loose file
             self._active_recording = sess.session_id
             return {
                 "session_id": sess.session_id,
@@ -503,7 +518,6 @@ class GroupsMixin:
         """
         from conxa_core.storage.group_store import (
             get_group,
-            group_auth_dir,
             mark_group_app_unverified,
             set_group_app_auth,
             set_group_app_person_confirmed,
@@ -558,14 +572,21 @@ class GroupsMixin:
                 self._active_recording = None
         _recorder_registry.pop(session_id)
 
-        auth_path = group_auth_dir(group_id) / f"{app_id}.json"
         pending_path = _pending_auth_path(group_id, app_id)
         if not _has_captured_session(pending_path):
             pending_path.unlink(missing_ok=True)
             message = "You closed the login window before signing in — nothing was saved."
             set_group_app_error(group_id, app_id, message)
             raise _CommandError("auth_capture_failed", message)
-        os.replace(pending_path, auth_path)
+        # The sign-in joins the builder bucket (every app's cookies in one file), never replacing the rest of it.
+        from conxa_compile.builder_bucket import merge_into_bucket
+
+        try:
+            auth_path = merge_into_bucket(pending_path)
+        except ValueError as exc:  # the bucket was made on another computer or is damaged: say so, never overwrite it
+            message = str(exc) or "The saved sign-ins on this computer cannot be opened here."
+            set_group_app_error(group_id, app_id, message)
+            raise _CommandError("auth_capture_failed", message) from exc
 
         group = set_group_app_auth(group_id, app_id, str(auth_path))
         if group is None:

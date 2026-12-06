@@ -1,15 +1,14 @@
-"""Google is the one sign-in every group needs (spec A.6): signed in once on this computer, then reused by every
-group's Google row. Also the group app lists shared through the cloud (spec B.6.4): names and addresses only."""
+"""Google is the one sign-in every group needs (spec A.6): signed in once on this computer (into the builder bucket,
+which every group's apps point at), then every group's Google row counts as signed in. Also the group app lists shared through the cloud (spec B.6.4): names and addresses only."""
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
 from conxa_core.models.workflow import GroupApp
 from conxa_core.storage.group_store import (
-    create_group, get_group, group_auth_dir, list_groups, save_group, set_group_app_auth,
+    create_group, get_group, list_groups, save_group, set_group_app_auth,
 )
 from conxa_core.sync_paths import DEFAULT_GENERATION
 
@@ -36,16 +35,14 @@ def ensure_google(group_id: str):
         for other in list_groups(group.workspace_id):
             src = next((a for a in other.apps if a.id == GOOGLE_ID), None) if other.id != group_id else None
             if _captured(src):
-                group = _copy_to(src, group_id) or group
+                group = _share_to(src, group_id) or group
                 break
     return group
 
 
-def _copy_to(src: Any, group_id: str):
-    dest = group_auth_dir(group_id) / f"{GOOGLE_ID}.json"
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src.storage_state_path, dest)
-    return set_group_app_auth(group_id, GOOGLE_ID, str(dest))
+def _share_to(src: Any, group_id: str):
+    """The group's Google row points at the same bucket file: nothing is copied."""
+    return set_group_app_auth(group_id, GOOGLE_ID, src.storage_state_path)
 
 
 def share_google(from_group_id: str, workspace_id: str = "") -> None:
@@ -56,7 +53,7 @@ def share_google(from_group_id: str, workspace_id: str = "") -> None:
         return
     for other in list_groups(workspace_id or src_group.workspace_id):
         if other.id != from_group_id and any(a.id == GOOGLE_ID for a in other.apps):
-            _copy_to(src, other.id)
+            _share_to(src, other.id)
 
 
 def pull_groups(cloud_json, workspace_id: str = "") -> int:

@@ -144,7 +144,7 @@ def write_state(path: str | Path, state: dict[str, Any]) -> None:
 
 def _session_files(data_dir: str | Path) -> list[Path]:
     root = Path(data_dir)
-    return [p for p in (*root.glob("groups/*/auth/*"), *root.glob("workflows/*/merged_group_state.json"))
+    return [p for p in (*root.glob("groups/*/auth/*"), root / "auth" / "builder.json", *root.glob("workflows/*/merged_group_state.json"))
             if p.is_file() and not p.name.endswith(".tmp")]  # a .tmp is a write that never finished
 
 

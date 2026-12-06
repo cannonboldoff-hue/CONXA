@@ -166,11 +166,11 @@ def _sign_in_setup_drift(workflow: Any, pack_json: dict[str, Any]) -> str:
     )
 
 
-def _stage_runtime_auth(workflow: Any, company: str, data_dir: Path) -> None:
-    """Copy every authenticated app in the workflow's group into the test
-    sandbox, one file per app (``{company}__{app_id}_raw_state.json``). The
-    runtime resolves the group itself from the built pack.json's ``groups``
-    block (staged by sync_skill_pack) — see runtime/app/browser.js.
+def _stage_runtime_auth(workflow: Any, company: str, data_dir: Path, bucketed: bool = True) -> None:
+    """Copy every authenticated app in the workflow's group into the test sandbox: the whole builder bucket as one file
+    (``{company}__builder_raw_state.json``), or, for an engine that predates the buckets, one file per app
+    (``{company}__{app_id}_raw_state.json``). The runtime resolves the group itself from the built pack.json's
+    ``groups`` block (staged by sync_skill_pack) — see runtime/app/browser.js.
     """
     from conxa_core.storage.group_store import get_group
 
@@ -189,18 +189,31 @@ def _stage_runtime_auth(workflow: Any, company: str, data_dir: Path) -> None:
     sessions_dir = data_dir / "cache" / "sessions"
     sessions_dir.mkdir(parents=True, exist_ok=True)
 
+    staged: dict[Path, Any] = {}
     for app in group.apps:
         state_path = Path(str(app.storage_state_path or ""))
-        if state_path.is_file():
-            try:
-                state = read_state(state_path)
-            except ValueError:
-                continue  # cannot be opened here: the runtime finds no session and asks for a sign-in
+        if not state_path.is_file():
+            continue
+        try:
+            state = read_state(state_path)
+        except ValueError:
+            continue  # cannot be opened here: the runtime finds no session and asks for a sign-in
+        st = state_path.stat()
+        if not bucketed:
             # The runtime's intake is a plain file it locks with its own key on first read (SG-11).
             dest = sessions_dir / f"{company}__{app.id}_raw_state.json"
             dest.write_text(json.dumps(state), encoding="utf-8")
-            st = state_path.stat()
             os.utime(dest, (st.st_atime, st.st_mtime))  # newest-file-wins in the runtime keys off this, as copy2 kept it
+        else:
+            staged[state_path.resolve()] = (state, st)  # every app points at the one bucket file: staged once
+    if staged:
+        from conxa_core.storage.storage_state import merge_storage_states
+
+        newest_first = sorted(staged.values(), key=lambda pair: pair[1].st_mtime, reverse=True)
+        dest = sessions_dir / f"{company}__builder_raw_state.json"
+        dest.write_text(json.dumps(merge_storage_states([s for s, _ in newest_first])), encoding="utf-8")
+        newest = newest_first[0][1]
+        os.utime(dest, (newest.st_atime, newest.st_mtime))
 
 
 def _skill_response(

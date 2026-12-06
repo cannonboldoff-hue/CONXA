@@ -923,6 +923,13 @@ class Backend(
             seal_plain_sessions(_settings.data_dir)
         except Exception:  # noqa: BLE001 — never block startup; every plain file stays readable
             pass
+        # One saved sign-in per app becomes the one builder bucket (spec A.6); nothing is lost if it cannot move.
+        try:
+            from conxa_compile.builder_bucket import migrate_group_sign_ins
+
+            migrate_group_sign_ins()
+        except Exception:  # noqa: BLE001 — never block startup; every old file stays where it was
+            pass
         # A video analysis that was still waiting when Studio last closed resumes by itself (C2).
         threading.Thread(target=self._resume_video_jobs, daemon=True).start()
         for line in sys.stdin:

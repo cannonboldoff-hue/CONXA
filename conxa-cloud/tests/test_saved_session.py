@@ -121,11 +121,20 @@ def test_test_sandbox_gets_a_plain_copy_for_the_runtime_with_the_saved_files_tim
                                   SimpleNamespace(id="a2", storage_state_path=str(bad))])
     monkeypatch.setattr("conxa_core.storage.group_store.get_group", lambda _gid: group)
 
-    protocol._stage_runtime_auth(SimpleNamespace(group_id="g1"), "acme", tmp_path / "sandbox")
+    # An engine that predates the buckets: one file per app.
+    protocol._stage_runtime_auth(SimpleNamespace(group_id="g1"), "acme", tmp_path / "sandbox", bucketed=False)
     dest = tmp_path / "sandbox" / "cache" / "sessions" / "acme__a1_raw_state.json"
     assert json.loads(dest.read_text(encoding="utf-8")) == STATE
     assert int(dest.stat().st_mtime) == 1_700_000_000
     assert not (tmp_path / "sandbox" / "cache" / "sessions" / "acme__a2_raw_state.json").exists()
+
+    # The builder bucket: one file, staged once however many apps point at it; one that cannot be opened is left out.
+    protocol._stage_runtime_auth(SimpleNamespace(group_id="g1"), "acme", tmp_path / "bucketed")
+    sessions = tmp_path / "bucketed" / "cache" / "sessions"
+    staged = sessions / "acme__builder_raw_state.json"
+    assert json.loads(staged.read_text(encoding="utf-8")) == STATE
+    assert int(staged.stat().st_mtime) == 1_700_000_000
+    assert sorted(p.name for p in sessions.iterdir()) == ["acme__builder_raw_state.json"]
 
 
 # ── macOS: the same lock, with the key kept in the Keychain ────────────────────────────────────────

@@ -1299,7 +1299,9 @@ class WorkflowsMixin:
 
             _mark("Staging skill pack for the runtime…")
             sync_skill_pack(company, source_dir, conxa_dir, data_dir=test_data_dir)
-            _stage_runtime_auth(workflow, company, test_data_dir)
+            # A Run Test signs in with the builder bucket. An engine that predates the buckets gets one file per app.
+            bucketed = _app_layer_supports(conxa_dir, "session_buckets")
+            _stage_runtime_auth(workflow, company, test_data_dir, bucketed=bucketed)
 
             # Chromium is junctioned/symlinked into conxa_dir by ensure_test_sandbox.
             # Still call ensure_chromium_installed to download on first use; after that
@@ -1322,6 +1324,8 @@ class WorkflowsMixin:
                 # nothing is waiting on (AUTH-4) — Studio's own group-auth gate has already run.
                 "wait_for_auth": False,
             }
+            if bucketed:
+                run_args["_bucket"] = "builder"
             previewed = False
             # Replay up to a step and park there (re-recording from it). The engine must know the argument:
             # an older one would ignore it and run the whole workflow.
@@ -1420,7 +1424,7 @@ class WorkflowsMixin:
                 try:
                     released = call_runtime_tool(
                         runtime_dir, "execute_skill",
-                        {k: run_args[k] for k in ("skill", "company", "inputs", "watch", "wait_for_auth")} | {"_handoff_park": True},
+                        {k: run_args[k] for k in ("skill", "company", "inputs", "watch", "wait_for_auth", "_bucket") if k in run_args} | {"_handoff_park": True},
                         conxa_dir=conxa_dir, env=run_env, phase_sink=_phase_sink)
                 except (RuntimeToolError, RuntimeError) as exc:
                     raise _CommandError("handoff_failed", f"Could not hand the page over: {exc}") from exc

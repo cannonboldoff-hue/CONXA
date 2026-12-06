@@ -1421,12 +1421,21 @@ def test_cancelling_a_sign_in_never_touches_the_saved_one(backend, monkeypatch, 
     assert not pending.exists()
 
 
-def test_finishing_a_sign_in_promotes_its_pending_file(backend, monkeypatch, tmp_path):
+def test_finishing_a_sign_in_joins_the_builder_bucket_and_keeps_the_rest_of_it(backend, monkeypatch, tmp_path):
+    from conxa_core.storage.group_store import builder_bucket_path, get_group
+
     b, _out = backend
     group, app_id, saved, pending = _signin_fixture(b, monkeypatch, tmp_path, "old")
+    bucket = builder_bucket_path()
+    bucket.write_text(json.dumps({"cookies": [{"name": "google", "domain": ".google.com", "path": "/", "value": "g"}], "origins": []}), encoding="utf-8")
     b.cmd_finish_group_app_auth({"session_id": "sess-1", "group_id": group.id, "app_id": app_id}, "rid")
-    assert json.loads(saved.read_text(encoding="utf-8"))["cookies"][0]["name"] == "half"
+    from conxa_compile.saved_session import read_state
+
+    names = [c["name"] for c in read_state(bucket)["cookies"]]
+    assert names == ["half", "google"], "the new sign-in is added; Google stays"
+    assert get_group(group.id).apps[0].storage_state_path == str(bucket)
     assert not pending.exists()
+    assert json.loads(saved.read_text(encoding="utf-8"))["cookies"][0]["value"] == "old", "the old per-app file is not touched here"
 
 def test_rebase_to_cloud_keeps_path_and_uses_studios_cloud(backend):
     b, _ = backend
