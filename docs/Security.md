@@ -834,6 +834,8 @@ was already encrypted (SG-11).
 
 ### Fix Applied
 
+(2026-12-07: the per-app files are now one sealed bucket, `data/auth/builder.json`; same helper, same lock, and it is also in the sealed-file list.)
+
 - One helper, `saved_session.py` (`read_state` / `write_state`), is the only way Studio reads or writes these files.
   A file is locked with Windows DPAPI (`CryptProtectData`, current user, app-specific entropy, no UI): the key is the
   OS's per-user secret, the same store behind Credential Manager and Electron `safeStorage`, so Conxa holds no key.

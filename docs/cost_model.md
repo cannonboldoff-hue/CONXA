@@ -292,14 +292,14 @@ Found by reading the code and the settings files in the repository.
 | `.env.prod`: Trial and Team pools use DeepSeek, Business uses `claude-sonnet-5`, Enterprise can use any pool. The live server was not checked | DeepSeek on every plan |
 | Sign-in uses Clerk organizations, capped at 20 members without the add-on | Buy the add-on |
 | Server and database are on Render's free plan | Move to paid |
-| Old plan names, prices and seat limits in billing, the pricing page and public docs | These plans and add-ons |
+| ~~Old plan names, prices and seat limits~~ Done 2026-12-07: billing, pricing page and public docs show these five plans (add-on prices still only on this page) | These plans and add-ons |
 | Limits count builder machines | Count every signed-in computer |
 | A monthly video-seconds limit per plan | Remove it; keep an alert for unusual use |
 | One combined AI allowance already covers building chat, fixes, AI steps and run chat | New amounts, shown as "AI credits" |
-| Own AI can be set on any plan | Business and Enterprise only |
+| ~~Own AI can be set on any plan~~ Done: saving it needs Business or Enterprise (a downgraded company keeps what it already saved) | Business and Enterprise only |
 | Privacy policy says nothing about training; no consent, cleaning or training store | All four before any data is used |
 | No data privacy switch or ₹9,999 add-on | Billing for the add-on, and a switch the training step obeys |
-| Runs happen on the computer with no plan check | Check the plan, remember the paid-until date when offline, stop runs and schedules after it |
+| ~~Runs happen on the computer with no plan check~~ Done 2026-12-07: the cloud sends the plan with sign-in and sync, the computer keeps it and refuses runs and schedules once the plan is off (`runtime/app/plan_gate.js`). The 7-day warning is not built | Check the plan, remember the paid-until date when offline, stop runs and schedules after it |
 | Changes arrive when the app starts or when asked | Background sync, computer list, bulk install |
 | AI fixing a failed run does not exist, and no local model is installed | LF-6 and LF-4 |
 

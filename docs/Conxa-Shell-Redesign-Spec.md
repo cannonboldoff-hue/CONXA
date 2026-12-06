@@ -135,9 +135,9 @@ The workflow is a living thing that **improves in versions, saved to the cloud i
 
 What the person never sees: draft saving, version numbers on uploads, upload errors that retry on their own. If a save keeps failing for more than a few minutes, one calm line: "Not saved to the cloud yet. We'll keep trying."
 
-## A.6 Sign-ins: two buckets per group
+## A.6 Sign-ins: two buckets per computer
 
-The old way (a sign-in for each app inside each group, set up on the group page) **goes away**. Replace it with **two buckets per group, per computer**:
+The old way (a sign-in for each app inside each group, set up on the group page) **goes away**. Replace it with **two buckets per computer** (built 2026-12-07: not per group; Google signed in once serves every group):
 
 | Bucket | Used for | Opened from |
 |---|---|---|

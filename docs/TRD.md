@@ -253,10 +253,9 @@ Everything is under `/api/v1/` except health checks and the permanent telemetry 
 | Route | Purpose | Auth |
 |---|---|---|
 | `POST /api/v1/subscriptions/create` | Create Cashfree subscription → `auth_link` | Clerk JWT |
-| `POST /api/v1/subscriptions/addon/{order,verify}` | One-time add-on via Payment Link / post-redirect verify | owner/admin / Clerk JWT |
+| `POST /api/v1/subscriptions/addons/subscribe` | Start an add-on subscription `{addon, interval}` (Small/Medium/Large bundle monthly; privacy monthly or yearly). 409 `addon_needs_paid_plan`, `privacy_already_included`, `privacy_already_active`; 400 `unknown_addon` | admin / Clerk JWT |
 | `POST /api/v1/subscriptions/webhooks/cashfree` | Subscription webhook; HMAC over sorted `cf_` fields. Public at the sign-in gate; fails closed (503 `webhook_not_configured` with no secret, 400 `invalid_signature` on a missing or wrong signature) | Webhook secret |
-| `POST /api/v1/subscriptions/webhooks/cashfree-orders` | Add-on PG webhook; HMAC over `timestamp + raw body`. Public; same fail-closed rules | Webhook secret |
-| `GET /api/v1/subscriptions/addons` | Add-on catalog (`ADDON_TIERS`) | Clerk JWT |
+| `GET /api/v1/subscriptions/addons` | Add-on catalog (three bundles and privacy, plan-like shape) | Clerk JWT |
 
 **Also documented elsewhere in this file**
 
@@ -303,7 +302,7 @@ Two hazards: the unversioned and versioned installer routes share one FastAPI pa
 Cashfree (`app/api/cashfree_routes.py`, mounted at `/api/v1/subscriptions`).
 
 - **Subscriptions:** `POST /create` calls Cashfree's non-seamless subscription API and returns `auth_link`. Workspace↔subscription↔tier mapping lives in `cashfree_sub_workspace` KV, because webhooks carry only the subscription reference. `POST /verify` resolves the tier from `planId`. Activation/charge webhooks persist `current_period_end`, so paid usage windows reset on the payment date.
-- **Compile add-on packs** are one-time purchases: `POST /addon/order` creates a Payment Link (`POST /pg/links`). Payment is confirmed by the PG webhook or by `POST /addon/verify` after redirect; either credits a never-expiring wallet exactly once (`cashfree_orders_granted` KV guard). The wallet is drawn only after the monthly allowance runs out.
+- **Add-ons** are separate Cashfree subscriptions (`POST /addons/subscribe`), recorded in `billing["addons"][sub_ref] = {addon, status}` by `verify_subscription` and the webhook; they never change `plan` or its own subscription. Bundles (`addon_small/medium/large`: +5/+15/+50 computers, +20/+60/+150 builds, +2M/+6M/+15M AI tokens) add to the limits only on a paid plan. `privacy` sets `data_privacy` on Office and Company (Business and Enterprise include it; nothing consumes it yet). Plan ids: one env var per product and interval (`CASHFREE_COMPANY_PLAN_ID`, `CASHFREE_ADDON_*_PLAN_ID`, `CASHFREE_PRIVACY_*PLAN_ID`). The old one-time packs and `credit_wallet` balances still spend down.
 
 Contracts: `docs/Backend-Schema.md` §5.4.
 
@@ -2216,7 +2215,7 @@ Legacy `basic` normalizes to `starter`. **Usage period:** `billing:<current_peri
 
 **Trial** (Free): `trial_started_at` is stamped on first sight (`saas.ensure_principal`, backstop in `billing_for`). `ensure_trial_active` returns 402 `trial_expired` at the LLM proxy, compile reserve, publish, and installer upload. Never on sync or telemetry, so installed machines keep working.
 
-**Add-ons:** one-time Payment Links (§3.5) credit `credit_wallet` (`{compile_credits, human_edit_tokens}`), which never expires. The monthly allowance is used first (`reserve_compile_credit` marks wallet-funded reservations; `record_llm_usage`/`ensure_human_edit_available` do the same). Catalog `ADDON_TIERS` (+20/+50/+100/+250), served at `GET /api/v1/subscriptions/addons`.
+**Add-ons:** monthly subscriptions (§3.5, `ADDON_TIERS` + `PRIVACY_ADDON` in `entitlements.py`); `active_addons`/`_limits_from_billing` add bundle limits on paid plans only. Existing `credit_wallet` balances are still drawn after the monthly allowance.
 
 **Stable error codes:** `compile_credit_limit_exceeded`, `human_edit_pool_exceeded`, `seat_limit_exceeded`, `machine_limit_exceeded`, `trial_expired`, `distribution_not_permitted`, `white_label_not_permitted`, `ops_tier_required`, `workflow_locked`, `workflow_limit_exceeded`, `entitlements_unavailable`, `invalid_usage_class`.
 
@@ -2494,7 +2493,7 @@ Main namespaces (full map: `docs/Backend-Schema.md`):
 | `entitlement_usage`, `compile_reservations`, `entitlement_workflows` | usage per period, reservations, workflow-slot ledger |
 | `workspace_ai` | Building AI and Running AI settings (key encrypted) |
 | `audit/{workspace_id}` | Append-only audit trail, one document per month (§13.10) |
-| `cashfree_sub_workspace`, `cashfree_orders_granted` | billing mapping, add-on idempotency |
+| `cashfree_sub_workspace`, `cashfree_orders_granted` | billing mapping (carries `addon` for add-on subscriptions), legacy add-on idempotency |
 | `rate_limits` | delta-sync rate limiting |
 | `selector_cache` | DOM hash → selector candidates (GC loop in `main.py` lifespan, every 6 h + startup) |
 
@@ -2654,7 +2653,7 @@ The recorder numbers events, and Conxa numbers timeline rows, in an order that s
 - An email is an admin or an employee, never both (`403 employee_email`, `person_email_index`). Every admin route answers `403 profile_incomplete` until the company profile exists; a company is created only by `POST /onboarding`.
 
 ### 16.2 Computers and plans
-Plans follow `docs/cost_model.md` section 2: Trial (14 days, 5 computers), Office 15, Company 50, Business 150, Enterprise 500; builds 15/50/200/500/1,000 and AI credits 2M/5M/25M/75M/150M a month (`PLAN_LIMITS`, computers in `SKILL_PLAN_COMPUTERS`). Runs and video are never limited, history is full and the admin dashboard is on every plan, and saving a company AI needs Business or Enterprise (`403 plan_required`). The plan limits computers, not seats. One computer is one `install_id` (counted from `agent_tokens`). The limit is checked only at `POST /computer-sign-in` (`409 computer_limit`, a `computer_limit` bell line); a computer already signed in is never switched off. The admin lists computers and signs one out from `GET /computers`, `POST /computers/{id}/sign-out`. `SKILL_PLAN_COMPUTERS` holds the per-plan numbers.
+Plans follow `docs/cost_model.md` section 2: Trial (14 days, 5 computers), Office 15, Company 50, Business 150, Enterprise 500; builds 15/50/200/500/1,000 and AI credits 2M/5M/25M/75M/150M a month (`PLAN_LIMITS`, computers in `SKILL_PLAN_COMPUTERS`). Runs and video are never limited, history is full and the admin dashboard is on every plan, and saving a company AI needs Business or Enterprise (`403 plan_required`). The plan limits computers, not seats. One computer is one `install_id` (counted from `agent_tokens`). The limit is checked only at `POST /computer-sign-in` (`409 computer_limit`, a `computer_limit` bell line); a computer already signed in is never switched off. When the plan is off (cancelled, trial over), runs and schedules stop on every computer: `plan_status()` (`entitlements.py`) is sent as `plan: {plan, active, paid_until}` with `POST /computer-sign-in` and every skill-pack delta, `pack.json` keeps it, and `runtime/app/plan_gate.js` makes `execute_skill` (runs and the scheduler) refuse once `active` is false or `paid_until` has passed, offline included; no plan recorded means on. The admin lists computers and signs one out from `GET /computers`, `POST /computers/{id}/sign-out`. `SKILL_PLAN_COMPUTERS` holds the per-plan numbers.
 
 ### 16.3 Groups and approval
 - Only the admin makes, renames and deletes groups, on the website (`POST /groups`, `PATCH /groups/{id}`): no approval step. The app pulls them (`shared_google.pull_groups`) and never creates or renames one (`403 groups_admin_only`); only the local practice group is made on a computer. The group row freezes `dir_name`, so a rename never moves a computer's folders. `released_group_id` on a skill is written at release and is what permissions follow. Release into a company that has approved groups needs a group (`409 group_required`; companies with none keep the old `_default` path).
@@ -2711,3 +2710,7 @@ Build Studio, the runtime host and the deps bootstrap run on macOS. Windows beha
 - **Scheduled run with a missing sign-in waits (2026-12-06).** `classifyRunResult` answers `waiting` (nothing ran). The slot stays queued, `wait_until` holds the next try (5 min), `last_run.waiting_since` is kept; a desktop notice goes out once; after 12 hours (`CONXA_WAIT_CAP_MS`) it stops as failed. The app shows "Waiting for you to sign in", a bell line, and sends `run_waiting` once the wait passes 60 minutes. Mid-run expiry and popup questions in scheduled runs still stop.
 - **Person's bell lines** for a released workflow or a new version come from comparing what is installed with what was last seen (`notices.note_arrivals`), not from the cloud.
 - **Scheduled runs use a real window (2026-12-06, owner).** The scheduler starts runs with `watch: true`: a normal visible Chromium, opened minimized (`--start-minimized`), never headless. A sign-in that runs out mid-run parks the page the same way a watched run does (the window is brought forward through CDP), for up to 12 hours (`server.js` park, TTL 12 h for `trigger: scheduled`); the scheduler polls `get_execution_status` and records `waiting` until it ends. A scheduled resume keeps `_trigger: scheduled`.
+
+
+### Sign-in buckets (2026-12-07)
+Saved sign-ins live in two buckets per computer, not per group or app. Studio: `data/auth/builder.json` (sealed by `saved_session.write_state`); every `GroupApp.storage_state_path` points at it, and per-app bookkeeping (`captured_at`, `checked_at`, `last_error`) stays on the app. Runtime: `{ws}__chat_state.json` (every normal run) and `{ws}__builder_state.json` (Studio test runs, `_bucket:"builder"`); per-app keys are `{ws}__{bucket}__{appId}` and map to the bucket file (`session_bucket.js::fileKeyOf`). A person at the screen is asked to sign in to every app of the group; scheduled runs only to the apps the workflow visits. Old per-app files merge in once (newest first) and are removed after a read-back check. Capability flag `session_buckets` in the app layer's `version.json`; an older engine gets per-app staged files. `auth/builder.json` never syncs (`studio_sync_files`).
