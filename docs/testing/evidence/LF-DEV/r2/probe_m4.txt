@@ -1,0 +1,3 @@
+"0 9 31 2 *" refused: This schedule never comes round: that day does not exist (for example 31 February). Pick another day.
+"- - - - -" refused: dom value out of range (1-31): "-"
+"99 99 99 99 99" refused: minute value out of range (0-59): "99"

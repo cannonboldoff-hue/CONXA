@@ -1,0 +1,39 @@
+inputs {}
+ms 11333 images 0 err 
+--- response
+Execution failed at step 2: Step 2 (click) failed: Something unexpected went wrong. (Containing frame could not be located (identity may have changed))
+Page URL: http://127.0.0.1:8098/lf/frames.html?v=noframe
+Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery).
+Step intent: {"action":"click","intent":"activate_control_show_detail","target":{"role":"button","text":"show detail"},"anchors":["show detail","script:const v=new urlsearchparams(location.sea","p#o:"],"frame":{"depth":1}}
+Warning:
+  This app may have been redesigned since this workflow was recorded: 2 of the 2 things this page showed back then are not on it now.
+(run_id: r_mxb1a2re_rv2zc)
+--- page log
+
+--- recovery.log
+{"ts":"2026-12-05T23:18:25.863Z","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","step_index":0,"step_key":"a264859c5f82ba20#1","event":"proof","verdict":"proven","rung":"performed","required":"performed","move":"continue","checks":[{"rung":"performed","witness":"target","answer":"yes"},{"rung":"accepted","witness":"renderer","answer":"cant_tell"}]}
+{"ts":"2026-12-05T23:18:25.865Z","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","step_index":0,"step_key":"a264859c5f82ba20#1","event":"step_decision","type":"navigate","duration_ms":178,"tab":"http://127.0.0.1:8098/lf/frames.html","outcome":"ok"}
+{"ts":"2026-12-05T23:18:31.352Z","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"layer1","ok":false,"duration_ms":0}
+{"ts":"2026-12-05T23:18:33.908Z","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"a11y","ok":false,"duration_ms":2523}
+{"ts":"2026-12-05T23:18:34.194Z","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"transient","ok":false,"duration_ms":275}
+{"ts":"2026-12-05T23:18:34.206Z","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"dialog","ok":false,"duration_ms":10}
+{"ts":"2026-12-05T23:18:34.209Z","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","step_index":1,"step_key":"rec1","event":"step_decision","type":"click","duration_ms":8342,"tab":"http://127.0.0.1:8098/lf/frames.html","outcome":"failed"}
+{"ts":"2026-12-05T23:18:34.213Z","event":"terminal_failure","run_id":"r_mxb1a2re_rv2zc","slug":"lf-frames","error":"Step 2 (click) failed: Something unexpected went wrong. (Containing frame could not be located (identity may have changed))"}
+{"ts":"2026-12-05T23:18:34.218Z","event":"recovery_ceiling_reached","tier":2,"slug":"lf-frames","step_index":1}
+
+--- stderr tail
+{"ts":"2026-12-05T23:18:24.100Z","level":"info","msg":"runtime_bootstrap","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-dolOUF\\.conxa","conxa_data_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-dolOUF\\data","skill_packs_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-dolOUF\\.conxa\\skill-packs","cache_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-dolOUF\\data\\cache","log_file":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-dolOUF\\data\\logs\\runtime.log"}
+{"ts":"2026-12-05T23:18:24.568Z","level":"info","msg":"skill_index_loaded","count":1}
+{"ts":"2026-12-05T23:18:24.575Z","level":"info","msg":"mcp_connected","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-dolOUF\\.conxa","max_recovery_tier":2,"agent_recovery":false}
+{"ts":"2026-12-05T23:18:24.857Z","level":"info","msg":"sync_complete","count":1}
+{"ts":"2026-12-05T23:18:24.888Z","level":"info","msg":"tool_call","tool":"execute_skill"}
+{"ts":"2026-12-05T23:18:24.904Z","level":"info","msg":"execute_start","run_id":"r_mxb1a2re_rv2zc","tool":"execute_skill","run_count":1,"skill":"lf-frames","workspace_id":"lf","total_steps":3,"watch":false,"trigger":"chat","max_recovery_tier":2,"concurrent_runs":1,"tracking":{"enabled":false,"tracking_url_present":false,"tracking_token_present":false,"company_id":"","workspace_id":"lf","sync_endpoint":""}}
+{"ts":"2026-12-05T23:18:24.905Z","level":"info","msg":"tracking_disabled","workspace_id":"","workflow_id":"lf-frames"}
+{"ts":"2026-12-05T23:18:25.280Z","level":"info","msg":"test_phase","run_id":"r_mxb1a2re_rv2zc","phase":"host_lock_acquired","ms":377}
+{"ts":"2026-12-05T23:18:25.448Z","level":"info","msg":"test_phase","run_id":"r_mxb1a2re_rv2zc","phase":"browser_context_ready","ms":545}
+{"ts":"2026-12-05T23:18:25.688Z","level":"info","msg":"test_phase","run_id":"r_mxb1a2re_rv2zc","phase":"step_0_navigate_start","ms":785,"step":0,"path":[0],"step_total":3,"intent":null,"destructive":false,"source_step_key":"a264859c5f82ba20#1"}
+{"ts":"2026-12-05T23:18:25.866Z","level":"info","msg":"test_phase","run_id":"r_mxb1a2re_rv2zc","phase":"step_1_click_start","ms":963,"step":1,"path":[1],"step_total":3,"intent":null,"destructive":false,"source_step_key":"rec1"}
+{"ts":"2026-12-05T23:18:34.210Z","level":"info","msg":"test_phase","run_id":"r_mxb1a2re_rv2zc","phase":"steps_failed:unknown","ms":9307}
+{"ts":"2026-12-05T23:18:34.212Z","level":"error","msg":"execute_failed","run_id":"r_mxb1a2re_rv2zc","skill":"lf-frames","error":"Step 2 (click) failed: Something unexpected went wrong. (Containing frame could not be located (identity may have changed))"}
+{"ts":"2026-12-05T23:18:34.270Z","level":"info","msg":"test_phase","run_id":"r_mxb1a2re_rv2zc","phase":"tracking_flushed","ms":9367}
+

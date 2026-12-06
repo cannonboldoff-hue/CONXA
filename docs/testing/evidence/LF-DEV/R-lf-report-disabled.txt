@@ -1,0 +1,51 @@
+inputs {"client_name":"Acme"}
+ms 14249 images 0 err 
+--- response
+Execution failed at step 4: Step 4 (click) failed: Something unexpected went wrong. (Element is disabled)
+Page URL: http://127.0.0.1:8098/lf/app.html?v=disabled
+Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery).
+Step intent: {"action":"click","intent":"activate_control_show_report","target":{"role":"button","text":"show report","data_testid":"show-report"},"anchors":["show report","h1:reports","label:client name"]}
+Warning:
+  This app may have been redesigned since this workflow was recorded: 2 of the 2 things this page showed back then are not on it now.
+(run_id: r_mxb0p4h7_hlzs7)
+--- page log
+
+--- recovery.log
+Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1},{"selector":"internal:role=button[name=\"Show report\"] >> right-of=internal:text=\"Reports\"","matches":1},{"selector":"#go","matches":1}]}
+{"ts":"2026-12-05T23:02:14.900Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:testid=[data-testid=\"show-report\"]","unique_margin":0.15,"signals":[{"selector":"internal:testid=[data-testid=\"show-report\"]","matches":1},{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1},{"selector":"internal:role=button[name=\"Show report\"] >> right-of=internal:text=\"Reports\"","matches":1},{"selector":"#go","matches":1}]}
+{"ts":"2026-12-05T23:02:15.554Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"layer1","ok":false,"duration_ms":446}
+{"ts":"2026-12-05T23:02:15.590Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:15.860Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:16.248Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:16.583Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:16.809Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:17.000Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:17.194Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:17.445Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:17.713Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:18.036Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:02:18.100Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"a11y","ok":false,"duration_ms":2545}
+{"ts":"2026-12-05T23:02:18.412Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"transient","ok":false,"duration_ms":312}
+{"ts":"2026-12-05T23:02:18.427Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"dialog","ok":false,"duration_ms":13}
+{"ts":"2026-12-05T23:02:18.429Z","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","step_index":3,"step_key":"rec3","event":"step_decision","type":"click","duration_ms":9135,"tab":"http://127.0.0.1:8098/lf/app.html","outcome":"failed"}
+{"ts":"2026-12-05T23:02:18.432Z","event":"terminal_failure","run_id":"r_mxb0p4h7_hlzs7","slug":"lf-report","error":"Step 4 (click) failed: Something unexpected went wrong. (Element is disabled)"}
+{"ts":"2026-12-05T23:02:18.437Z","event":"recovery_ceiling_reached","tier":2,"slug":"lf-report","step_index":3}
+
+--- stderr tail
+{"ts":"2026-12-05T23:02:05.922Z","level":"info","msg":"runtime_bootstrap","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-NTlSd0\\.conxa","conxa_data_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-NTlSd0\\data","skill_packs_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-NTlSd0\\.conxa\\skill-packs","cache_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-NTlSd0\\data\\cache","log_file":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-NTlSd0\\data\\logs\\runtime.log"}
+{"ts":"2026-12-05T23:02:07.260Z","level":"info","msg":"skill_index_loaded","count":1}
+{"ts":"2026-12-05T23:02:07.288Z","level":"info","msg":"mcp_connected","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-NTlSd0\\.conxa","max_recovery_tier":2,"agent_recovery":false}
+{"ts":"2026-12-05T23:02:07.303Z","level":"info","msg":"sync_complete","count":1}
+{"ts":"2026-12-05T23:02:07.339Z","level":"info","msg":"tool_call","tool":"execute_skill"}
+{"ts":"2026-12-05T23:02:07.348Z","level":"info","msg":"execute_start","run_id":"r_mxb0p4h7_hlzs7","tool":"execute_skill","run_count":1,"skill":"lf-report","workspace_id":"lf","total_steps":4,"watch":false,"trigger":"chat","max_recovery_tier":2,"concurrent_runs":1,"tracking":{"enabled":false,"tracking_url_present":false,"tracking_token_present":false,"company_id":"","workspace_id":"lf","sync_endpoint":""}}
+{"ts":"2026-12-05T23:02:07.349Z","level":"info","msg":"tracking_disabled","workspace_id":"","workflow_id":"lf-report"}
+{"ts":"2026-12-05T23:02:08.099Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"host_lock_acquired","ms":751}
+{"ts":"2026-12-05T23:02:08.192Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"browser_context_ready","ms":844}
+{"ts":"2026-12-05T23:02:08.285Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"step_0_navigate_start","ms":937,"step":0,"path":[0],"step_total":4,"intent":null,"destructive":false,"source_step_key":"70c65b92e9c2957f#1"}
+{"ts":"2026-12-05T23:02:08.304Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"step_1_focus_start","ms":956,"step":1,"path":[1],"step_total":4,"intent":null,"destructive":false,"source_step_key":"rec2"}
+{"ts":"2026-12-05T23:02:09.141Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"step_2_type_start","ms":1793,"step":2,"path":[2],"step_total":4,"intent":null,"destructive":false,"source_step_key":"rec2.2"}
+{"ts":"2026-12-05T23:02:09.293Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"step_3_click_start","ms":1945,"step":3,"path":[3],"step_total":4,"intent":null,"destructive":false,"source_step_key":"rec3"}
+{"ts":"2026-12-05T23:02:18.430Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"steps_failed:unknown","ms":11082}
+{"ts":"2026-12-05T23:02:18.431Z","level":"error","msg":"execute_failed","run_id":"r_mxb0p4h7_hlzs7","skill":"lf-report","error":"Step 4 (click) failed: Something unexpected went wrong. (Element is disabled)"}
+{"ts":"2026-12-05T23:02:18.490Z","level":"info","msg":"test_phase","run_id":"r_mxb0p4h7_hlzs7","phase":"tracking_flushed","ms":11142}
+

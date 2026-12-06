@@ -1,0 +1,51 @@
+inputs {"client_name":"Acme"}
+ms 18315 images 0 err 
+--- response
+Execution failed at step 4: Step 4 (click) failed: Another element was covering the target, so the click couldn't land. (locator.click: Timeout 2500ms exceeded.)
+Page URL: http://127.0.0.1:8098/lf/app.html?v=discard
+Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery).
+Step intent: {"action":"click","intent":"activate_control_show_report","target":{"role":"button","text":"show report","data_testid":"show-report"},"anchors":["show report","h1:reports","label:client name"]}
+Warning:
+  This app may have been redesigned since this workflow was recorded: 2 of the 2 things this page showed back then are not on it now.
+(run_id: r_mxb0t7ys_6itxs)
+--- page log
+
+--- recovery.log
+{"ts":"2026-12-05T23:05:19.540Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":0,"step_key":"70c65b92e9c2957f#1","event":"proof","verdict":"proven","rung":"performed","required":"performed","move":"continue","checks":[{"rung":"performed","witness":"target","answer":"yes"},{"rung":"accepted","witness":"renderer","answer":"cant_tell"}]}
+{"ts":"2026-12-05T23:05:19.542Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":0,"step_key":"70c65b92e9c2957f#1","event":"step_decision","type":"navigate","duration_ms":39,"tab":"http://127.0.0.1:8098/lf/app.html","outcome":"ok"}
+{"ts":"2026-12-05T23:05:19.698Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":1,"step_key":"rec2","event":"resolve","outcome":"found","score":0.92,"margin":1,"signal":"internal:role=textbox[name=\"Client name\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=textbox[name=\"Client name\"]","matches":1},{"selector":"internal:role=textbox[name=\"Client name\"] >> right-of=internal:text=\"Reports\"","matches":1},{"selector":"#client","matches":1}]}
+{"ts":"2026-12-05T23:05:22.253Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":1,"step_key":"rec2","event":"proof","verdict":"proven","rung":"performed","required":"performed","move":"continue","checks":[{"rung":"performed","witness":"target","answer":"yes"},{"rung":"accepted","witness":"renderer","answer":"cant_tell"}]}
+{"ts":"2026-12-05T23:05:22.254Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":1,"step_key":"rec2","event":"step_decision","type":"focus","duration_ms":2711,"tab":"http://127.0.0.1:8098/lf/app.html","outcome":"ok"}
+{"ts":"2026-12-05T23:05:22.316Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":2,"step_key":"rec2.2","event":"resolve","outcome":"found","score":0.92,"margin":1,"signal":"internal:role=textbox[name=\"Client name\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=textbox[name=\"Client name\"]","matches":1},{"selector":"internal:role=textbox[name=\"Client name\"] >> right-of=internal:text=\"Reports\"","matches":1},{"selector":"#client","matches":1}]}
+{"ts":"2026-12-05T23:05:22.373Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":2,"step_key":"rec2.2","event":"proof","verdict":"proven","rung":"accepted","required":"accepted","move":"continue","checks":[{"rung":"performed","witness":"target","answer":"yes"},{"rung":"accepted","witness":"target","answer":"yes"}]}
+{"ts":"2026-12-05T23:05:22.374Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":2,"step_key":"rec2.2","event":"step_decision","type":"type","duration_ms":118,"tab":"http://127.0.0.1:8098/lf/app.html","outcome":"ok"}
+{"ts":"2026-12-05T23:05:22.482Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:testid=[data-testid=\"show-report\"]","unique_margin":0.15,"signals":[{"selector":"internal:testid=[data-testid=\"show-report\"]","matches":1},{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1},{"selector":"internal:role=button[name=\"Show report\"] >> right-of=internal:text=\"Reports\"","matches":1},{"selector":"#go","matches":1}]}
+{"ts":"2026-12-05T23:05:25.372Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:testid=[data-testid=\"show-report\"]","unique_margin":0.15,"signals":[{"selector":"internal:testid=[data-testid=\"show-report\"]","matches":1},{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1},{"selector":"internal:role=button[name=\"Show report\"] >> right-of=internal:text=\"Reports\"","matches":1},{"selector":"#go","matches":1}]}
+{"ts":"2026-12-05T23:05:27.952Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"tier1_dismiss_refused_decision_dialog","title":"","buttons":["Close","Keep editing"]}
+{"ts":"2026-12-05T23:05:27.953Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"layer1","ok":false,"duration_ms":5}
+{"ts":"2026-12-05T23:05:27.986Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"resolve","outcome":"found","score":0.93,"margin":1,"signal":"internal:role=button[name=\"Show report\"]","unique_margin":0.15,"signals":[{"selector":"internal:role=button[name=\"Show report\"]","matches":1},{"selector":"internal:text=\"Show report\"","matches":1}]}
+{"ts":"2026-12-05T23:05:30.556Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"a11y","ok":false,"duration_ms":2602}
+{"ts":"2026-12-05T23:05:33.409Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"transient","ok":false,"duration_ms":2853}
+{"ts":"2026-12-05T23:05:35.259Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"recovery_attempt","stage":"dialog","ok":false,"duration_ms":1848}
+{"ts":"2026-12-05T23:05:35.261Z","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","step_index":3,"step_key":"rec3","event":"step_decision","type":"click","duration_ms":12887,"tab":"http://127.0.0.1:8098/lf/app.html","outcome":"failed"}
+{"ts":"2026-12-05T23:05:35.263Z","event":"terminal_failure","run_id":"r_mxb0t7ys_6itxs","slug":"lf-report","error":"Step 4 (click) failed: Another element was covering the target, so the click couldn't land. (locator.click: Timeout 2500ms exceeded.)"}
+{"ts":"2026-12-05T23:05:35.266Z","event":"recovery_ceiling_reached","tier":2,"slug":"lf-report","step_index":3}
+
+--- stderr tail
+{"ts":"2026-12-05T23:05:17.979Z","level":"info","msg":"runtime_bootstrap","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-I3NBvp\\.conxa","conxa_data_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-I3NBvp\\data","skill_packs_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-I3NBvp\\.conxa\\skill-packs","cache_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-I3NBvp\\data\\cache","log_file":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-I3NBvp\\data\\logs\\runtime.log"}
+{"ts":"2026-12-05T23:05:18.417Z","level":"info","msg":"skill_index_loaded","count":1}
+{"ts":"2026-12-05T23:05:18.422Z","level":"info","msg":"mcp_connected","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-I3NBvp\\.conxa","max_recovery_tier":2,"agent_recovery":false}
+{"ts":"2026-12-05T23:05:18.450Z","level":"info","msg":"sync_complete","count":1}
+{"ts":"2026-12-05T23:05:18.483Z","level":"info","msg":"tool_call","tool":"execute_skill"}
+{"ts":"2026-12-05T23:05:18.497Z","level":"info","msg":"execute_start","run_id":"r_mxb0t7ys_6itxs","tool":"execute_skill","run_count":1,"skill":"lf-report","workspace_id":"lf","total_steps":4,"watch":false,"trigger":"chat","max_recovery_tier":2,"concurrent_runs":1,"tracking":{"enabled":false,"tracking_url_present":false,"tracking_token_present":false,"company_id":"","workspace_id":"lf","sync_endpoint":""}}
+{"ts":"2026-12-05T23:05:18.497Z","level":"info","msg":"tracking_disabled","workspace_id":"","workflow_id":"lf-report"}
+{"ts":"2026-12-05T23:05:18.918Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"host_lock_acquired","ms":422}
+{"ts":"2026-12-05T23:05:19.103Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"browser_context_ready","ms":607}
+{"ts":"2026-12-05T23:05:19.505Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"step_0_navigate_start","ms":1009,"step":0,"path":[0],"step_total":4,"intent":null,"destructive":false,"source_step_key":"70c65b92e9c2957f#1"}
+{"ts":"2026-12-05T23:05:19.543Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"step_1_focus_start","ms":1047,"step":1,"path":[1],"step_total":4,"intent":null,"destructive":false,"source_step_key":"rec2"}
+{"ts":"2026-12-05T23:05:22.255Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"step_2_type_start","ms":3759,"step":2,"path":[2],"step_total":4,"intent":null,"destructive":false,"source_step_key":"rec2.2"}
+{"ts":"2026-12-05T23:05:22.374Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"step_3_click_start","ms":3878,"step":3,"path":[3],"step_total":4,"intent":null,"destructive":false,"source_step_key":"rec3"}
+{"ts":"2026-12-05T23:05:35.262Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"steps_failed:timeout","ms":16766}
+{"ts":"2026-12-05T23:05:35.263Z","level":"error","msg":"execute_failed","run_id":"r_mxb0t7ys_6itxs","skill":"lf-report","error":"Step 4 (click) failed: Another element was covering the target, so the click couldn't land. (locator.click: Timeout 2500ms exceeded.)"}
+{"ts":"2026-12-05T23:05:35.304Z","level":"info","msg":"test_phase","run_id":"r_mxb0t7ys_6itxs","phase":"tracking_flushed","ms":16808}
+

@@ -1,0 +1,15 @@
+== chat
+"[\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\"]"
+
+== my-workflows
+"[\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\"]"
+
+== publish
+"[\"Publish Skill Package\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Skills\",\"Each skill releases on its own.\",\"C:\\\\Users\\\\kiran\\\\.conxa-build-studio-dev\\\\accounts\\\\dev-org\\\\output\\\\skill_package\\\\wrk_local-plugin\"]"
+
+== app-maps
+"[\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\"]"
+
+== settings
+"[\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\",\"Recorded · ready to compile\"]"
+

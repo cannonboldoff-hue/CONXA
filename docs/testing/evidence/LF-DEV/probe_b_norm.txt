@@ -1,0 +1,19 @@
+गोवा ["दिल्ली"] strict=false => दिल्ली | note: null
+गोवा ["दिल्ली"] strict=true => दिल्ली | note: null
+गोवा ["दिल्ली","Other"] strict=false => दिल्ली | note: null
+गोवा ["दिल्ली","Other"] strict=true => दिल्ली | note: null
+A+ ["A-","B+"] strict=false => A- | note: null
+A+ ["A-","B+"] strict=true => A- | note: null
+-500 ["500","1000"] strict=false => 500 | note: null
+-500 ["500","1000"] strict=true => 500 | note: null
+500 ["-500","5000"] strict=false => -500 | note: null
+500 ["-500","5000"] strict=true => -500 | note: null
+500 ["500.75","5000"] strict=false => 500.75 | note: You asked for "500". I picked "500.75" (closest match).
+500 ["500.75","5000"] strict=true => null | note: -
+500 ["1,500","5,000"] strict=false => 1,500 | note: You asked for "500". I picked "1,500" (closest match).
+500 ["1,500","5,000"] strict=true => null | note: -
+José ["Jos","Zed"] strict=false => Jos | note: null
+José ["Jos","Zed"] strict=true => Jos | note: null
+Applicable ["Not Applicable","Other"] strict=false => Not Applicable | note: You asked for "Applicable". I picked "Not Applicable" (closest match).
+Applicable ["Not Applicable","Other"] strict=true => null | note: -
+keys true true true

@@ -1,0 +1,12 @@
+"99 99 99 99 99" refused: minute value out of range (0-59): "99"
+"- - - - -" refused: dom value out of range (1-31): "-"
+"0 9 31 2 *" next null
+"0 9 31 * *" next Sun May 31 2026 09:00
+"* * * * *" next Wed Apr 01 2026 00:01
+"0 9 30 2 *" next null
+"5-1 * * * *" refused: minute value out of range (0-59): "5-1"
+"*/0 * * * *" refused: invalid step "/0" in minute field "*/0"
+"abc" refused: cron needs exactly 5 fields (m h dom mon dow), got 1: "abc"
+"0 9 31 2 *" ACCEPTED id sch_cdb640f5634b next_run_at null
+"- - - - -" refused: dom value out of range (1-31): "-"
+"99 99 99 99 99" refused: minute value out of range (0-59): "99"

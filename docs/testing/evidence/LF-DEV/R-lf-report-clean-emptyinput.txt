@@ -1,0 +1,15 @@
+inputs {"client_name":""}
+ms 1829 images 0 err isError
+--- response
+Skill lf-report is missing required input(s): client_name. Call get_skill_inputs first.
+--- page log
+
+--- recovery.log
+
+--- stderr tail
+{"ts":"2026-12-05T23:12:10.461Z","level":"info","msg":"runtime_bootstrap","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-ia9ymB\\.conxa","conxa_data_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-ia9ymB\\data","skill_packs_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-ia9ymB\\.conxa\\skill-packs","cache_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-ia9ymB\\data\\cache","log_file":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-ia9ymB\\data\\logs\\runtime.log"}
+{"ts":"2026-12-05T23:12:10.988Z","level":"info","msg":"skill_index_loaded","count":1}
+{"ts":"2026-12-05T23:12:10.997Z","level":"info","msg":"mcp_connected","version":"0.0.0-dev","conxa_dir":"C:\\Users\\kiran\\AppData\\Local\\Temp\\conxa-lf-ia9ymB\\.conxa","max_recovery_tier":2,"agent_recovery":false}
+{"ts":"2026-12-05T23:12:11.079Z","level":"info","msg":"sync_complete","count":1}
+{"ts":"2026-12-05T23:12:11.116Z","level":"info","msg":"tool_call","tool":"execute_skill"}
+

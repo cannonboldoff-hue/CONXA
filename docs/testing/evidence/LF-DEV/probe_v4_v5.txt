@@ -1,0 +1,19 @@
+V5 wrapped dict: 200 {'version': '1.0.1', 'status': 'waiting_for_admin', 'release_notes': 'Fixed by AI at step 2'}
+V5 admin release: 200
+V5 released execution.json: b'{"steps": [{"type": "click", "selector": "#a"}, {"type": "click", "selector": "#b2"}, {"type": "fill", "selector": "#c",'
+.V5 undeclared step 422 {'detail': 'ai_fix_changed_earlier_step', 'message': 'ai_fix_changed_earlier_step', 'request_id': '0465cd6647c1c1ec8e2ac4bd'}
+V5 claims whole range, replaces all 200 {'version': '1.0.1', 'status': 'waiting_for_admin', 'release_notes': 'Fixed by AI at step 1 (3 steps)'}
+V5 extra handler fields 200 {'version': '1.0.2', 'status': 'waiting_for_admin', 'release_notes': 'Fixed by AI at step 2'}
+.V4 put /api/v1/audit-events 405
+V4 put /api/v1/audit-events/evt_fb020150a00a4105a823dab23d145ca5 404
+V4 patch /api/v1/audit-events 405
+V4 patch /api/v1/audit-events/evt_fb020150a00a4105a823dab23d145ca5 404
+V4 delete /api/v1/audit-events 405
+V4 delete /api/v1/audit-events/evt_fb020150a00a4105a823dab23d145ca5 404
+V4 post /api/v1/audit-events 405
+V4 post /api/v1/audit-events/evt_fb020150a00a4105a823dab23d145ca5 404
+V4 entries 8 -> 8
+V4 routes with audit: []
+3 passed, 1 warning in 6.48s
+destructive flag dropped accepted, n= 1
+AI-built step keys: ['identity_bundle', 'intent', 'origin', 'tab', 'target', 'type'] destructive= None bundle destructive= False
