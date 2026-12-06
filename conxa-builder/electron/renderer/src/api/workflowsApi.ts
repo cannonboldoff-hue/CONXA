@@ -470,3 +470,13 @@ export function testWorkflow(
     }),
   )
 }
+
+export type NameCheck = { available: boolean | null; reason?: 'taken' | 'offline' | 'local_only' }
+/** Is this workflow name free? `available: null` means it could not be checked (offline, or sync is off). */
+export const workflowNameCheck = (name: string, excludeWorkflowId?: string) =>
+  cmd<NameCheck>('workflow_name_check', { name, exclude_workflow_id: excludeWorkflowId })
+
+export type WorkflowMarks = { pinned: string[]; archived: string[] }
+export const workflowMarks = () => cmd<WorkflowMarks>('workflow_marks')
+export const workflowPin = (workflowId: string, pinned: boolean) => cmd<WorkflowMarks>('workflow_pin', { workflow_id: workflowId, pinned })
+export const workflowArchive = (workflowId: string, archived: boolean) => cmd<WorkflowMarks>('workflow_archive', { workflow_id: workflowId, archived })

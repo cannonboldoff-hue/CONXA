@@ -287,3 +287,25 @@ def test_private_addresses_are_refused_as_storage():
 
 def test_merge_log_keeps_every_line_once():
     assert merge_log(b"a\nb\n", b"a\nc\n") == b"a\nb\nc\n"
+
+
+def test_one_live_name_per_company_and_a_name_check_that_agrees(world):
+    from conxa_core.slugs import name_key
+
+    assert name_key("  Ｑuote   FROM A ") == name_key("quote from a")
+    world.on("cloud")
+    access.set_group_access(ORG, "g1", {"sam@x.test": ALL, "kim@x.test": ALL})
+    sha = hashlib.sha256(b"x").hexdigest()
+    client.post("/api/v1/studio-sync/files", json={"sha": sha, "content_base64": base64.b64encode(b"x").decode()},
+                headers={"Authorization": "Bearer sam@x.test|member|studio"})
+    body = {"group_id": "g1", "files": {"skill.json": sha}, "name": "Month End"}
+    assert _commit("sam@x.test", "workflow:w1", body).status_code == 200
+    taken = _commit("kim@x.test", "workflow:w2", {**body, "name": "  month   end "})
+    assert taken.status_code == 409 and taken.json()["detail"] == "name_taken"
+    assert _commit("kim@x.test", "workflow:w2", {**body, "name": "Other"}).status_code == 200
+    assert _commit("sam@x.test", "workflow:w1", {**body, "base_rev": 1, "name": "Month End 2"}).status_code == 200  # rename
+    kim = {"Authorization": "Bearer kim@x.test|member|studio"}
+    check = lambda q: client.get(f"/api/v1/workflows/name-check?{q}", headers=kim).json()  # noqa: E731
+    assert check("name=MONTH END 2")["available"] is False
+    assert check("name=month end 2&exclude=w1")["available"] is True
+    assert check("name=Month End")["available"] is True  # w1 was renamed away

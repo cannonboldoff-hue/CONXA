@@ -1033,3 +1033,16 @@ A new sidebar entry, **App maps** (`/app-maps`, `AppMapPage`), under Build Insta
 
 **Approve state in the workflow chat (2026-11-30):** once approved, the next-step row under the chat shows a green, disabled **✓ Approved** button. A change or a new test run brings the orange **Approve** back. A practice demo shows the same state, but nothing is signed off and Publish is not offered.
 
+## 15. Shell redesign: two tabs (2026-12-06)
+
+- **Tabs.** The sidebar top is a tab control, Chat and Builder. A tab appears only if the server says the person may use it (`can_chat`, `can_build`, or roles and group permissions as a fallback). One tab means no control. With neither, a blocking screen reads "Ask your admin for access". A page in a tab the person lacks redirects to the one they have. The last tab is remembered; Ctrl N means a new chat in Chat and a new workflow in Builder.
+- **Chat tab.** New chat, My workflows, Schedule, then Pinned and Chats (each row has Pin, Rename, Archive; no Delete). A chat answers in plain words and can propose a workflow with its fields filled in; only the person's Run or Schedule it button acts. Chats made before the tabs keep opening as planning chats.
+- **My workflows.** A searchable list; each row opens a workflow page with its fields, one Run button (the screen's only accent), and quiet Run from a list and Schedule. Running shows a live log in plain words with a Details view behind it; a popup question shows all choices equally, with Stop this run. Done (shown only when the run has ended) closes the run's browser and returns to the form; Run again repeats. Only one run at a time: another workflow's Run is disabled with a link to the open one.
+- **Browser.** It slides in from the right; the page stays hidden until the slide ends and is placed once. With reduced motion it just appears. For a run the pane's close button only hides it.
+- **Schedule.** List of schedules with last result (glyph and words), Remove behind a confirm, and New schedule (workflow, fields, time of day, weekdays only).
+- **Builder tab.** New workflow, App maps, Search, Pinned, then group headings (plain text, not links) with their workflows. New workflow asks Name, Group (only groups the person may build in), Start address; the name is checked 400 ms after typing (amber note if taken, offline never blocks). Publish and New group are gone; Approve sends the workflow to the admin.
+- **Settings > Archived.** Archived chats and workflows with Unarchive; workflows also offer Delete for good (builders only).
+- **Footer.** "Up to date · just now", a separate Sync now button, plain offline and failed lines.
+- **Bell.** In the title bar; neutral count badge; a popover list, newest first, Mark all as read; opening it hides the browser like any dialog.
+- **Not built yet** (waiting on the backend): sign-in checklist per group, sign-in expiry and carry-on choices, paused and unattended run rows, folder trigger, draft save status and version list, update banner.
+

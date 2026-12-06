@@ -347,6 +347,9 @@ def _index_path() -> Path:
     return _chats_dir() / "index.json"
 
 
+_CHAT_DEFAULTS: dict[str, Any] = {"pinned": False, "archived": False, "title_locked": False, "mode": "plan"}
+
+
 def list_chats() -> list[dict[str, Any]]:
     try:
         data = json.loads(_index_path().read_text(encoding="utf-8"))
@@ -354,6 +357,9 @@ def list_chats() -> list[dict[str, Any]]:
         return []
     chats = data.get("chats") if isinstance(data, dict) else None
     rows = [c for c in chats if isinstance(c, dict) and c.get("id")] if isinstance(chats, list) else []
+    for c in rows:  # rows made before the shell redesign are planning chats
+        for k, v in _CHAT_DEFAULTS.items():
+            c.setdefault(k, v)
     return sorted(rows, key=lambda c: str(c.get("updated_at") or ""), reverse=True)
 
 
@@ -369,9 +375,12 @@ def _write_index(chats: list[dict[str, Any]]) -> None:
         pass
 
 
-def create_chat(title: str = "New chat") -> dict[str, Any]:
+def create_chat(title: str = "New chat", mode: str = "plan") -> dict[str, Any]:
     now = _now()
-    chat = {"id": new_id("chat"), "title": (title or "New chat").strip()[:80] or "New chat", "created_at": now, "updated_at": now}
+    chat = {
+        "id": new_id("chat"), "title": (title or "New chat").strip()[:80] or "New chat", "created_at": now, "updated_at": now,
+        **{**_CHAT_DEFAULTS, "mode": mode if mode in ("run", "plan") else "plan"},
+    }
     _write_index([chat] + [c for c in list_chats()])
     return chat
 
@@ -381,9 +390,40 @@ def touch_chat(chat_id: str, *, title: str | None = None) -> None:
     for c in chats:
         if c.get("id") == chat_id:
             c["updated_at"] = _now()
-            if title:
+            if title and not c.get("title_locked"):
                 c["title"] = title.strip()[:80]
     _write_index(chats)
+
+
+def title_from(text: str) -> str:
+    """First words of a message, cut on a word boundary at 40 characters."""
+    text = " ".join(text.split())
+    if len(text) <= 40:
+        return text
+    return (text[:40].rsplit(" ", 1)[0] or text[:40]) + "…"
+
+
+def set_chat_flag(chat_id: str, field: str, value: bool) -> dict[str, Any] | None:
+    if field not in ("pinned", "archived"):
+        raise ValueError(field)
+    chats = list_chats()
+    hit = next((c for c in chats if c.get("id") == chat_id), None)
+    if hit:
+        hit[field] = bool(value)
+        _write_index(chats)
+    return hit
+
+
+def set_auto_title(chat_id: str, title: str) -> dict[str, Any] | None:
+    """A made-up title; never replaces one the person typed."""
+    title = title.strip()[:80]
+    chats = list_chats()
+    hit = next((c for c in chats if c.get("id") == chat_id), None)
+    if hit and title and not hit.get("title_locked"):
+        hit["title"] = title
+        _write_index(chats)
+        return hit
+    return None
 
 
 def rename_chat(chat_id: str, title: str) -> dict[str, Any] | None:
@@ -395,6 +435,7 @@ def rename_chat(chat_id: str, title: str) -> dict[str, Any] | None:
     for c in chats:
         if c.get("id") == chat_id:
             c["title"] = title
+            c["title_locked"] = True
             hit = c
     if hit:
         _write_index(chats)

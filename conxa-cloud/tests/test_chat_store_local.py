@@ -1,0 +1,152 @@
+"""Shell redesign: chat rows (pin, archive, locked titles, mode), chat history staying on the computer, and the
+run chat saving its turns without changing what the model is sent."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+
+import pytest
+
+_PY_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "conxa-builder", "python"))
+sys.path.insert(0, _PY_DIR)
+
+from conxa_core.config import settings  # noqa: E402
+from conxa_core.studio_sync_files import allowed_path  # noqa: E402
+from conxa_compile.conversation import thread_store as ts  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _data(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+
+
+def test_pin_archive_and_rename_lock():
+    chat = ts.create_chat("New chat", "run")
+    assert chat["mode"] == "run" and chat["pinned"] is False and chat["archived"] is False and chat["title_locked"] is False
+    assert ts.set_chat_flag(chat["id"], "pinned", True)["pinned"] is True
+    assert ts.set_chat_flag(chat["id"], "archived", True)["archived"] is True
+    with pytest.raises(ValueError):
+        ts.set_chat_flag(chat["id"], "title", True)
+    assert ts.set_auto_title(chat["id"], "Pay invoices")["title"] == "Pay invoices"
+    ts.rename_chat(chat["id"], "Mine")
+    assert ts.set_auto_title(chat["id"], "Robot title") is None
+    ts.touch_chat(chat["id"], title="Another")
+    assert ts.list_chats()[0]["title"] == "Mine" and ts.list_chats()[0]["title_locked"] is True
+
+
+def test_old_rows_read_as_planning_chats():
+    (settings.data_dir / "chats").mkdir()
+    (settings.data_dir / "chats" / "index.json").write_text(
+        json.dumps({"chats": [{"id": "chat_old", "title": "Old", "created_at": "a", "updated_at": "a"}]}), encoding="utf-8")
+    row = ts.list_chats()[0]
+    assert (row["mode"], row["pinned"], row["archived"], row["title_locked"]) == ("plan", False, False, False)
+
+
+def test_title_is_cut_on_a_word():
+    assert ts.title_from("short one") == "short one"
+    assert ts.title_from("please download every invoice for last quarter now") == "please download every invoice for last…"
+
+
+def test_chat_history_and_workflow_marks_never_sync():
+    for path in ("chats/index.json", "chats/chat_x.jsonl", "shell/workflow_marks.json", "shell/notifications.json"):
+        for kind in ("private", "workflow", "group"):
+            assert not allowed_path(kind, path), (kind, path)
+    assert allowed_path("private", "answer_memory.json")
+
+
+def test_chat_commands_filter_archived_and_flag():
+    from handlers.conversation import ConversationMixin
+
+    b = ConversationMixin()
+    one = b.cmd_chat_create({"mode": "run"}, "r")["chat"]
+    two = b.cmd_chat_create({"mode": "nonsense"}, "r")["chat"]
+    assert one["mode"] == "run" and two["mode"] == "plan"
+    b.cmd_chat_archive({"chat_id": one["id"], "archived": True}, "r")
+    assert [c["id"] for c in b.cmd_chat_list({}, "r")["chats"]] == [two["id"]]
+    assert [c["id"] for c in b.cmd_chat_list({"archived": True}, "r")["chats"]] == [one["id"]]
+    assert b.cmd_chat_pin({"chat_id": two["id"], "pinned": True}, "r")["chat"]["pinned"] is True
+
+
+FLOWS = [{"workspace_id": "w", "skill": "pay", "name": "Pay invoice", "description": "",
+          "inputs": [{"name": "invoice", "label": "Invoice number"}]}]
+
+
+def _app(monkeypatch, asked):
+    from conxa_compile import computer_runtime as cr
+    from handlers import my_workflows
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    monkeypatch.setattr(cr, "home", lambda: settings.data_dir)
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
+    monkeypatch.setattr(my_workflows, "_emit_event", lambda *a, **k: asked.setdefault("events", []).append(k))
+
+    class App(MyWorkflowsMixin):
+        def _ask_running_ai(self, payload, task="run_chat"):
+            asked.setdefault(task, []).append(json.dumps(payload, sort_keys=True))
+            if task == "chat_title":
+                return {"title": "  Pay *an* invoice. "}
+            return {"tool": "run", "workflow": 1, "inputs": {"invoice": "INV-7"}}
+
+        def _running_ai(self):
+            return None
+
+        def _chat_is_local(self):
+            return False
+
+    return App()
+
+
+def test_run_chat_saves_both_turns_names_the_chat_and_sends_the_model_the_same(monkeypatch):
+    asked: dict = {}
+    app = _app(monkeypatch, asked)
+    chat = ts.create_chat("New chat", "run")
+    app.cmd_run_chat({"message": "pay INV-7 please"}, "1")
+    app.cmd_run_chat({"message": "pay INV-7 please", "chat_id": chat["id"]}, "2")
+    assert asked["run_chat"][0] == asked["run_chat"][1]
+    items = ts.read_raw(f"chat:{chat['id']}")
+    assert [i["kind"] for i in items] == ["user_message", "assistant_message"]
+    assert items[1]["reply"]["tool"] == "run"
+    for _ in range(50):
+        if asked.get("events"):
+            break
+        time.sleep(0.05)
+    assert ts.list_chats()[0]["title"] == "Pay an invoice"
+    assert asked["chat_title"] == [json.dumps({"user_text": "pay INV-7 please"}, sort_keys=True)]
+    assert asked["events"][0]["phase"] == "chat_title"
+    app.cmd_run_chat({"message": "second", "chat_id": chat["id"]}, "3")
+    assert len(asked["chat_title"]) == 1  # only the first reply names the chat
+
+
+def test_private_bundle_carries_no_chats_and_ignores_old_copies():
+    from services import studio_sync
+
+    ts.create_chat("New chat", "run")
+    (settings.data_dir / "answer_memory.json").write_text("{}", encoding="utf-8")
+    assert set(studio_sync._private_files()) == {"answer_memory.json"}
+    studio_sync.apply_bundle("private:u1", {"chats/index.json": b"{}", "answer_memory.json": b"{}"})
+    assert not any(c["title"] == "x" for c in ts.list_chats())
+
+
+def test_workflow_pin_and_archive_persist_locally_and_never_sync(monkeypatch):
+    from conxa_compile.conversation import workflow_marks as wm
+    from conxa_core.models.workflow import Workflow
+    from conxa_core.storage.group_store import create_group
+    from conxa_core.storage.workflow_store import save_workflow
+    from handlers.workflows import WorkflowsMixin
+
+    monkeypatch.setattr(settings, "database_url", "")
+    g = create_group("Sales")
+    wf = save_workflow(Workflow(id="wf_a", slug="a", name="Alpha", group_id=g.id, target_url="https://x.test", workspace_id="w"))
+    app = WorkflowsMixin()
+    assert app.cmd_workflow_pin({"workflow_id": wf.id, "pinned": True}, "r") == {"pinned": [wf.id], "archived": []}
+    assert app.cmd_workflow_archive({"workflow_id": wf.id, "archived": True}, "r")["archived"] == [wf.id]
+    assert wm.read() == {"pinned": [wf.id], "archived": [wf.id]}
+    assert app.cmd_workflow_pin({"workflow_id": wf.id, "pinned": False}, "r")["pinned"] == []
+    with pytest.raises(Exception):
+        app.cmd_workflow_pin({"workflow_id": "wf_nope", "pinned": True}, "r")
+    with pytest.raises(Exception) as dup:  # a second workflow with the same name is refused on this computer
+        app.cmd_create_workflow({"name": " alpha ", "group_id": g.id}, "r")
+    assert getattr(dup.value, "code", "") == "name_taken"

@@ -489,7 +489,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
           </div>
         )}
         {approved && typeof item.build_error === 'string' && item.build_error && <p className="mt-2 text-xs text-status-warn">▲ Approved, but packaging it failed: {item.build_error}</p>}
-        {approved && <p className="mt-1 text-xs text-[var(--text-meta)]">Approving doesn’t publish anything on its own.</p>}
+        {approved && <p className="mt-1 text-xs text-[var(--text-meta)]">Approved. It goes to your admin, who releases it to groups. You can run it from My workflows.</p>}
       </CardShell>
     )
   }

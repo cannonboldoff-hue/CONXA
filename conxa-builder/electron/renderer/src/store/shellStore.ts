@@ -8,6 +8,7 @@ import {
   parsePanels,
   type PersistedPanels,
 } from '@/lib/panels'
+import { loadMode, saveMode, type ShellMode } from '@/lib/shellMode'
 import { browserOpen, useBrowserStore } from '@/store/browserStore'
 
 // Storage can be empty, blocked or throw (private window, cleared site data) — the shell must
@@ -28,13 +29,19 @@ function save(p: PersistedPanels) {
   }
 }
 
-export type SettingsTab = 'account' | 'usage' | 'testing' | 'about'
+export type SettingsTab = 'account' | 'usage' | 'testing' | 'archived' | 'about'
 
 /** `group_id` wins over `group` (a name), so two groups called the same never get mixed up. */
 export type WorkflowDraft = { name?: string; group?: string; group_id?: string; starting_page?: string }
 
 type ShellState = PersistedPanels & {
   windowWidth: number
+  /** Which sidebar tab the person is in; remembered between launches. */
+  mode: ShellMode
+  /** Last page visited in each tab (this session only), so a tab switch lands where they left off. */
+  lastPath: Partial<Record<ShellMode, string>>
+  setMode: (m: ShellMode) => void
+  setLastPath: (m: ShellMode, path: string) => void
   searchOpen: boolean
   settingsOpen: boolean
   settingsTab: SettingsTab
@@ -69,6 +76,14 @@ export const useShellStore = create<ShellState>((set, get) => {
   return {
     ...load(),
     windowWidth: typeof window === 'undefined' ? 1440 : window.innerWidth,
+    mode: loadMode(),
+    lastPath: {},
+    setMode: (mode) => {
+      if (get().mode === mode) return
+      set({ mode })
+      saveMode(mode)
+    },
+    setLastPath: (m, path) => set({ lastPath: { ...get().lastPath, [m]: path } }),
     searchOpen: false,
     settingsOpen: false,
     settingsTab: 'account',

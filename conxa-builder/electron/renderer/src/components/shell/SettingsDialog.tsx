@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { companyAi, testCompanyAi, type AiJob } from '@/api/companyAiApi'
 import { getStudioSettings, setStudioSettings } from '@/api/conversationApi'
 import { errorMessage } from '@/api/workflowApi'
+import { ArchivedTab } from '@/components/shell/ArchivedTab'
 import { EntitlementMeters } from '@/components/EntitlementMeters'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -20,6 +21,7 @@ const TABS: { id: SettingsTab; label: string; blurb: string }[] = [
   { id: 'account', label: 'Account', blurb: 'The account you are signed in with on this machine.' },
   { id: 'usage', label: 'Usage', blurb: 'What this workspace has used so far.' },
   { id: 'testing', label: 'Testing', blurb: 'How tests behave after something fails.' },
+  { id: 'archived', label: 'Archived', blurb: 'Chats and workflows you archived. Unarchive puts them back in the sidebar.' },
   { id: 'about', label: 'About', blurb: 'Details to include when you contact support.' },
 ]
 
@@ -290,6 +292,7 @@ export function SettingsDialog() {
             {current.id === 'account' && <AccountTab />}
             {current.id === 'usage' && <EntitlementMeters />}
             {current.id === 'testing' && <TestingTab />}
+            {current.id === 'archived' && <ArchivedTab />}
             {current.id === 'about' && <AboutTab />}
           </div>
         </div>

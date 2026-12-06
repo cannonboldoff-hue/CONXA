@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { flowDoAction, type Lifecycle } from '@/api/conversationApi'
 import { Button } from '@/components/ui/button'
@@ -10,7 +9,6 @@ import { ACTION_INFO } from '@/lib/actions'
  *  Typing the same thing in chat runs the same action — this is just the discoverable version. */
 export function ActionStrip({ workflowId, lifecycle }: { workflowId: string; lifecycle: Lifecycle | undefined }) {
   const { busy, run } = useFlowAction(workflowId)
-  const navigate = useNavigate()
   const openEdit = useOpenEdit(`wf:${workflowId}`)
   const actions = (lifecycle?.allowed_actions ?? []).filter((a) => ACTION_INFO[a]?.strip)
   // No button to show, but "checking" is a wait the person should see: nothing else on screen says why Test isn't there yet.
@@ -20,7 +18,6 @@ export function ActionStrip({ workflowId, lifecycle }: { workflowId: string; lif
     const info = ACTION_INFO[id]
     if (info.kind === 'nav') {
       if (info.target === 'edit') openEdit?.()
-      else navigate('/publish')
       return
     }
     void run(async () => {

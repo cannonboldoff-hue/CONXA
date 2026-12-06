@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { useNavigate, useMatch } from 'react-router-dom'
 import { useShellData } from '@/hooks/useShellData'
 import { useShellStore } from '@/store/shellStore'
+import { HOME } from '@/lib/shellMode'
 
 /**
- * Shell keyboard map (Panels mockup): Ctrl K search, Ctrl N new workflow, Ctrl \ fold
+ * Shell keyboard map (Panels mockup): Ctrl K search, Ctrl N a new chat or workflow (whichever tab you are in), Ctrl \ fold
  * navigation, Ctrl . fold inspector, Ctrl E open Human Edit for this workflow. Esc is left to
  * dialogs and sheets (Radix handles it) — it never stops a run.
  */
@@ -23,7 +24,7 @@ export function useShellShortcuts() {
         setSearchOpen(true)
       } else if (key === 'n') {
         e.preventDefault()
-        navigate('/new')
+        navigate(HOME[useShellStore.getState().mode])
       } else if (key === '\\') {
         e.preventDefault()
         toggleNav()

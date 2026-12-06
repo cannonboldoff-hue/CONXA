@@ -36,7 +36,7 @@ export const startList = (w: MyWorkflow, path: string, match: Record<string, str
   cmd<ListStart>('list_start', { ...target(w, path), match, readings, restart })
 
 /** Runs exactly one row. */
-export const stepList = (batchId: string) => cmd<ListProgress>('list_step', { batch_id: batchId })
+export const stepList = (batchId: string, logId?: string) => cmd<ListProgress>('list_step', { batch_id: batchId, log_id: logId })
 
 /** At the set time Conxa takes the newest list in the folder and runs it, even with Conxa closed. `cron` is "M H * * *" or "M H * * 1-5". */
 export const scheduleList = (w: MyWorkflow, path: string, folder: string, cron: string, match: Record<string, string>, readings: Readings) =>

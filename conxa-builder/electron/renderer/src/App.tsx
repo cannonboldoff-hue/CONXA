@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { cmd, type UpdateCheckResult } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
@@ -12,6 +12,7 @@ import { BootstrapScreen } from '@/pages/BootstrapScreen'
 import { UpdateRequiredScreen } from '@/pages/UpdateRequiredScreen'
 import { LegalGateScreen, type LegalStatus } from '@/pages/LegalGateScreen'
 import { accessMe } from '@/api/accessApi'
+import { HOME, allowedModes, modeForPath } from '@/lib/shellMode'
 import { fetchWorkflow } from '@/api/workflowsApi'
 import { useShellStore } from '@/store/shellStore'
 
@@ -21,8 +22,10 @@ import { HumanEditPage } from '@/pages/HumanEditPage'
 import { InspectorPage } from '@/pages/InspectorPage'
 import { HumanEditListPage } from '@/pages/HumanEditListPage'
 import { AppMapPage } from '@/pages/AppMapPage'
-import { PublishPage } from '@/pages/PublishPage'
 import { MyWorkflowsPage } from '@/pages/MyWorkflowsPage'
+import { MyWorkflowRunPage } from '@/pages/MyWorkflowRunPage'
+import { SchedulePage } from '@/pages/SchedulePage'
+import { ScheduleNewPage } from '@/pages/ScheduleNewPage'
 import { ChatPage } from '@/pages/ChatPage'
 import { NewWorkflowPage } from '@/pages/NewWorkflowPage'
 import { FirstLaunchPage } from '@/pages/FirstLaunchPage'
@@ -91,35 +94,42 @@ function LegalGate({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Only a person with a Builder seat uses Build Studio. The cloud refuses everything else on its
- * side; this says why in plain words. Offline is let through: the work on this computer is theirs.
+ * What a person sees depends on what their admin gave them: Chat, Builder or both (the sidebar shows
+ * only those tabs). With neither, or after removal, this says why in plain words. Offline is let
+ * through: the work on this computer is theirs.
  */
 function AccessGate({ children, onSignOut }: { children: React.ReactNode; onSignOut: () => void }) {
   const q = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 })
 
   if (q.isPending) return <SplashScreen />
   const removed = (q.error as { code?: string } | null)?.code === 'account_revoked' || q.data?.status === 'revoked'
-  const noSeat = q.data && !q.data.is_admin && !q.data.roles.builder
-  if (!removed && !noSeat) return <>{children}</>
-  // No Builder seat but allowed to run something: the app is just their workflows.
-  if (!removed && Object.values(q.data?.groups ?? {}).some((perms) => perms.includes('run'))) {
-    return <MyWorkflowsPage onSignOut={onSignOut} />
-  }
+  const noAccess = !!q.data && allowedModes(q.data).length === 0
+  if (!removed && !noAccess) return <>{children}</>
 
   return (
     <BlockingNotice
-      title={removed ? 'Your access was removed' : "You don't have a Builder seat yet"}
+      title={removed ? 'Your access was removed' : 'Ask your admin for access'}
       body={
         removed
           ? 'Your workspace admin removed your access to Conxa.'
-          : 'Ask your workspace admin to give you a Builder seat, then try again.'
+          : 'Your admin decides who can use Chat and who can build workflows. Ask them to give you access, then open Conxa again.'
       }
-      detail="If you belong to a company workspace, sign in again and choose your company."
+      detail={removed ? 'If you belong to a company workspace, sign in again and choose your company.' : undefined}
       actionLabel="Sign out"
       onAction={onSignOut}
       disabled={false}
     />
   )
+}
+
+/** A page in a tab the person was not given sends them to the tab they have. */
+function ModeGate({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation()
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
+  const allowed = allowedModes(me)
+  const mode = modeForPath(pathname)
+  if (mode && allowed.length > 0 && !allowed.includes(mode)) return <Navigate to={HOME[allowed[0]]} replace />
+  return <>{children}</>
 }
 
 function BlockingNotice({
@@ -174,12 +184,16 @@ function OpenSettings() {
   return <Navigate to="/" replace />
 }
 
-/** `/` has no id to route on — new chat is the home, unless there is nothing in the workspace yet:
- * then the first-launch screen explains how to start. */
+/** `/` goes to the tab the person used last (if they still have it); with nothing in the workspace yet,
+ * the first-launch screen explains how to start. */
 function DefaultRedirect() {
   const { groups, loading, failed } = useShellData()
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
+  const last = useShellStore((s) => s.mode)
   if (loading) return null
-  return <Navigate to={groups.length === 0 && !failed ? '/welcome' : '/chat'} replace />
+  const allowed = allowedModes(me)
+  const mode = allowed.includes(last) ? last : (allowed[0] ?? 'chat')
+  return <Navigate to={mode === 'builder' && groups.length === 0 && !failed ? '/welcome' : HOME[mode]} replace />
 }
 
 /** The per-workflow detail page was folded into its owning group's page (every
@@ -332,6 +346,7 @@ export function App() {
           <LegalGate>
           <AccessGate onSignOut={() => void logout()}>
           <DeepLinkHandler />
+          <ModeGate>
           <Routes>
             <Route path="/" element={<DefaultRedirect />} />
             <Route path="/welcome" element={<FirstLaunchPage />} />
@@ -347,11 +362,15 @@ export function App() {
             <Route path="/edit/:skillId" element={<HumanEditPage />} />
             <Route path="/human-edit" element={<HumanEditListPage />} />
             <Route path="/app-maps" element={<AppMapPage />} />
-            <Route path="/publish" element={<PublishPage />} />
+            <Route path="/publish" element={<Navigate to="/new" replace />} />
             <Route path="/my-workflows" element={<MyWorkflowsPage />} />
+            <Route path="/my-workflows/:workspaceId/:skill" element={<MyWorkflowRunPage />} />
+            <Route path="/schedule" element={<SchedulePage />} />
+            <Route path="/schedule/new" element={<ScheduleNewPage />} />
             <Route path="/settings" element={<OpenSettings />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>
+          </ModeGate>
           </AccessGate>
           </LegalGate>
         </AppChrome>

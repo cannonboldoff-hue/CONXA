@@ -42,7 +42,7 @@ export function ConfirmActionCard({ threadId, item }: CardProps) {
   )
 }
 
-/** "Open Human Edit", "Open <workflow>", "Publish": the renderer navigates; the card is just the button. */
+/** "Open Human Edit", "Open <workflow>": the renderer navigates; the card is just the button. */
 export function ActionLinkCard({ threadId, item }: CardProps) {
   const act = useThreadStore((s) => s.act)
   const navigate = useNavigate()
@@ -51,7 +51,6 @@ export function ActionLinkCard({ threadId, item }: CardProps) {
   const go = () => {
     void act(threadId, String(item.card_id), 'open')
     if (target === 'edit') openEdit?.(typeof item.step_index === 'number' ? item.step_index : undefined)
-    else if (target === 'publish') navigate('/publish')
     else if (target === 'workflow' && item.workflow_id) navigate(`/w/${String(item.workflow_id)}`)
     else toast.error('That isn’t available yet.')
   }

@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchGroup } from '@/api/groupsApi'
+import { accessMe } from '@/api/accessApi'
+import { cmd } from '@/lib/ipc'
 import { createWorkflow } from '@/api/workflowsApi'
-import { NewGroupDialog } from '@/components/NewGroupDialog'
-import { StatusGlyph } from '@/components/shell/StatusGlyph'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -23,43 +23,21 @@ function isWebUrl(s: string): boolean {
   }
 }
 
-function hostOf(url: string): string {
-  try {
-    return new URL(url.trim()).hostname
-  } catch {
-    return ''
-  }
-}
-
-/** A workflow needs a group to live in, so with none yet the group dialog opens first. */
-function GroupRequired() {
-  const [open, setOpen] = useState(true)
-  return (
-    <div className="flex h-full items-center justify-center p-6">
-      <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-        <div>
-          <p className="text-sm font-medium text-[var(--text-primary)]">Create a group first</p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Every workflow lives in a group, which holds the sign-ins its workflows share. Create one, then record your first workflow in it.
-          </p>
-        </div>
-        <Button type="button" variant="brand" onClick={() => setOpen(true)}>Create a group</Button>
-        <NewGroupDialog open={open} onOpenChange={setOpen} />
-      </div>
-    </div>
-  )
-}
+/** Another workflow in this company with the same name? `available: null` means it could not be checked. */
+const nameCheck = (name: string) =>
+  cmd<{ available: boolean | null; reason?: string }>('workflow_name_check', { name })
 
 /**
- * New workflow: name, group, starting page. A workflow
- * belongs to exactly one existing group from the moment it exists — with no groups yet this page
- * sends the user to create one first. "Create and start recording" creates the workflow and opens
- * its conversation, which signs in first if the app has no saved sign-in.
+ * New workflow: name, group, start address. A workflow belongs to exactly one group the person may
+ * build in. "Start recording" creates the workflow and opens its conversation.
  */
 export function NewWorkflowPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { groups, loading, failed } = useShellData()
+  const { groups: allGroups, loading, failed } = useShellData()
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
+  // Only the groups the person may build in (the server says which; an admin may build in all).
+  const groups = me && !me.all_groups && me.build_group_ids ? allGroups.filter((g) => me.build_group_ids.includes(g.group.id)) : allGroups
   const draft = useShellStore((s) => s.newWorkflowDraft)
   const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
 
@@ -76,23 +54,29 @@ export function NewWorkflowPage() {
     else if (groups[0]) setGroupId(groups[0].group.id)
   }, [groups, groupId, draft])
 
-  const groupName = groups.find((g) => g.group.id === groupId)?.group.name ?? ''
-  const groupQ = useQuery({ queryKey: ['group', groupId], queryFn: () => fetchGroup(groupId), enabled: Boolean(groupId) })
-
   const nameOk = name.trim().length > 0
   const urlOk = isWebUrl(url.trim())
   const groupOk = Boolean(groupId)
 
-  // Does an app in the chosen group already cover this site, and is it signed in?
-  const match = useMemo(() => {
-    const host = hostOf(url)
-    if (!urlOk || !host) return null
-    return groupQ.data?.group.apps.find((a) => [a.login_url, a.success_url].some((u) => hostOf(u) === host)) ?? null
-  }, [url, urlOk, groupQ.data])
-
   // Studio's own browser panel is open for recording (Electron could open its debugging port).
   const inPanel = useBrowserStore((s) => s.available)
-  const needsSignIn = Boolean(urlOk && groupQ.data && !match?.captured_at)
+
+  // Is the name free? Asked 400 ms after typing stops; offline never blocks.
+  const [debounced, setDebounced] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(name.trim()), 400)
+    return () => clearTimeout(t)
+  }, [name])
+  const checkQ = useQuery({
+    queryKey: ['workflow-name-check', debounced],
+    queryFn: () => nameCheck(debounced),
+    enabled: debounced.length > 0,
+    retry: false,
+    staleTime: 10_000,
+  })
+  const checking = nameOk && (debounced !== name.trim() || checkQ.isFetching)
+  const takenOnCheck = nameOk && !checking && checkQ.data?.available === false
+  const cantCheck = nameOk && !checking && (checkQ.isError || checkQ.data?.available === null)
 
   const create = useMutation({
     mutationFn: () => createWorkflow({ name: name.trim(), target_url: url.trim(), group_id: groupId }),
@@ -104,13 +88,20 @@ export function NewWorkflowPage() {
     },
   })
 
-  const submit = () => (nameOk && urlOk && groupOk ? create.mutate() : setTried(true))
+  const taken = takenOnCheck || (create.error as { code?: string } | null)?.code === 'name_taken'
+  const submit = () => (nameOk && urlOk && groupOk ? (!checking && !taken && create.mutate()) : setTried(true))
   const err = 'mt-1 text-xs text-status-error'
-  const radio = (on: boolean) =>
-    cn('flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 text-sm', on ? 'border-white/25 bg-white/[0.07]' : 'border-[var(--border-default)] hover:bg-white/[0.04]')
 
   // Only when both lists answered — a failed read means "unknown", not "no groups".
-  if (!loading && !failed && groups.length === 0) return <GroupRequired />
+  if (!loading && !failed && groups.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <p className="max-w-sm text-center text-sm text-[var(--text-secondary)]">
+          You can't build in any group yet. Your admin adds you to groups in the Conxa dashboard.
+        </p>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -122,46 +113,51 @@ export function NewWorkflowPage() {
 
           <div>
             <Label htmlFor="nw-name">Name</Label>
-            <Input id="nw-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Create invoice" aria-invalid={tried && !nameOk} disabled={create.isPending} className="mt-1.5" />
-            {tried && !nameOk && <p className={err}>✕ Give it a name people will recognise in the list.</p>}
+            <Input
+              id="nw-name"
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Create invoice"
+              aria-invalid={(tried && !nameOk) || taken}
+              aria-describedby="nw-name-status"
+              disabled={create.isPending}
+              className={cn('mt-1.5', taken && 'border-[var(--status-warn)]')}
+            />
+            <div id="nw-name-status" aria-live="polite">
+              {tried && !nameOk && <p className={err}>✕ Give it a name people will recognise in the list.</p>}
+              {checking && <p className="mt-1 text-xs text-[var(--text-meta)]">Checking the name…</p>}
+              {taken && <p className="mt-1 text-xs text-status-warn">▲ A workflow called this already exists. Pick another name.</p>}
+              {cantCheck && <p className="mt-1 text-xs text-[var(--text-meta)]">Can't check the name offline</p>}
+            </div>
           </div>
 
-          <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">Group</legend>
-            <div className="space-y-1.5">
-              {groups.map((g) => (
-                <label key={g.group.id} className={radio(groupId === g.group.id)}>
-                  <input type="radio" name="group" className="accent-white" checked={groupId === g.group.id} onChange={() => setGroupId(g.group.id)} />
-                  {g.group.name}
-                </label>
-              ))}
-            </div>
+          <div>
+            <Label htmlFor="nw-group">Group</Label>
+            <Select value={groupId} onValueChange={setGroupId} disabled={create.isPending}>
+              <SelectTrigger id="nw-group" aria-label="Group" className="mt-1.5 w-full">
+                <SelectValue placeholder="Choose a group" />
+              </SelectTrigger>
+              <SelectContent>
+                {groups.map((g) => <SelectItem key={g.group.id} value={g.group.id}>{g.group.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
             {tried && !groupOk && <p className={err}>✕ Choose a group.</p>}
-          </fieldset>
+          </div>
 
           <div>
-            <Label htmlFor="nw-url">Starting page</Label>
+            <Label htmlFor="nw-url">Start address</Label>
             <Input id="nw-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://billing.example.com/invoices/new" aria-invalid={tried && !urlOk} disabled={create.isPending} className="mt-1.5 font-mono text-sm" />
             {tried && !urlOk && <p className={err}>✕ Enter the full address of the page where the task starts, like https://billing.example.com/invoices/new</p>}
-            {urlOk && groupQ.data && (
-              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[var(--text-secondary)]">
-                {match?.captured_at ? (
-                  <><StatusGlyph kind="ok" /> Uses {match.name} — already signed in for {groupName}</>
-                ) : (
-                  <><StatusGlyph kind="warn" /> No sign-in saved for this site in {groupName}. The browser opens on its sign-in page first — sign in there, and recording starts after.</>
-                )}
-              </p>
-            )}
           </div>
 
           {inPanel && (
             <section aria-label="What happens next" className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-raised)] p-4">
               <h3 className="text-xs font-medium text-[var(--text-meta)]">What happens next</h3>
               <ol className="mt-2 space-y-1.5 text-sm text-[var(--text-secondary)]">
-                {needsSignIn && <li><span className="mr-2 tabular-nums text-[var(--text-meta)]">·</span>A browser opens on the right, inside Conxa, on the sign-in page. Sign in — nothing is recorded yet.</li>}
-                <li><span className="mr-2 tabular-nums text-[var(--text-meta)]">·</span>{needsSignIn ? 'Then recording starts on your starting page.' : 'A browser opens on the right, inside Conxa, on your starting page, and recording starts.'}</li>
+                <li><span className="mr-2 tabular-nums text-[var(--text-meta)]">·</span>A browser opens on the right, inside Conxa, on your start address, and recording starts.</li>
                 <li><span className="mr-2 tabular-nums text-[var(--text-meta)]">·</span>Do the task as you normally would. Each action shows up in the conversation as it’s captured.</li>
-                <li><span className="mr-2 tabular-nums text-[var(--text-meta)]">·</span>Press Finish and save when you’re done. You can pause or widen the browser at any time.</li>
+                <li><span className="mr-2 tabular-nums text-[var(--text-meta)]">·</span>Press Finish and save when you’re done.</li>
               </ol>
             </section>
           )}
@@ -169,7 +165,7 @@ export function NewWorkflowPage() {
           {create.isError && <p className="text-sm text-status-error">✕ {(create.error as Error).message}</p>}
 
           <div className="flex items-center gap-2">
-            <Button type="submit" variant="brand" data-tour="nw-create" disabled={create.isPending}>{create.isPending ? 'Creating…' : 'Create and start recording'}</Button>
+            <Button type="submit" variant="brand" data-tour="nw-create" disabled={create.isPending || checking || taken}>{create.isPending ? 'Creating…' : 'Start recording'}</Button>
             <Button type="button" variant="ghost" disabled={create.isPending} onClick={() => { setDraft(null); navigate(-1) }}>Cancel</Button>
           </div>
         </form>

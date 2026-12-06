@@ -63,10 +63,8 @@ ACTIONS: dict[str, ActionSpec] = {a.id: a for a in (
                ("stop", "stop the test", "stop it", "cancel the test")),
     ActionSpec("investigate", "Find the cause", "flow", True, "Find why the test failed and propose a fix for you to approve",
                ("fix it", "find the cause", "why did it fail", "what went wrong", "fix the test", "try again")),
-    ActionSpec("approve", "Approve", "flow", True, "Approve the passing test for packaging (never publishes)",
+    ActionSpec("approve", "Approve", "flow", True, "Approve the passing test and send it to the admin, who decides when it goes live",
                ("approve", "approve it")),
-    ActionSpec("publish", "Publish", "nav", False, "Open the publish page",
-               ("publish", "publish it", "open publish"), target="publish"),
     ActionSpec("open_workflow", "Open workflow", "nav", False, "Open one of the person's workflows", target="workflow"),
 )}
 

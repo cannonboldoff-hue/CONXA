@@ -43,15 +43,11 @@ test('each demo names the only answers that can be clicked, and the hint says th
   assert.strictEqual(isAllowedAnswer(['No, just do it'], 'Yes, ask someone first'), false)
 })
 
-test('the tour ends with approve, the Publish page (pretend) and a closing pop-up', () => {
+test('the tour ends with approve and a closing pop-up; there is no Publish page', () => {
   for (const d of DEMOS) {
     const steps = stepsFor(d)
-    assert.deepStrictEqual(steps.map((s) => s.id).slice(-6), ['open-test', 'test', 'tested', 'publish', 'publish-fill', 'done'])
-    // The sidebar Publish opens the real page (nothing is taken from the click); the page is pretend while touring.
-    assert.deepStrictEqual(steps.find((s) => s.id === 'publish').advance, { click: 'nav-publish' })
-    const fill = steps.find((s) => s.id === 'publish-fill')
-    assert.deepStrictEqual(fill.target, ['practice-version', 'practice-notes', 'practice-publish'])
-    assert.ok(/nothing is really published/i.test(fill.text))
-    assert.ok(/ask your admin to release the workflows so they reach your users/i.test(steps.at(-1).text))
+    assert.deepStrictEqual(steps.map((s) => s.id).slice(-4), ['open-test', 'test', 'tested', 'done'])
+    assert.ok(!steps.some((s) => /publish|new-group|group-/.test(s.id)))
+    assert.ok(/your admin releases approved workflows to your groups/i.test(steps.at(-1).text))
   }
 })

@@ -3,6 +3,8 @@ import { ArrowDown, ArrowUp, ShieldCheck, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AssistantMessage, ConversationDivider, EventRow, ThreadSkeleton, UserMessage } from '@/components/conversation/parts'
 import { cardComponent } from '@/components/conversation/cards'
+import { RunReply } from '@/components/conversation/RunReply'
+import type { ChatReply } from '@/api/myWorkflowsApi'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { editableMessageId, visibleItems, type ThreadItem } from '@/lib/thread'
 import { useConnectionStore } from '@/store/connectionStore'
@@ -15,6 +17,7 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
     case 'new_conversation':
       return <ConversationDivider ts={item.ts} />
     case 'assistant_message':
+      if (item.reply) return <RunReply reply={item.reply as ChatReply} ts={item.ts} />
       return <AssistantMessage text={String(item.text ?? '')} ts={item.ts} />
     case 'event':
       return <EventRow item={item} />
@@ -150,6 +153,7 @@ export function Conversation({
   centerWhenEmpty,
   emptyBelow,
   onSend,
+  noEdit,
 }: {
   threadId: string
   empty?: ReactNode
@@ -167,6 +171,8 @@ export function Conversation({
   tail?: ReactNode
   /** Replace the default send (e.g. a chat that must create its thread first). */
   onSend?: (text: string) => void | Promise<void>
+  /** No "Edit and resend" (a run chat's messages are not planning turns). */
+  noEdit?: boolean
 }) {
   const t = useThreadStore(selectThread(threadId))
   const offline = useConnectionStore((c) => c.cloud === 'offline')
@@ -192,7 +198,7 @@ export function Conversation({
   )
 
   // "Edit" only on the person's last message, only while nothing but a reply followed it, never mid-reply.
-  const editableId = useMemo(() => (t.turnId ? null : editableMessageId(t.items)), [t.items, t.turnId])
+  const editableId = useMemo(() => (t.turnId || noEdit ? null : editableMessageId(t.items)), [t.items, t.turnId, noEdit])
 
   const toBottom = useCallback(() => {
     const el = scroller.current

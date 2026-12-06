@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 from handlers.protocol import _CommandError, _event_sink
@@ -47,15 +48,30 @@ class CloudSyncMixin:
             return {"state": "busy"}
         try:
             # Anything that writes the same files must not be running underneath the sync.
-            return {"state": "done", **self._studio_sync().run(progress)}
+            done = {"state": "done", **self._studio_sync().run(progress), "last_at": int(time.time() * 1000)}
+            self._resubmit_approved(rid)
+            if done.get("failed"):
+                self._notify("sync_failed", "Some of your work couldn’t be synced. Conxa will try again.", "/chat", "sync_failed")
+            return done
         except _CommandError as exc:
             if exc.code in ("cloud_unreachable", "cloud_auth_required"):
+                self._notify("sync_failed", "Conxa is offline. Your work is saved on this computer and will sync later.",
+                             "/chat", "sync_failed")
                 return {"state": "offline"}  # local work stays; the next sync sends it
             if exc.code in ("sync_disabled", "sync_local_only"):
                 return {"state": "off", "reason": exc.code}
             raise
         finally:
             _SYNC_LOCK.release()
+
+    def _resubmit_approved(self, rid: str) -> None:
+        """Approved workflows whose send to the admin failed earlier are sent again now that the cloud answered."""
+        from conxa_compile.conversation import runtime_state
+        from conxa_core.storage.workflow_store import list_workflows
+
+        for wf in list_workflows():
+            if wf.signed_off and runtime_state.get_flags(wf.id).get("submit_pending"):
+                self._submit_approved(wf, rid)
 
     def cmd_sync_resolve(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         bundle_id = str(payload.get("bundle_id") or "")

@@ -6,6 +6,9 @@ export type Me = {
   is_admin: boolean
   all_groups: boolean
   groups: Record<string, string[]>
+  can_chat: boolean
+  can_build: boolean
+  build_group_ids: string[]
 }
 
 export type Submission = {
@@ -20,6 +23,8 @@ export type SyncConflict = { bundle_id: string; name: string; changed: string[] 
 
 export type SyncResult = {
   state: 'done' | 'offline' | 'off' | 'busy'
+  /** Epoch ms of the last finished sync (state 'done'). */
+  last_at?: number
   downloaded?: number
   uploaded?: number
   conflicts?: SyncConflict[]

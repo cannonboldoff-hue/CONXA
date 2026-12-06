@@ -150,7 +150,8 @@ def derive_lifecycle(
             stage, substate, glyph, note, actions = "edit", "change_pending", WARN, "A proposed change is waiting — apply or dismiss it", ["test", "edit"]
         elif last_test == "passed":
             if signed_off:
-                stage, substate, glyph, note, actions = "approve", "approved", OK, "Approved", ["test", "edit", "publish"]
+                note = "Approved · sending to your admin" if rt.get("submit_pending") else "Approved · waiting for release"
+                stage, substate, glyph, actions = "approve", "approved", OK, ["test", "edit"]
             elif practice_approved:
                 stage, substate, glyph, note, actions = "approve", "approved", OK, "Approved", ["test", "edit"]
             else:
@@ -195,7 +196,7 @@ def derive_lifecycle(
         actions = [a for a in actions if a not in ("test", "approve")]
     # An unanswered question blocks test, approval and publish in every state (a sign-in that expired too).
     if open_q > 0:
-        actions = [a for a in actions if a not in ("test", "approve", "publish")]
+        actions = [a for a in actions if a not in ("test", "approve")]
 
     # "Ask me": the things the harness was sure about can still be put to the person. Never blocks anything.
     if int(cl.get("assumed") or 0) > 0 and open_q == 0 and "answer_clarify" not in actions and compiled and not (

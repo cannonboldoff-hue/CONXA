@@ -220,6 +220,11 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         '{"tool":"help"} for anything else. '
         "Use only workflow numbers and input names from the list. Never invent a value the person did not give."
     ),
+    # JSON: a short name for a chat, made from its first message. Code cleans it (handlers/my_workflows.py).
+    "chat_title": (
+        "Give a 3 to 6 word title for this request. You get the person's first message (user_text). "
+        'Reply with ONLY a JSON object: {"title": "<the title>"}. Plain words, no quotes, no full stop.'
+    ),
     # JSON: which spreadsheet column fills which field. conxa_compile/run_list.py drops anything not real.
     "run_list_match": (
         "You match spreadsheet columns to a form's fields. You get the fields, the column names and a few rows. "
@@ -1163,6 +1168,7 @@ TASK_OUTPUT_BUDGET: dict[str, int] = {
     "studio_chat_actions": 1024,
     "chat_route_intent": 1024,
     "run_chat": 512,
+    "chat_title": 32,
     "run_list_match": 512,
     "run_list_readings": 512,
     "workflow_understanding": 2048,

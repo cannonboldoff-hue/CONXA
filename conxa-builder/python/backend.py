@@ -63,6 +63,7 @@ from handlers.runs import RunsMixin  # noqa: E402
 from handlers.legal import LegalMixin  # noqa: E402
 from handlers.cloud_sync import CloudSyncMixin  # noqa: E402
 from handlers.my_workflows import MyWorkflowsMixin  # noqa: E402
+from handlers.notifications import NotificationsMixin  # noqa: E402
 from handlers.copilot import CopilotMixin  # noqa: E402
 from handlers.conversation import ConversationMixin  # noqa: E402
 from handlers.workflow_flow import WorkflowFlowMixin  # noqa: E402
@@ -179,6 +180,7 @@ class Backend(
     LegalMixin,
     CloudSyncMixin,
     MyWorkflowsMixin,
+    NotificationsMixin,
     CopilotMixin,
     ConversationMixin,
     WorkflowFlowMixin,

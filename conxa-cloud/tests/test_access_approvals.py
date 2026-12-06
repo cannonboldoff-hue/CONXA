@@ -150,6 +150,19 @@ def test_me_answers_both_the_studio_and_the_dashboard():
     assert me["status"] == "active" and "user" in me and "workspace" in me
 
 
+def test_me_says_which_shell_tabs_a_person_gets():
+    _setup_people()
+    _invite(EVE, {"builder": True, "runner": True}, {HR: ["view", "run", "create"]})
+    sam = client.get("/api/v1/me", headers=BUILDER).json()
+    assert (sam["can_chat"], sam["can_build"], sam["build_group_ids"]) == (False, True, sorted([SALES, "_default"]))
+    ria = client.get("/api/v1/me", headers=_as(RIA)).json()
+    assert (ria["can_chat"], ria["can_build"], ria["build_group_ids"]) == (True, False, [])
+    eve = client.get("/api/v1/me", headers=_as(EVE)).json()
+    assert eve["can_chat"] and eve["can_build"] and HR in eve["build_group_ids"]
+    boss = client.get("/api/v1/me", headers=ADMIN).json()
+    assert boss["can_chat"] and boss["can_build"]
+
+
 def test_revoked_person_is_refused_on_every_request():
     _setup_people()
     assert client.get("/api/v1/me", headers=BUILDER).status_code == 200

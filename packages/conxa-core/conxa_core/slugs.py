@@ -20,3 +20,10 @@ def fit_slug(base: str, suffix: str, sep: str, max_len: int = MAX_SLUG_LEN) -> s
     if not trimmed:
         return suffix[:max_len]
     return f"{trimmed}{sep}{suffix}"
+
+
+def name_key(name: str) -> str:
+    """What makes two workflow names "the same": letters folded for case and form, spaces collapsed."""
+    import unicodedata
+
+    return " ".join(unicodedata.normalize("NFKC", str(name or "")).casefold().split())

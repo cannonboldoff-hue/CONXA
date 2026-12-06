@@ -2,34 +2,27 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { deleteWorkflowEntity, updateWorkflow } from '@/api/workflowsApi'
+import { updateWorkflow } from '@/api/workflowsApi'
 import { MenuItem } from '@/components/GroupAuthWizard'
 import { Button } from '@/components/ui/button'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Archive, MoreHorizontal, Pencil, Pin, PinOff } from 'lucide-react'
+import { workflowArchive, workflowPin } from '@/lib/shellCmd'
+import { useWorkflowMarks } from '@/hooks/useWorkflowMarks'
 
-/** The sidebar's "…" menu on a workflow row: Rename and Delete, each confirmed in its own dialog. */
+/** The sidebar's "…" menu on a workflow row: Pin, Rename and Archive (Delete for good lives in Settings → Archived). */
 export function WorkflowMenu({ workflowId, workflowName, className }: { workflowId: string; workflowName: string; className?: string }) {
+  const { pinned } = useWorkflowMarks()
+  const isPinned = pinned.has(workflowId)
   const qc = useQueryClient()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [renameValue, setRenameValue] = useState('')
-  const [deleting, setDeleting] = useState(false)
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['workflows'] })
@@ -46,14 +39,21 @@ export function WorkflowMenu({ workflowId, workflowName, className }: { workflow
     onError: (e) => toast.error((e as Error).message),
   })
 
-  const deleteMut = useMutation({
-    mutationFn: () => deleteWorkflowEntity(workflowId),
-    onSuccess: () => {
-      setDeleting(false)
-      refresh()
-      if (pathname === `/w/${workflowId}`) navigate('/chat')
+  const marks = (data: unknown) => qc.setQueryData(['workflow-marks'], data)
+  const pin = useMutation({
+    mutationFn: () => workflowPin(workflowId, !isPinned),
+    onSuccess: marks,
+    onError: (e) => toast.error((e as Error).message),
+  })
+  const archive = useMutation({
+    mutationFn: (archived: boolean) => workflowArchive(workflowId, archived),
+    onSuccess: (data, archived) => {
+      marks(data)
+      if (!archived) return
+      if (pathname === `/w/${workflowId}`) navigate('/new')
+      toast('Workflow archived. Find it in Settings → Archived.', { action: { label: 'Undo', onClick: () => archive.mutate(false) } })
     },
-    onError: (e) => toast.error((e as Error).message || 'Failed to delete workflow.'),
+    onError: (e) => toast.error((e as Error).message),
   })
 
   const canSave = !!renameValue.trim() && renameValue.trim() !== workflowName && !renameMut.isPending
@@ -72,11 +72,14 @@ export function WorkflowMenu({ workflowId, workflowName, className }: { workflow
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-44 p-1">
+          <MenuItem icon={isPinned ? <PinOff /> : <Pin />} onSelect={() => { setMenuOpen(false); pin.mutate() }}>
+            {isPinned ? 'Unpin' : 'Pin'}
+          </MenuItem>
           <MenuItem icon={<Pencil />} onSelect={() => { setMenuOpen(false); setRenameValue(workflowName); setRenaming(true) }}>
             Rename workflow
           </MenuItem>
-          <MenuItem icon={<Trash2 />} danger onSelect={() => { setMenuOpen(false); setDeleting(true) }}>
-            Delete workflow
+          <MenuItem icon={<Archive />} onSelect={() => { setMenuOpen(false); archive.mutate(true) }}>
+            Archive
           </MenuItem>
         </PopoverContent>
       </Popover>
@@ -93,27 +96,6 @@ export function WorkflowMenu({ workflowId, workflowName, className }: { workflow
           </form>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent className="border-white/10 bg-[#0d0f12] text-zinc-100">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">Delete &ldquo;{workflowName}&rdquo;?</AlertDialogTitle>
-            <AlertDialogDescription className="text-zinc-400">
-              This deletes the workflow, its recording, and any built output. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="border-white/10 bg-white/5 text-zinc-200">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-600 text-white hover:bg-red-700"
-              disabled={deleteMut.isPending}
-              onClick={(e) => { e.preventDefault(); deleteMut.mutate() }}
-            >
-              {deleteMut.isPending ? 'Deleting...' : 'Delete'}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }

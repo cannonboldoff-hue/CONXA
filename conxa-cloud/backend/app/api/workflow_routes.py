@@ -129,6 +129,19 @@ def get_list_workflows(request: Request) -> dict[str, Any]:
     return {"workflows": [w.model_dump(mode="json") for w in workflows]}
 
 
+@router.get("/name-check")
+def get_name_check(request: Request, name: str = "", exclude: str = "") -> dict[str, Any]:
+    """Is this workflow name free in the company? Registered before ``/{workflow_id}`` so it matches literally."""
+    from app.api.deps import check_builder
+    from app.api.studio_sync_routes import name_taken, sync_mode
+
+    principal = current_principal(request)
+    check_builder(principal)
+    if sync_mode(principal.workspace_id) == "local":
+        return {"available": True, "checked": False}  # nothing is shared, so the cloud holds no names to clash with
+    return {"available": not name_taken(principal.workspace_id, name, exclude), "checked": True}
+
+
 @router.get("/{workflow_id}")
 def get_workflow_detail(workflow_id: str, request: Request) -> dict[str, Any]:
     principal = principal_from_request(request)

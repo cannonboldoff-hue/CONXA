@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa now has two tabs: Chat and Builder — 2026-12-06**
+Before, everyone saw one long menu, and people who only run workflows had a cut-down screen. Now the left side has a Chat tab (talk to Conxa, your workflows, your schedule) and a Builder tab (make and review workflows), and each person sees only the tabs their admin gave them. Running a workflow now shows what it is doing step by step, and its browser stays open until you press Done. The old Publish page is gone, and there is a bell for things that need you.
+— 2026-12-06
+
+**Approving a workflow now sends it to your admin, and chats stay on your computer — 2026-12-06**
+Before, you approved a workflow and then had to go to a separate Publish page to send it on. Now pressing Approve does both: it signs the workflow off and sends it to your admin, who still decides when it goes live. If you are offline, Conxa sends it later by itself. Your chats, pins and notifications stay on your own computer, and two workflows in one company can no longer share a name.
+— 2026-12-06
+
 **Conxa now asks you when it is not sure which one you meant — 2026-12-06**
 If a run reached a list choice or a button that was not exactly what was recorded, for example "QR" when the list only has "QR Recent", or a "Save" button that is now called "Save changes", Conxa used to just pick the nearest one. Now it only goes ahead when it is very sure. Otherwise, if you are watching, it shows the closest choices and lets you pick or stop, and it remembers your answer for next time. If nobody is watching, or it is a step that cannot be undone, it stops and says what it saw instead.
 — 2026-12-06

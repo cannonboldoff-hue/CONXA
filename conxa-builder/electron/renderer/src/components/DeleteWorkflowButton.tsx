@@ -22,10 +22,12 @@ export function DeleteWorkflowButton({
   workflow,
   onDeleted,
   iconOnly = false,
+  label = 'Delete',
 }: {
   workflow: Workflow
   onDeleted: () => void
   iconOnly?: boolean
+  label?: string
 }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
@@ -56,7 +58,7 @@ export function DeleteWorkflowButton({
           title={iconOnly ? `Delete ${workflow.name}` : undefined}
         >
           <Trash2 className="size-3.5" />
-          {!iconOnly && 'Delete'}
+          {!iconOnly && label}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="border-white/10 bg-[#0d0f12] text-zinc-100">

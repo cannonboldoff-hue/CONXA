@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 
 from conxa_core.config import settings
 from conxa_core.db import db_get, db_list, db_set
+from conxa_core.slugs import name_key
 from conxa_core.studio_sync_files import MAX_BUNDLE_FILES, MAX_FILE_BYTES, allowed_path, is_sha256, parse_bundle_id
 from conxa_core.workspace import workspace_dir_slug
 
@@ -54,6 +55,7 @@ class CommitBody(BaseModel):
     base_rev: int = Field(default=0, ge=0)
     files: dict[str, str] = Field(default_factory=dict)
     deleted: bool = False
+    name: str = Field(default="", max_length=200)  # a workflow bundle's name, for the one-name-per-company rule
 
 
 class StorageBody(BaseModel):
@@ -87,6 +89,19 @@ def _builder(request: Request) -> tuple[Principal, str]:
     if mode == "local":
         raise HTTPException(status_code=409, detail="sync_local_only")
     return principal, mode
+
+
+def name_taken(workspace_id: str, name: str, exclude: str = "") -> bool:
+    """True when a live workflow bundle in this company already has this name. ``exclude`` is a workflow id.
+    shortcut: bundles saved before name checks carry no key until their next sync; one full sync closes that."""
+    key = name_key(name)
+    if not key:
+        return False
+    return any(
+        isinstance(r, dict) and r.get("kind") == "workflow" and not r.get("deleted") and r.get("name_key") == key
+        and r.get("bundle_id") != f"workflow:{exclude}"
+        for r in db_list(_ns(_BUNDLES, workspace_id))
+    )
 
 
 def _bundle(workspace_id: str, bundle_id: str) -> dict[str, Any] | None:
@@ -227,6 +242,8 @@ def post_commit(bundle_id: str, body: CommitBody, request: Request) -> dict[str,
         rev = int((current or {}).get("rev") or 0)
         if body.base_rev != rev:
             raise HTTPException(status_code=409, detail="sync_conflict")
+        if kind == "workflow" and current is None and not body.deleted and name_taken(workspace_id, body.name):
+            raise HTTPException(status_code=409, detail="name_taken")
         missing = [s for s in set(body.files.values()) if not db_get(_ns(_FILES, workspace_id), s)]
         if missing:
             raise HTTPException(status_code=412, detail="sync_files_missing")
@@ -234,6 +251,7 @@ def post_commit(bundle_id: str, body: CommitBody, request: Request) -> dict[str,
             "bundle_id": bundle_id, "kind": kind, "group_id": group_id, "owner": owner, "rev": rev + 1,
             "files": {} if body.deleted else body.files, "deleted": body.deleted,
             "updated_by": principal.user_id, "updated_at": time.time(),
+            "name_key": name_key(body.name) if body.name else (current or {}).get("name_key", ""),
         }
         store.set(ns, bundle_id, row)
     return {"bundle_id": bundle_id, "rev": row["rev"]}

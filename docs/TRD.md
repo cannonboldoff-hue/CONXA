@@ -117,6 +117,14 @@ Handlers live in `python/handlers/` (one mixin per domain, `protocol.py` holds `
 | `get_failure_evidence` | Copilot evidence bundle for a failing step (§7.4) |
 | `copilot_turn` / `accept_copilot_proposal` / `reject_copilot_proposal` / `copilot_save_session` | Human Review Copilot (§7.4) |
 
+### 2.2a Two-tab shell (2026-12, technical track)
+
+- `GET /me` also returns `can_chat` (runner role, org admin or dashboard admin), `can_build` (builder role or admin) and `build_group_ids` (groups where the person holds `create`), all false/empty when revoked. The app never works these out itself.
+- **Chat tab.** Chat rows in `data/chats/index.json` carry `pinned`, `archived`, `title_locked`, `mode` (`run` = Chat tab, `plan` = the older planning chat; rows without `mode` read as `plan`). `run_chat {message, chat_id?}` saves both turns to `chat:<id>` and names the chat after its first message (`chat_title` task, Running AI, 3 to 6 words, only the first message sent, event `{phase:'chat_title'}`); the model is sent exactly what it was before. A renamed chat is never re-titled.
+- **Run log.** `my_workflow_run {log_id?}` / `list_step {log_id?}` stream `{phase:'run_log', log_id, line:{step,text,state,ts}}` (`conxa_compile/plain_log.py`: generic words for any step that types, chooses, uploads or reads a value; never a typed or read value) and `{phase:'run_detail', log_id, entry:{phase,ms}}` (codes only). `my_workflow_stop {log_id}` asks the engine to cancel that run. No new panel kind: a run already borrows the host browser view.
+- **Approve submits.** `flow_approve` signs off, then submits with the next patch version (`submitted`, `version`, `submit_error`); a failed submit keeps the approval, sets `submit_pending`, and `sync_now` retries. The `publish` action no longer exists; the admin still releases.
+- **Bell.** `notification_list|mark_read|mark_all_read`, push `{phase:'notice'}`; routes must match `^/[a-z0-9/_-]*$` (else `/chat`). A run's own message is never in a note; `services/event_outbox.py` collects code-only events for a cloud endpoint that is not built yet.
+
 ### 2.3 Data Directory
 
 ```
@@ -2668,7 +2676,8 @@ The signed-in app calls `POST /computer-sign-in` and writes a per-person machine
 ### 16.6 Studio workspace sync
 - Off unless `SKILL_STUDIO_SYNC_ENABLED`. Mode per workspace: `conxa`, `local` (Enterprise default) or `customer_bucket` (Enterprise; SigV4 presigned URLs, secret encrypted with the BYOK key).
 - One bundle per workflow, group and person (private). `conxa_core/studio_sync_files.py` is the allowlist both sides enforce: no video, screenshots, downloads or sign-ins.
-- A commit names its base revision (409 on conflict). Chat logs merge line by line; otherwise the cloud copy wins and the local copy is set aside for the person to choose.
+- Chat history (the Chat tab's chats under `chats/`), workflow pins and archives (`shell/workflow_marks.json`) and the bell (`shell/notifications.json`, `shell/outbox.jsonl`) never sync: they are not in the allowlist. A download that carries `chats/*` from an older app writes nothing for them. Copies an older app already uploaded stay on the cloud until someone purges them.
+- A commit names its base revision (409 on conflict). A new workflow bundle also sends its `name`; a live bundle in the same company with the same `name_key` (`conxa_core.slugs.name_key`: NFKC, casefold, collapsed spaces) is refused `409 name_taken`. `GET /workflows/name-check?name=&exclude=` answers `{available, checked}` (`checked:false` in `local` mode). Workflow-thread logs (`dir/thread.jsonl`) merge line by line; otherwise the cloud copy wins and the local copy is set aside for the person to choose.
 - A recording folder that arrived without video cannot be built again: `derive_lifecycle` withholds `compile`/`rebuild` with "The recording is on another computer".
 
 ## 18. macOS support (2026-12-03)

@@ -26,6 +26,7 @@ export type ThreadPage = {
 }
 
 export type Chat = { id: string; title: string; created_at: string; updated_at: string }
+export type ChatRow = Chat & { pinned: boolean; archived: boolean; title_locked: boolean; mode: 'run' | 'plan' }
 
 export type TurnResult = {
   turn_id: string
@@ -47,8 +48,10 @@ export type CardActionResult = {
   retry?: boolean
 }
 
-export const chatList = () => cmd<{ chats: Chat[] }>('chat_list')
-export const chatCreate = (title?: string) => cmd<{ chat: Chat }>('chat_create', { title })
+export const chatList = (archived = false) => cmd<{ chats: ChatRow[] }>('chat_list', { archived })
+export const chatCreate = (title?: string, mode?: 'run' | 'plan') => cmd<{ chat: ChatRow }>('chat_create', { title, mode })
+export const chatPin = (chatId: string, pinned: boolean) => cmd<{ chat: ChatRow }>('chat_pin', { chat_id: chatId, pinned })
+export const chatArchive = (chatId: string, archived: boolean) => cmd<{ chat: ChatRow }>('chat_archive', { chat_id: chatId, archived })
 export const chatRename = (chatId: string, title: string) => cmd<{ chat: Chat }>('chat_rename', { chat_id: chatId, title })
 export const chatDelete = (chatId: string) => cmd<{ deleted: boolean }>('chat_delete', { chat_id: chatId })
 
@@ -129,7 +132,7 @@ export const flowTestDecision = (workflowId: string, decision: 'run_rest' | 'yes
   cmd<{ ok: boolean }>('flow_test_decision', { workflow_id: workflowId, decision })
 export const flowTestStop = (workflowId: string) => cmd<{ ok: boolean }>('flow_test_stop', { workflow_id: workflowId })
 export const flowApprove = (workflowId: string, cardId: string, checked = false) =>
-  cmd<{ ok: boolean; approved: boolean; built: boolean }>('flow_approve', { workflow_id: workflowId, card_id: cardId, ...(checked ? { checked: true } : {}) })
+  cmd<{ ok: boolean; approved: boolean; built: boolean; submitted?: boolean; version?: string; submit_error?: string }>('flow_approve', { workflow_id: workflowId, card_id: cardId, ...(checked ? { checked: true } : {}) })
 export const flowAutofixStop = (workflowId: string) => cmd<{ ok: boolean }>('flow_autofix_stop', { workflow_id: workflowId })
 export const flowInvestigate = (workflowId: string) => cmd<{ ok: boolean }>('flow_investigate', { workflow_id: workflowId })
 

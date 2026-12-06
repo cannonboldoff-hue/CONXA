@@ -1,6 +1,6 @@
 /** What each lifecycle action is called and how the strip runs it. Mirrors
  *  conversation/actions.py (python/conxa_compile/conversation) — a Python test keeps the ids in sync. */
-export type ActionInfo = { label: string; kind: 'flow' | 'nav'; target?: 'edit' | 'publish'; strip?: boolean; primary?: boolean }
+export type ActionInfo = { label: string; kind: 'flow' | 'nav'; target?: 'edit'; strip?: boolean; primary?: boolean }
 
 export const ACTION_INFO: Record<string, ActionInfo> = {
   sign_in: { label: 'Sign in', kind: 'flow', strip: true, primary: true },
@@ -14,7 +14,6 @@ export const ACTION_INFO: Record<string, ActionInfo> = {
   investigate: { label: 'Find the cause', kind: 'flow', strip: true },
   approve: { label: 'Approve', kind: 'flow', strip: true, primary: true },
   edit: { label: 'Open Human Edit', kind: 'nav', target: 'edit' }, // the Human Edit panel is always on screen
-  publish: { label: 'Publish', kind: 'nav', target: 'publish', strip: true },
   // Not on the strip: the active card carries these buttons itself.
   finish_sign_in: { label: 'I’m signed in', kind: 'flow' },
   cancel: { label: 'Cancel sign-in', kind: 'flow' },

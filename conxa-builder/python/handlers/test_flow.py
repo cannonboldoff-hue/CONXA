@@ -18,6 +18,7 @@ every fix needs its own approval. Approving the workflow stays a separate human 
 from __future__ import annotations
 
 import json
+import re
 import sys
 import threading
 import time
@@ -25,6 +26,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from conxa_compile.plain_log import humanize as _humanize
 from conxa_core.redact import MASK, is_secret_input
 from handlers.protocol import _CommandError, _event_sink, _safe_id
 
@@ -144,9 +146,6 @@ def _sign_in_changed_since_build(workflow: Any) -> bool:
     return bool(_sign_in_setup_drift(workflow, pack_json))
 
 
-def _humanize(intent: str) -> str:
-    text = str(intent or "").replace("_", " ").strip()
-    return (text[:1].upper() + text[1:]) if text else "A step"
 
 
 _DELIBERATE_KINDS = frozenset({"decision_needed", "left_open_unclassified", "couldnt_confirm", "bad_input", "tab_not_found"})
@@ -648,14 +647,14 @@ class TestFlowMixin:
             if outcome == "done_please_check":
                 text = ("It ran to the end, but I couldn’t confirm everything" + (": " + " ".join(notes) if notes else ".")
                         + " Look at the result in the app. If it’s right, press “I checked — it worked” on the test card; "
-                        "otherwise test it again. Approving doesn’t publish anything on its own.")
+                        "otherwise test it again. Approving sends it to your admin, who decides when it goes live.")
             elif outcome == "submitted":
                 text = ("It ran and the app took the work, but I couldn’t confirm that it finished. Look at the result in the "
                         "app. If it’s there, press “I checked — it worked” on the test card; otherwise test it again. "
-                        "Approving doesn’t publish anything on its own.")
+                        "Approving sends it to your admin, who decides when it goes live.")
             else:
-                text = ("It works. Approve it when you’re happy — that adds it to the next skill package release. "
-                        "Approving doesn’t publish anything on its own.")
+                text = ("It works. Approve it when you’re happy. "
+                        "Approving sends it to your admin, who decides when it goes live.")
             harness.emit_item(sink, thread, ts.append(thread, "assistant_message", text=text))
             return "passed"
         if status == "needs_sign_in":
@@ -975,7 +974,8 @@ class TestFlowMixin:
         return {"ok": True}
 
     def cmd_flow_approve(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        """Approve for packaging. A separate human action after a pass; never publishes."""
+        """Approve: sign it off, then send it to the admin (a submitted version). A separate human action after a
+        pass. The admin still decides what goes live; a failed send never undoes the approval."""
         from conxa_compile.conversation import harness
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -1026,14 +1026,44 @@ class TestFlowMixin:
                             actions=["test_again"], build_error=result.get("build_error"))
         from conxa_compile.conversation import thread_store as ts
 
-        from conxa_core.storage.workflow_store import list_workflows
+        sent = self._submit_approved(workflow, rid)
+        text = ("Approved and sent to your admin. It goes live when they release it." if sent["submitted"]
+                else "Approved. It couldn’t be sent to your admin just now, so it will be sent the next time Conxa syncs.")
+        harness.emit_item(sink, _thread(workflow.id), ts.append(_thread(workflow.id), "assistant_message", text=text))
+        return {"ok": True, "approved": True, "built": bool(result.get("built")), **sent}
 
-        n = sum(1 for w in list_workflows() if w.signed_off)
-        harness.emit_item(sink, _thread(workflow.id), ts.append(
-            _thread(workflow.id), "assistant_message",
-            text=f"Approved. You now have {n} approved workflow{'s' if n != 1 else ''} waiting in the next release. "
-                 "Publish when the whole group is ready."))
-        return {"ok": True, "approved": True, "built": bool(result.get("built"))}
+    def _submit_approved(self, workflow: Any, rid: str) -> dict[str, Any]:
+        """Send an approved workflow to the admin as the next version. Every check in publish still runs. A failure
+        is remembered (``submit_pending``) and tried again after the next sync; it never undoes the approval.
+        shortcut: the pending mark lives in memory, so it is lost if the app closes before a retry; Approve again."""
+        from conxa_compile.conversation import runtime_state
+
+        def bump(v: str) -> str:
+            m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v or "")
+            return f"{m[1]}.{m[2]}.{int(m[3]) + 1}" if m else "1.0.0"
+
+        try:
+            listed = self.cmd_list_skill_pack_versions({}, rid).get("versions") or []
+            latest = max((str(v.get("version") or "") for v in listed),
+                         key=lambda v: tuple(int(x) for x in (re.findall(r"\d+", v) + ["0", "0", "0"])[:3]), default="")
+            version = bump(latest)
+            for attempt in (0, 1):
+                try:
+                    self.cmd_publish_skill_pack(
+                        {"skill_slug": workflow.slug, "version": version, "release_notes": "Approved in Conxa"}, rid)
+                    break
+                except _CommandError as exc:
+                    if exc.code == "skill_pack_artifact_unchanged":
+                        break  # this exact package is already with the admin
+                    if exc.code == "skill_pack_version_exists" and attempt == 0:
+                        version = bump(version)
+                        continue
+                    raise
+        except _CommandError as exc:
+            runtime_state.set_flags(workflow.id, submit_pending=True)
+            return {"submitted": False, "submit_error": exc.message}
+        runtime_state.set_flags(workflow.id, submit_pending=False)
+        return {"submitted": True, "version": version}
 
     # ── settings ────────────────────────────────────────────────────────────────────────────
 

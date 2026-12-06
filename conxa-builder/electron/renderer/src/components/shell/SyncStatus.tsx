@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { syncNow, syncResolve, type SyncResult } from '@/api/accessApi'
 import { Button } from '@/components/ui/button'
+import { syncAgo } from '@/lib/shellMode'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const EVERY_MS = 5 * 60 * 1000
@@ -14,12 +15,15 @@ export function SyncStatus() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [open, setOpen] = useState(false)
   const [detail, setDetail] = useState<string | null>(null)
+  const [lastAt, setLastAt] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
 
   const run = useCallback(async () => {
     setProgress({ done: 0, total: 0 })
     try {
       const next = await syncNow()
       if (next.state !== 'busy') setResult(next)
+      if (next.state === 'done') setLastAt(next.last_at ?? Date.now())
       if (next.downloaded) void queryClient.invalidateQueries()
     } catch {
       setResult({ state: 'offline' })
@@ -32,11 +36,17 @@ export function SyncStatus() {
     const unsubscribe = window.conxa.onEvent((event) => {
       if (event.phase === 'sync_progress') setProgress({ done: Number(event.done), total: Number(event.total) })
     })
+    // Background save: another part of the app asks for a sync after the person's work changed.
+    const onAsk = () => void run()
+    window.addEventListener('conxa:sync-now', onAsk)
     void run()
     const timer = setInterval(() => void run(), EVERY_MS)
+    const tick = setInterval(() => setNow(Date.now()), 60_000) // keeps "N min ago" honest
     return () => {
       unsubscribe()
+      window.removeEventListener('conxa:sync-now', onAsk)
       clearInterval(timer)
+      clearInterval(tick)
     }
   }, [run])
 
@@ -47,13 +57,13 @@ export function SyncStatus() {
       ? `Syncing ${progress.done} of ${progress.total}…`
       : 'Syncing…'
     : result?.state === 'offline'
-      ? 'Offline. Your work is saved here and will be sent later.'
+      ? "Couldn't reach the cloud. Using what's on this computer."
       : conflicts.length
         ? `${conflicts.length} item${conflicts.length === 1 ? '' : 's'} changed by two people`
         : result?.failed?.length
-          ? 'Some items did not sync. Click to try again.'
+          ? "Some items didn't sync. We'll try again."
           : result
-            ? 'Synced with your company'
+            ? `Up to date · ${syncAgo(lastAt ?? now, now)}`
             : ''
   if (!label) return null
 
@@ -65,13 +75,25 @@ export function SyncStatus() {
 
   return (
     <>
-      <button
-        type="button"
-        className="block w-full truncate rounded px-2.5 pt-1 text-left text-xs text-[#8e8e8e] hover:text-[#e8e6e3]"
-        onClick={() => (conflicts.length ? setOpen(true) : void run())}
-      >
-        {label}
-      </button>
+      <div className="flex items-center gap-1 px-2.5 pt-1 text-xs text-[#8e8e8e]">
+        {conflicts.length ? (
+          <button type="button" className="min-w-0 flex-1 truncate text-left hover:text-[#e8e6e3]" onClick={() => setOpen(true)}>
+            {label}
+          </button>
+        ) : (
+          <span className="min-w-0 flex-1 truncate" role="status">{label}</span>
+        )}
+        {!progress && (
+          <button
+            type="button"
+            aria-label="Sync now"
+            className="shrink-0 rounded px-1.5 py-0.5 hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+            onClick={() => void run()}
+          >
+            Sync now
+          </button>
+        )}
+      </div>
       <Dialog open={open && conflicts.length > 0} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>

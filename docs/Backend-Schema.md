@@ -3341,11 +3341,11 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 | `studio_bundle__{ws}`, `studio_file__{ws}` | bundle id, sha256 | sync |
 
 ### Endpoints (under `/api/v1`)
-- Any signed-in: `GET /me`, `GET|POST /agent-auth/pending|approve`.
+- Any signed-in: `GET /me` (also `can_chat`, `can_build`, `build_group_ids`), `GET|POST /agent-auth/pending|approve`.
 - Public: `POST /agent-auth/start`, `POST /agent-auth/token`.
 - Signed-in app (2026-12-05): `POST /computer-sign-in` `{install_id, device_name}` returns `{workspace_id, email, token, sync_endpoint, tracking}`. Signing in again on the same computer replaces that computer's token. A person with no run permission gets a token and an empty skill list; a revoked person is refused (401).
 - Admin (dashboard): `GET|POST /people`, `PATCH /people/{email}`, `POST /people/{email}/revoke|reinvite|reassign`, `GET|DELETE /people/{email}/devices`, `GET|PUT /groups/{id}/access`, `GET /groups/{id}/delete-impact`, `DELETE /groups/{id}`, `POST /groups/{id}/restore`, `GET /approvals`, `POST /approvals/groups/{id}`, `POST /workflows/{gen}/releases/{v}/reject`, `PUT /access/settings`, `GET|PUT /access/storage`, `POST /access/storage/test`, `GET /usage/breakdown`.
-- Builder: `GET /me/submissions`, `POST /workflows/{gen}/releases/{v}/withdraw`, `GET /usage/compiles[/{id}]`, `GET /studio-sync/status|manifest|files/{sha}`, `POST /studio-sync/files[/target]`, `POST /studio-sync/bundles/{id}/commit`.
+- Builder: `GET /me/submissions`, `POST /workflows/{gen}/releases/{v}/withdraw`, `GET /usage/compiles[/{id}]`, `GET /workflows/name-check` (`{available, checked}`), `GET /studio-sync/status|manifest|files/{sha}`, `POST /studio-sync/files[/target]`, `POST /studio-sync/bundles/{id}/commit`.
 - Changed: publish takes `workflow_id`; compile reserve takes `group_id`; subscription create takes `interval`; run analytics and audit events are admin only.
 
 
@@ -3353,3 +3353,12 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 ## Addendum 2026-12-06: AI gateway and chat setting
 - `PUT /api/v1/workspace/ai/{job}` accepts `auth: bearer|api_key_header|conxa_ticket` (a gateway keeps no key) and, for `running`, `chat_local: bool`, `chat_fallback: running_ai|none`.
 - `POST /api/v1/workspace/ai/gateway-ticket {job}` (desktop app) → `{ticket, expires_in}`. `POST /api/v1/ai-gateway/verify {ticket}` (open) → `{active, workspace_id, email, job, role}`; `401 invalid_ticket`, `403 person_not_active`, `409 gateway_not_in_use`.
+
+
+## Appendix: local shell files (2026-12, never synced)
+
+- `chats/index.json` rows: `{id, title, created_at, updated_at, pinned, archived, title_locked, mode: "run"|"plan"}`.
+- `shell/workflow_marks.json`: `{pinned: [workflow_id], archived: [workflow_id]}`.
+- `shell/notifications.json`: newest 200 of `{id, kind, text, route, created_at, read_at, source, dedupe_key}`.
+- `shell/outbox.jsonl`: `{event_id, kind, at, fields}`; `fields` is allowlisted per kind (codes, counts, names).
+- Cloud studio bundle row gains `name_key` (workflow bundles only); `POST .../commit` body gains `name`.

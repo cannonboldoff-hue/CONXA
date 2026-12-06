@@ -7,6 +7,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useShellStore } from '@/store/shellStore'
 import { browserOpen, useBrowserStore } from '@/store/browserStore'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '@/contexts/AuthContext'
+import { NotificationBell } from '@/components/layout/NotificationBell'
 import { cn } from '@/lib/utils'
 import { IS_MAC, mod } from '@/lib/platform'
 
@@ -92,6 +94,7 @@ function PageTitle() {
 }
 
 export function WindowTitleBar() {
+  const { identity } = useAuth()
   const [isMaximized, setIsMaximized] = useState(false)
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -162,6 +165,8 @@ export function WindowTitleBar() {
       >
         <RefreshCw className={cn('size-4', refreshing && 'animate-spin')} />
       </ChromeIconButton>
+
+      {identity && <NotificationBell />}
 
       {recording && (
         <span

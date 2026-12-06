@@ -1,0 +1,61 @@
+"""The plain-words line for each step of a run on this computer, built from the engine's step-start markers.
+
+Only the step kind and its recorded intent are used. A step that types, chooses, uploads or reads a value gets a
+generic sentence, so what a person typed or what a page returned can never reach the screen (Run screen log)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+_GENERIC = {
+    "fill": "Filling in a field", "type": "Filling in a field", "select": "Choosing an option",
+    "upload": "Uploading a file", "extract": "Reading a value",
+}
+
+
+def humanize(intent: str) -> str:
+    text = str(intent or "").replace("_", " ").strip()
+    return (text[:1].upper() + text[1:]) if text else "A step"
+
+
+def line_for(entry: dict[str, Any]) -> dict[str, Any] | None:
+    """A ``{step, text, state:'running'}`` row for a ``step_<i>_<kind>_start`` marker, else None."""
+    phase = str(entry.get("phase") or "")
+    if entry.get("step") is None or not phase.endswith("_start") or phase.startswith("inner_"):
+        return None
+    parts = phase.split("_")
+    kind = parts[2] if len(parts) >= 4 else "step"
+    text = _GENERIC.get(kind) or (humanize(entry.get("intent")) if entry.get("intent") else "Clicking a button")
+    return {"step": int(entry["step"]), "text": text, "state": "running"}
+
+
+class PlainLog:
+    """Keeps the rows; a row is done when the next step starts (same rule as the test card)."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+
+    def add(self, entry: dict[str, Any]) -> list[dict[str, Any]]:
+        """Rows that changed because of this entry (the one that finished, then the new one)."""
+        row = line_for(entry)
+        if row is None:
+            return []
+        changed = []
+        for r in self.rows:
+            if r["state"] == "running" and r["step"] != row["step"]:
+                r["state"] = "done"
+                changed.append(dict(r))
+        if self.rows and self.rows[-1]["step"] == row["step"]:  # a resume starts the same step again
+            self.rows[-1]["state"] = "running"
+            return changed + [dict(self.rows[-1])]
+        self.rows.append(row)
+        return changed + [dict(row)]
+
+    def end(self, state: str) -> list[dict[str, Any]]:
+        """The run ended: the last running row takes the end state (done, failed or needs_you)."""
+        out = []
+        for r in self.rows:
+            if r["state"] == "running":
+                r["state"] = state
+                out.append(dict(r))
+        return out

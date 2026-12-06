@@ -103,9 +103,9 @@ Each is explained in full in `docs/TRD.md`.
 **Access, approval and sync** (`docs/TRD.md` §16)
 - A token with a `client_id` (Build Studio, Execute) is never admin. The admin is the dashboard only.
 - Roles and group permissions come from `services/access.py`, never from what a client says; permissions follow a skill's `released_group_id`.
-- Nothing is released without the admin. A submitted version number is never overwritten.
+- Nothing is released without the admin. A submitted version number is never overwritten. Approve is the author's sign-off plus a submit (`test_flow.py::_submit_approved`, next version number automatic); there is no separate Publish step, and the admin still releases.
 - A revoked agent sign-in is answered with an empty skill list, never an error, so the machine empties.
-- Studio sync moves only what `conxa_core/studio_sync_files.py` allows. Never video, screenshots, downloads or saved sign-ins.
+- Studio sync moves only what `conxa_core/studio_sync_files.py` allows. Never video, screenshots, downloads or saved sign-ins. Chat history (the Chat tab's chats), pins, archives and the bell stay on the computer and never sync.
 
 **AI fixes** (`docs/Security.md` SG-33)
 - The steps of an AI fix are built by code from the AI's recorded actions (`compiler/ai_fix.py`: `IdentityBundle` + `selector_grammar.py`); the model never writes a selector.

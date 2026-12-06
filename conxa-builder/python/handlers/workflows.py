@@ -601,6 +601,52 @@ _TEST_RUN_ENV = {"CONXA_RECOVERY_PARK_TTL_MS": "900000", "CONXA_HANDOVER_INCALL_
 
 
 class WorkflowsMixin:
+    @staticmethod
+    def _local_name_taken(name: str, exclude_id: str) -> bool:
+        from conxa_core.slugs import name_key
+        from conxa_core.storage.workflow_store import list_workflows as _list
+
+        key = name_key(name)
+        return bool(key) and any(w.id != exclude_id and name_key(w.name) == key for w in _list())
+
+    def cmd_workflow_marks(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from conxa_compile.conversation import workflow_marks
+
+        return workflow_marks.read()
+
+    def _workflow_mark(self, payload: dict[str, Any], field: str) -> dict[str, Any]:
+        from conxa_compile.conversation import workflow_marks
+        from conxa_core.storage.workflow_store import get_workflow
+
+        workflow_id = _safe_id(payload.get("workflow_id"), "workflow_id")
+        if get_workflow(workflow_id) is None:
+            raise _CommandError("workflow_not_found", "No such workflow.")
+        return workflow_marks.set_mark(field, workflow_id, bool(payload.get(field)))
+
+    def cmd_workflow_pin(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        return self._workflow_mark(payload, "pinned")
+
+    def cmd_workflow_archive(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        return self._workflow_mark(payload, "archived")
+
+    def cmd_workflow_name_check(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Is this name free? Computer first, then the company's cloud list. ``available`` None: could not be checked."""
+        from urllib.parse import quote as _q
+
+        name = str(payload.get("name") or "").strip()
+        exclude = str(payload.get("exclude_workflow_id") or "")
+        if self._local_name_taken(name, exclude):
+            return {"available": False, "reason": "taken"}
+        try:
+            reply = self._cloud_json(f"/api/v1/workflows/name-check?name={_q(name)}&exclude={_q(exclude)}")
+        except _CommandError as exc:
+            if exc.code in ("cloud_unreachable", "cloud_auth_required"):
+                return {"available": None, "reason": "offline"}
+            raise
+        if not reply.get("checked", True):
+            return {"available": None, "reason": "local_only"}
+        return {"available": True} if reply.get("available") else {"available": False, "reason": "taken"}
+
     def cmd_create_workflow(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_core.storage.group_store import get_group
         from conxa_core.storage.workflow_store import create_workflow as _create
@@ -608,6 +654,8 @@ class WorkflowsMixin:
         name = str(payload.get("name") or "").strip()
         if not name:
             raise _CommandError("invalid_input", "name is required")
+        if self._local_name_taken(name, ""):
+            raise _CommandError("name_taken", "You already have a workflow with that name. Pick a different name.")
         target_url = str(payload.get("target_url") or "about:blank").strip()
 
         group_id = str(payload.get("group_id") or "").strip()

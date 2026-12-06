@@ -114,21 +114,13 @@ export const getDemo = (id: DemoId | null): Demo | undefined => DEMOS.find((d) =
 /** The shared opening (group, sign-in) followed by the chosen demo's record, questions and test path. */
 export function stepsFor(demo: Demo): TourStep[] {
   return [
-    { id: 'new-group', lock: true, target: ['new-group'], advance: { click: 'new-group' },
-      text: 'A group keeps the apps you sign in to in one place. Click New group.' },
-    { id: 'group-name', lock: true, target: ['group-name', 'group-next'], advance: { click: 'group-next' },
-      text: 'Give your group a name, for example “Practice”, then click Next.' },
-    { id: 'group-app', lock: true, target: ['group-practice'], advance: { click: 'group-practice' },
-      text: 'Add the practice company. It is a pretend business made just for learning.' },
-    { id: 'group-create', lock: true, target: ['group-create'], advance: { click: 'group-create' },
-      text: 'Now create the group. A browser opens so you can sign in.' },
-    { id: 'sign-in', lock: true, target: ['signin-region', 'auth-done'], advance: { appear: 'new-workflow' },
-      browserHint: { text: 'Sign in with your Conxa account here.' },
-      text: 'Sign in in the browser below. When you are in, click Done.' },
     { id: 'new-workflow', lock: true, target: ['new-workflow'], advance: { click: 'new-workflow' },
-      text: 'You are signed in. Now teach Conxa something: click New workflow.' },
+      text: 'Conxa made a practice group for you. Now teach Conxa something: click New workflow.' },
     { id: 'start-recording', lock: true, target: ['nw-create'], advance: { click: 'nw-create' },
-      text: 'Everything is filled in for you. Click Create and start recording.' },
+      text: 'Everything is filled in for you. Click Start recording.' },
+    { id: 'sign-in', lock: true, patient: true, target: ['signin-region', 'auth-done'], advance: { appear: 'finish-recording' },
+      browserHint: { text: 'Sign in with your Conxa account here.' },
+      text: 'Sign in in the browser on the right. When you are in, click Done signing in.' },
     // Locked to the recording card (left column) so the note never sits under the native browser view.
     // The blue notes inside the browser (practice site) say what to click next; other clicks there do nothing.
     { id: 'record', lock: true, patient: true, target: ['finish-recording'], advance: { click: 'finish-recording' },
@@ -142,12 +134,7 @@ export function stepsFor(demo: Demo): TourStep[] {
     // The test can take a while: the card is not there until it has passed.
     { id: 'tested', lock: true, patient: true, target: ['approve'], advance: { click: 'approve' },
       text: 'It worked. Click Approve to say this workflow is ready.' },
-    // The Publish page is the real page's look, but in a tour it publishes nothing and sends nothing anywhere.
-    { id: 'publish', lock: true, target: ['nav-publish'], advance: { click: 'nav-publish' },
-      text: 'Now send it to your team. Click Publish on the left.' },
-    { id: 'publish-fill', lock: true, patient: true, target: ['practice-version', 'practice-notes', 'practice-publish'], advance: { click: 'practice-publish' },
-      text: 'Type a version number, for example 1.0.0, and a short note. Then click Send for approval. This is practice: nothing is really published.' },
     { id: 'done', lock: false, advance: { button: 'Finish tour' },
-      text: 'In real life, ask your admin to release the workflows so they reach your users. You can replay a demo any time in Settings → About.' },
+      text: 'Approved. In real life your admin releases approved workflows to your groups. You can replay a demo any time in Settings → About.' },
   ]
 }

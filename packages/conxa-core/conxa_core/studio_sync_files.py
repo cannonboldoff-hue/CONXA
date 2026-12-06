@@ -25,7 +25,7 @@ _PATTERNS = {
         r"|dir/(" + "|".join(map(re.escape, WORKFLOW_DIR_FILES)) + r"))$"
     ),
     "group": re.compile(r"^group\.json$"),
-    "private": re.compile(r"^(chats/index\.json|chats/" + _ID + r"\.jsonl|answer_memory\.json|cache/" + _ID + r"\.json)$"),
+    "private": re.compile(r"^(answer_memory\.json|cache/" + _ID + r"\.json)$")  # chat history never leaves the computer,
 }
 _BUNDLE = re.compile(r"^(workflow|group|private):(" + _ID + r")$")
 _SHA = re.compile(r"^[0-9a-f]{64}$")

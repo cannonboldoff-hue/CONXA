@@ -9,10 +9,31 @@ import time
 from pathlib import Path
 from typing import Any
 
-from handlers.protocol import _CommandError
+from handlers.protocol import _CommandError, _emit_event, _safe_id
 
 # The runtime has one browser; a second download or run at the same time would trip over the first.
 _LOCK = threading.Lock()
+# log_id -> the engine's run id and a way to stop it, for the run this computer is showing now.
+_ACTIVE: dict[str, dict[str, Any]] = {}
+
+
+def _log_sink(log_id: str, rid: str, active: dict[str, Any]):
+    """Plain lines and phase codes for the run screen. Only codes, counts and generic words leave here."""
+    from conxa_compile.plain_log import PlainLog
+
+    plain = PlainLog()
+
+    def sink(entry: dict[str, Any]) -> None:
+        if active.get("run_id") is None and entry.get("run_id"):
+            active["run_id"] = str(entry["run_id"])
+        if entry.get("phase"):
+            _emit_event(rid, phase="run_detail", log_id=log_id,
+                        entry={"phase": str(entry["phase"])[:80], "ms": int(entry.get("ms") or 0)})
+        for line in plain.add(entry):
+            _emit_event(rid, phase="run_log", log_id=log_id, line={**line, "ts": int(time.time() * 1000)})
+
+    sink.plain = plain  # type: ignore[attr-defined]
+    return sink
 
 
 class MyWorkflowsMixin:
@@ -41,7 +62,7 @@ class MyWorkflowsMixin:
             problem = str(exc)
         return {"workflows": cr.installed_workflows(conxa_dir), "problem": problem}
 
-    def cmd_my_workflow_run(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+    def cmd_my_workflow_run(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile import computer_runtime as cr
         from conxa_compile.runtime_tool import RuntimeToolError
 
@@ -54,8 +75,10 @@ class MyWorkflowsMixin:
             if not (isinstance(raw, dict) and isinstance(raw.get("step_index"), int) and isinstance(raw.get("choice"), str)):
                 raise _CommandError("bad_answer", "Pick one of the choices shown.")
             answer = (raw["step_index"], raw["choice"])
+        log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
         if not _LOCK.acquire(blocking=False):
             raise _CommandError("busy", "Another workflow is running. Wait for it to finish.")
+        sink = None
         try:
             conxa_dir, data_dir = cr.prepare()
             found = next((w for w in cr.installed_workflows(conxa_dir)
@@ -64,8 +87,11 @@ class MyWorkflowsMixin:
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
             started = time.time()
             result = {"ok": False, "message": "This run could not be followed to its end."}
+            if log_id:
+                active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
+                sink = _log_sink(log_id, rid, active)
             try:
-                result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir), workspace_id, skill, inputs, answer=answer)
+                result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir, sink), workspace_id, skill, inputs, answer=answer)
             finally:
                 # What was typed into the form is never kept. A run still waiting for an answer has not ended.
                 # A run waiting for an answer is written down as waiting: answered, it is replaced by how it ended; never
@@ -80,11 +106,51 @@ class MyWorkflowsMixin:
                     **({"waiting": True} if asking else {}),
                     **({"kind": result["kind"]} if result.get("kind") else {}),
                 })
+            self._end_log(sink, log_id, rid, result)
+            self._notify_run(found["name"], workspace_id, skill, log_id, result)
             return result
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
+            self._end_log(sink, log_id, rid, {"ok": False})
             raise _CommandError("run_failed", str(exc)) from exc
         finally:
+            _ACTIVE.pop(log_id, None)
             _LOCK.release()
+
+    def _notify_run(self, name: str, workspace_id: str, skill: str, log_id: str, result: dict[str, Any]) -> None:
+        """A bell note when a run ends or needs the person. Fixed words and the workflow's name only, never the
+        run's own message."""
+        if "ask" in result:
+            kind, text = "run_waiting", f"{name} is waiting for you."
+        elif result.get("ok"):
+            kind, text = "run_done", f"{name} finished."
+        else:
+            kind, text = "run_failed", f"{name} didn't finish."
+        notify = getattr(self, "_notify", None)  # the bell lives in NotificationsMixin; a bare mixin has none
+        if notify:
+            notify(kind, text, f"/my-workflows/{workspace_id}/{skill}", f"{kind}:{log_id}" if log_id else "")
+        from services import event_outbox
+
+        event_outbox.add(kind, skill=skill, kind=str(result.get("kind") or ""))
+
+    @staticmethod
+    def _end_log(sink: Any, log_id: str, rid: str, result: dict[str, Any]) -> None:
+        """The last running line takes how the run ended: done, needs_you (a question) or failed."""
+        if sink is None:
+            return
+        state = "needs_you" if "ask" in result else "done" if result.get("ok") else "failed"
+        for line in sink.plain.end(state):
+            _emit_event(rid, phase="run_log", log_id=log_id, line={**line, "ts": int(time.time() * 1000)})
+
+    def cmd_my_workflow_stop(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Ask the engine to end the run that is showing. Safe to call when nothing is running."""
+        active = _ACTIVE.get(_safe_id(payload.get("log_id"), "log_id"))
+        if not active or not active.get("run_id"):
+            return {"stopped": False}
+        try:
+            active["stop"]("cancel_execution", {"run_id": active["run_id"]})
+        except Exception:  # noqa: BLE001 - a stop that cannot reach the engine just reports not stopped
+            return {"stopped": False}
+        return {"stopped": True}
 
     def cmd_my_workflow_history(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_compile import computer_runtime as cr
@@ -135,6 +201,7 @@ class MyWorkflowsMixin:
         goes_to = self._chat_goes_to()
         flows = cr.installed_workflows(cr.home() / ".conxa")
         if not flows:
+            self._save_run_turn(payload.get("chat_id"), message, {"tool": "list"})
             return {"reply": {"tool": "list"}, "goes_to": goes_to}
         try:
             answer = self._ask_running_ai(run_chat.payload(message, flows, cr.waiting_history(cr.home())))
@@ -142,7 +209,47 @@ class MyWorkflowsMixin:
             raise _CommandError("ai_unavailable", plain_ai_error(exc)) from exc
         except RuntimeError as exc:   # out of allowance, or the plan does not include it
             raise _CommandError("ai_unavailable", "The AI could not be used just now. The forms below still work.") from exc
-        return {"reply": run_chat.read(answer, flows), "goes_to": goes_to}
+        reply = run_chat.read(answer, flows)
+        self._save_run_turn(payload.get("chat_id"), message, reply)
+        return {"reply": reply, "goes_to": goes_to}
+
+    def _save_run_turn(self, chat_id: Any, message: str, reply: dict[str, Any]) -> None:
+        """Keep both turns of a Chat-tab chat on this computer (never synced), and name the chat after its first
+        message. The model is sent exactly what it was sent before: history is for the person, not the AI."""
+        from conxa_compile.conversation import thread_store as ts
+
+        if not chat_id:
+            return
+        try:
+            thread = f"chat:{chat_id}"
+            ts.parse_thread_id(thread)
+            chat = next((c for c in ts.list_chats() if c.get("id") == chat_id), None)
+            if chat is None:
+                return
+            first = not any(i.get("kind") == "user_message" for i in ts.read_raw(thread))
+            ts.append(thread, "user_message", text=message)
+            ts.append(thread, "assistant_message", text="", reply=reply)
+            ts.touch_chat(chat_id, title=ts.title_from(message) if chat.get("title") == "New chat" else None)
+            if first and chat.get("mode") == "run" and not chat.get("title_locked"):
+                threading.Thread(target=self._auto_title, args=(chat_id, message), daemon=True).start()
+        except (ValueError, OSError):
+            pass  # history is a convenience; the reply still goes back
+
+    def _auto_title(self, chat_id: str, message: str) -> None:
+        """A 3 to 6 word name for a chat from its first message. Any failure keeps the cut-off first words.
+        shortcut: not made when chat is answered on this computer (the small model only knows the chat prompt)."""
+        from conxa_compile.conversation import thread_store as ts
+
+        try:
+            if self._chat_is_local():
+                return
+            answer = self._ask_running_ai({"user_text": message[:1000]}, task="chat_title")
+            raw = answer.get("title") if isinstance(answer, dict) else None
+            title = " ".join(re.sub(r"[^\w\s'-]", " ", str(raw or "")).split()[:6])[:60]
+            if title and ts.set_auto_title(chat_id, title):
+                _emit_event(None, phase="chat_title", chat_id=chat_id, title=title)
+        except Exception:  # noqa: BLE001 - a title is never worth an error
+            pass
 
     def cmd_my_workflow_schedule(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_compile import computer_runtime as cr
@@ -352,12 +459,13 @@ class MyWorkflowsMixin:
                 "message": ("The fix is live for everyone." if reply.get("status") == "released"
                             else "The fix was sent to your admin to approve.")}
 
-    def cmd_list_step(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+    def cmd_list_step(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Run exactly one row. The window calls this again for the next, so it can stop between any two."""
         from conxa_compile import computer_runtime as cr
         from conxa_compile import run_list
         from conxa_compile.runtime_tool import RuntimeToolError
 
+        log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
         if not _LOCK.acquire(blocking=False):
             raise _CommandError("busy", "Another workflow is running. Wait for it to finish.")
         try:
@@ -366,11 +474,18 @@ class MyWorkflowsMixin:
             workspace_id, skill = batch.data["workspace_id"], batch.data["skill"]
             if not any(w["skill"] == skill and w["workspace_id"] == workspace_id for w in cr.installed_workflows(conxa_dir)):
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
-            call = cr.call_tool(conxa_dir, data_dir)
-            return batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values, ask=False))
+            sink = None
+            if log_id:
+                active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
+                sink = _log_sink(log_id, rid, active)
+            call = cr.call_tool(conxa_dir, data_dir, sink)
+            out = batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values, ask=False))
+            self._end_log(sink, log_id, rid, out)
+            return out
         except (run_list.ListError, cr.ComputerRuntimeError, RuntimeToolError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
         finally:
+            _ACTIVE.pop(log_id, None)
             _LOCK.release()
 
 

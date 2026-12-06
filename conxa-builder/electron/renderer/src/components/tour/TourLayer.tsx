@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { DEMOS, getDemo, stepsFor } from '@/lib/tourScripts'
+import { useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import { addGroupApp, createGroup, fetchGroups } from '@/api/groupsApi'
+import { useShellStore } from '@/store/shellStore'
+import { DEMOS, getDemo, stepsFor, type DemoId } from '@/lib/tourScripts'
 import { tourActive, useTourStore } from '@/store/tourStore'
 
 type Rect = { x: number; y: number; w: number; h: number }
@@ -24,6 +28,26 @@ export function DemoPicker() {
   const canCancel = useTourStore((s) => s.done.length > 0 || s.mode === 'experienced')
   const start = useTourStore((s) => s.start)
   const setPicking = useTourStore((s) => s.setPicking)
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
+  // The practice runs in its own group, which Conxa makes here so the person never has to.
+  const begin = async (id: DemoId) => {
+    const demo = getDemo(id)
+    try {
+      const found = (await fetchGroups()).groups.find((g) => g.name === 'Practice')
+      const groupId = found?.id ?? (await createGroup('Practice')).group.id
+      if (!found) {
+        await addGroupApp(groupId, 'Conxa practice', `${window.conxa.webOrigin}/sign-in?redirect_url=%2Fpractice`, `${window.conxa.webOrigin}/practice`)
+      }
+      await Promise.all([qc.invalidateQueries({ queryKey: ['groups'] }), qc.invalidateQueries({ queryKey: ['workflows'] })])
+      if (demo) setDraft({ group_id: groupId, name: demo.workflowName, starting_page: `${window.conxa.webOrigin}${demo.startPath}` })
+    } catch {
+      /* the tour still starts; the form just is not pre-filled */
+    }
+    start(id)
+    navigate('/new')
+  }
   return (
     <Dialog open={picking} onOpenChange={(o) => { if (!o && canCancel) setPicking(false) }}>
       <DialogContent showCloseButton={false} className="gap-4 sm:max-w-[560px]">
@@ -36,7 +60,7 @@ export function DemoPicker() {
             <button
               key={d.id}
               type="button"
-              onClick={() => start(d.id)}
+              onClick={() => void begin(d.id)}
               className="rounded-[10px] border border-[var(--border-default)] px-4 py-3 text-left outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-brand/55"
             >
               <span className="block text-sm font-medium text-[var(--text-primary)]">{d.title}</span>
@@ -168,7 +192,7 @@ export function TourOverlay() {
       <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/50">
         <div role="status" className="w-[420px] rounded-[14px] bg-[#22d3ee] px-6 py-5 text-[#06080b] shadow-2xl">
           <p className="text-lg font-semibold">Practice finished</p>
-          <p className="mt-2 text-sm leading-snug">You taught Conxa a whole job, tested it and published it. This was only practice, so nothing was really published.</p>
+          <p className="mt-2 text-sm leading-snug">You taught Conxa a whole job, tested it and approved it. This was only practice, so nothing was sent to anyone.</p>
           <p className="mt-2 text-sm font-semibold leading-snug">{step.text}</p>
           <div className="mt-4 flex items-center justify-between text-xs text-[#06080b]/70">
             <span>Step {stepIdx + 1} of {steps.length}</span>

@@ -44,17 +44,9 @@ export function useShellData() {
     return m
   }, [groups])
 
-  /** Interim "publishable" count: signed-off workflows. BUILD-37 replaces this with a
-   * count of approved-and-unpublished workflows from the backend. */
-  const publishCount = useMemo(
-    () => (workflowsQ.data?.workflows ?? []).filter((w) => w.signed_off).length,
-    [workflowsQ.data],
-  )
-
   return {
     groups,
     workflowsById,
-    publishCount,
     entitlements: entitlementsQ.data,
     loading: groupsQ.isLoading || workflowsQ.isLoading,
     /** Either list could not be read — an empty result then means "unknown", not "nothing here". */

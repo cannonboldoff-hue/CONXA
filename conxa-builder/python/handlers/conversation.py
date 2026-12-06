@@ -36,12 +36,27 @@ class ConversationMixin:
     def cmd_chat_list(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import thread_store as ts
 
-        return {"chats": ts.list_chats()}
+        want = bool(payload.get("archived"))
+        return {"chats": [c for c in ts.list_chats() if bool(c.get("archived")) == want]}
 
     def cmd_chat_create(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import thread_store as ts
 
-        return {"chat": ts.create_chat(str(payload.get("title") or "New chat"))}
+        return {"chat": ts.create_chat(str(payload.get("title") or "New chat"), str(payload.get("mode") or "plan"))}
+
+    def _chat_flag(self, payload: dict[str, Any], field: str) -> dict[str, Any]:
+        from conxa_compile.conversation import thread_store as ts
+
+        chat = ts.set_chat_flag(_safe_id(payload.get("chat_id"), "chat_id"), field, bool(payload.get(field)))
+        if chat is None:
+            raise _CommandError("chat_not_found", "No such chat.")
+        return {"chat": chat}
+
+    def cmd_chat_pin(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
+        return self._chat_flag(payload, "pinned")
+
+    def cmd_chat_archive(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
+        return self._chat_flag(payload, "archived")
 
     def cmd_chat_rename(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import thread_store as ts
@@ -143,7 +158,7 @@ class ConversationMixin:
             chat = next((c for c in ts.list_chats() if c.get("id") == ident), None)
             text = " ".join(str(payload.get("message") or "").split())
             if chat is not None and chat.get("title") == "New chat" and text:
-                ts.touch_chat(ident, title=text[:40] + ("…" if len(text) > 40 else ""))
+                ts.touch_chat(ident, title=ts.title_from(text))
             elif chat is not None:
                 ts.touch_chat(ident)
 

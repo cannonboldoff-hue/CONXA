@@ -398,7 +398,7 @@ def test_a_preview_on_an_old_engine_is_not_a_pass(env):
     assert _cards(wf.id, "test_run")[0]["state"] == "previewed"
 
 
-def test_approval_needs_a_passing_test_and_never_publishes(env, monkeypatch):
+def test_approval_needs_a_passing_test_then_signs_off_and_sends_to_the_admin(env, monkeypatch):
     b, wf, _out = env
     _fake_test(b, steps=[("open_new_invoice", False)])
     b._tf_run_test(wf.id, {}, guard=True, show_browser=False, attempt=1, auto=False)
@@ -410,6 +410,7 @@ def test_approval_needs_a_passing_test_and_never_publishes(env, monkeypatch):
     set_workflow_test_result(wf.id, status="passed", inputs={})
     published: list = []
     monkeypatch.setattr(b, "cmd_publish_skill_pack", lambda p, r: published.append(p))
+    monkeypatch.setattr(b, "cmd_list_skill_pack_versions", lambda p, r: {"versions": [{"version": "1.0.9"}, {"version": "1.0.10"}]})
     def sign_off(p, r):
         w = get_workflow(wf.id)
         w.signed_off = True
@@ -417,8 +418,9 @@ def test_approval_needs_a_passing_test_and_never_publishes(env, monkeypatch):
         return {"signed_off": True, "built": True}
 
     monkeypatch.setattr(b, "cmd_sign_off_workflow", sign_off)
-    assert b.cmd_flow_approve({"workflow_id": wf.id, "card_id": card["card_id"]}, "r")["approved"] is True
-    assert published == []  # approving never publishes
+    done = b.cmd_flow_approve({"workflow_id": wf.id, "card_id": card["card_id"]}, "r")
+    assert done["approved"] is True and done["submitted"] is True and done["version"] == "1.0.11"
+    assert [(p["skill_slug"], p["version"]) for p in published] == [(wf.slug, "1.0.11")]  # sent to the admin, not released
     after = _cards(wf.id, "test_run")[0]
     assert after["approved"] is True and after["actions"] == ["test_again"]
     lc = lifecycle_for_workflow(get_workflow(wf.id))
@@ -1004,3 +1006,53 @@ def test_no_just_do_it_lets_the_test_run_past_that_step_and_the_card_says_so(env
     assert b._flow_go_ahead_keys(wf.id) == {keys[2]}      # only the "No" on a step that is still irreversible
     b.cmd_flow_test_prepare({"workflow_id": wf.id}, "r")
     assert _cards(wf.id, "test_inputs")[0]["go_ahead"] == ["Send invoice"]
+
+
+def _passed_card(env, monkeypatch):
+    b, wf, _out = env
+    _fake_test(b, steps=[("open_new_invoice", False)])
+    b._tf_run_test(wf.id, {}, guard=True, show_browser=False, attempt=1, auto=False)
+    set_workflow_test_result(wf.id, status="passed", inputs={})
+
+    def sign_off(p, r):
+        w = get_workflow(wf.id)
+        w.signed_off = True
+        save_workflow(w)
+        return {"signed_off": True, "built": True}
+
+    monkeypatch.setattr(b, "cmd_sign_off_workflow", sign_off)
+    monkeypatch.setattr(b, "cmd_list_skill_pack_versions", lambda p, r: {"versions": []})
+    return b, wf, _cards(wf.id, "test_run")[0]["card_id"]
+
+
+def test_a_failed_send_keeps_the_approval_and_is_retried_after_the_next_sync(env, monkeypatch):
+    b, wf, card_id = _passed_card(env, monkeypatch)
+
+    def refuse(p, r):
+        raise _CommandError("cloud_unreachable", "offline")
+
+    monkeypatch.setattr(b, "cmd_publish_skill_pack", refuse)
+    out = b.cmd_flow_approve({"workflow_id": wf.id, "card_id": card_id}, "r")
+    assert out["approved"] is True and out["submitted"] is False and out["submit_error"]
+    assert get_workflow(wf.id).signed_off is True
+    lc = lifecycle_for_workflow(get_workflow(wf.id))
+    assert "publish" not in lc["allowed_actions"] and lc["note"] == "Approved · sending to your admin"
+    sent: list = []
+    monkeypatch.setattr(b, "cmd_publish_skill_pack", lambda p, r: sent.append(p))
+    b._resubmit_approved("r")
+    assert [p["version"] for p in sent] == ["1.0.0"]
+    assert lifecycle_for_workflow(get_workflow(wf.id))["note"] == "Approved · waiting for release"
+
+
+def test_a_taken_version_is_bumped_once(env, monkeypatch):
+    b, wf, card_id = _passed_card(env, monkeypatch)
+    tried: list = []
+
+    def publish(p, r):
+        tried.append(p["version"])
+        if len(tried) == 1:
+            raise _CommandError("skill_pack_version_exists", "taken")
+
+    monkeypatch.setattr(b, "cmd_publish_skill_pack", publish)
+    assert b.cmd_flow_approve({"workflow_id": wf.id, "card_id": card_id}, "r")["version"] == "1.0.1"
+    assert tried == ["1.0.0", "1.0.1"]

@@ -350,6 +350,7 @@ def me(principal: Principal) -> dict[str, Any]:
     else:
         status, roles = row["status"], row["roles"]
     groups = groups_for_email(principal.workspace_id, row["email"]) if row else {}
+    live = status == "active" or admin
     return {
         "workspace_id": principal.workspace_id,
         "workspace_name": principal.workspace_name,
@@ -360,6 +361,10 @@ def me(principal: Principal) -> dict[str, Any]:
         "is_admin": admin,
         "all_groups": admin,
         "groups": groups,
+        # Shell tabs (Chat / Builder), worked out here so the app never guesses.
+        "can_chat": live and (admin or bool(roles.get("runner")) or bool(row and row.get("org_admin"))),
+        "can_build": live and (admin or bool(roles.get("builder"))),
+        "build_group_ids": sorted(g for g, p in groups.items() if "create" in p) if live else [],
     }
 
 

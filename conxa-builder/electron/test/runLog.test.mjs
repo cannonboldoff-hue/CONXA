@@ -1,0 +1,22 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { upsertLine, settleLines } from '../renderer/src/lib/runLog.ts'
+
+test('a later event for the same step replaces it in place', () => {
+  let l = upsertLine([], 0, 1, 'Opening the page', 'running')
+  l = upsertLine(l, 0, 2, 'Clicking a button', 'running')
+  l = upsertLine(l, 0, 1, 'Opening the page', 'done')
+  assert.deepEqual(l.map((x) => x.state), ['done', 'running'])
+  assert.equal(l.length, 2)
+})
+
+test('an answered question starts a new segment instead of overwriting', () => {
+  let l = upsertLine([], 0, 1, 'a', 'needs_you')
+  l = upsertLine(l, 1, 1, 'a', 'running')
+  assert.equal(l.length, 2)
+})
+
+test('ending a run settles steps still running', () => {
+  const l = settleLines(upsertLine(upsertLine([], 0, 1, 'a', 'done'), 0, 2, 'b', 'running'), 'failed')
+  assert.deepEqual(l.map((x) => x.state), ['done', 'failed'])
+})

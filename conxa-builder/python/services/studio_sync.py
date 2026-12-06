@@ -117,7 +117,7 @@ def _group_files(group: Any) -> dict[str, bytes]:
 
 def _private_files() -> dict[str, bytes]:
     files: dict[str, bytes] = {}
-    for folder, pattern in (("chats", "*.jsonl"), ("chats", "index.json"), ("cache", "*.json")):
+    for folder, pattern in (("cache", "*.json"),):
         root = settings.data_dir / folder
         for path in sorted(root.glob(pattern)) if root.is_dir() else []:
             rel = f"{folder}/{path.name}"
@@ -253,6 +253,8 @@ def apply_bundle(bundle_id: str, files: dict[str, bytes]) -> None:
     if parsed is None:
         raise ValueError("unknown bundle")
     kind, ident = parsed
+    if kind == "private":  # copies of chats uploaded by an older app are ignored, never written
+        files = {p: raw for p, raw in files.items() if allowed_path(kind, p)}
     if any(not allowed_path(kind, p) for p in files):
         raise ValueError("a file the cloud may not send")
     if kind == "workflow":
@@ -369,9 +371,15 @@ class StudioSync:
     def _push(self, bundle_id: str, group_id: str, files: dict[str, bytes], base_rev: int,
               *, deleted: bool = False) -> int:
         listing = {path: self._upload(raw) for path, raw in files.items()}
+        name = ""
+        if "workflow.json" in files:  # the cloud keeps one live name per company
+            try:
+                name = str(json.loads(files["workflow.json"]).get("name") or "")
+            except (ValueError, AttributeError):
+                pass
         reply = self.api(
             f"/api/v1/studio-sync/bundles/{bundle_id}/commit", method="POST",
-            body={"group_id": group_id, "base_rev": base_rev, "files": listing, "deleted": deleted},
+            body={"group_id": group_id, "base_rev": base_rev, "files": listing, "deleted": deleted, "name": name},
         )
         return int(reply.get("rev") or base_rev + 1)
 

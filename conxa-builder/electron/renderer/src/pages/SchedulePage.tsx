@@ -1,0 +1,76 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { deleteMySchedule, mySchedules, type MySchedule } from '@/api/myWorkflowsApi'
+import { errorMessage } from '@/api/workflowApi'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+
+export const SCHEDULES_KEY = ['my-schedules']
+
+/** Colour is never the only signal: a glyph and words say how the last run went. */
+function lastResult(last: string | null) {
+  if (last === null) return { glyph: '○', text: 'Not run yet', tone: 'text-[#8e8e8e]' }
+  if (last === 'completed') return { glyph: '●', text: 'Finished', tone: 'text-emerald-400' }
+  return { glyph: '✕', text: "Didn't finish", tone: 'text-red-400' }
+}
+
+/** Everything that runs by itself on this computer. */
+export function SchedulePage() {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: SCHEDULES_KEY, queryFn: mySchedules, retry: false })
+  const [removing, setRemoving] = useState<MySchedule | null>(null)
+  const remove = useMutation({
+    mutationFn: deleteMySchedule,
+    onSuccess: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
+    onSettled: () => setRemoving(null),
+  })
+  const rows = q.data?.schedules ?? []
+  const problem = q.error ?? remove.error
+
+  return (
+    <div className="mx-auto w-full max-w-2xl space-y-4 overflow-y-auto p-6">
+      <PageHeader
+        title="Schedule"
+        inlineActions
+        actions={<Button size="sm" variant="brand" onClick={() => navigate('/schedule/new')}>New schedule</Button>}
+      />
+      {problem && <p role="alert" className="text-sm text-amber-400">{errorMessage(problem, 'Schedules could not be read.')}</p>}
+      {!rows.length && !q.isPending && !q.error && (
+        <p className="text-sm text-[#8e8e8e]">Nothing runs by itself yet. Press New schedule to pick a workflow and a time.</p>
+      )}
+      <ul className="divide-y divide-white/[0.06]">
+        {rows.map((s) => {
+          const r = lastResult(s.last)
+          return (
+            <li key={s.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+              <span className="min-w-0">
+                <span className="block truncate text-[#e8e6e3]">{s.name}</span>
+                <span className="block text-xs text-[#8e8e8e]">{s.when}</span>
+                <span className={`block text-xs ${r.tone}`}><span aria-hidden>{r.glyph}</span> {r.text}</span>
+              </span>
+              <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => setRemoving(s)}>Remove</Button>
+            </li>
+          )
+        })}
+      </ul>
+      <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this schedule?</AlertDialogTitle>
+            <AlertDialogDescription>{removing?.name} will stop running by itself. Nothing else changes.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => removing && remove.mutate(removing.id)}>Remove</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}

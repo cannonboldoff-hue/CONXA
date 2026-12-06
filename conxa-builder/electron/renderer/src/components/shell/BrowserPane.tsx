@@ -4,6 +4,7 @@ import { flowFinishRecording, flowSignInDone } from '@/api/conversationApi'
 import { useFlowAction } from '@/components/conversation/cards/useFlowAction'
 import { useNativeViewRegion } from '@/components/shell/useNativeViewRegion'
 import { Button } from '@/components/ui/button'
+import { useRunStore } from '@/store/runStore'
 import { activeTab, useBrowserStore, type FlowControls, type PanelDownload, type PanelRun, type PanelTab } from '@/store/browserStore'
 import { cn } from '@/lib/utils'
 import { mod } from '@/lib/platform'
@@ -25,7 +26,7 @@ function WidePrimary({ flow }: { flow: FlowControls }) {
   const { busy, run } = useFlowAction(flow.workflowId)
   const cls = 'mb-1 mr-1 h-7 shrink-0 self-end'
   if (flow.kind === 'signin') {
-    return <Button variant="brand" size="sm" className={cls} disabled={busy} onClick={() => run(() => flowSignInDone(flow.workflowId, flow.cardId))}>I’m signed in</Button>
+    return <Button variant="brand" size="sm" className={cls} disabled={busy} onClick={() => run(() => flowSignInDone(flow.workflowId, flow.cardId))}>Done signing in</Button>
   }
   return (
     <Button variant="brand" size="sm" className={cls} disabled={busy || !flow.count} title={!flow.count ? NEEDS_ACTION_HINT : undefined} onClick={() => run(() => flowFinishRecording(flow.workflowId, flow.cardId))}>
@@ -46,8 +47,10 @@ function TabIcon({ tab }: { tab: PanelTab }) {
 /** The top row, as in Claude's browser: every tab with its icon, title and close button, then + for a new
  *  tab; at the right, widen and close. Nothing else sits in the pane: the run's state and its controls live
  *  on the conversation's card. */
-function TabStrip({ run, seen, wide, flow, onToggleWide, onClose }: {
+function TabStrip({ run, seen, wide, flow, myRun, onToggleWide, onClose }: {
   run: PanelRun
+  /** A workflow the person started from My workflows or Chat: only its Done button ends the browser. */
+  myRun: boolean
   seen: Set<string>
   wide: boolean
   flow: FlowControls | null
@@ -55,8 +58,8 @@ function TabStrip({ run, seen, wide, flow, onToggleWide, onClose }: {
   onClose: () => void
 }) {
   // Closing a finished test frees the browser; closing anything else only hides it, and it keeps going.
-  const frees = run.kind === 'test' && run.finished
-  const closeLabel = frees ? 'Close browser' : run.kind === 'test' ? 'Hide browser — a running test keeps going' : 'Hide browser — it keeps going'
+  const frees = run.kind === 'test' && run.finished && !myRun
+  const closeLabel = myRun ? 'Hide browser — it stays as it is' : frees ? 'Close browser' : run.kind === 'test' ? 'Hide browser — a running test keeps going' : 'Hide browser — it keeps going'
   const iconBtn = 'text-[var(--text-meta)]'
   return (
     <div className="flex h-10 shrink-0 items-stretch bg-[#1f1f1f] pl-1.5 pr-1">
@@ -306,7 +309,7 @@ function Toolbar({ run, tab, dlOpen, onToggleDownloads }: { run: PanelRun; tab: 
  * it): the run's state and controls live on the conversation's card, and only in widen mode does the
  * tab row carry the one button needed. Closing a finished test frees the browser; hiding never stops a run.
  */
-export function BrowserPane({ width, wide }: { width: number; wide: boolean }) {
+export function BrowserPane({ width, wide, animating = false }: { width: number; wide: boolean; animating?: boolean }) {
   const run = useBrowserStore((s) => s.run)
   const storeFlow = useBrowserStore((s) => s.flow)
   const setFolded = useBrowserStore((s) => s.setFolded)
@@ -316,7 +319,9 @@ export function BrowserPane({ width, wide }: { width: number; wide: boolean }) {
   // The Downloads popover floats over the page, so the native page steps aside for a still of itself.
   const [dlOpen, setDlOpen] = useState(false)
   const [still, setStill] = useState<string | null>(null)
-  const dialogOpen = useNativeViewRegion(region, run, tab, dlOpen)
+  const myRun = useRunStore((s) => s.active !== null)
+  // While the pane slides in the page is hidden, never resized per frame; it gets its bounds once at the end.
+  const dialogOpen = useNativeViewRegion(region, run, tab, dlOpen || animating)
   const openDownloads = async () => {
     if (dlOpen || !run || !tab) return
     setStill(await window.conxa.panel.snapshot({ runId: run.runId, tabId: tab.id }))
@@ -357,7 +362,7 @@ export function BrowserPane({ width, wide }: { width: number; wide: boolean }) {
   return (
     <>
       <section
-        aria-label={run.kind === 'test' ? 'Test browser' : run.kind === 'signin' ? 'Sign-in browser' : 'Recording browser'}
+        aria-label={run.kind === 'test' && myRun ? 'Run browser' : run.kind === 'test' ? 'Test browser' : run.kind === 'signin' ? 'Sign-in browser' : 'Recording browser'}
         className={cn('flex min-h-0 flex-col bg-[#262626]', wide ? 'min-w-0 flex-1' : 'shrink-0')}
         style={{ width: wide ? undefined : width }}
         // The same browser keys browser_panel.js catches inside the page, for when the keyboard is in
@@ -382,8 +387,9 @@ export function BrowserPane({ width, wide }: { width: number; wide: boolean }) {
           seen={seen}
           wide={wide}
           flow={flow}
+          myRun={myRun && run.kind === 'test'}
           onToggleWide={() => setWide(!wide)}
-          onClose={() => (run.kind === 'test' && run.finished ? void window.conxa.panel.closeRun({ runId: run.runId }) : setFolded(true))}
+          onClose={() => (run.kind === 'test' && run.finished && !(myRun) ? void window.conxa.panel.closeRun({ runId: run.runId }) : setFolded(true))}
         />
         <Toolbar run={run} tab={tab} dlOpen={dlOpen} onToggleDownloads={() => (dlOpen ? closeDownloads() : void openDownloads())} />
 
@@ -391,7 +397,7 @@ export function BrowserPane({ width, wide }: { width: number; wide: boolean }) {
         <div ref={region} className="relative min-h-0 flex-1 bg-[#1a1a1a]" onClick={dlOpen ? closeDownloads : undefined}>
           {dlOpen && still && <img src={still} alt="" draggable={false} className="absolute inset-0 size-full object-cover object-top" />}
           {dlOpen && <DownloadsPopover run={run} onClose={closeDownloads} />}
-          {dialogOpen && !dlOpen ? (
+          {animating ? null : dialogOpen && !dlOpen ? (
             <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-[var(--text-meta)]">Browser hidden while this dialog is open</p>
           ) : phase === 'ready' ? (
             <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-[var(--text-meta)]">Opening {run.kind === 'signin' ? 'the sign-in page' : 'the site'}…</p>

@@ -460,6 +460,8 @@ flowchart TD
 
 ## 8. Publish
 
+> **Update 2026-12 (two-tab shell):** there is no Publish page or step for authors. Approving a passing test signs the workflow off and sends it to the admin as the next version automatically (`flow_approve` returns `submitted`, `version`); if the send fails it is retried after the next sync. The admin still releases. The text below describes the older Publish page and the underlying submit it now calls.
+
 **Publish is the primary, mandatory release action — and publishing is not
 the same as deploying.** Build Studio only ever gets a version to Conxa
 Cloud as an immutable, versioned artifact; a Cloud admin's explicit

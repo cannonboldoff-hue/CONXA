@@ -1,5 +1,5 @@
 import { TourLayer } from '@/components/tour/TourLayer'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useMatch } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useBackendEvents } from '@/hooks/usePythonCmd'
@@ -11,6 +11,7 @@ import { SettingsDialog } from '@/components/shell/SettingsDialog'
 import { useCompileStore } from '@/store/compileStore'
 import { useShellStore } from '@/store/shellStore'
 import { useThreadStore } from '@/store/threadStore'
+import { useRunStore } from '@/store/runStore'
 import { useRecordingStore } from '@/store/recordingStore'
 import type { RecordingRow } from '@/api/conversationApi'
 import { RecordingDialogs } from '@/components/shell/RecordingDialogs'
@@ -92,6 +93,13 @@ function HeaderBar() {
  * compile page, so a compile keeps reporting progress after the user navigates away — and so
  * the usage cards and the sidebar's status glyphs refresh the moment something changes.
  */
+/** Work changed: save it to the company copy soon, after a short quiet moment. */
+let syncTimer: ReturnType<typeof setTimeout> | undefined
+function askSync() {
+  clearTimeout(syncTimer)
+  syncTimer = setTimeout(() => window.dispatchEvent(new Event('conxa:sync-now')), 2000)
+}
+
 function useCompileEventBridge() {
   const qc = useQueryClient()
   const applyEvent = useCompileStore((s) => s.applyEvent)
@@ -99,6 +107,11 @@ function useCompileEventBridge() {
 
   useBackendEvents((ev) => {
     applyEvent(ev)
+    if (ev.phase === 'compile_done' || ev.phase === 'thread_item' || ev.phase === 'step_saved') askSync()
+    if (ev.phase === 'run_log' || ev.phase === 'run_detail') useRunStore.getState().onEvent(ev)
+    // A chat's name arrives a moment after its first answer.
+    if (ev.phase === 'notice') qc.invalidateQueries({ queryKey: ['notices'] })
+    if (ev.phase === 'chat_title') qc.invalidateQueries({ queryKey: ['chats'] })
     if (ev.phase === 'quota') qc.invalidateQueries({ queryKey: ['entitlements'] })
     if (ev.phase === 'compile_done' || ev.phase === 'compile_error') {
       qc.invalidateQueries({ queryKey: ['workflows'] })
@@ -171,6 +184,29 @@ function useWindowWidth() {
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [setWindowWidth])
+}
+
+/** The browser slides in from the right. The page itself stays hidden until the slide ends (it is never
+ * resized frame by frame, never squeezed to nothing), then is placed once. With reduced motion it just appears. */
+function BrowserSlot({ width, wide }: { width: number; wide: boolean }) {
+  const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const [open, setOpen] = useState(reduce)
+  const [animating, setAnimating] = useState(!reduce)
+  useEffect(() => {
+    if (reduce) return
+    let second = 0
+    const first = requestAnimationFrame(() => { second = requestAnimationFrame(() => setOpen(true)) })
+    const done = setTimeout(() => setAnimating(false), 280)
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); clearTimeout(done) }
+  }, [reduce])
+  return (
+    <div
+      className={cn('flex min-h-0 overflow-hidden', animating && 'transition-[width] duration-200 ease-out', wide ? 'min-w-0 flex-1' : 'shrink-0')}
+      style={wide ? undefined : { width: open ? width : 0 }}
+    >
+      <BrowserPane width={width} wide={wide} animating={animating} />
+    </div>
+  )
 }
 
 function Shell({ children }: { children: ReactNode }) {
@@ -257,7 +293,7 @@ function Shell({ children }: { children: ReactNode }) {
       </div>
 
       {browserShown && browser && (
-        <BrowserPane width={browser.width} wide={wide} />
+        <BrowserSlot width={browser.width} wide={wide} />
       )}
 
       {workflowId && layout.inspectorMode === 'panel' && (
