@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useMatch, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Copy, Info, Minus, PanelLeft, PanelRight, RefreshCw, Square, X } from 'lucide-react'
 import { usePageHeaderContext } from '@/contexts/PageHeaderContext'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -103,6 +103,7 @@ export function WindowTitleBar() {
   const browserFolded = useBrowserStore((b) => b.folded)
   const setBrowserFolded = useBrowserStore((b) => b.setFolded)
   const browserOnScreen = useBrowserStore(browserOpen)
+  const inHumanEdit = Boolean(useMatch('/edit') || useMatch('/edit/:skillId'))
   const recording = useBrowserStore((b) => (b.flow?.kind === 'record' ? (b.flow.state === 'paused' ? 'paused' : 'recording') : null))
 
   useEffect(() => {
@@ -130,7 +131,7 @@ export function WindowTitleBar() {
         // Lines up with the full sidebar below; while the browser is open the sidebar steps aside
         // (or is only its rail), so this shrinks to its content too.
         // On a Mac the system's red/yellow/green buttons sit in the top-left corner, so leave room for them.
-        style={{ width: navCollapsed || browserOnScreen ? undefined : navWidth, ...(IS_MAC ? { paddingLeft: 78 } : {}) }}
+        style={{ width: navCollapsed || browserOnScreen || inHumanEdit ? undefined : navWidth, ...(IS_MAC ? { paddingLeft: 78 } : {}) }}
       >
         <img src={logoUrl} alt="" className="mr-1 size-5 shrink-0 rounded-[5px]" draggable={false} />
         <span className="mr-2 truncate text-sm font-semibold text-white">Conxa</span>

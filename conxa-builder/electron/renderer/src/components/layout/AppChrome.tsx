@@ -253,7 +253,9 @@ function Shell({ children }: { children: ReactNode }) {
   const wide = browserShown && browserWide
   // While the browser is shown navigation is the rail and the inspector its strip: nothing is hidden.
   // Hiding or closing the browser brings both back exactly as they were.
-  const rail = layout.navMode === 'rail' || browserShown
+  // Human Edit needs the room too, so it folds navigation the same way.
+  const inHumanEdit = Boolean(useMatch('/edit') || useMatch('/edit/:skillId'))
+  const rail = layout.navMode === 'rail' || browserShown || inHumanEdit
 
   return (
     <div className="flex min-h-0 flex-1">

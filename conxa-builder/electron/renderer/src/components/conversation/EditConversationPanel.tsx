@@ -5,9 +5,9 @@ import { PanelDivider } from '@/components/shell/PanelDivider'
 import { Button } from '@/components/ui/button'
 import { useThreadStore } from '@/store/threadStore'
 
-const MIN = 300
-const MAX = 440
-const DEF = 340
+const MIN = 440
+const MAX = 640
+const DEF = MIN
 const KEY = 'conxa-edit-conversation'
 
 function load(): { width: number; open: boolean } {
