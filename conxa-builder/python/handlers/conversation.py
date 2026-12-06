@@ -221,15 +221,15 @@ class ConversationMixin:
     # ── per-thread context ──────────────────────────────────────────────────────────────────
 
     def _llm_error(self, exc: Exception) -> tuple[str, str]:
-        from services.llm_proxy_client import EntitlementBlocked, ProxyUnavailable, QuotaExceeded
+        from services.llm_proxy_client import EntitlementBlocked, ProxyUnavailable, QuotaExceeded, plain_ai_error
 
         if isinstance(exc, EntitlementBlocked):
             return exc.code, self._entitlement_error_message(exc.code)
         if isinstance(exc, QuotaExceeded):
-            return "quota_exceeded", str(exc)
+            return "quota_exceeded", plain_ai_error(exc)
         if isinstance(exc, ProxyUnavailable):  # before CloudUnreachable, its parent: the cloud answered
-            return "llm_no_output", str(exc)
-        return "cloud_unreachable", str(exc)
+            return "llm_no_output", plain_ai_error(exc)
+        return "cloud_unreachable", plain_ai_error(exc)
 
     def _chat_context(self) -> dict[str, Any]:
         """What General Chat may see, read-only: groups and the apps they sign in to, the person's

@@ -2538,6 +2538,8 @@ A watched run puts a popup decision to the person in the app and continues from 
 
 **Ask below 90 (resolved 2026-12-06).** What differs from the recording acts only at a score of 0.90 or more (`choice.js::ACT_AT_SCORE`; options by the match ladder's score, elements by `resolver.js::scoreCandidate`, so a changed name never reaches it). Below it a watched run asks (`run.js::askWhichOption`, `askWhichElement`, one predicate `mayAskPerson`) with the closest first and "None of these, stop the run"; every other run stops with a plain sentence. Applies to a near-match option, a tie of 2–3 options, a single element or a tie of look-alikes with a changed name, and the rename heal. The answer is saved per workflow (elements under `@element`); what was asked, when offered exactly, beats a saved answer. List rows and the nightly scoreboard no longer count as watched. New failure kind `element_changed`.
 
+**Round 3 (resolved 2026-12-06).** A tie with different names now reaches the question with every candidate, and twins at the recorded place stop instead of being picked by place (LFB-038, LFB-039). A near pick is read back against the option picked (LFB-036); a stop sentence no longer shows an unnamed input (LFB-037).
+
 ### LF-7 — Chat on the Running AI: built parts
 **Resolved:** 2026-12-05
 Chat box on My workflows with a fixed menu (list, status, run, schedule) checked by code, never sent run results (tested), says where messages go; schedules listed and removable. Fixed: the packaged engine could not start the scheduler.
@@ -2553,4 +2555,6 @@ Near-match pick rules with the safety pattern and fixture tests; a kind on every
 ### LF-10 — The 8 GB rule: built parts
 **Resolved:** 2026-12-05; 2026-12-06
 Runs at below-normal priority; one scheduled run at a time with a queue that drops nothing; missed runs announced; peak memory per run on the scoreboard; one queue across the app and scheduled runs (a shared turn lock); the waiting list survives a restart; the scheduler starts at login for the account's own folder; a recorded copy step no longer leaves the person's clipboard changed; idle engines stop after 2 minutes; `scripts/measure_memory.py`.
+
+**Engine idle (resolved 2026-12-06, LFB-040).** The app's engine closes 2 minutes after a run, not 16, unless the engine's answer shows the run waiting for a person (question, guard, agent span, proof wait: park window plus a minute; hand-over: its full 30 minutes plus a minute).
 

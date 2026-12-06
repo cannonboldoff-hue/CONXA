@@ -382,7 +382,8 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
       ok = await pollNegative(async () => !(await anyRootHasMatch(roots, textSelector(target)))
         && !(date && (await countTextAcross(page, target)) > 0), timeout);
     } else if (type === "value_equals") {
-      const expected = interpolate(String(a.expected ?? ""), inputs);
+      // After a near, answered or remembered pick the field holds the picked option, not the words asked (LFB-036).
+      const expected = step && step._picked_label ? step._picked_label : interpolate(String(a.expected ?? ""), inputs);
       const normExpected = normText(expected);
       // Normalized-exact match, else "field contains expected": tolerates masked/formatted fields (phone, currency)
       // whose raw value never equals the typed text.

@@ -147,6 +147,7 @@ class CopilotMixin:
             EntitlementBlocked,
             ProxyUnavailable,
             QuotaExceeded,
+            plain_ai_error,
         )
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
@@ -185,14 +186,14 @@ class CopilotMixin:
         except EntitlementBlocked as exc:
             raise _CommandError(exc.code, self._entitlement_error_message(exc.code)) from exc
         except QuotaExceeded as exc:
-            raise _CommandError("quota_exceeded", str(exc)) from exc
+            raise _CommandError("quota_exceeded", plain_ai_error(exc)) from exc
         except ProxyUnavailable as exc:
             # Above CloudUnreachable (its parent) on purpose: the cloud answered, it just couldn't
             # get an answer out of any provider. Reporting that as "check your internet connection"
             # sends the reviewer to debug a network that is working fine.
-            raise _CommandError("llm_no_output", str(exc)) from exc
+            raise _CommandError("llm_no_output", plain_ai_error(exc)) from exc
         except CloudUnreachable as exc:
-            raise _CommandError("cloud_unreachable", str(exc)) from exc
+            raise _CommandError("cloud_unreachable", plain_ai_error(exc)) from exc
 
         raw_proposals = result.get("proposals") or []
         # BUILD-26 stages f and g: three proposal KINDS from the one model call (patch_step, an overlay

@@ -978,7 +978,7 @@ async function executeOneStep(ctx, state, steps, i) {
     }
     throw e;
   } finally {
-    if (steps[i] && typeof steps[i] === "object") { delete steps[i]._pick_answer; delete steps[i]._saved_pick; delete steps[i]._element_answer; delete steps[i]._saved_element; delete steps[i]._doubt; }
+    if (steps[i] && typeof steps[i] === "object") { delete steps[i]._picked_label; delete steps[i]._pick_answer; delete steps[i]._saved_pick; delete steps[i]._element_answer; delete steps[i]._saved_element; delete steps[i]._doubt; }
     takePickNote(state, asObject(steps[i]), i); // here, so a pick made on a retry or a recovery is said too
     state.stepPath.pop();
     state.irreversibleAfter.pop();
@@ -2368,7 +2368,8 @@ Your answer is kept for this workflow and used next time.`,
 
 // What the run says when it stops at a changed element (nothing was clicked).
 function elementChangedMessage(i, doubt) {
-  return `Step ${i + 1} uses "${doubt.recorded}". The page now shows "${doubt.candidates[0].name}" instead, so nothing was clicked. `
+  const shown = doubt.candidates.map((c) => `"${c.name}"`).join(" and ");
+  return `Step ${i + 1} uses "${doubt.recorded}". The page now shows ${shown} instead, so nothing was clicked. `
     + "Run it yourself once and choose; Conxa keeps your choice.";
 }
 
@@ -3181,6 +3182,7 @@ module.exports = {
   askWhichOption,
   askWhichElement,
   takePickNote,
+  elementChangedMessage,
   uploadFileName,
   MAX_AGENT_SPANS_PER_RUN,
   NOOP_STEP_TYPES,

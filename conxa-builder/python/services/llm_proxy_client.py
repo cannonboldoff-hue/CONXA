@@ -96,6 +96,17 @@ class ProxyUnavailable(CloudUnreachable):
         self.error_detail = error_detail or []
 
 
+def plain_ai_error(exc: Exception) -> str:
+    """What a person reads when the AI could not answer. The exception's own text is for the log only (LFB-041)."""
+    if isinstance(exc, QuotaExceeded):
+        return "This workspace has used this month's AI allowance. Your admin can add more, or it renews next month."
+    if isinstance(exc, ProxyUnavailable):  # before CloudUnreachable, its parent: the cloud answered
+        return "The AI is not answering right now. Nothing was changed. Try again in a minute."
+    if isinstance(exc, CloudUnreachable):
+        return "Conxa cannot reach the internet right now. Nothing was changed. Check your connection, then try again."
+    return "The AI could not answer just now. Nothing was changed. Try again in a minute."
+
+
 class LLMProxyClient:
     def __init__(
         self,

@@ -38,13 +38,25 @@ _ANSI_RE = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')
 _IDLE_TIMEOUT_S = 120   # was 300: a cached engine and its browser idle are the biggest part of the 8 GB budget (LF-10)
 
 
-def _idle_timeout_s(env: dict[str, str] | None) -> float:
-    """A run parked on a question has no call in flight, so the idle close must outlast the park window the caller
-    asked the runtime for (BUILD-96 (3)); a minute spare covers an answer arriving at the last moment."""
+# Answers (`_meta` keys) of a run that stopped to wait for a person; the engine holds its page for the park window.
+_PARK_METAS = ("conxa/fork", "conxa/guard", "conxa/agent_span", "conxa/proof_wait", "conxa/handed_off")
+_HANDOVER_META = "conxa/handover"   # a hand-over parks for its own, longer window (runtime handover.js)
+_HANDOVER_PARK_TTL_MS = 30 * 60 * 1000
+
+
+def _idle_timeout_s(env: dict[str, str] | None, result: dict | None = None) -> float:
+    """A run parked on a question or a hand-over has no call in flight, so the idle close must outlast the park window
+    (BUILD-96 (3)); a minute spare covers an answer arriving at the last moment. When the engine's answer shows nothing
+    waiting, the normal idle close applies (LFB-040). `result` None (the call failed) keeps the long window to be safe."""
+    meta = (result or {}).get("_meta") if result is not None else None
+    meta = meta if isinstance(meta, dict) else {}
+    if result is not None and not any(meta.get(k) for k in (*_PARK_METAS, _HANDOVER_META)):
+        return _IDLE_TIMEOUT_S
+    key, default_ms = ("CONXA_HANDOVER_PARK_TTL_MS", _HANDOVER_PARK_TTL_MS) if meta.get(_HANDOVER_META)         else ("CONXA_RECOVERY_PARK_TTL_MS", 0)
     try:
-        park_s = int((env or {}).get("CONXA_RECOVERY_PARK_TTL_MS") or 0) / 1000
+        park_s = int((env or {}).get(key) or default_ms) / 1000
     except ValueError:
-        park_s = 0
+        park_s = default_ms / 1000
     return max(_IDLE_TIMEOUT_S, park_s + 60 if park_s else 0)
 
 
@@ -397,6 +409,7 @@ def call_runtime_tool(
                 _graceful_shutdown(entry)
                 raise
 
+    answer: dict | None = None
     try:
         if phase_sink is not None:
             with entry.state_lock:
@@ -404,7 +417,8 @@ def call_runtime_tool(
         try:
             call_id, call_q = _send(entry, "tools/call", {"name": tool_name, "arguments": arguments})
             response = _wait_response(entry, call_id, call_q, deadline)
-            return dict(response.get("result") or {})
+            answer = dict(response.get("result") or {})
+            return answer
         finally:
             if phase_sink is not None:
                 with entry.state_lock:
@@ -416,7 +430,7 @@ def call_runtime_tool(
         with _cache_lock:
             entry.active_calls -= 1
             if entry.active_calls <= 0 and _cache.get(key) is entry:
-                timer = threading.Timer(_idle_timeout_s(env), _teardown_if_idle, args=(key,))
+                timer = threading.Timer(_idle_timeout_s(env, answer), _teardown_if_idle, args=(key,))
                 timer.daemon = True
                 entry.idle_timer = timer
                 timer.start()

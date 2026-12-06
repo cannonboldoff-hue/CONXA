@@ -205,10 +205,12 @@ function _resolveChoiceOption(step, inputs, choice) {
         ? `"${userValue}" is not in the list. The closest is "${nearLabel}".`
         : labels
           ? `"${userValue}" fits more than one option: ${labels.join(", ")}`
-          : `Input "${step.input_binding}" = "${userValue}" is not one of: ${optionsSummary(choice.options)}`),
+          : `"${userValue}" is not one of: ${optionsSummary(choice.options)}`),
       { badInput: true, ...(labels ? { tiedLabels: labels, pickAsked: String(userValue), pickNear: !!nearLabel } : {}) },
     );
   }
+  // The read-back after a near, answered or remembered pick checks the option that was picked, not the words asked (LFB-036).
+  step._picked_label = String(option.label || option.value || "");
   return { option, userValue };
 }
 
@@ -686,7 +688,7 @@ const HANDLERS = {
       if (picked === null) {
         throw Object.assign(
           new Error(
-            `Input "${step.input_binding}" = ${JSON.stringify(rawValue)} is not a valid subset of: ${optionsSummary(choice.options)}`,
+            `${JSON.stringify(rawValue)} is not a valid subset of: ${optionsSummary(choice.options)}`,
           ),
           { badInput: true },
         );
@@ -742,7 +744,7 @@ const HANDLERS = {
     // read as a date is the caller's mistake — say so instead of typing garbage into the field.
     if (!parsed && hints.display_format) {
       throw Object.assign(
-        new Error(`Input "${step.input_binding}" = ${JSON.stringify(value)} is not a valid date; send one like 2026-09-25`),
+        new Error(`${JSON.stringify(value)} is not a valid date; send one like 2026-09-25`),
         { badInput: true },
       );
     }

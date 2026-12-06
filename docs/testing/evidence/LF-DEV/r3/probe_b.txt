@@ -1,0 +1,19 @@
+गोवा ["दिल्ली"] strict=false => null | note: -
+गोवा ["दिल्ली"] strict=true => null | note: -
+गोवा ["दिल्ली","Other"] strict=false => null | note: -
+गोवा ["दिल्ली","Other"] strict=true => null | note: -
+A+ ["A-","B+"] strict=false => null | note: -
+A+ ["A-","B+"] strict=true => null | note: -
+-500 ["500","1000"] strict=false => null | note: -
+-500 ["500","1000"] strict=true => null | note: -
+500 ["-500","5000"] strict=false => null | note: -
+500 ["-500","5000"] strict=true => null | note: -
+500 ["500.75","5000"] strict=false => null | note: -
+500 ["500.75","5000"] strict=true => null | note: -
+500 ["1,500","5,000"] strict=false => null | note: -
+500 ["1,500","5,000"] strict=true => null | note: -
+José ["Jos","Zed"] strict=false => null | note: -
+José ["Jos","Zed"] strict=true => null | note: -
+Applicable ["Not Applicable","Other"] strict=false => null | note: -
+Applicable ["Not Applicable","Other"] strict=true => null | note: -
+keys false false false

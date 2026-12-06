@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from conxa_compile import run_chat
 
 FLOWS = [
@@ -149,3 +151,28 @@ def test_a_schedule_for_a_day_that_never_comes_is_not_offered():
         assert not run_chat.valid_cron(cron), cron
     for cron in ("0 9 29 2 *", "0 9 31 1-12 *", "0 9 * 2 *", "0 9 31 2 1", "*/5 * * * *", "0 9 1-5/2 */3 *", "0 9 * * *"):
         assert run_chat.valid_cron(cron), cron
+
+
+def test_chat_when_the_ai_is_down_says_so_in_plain_words(monkeypatch, tmp_path):
+    from conxa_compile import computer_runtime as cr
+    from handlers.my_workflows import MyWorkflowsMixin
+    from handlers.protocol import _CommandError
+    from services.llm_proxy_client import ProxyUnavailable
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
+
+    class App(MyWorkflowsMixin):
+        def _ask_running_ai(self, payload):
+            raise ProxyUnavailable("Cloud LLM proxy stream ended without a result (llm_all_providers_failed)")
+
+        def _running_ai(self):
+            return None
+
+        def _chat_is_local(self):
+            return False
+
+    with pytest.raises(_CommandError) as err:
+        App().cmd_run_chat({"message": "pay INV-7"}, "1")
+    assert err.value.code == "ai_unavailable" and err.value.message.startswith("The AI is not answering right now.")
+    assert "proxy" not in err.value.message and "LLM" not in err.value.message

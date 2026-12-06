@@ -266,3 +266,46 @@ test("an element answer is kept apart from an option answer of the same step and
   assert.strictEqual(mem.recall(kept, "step_a", "Save"), "Save As");
   assert.strictEqual(mem.recall(kept, "step_a@element", "Save"), "Save changes");
 });
+
+test("LFB-036: a near pick records the option picked, so the read-back checks it; a refused pick records nothing", () => {
+  const slip = run("Maharastra", ["Maharashtra", "Karnataka"]);
+  assert.strictEqual(slip.step._picked_label, "Maharashtra");
+  const refused = run("Recieved", ["Received", "Rejected"]);
+  assert.ok(refused.err.badInput && refused.err.pickNear);
+  assert.strictEqual(refused.step._picked_label, undefined);
+});
+
+test("LFB-037: a stop sentence never shows an input name that is not there", () => {
+  const e = run("Item 27", ["Item 2", "Item 3", "Item 20"], { input_binding: undefined }).err;
+  assert.match(e.message, /^"Item 27" is not one of: /);
+  assert.doesNotMatch(e.message, /undefined|Input "/);
+});
+
+test("LFB-038: the stop sentence for a tie names every candidate; one candidate reads as before", () => {
+  const { elementChangedMessage } = require("../../app/run");
+  const two = elementChangedMessage(1, { recorded: "Save", candidates: [{ name: "Save draft" }, { name: "Save final" }] });
+  assert.match(two, /^Step 2 uses "Save"\. The page now shows "Save draft" and "Save final" instead, so nothing was clicked\. /);
+  assert.match(elementChangedMessage(1, { recorded: "Save", candidates: [{ name: "Save draft" }] }), /shows "Save draft" instead/);
+});
+
+test("LFB-039/038: twins at the recorded place are not picked by place; two names reach the question with both", async () => {
+  const withXpath = (name) => ({ type: "click", identity_bundle: { signals: [
+    { engine: "role", selector: `internal:role=button[name="${name}"]`, durability: 0.95 },
+    { engine: "xpath", selector: "xpath=/html/body/div[1]/button[1]", durability: 0.01 },
+  ], fingerprint: { role: "button", tag: "button", inner_text: name } } });
+  const twins = await page_("<div><button>Save</button><button>Save</button></div>");
+  const step = withXpath("Save");
+  const err = await doubtOf(step, twins);
+  assert.ok(err.ambiguous);
+  assert.strictEqual(step._doubt, undefined);
+  assert.strictEqual(await clicks(twins), 0);
+  await twins.close();
+  const names = await page_("<div><button>Save draft</button><button>Save final</button></div>");
+  const step2 = { ...withXpath("Save"), identity_bundle: { signals: [
+    { engine: "role", selector: "internal:role=button", durability: 0.95 },
+    { engine: "xpath", selector: "xpath=/html/body/div[1]/button[1]", durability: 0.01 }], fingerprint: { role: "button", tag: "button", inner_text: "Save" } } };
+  const err2 = await doubtOf(step2, names);
+  assert.ok(err2.ambiguous);
+  assert.deepStrictEqual(step2._doubt.candidates.map((c) => c.name).sort(), ["Save draft", "Save final"]);
+  await names.close();
+});

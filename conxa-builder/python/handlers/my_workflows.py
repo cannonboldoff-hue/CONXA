@@ -114,20 +114,20 @@ class MyWorkflowsMixin:
         return state["why"] if state["state"] in ("unsupported", "failed") else ""
 
     def _chat_goes_to(self) -> str:
-        from services.llm_proxy_client import CloudUnreachable
+        from services.llm_proxy_client import CloudUnreachable, plain_ai_error
 
         try:
             if self._chat_is_local():
                 return "this computer"
             return "your company's AI" if self._running_ai() is not None else "Conxa's AI"
         except CloudUnreachable as exc:
-            raise _CommandError("cloud_unreachable", str(exc)) from exc
+            raise _CommandError("cloud_unreachable", plain_ai_error(exc)) from exc
 
     def cmd_run_chat(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """One chat turn. It only ever proposes: running and scheduling wait for the person's button."""
         from conxa_compile import computer_runtime as cr
         from conxa_compile import run_chat
-        from services.llm_proxy_client import CloudUnreachable
+        from services.llm_proxy_client import CloudUnreachable, plain_ai_error
 
         message = str(payload.get("message") or "").strip()
         if not message:
@@ -139,7 +139,7 @@ class MyWorkflowsMixin:
         try:
             answer = self._ask_running_ai(run_chat.payload(message, flows, cr.waiting_history(cr.home())))
         except CloudUnreachable as exc:
-            raise _CommandError("ai_unavailable", str(exc)) from exc
+            raise _CommandError("ai_unavailable", plain_ai_error(exc)) from exc
         except RuntimeError as exc:   # out of allowance, or the plan does not include it
             raise _CommandError("ai_unavailable", "The AI could not be used just now. The forms below still work.") from exc
         return {"reply": run_chat.read(answer, flows), "goes_to": goes_to}

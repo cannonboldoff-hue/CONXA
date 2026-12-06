@@ -1,0 +1,67 @@
+== R3-lf-el-e-longer-watched 4955ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Save\". The page no longer shows \"Save\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Save changes","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - Save 
+== R3-lf-el-e-longer-answer 18479ms 
+   page: POST /__log?el:Save%20changes ; POST /__log?el:Pay%20now
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Save\". The page no longer shows \"Save\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Save changes","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - Save 
+   resp2: Couldn't confirm. I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it before running this again. Execution failed at step 3: Step 3 (click) failed: I couldn't confirm that step 3 finished. It ran, but nothing c
+   picks: lf\lf-el.json: {"rec1@element|save":"Save changes"}
+== R3-lf-el-e-longer-nextrun 15853ms 
+   page: POST /__log?el:Save%20changes ; POST /__log?el:Pay%20now
+   ask: -
+   resp: Couldn't confirm. I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it before running this again. Execution failed at step 3: Step 3 (click) failed: I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it 
+   picks: lf\lf-el.json: {"rec1@element|save":"Save changes"}
+== R3-lf-el-e-longer-nextrun-unwatched 15842ms 
+   page: POST /__log?el:Save%20changes ; POST /__log?el:Pay%20now
+   ask: -
+   resp: Couldn't confirm. I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it before running this again. Execution failed at step 3: Step 3 (click) failed: I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it 
+   picks: lf\lf-el.json: {"rec1@element|save":"Save changes"}
+== R3-lf-el-e-longer-unwatched 4718ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: Step 2 uses "Save". The page now shows "Save changes" instead, so nothing was clicked. Run it yourself once and choose; Conxa keeps your choice. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_co
+== R3-lf-el-e-longer-scheduled 4596ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: Step 2 uses "Save". The page now shows "Save changes" instead, so nothing was clicked. Run it yourself once and choose; Conxa keeps your choice. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_co
+== R3-lf-el-e-longer-dry 4585ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: Step 2 uses "Save". The page now shows "Save changes" instead, so nothing was clicked. Run it yourself once and choose; Conxa keeps your choice. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_co
+== R3-lf-el-e-longer-none 4610ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Save\". The page no longer shows \"Save\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Save changes","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - Save 
+   resp2: Execution failed at step 2: Step 2 (click) failed: Stopped at the question, as you chose. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_save","target":{"rol
+== R3-lf-el-e-longer-after-none 4542ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Save\". The page no longer shows \"Save\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Save changes","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - Save 
+== R3-lf-el-e-upper 11043ms 
+   page: POST /__log?el:SAVE ; POST /__log?el:Pay%20now
+   ask: -
+   resp: Couldn't confirm. I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it before running this again. Execution failed at step 3: Step 3 (click) failed: I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it 
+== R3-lf-el-e-tie-watched 4639ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Save\". The page no longer shows \"Save\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Save draft","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+draft&t2=Save+final Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choi
+== R3-lf-el-e-tie-unwatched 4614ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: Step 2 uses "Save". The page now shows "Save draft" instead, so nothing was clicked. Run it yourself once and choose; Conxa keeps your choice. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+draft&t2=Save+final Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"a
+== R3-lf-el-e-twins 10904ms 
+   page: POST /__log?el:Save ; POST /__log?el:Pay%20now
+   ask: -
+   resp: Couldn't confirm. I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it before running this again. Execution failed at step 3: Step 3 (click) failed: I couldn't confirm that step 3 finished. It ran, but nothing confirmed it finished, so the run stopped instead of reporting success. Check it 
+== R3-lf-el-e-payrenamed-watched 9759ms 
+   page: POST /__log?el:Save
+   ask: -
+   resp: Execution failed at step 3: Step 3 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/el.html?t=Save&pay=Pay+in+full+now Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_pay_now",
+== R3-lf-el-e-both-watched 17048ms 
+   page: POST /__log?el:Save%20changes
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Save\". The page no longer shows \"Save\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Save changes","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes&pay=Pay+in+full+now Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their da
+   resp2: Execution failed at step 3: Step 3 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+changes&pay=Pay+in+full+now Recovery ceiling Tier 2 (deterministic cascade only —
+   picks: lf\lf-el.json: {"rec1@element|save":"Save changes"}

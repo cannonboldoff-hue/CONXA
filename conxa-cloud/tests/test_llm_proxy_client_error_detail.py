@@ -191,3 +191,12 @@ def test_other_text_tasks_keep_the_long_budget(monkeypatch):
     with pytest.raises(EntitlementBlocked):
         client.route_text("semantic_enrichment", {}, 20_000)
     assert seen[0] == 95.0
+
+
+def test_plain_ai_error_has_one_plain_sentence_per_failure():
+    from services.llm_proxy_client import CloudUnreachable, QuotaExceeded, plain_ai_error
+
+    raw = "Cloud LLM proxy stream ended without a result (llm_all_providers_failed)"
+    said = [plain_ai_error(e) for e in (QuotaExceeded(raw), ProxyUnavailable(raw), CloudUnreachable(raw), RuntimeError(raw))]
+    assert "allowance" in said[0] and "not answering" in said[1] and "internet" in said[2] and "could not answer" in said[3]
+    assert not any(w in s for s in said for w in ("LLM", "proxy", "llm_all_providers_failed"))

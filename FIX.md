@@ -10,6 +10,14 @@ If a run reached a list choice or a button that was not exactly what was recorde
 When Conxa ran a list of rows, or the nightly test set, a question could leave a page waiting for 15 minutes while nobody was watching. These runs now stop at once instead, and a list says which row needs your choice so you can run that row by itself and carry on.
 — 2026-12-06
 
+**The plan now has a bell for notifications — 2026-12-06**
+A bell at the top right of Conxa lists things that need attention, such as a scheduled run waiting for an answer. If a run waits more than an hour, the company admin sees it on the bell in their dashboard. A run nobody answers for 12 hours stops safely, and the bell says so.
+— 2026-12-06
+
+**The written plan now follows your latest decisions — 2026-12-06**
+The plan now keeps the same footer in both tabs, puts Schedule under My workflows, and moves archived chats and workflows into the Settings pop-up. A finished run keeps its browser open until you press Done, and a list of 50 rows runs all 50 before finishing. A scheduled run that needs you now waits instead of stopping. Everything built or run is written to the audit log, the admin decides who gets Chat and Builder, and a new person is told which apps to sign in to.
+— 2026-12-06
+
 **The plan now says what happens each time Conxa starts — 2026-12-06**
 We added to the written plan: every time Conxa is opened or restarted it checks for a newer version and brings the person's workflows up to date from the company. If the company is unreachable, Conxa keeps working with what is on the computer. A new version never interrupts a run that is in progress.
 — 2026-12-06
@@ -152,4 +160,24 @@ The to-do list was long, repeated itself and still held work from the old way of
 
 **The to-do list is now ordered by when and how badly — 2026-12-06**
 The to-do list was grouped by topic, so it was hard to see what must happen first. It is now in tiers: must fix before any pilot customer, should fix before the pilot, checks and polish, then the two groups needed before the public launch, then later ideas. Inside each tier the worst problems come first, and each item shows its topic.
+— 2026-12-06
+
+**A second identical button no longer gets clicked by its place — 2026-12-06**
+If a page showed two buttons that look exactly the same, Conxa pressed the one in the recorded place and carried on. Now it stops and says it cannot tell them apart, and nothing is pressed. When the two buttons have different names, a watched run now shows both of them to choose from, not just one.
+— 2026-12-06
+
+**A small typing slip in a list choice no longer fails the step afterwards — 2026-12-06**
+When a run was given a name with one letter missing, such as Maharastra, Conxa picked the right item, Maharashtra, but then checked the box against the misspelt word and failed 15 seconds later. It now checks that the item it picked is the one showing. The run finishes, and the result still says which item it picked.
+— 2026-12-06
+
+**A stop message no longer shows the word "undefined" — 2026-12-06**
+When a run was given a value that is not in a list, the message started with a confusing "Input undefined". It now just says the value is not one of the choices and lists them.
+— 2026-12-06
+
+**When the AI is down, the chat now says so in plain words — 2026-12-06**
+If the AI service was not answering, the chat showed a technical message full of internal names. It now says the AI is not answering right now, that nothing was changed, and to try again in a minute. The same goes for the chat in My workflows.
+— 2026-12-06
+
+**Conxa now lets go of its helper program two minutes after a run — 2026-12-06**
+After a run, Conxa kept a helper program waiting for 16 minutes, even when the run never asked you anything. It now lets go after 2 minutes, and waits longer only while a run is really waiting for you: 15 minutes for a question, the full 30 minutes when you have taken over the page yourself. That keeps a small laptop free for your own work.
 — 2026-12-06

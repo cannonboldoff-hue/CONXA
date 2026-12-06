@@ -499,3 +499,14 @@ test("selector_absent is fresh only when present in baseline", async () => {
   const noBaseline = await verifyStep(mockPage("https://x.test", { '[role="dialog"]': 0 }), step, {}, null);
   assert.strictEqual(noBaseline.results[0].answer, "cant_tell");
 });
+
+test("value_equals after a near pick reads the option that was picked, not the words asked (LFB-036)", { timeout: 70000 }, async () => {
+  const page = mockPage("https://x.test", {}, { "#state": { selected: { label: "Maharashtra", value: "MH" } } });
+  const step = (extra) => ({ type: "select", ...extra, validation: { assertions: [
+    { type: "value_equals", target: "#state", expected: "{{state}}", required: true, timeout_ms: 50 },
+  ] } });
+  const inputs = { state: "Maharastra" };
+  assert.strictEqual((await verifyStep(page, step({ _picked_label: "Maharashtra" }), inputs)).pass, true);
+  assert.strictEqual((await verifyStep(page, step({ _picked_label: "Mumbai City" }), inputs)).pass, false);
+  assert.strictEqual((await verifyStep(page, step({}), inputs)).pass, false);   // no pick recorded: the asked words, as before
+});

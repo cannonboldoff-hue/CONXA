@@ -1,0 +1,77 @@
+== R3-lf-pick1-norm 2684ms 
+   page: pick:sel:QR Recent
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html (run_id: r_mxbgjps6_9pyid)
+== R3-lf-pick1-slip 15644ms 
+   page: pick:sel:Maharashtra ; pick:sel:Maharashtra
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: The box did not keep what was typed. It may take fewer characters, or the page changed it. (Verification failed: value_equals) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combo
+== R3-lf-pick1-near-answer 2058ms 
+   page: pick:sel:Mumbai City
+   ask: {"step":1,"title":"Which one did you mean?","message":"Step 2: you asked for \"Mumbai\". The list has no \"Mumbai\". Closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Mumbai City","None of these, stop the run"]}
+   resp: Execution paused at step 2: the list has no exact match for what was asked. Page URL: http://127.0.0.1:8098/lf/pick.html Step 2: you asked for "Mumbai". The list has no "Mumbai". Closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - Mumbai City: Mumbai City - __stop__:
+   resp2: Done. URL: http://127.0.0.1:8098/lf/pick.html (run_id: r_mxbgk80h_nqyup)
+   picks: lf\lf-pick1.json: {"rec1|mumbai":"Mumbai City"}
+== R3-lf-pick1-near-nextrun 2980ms 
+   page: pick:sel:Mumbai City
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html Warning: You asked for "Mumbai". I picked "Mumbai City", as you chose last time. (run_id: r_mxbgkah6_rwwr5)
+   picks: lf\lf-pick1.json: {"rec1|mumbai":"Mumbai City"}
+== R3-lf-pick1-near-unwatched-saved 2078ms 
+   page: pick:sel:Mumbai City
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html Warning: You asked for "Mumbai". I picked "Mumbai City", as you chose last time. (run_id: r_mxbgke2i_ll6ey)
+   picks: lf\lf-pick1.json: {"rec1|mumbai":"Mumbai City"}
+== R3-lf-pick1-near-unwatched 2057ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "Mumbai" is not in the list. The closest is "Mumbai City". Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash mahara
+== R3-lf-pick1-near-scheduled 1809ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "Mumbai" is not in the list. The closest is "Mumbai City". Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash mahara
+== R3-lf-pick1-near-dry 1986ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "Mumbai" is not in the list. The closest is "Mumbai City". Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash mahara
+== R3-lf-pick1-tie-none 2062ms 
+   page: 
+   ask: {"step":1,"title":"Which one did you mean?","message":"Step 2: you asked for \"QR\". More than one fits. Closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["QR Old","QR Recent","None of these, stop the run"]}
+   resp: Execution paused at step 2: more than one option fits what was asked. Page URL: http://127.0.0.1:8098/lf/pick.html Step 2: you asked for "QR". More than one fits. Closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - QR Old: QR Old - QR Recent: QR Recent - __stop__: No
+   resp2: Execution failed at step 2: Step 2 (select) failed: Stopped at the question, as you chose. Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","na
+== R3-lf-pick1-tie-watched 2177ms 
+   page: 
+   ask: {"step":1,"title":"Which one did you mean?","message":"Step 2: you asked for \"QR\". More than one fits. Closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["QR Old","QR Recent","None of these, stop the run"]}
+   resp: Execution paused at step 2: more than one option fits what was asked. Page URL: http://127.0.0.1:8098/lf/pick.html Step 2: you asked for "QR". More than one fits. Closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - QR Old: QR Old - QR Recent: QR Recent - __stop__: No
+== R3-lf-pick1-tie-unwatched 1974ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "QR" fits more than one option: QR Old, QR Recent Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select","intent":"select_combobox","target":{"role":"combobox","name":"reptype","text":"choose... qr recent qr old cash maharashtra mum
+== R3-lf-pick1-bank-watched 2161ms 
+   page: 
+   ask: {"step":1,"title":"Which one did you mean?","message":"Step 2: you asked for \"Bank transfer\". More than one fits. Closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Bank transfer (NEFT)","Bank transfer (RTGS)","None of these, stop the run"]}
+   resp: Execution paused at step 2: more than one option fits what was asked. Page URL: http://127.0.0.1:8098/lf/pick.html Step 2: you asked for "Bank transfer". More than one fits. Closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - Bank transfer (NEFT): Bank transfer (NEFT
+== R3-lf-pick1-item27 1980ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: Input "undefined" = "Item 27" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step in
+== R3-lf-pick1-item2exact 2192ms 
+   page: pick:sel:Item 2
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html (run_id: r_mxbgl6ee_oqami)
+== R3-lf-pick1-lt10 2060ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: Input "undefined" = "<10" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent
+== R3-lf-pick1-usd100 2065ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: Input "undefined" = "$100" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step inten
+== R3-lf-pick1-csharp 2206ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: Input "undefined" = "C#" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent:
+== R3-lf-pick1-cexact 2095ms 
+   page: pick:sel:C
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html (run_id: r_mxbglj3e_1bj5v)

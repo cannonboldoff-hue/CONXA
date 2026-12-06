@@ -275,6 +275,10 @@ function resolve(signals, fingerprint, root, opts) {
 
   let sawAmbiguous = false;
   const tied = [];
+  // LFB-039: the best score of look-alikes an earlier, sturdier signal could not tell apart. A later signal (an XPath,
+  // a structural CSS path) may only pick an element that beats them by the same margin: otherwise it picks by place.
+  let tieBest = -Infinity;
+  const clearsTie = (c) => score(c, true) - tieBest >= uniqueMargin;
 
   for (const signal of ordered) {
     let candidates;
@@ -288,7 +292,7 @@ function resolve(signals, fingerprint, root, opts) {
 
     if (candidates.length === 1) {
       const s = score(candidates[0]);
-      if (s >= confidenceThreshold) {
+      if (s >= confidenceThreshold && (isContractSignal(signal) || clearsTie(candidates[0]))) {
         return { node: candidates[0], score: s, margin: 1, signalUsed: signal };
       }
       // A unique contract signal (testid / DOM id) is ground-truth identity. Accept it
@@ -308,7 +312,7 @@ function resolve(signals, fingerprint, root, opts) {
       .map(c => ({ c, s: score(c, true), h: stableHashMatch(c, fingerprint) }))
       .sort((a, b) => b.s - a.s);
     const margin = scored[0].s - (scored[1] ? scored[1].s : 0);
-    if (margin >= uniqueMargin && scored[0].s >= confidenceThreshold) {
+    if (margin >= uniqueMargin && scored[0].s >= confidenceThreshold && (isContractSignal(signal) || clearsTie(scored[0].c))) {
       return { node: scored[0].c, score: scored[0].s, margin, signalUsed: signal };
     }
     // Tie-break: exactly one candidate's stable_hash matches the recorded element.
@@ -324,6 +328,7 @@ function resolve(signals, fingerprint, root, opts) {
       if (named.length === 1 && named[0].s >= confidenceThreshold) return { node: named[0].c, score: named[0].s, margin, signalUsed: signal, chosen: true };
     }
     sawAmbiguous = true;
+    tieBest = Math.max(tieBest, scored[0].s);
     // Kept so the failure can say WHICH elements tied, not just that something did.
     tied.push({
       selector: signal.selector,

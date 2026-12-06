@@ -325,3 +325,42 @@ test("W1: language-neutral fields (id, form-field name, input type, label) are c
   // A node that does not report them (older descriptor) scores as before.
   assert.equal(scoreCandidate({ name: "x" }, { tag: "input", element_id: "a", name: "b" }), 0);
 });
+
+// ─── LFB-039: a later, weaker signal may not break a tie by place ───────────────────────────────────────────────
+const XPATH_SIG = { engine: "xpath", selector: "xpath=/html[1]/body[1]/div[1]/button[1]", durability: 0.01 };
+
+test("twins: a later XPath that finds only the first is not a winner (LFB-039)", () => {
+  const a = { role: "button", name: "Save", text: "Save" };
+  const b = { role: "button", name: "Save", text: "Save" };
+  const root = mockRoot({ [ROLE_SIG.selector]: [a, b], [TEXT_SIG.selector]: [a, b], [XPATH_SIG.selector]: [a] });
+  const r = resolve([ROLE_SIG, TEXT_SIG, XPATH_SIG], { role: "button", aria_label: "Save", inner_text: "Save" }, root, {});
+  assert.strictEqual(r.ambiguous, true);
+});
+
+test("two names tie, the XPath finds one: ambiguous, both named; the person's choice takes one (LFB-038)", () => {
+  const draft = { role: "button", name: "Save draft", text: "Save draft" };
+  const final = { role: "button", name: "Save final", text: "Save final" };
+  const root = mockRoot({ [ROLE_SIG.selector]: [draft, final], [XPATH_SIG.selector]: [draft] });
+  const fp = { role: "button", aria_label: "Save", inner_text: "Save" };
+  const r = resolve([ROLE_SIG, XPATH_SIG], fp, root, {});
+  assert.strictEqual(r.ambiguous, true);
+  assert.deepStrictEqual(r.tied[0].top.map(c => c.name).sort(), ["Save draft", "Save final"]);
+  assert.strictEqual(resolve([ROLE_SIG, XPATH_SIG], fp, root, { chosenName: "Save final" }).node, final);
+});
+
+test("near-miss: a later signal that finds a far better match still wins (the 'Pick item 27' shape)", () => {
+  const many = Array.from({ length: 20 }, (_, i) => ({ role: "button", name: `Pick item ${i + 1}`, text: `Pick item ${i + 1}` }));
+  const want = { role: "button", name: "Pick item 27", text: "Pick item 27" };
+  const root = mockRoot({ [ROLE_SIG.selector]: many, [TEXT_SIG.selector]: [want] });
+  const r = resolve([ROLE_SIG, TEXT_SIG], { role: "button", aria_label: "Pick item 27", inner_text: "Pick item 27" }, root, {});
+  assert.strictEqual(r.node, want);
+});
+
+test("near-miss: a unique test id still breaks an earlier tie", () => {
+  const a = { role: "button", name: "Go", text: "Go" };
+  const b = { role: "button", name: "Go", text: "Go", testid: "go-b" };
+  const lowTestid = { engine: "testid", selector: "internal:testid=[data-testid=\"go-b\"]", durability: 0.5, orthogonality_class: "test-contract" };
+  const root = mockRoot({ [ROLE_SIG.selector]: [a, b], [lowTestid.selector]: [b] });
+  const r = resolve([ROLE_SIG, lowTestid], { role: "button", aria_label: "Go", data_testid: "go-b" }, root, {});
+  assert.strictEqual(r.node, b);
+});

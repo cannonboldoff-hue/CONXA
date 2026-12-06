@@ -1,0 +1,68 @@
+== R3-lf-num-num-item3-w 4768ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Open item 27\". The page no longer shows \"Open item 27\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Open item 3","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+3&pay= Step 2 uses "Open item 27". The page no longer shows "Open item 27". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their da
+== R3-lf-num-num-item3-u 4649ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: Step 2 uses "Open item 27". The page now shows "Open item 3" instead, so nothing was clicked. Run it yourself once and choose; Conxa keeps your choice. Page URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+3&pay= Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"
+== R3-lf-num-num-item2and3-w 10267ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+2&pay=&t2=Open+item+3 Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_op
+== R3-lf-num-num-item2and3-u 10209ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+2&pay=&t2=Open+item+3 Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_op
+== R3-lf-num-num-exact-w 2645ms 
+   page: POST /__log?el:Open%20item%2027
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+27&pay= (run_id: r_mxbh5km1_8vmwc)
+== R3-lf-num-num-exact-u 3216ms 
+   page: POST /__log?el:Open%20item%2027
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+27&pay= (run_id: r_mxbh5o7x_9qz6v)
+== R3-lf-num-num-27now-w 4663ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Open item 27\". The page no longer shows \"Open item 27\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Open item 27 now","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+27+now&pay= Step 2 uses "Open item 27". The page no longer shows "Open item 27". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is the
+== R3-lf-num-num-27now-u 4785ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (click) failed: Step 2 uses "Open item 27". The page now shows "Open item 27 now" instead, so nothing was clicked. Run it yourself once and choose; Conxa keeps your choice. Page URL: http://127.0.0.1:8098/lf/el.html?t=Open+item+27+now&pay= Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click",
+== R3-lf-sym-sym-gt10-w 4713ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"<10\". The page no longer shows \"<10\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":[">10","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=%3E10&pay= Step 2 uses "<10". The page no longer shows "<10". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - >10: >10 
+== R3-lf-sym-sym-lt10-exact-w 3294ms 
+   page: POST /__log?el:%3C10
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/el.html?t=%3C10&pay= (run_id: r_mxbh67zu_die0x)
+== R3-lf-sym2-sym-inr-w 4632ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"$100\". The page no longer shows \"$100\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["₹100","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=%E2%82%B9100&pay= Step 2 uses "$100". The page no longer shows "$100". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - 
+== R3-lf-sym3-sym-c-w 5109ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"C#\". The page no longer shows \"C#\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["C","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=C&pay= Step 2 uses "C#". The page no longer shows "C#". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - C: C - __stop__
+== R3-lf-sym3-sym-csharp-exact-w 2691ms 
+   page: POST /__log?el:C%23
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/el.html?t=C%23&pay= (run_id: r_mxbh6mom_236rc)
+== R3-lf-sym3-sym-cpp-w 4762ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"C#\". The page no longer shows \"C#\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["C++","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=C%2B%2B&pay= Step 2 uses "C#". The page no longer shows "C#". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choices: - C++: C++ 
+== R3-lf-vol-vol-Inbox_275_-w 4502ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Inbox (274)\". The page no longer shows \"Inbox (274)\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Inbox (275)","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Inbox+%28275%29&pay= Step 2 uses "Inbox (274)". The page no longer shows "Inbox (274)". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their 
+== R3-lf-vol-vol-Inbox_9_-w 4460ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Inbox (274)\". The page no longer shows \"Inbox (274)\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Inbox (9)","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Inbox+%289%29&pay= Step 2 uses "Inbox (274)". The page no longer shows "Inbox (274)". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their da
+== R3-lf-vol-vol-Inbox-w 4612ms 
+   page: 
+   ask: {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Inbox (274)\". The page no longer shows \"Inbox (274)\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Inbox","None of these, stop the run"]}
+   resp: Execution paused at step 2: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/el.html?t=Inbox&pay= Step 2 uses "Inbox (274)". The page no longer shows "Inbox (274)". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choi

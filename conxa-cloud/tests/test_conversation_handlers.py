@@ -204,6 +204,24 @@ def test_an_llm_error_becomes_an_error_card_in_the_thread(b, monkeypatch):
     assert kinds == [("user_message", None), ("card", "error")]  # the person's words are kept; Try again is safe
 
 
+def test_a_down_ai_is_told_in_plain_words_and_the_card_matches(b, monkeypatch):
+    """LFB-041: the card and the red line carry no internal names; the exception keeps its own text for the log."""
+    from handlers.protocol import _CommandError
+    from services.llm_proxy_client import CloudUnreachable, ProxyUnavailable
+
+    raw = "Cloud LLM proxy stream ended without a result (llm_all_providers_failed)"
+    for exc, code, words in ((ProxyUnavailable(raw), "llm_no_output", "The AI is not answering right now."),
+                             (CloudUnreachable("connection refused"), "cloud_unreachable", "cannot reach the internet")):
+        chat = b.cmd_chat_create({}, "r")["chat"]
+        monkeypatch.setattr("conxa_compile.llm.client.stream_llm", lambda *a, _e=exc, **k: (_ for _ in ()).throw(_e))
+        with pytest.raises(_CommandError) as err:
+            b.cmd_thread_turn({"thread_id": f"chat:{chat['id']}", "message": "hello"}, "r")
+        card = [i for i in ts.load(f"chat:{chat['id']}")["items"] if i["kind"] == "card"][0]
+        for text in (err.value.message, card["body"]):
+            assert err.value.code == code and words in text
+            assert not any(w in text for w in ("LLM", "proxy", "llm_all_providers_failed", "refused"))
+
+
 def test_approval_is_revoked_by_a_skill_write(b):
     from conxa_core.storage.json_store import write_skill
     from conxa_core.storage.workflow_store import get_workflow, save_workflow

@@ -1,0 +1,96 @@
+== R3-lf-report-clean 4502ms 
+   page: clean:doc:INPUT:client:true ; clean:doc:BUTTON:go:true ; clean:target:Acme ; ORDER 200 Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html (run_id: r_mxbhfhjx_29js5)
+== R3-lf-report-reid 3160ms 
+   page: reid:doc:INPUT:client:true ; reid:target:Acme ; :true ; ORDER 200 Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html?v=reid (run_id: r_mxbhfms4_693go)
+== R3-lf-report-late3 5919ms 
+   page: late3:doc:INPUT:client:true ; late3:doc:BUTTON:go:true ; ORDER 200 Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html?v=late3 (run_id: r_mxbhfqo3_sn4e2)
+== R3-lf-report-news 11016ms 
+   page: news:doc:BUTTON::true ; news:popup:Close ; news:target:Acme ; :true ; ORDER 200 Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html?v=news (run_id: r_mxbhfwts_e0xz6)
+== R3-lf-report-bgonly 8137ms 
+   page: bgonly:doc:INPUT:client:true ; bgonly:doc:BUTTON:go:true ; bgonly:target:Acme ; POST /__log?bgonly:beacon
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/lf/app.html?v=bgonly Please check: - I couldn't confirm that step 4 finished. (run_id: r_mxbhg6s7_jppol)
+== R3-lf-report-stale 6981ms 
+   page: stale:doc:INPUT:client:true ; stale:doc:BUTTON:go:true ; stale:target:stale
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/lf/app.html?v=stale Please check: - I couldn't confirm that step 4 finished. (run_id: r_mxbhgem0_ihudg)
+== R3-lf-report-captcha 8004ms 
+   page: captcha:doc:INPUT:client:true ; captcha:doc:BUTTON:go:true ; captcha:target:Acme ; ORDER 200 Acme
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/lf/app.html?v=captcha Please check: - I couldn't confirm that step 4 finished. (run_id: r_mxbhgll1_fhojm)
+== R3-lf-report-noop 10739ms 
+   page: noop:doc:INPUT:client:true ; noop:doc:BUTTON:go:true ; noop:target:Acme
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/lf/app.html?v=noop Please check: - I couldn't confirm that step 4 finished. (run_id: r_mxbhgte3_arwxh)
+== R3-lf-report-renamed 14150ms 
+   page: renamed:doc:INPUT:y1:true
+   ask: {"step":3,"title":"Is this the right one?","message":"Step 4 uses \"Show report\". The page no longer shows \"Show report\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Show the report","None of these, stop the run"]}
+   resp: Execution paused at step 4: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/app.html?v=renamed Step 4 uses "Show report". The page no longer shows "Show report". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choice
+== R3-lf-report-twins 4139ms 
+   page: twins:doc:INPUT:client:true
+   ask: -
+   resp: Execution failed at step 4: Step 4 (click) failed: More than one thing on the page looks like what this step uses, so nothing was clicked. (Ambiguous element resolution (no signal cleared uniqueness gate) [internal:role=button[name="Show report"] → 2 matches, margin 0 (need 0.15): button "Show report" 0.65 | button "Show report" 0.65; internal:text="Show report" → 2 matches, ma
+== R3-lf-report-other 11744ms 
+   page: other:doc:INPUT:client:true
+   ask: -
+   resp: Execution failed at step 4: Step 4 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/app.html?v=other Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_show_report","target":{"rol
+== R3-lf-report-gone 11555ms 
+   page: gone:doc:INPUT:client:true
+   ask: -
+   resp: Execution failed at step 4: Step 4 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/app.html?v=gone Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_show_report","target":{"role
+== R3-lf-report-cookie1 11099ms 
+   page: cookie1:doc:BUTTON::true ; cookie1:popup:Accept all ; cookie1:doc:BUTTON:go:true ; ORDER 200 Acme ; cookie1:target:Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html?v=cookie1 (run_id: r_mxbhi5pi_mp2c1)
+== R3-lf-report-cookie2 11115ms 
+   page: cookie2:doc:BUTTON:onetrust-accept-btn-handler:true ; cookie2:popup:Accept all ; cookie2:doc:BUTTON:go:true ; ORDER 200 Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html?v=cookie2 (run_id: r_mxbhifxn_pet2q)
+== R3-lf-report-agree 20117ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 4: Step 4 (click) failed: Another element was covering the target, so the click couldn't land. (locator.click: Timeout 2500ms exceeded.) Page URL: http://127.0.0.1:8098/lf/app.html?v=agree Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_show_report","target":{"role":"but
+== R3-lf-report-closeacct 20083ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 4: Step 4 (click) failed: Another element was covering the target, so the click couldn't land. (locator.click: Timeout 2500ms exceeded.) Page URL: http://127.0.0.1:8098/lf/app.html?v=closeacct Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_show_report","target":{"role":
+== R3-lf-report-confirmclose 17487ms 
+   page: 
+   ask: {"step":3,"title":"a popup","message":"Send the filing now?Confirm and closeBack","choices":["Confirm and close","Back","Stop the run"]}
+   resp: Execution paused at step 4: a popup this workflow was never taught about appeared and needs an answer. Page URL: http://127.0.0.1:8098/lf/app.html?v=confirmclose Workflow: lf-report -- lf-report Step: click Popup: a popup Send the filing now?Confirm and closeBack Decide using what the user is trying to get done. If you are not sure which button is right, ASK THE USER in the cha
+== R3-lf-row-clean 2889ms 
+   page: clean:open:Bharat Traders:row1 ; ORDER 200
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/list.html (run_id: r_mxbhk36q_2wz0l)
+== R3-lf-row-reorder 2845ms 
+   page: ORDER 200  ; reorder:open:Bharat Traders:row2
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/list.html?v=reorder (run_id: r_mxbhk6yz_w7tdd)
+== R3-lf-hover-clean 6487ms 
+   page: 
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/hover-fixture.html Please check: - I couldn't confirm that step 2 finished. (run_id: r_mxbhkar7_bbc3t)
+== R3-lf-tabs-clean 6386ms 
+   page: clean:open ; clean:child-clicked
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/lf/tabs.html Please check: - I couldn't confirm that step 5 finished. (run_id: r_mxbhkhji_ktm3q)
+== R3-lf-noread-clean 3714ms 
+   page: clean:open:Bharat Traders:row1 ; ORDER 200
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/list_noread.html (run_id: r_mxbhknso_2wpky)
+== R3-lf-frames-noshadow 13099ms 
+   page: noshadow:inner-clicked
+   ask: -
+   resp: Execution failed at step 3: Step 3 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/frames.html?v=noshadow Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_shadow_action","targe
+== R3-lf-frames-clean 7354ms 
+   page: clean:inner-clicked ; clean:shadow-clicked
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/lf/frames.html Please check: - I couldn't confirm that step 3 finished. (run_id: r_mxbhl47c_sqvzt)

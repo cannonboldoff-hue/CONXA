@@ -65,7 +65,21 @@ def test_a_process_is_never_reused_for_a_different_env(monkeypatch, tmp_path):
     for env in (PARK_ENV, dict(PARK_ENV), None):
         runtime_tool.call_runtime_tool(tmp_path, "execute_skill", {}, env=env)
     assert len(spawned) == 2   # the same env reuses its process; no env gets another, with the default 3 minute pause
-    assert timers[0] == timers[1] == 960 and timers[2] == runtime_tool._IDLE_TIMEOUT_S
+    assert timers == [runtime_tool._IDLE_TIMEOUT_S] * 3   # a finished answer closes at the normal idle time, whatever the env
+
+
+def test_the_long_idle_wait_is_only_for_an_answer_that_shows_a_run_waiting_for_a_person():
+    """LFB-040: a finished run closes the engine at the normal idle time; a question keeps it for the park window, a
+    hand-over for its full 30 minutes."""
+    plain, normal = {"content": [{"type": "text", "text": "Done."}]}, runtime_tool._IDLE_TIMEOUT_S
+    assert runtime_tool._idle_timeout_s(PARK_ENV, plain) == normal
+    assert runtime_tool._idle_timeout_s(PARK_ENV, {"_meta": {"conxa/failure": {}}}) == normal
+    for key in ("conxa/fork", "conxa/guard", "conxa/agent_span", "conxa/proof_wait", "conxa/handed_off"):
+        assert runtime_tool._idle_timeout_s(PARK_ENV, {"_meta": {key: {"run_id": "r"}}}) == 900 + 60
+    handover = {"_meta": {"conxa/handover": {"run_id": "r"}}}
+    assert runtime_tool._idle_timeout_s(PARK_ENV, handover) == 30 * 60 + 60   # not cut at the question window
+    assert runtime_tool._idle_timeout_s(None, handover) == 30 * 60 + 60
+    assert runtime_tool._idle_timeout_s(PARK_ENV) == 900 + 60                  # a failed call: unknown, so keep the long wait
 
 
 # ── BUILD-96 (3) + BUILD-107 (4): the real test command ─────────────────────────────────────
