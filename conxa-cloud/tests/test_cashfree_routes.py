@@ -37,7 +37,10 @@ class CashfreeRoutesTests(unittest.TestCase):
             ("cashfree_app_id", "cf_app"),
             ("cashfree_secret_key", "cf_secret"),
             ("cashfree_starter_plan_id", "plan_starter"),
+            ("cashfree_company_plan_id", "plan_company"),
             ("cashfree_pro_plan_id", "plan_pro"),
+            ("cashfree_addon_small_plan_id", "plan_small"),
+            ("cashfree_privacy_plan_id", "plan_privacy"),
             ("cashfree_webhook_secret", ""),
         ):
             p = patch(f"conxa_core.config.settings.{attr}", value)
@@ -186,6 +189,111 @@ class CashfreeRoutesTests(unittest.TestCase):
         sub = self._client().get("/api/v1/billing/subscription")
         self.assertNotEqual(sub.json()["subscription"]["plan"], "starter")
 
+    # ---- Company's own plan id, and the monthly add-ons (docs/cost_model.md sections 2 and 3) ----
+
+    def _workspace(self, client: TestClient, **billing: Any) -> str:
+        from app.services.saas import upsert_billing
+
+        ws = client.get("/api/v1/me").json()["workspace_id"]
+        upsert_billing(ws, billing)
+        return ws
+
+    def test_company_checkout_uses_its_own_plan_id(self) -> None:
+        fake = FakeResponse(200, {"data": {"subReferenceId": "subc", "authLink": "https://auth"}})
+        with patch("app.api.cashfree_routes._cf_request", return_value=fake) as cf:
+            res = self._client().post("/api/v1/subscriptions/create", json={"tier": "company"})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["plan_id"], "plan_company")
+        self.assertEqual(cf.call_args.kwargs["json"]["planId"], "plan_company")
+
+    def test_production_company_checkout_without_its_plan_id_names_the_missing_one(self) -> None:
+        from fastapi import HTTPException
+
+        from app.api.cashfree_routes import _ensure_plan
+
+        with patch("conxa_core.config.settings.auth_required", True), patch(
+            "conxa_core.config.settings.cashfree_company_plan_id", ""
+        ):
+            with self.assertRaises(HTTPException) as ctx:
+                _ensure_plan("company")
+        self.assertIn("company plan ID not configured", ctx.exception.detail)
+
+    def test_addon_catalog_is_three_bundles_and_privacy(self) -> None:
+        addons = {a["tier"]: a for a in self._client().get("/api/v1/subscriptions/addons").json()["addons"]}
+        self.assertEqual(list(addons), ["addon_small", "addon_medium", "addon_large", "privacy"])
+        self.assertEqual([addons[t]["amount"] for t in addons], [2_999, 7_999, 19_999, 9_999])
+        self.assertEqual(addons["privacy"]["annual_amount"], 99_990)
+
+    def test_addon_needs_a_paid_plan(self) -> None:
+        client = self._client()
+        self._workspace(client, plan="free", status="inactive")
+        res = client.post("/api/v1/subscriptions/addons/subscribe", json={"addon": "addon_small"})
+        self.assertEqual((res.status_code, res.json()["detail"]), (409, "addon_needs_paid_plan"))
+
+    def test_addon_subscribe_remembers_the_addon_not_a_tier(self) -> None:
+        from conxa_core.db import db_get
+
+        client = self._client()
+        ws = self._workspace(client, plan="company", status="active")
+        fake = FakeResponse(200, {"data": {"subReferenceId": "suba", "authLink": "https://auth"}})
+        with patch("app.api.cashfree_routes._cf_request", return_value=fake) as cf:
+            res = client.post("/api/v1/subscriptions/addons/subscribe", json={"addon": "addon_small"})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["plan_id"], "plan_small")
+        self.assertEqual(cf.call_args.kwargs["json"]["authAmount"], 2_999)
+        mapping = db_get("cashfree_sub_workspace", "suba")
+        self.assertEqual((mapping["workspace_id"], mapping["addon"]), (ws, "addon_small"))
+        self.assertNotIn("tier", mapping)
+
+    def test_addon_subscribe_refusals(self) -> None:
+        client = self._client()
+        post = lambda body: client.post("/api/v1/subscriptions/addons/subscribe", json=body)  # noqa: E731
+        self._workspace(client, plan="company", status="active")
+        self.assertEqual(post({"addon": "nope"}).status_code, 400)
+        self.assertEqual(post({"addon": "addon_small", "interval": "annual"}).status_code, 400)
+        self._workspace(client, plan="pro", status="active")
+        res = post({"addon": "privacy"})
+        self.assertEqual((res.status_code, res.json()["detail"]), (409, "privacy_already_included"))
+        self._workspace(client, plan="company", status="active", addons={"s": {"addon": "privacy", "status": "active"}})
+        res = post({"addon": "privacy"})
+        self.assertEqual((res.status_code, res.json()["detail"]), (409, "privacy_already_active"))
+
+    def test_verifying_an_addon_leaves_the_plan_and_its_subscription_alone(self) -> None:
+        from app.services.saas import billing_for_workspace
+        from conxa_core.db import db_set
+
+        client = self._client()
+        ws = self._workspace(client, plan="company", status="active", subscription_id="main")
+        db_set("cashfree_sub_workspace", "suba", {"workspace_id": ws, "addon": "addon_small"})
+        fake = FakeResponse(200, {"subscription": {"status": "ACTIVE", "planId": "plan_small"}})
+        with patch("app.api.cashfree_routes._cf_request", return_value=fake) as cf:
+            res = client.post("/api/v1/subscriptions/verify", json={"subscription_id": "suba"})
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(cf.call_count, 1, "no cancel of the plan's own subscription")
+        billing = billing_for_workspace(ws)
+        self.assertEqual((billing["plan"], billing["subscription_id"]), ("company", "main"))
+        self.assertEqual(billing["addons"], {"suba": {"addon": "addon_small", "status": "active"}})
+
+    def test_addon_webhook_cancel_removes_only_the_addon(self) -> None:
+        from app.api.cashfree_routes import _cf_webhook_signature
+        from app.services.saas import billing_for_workspace
+
+        client = self._client()
+        ws = self._workspace(
+            client, plan="company", status="active", subscription_id="main",
+            addons={"suba": {"addon": "addon_small", "status": "active"}},
+        )
+        from conxa_core.db import db_set
+
+        db_set("cashfree_sub_workspace", "suba", {"workspace_id": ws, "addon": "addon_small"})
+        with patch("conxa_core.config.settings.cashfree_webhook_secret", "whsec"):
+            payload = {"cf_event": "SUBSCRIPTION_STATUS_CHANGE", "cf_subReferenceId": "suba", "cf_status": "CANCELLED"}
+            payload["signature"] = _cf_webhook_signature(payload, "whsec")
+            res = client.post("/api/v1/subscriptions/webhooks/cashfree", json=payload)
+        self.assertEqual(res.status_code, 200)
+        billing = billing_for_workspace(ws)
+        self.assertEqual((billing["plan"], billing["status"], billing["addons"]), ("company", "active", {}))
+
     def test_unsigned_subscription_webhook_rejected_when_secret_set(self) -> None:
         with patch("conxa_core.config.settings.cashfree_webhook_secret", "whsec"):
             payload = {"cf_event": "SUBSCRIPTION_NEW_PAYMENT", "cf_subReferenceId": "subref123", "cf_status": "ACTIVE"}
@@ -194,7 +302,7 @@ class CashfreeRoutesTests(unittest.TestCase):
         self.assertEqual(res.json()["detail"], "invalid_signature")
 
     def test_webhooks_refuse_when_no_secret_configured(self) -> None:
-        for path in ("webhooks/cashfree", "webhooks/cashfree-orders"):
+        for path in ("webhooks/cashfree",):
             res = self._client().post(f"/api/v1/subscriptions/{path}", json={"cf_event": "x"})
             self.assertEqual(res.status_code, 503, path)
             self.assertEqual(res.json()["detail"], "webhook_not_configured")

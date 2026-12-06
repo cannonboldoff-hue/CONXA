@@ -72,5 +72,4 @@ def test_governance_policy_read_is_public_but_write_is_not():
 def test_cashfree_webhooks_are_public_post_paths():
     # Cashfree cannot send a Clerk token; the handlers verify the signature themselves.
     assert _is_public_path("/api/v1/subscriptions/webhooks/cashfree", "POST")
-    assert _is_public_path("/api/v1/subscriptions/webhooks/cashfree-orders", "POST")
     assert not _is_public_path("/api/v1/subscriptions/verify", "POST")

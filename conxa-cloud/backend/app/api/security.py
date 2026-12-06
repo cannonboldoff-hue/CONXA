@@ -30,10 +30,9 @@ PUBLIC_PATHS = {
     # Signed, unauthenticated self-update manifest polled by every installed
     # runtime (runtime/manifest_manager.js) — no Clerk session exists at that point.
     "/api/v1/manifest.json",
-    # Cashfree cannot send a Clerk token; both handlers verify the webhook signature
-    # themselves and fail closed (503 with no secret set, 400 on a missing/bad signature).
+    # Cashfree cannot send a Clerk token; the handler verifies the webhook signature
+    # itself and fail closed (503 with no secret set, 400 on a missing/bad signature).
     "/api/v1/subscriptions/webhooks/cashfree",
-    "/api/v1/subscriptions/webhooks/cashfree-orders",
     # A company's own AI gateway checks a ticket here; the signed ticket is the proof.
     "/api/v1/ai-gateway/verify",
 }

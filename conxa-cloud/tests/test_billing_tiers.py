@@ -64,3 +64,40 @@ def test_cancelling_a_replaced_subscription_does_not_downgrade(monkeypatch):
     db_set("cashfree_sub_workspace", "new", {"workspace_id": "org_x", "tier": "pro"})
     _webhook(monkeypatch, "SUBSCRIPTION_STATUS_CHANGE", "new", "CANCELLED")
     assert billing_for_workspace("org_x")["plan"] == "free"
+
+
+def _row(addon: str, status: str = "active") -> dict:
+    return {"addon": addon, "status": status}
+
+
+def test_bundles_add_to_a_paid_plans_limits_and_ended_ones_do_not():
+    from app.services.entitlements import _limits_from_billing
+
+    plain = _limits_from_billing({"plan": "company"})
+    with_bundles = _limits_from_billing({
+        "plan": "company",
+        "addons": {"a": _row("addon_small"), "b": _row("addon_small"), "c": _row("addon_medium", "ended")},
+    })
+    assert with_bundles["compile_credits"] == plain["compile_credits"] + 40
+    assert with_bundles["human_edit_tokens"] == plain["human_edit_tokens"] + 4_000_000
+    assert with_bundles["computers"] == plain["computers"] + 10
+
+
+def test_bundles_are_ignored_on_trial_and_after_the_plan_ends():
+    from app.services.entitlements import _limits_from_billing
+
+    addons = {"a": _row("addon_large")}
+    assert _limits_from_billing({"plan": "free", "addons": addons}) == _limits_from_billing({"plan": "free"})
+    ended = {"plan": "company", "cancel_at_period_end": True, "current_period_end": 1, "addons": addons}
+    assert _limits_from_billing(ended) == _limits_from_billing({"plan": "free"})
+
+
+def test_data_privacy_is_included_above_company_and_otherwise_an_add_on():
+    from app.services.entitlements import data_privacy
+
+    assert not data_privacy({"plan": "free", "addons": {"p": _row("privacy")}})
+    assert not data_privacy({"plan": "starter"})
+    assert data_privacy({"plan": "starter", "addons": {"p": _row("privacy")}})
+    assert data_privacy({"plan": "company", "addons": {"p": _row("privacy")}})
+    assert not data_privacy({"plan": "company", "addons": {"p": _row("privacy", "ended")}})
+    assert data_privacy({"plan": "pro"}) and data_privacy({"plan": "enterprise"})

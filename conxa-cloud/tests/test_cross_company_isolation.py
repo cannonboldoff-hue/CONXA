@@ -133,10 +133,10 @@ def test_subscription_verify_refuses_another_companys_subscription_and_unpaid_ow
 def test_cashfree_webhooks_reach_their_signature_check_without_a_bearer(api):
     # Public path (no 401 from the sign-in gate), then fail closed: no secret -> 503, bad signature -> 400.
     with patch.object(settings, "cashfree_webhook_secret", ""):
-        for path in ("webhooks/cashfree", "webhooks/cashfree-orders"):
+        for path in ("webhooks/cashfree",):
             res = api.post(f"/api/v1/subscriptions/{path}", json={"cf_event": "x"})
             assert (res.status_code, res.json()["detail"]) == (503, "webhook_not_configured"), path
     with patch.object(settings, "cashfree_webhook_secret", "whsec"):
-        for path in ("webhooks/cashfree", "webhooks/cashfree-orders"):
+        for path in ("webhooks/cashfree",):
             res = api.post(f"/api/v1/subscriptions/{path}", json={"cf_event": "x"})
             assert (res.status_code, res.json()["detail"]) == (400, "invalid_signature"), path

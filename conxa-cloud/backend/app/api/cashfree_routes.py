@@ -1,5 +1,4 @@
-"""Cashfree billing endpoints — plans, subscriptions, one-time add-on orders,
-payment links, and webhooks."""
+"""Cashfree billing endpoints — plans, subscriptions, monthly add-ons, and webhooks."""
 
 from __future__ import annotations
 
@@ -22,8 +21,10 @@ from app.api.deps import current_principal
 from app.services.entitlements import (
     ADDON_TIERS,
     PLAN_LIMITS,
+    PRIVACY_ADDON,
     _plan_computers,
-    grant_credit_wallet,
+    active_addons,
+    normalize_plan,
 )
 from app.services import access
 from app.services.rbac import require_admin
@@ -44,7 +45,7 @@ def _plan_features(tier: str) -> list[str]:
     (``PLAN_LIMITS`` in the entitlements service) so pricing copy can never drift
     from what is actually enforced. Order mirrors the capability ladder in
     docs/PRD.md §11: reach (seats/computers), spend (credits/tokens), then what
-    the plan unlocks (ops depth, retention). Every plan can use the company's own AI."""
+    the plan unlocks (ops depth, retention). Own AI is Business and Enterprise only."""
     limits = PLAN_LIMITS.get(tier, {})
 
     # Enterprise carries 0 for the numeric limits because they come from contractual
@@ -77,7 +78,6 @@ def _plan_features(tier: str) -> list[str]:
         return "No analytics retention" if n == 0 else f"{n}-day analytics retention"
 
     features = [
-        "Unlimited people to run and build workflows",
         _machine(_plan_computers().get(tier) if tier != "development" else None),
         _credits(limits.get("compile_credits")),
         _tokens(limits.get("human_edit_tokens")),
@@ -116,8 +116,20 @@ TIER_INFO = {
 INTERVALS = ("monthly", "annual")
 
 
-def _amount(tier: str, interval: str) -> int:
-    return TIER_INFO[tier]["annual_amount" if interval == "annual" else "amount"]
+def _is_product(product: str) -> bool:
+    """A billable thing: a paid plan, an add-on bundle, or the data privacy add-on."""
+    return (product in TIER_INFO and product != "free") or product in ADDON_TIERS or product == "privacy"
+
+
+def _product_info(product: str) -> dict[str, Any]:
+    if product in TIER_INFO:
+        return TIER_INFO[product]
+    return PRIVACY_ADDON if product == "privacy" else ADDON_TIERS[product]
+
+
+def _amount(product: str, interval: str) -> int:
+    info = _product_info(product)
+    return info["annual_amount" if interval == "annual" else "amount"]
 
 
 def _normalize_tier(tier: str) -> str:
@@ -147,12 +159,19 @@ def _cf_request(method: str, path: str, **kwargs: Any) -> httpx.Response:
 
 
 def _configured_plan_ids() -> dict[tuple[str, str], str]:
-    # Add-on packs are one-time Payment Link purchases — no plan IDs involved.
+    """(product, interval) -> Cashfree plan id. A product is a paid tier, an add-on bundle or ``privacy``."""
     return {
         ("starter", "monthly"): settings.cashfree_starter_plan_id.strip(),
+        ("company", "monthly"): settings.cashfree_company_plan_id.strip(),
         ("pro", "monthly"): settings.cashfree_pro_plan_id.strip(),
         ("starter", "annual"): settings.cashfree_starter_annual_plan_id.strip(),
+        ("company", "annual"): settings.cashfree_company_annual_plan_id.strip(),
         ("pro", "annual"): settings.cashfree_pro_annual_plan_id.strip(),
+        ("addon_small", "monthly"): settings.cashfree_addon_small_plan_id.strip(),
+        ("addon_medium", "monthly"): settings.cashfree_addon_medium_plan_id.strip(),
+        ("addon_large", "monthly"): settings.cashfree_addon_large_plan_id.strip(),
+        ("privacy", "monthly"): settings.cashfree_privacy_plan_id.strip(),
+        ("privacy", "annual"): settings.cashfree_privacy_annual_plan_id.strip(),
     }
 
 
@@ -179,8 +198,8 @@ def _write_plan_store(store: dict[str, str]) -> None:
         pass
 
 
-def _plan_store_key(tier: str, interval: str = "monthly") -> str:
-    return f"{tier}:{TIER_INFO[tier]['currency']}:{_amount(tier, interval)}"
+def _plan_store_key(product: str, interval: str = "monthly") -> str:
+    return f"{product}:{_product_info(product)['currency']}:{_amount(product, interval)}"
 
 
 def _tier_from_plan_store_key(key: str) -> str:
@@ -192,13 +211,37 @@ def _tier_for_plan_id(plan_id: str) -> str | None:
         return None
     for (tier, _interval), configured_plan_id in _configured_plan_ids().items():
         if configured_plan_id and plan_id == configured_plan_id:
-            return tier
+            return tier if tier in TIER_INFO else None  # an add-on's plan id is never a tier
     for key, stored_plan_id in _read_plan_store().items():
         if plan_id == stored_plan_id:
             tier = _tier_from_plan_store_key(key)
             if tier in TIER_INFO and tier != "free":
                 return tier
     return None
+
+
+def _addon_for_plan_id(plan_id: str) -> str | None:
+    """The add-on a Cashfree plan id belongs to, or None when it is a plan tier or unknown."""
+    if not plan_id:
+        return None
+    for (product, _interval), configured_plan_id in _configured_plan_ids().items():
+        if configured_plan_id and plan_id == configured_plan_id and product not in TIER_INFO:
+            return product
+    for key, stored_plan_id in _read_plan_store().items():
+        product = str(key).split(":", 1)[0]
+        if plan_id == stored_plan_id and (product in ADDON_TIERS or product == "privacy"):
+            return product
+    return None
+
+
+def _record_addon(workspace_id: str, sub_reference_id: str, addon: str, active: bool) -> None:
+    """Keep one row per add-on subscription on billing; an ended one is removed. Never touches the plan."""
+    addons = dict(billing_for_workspace(workspace_id).get("addons") or {})
+    if active:
+        addons[sub_reference_id] = {"addon": addon, "status": "active"}
+    else:
+        addons.pop(sub_reference_id, None)
+    upsert_billing(workspace_id, {"addons": addons})
 
 
 def _parse_next_charge(subscription: dict[str, Any]) -> int | None:
@@ -254,9 +297,9 @@ def _cancel_replaced_subscription(workspace_id: str, new_reference_id: str) -> N
 
 
 def _ensure_plan(tier: str, interval: str = "monthly") -> str:
-    """Create or retrieve Cashfree plan ID for tier. Returns plan_id."""
+    """Create or retrieve the Cashfree plan ID for a paid tier or an add-on (``tier`` is the product key)."""
     tier = _normalize_tier(tier)
-    if tier not in TIER_INFO or tier == "free":
+    if not _is_product(tier):
         raise HTTPException(status_code=400, detail=f"invalid tier: {tier}")
     configured_plan_id = _configured_plan_ids().get((tier, interval), "")
     if configured_plan_id:
@@ -270,7 +313,7 @@ def _ensure_plan(tier: str, interval: str = "monthly") -> str:
     plan_key = _plan_store_key(tier, interval)
     if plan_key in store:
         return store[plan_key]
-    info = TIER_INFO[tier]
+    info = _product_info(tier)
     plan_id = f"conxa_{tier}_{interval}"
     try:
         resp = _cf_request("POST", "/api/v2/subscription-plans", json={
@@ -314,7 +357,7 @@ def list_plans() -> dict[str, Any]:
         ],
         # Yearly is offered only when both yearly Cashfree plans exist (a local dev setup creates them on demand).
         "annual_available": not settings.auth_required
-        or all(ids.get((tier, "annual")) for tier in ("starter", "pro")),
+        or all(ids.get((tier, "annual")) for tier in ("starter", "company", "pro")),
     }
 
 
@@ -360,9 +403,22 @@ async def create_subscription(
     interval = str(body.get("interval") or "monthly").strip().lower()
     if interval not in INTERVALS:
         raise HTTPException(status_code=400, detail="interval must be 'monthly' or 'annual'")
+    return _start_checkout(principal, tier, interval, body, {"tier": tier})
+
+
+def _start_checkout(
+    principal: Principal,
+    product: str,
+    interval: str,
+    body: dict[str, str],
+    mapping_extra: dict[str, str],
+) -> dict[str, Any]:
+    """Open a Cashfree subscription for a plan tier or an add-on. ``mapping_extra`` ({"tier": ...} or
+    {"addon": ...}) is remembered with the workspace so the webhook and verify know what was bought."""
+    tier = product
     try:
         plan_id = _ensure_plan(tier, interval)
-        info = TIER_INFO[tier]
+        info = _product_info(tier)
         amount = _amount(tier, interval)
         sub_id = f"conxa_{principal.workspace_id}_{tier}_{int(time.time())}"
         # The frontend never sends customer_email/customer_phone today (see
@@ -405,8 +461,8 @@ async def create_subscription(
         # webhook field), so remember workspace/tier here for lookup on webhook delivery.
         db_set("cashfree_sub_workspace", sub_reference_id, {
             "workspace_id": principal.workspace_id,
-            "tier": tier,
             "interval": interval,
+            **mapping_extra,
         })
         return {
             "subscription_id": sub_reference_id,
@@ -414,8 +470,8 @@ async def create_subscription(
             "plan_id": plan_id,
             "amount": amount,
             "currency": info["currency"],
-            "tier": tier,
             "interval": interval,
+            **mapping_extra,
         }
     except HTTPException:
         raise
@@ -460,6 +516,13 @@ async def verify_subscription(
             or subscription.get("subscriptionStatus") or ""
         ).upper()
         plan_id = str(subscription.get("planId") or "")
+        addon = str(mapping.get("addon") or "") or _addon_for_plan_id(plan_id)
+        if addon:
+            # An add-on is its own subscription: it never changes the plan or cancels the plan's subscription.
+            if status != "ACTIVE":
+                raise HTTPException(status_code=400, detail="subscription_not_active")
+            _record_addon(principal.workspace_id, subscription_id, addon, True)
+            return {"success": True}
         tier = _tier_for_plan_id(plan_id)
         if not tier or tier == "free":
             raise HTTPException(status_code=400, detail="unknown_plan")
@@ -489,167 +552,64 @@ async def verify_subscription(
 
 @router.get("/addons")
 def list_addons() -> dict[str, Any]:
-    """Public add-on catalog for the Billing page. Add-ons are one-time
-    purchases, deliberately excluded from /plans — this is their dedicated read side."""
-    return {
-        "addons": [
-            {
-                "tier": tier,
-                "name": info["name"],
-                "amount": info["amount"],
-                "currency": info["currency"],
-                "period": "one-time",
-                "features": [
-                    f"+{info['compile_credits']} builds (never expire)",
-                    f"+{info['human_edit_tokens']:,} AI tokens (never expire)",
-                    "Used after your monthly allowance runs out",
-                ],
-            }
-            for tier, info in sorted(
-                ADDON_TIERS.items(), key=lambda kv: kv[1]["compile_credits"]
-            )
-        ]
-    }
-
-
-_ORDER_WORKSPACE_NS = "cashfree_order_workspace"
-_ORDERS_GRANTED_NS = "cashfree_orders_granted"
-
-
-def _grant_addon_order_once(order_id: str) -> dict[str, Any] | None:
-    """Credit the wallet for a paid one-time add-on order exactly once. The
-    granted-orders guard makes webhook replays and verify-after-webhook double
-    deliveries harmless; returns the grant info or None when already granted."""
-    order_id = str(order_id or "").strip()
-    if not order_id:
-        return None
-    if db_get(_ORDERS_GRANTED_NS, order_id):
-        return None
-    mapping = db_get(_ORDER_WORKSPACE_NS, order_id) or {}
-    tier = _normalize_tier(str(mapping.get("tier") or ""))
-    workspace_id = str(mapping.get("workspace_id") or "")
-    info = ADDON_TIERS.get(tier)
-    if not workspace_id or not info:
-        logger.warning("cashfree_addon_order_unmapped order_id=%s", order_id)
-        return None
-    db_set(_ORDERS_GRANTED_NS, order_id, {"workspace_id": workspace_id, "tier": tier})
-    wallet = grant_credit_wallet(
-        workspace_id,
-        compile_credits=info["compile_credits"],
-        human_edit_tokens=info["human_edit_tokens"],
-    )
-    logger.info(
-        "cashfree_addon_order_granted workspace_id=%s tier=%s order_id=%s",
-        workspace_id,
-        tier,
-        order_id,
-    )
-    return {"workspace_id": workspace_id, "tier": tier, "wallet": wallet}
-
-
-@router.post("/addon/order")
-async def create_addon_order(
-    body: dict[str, str],
-    principal: Principal = Depends(current_principal),
-) -> dict[str, Any]:
-    """One-time purchase of a compile add-on pack via a Cashfree Payment Link.
-    Returns {payment_link} for the frontend to redirect to. In local dev with
-    no Cashfree credentials and auth off, grants immediately so the flow is
-    testable end to end without hitting Cashfree."""
-    require_admin(principal)
-    tier = _normalize_tier(body.get("tier", ""))
-    if tier not in ADDON_TIERS:
-        raise HTTPException(status_code=400, detail="unknown_addon_tier")
-    info = ADDON_TIERS[tier]
-
-    if not settings.cashfree_app_id or not settings.cashfree_secret_key:
-        if settings.auth_required:
-            raise HTTPException(status_code=500, detail="Cashfree credentials not configured")
-        wallet = grant_credit_wallet(
-            principal.workspace_id,
-            compile_credits=info["compile_credits"],
-            human_edit_tokens=info["human_edit_tokens"],
-        )
-        return {
-            "granted": True,
-            "link_id": "",
-            "payment_link": "",
-            "tier": tier,
-            "wallet": wallet,
+    """Add-on catalog for the Billing page (docs/cost_model.md section 3): three monthly bundles and data privacy.
+    Shaped like a plan so the page renders both the same way; ``tier`` is the add-on id."""
+    bundles = [
+        {
+            "tier": addon,
+            "name": info["name"],
+            "amount": info["amount"],
+            "currency": info["currency"],
+            "period": "monthly",
+            "features": [
+                f"+{info['computers']} computers",
+                f"+{info['compile_credits']} builds a month",
+                f"+{info['human_edit_tokens'] // 1_000_000}M AI credits a month",
+                "Paid plans only; stop any time",
+            ],
         }
-
-    customer_email = body.get("customer_email") or access.email_for(principal)
-    if not customer_email:
-        raise HTTPException(status_code=422, detail="customer_email_required")
-    # ponytail: see the matching comment in create_subscription — no real phone
-    # number source exists yet.
-    customer_phone = body.get("customer_phone") or "9999999999"
-    link_id = f"conxa_{principal.workspace_id}_{tier}_{int(time.time())}"
-    try:
-        resp = _cf_request("POST", "/pg/links", json={
-            "link_id": link_id,
-            "link_amount": info["amount"],
-            "link_currency": info["currency"],
-            "link_purpose": f"Conxa {info['name']}",
-            "customer_details": {
-                "customer_email": customer_email,
-                "customer_phone": customer_phone,
-                "customer_name": principal.workspace_id,
-            },
-            "link_meta": {"return_url": f"{settings.app_url}/billing"},
-            "link_notify": {"send_email": False, "send_sms": False},
-        })
-    except Exception as exc:
-        raise HTTPException(
-            status_code=500,
-            detail=f"cashfree_addon_order_failed: {_exception_detail(exc)}",
-        ) from exc
-    if resp.status_code not in (200, 201):
-        raise HTTPException(
-            status_code=502,
-            detail=f"cashfree_addon_order_failed: {resp.text}",
-        )
-    data = resp.json() if resp.content else {}
-    payment_link = str(data.get("link_url") or "")
-    if not payment_link:
-        raise HTTPException(status_code=502, detail=f"cashfree_no_payment_link: {resp.text}")
-    # Webhooks carry our link_id back in data.link.link_id — remember which
-    # workspace/tier it belongs to for lookup at grant time.
-    db_set(_ORDER_WORKSPACE_NS, link_id, {
-        "workspace_id": principal.workspace_id,
-        "tier": tier,
-    })
-    return {"granted": False, "link_id": link_id, "payment_link": payment_link, "tier": tier}
+        for addon, info in sorted(ADDON_TIERS.items(), key=lambda kv: kv[1]["amount"])
+    ]
+    privacy = {
+        "tier": "privacy",
+        "name": PRIVACY_ADDON["name"],
+        "amount": PRIVACY_ADDON["amount"],
+        "annual_amount": PRIVACY_ADDON["annual_amount"],
+        "currency": PRIVACY_ADDON["currency"],
+        "period": "monthly",
+        "features": [
+            "Nothing you send is used to train Conxa's AI",
+            "Covers the whole company",
+            "Office and Company (included in Business and Enterprise)",
+        ],
+    }
+    return {"addons": [*bundles, privacy]}
 
 
-@router.post("/addon/verify")
-async def verify_addon_order(
+@router.post("/addons/subscribe")
+async def subscribe_addon(
     body: dict[str, str],
     principal: Principal = Depends(current_principal),
 ) -> dict[str, Any]:
-    """Verify a one-time add-on Payment Link's status after the redirect back
-    from Cashfree, granting the wallet credits on PAID — belt to the webhook's
-    braces, since webhooks can't reach a locally-running backend."""
-    link_id = str(body.get("link_id") or "").strip()
-    if not link_id:
-        raise HTTPException(status_code=400, detail="missing_fields")
-    mapping = db_get(_ORDER_WORKSPACE_NS, link_id) or {}
-    if str(mapping.get("workspace_id") or "") != principal.workspace_id:
-        raise HTTPException(status_code=403, detail="addon_order_forbidden")
-    try:
-        resp = _cf_request("GET", f"/pg/links/{link_id}")
-    except Exception as exc:
-        logger.exception("cashfree_addon_verify_failed link_id=%s error=%s", link_id, _exception_detail(exc))
-        raise HTTPException(status_code=500, detail="cashfree_addon_verify_failed") from exc
-    if resp.status_code != 200:
-        logger.error("cashfree_addon_verify_failed link_id=%s response=%s", link_id, resp.text)
-        raise HTTPException(status_code=502, detail="cashfree_addon_verify_failed")
-    data = resp.json() if resp.content else {}
-    status = str(data.get("link_status") or "").upper()
-    granted = None
-    if status == "PAID":
-        granted = _grant_addon_order_once(link_id)
-    return {"status": status, "granted": bool(granted), "tier": mapping.get("tier", "")}
+    """Start a monthly add-on (a bundle, or data privacy monthly or yearly). Needs an active paid plan. Pays through
+    the same return path as a plan: ``/verify`` or the webhook then records it on billing, never changing the plan."""
+    require_admin(principal)
+    addon = str(body.get("addon") or "").strip().lower()
+    if addon not in ADDON_TIERS and addon != "privacy":
+        raise HTTPException(status_code=400, detail="unknown_addon")
+    interval = str(body.get("interval") or "monthly").strip().lower()
+    if interval not in INTERVALS or (addon != "privacy" and interval != "monthly"):
+        raise HTTPException(status_code=400, detail="interval must be 'monthly' (or 'annual' for privacy)")
+    billing = billing_for_workspace(principal.workspace_id)
+    plan = normalize_plan(billing)
+    if plan in ("free", "development") or billing.get("status") != "active":
+        raise HTTPException(status_code=409, detail="addon_needs_paid_plan")
+    if addon == "privacy":
+        if plan in PRIVACY_ADDON["included_in"]:
+            raise HTTPException(status_code=409, detail="privacy_already_included")
+        if "privacy" in active_addons(billing):
+            raise HTTPException(status_code=409, detail="privacy_already_active")
+    return _start_checkout(principal, addon, interval, body, {"addon": addon})
 
 
 def _cf_webhook_signature(payload: dict[str, Any], secret: str) -> str:
@@ -692,6 +652,18 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
     activated = event_type == "SUBSCRIPTION_NEW_PAYMENT" or (
         event_type == "SUBSCRIPTION_STATUS_CHANGE" and status == "ACTIVE"
     )
+    addon = str(mapping.get("addon") or "") or _addon_for_plan_id(plan_id)
+    ended = event_type == "SUBSCRIPTION_PAYMENT_CANCELLED" or (
+        event_type == "SUBSCRIPTION_STATUS_CHANGE" and status in ("CANCELLED", "EXPIRED", "ONHOLD")
+    )
+    if addon and workspace_id and sub_reference_id and (activated or ended):
+        # An add-on is its own subscription: it is recorded or removed, and the plan is never touched.
+        try:
+            _record_addon(workspace_id, sub_reference_id, addon, activated)
+        except Exception as exc:
+            logger.exception("cashfree_webhook_addon_update_failed event=%s workspace_id=%s", event_type, workspace_id)
+            raise HTTPException(status_code=502, detail="webhook_addon_update_failed") from exc
+        return {"received": True}
     if activated:
         if workspace_id and sub_reference_id:
             try:
@@ -758,59 +730,6 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
             event_type,
             subscription_id,
             status,
-        )
-
-    return {"received": True}
-
-
-def _cf_order_webhook_signature(timestamp: str, raw_body: bytes, secret: str) -> str:
-    """Cashfree PG webhook signature: HMAC-SHA256 over ``timestamp + raw body``,
-    base64-encoded (different scheme from the subscriptions v1 webhooks above)."""
-    digest = hmac.new(secret.encode(), timestamp.encode() + raw_body, hashlib.sha256).digest()
-    return base64.b64encode(digest).decode()
-
-
-@router.post("/webhooks/cashfree-orders")
-async def handle_cashfree_order_webhook(request: Request) -> dict[str, bool]:
-    """Cashfree PG webhooks for one-time add-on Payment Link orders. A
-    PAYMENT_SUCCESS_WEBHOOK credits the workspace wallet exactly once
-    (_grant_addon_order_once guards against replayed deliveries)."""
-    raw_body = await request.body()
-    try:
-        payload = json.loads(raw_body)
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=400, detail="invalid_json") from None
-
-    if not settings.cashfree_webhook_secret:
-        raise HTTPException(status_code=503, detail="webhook_not_configured")
-    timestamp = request.headers.get("x-webhook-timestamp", "")
-    received_sig = request.headers.get("x-webhook-signature", "")
-    expected = _cf_order_webhook_signature(
-        timestamp, raw_body, settings.cashfree_webhook_secret
-    )
-    if not received_sig or not hmac.compare_digest(expected, received_sig):
-        raise HTTPException(status_code=400, detail="invalid_signature")
-
-    event_type = str(payload.get("type") or "")
-    data = payload.get("data") or {}
-    link = data.get("link") or {}
-    payment = data.get("payment") or {}
-    order_id = str(link.get("link_id") or payment.get("order_id") or "")
-
-    if event_type == "PAYMENT_SUCCESS_WEBHOOK" and order_id:
-        try:
-            _grant_addon_order_once(order_id)
-        except Exception as exc:
-            logger.exception("cashfree_order_webhook_grant_failed order_id=%s", order_id)
-            # Same reasoning as the subscription webhook above: a 200 here means
-            # Cashfree never retries, and the customer paid for credits that
-            # were never granted.
-            raise HTTPException(status_code=502, detail="webhook_grant_failed") from exc
-    else:
-        logger.info(
-            "cashfree_order_webhook_ignored type=%s order_id=%s",
-            event_type,
-            order_id,
         )
 
     return {"received": True}

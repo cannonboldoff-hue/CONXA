@@ -145,43 +145,46 @@ PLAN_LIMITS: dict[str, dict[str, Any]] = {
     },
 }
 
-# Compile add-on packs (2026-08-22): ONE-TIME purchases, not subscriptions.
-# A pack is bought once via a Cashfree Payment Link and its credits land in the
-# workspace's credit wallet — a never-expiring balance consumed only after the
-# plan's monthly allowance runs out (see _wallet / reserve_compile_credit /
-# record_llm_usage). Priced proportionally off the 20-compile anchor
-# (₹3,999 / 200k tokens, rounded down to ₹…,999 charm points). The wallet lives
-# on billing as ``{"credit_wallet": {"compile_credits": n, "human_edit_tokens": n}}``.
+# Monthly add-ons (docs/cost_model.md section 3): Cashfree subscriptions, paid plans only, buyable more than once.
+# A bundle adds computers, builds (compile_credits) and AI credits (human_edit_tokens) to the plan's own limits
+# while its subscription is active (see _limits_from_billing); active ones sit on billing["addons"].
+# The old one-time credit packs are gone; a balance already in the credit wallet is still spent (see _wallet).
 ADDON_TIERS: dict[str, dict[str, Any]] = {
-    "credits_addon_20": {
-        "name": "+20 builds",
-        "amount": 3_999,
+    "addon_small": {
+        "name": "Add-on Small",
+        "amount": 2_999,
         "currency": "INR",
+        "computers": 5,
         "compile_credits": 20,
-        "human_edit_tokens": 200_000,
+        "human_edit_tokens": 2_000_000,
     },
-    "credits_addon_50": {
-        "name": "+50 compiles",
-        "amount": 9_999,
+    "addon_medium": {
+        "name": "Add-on Medium",
+        "amount": 7_999,
         "currency": "INR",
-        "compile_credits": 50,
-        "human_edit_tokens": 500_000,
+        "computers": 15,
+        "compile_credits": 60,
+        "human_edit_tokens": 6_000_000,
     },
-    "credits_addon_100": {
-        "name": "+100 compiles",
+    "addon_large": {
+        "name": "Add-on Large",
         "amount": 19_999,
         "currency": "INR",
-        "compile_credits": 100,
-        "human_edit_tokens": 1_000_000,
-    },
-    "credits_addon_250": {
-        "name": "+250 compiles",
-        "amount": 49_999,
-        "currency": "INR",
-        "compile_credits": 250,
-        "human_edit_tokens": 2_500_000,
+        "computers": 50,
+        "compile_credits": 150,
+        "human_edit_tokens": 15_000_000,
     },
 }
+# Data privacy: nothing the company sends is used to train Conxa's AI. Included in Business and Enterprise.
+PRIVACY_ADDON: dict[str, Any] = {
+    "name": "Data privacy",
+    "amount": 9_999,
+    "annual_amount": 99_990,
+    "currency": "INR",
+    "plans": ("starter", "company"),
+    "included_in": ("pro", "enterprise", "development"),
+}
+_BUNDLE_PLANS = ("starter", "company", "pro", "enterprise")
 
 _lock = threading.RLock()
 
@@ -362,10 +365,37 @@ def _plan_computers() -> dict[str, int]:
         return {}
 
 
+def active_addons(billing: dict[str, Any]) -> list[str]:
+    """Add-on ids (``addon_small`` ... or ``privacy``) whose subscription is active, one entry per subscription."""
+    rows = billing.get("addons") or {}
+    if not isinstance(rows, dict):
+        return []
+    return [str(row.get("addon") or "") for row in rows.values() if isinstance(row, dict) and row.get("status") == "active"]
+
+
+def data_privacy(billing: dict[str, Any]) -> bool:
+    """True when nothing this company sends may be used to train Conxa's AI: included in Business and Enterprise,
+    otherwise only with the privacy add-on on Office or Company."""
+    plan = normalize_plan(billing)
+    if plan in PRIVACY_ADDON["included_in"]:
+        return True
+    return plan in PRIVACY_ADDON["plans"] and "privacy" in active_addons(billing)
+
+
 def _limits_from_billing(billing: dict[str, Any]) -> dict[str, Any]:
     plan = normalize_plan(billing)
     limits = dict(PLAN_LIMITS[plan])
     limits["computers"] = None if plan == "development" else _plan_computers().get(plan)
+    if plan in _BUNDLE_PLANS:  # not on Trial, and not once the plan has ended; a manual override below still wins
+        for addon in active_addons(billing):
+            bundle = ADDON_TIERS.get(addon)
+            if not bundle:
+                continue
+            for key in ("computers", "compile_credits", "human_edit_tokens"):
+                if limits.get(key) is not None:
+                    limits[key] += bundle[key]
+            if limits.get("compile_token_backstop") is not None:
+                limits["compile_token_backstop"] += int(bundle["human_edit_tokens"] * 1.25)
     overrides = billing.get("entitlement_overrides") or billing.get("limits") or {}
     if not isinstance(overrides, dict):
         return limits
@@ -592,6 +622,28 @@ def trial_expired(billing: dict[str, Any]) -> bool:
     return time.time() - started > trial_days * 86400
 
 
+def plan_status(workspace_id: str) -> dict[str, Any]:
+    """Whether the plan is on, for a signed-in computer to remember offline.
+
+    ``paid_until`` is an epoch second after which runs and schedules stop, or None for no known end. A
+    renewing paid plan has none (a late payment note must never stop a run); a trial ends 14 days after
+    it began; a manual grant or a cancelled plan ends when its own date passes."""
+    from app.services.saas import billing_for_workspace
+
+    billing = billing_for_workspace(workspace_id)
+    plan = normalize_plan(billing)
+    if plan == "free":
+        started = _positive_epoch(billing.get("trial_started_at"))
+        days = PLAN_LIMITS["free"]["trial_days"]
+        ends = started + days * 86400 if started is not None and days else None
+    else:
+        ends = _positive_epoch(billing.get("plan_expires_at"))
+        if ends is None and billing.get("cancel_at_period_end"):
+            ends = _positive_epoch(billing.get("current_period_end"))
+    return {"plan": plan, "active": not trial_expired(billing),
+            "paid_until": int(ends) if ends is not None else None}
+
+
 def trial_ends_at(billing: dict[str, Any]) -> str | None:
     plan = normalize_plan(billing)
     trial_days = PLAN_LIMITS["free"]["trial_days"] if plan == "free" else None
@@ -730,6 +782,9 @@ def current_entitlements(principal: Principal) -> dict[str, Any]:
             # Studio blurs every typed-into field (not just passwords) in the
             # video it sends to Pegasus. Off unless an entitlement override sets it.
             "blur_all_typed_values": bool(limits.get("blur_all_typed_values", False)),
+            # Included in Business and Enterprise, or bought as an add-on. Nothing reads it yet: the training
+            # step (docs/cost_model.md section 11) must obey it when it exists.
+            "data_privacy": data_privacy(billing),
         },
         # Persistent workflow slot ledger — separate from the monthly
         # compile_credits meter above, which resets every period. This is what
