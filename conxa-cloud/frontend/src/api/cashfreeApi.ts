@@ -30,18 +30,7 @@ export type CheckoutTier = 'starter' | 'company' | 'pro'
 // types had drifted into byte-for-byte duplicates under different names.
 export type AddonOffer = Plan
 
-export type AddonOrderResponse = {
-  granted: boolean
-  link_id: string
-  payment_link: string
-  tier: string
-}
-
-export type AddonVerifyResponse = {
-  status: string
-  granted: boolean
-  tier?: string
-}
+export type AddonSubscribeResponse = CreateSubscriptionResponse & { addon: string; interval: string }
 
 export function listPlans(): Promise<{ plans: Plan[]; annual_available?: boolean }> {
   return apiFetch('/subscriptions/plans').then((r) => json<{ plans: Plan[]; annual_available?: boolean }>(r))
@@ -80,18 +69,13 @@ export function verifyCashfreeSubscription(
   }).then((r) => json<VerifySubscriptionResponse>(r))
 }
 
-export function buyAddon(tier: string): Promise<AddonOrderResponse> {
-  return apiFetch('/subscriptions/addon/order', {
+export function subscribeAddon(
+  addon: string,
+  interval: 'monthly' | 'annual' = 'monthly',
+): Promise<AddonSubscribeResponse> {
+  return apiFetch('/subscriptions/addons/subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tier }),
-  }).then((r) => json<AddonOrderResponse>(r))
-}
-
-export function verifyAddon(link_id: string): Promise<AddonVerifyResponse> {
-  return apiFetch('/subscriptions/addon/verify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ link_id }),
-  }).then((r) => json<AddonVerifyResponse>(r))
+    body: JSON.stringify({ addon, interval }),
+  }).then((r) => json<AddonSubscribeResponse>(r))
 }

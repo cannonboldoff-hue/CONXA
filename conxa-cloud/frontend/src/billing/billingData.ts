@@ -6,8 +6,14 @@ export function normalizePlan(plan?: string | null) {
   return tier === 'basic' ? 'starter' : tier
 }
 
-// Internal plan keys stay free/starter/pro/enterprise; these are the names people see.
-const PLAN_NAMES: Record<string, string> = { free: 'Trial', starter: 'Team', pro: 'Business', enterprise: 'Enterprise' }
+// Internal plan keys stay free/starter/company/pro/enterprise; these are the names people see.
+const PLAN_NAMES: Record<string, string> = {
+  free: 'Trial',
+  starter: 'Office',
+  company: 'Company',
+  pro: 'Business',
+  enterprise: 'Enterprise',
+}
 
 export function displayPlanName(plan?: string | null) {
   const normalized = normalizePlan(plan)

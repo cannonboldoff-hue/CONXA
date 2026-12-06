@@ -89,7 +89,7 @@ export function UsageBillingPage() {
           </>
         }
       />
-      <main className="mx-auto w-full max-w-5xl space-y-10 px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl space-y-10 px-3 py-6 sm:px-4">
         <ThisPeriod />
         <section id="usage" aria-labelledby="usage-h" className="scroll-mt-4 space-y-3">
           <h2 id="usage-h" className="text-sm font-semibold text-white">Usage</h2>

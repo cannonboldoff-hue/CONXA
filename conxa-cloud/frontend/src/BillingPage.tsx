@@ -23,12 +23,11 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import {
-  buyAddon,
   cancelSubscription,
   createCashfreeSubscription,
   listAddons,
   listPlans,
-  verifyAddon,
+  subscribeAddon,
   verifyCashfreeSubscription,
   type CheckoutTier,
   type Plan,
@@ -121,34 +120,6 @@ export function BillingSection() {
       })
   }, [queryClient])
 
-  // After Cashfree redirects back from a one-time add-on payment, verify and credit the wallet.
-  useEffect(() => {
-    const pendingLinkId = sessionStorage.getItem('cashfree_pending_addon')
-    if (!pendingLinkId) return
-    sessionStorage.removeItem('cashfree_pending_addon')
-
-    void verifyAddon(pendingLinkId)
-      .then(async (res) => {
-        await queryClient.invalidateQueries({ queryKey: queryKeys.entitlements })
-        if (res.status === 'PAID') toast.success('Add-on credits added to your wallet')
-        // Any other status (pending, etc.) is a normal 200 response, not an
-        // error — the webhook or a later check covers it, no toast needed.
-      })
-      .catch((err: unknown) => {
-        // The backend only ever throws here for a genuine verification failure
-        // (Cashfree unreachable, etc.) — "not paid yet" is a 200 handled above,
-        // never routed through this catch. This used to be silently swallowed
-        // with an outdated comment claiming otherwise: a real failure here
-        // meant a customer who paid saw nothing and had no idea their credits
-        // hadn't arrived.
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : "Couldn't verify your payment. If you were charged, contact support if credits don't appear shortly.",
-        )
-      })
-  }, [queryClient])
-
   const plans = useMemo(() => {
     const remotePlans = plansQuery.data?.plans ?? []
     const hasEnterprise = remotePlans.some((plan) => normalizePlan(plan.tier) === 'enterprise')
@@ -219,24 +190,19 @@ export function BillingSection() {
     }
   }
 
-  async function buyAddonPack(tier: string) {
-    setProcessingTier(tier)
+  async function buyAddonPack(addon: string) {
+    setProcessingTier(addon)
     try {
-      const order = await buyAddon(tier)
-      if (order.granted) {
-        await queryClient.invalidateQueries({ queryKey: queryKeys.entitlements })
-        toast.success('Add-on credits added to your wallet')
+      const order = await subscribeAddon(addon, addon === 'privacy' && yearly ? 'annual' : 'monthly')
+      if (!order.auth_link) {
+        toast.error('Cashfree checkout link not received. Please try again.')
         return
       }
-      if (!order.payment_link) {
-        toast.error('Cashfree payment link not received. Please try again.')
-        return
-      }
-      // Store link_id in sessionStorage so the wallet is credited after Cashfree redirects back.
-      sessionStorage.setItem('cashfree_pending_addon', order.link_id)
-      window.location.href = order.payment_link
+      // Same return path as a plan: the pending subscription is verified when Cashfree redirects back.
+      sessionStorage.setItem('cashfree_pending_sub', order.subscription_id)
+      window.location.href = order.auth_link
     } catch (error) {
-      toast.error(checkoutError(error, 'The purchase could not be started.'))
+      toast.error(checkoutError(error, 'The add-on could not be started.'))
     } finally {
       setProcessingTier(null)
     }
@@ -258,7 +224,9 @@ export function BillingSection() {
           wallet={entitlements?.wallet ?? { compile_credits: 0, human_edit_tokens: 0, ai_usage_credits: 0 }}
           loading={entitlementsQuery.isLoading}
           processingTier={processingTier}
-          onBuy={(tier) => void buyAddonPack(tier)}
+          currentPlan={currentPlan}
+          yearly={yearly}
+          onBuy={(addon) => void buyAddonPack(addon)}
         />
 
         <section className="space-y-3">
@@ -280,7 +248,7 @@ export function BillingSection() {
           {plansQuery.isLoading ? (
             <PlanSkeletonGrid />
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
               {plans.map((plan) => (
                 <PlanCard
                   key={plan.tier}
@@ -345,12 +313,16 @@ function CompileCreditAddonPanel({
   wallet,
   loading,
   processingTier,
+  currentPlan,
+  yearly,
   onBuy,
 }: {
   wallet: CreditWallet
   loading?: boolean
   processingTier: string | null
-  onBuy: (tier: string) => void
+  currentPlan: string | null
+  yearly: boolean
+  onBuy: (addon: string) => void
 }) {
   const addonsQuery = useQuery({ queryKey: queryKeys.billingAddons, queryFn: listAddons })
   const addons = useMemo(() => addonsQuery.data?.addons ?? [], [addonsQuery.data])
@@ -360,9 +332,9 @@ function CompileCreditAddonPanel({
       <CardHeader className="border-b border-white/8 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <CardTitle className="text-base text-white">Build Add-Ons</CardTitle>
+            <CardTitle className="text-base text-white">Add-Ons</CardTitle>
             <p className="mt-0.5 text-xs text-zinc-500">
-              One-time top-ups that never expire — used automatically after your monthly allowance runs out.
+              More computers, builds and AI credits every month, or data privacy. Paid plans only; stop any time.
               {wallet.compile_credits > 0 || wallet.ai_usage_credits > 0 ? (
                 <span className="ml-1 text-emerald-300/90">
                   Wallet balance: {wallet.compile_credits.toLocaleString()} compiles ·{' '}
@@ -389,7 +361,13 @@ function CompileCreditAddonPanel({
           <div className="grid gap-3 pt-4 md:grid-cols-2 xl:grid-cols-4">
             {addons.map((addon) => {
               const buying = processingTier === addon.tier
-              const busy = Boolean(processingTier)
+              const isPrivacy = addon.tier === 'privacy'
+              const included = isPrivacy && (currentPlan === 'pro' || currentPlan === 'enterprise')
+              const paidPlan =
+                currentPlan === 'starter' || currentPlan === 'company' || currentPlan === 'pro' || currentPlan === 'enterprise'
+              const busy = Boolean(processingTier) || included || !paidPlan
+              const showYearly = isPrivacy && yearly && addon.annual_amount
+              const price = showYearly ? addon.annual_amount ?? addon.amount : addon.amount
               return (
                 <div
                   key={addon.tier}
@@ -405,14 +383,14 @@ function CompileCreditAddonPanel({
                       variant="outline"
                       className="h-6 shrink-0 rounded-full border-white/10 bg-white/[0.03] px-2 text-[11px] text-zinc-400"
                     >
-                      One-time
+                      {showYearly ? 'Yearly' : 'Monthly'}
                     </Badge>
                   </div>
                   <div className="mt-1.5 flex items-baseline gap-1.5">
                     <span className="text-lg font-semibold tabular-nums text-white">
-                      ₹{addon.amount.toLocaleString()}
+                      ₹{price.toLocaleString('en-IN')}
                     </span>
-                    <span className="text-xs text-zinc-600">pay once</span>
+                    <span className="text-xs text-zinc-600">/ {showYearly ? 'year' : 'month'}</span>
                   </div>
                   <div className="mt-3 flex flex-1 flex-col gap-1.5">
                     {(addon.features ?? []).map((feature) => (
@@ -431,7 +409,7 @@ function CompileCreditAddonPanel({
                       onClick={() => onBuy(addon.tier)}
                     >
                       {buying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                      {buying ? 'Redirecting…' : 'Buy once'}
+                      {buying ? 'Redirecting…' : included ? 'Included in your plan' : 'Add'}
                     </Button>
                   </div>
                 </div>
@@ -458,7 +436,7 @@ function PlanCard({
   const [contactOpen, setContactOpen] = useState(false)
   const tier = normalizePlan(plan.tier)
   const isCurrent = tier === currentPlan
-  const isRecommended = tier === 'starter'
+  const isRecommended = tier === 'company'
   const isEnterprise = tier === 'enterprise'
   const isPaidCheckoutPlan = tier === 'starter' || tier === 'company' || tier === 'pro'
   const isProcessing = processingTier === tier
@@ -490,7 +468,6 @@ function PlanCard({
           <div className="flex items-start justify-between gap-2">
             <div>
               <CardTitle className="text-base text-white">{plan.name || displayPlanName(tier)}</CardTitle>
-              <p className="mt-0.5 text-xs text-zinc-500">{displayPlanName(tier)} workspace limits</p>
             </div>
             <div className="flex flex-col items-end gap-1.5">
               {isCurrent ? (
@@ -520,7 +497,7 @@ function PlanCard({
           </div>
 
           <div className="mt-4 flex flex-1 flex-col gap-2">
-            {(plan.features || []).slice(0, 7).map((feature) => (
+            {(plan.features || []).map((feature) => (
               <div key={feature} className="flex gap-2 text-xs leading-5 text-zinc-300">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300" />
                 <span>{feature}</span>
@@ -698,8 +675,8 @@ function BillingErrorBanner({ onRetry, loading }: { onRetry: () => void; loading
 
 function PlanSkeletonGrid() {
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      {[0, 1, 2, 3].map((item) => (
+    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+      {[0, 1, 2, 3, 4].map((item) => (
         <Card key={item} className="min-h-[22.75rem] gap-0 border-white/8 bg-black/20 py-0 shadow-none">
           <CardContent className="p-4">
             <div className="h-4 w-20 animate-pulse rounded bg-white/8" />
