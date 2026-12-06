@@ -1,0 +1,36 @@
+== R4-lf-report-clean 4126ms 
+   page: clean:doc:INPUT:client:true ; clean:doc:BUTTON:go:true ; clean:target:Acme ; ORDER 200 Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html (run_id: r_mxbk0kv8_c89fw)
+== R4-lf-report-reid 5102ms 
+   page: reid:doc:INPUT:client:true ; reid:doc:BUTTON:x9:true ; ORDER 200 Acme ; reid:target:Acme
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/app.html?v=reid (run_id: r_mxbk0ptv_s42fw)
+== R4-lf-report-renamed 14954ms 
+   page: renamed:doc:INPUT:y1:true
+   ask: {"step":3,"title":"Is this the right one?","message":"Step 4 uses \"Show report\". The page no longer shows \"Show report\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Show the report","None of these, stop the run"]}
+   resp: Execution paused at step 4: the element this step uses has changed on the page. Page URL: http://127.0.0.1:8098/lf/app.html?v=renamed Step 4 uses "Show report". The page no longer shows "Show report". What it shows now, closest first: Your answer is kept for this workflow and used next time. ASK THE USER which option to take. Do not choose for them -- this is their data. Choice
+== R4-lf-report-twins 4274ms 
+   page: twins:doc:INPUT:client:true
+   ask: -
+   resp: Execution failed at step 4: Step 4 (click) failed: More than one thing on the page looks like what this step uses, so nothing was clicked. (Ambiguous element resolution (no signal cleared uniqueness gate) [internal:role=button[name="Show report"] → 2 matches, margin 0 (need 0.15): button "Show report" 0.65 | button "Show report" 0.65; internal:text="Show report" → 2 matches, ma
+== R4-lf-report-gone 11653ms 
+   page: gone:doc:INPUT:client:true
+   ask: -
+   resp: Execution failed at step 4: Step 4 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/app.html?v=gone Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_show_report","target":{"role
+== R4-lf-row-clean 2627ms 
+   page: clean:open:Bharat Traders:row1 ; ORDER 200
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/list.html (run_id: r_mxbk1np0_61vr0)
+== R4-lf-row-reorder 2719ms 
+   page: reorder:open:Bharat Traders:row2 ; ORDER 200
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/list.html?v=reorder (run_id: r_mxbk1rcy_lmeup)
+== R4-lf-frames-noshadow 12719ms 
+   page: noshadow:inner-clicked
+   ask: -
+   resp: Execution failed at step 3: Step 3 (click) failed: The button or box this step uses is not on the page. The website may have changed. (Element not found (resolve miss)) Page URL: http://127.0.0.1:8098/lf/frames.html?v=noshadow Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"click","intent":"activate_control_shadow_action","targe
+== R4-lf-frames-clean 6782ms 
+   page: clean:inner-clicked ; clean:shadow-clicked
+   ask: -
+   resp: Done, please check. URL: http://127.0.0.1:8098/lf/frames.html Please check: - I couldn't confirm that step 3 finished. (run_id: r_mxbk26d0_v631g)

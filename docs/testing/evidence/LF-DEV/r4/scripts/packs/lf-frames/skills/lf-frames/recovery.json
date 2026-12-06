@@ -1,0 +1,63 @@
+{
+  "steps": [
+    {
+      "step_id": 2,
+      "intent": "activate_control_show_detail",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "show detail",
+          "priority": 2
+        },
+        {
+          "text": "script:const v=new urlsearchparams(location.sea",
+          "priority": 1
+        },
+        {
+          "text": "p#o:",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "role=button[name=\"Show detail\"]"
+      },
+      "recorded_context": {
+        "parent": "body",
+        "siblings": [
+          "p#o:",
+          "script:const v=new URLSearchParams(location.sea"
+        ],
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 3,
+      "intent": "activate_control_shadow_action",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "shadow action",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "role=button[name=\"Shadow action\"]"
+      },
+      "recorded_context": {
+        "index_in_parent": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+[
+  {
+    "type": "navigate",
+    "url": "http://127.0.0.1:8098/lf/list.html",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [],
+      "fingerprint": {
+        "role": "",
+        "tag": "",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [],
+        "position_hint": {},
+        "section_heading": ""
+      },
+      "stable_hash": "",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "suggestion_input": "",
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Open 127.0.0.1",
+    "source_step_key": "983aa2bb0aa2e86a#1"
+  },
+  {
+    "type": "click",
+    "selector": "role=button[name=\"Open\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Open\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Open\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Open\"] >> right-of=internal:text=\"Clients\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/table[1]/tbody[1]/tr[2]/td[3]/button[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Open",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [
+          "Clients"
+        ],
+        "position_hint": {
+          "x_pct": 0.202,
+          "y_pct": 0.165
+        },
+        "section_heading": "Clients"
+      },
+      "stable_hash": "c3cbc73e7985ad6952295a53d674e8571222f61a72a4e57ca91ff9342f8ce9b8",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "suggestion_input": "",
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "text_present",
+          "target": "Opened Bharat Traders",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": false,
+          "source": "result",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "entity_binding": {
+      "container_selector": "#rows > tr",
+      "identifier": "Bharat Traders",
+      "source": "literal",
+      "confirmed": false,
+      "match": "whole",
+      "self_target": false,
+      "recorded_matches": 0,
+      "position": 0
+    },
+    "source_step_key": "rec1"
+  }
+]

@@ -1,0 +1,40 @@
+== R4-lf-pick1-slip-w 7861ms 
+   page: pick:sel:Maharashtra
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html Warning: You asked for "Maharastra". I picked "Maharashtra" (closest match). (run_id: r_mxbjvywi_75p6m)
+== R4-lf-pick1-slip-u 7124ms 
+   page: pick:sel:Maharashtra
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html Warning: You asked for "Maharastra". I picked "Maharashtra" (closest match). (run_id: r_mxbjw6m3_4c0c2)
+== R4-lf-pick1-slip-w2 6714ms 
+   page: pick:sel:Maharashtra
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html Warning: You asked for "Maharastra". I picked "Maharashtra" (closest match). (run_id: r_mxbjwdk3_auv43)
+== R4-lf-pick1-slip2-w 3983ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "Maharshra" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"s
+== R4-lf-pick1-slip2-u 1968ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "Maharshra" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"s
+== R4-lf-pick1-exact 2472ms 
+   page: pick:sel:QR Recent
+   ask: -
+   resp: Done. URL: http://127.0.0.1:8098/lf/pick.html (run_id: r_mxbjws1q_qa7ee)
+== R4-lf-pick1-item27 2011ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "Item 27" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"sel
+== R4-lf-pick1-lt10 2081ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "<10" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select"
+== R4-lf-pick1-usd100 2245ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "$100" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select
+== R4-lf-pick1-csharp 2553ms 
+   page: 
+   ask: -
+   resp: Execution failed at step 2: Step 2 (select) failed: "C#" is not one of: Choose..., QR Recent, QR Old, Cash, Maharashtra, Mumbai City, Item 2, Item 3, Item 20, >10, 20, ₹100, 200, C, Go, Bank transfer (NEFT), Bank transfer (RTGS) Page URL: http://127.0.0.1:8098/lf/pick.html Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery). Step intent: {"action":"select",

@@ -1,0 +1,18 @@
+{
+  "landmarks": [
+    {
+      "primary_selector": "[data-testid=\"show-report\"]",
+      "data_testid": "show-report",
+      "aria_label": "",
+      "inner_text": "Show report",
+      "tag": "button"
+    }
+  ],
+  "landmark_count": 1,
+  "label_landmarks": [
+    {
+      "label_text": "Client name",
+      "tag": "input"
+    }
+  ]
+}

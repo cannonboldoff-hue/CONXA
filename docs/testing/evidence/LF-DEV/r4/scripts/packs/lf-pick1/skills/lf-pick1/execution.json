@@ -1,0 +1,226 @@
+[
+  {
+    "type": "navigate",
+    "url": "http://127.0.0.1:8098/lf/pick.html",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [],
+      "fingerprint": {
+        "role": "",
+        "tag": "",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [],
+        "position_hint": {},
+        "section_heading": ""
+      },
+      "stable_hash": "",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "suggestion_input": "",
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Open 127.0.0.1",
+    "source_step_key": "a5ab38333c309ba2#1"
+  },
+  {
+    "type": "select",
+    "selector": "#rep",
+    "value": "{{type_choose_qr_recent_qr_old_cash_maharashtra_mumbai_city_item_2_item_3_item}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "css-id",
+          "selector": "#rep",
+          "durability": 0.45,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Choose... QR Recent QR Old Cash Maharashtra Mumbai City Item 2 Item 3 Item 20 >10 20 ₹100 200 C Go Bank transfer (NEFT) ",
+        "aria_label": "",
+        "name": "reptype",
+        "placeholder": "",
+        "label_text": "",
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "rep",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [
+          "Pick a type"
+        ],
+        "position_hint": {
+          "x_pct": 0.054,
+          "y_pct": 0.107
+        },
+        "section_heading": "Pick a type"
+      },
+      "stable_hash": "8faa97d8ac5484c987278975333e3189e28593e5c21494aec0c13cccedd681bb",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "suggestion_input": "",
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "reptype",
+        "group_label": "Type Choose... QR Recent QR Old Cash Maharashtra Mumbai City Item 2 Item 3 Item ",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Choose...",
+            "selector": ""
+          },
+          {
+            "value": "QR Recent",
+            "label": "QR Recent",
+            "selector": ""
+          },
+          {
+            "value": "QR Old",
+            "label": "QR Old",
+            "selector": ""
+          },
+          {
+            "value": "Cash",
+            "label": "Cash",
+            "selector": ""
+          },
+          {
+            "value": "Maharashtra",
+            "label": "Maharashtra",
+            "selector": ""
+          },
+          {
+            "value": "Mumbai City",
+            "label": "Mumbai City",
+            "selector": ""
+          },
+          {
+            "value": "Item 2",
+            "label": "Item 2",
+            "selector": ""
+          },
+          {
+            "value": "Item 3",
+            "label": "Item 3",
+            "selector": ""
+          },
+          {
+            "value": "Item 20",
+            "label": "Item 20",
+            "selector": ""
+          },
+          {
+            "value": ">10",
+            "label": ">10",
+            "selector": ""
+          },
+          {
+            "value": "20",
+            "label": "20",
+            "selector": ""
+          },
+          {
+            "value": "₹100",
+            "label": "₹100",
+            "selector": ""
+          },
+          {
+            "value": "200",
+            "label": "200",
+            "selector": ""
+          },
+          {
+            "value": "C",
+            "label": "C",
+            "selector": ""
+          },
+          {
+            "value": "Go",
+            "label": "Go",
+            "selector": ""
+          },
+          {
+            "value": "Bank transfer (NEFT)",
+            "label": "Bank transfer (NEFT)",
+            "selector": ""
+          },
+          {
+            "value": "Bank transfer (RTGS)",
+            "label": "Bank transfer (RTGS)",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "QR Recent"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "#rep",
+          "expected": "{{type_choose_qr_recent_qr_old_cash_maharashtra_mumbai_city_item_2_item_3_item}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "source_step_key": "rec1"
+  }
+]

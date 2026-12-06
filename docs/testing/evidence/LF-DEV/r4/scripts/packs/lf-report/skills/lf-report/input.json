@@ -1,0 +1,9 @@
+{
+  "inputs": [
+    {
+      "name": "client_name",
+      "type": "string",
+      "description": "Enter client name"
+    }
+  ]
+}

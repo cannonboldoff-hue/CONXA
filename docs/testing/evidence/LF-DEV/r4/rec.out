@@ -1,0 +1,24 @@
+lf-el events ['click', 'click']
+  0 navigate destr None http://127.0.0.1:8098/lf/el.html?t=Save []
+  1 click destr None  ['text_present']
+  2 click destr True  ['text_present', 'state_changed!']
+ pack packs\lf-el\skills\lf-el
+lf-pick1 events ['select']
+  0 navigate destr None http://127.0.0.1:8098/lf/pick.html []
+  1 select destr None {{type_choose_qr_recent_qr_old_cash_maharashtra_mumbai_city_ ['value_equals!']
+ pack packs\lf-pick1\skills\lf-pick1
+lf-report events ['click', 'type', 'click']
+  0 navigate destr None http://127.0.0.1:8098/lf/app.html []
+  1 focus destr None  []
+  2 type destr None {{client_name}} ['value_equals!']
+  3 click destr None  ['text_present']
+ pack packs\lf-report\skills\lf-report
+lf-frames events ['click', 'click']
+  0 navigate destr None http://127.0.0.1:8098/lf/frames.html []
+  1 click destr None  ['text_present']
+  2 click destr None  []
+ pack packs\lf-frames\skills\lf-frames
+lf-row events ['click']
+  0 navigate destr None http://127.0.0.1:8098/lf/list.html []
+  1 click destr None  ['text_present']
+ pack packs\lf-row\skills\lf-row

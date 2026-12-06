@@ -1,0 +1,98 @@
+{
+  "steps": [
+    {
+      "step_id": 2,
+      "intent": "focus_client_name",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [
+        {
+          "text": "client",
+          "priority": 2
+        },
+        {
+          "text": "client name",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "role=textbox[name=\"Client name\"]"
+      },
+      "recorded_context": {
+        "parent": "label",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 3,
+      "intent": "type_textbox",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [
+        {
+          "text": "client",
+          "priority": 2
+        },
+        {
+          "text": "client name",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "role=textbox[name=\"Client name\"]"
+      },
+      "recorded_context": {
+        "parent": "label",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 4,
+      "intent": "activate_control_show_report",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "show report",
+          "priority": 2
+        },
+        {
+          "text": "h1:reports",
+          "priority": 1
+        },
+        {
+          "text": "label:client name",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-testid=\"show-report\"]"
+      },
+      "recorded_context": {
+        "parent": "body",
+        "siblings": [
+          "h1:Reports",
+          "label:Client name",
+          "p#out:",
+          "script:// Record with no ?v=. Replay with ?v=<v"
+        ],
+        "index_in_parent": 2
+      }
+    }
+  ]
+}

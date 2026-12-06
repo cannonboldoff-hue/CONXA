@@ -1,8 +1,8 @@
-# Local-first dev test: bug log (2026-12-06, round 1, retest round 2, retest round 3)
+# Local-first dev test: bug log (2026-12-06, round 1, retest rounds 2, 3 and 4)
 
 Plan: [`08-LOCAL-FIRST-DEV-TEST-PLAN.md`](08-LOCAL-FIRST-DEV-TEST-PLAN.md). Fix plan: [`10-LOCAL-FIRST-DEV-FIX-PLAN.md`](10-LOCAL-FIRST-DEV-FIX-PLAN.md). Branch `local-first`, round 1 at HEAD `e9835cf6`; round 2 on the uncommitted working tree with the round-1 fixes.
 Scripts named `<scratch>/...` in repros are copied to [`evidence/LF-DEV/scripts/`](evidence/LF-DEV/scripts/); `run.js` needs packs rebuilt first with `rec.py`.
-Status: Round 3 COMPLETE for what could run (see NOT RUN rows). Round 3 ran on HEAD `03f5f108` (round-2 fixes `1747bb65` plus the ask-below-90% feature), plan [`12-ASK-BELOW-90-PLAN.md`](12-ASK-BELOW-90-PLAN.md). Evidence: round 1 [`evidence/LF-DEV/`](evidence/LF-DEV/), round 2 [`evidence/LF-DEV/r2/`](evidence/LF-DEV/r2/), round 3 [`evidence/LF-DEV/r3/`](evidence/LF-DEV/r3/) (scripts in `r3/scripts/`).
+Status: Round 4 (retest of LFB-036 to 041 on HEAD `57d98a91`) COMPLETE: all six Fixed-verified, no new bug (section "Round 4" at the end). Round 3 COMPLETE for what could run (see NOT RUN rows). Round 3 ran on HEAD `03f5f108` (round-2 fixes `1747bb65` plus the ask-below-90% feature), plan [`12-ASK-BELOW-90-PLAN.md`](12-ASK-BELOW-90-PLAN.md). Evidence: round 1 [`evidence/LF-DEV/`](evidence/LF-DEV/), round 2 [`evidence/LF-DEV/r2/`](evidence/LF-DEV/r2/), round 3 [`evidence/LF-DEV/r3/`](evidence/LF-DEV/r3/) (scripts in `r3/scripts/`).
 
 ## Summary
 
@@ -360,6 +360,7 @@ Evidence: evidence/LF-DEV/r3/R3-lf-pick1-slip.txt, -slip-rep2.txt, -slip-unwatch
 Reproduced: 3/3
 Suspected cause: `value_equals` tolerates "field contains expected" but not a near label; the check is built from the typed value, not from the option that was picked. Since the 0.90 rule, slips are the only near pick that still acts, so this path is now the whole "acts with a note" path.
 Not an owner decision (the plan says it acts).
+R4 retest (HEAD `57d98a91`): **Fixed-verified**. `Maharastra`, watched 2/2 and unwatched 1/1: `pick:sel:Maharashtra` once, 7 s (not 15 s), result `You asked for "Maharastra". I picked "Maharashtra" (closest match).` An answer to a below-90 question (`QR Recnt` answered `QR Recent`) also passes its read-back and is saved. Evidence: r4/R4-lf-pick1-slip-*.txt, -slip9-*.txt.
 
 ### LFB-037 — A stop sentence says `Input "undefined"` and lists every option in the list   [S3]   case B9, B10, new feature (found round 3)
 Where: `runtime/app/handlers.js:208` (`Input "${step.input_binding}" = "${userValue}" is not one of: ...`); `step.input_binding` is not set on a pack compiled with no model.
@@ -368,6 +369,7 @@ Expected: one plain sentence.  Actual: `Step 2 (select) failed: Input "undefined
 Evidence: evidence/LF-DEV/r3/R3-lf-pick1-item27.txt, -lt10.txt, -usd100.txt, -csharp.txt
 Reproduced: 4/4 (every no-candidate case)
 Suspected cause: input name not bound at compile with no model; check whether a workflow compiled in the app (with the question answered) has `input_binding`.
+R4 retest: **Fixed-verified**. `Item 27`, `<10`, `$100`, `C#`, `Maharshra`: `"Item 27" is not one of: Choose..., QR Recent, ...`; no `undefined` and no `Input "` in any R4 evidence file (grep 0 hits).
 
 ### LFB-038 — The question for a changed element offers one candidate when two different-named elements fit   [S2]   case B3, new feature (found round 3)
 Where: `runtime/app/resolution.js::nameDoubt` and `run.js::askWhichElement` (tied elements with different names, plan 12 Batch B3, listed there but not built; TODO LF-6).
@@ -376,6 +378,7 @@ Expected: both candidates in the question (ranked), or a stop.  Actual: `Is this
 Evidence: evidence/LF-DEV/r3/R3-lf-el-e-tie-watched.txt, -tie-rep2.txt, -tie-unwatched.txt
 Reproduced: 2/2
 Note: the person can still say "None of these"; nothing is clicked without their answer. The wrong-looking part is "closest first" with one entry.
+R4 retest: **Fixed-verified** (3/3). Watched: question lists `Save draft`, `Save final`, `None of these, stop the run`; answer `Save final` clicks it only (`el:Save final`), saved `rec1@element|save`, next watched and scheduled runs ask nothing; `None of these` stops with nothing clicked. Unwatched: `The page now shows "Save draft" and "Save final" instead, so nothing was clicked.` zero clicks. Evidence: r4/R4-lf-el-tie-*.txt.
 
 ### LFB-039 — Two identical buttons on a page without ids: the first one is clicked and the run goes on   [S1]   case A4 (variant found round 3)
 Where: element finding (`resolve`): the recorded structural signal (xpath, durability 0.01, unique at compile) matches exactly one element, so the ambiguity check is skipped.
@@ -385,6 +388,7 @@ Evidence: evidence/LF-DEV/r3/R3-lf-el-e-twins.txt, -twins-rep2.txt
 Reproduced: 2/2
 Not an owner decision: CLAUDE.md "The resolver never picks candidate[0] blindly".
 Note: the click is by position, which is what the person recorded; a page that inserts a twin before it would also get the wrong button. Judge S1 against that.
+R4 retest: **Fixed-verified** (4/4: watched x2, unwatched, scheduled). Twin `Save`/`Save`: `More than one thing on the page looks like what this step uses, so nothing was clicked`, role and text signals `margin 0 (need 0.15)`, page log empty (no `el:Save`, no `el:Pay now`). Evidence: r4/R4-lf-el-twins-*.txt.
 
 ### LFB-040 — The app's engine process stays alive 16 minutes after a run, not 2   [S2]   case N4 (found round 3)
 Where: `conxa-builder/python/conxa_compile/runtime_tool.py::_idle_timeout_s` (`max(120, park_ttl + 60)`) combined with `computer_runtime.call_tool`, which sets `CONXA_RECOVERY_PARK_TTL_MS` to 15 minutes for every run: idle timeout = 960 s.
@@ -393,6 +397,7 @@ Expected: plan N4 and Positioning section 15: the idle engine stops after 2 minu
 Evidence: evidence/LF-DEV/r3/N4-idle.txt
 Reproduced: 2/2
 Note: partly deliberate (BUILD-96 (3): a run parked on a question must not lose its page), but the wait applies to every run, including ones that never asked. Needs an owner call: keep 16 minutes only while a run is parked.
+R4 retest: **Fixed-verified** (finished run) with one limit. Finished run through `computer_runtime.run_workflow`: engine pid present at 110 s after the run, gone at 130 s (`r4/n4idle-finished.txt`). A run parked on a question: same engine still present at 400 s (`r4/n4idle-parked.txt`); my script ended at 400 s, which ended the engine with it, so the answer-then-close step was not measured on the parked page (`r4/n4idle-after-answer.txt` is a fresh engine: a plain answer, gone between 115 and 130 s). Hand-over: `_idle_timeout_s` returns 1860 s for a `conxa/handover` answer, 960 s for `conxa/fork`, 120 s for a plain answer (`r4/idle-fn.txt`); a live hand-over was not produced, so its 30 minutes is checked at function level only.
 
 ### LFB-041 — When the AI is down, the chat says "Cloud LLM proxy stream ended without a result (llm_all_providers_failed)"   [S2]   case V7 (found round 3)
 Where: Conxa app chat error card and the line above the input box (renderer error mapping for `llm_all_providers_failed`).
@@ -401,6 +406,7 @@ Expected: V7 and the default-wording rule: plain words, no internal names ("The 
 Evidence: evidence/LF-DEV/r3/studio-v7b.png; backend log `%TEMP%\conxa-e2e\backend.bad.err.log`
 Reproduced: 2/2 (first send and Try again; 2 `llm_stream_failed` lines)
 Limit: only the chat path was tried. V7 as written (failure during compile, no half-built workflow) needs a recording through the app and was not run.
+R4 retest: **Fixed-verified** (chat). Dev backend restarted with three invalid provider keys: card `Couldn’t get a reply` and the red line both read `The AI is not answering right now. Nothing was changed. Try again in a minute.`; Try again, same text; backend log still has the 2 `llm_stream_failed ... llm_all_providers_failed` lines. No `proxy`, `LLM` or `llm_` text on screen. Backend restored with its own keys afterwards (health 200). Not run: My workflows chat (no chat box reachable from the My workflows screen over CDP), the stopped-backend sentence, the compile path.
 
 ## Gaps
 
@@ -499,7 +505,7 @@ Every plan case. Method letters: R = real run of a compiled pack by the repo run
 | I3 | P1 | NOT RUN | upload errors not run (WF-14 covered earlier) |
 | I4 | P1 | BLOCKED → PASS R2 | R2 app: My workflows shows `Saved file: ...\runs\r_mxbbwx08_5qefx\statement.csv` (file exists, 27 bytes) (a studio-*.png screenshot in r2) |
 | J1 | P0 | PASS | existing fork-pause tests in baseline (asks with the popup's own options, never chooses); not seen live in the app |
-| J2 | P0 | NOT RUN | R3 engine half: scheduled and unwatched runs of an unrecorded decision popup stop, popup untouched, no `popup:` line (`R3-lf-report-J2-*`). The desktop notice (balloon) was not observed: needs the scheduler in the app, not run |
+| J2 | P0 | NOT RUN | R3 engine half: scheduled and unwatched runs of an unrecorded decision popup stop, popup untouched, no `popup:` line (`R3-lf-report-J2-*`). The desktop notice (balloon) was not observed: needs the scheduler in the app, not run | R4: R4 still not run: the balloon needs the scheduler daemon plus a toast on the person's own desktop
 | J3 | P0 | FAIL R1 → PASS R2 | limited: no dialog is answered or closed any more (LFB-015, 016 fixed); the never-answered record is covered by existing tests |
 | J4 | P0 | PASS | existing tests in baseline (asks only a watched run, outside loops, nothing irreversible) |
 | J5 | P1 | GAP | LF-6 not built (G3) |
@@ -527,7 +533,7 @@ Every plan case. Method letters: R = real run of a compiled pack by the repo run
 | N1 | P1 | GAP | measured idle 693-699 MB in the dev lane (target about 300 MB; dev build, not packaged). LF-10 |
 | N2 | P0 | NOT RUN → PASS R3 | limited: a headed run with a `clipboard_write` step (step ran `ok`); the clipboard held my sentinel text before and after (`n10.out`); the run restores it itself. See footprint note about my own restore |
 | N3 | P0 | NOT RUN → PASS R2 | limited: polled the foreground window during list runs: with Studio in front it never changed; with another program in front the only change (to Conxa) coincides with my CDP click (`N3-foreground*.txt`) |
-| N4 | P1 | NOT RUN → FAIL R3 | priority PASS: engine and browser processes `prio=6` (below normal) during a run; idle stop FAIL: the app's engine process is still alive at 200 s, idle timeout is 960 s (LFB-040) |
+| N4 | P1 | NOT RUN → FAIL R3 → PASS R4 | priority PASS: engine and browser processes `prio=6` (below normal) during a run; idle stop FAIL: the app's engine process is still alive at 200 s, idle timeout is 960 s (LFB-040) | R4: finished run: engine gone between 110 and 130 s; parked run: still there at 400 s (LFB-040 Fixed-verified; hand-over 30 min checked at function level only)
 | R1 | P0 | PASS | app recording of a fixture (CDP input): exactly the 3 actions done; headless record also clean |
 | R2 | P0 | PASS | headless record: script click marked script and dropped |
 | R3 | P0 | PASS | headless record: password absent from session data and pack |
@@ -546,7 +552,7 @@ Every plan case. Method letters: R = real run of a compiled pack by the repo run
 | V4 | P0 | PASS | API probe: no edit/delete route (405/404), count unchanged |
 | V5 | P0 | FAIL R1 → PASS R2 | R2: guard refuses wrapped documents, extra fields and a dropped irreversible flag (LFB-024, 025) |
 | V6 | P0 | PASS | existing company AI tests in baseline (no fallback, unreadable settings send nothing) |
-| V7 | P1 | BLOCKED → NOT RUN R2 → FAIL R3 | chat path only (backend restarted with invalid keys): `Cloud LLM proxy stream ended without a result (llm_all_providers_failed)` (LFB-041). Compile path not run |
+| V7 | P1 | BLOCKED → NOT RUN R2 → FAIL R3 → PASS R4 (chat path) | chat path only (backend restarted with invalid keys): `Cloud LLM proxy stream ended without a result (llm_all_providers_failed)` (LFB-041). Compile path not run | R4: plain sentence in the card and the red line, log keeps the internal text (LFB-041); compile path still NOT RUN
 | V8 | P1 | PASS | backend stopped: app shows "You're offline" banner, chat disabled, local runs need no cloud (R) |
 | V9 | P1 | FAIL R1 → PASS R2 | R2: Publish page words fixed (LFB-029); Audit page, editor help and legal screen still say "skill package" (LFB-035, S3) |
 | W1 | P0 | NOT RUN | R3 partial: login steps are not recorded at all (sign-in is saved separately), the download-only recording ran twice, file arrived (`R3-w1-*`); the saved sign-in half is not exercised |
@@ -554,7 +560,7 @@ Every plan case. Method letters: R = real run of a compiled pack by the repo run
 | W3 | P0 | NOT RUN | R3: not run (demoqa form needs an app recording with many controls; time) |
 | W4 | P0 | NOT RUN | R3: not run in the app; row by name A5/A6 and K5/K6 stay PASS |
 | W5 | P1 | NOT RUN | R3 attempted: a recorded upload (file set by script) compiles to no upload step (`w5` pack: navigate and click only); a real file-dialog recording was not done |
-| W6 | P0 | NOT RUN | R3 engine-level only: `reid`, `renamed`, `other`, `gone`, `twins`, `lf-row reorder`, `lf-frames noshadow` all behave (see regression list); the app-level replay against a changed page was not done |
+| W6 | P0 | NOT RUN | R3 engine-level only: `reid`, `renamed`, `other`, `gone`, `twins`, `lf-row reorder`, `lf-frames noshadow` all behave (see regression list); the app-level replay against a changed page was not done | R4: R4 engine-level again: `reid` done, `renamed` asks, `twins` stops, `gone` fails plainly, `lf-row reorder` right row; app-level replay on a changed page still not done
 
 ## Round 3: ask below 90% (new feature) and regression re-runs
 
@@ -570,7 +576,7 @@ Method: engine runs by `r3/scripts/run3.js` on packs recorded headless from `fix
 | AB6 answer saved, used next run, said | PASS R3 | file `picks/lf/lf-pick1.json {"rec1\|mumbai":"Mumbai City"}`; next run (watched and unwatched) picks it with `Warning: You asked for "Mumbai". I picked "Mumbai City", as you chose last time.` |
 | AB7 saved label gone asks again | PASS R3 | see B14 |
 | AB8 option `None of these` | PASS R3 | `Stopped at the question, as you chose.`, nothing saved |
-| AB9 option slip (`Maharastra`, score 0.91) acts with a note | FAIL R3 | picked, then the step fails its own read-back after 15 s (LFB-036) |
+| AB9 option slip (`Maharastra`, score 0.91) acts with a note | FAIL R3 → PASS R4 | picked, then the step fails its own read-back after 15 s (LFB-036) | R4: 7 s, picked once, note shown (LFB-036)
 | AB10 option step before an irreversible step | PASS R3 | watched asks, answered, `Pay now` clicked once with `Mumbai City`; unwatched and scheduled stop with zero clicks |
 | AB11 irreversible option step itself | PASS R3 | step marked irreversible: `Mumbai`, `QR`, `Recent QR` stop with the plain sentence, no question, no pick; exact still picks |
 | AB12 option inside a loop | PASS R3 | `Mumbai` stops, no question; exact `QR Recent` picks (`R3-lf-pick1-loop-*`) |
@@ -584,10 +590,30 @@ Method: engine runs by `r3/scripts/run3.js` on packs recorded headless from `fix
 | AB20 element in a loop | PASS R3 | stops, no question |
 | AB21 element `Open item 27` against `Open item 3` / `2` and `3` | PASS R3 | one candidate: asks or stops; two: not found; nothing clicked; `Open item 27 now` asks |
 | AB22 element `<10`/`>10`, `$100`/`₹100`, `C#`/`C`, `C++` | PASS R3 | ask (watched) with the other name offered; never clicked without the answer |
-| AB23 element tie of two different names | FAIL R3 | question lists only `Save draft` (LFB-038) |
-| AB24 element identical twins, no ids | FAIL R3 | first `Save` clicked, run goes on (LFB-039) |
+| AB23 element tie of two different names | FAIL R3 → PASS R4 | question lists only `Save draft` (LFB-038) | R4: both candidates + None of these; answer clicks only the chosen one (LFB-038)
+| AB24 element identical twins, no ids | FAIL R3 → PASS R4 | first `Save` clicked, run goes on (LFB-039) | R4: twins stop, zero clicks, watched, unwatched and scheduled (LFB-039)
 | AB25 rename onto an irreversible-sounding name | PASS R3 | see A2 |
 | AB26 name that changes every run (`Inbox (274)` then `(275)`, `(9)`, none) | NOTE | asks every watched run and stops every scheduled run, as plan 12 says (OD-3 accepted, TODO). Not logged as a bug |
 | AB27 list row / scoreboard count as unwatched | PASS R3 (limited) | engine level with `answer_popups: false` stops (above); the Python path is in the new pytest tests; no live list run in the app |
 
 Regression re-runs (only cases that share code with the new feature: `run.js`, `resolution.js`, `cascade.js`, `handlers.js`, `computer_runtime.py`): cookie notices `cookie1` and `cookie2` still accepted, `agree` and `closeacct` not pressed, `news` closed, `confirmclose` asked as an unrecorded popup (F1, F2, F3, F5, F6); request-only last click `clean`, `reid`, `late3`, `bgonly`, `stale`, `captcha`, `noop` (G7, E5, LFB-033); element finding `twins`, `gone`, `other`, `renamed` (A1 to A4); `lf-row clean|reorder`, `lf-noread`, `lf-frames noshadow` (A5, A12, LFB-020); scheduled lists `probe_sched.py` (K3, K10: same results as round 2, `r3/probe_sched.txt`). No regression found; the one visible behaviour change is `renamed`, which now asks instead of healing (intended, plan 12 OD-2). Not re-run: every other PASS.
+
+
+## Round 4: retest of LFB-036 to 041 (HEAD `57d98a91`, dev lane only)
+
+Method: dev stack restarted with `scripts\e2e-up.ps1` (CDP 62507, backend 200, fixtures 200) so the round-3 fixes run; packs re-recorded with `r4/scripts/rec.py`; engine runs by `r4/scripts/run3.js` (same harness as round 3, evidence to `r4/`), idle checks by `r4/scripts/n4idle2.py` through `computer_runtime.run_workflow`, chat check in Studio over CDP with the backend restarted on three invalid provider keys and then restarted on its own keys. Only fixes' cases and the earlier FAIL cases were run; no PASS case re-run except the minimal regressions below.
+
+| Item | Verdict | Evidence |
+|---|---|---|
+| LFB-036 slip `Maharastra` | Fixed-verified | 3/3 runs: picked once, 7 s, note shown; answered `QR Recnt` also passes read-back |
+| LFB-037 `Input "undefined"` | Fixed-verified | no `undefined` in 10 R4 pick runs |
+| LFB-038 `Save draft` / `Save final` | Fixed-verified | question lists both plus None of these; unwatched sentence names both |
+| LFB-039 twins `Save` / `Save` | Fixed-verified | 4/4 stop, zero clicks |
+| LFB-040 engine idle | Fixed-verified (limit) | finished: gone by 130 s; parked: present at 400 s; handover 1860 s by function check |
+| LFB-041 AI down | Fixed-verified (chat only) | plain sentence; raw text only in backend log |
+| N4, V7 | PASS R4 | see rows |
+| Regressions | none | `lf-report` clean (id click), reid, renamed (asks), twins (stops), gone; `lf-row` clean and reorder (right row); `lf-frames` clean (frame + shadow click), noshadow fails as in R3; `lf-el` single `Save` clean and `Save changes` renamed (asks / stops); `lf-pick1` exact `QR Recent`, reorder `Recent QR`, `QR Recnt` ask/stop, `Item 27`, `<10`, `$100`, `C#` no pick. All same as round 3 |
+
+Still NOT RUN: J2 desktop notice, V7 compile path, W6 app-level replay, W1, W3, W4, W5 (no change from round 3; W1 to W5 need app recordings of public sites).
+Known unchanged: the final `Pay now` click of `lf-el` and the frames shadow click read `Couldn't confirm` / `Done, please check` (fixture buttons whose click sends a request only, as in round 3, LFB-033 behaviour).
+New bugs: none.

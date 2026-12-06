@@ -1,0 +1,10 @@
+conxa_dir C:\Users\kiran\.conxa-build-studio-dev\computer\.conxa data C:\Users\kiran\.conxa-build-studio-dev\computer\data
+before []
+run {'ok': True, 'message': 'Done. URL: http://127.0.0.1:8098/lf/app.html\n(run_id: r_mxbk4ojz_3v96o)'} 58 s
+30 s ['26600 conxa-runtime.exe prio=6']
+60 s ['26600 conxa-runtime.exe prio=6']
+90 s ['26600 conxa-runtime.exe prio=6']
+110 s ['26600 conxa-runtime.exe prio=6']
+130 s []
+150 s []
+180 s []

@@ -1,0 +1,66 @@
+opts {"ask":true,"answer":"__stop__","tag":"tie-none"}
+ms 3171 err 
+ASK {"step":1,"title":"Is this the right one?","message":"Step 2 uses \"Save\". The page no longer shows \"Save\". What it shows now, closest first:\n\nYour answer is kept for this workflow and used next time.","choices":["Save draft","Save final","None of these, stop the run"]}
+--- response
+Execution paused at step 2: the element this step uses has changed on the page.
+Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+draft&t2=Save+final
+Step 2 uses "Save". The page no longer shows "Save". What it shows now, closest first:
+
+Your answer is kept for this workflow and used next time.
+
+ASK THE USER which option to take. Do not choose for them -- this is their data. Choices:
+  - Save draft: Save draft
+  - Save final: Save final
+  - __stop__: None of these, stop the run
+
+Then resume by calling execute_skill again with:
+  resume_from: 1
+  review_results: { "1": { "choice": "<id from the list above>" } }
+Current page:
+(run_id: r_mxbjzm7v_dkimu)
+--- response after answer
+Execution failed at step 2: Step 2 (click) failed: Stopped at the question, as you chose.
+Page URL: http://127.0.0.1:8098/lf/el.html?t=Save+draft&t2=Save+final
+Recovery ceiling Tier 2 (deterministic cascade only — no agent recovery).
+Step intent: {"action":"click","intent":"activate_control_save","target":{"role":"button","text":"save"},"anchors":["save","div#box","button:pay now"]}
+(run_id: r_mxbjzo2v_l18hw)
+--- page log
+
+--- saved picks
+
+--- recovery.log
+7v_dkimu","slug":"lf-el","step_index":0,"step_key":"e92176f3f4184571#1","event":"step_decision","type":"navigate","duration_ms":22,"tab":"http://127.0.0.1:8098/lf/el.html","outcome":"ok"}
+{"ts":"2026-12-06T08:02:11.365Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"resolve","outcome":"ambiguous","unique_margin":0.15,"tied":[{"selector":"internal:role=button[name=\"Save\"]","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]},{"selector":"internal:text=\"Save\"","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]},{"selector":"internal:role=button[name=\"Save\"] >> right-of=internal:text=\"Element names\"","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]}],"signals":[{"selector":"internal:role=button[name=\"Save\"]","matches":2},{"selector":"internal:text=\"Save\"","matches":2},{"selector":"internal:role=button[name=\"Save\"] >> right-of=internal:text=\"Element names\"","matches":2},{"selector":"/html[1]/body[1]/div[1]/button[1]","matches":1}]}
+{"ts":"2026-12-06T08:02:11.682Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"resolve","outcome":"ambiguous","unique_margin":0.15,"tied":[{"selector":"internal:role=button[name=\"Save\"]","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]},{"selector":"internal:text=\"Save\"","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]},{"selector":"internal:role=button[name=\"Save\"] >> right-of=internal:text=\"Element names\"","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]}],"signals":[{"selector":"internal:role=button[name=\"Save\"]","matches":2},{"selector":"internal:text=\"Save\"","matches":2},{"selector":"internal:role=button[name=\"Save\"] >> right-of=internal:text=\"Element names\"","matches":2},{"selector":"/html[1]/body[1]/div[1]/button[1]","matches":1}]}
+{"ts":"2026-12-06T08:02:11.688Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"layer1","ok":false,"duration_ms":1}
+{"ts":"2026-12-06T08:02:11.716Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"resolve","outcome":"ambiguous","unique_margin":0.15,"tied":[{"selector":"internal:role=button[name=\"Save\"]","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]},{"selector":"internal:text=\"Save\"","matches":2,"margin":0,"top":[{"role":"button","name":"Save draft","score":0.6},{"role":"button","name":"Save final","score":0.6}]}],"signals":[{"selector":"internal:role=button[name=\"Save\"]","matches":2},{"selector":"internal:text=\"Save\"","matches":2}]}
+{"ts":"2026-12-06T08:02:11.717Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"a11y","ok":false,"duration_ms":28}
+{"ts":"2026-12-06T08:02:11.980Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"transient","ok":false,"duration_ms":263}
+{"ts":"2026-12-06T08:02:11.987Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"recovery_attempt","stage":"dialog","ok":false,"duration_ms":6}
+{"ts":"2026-12-06T08:02:11.988Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"fork_decision","mode":"pause","reason":"element_changed","source":"changed"}
+{"ts":"2026-12-06T08:02:11.988Z","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","step_index":1,"step_key":"rec1","event":"step_decision","type":"click","duration_ms":1246,"tab":"http://127.0.0.1:8098/lf/el.html","outcome":"failed"}
+{"ts":"2026-12-06T08:02:11.990Z","event":"terminal_failure","run_id":"r_mxbjzm7v_dkimu","slug":"lf-el","error":"fork_pause"}
+{"ts":"2026-12-06T08:02:11.992Z","event":"fork_park_created","slug":"lf-el","step_index":1,"ttl_ms":120000}
+{"ts":"2026-12-06T08:02:12.012Z","event":"fork_answered","slug":"lf-el","step_index":1,"choice":"__stop__"}
+{"ts":"2026-12-06T08:02:12.012Z","event":"recovery_park_resumed","slug":"lf-el","step_index":1}
+{"ts":"2026-12-06T08:02:12.015Z","run_id":"r_mxbjzo2v_l18hw","slug":"lf-el","step_index":1,"step_key":"rec1","event":"step_decision","type":"click","duration_ms":2,"outcome":"failed"}
+{"ts":"2026-12-06T08:02:12.016Z","event":"terminal_failure","run_id":"r_mxbjzo2v_l18hw","slug":"lf-el","error":"Step 2 (click) failed: Stopped at the question, as you chose."}
+{"ts":"2026-12-06T08:02:12.018Z","event":"recovery_ceiling_reached","tier":2,"slug":"lf-el","step_index":1}
+
+--- stderr tail
+"test_phase","run_id":"r_mxbjzm7v_dkimu","phase":"browser_context_ready","ms":986}
+{"ts":"2026-12-06T08:02:10.652Z","level":"info","msg":"test_phase","run_id":"r_mxbjzm7v_dkimu","phase":"step_0_navigate_start","ms":1050,"step":0,"path":[0],"step_total":3,"intent":null,"destructive":false,"source_step_key":"e92176f3f4184571#1"}
+{"ts":"2026-12-06T08:02:10.742Z","level":"info","msg":"test_phase","run_id":"r_mxbjzm7v_dkimu","phase":"step_1_click_start","ms":1140,"step":1,"path":[1],"step_total":3,"intent":null,"destructive":false,"source_step_key":"rec1"}
+{"ts":"2026-12-06T08:02:11.989Z","level":"info","msg":"test_phase","run_id":"r_mxbjzm7v_dkimu","phase":"steps_failed:unknown","ms":2387}
+{"ts":"2026-12-06T08:02:11.989Z","level":"error","msg":"execute_failed","run_id":"r_mxbjzm7v_dkimu","skill":"lf-el","error":"fork_pause"}
+{"ts":"2026-12-06T08:02:11.992Z","level":"info","msg":"fork_park_created","run_id":"r_mxbjzm7v_dkimu","skill":"lf-el","step_index":1}
+{"ts":"2026-12-06T08:02:12.004Z","level":"info","msg":"test_phase","run_id":"r_mxbjzm7v_dkimu","phase":"tracking_flushed","ms":2402}
+{"ts":"2026-12-06T08:02:12.007Z","level":"info","msg":"tool_call","tool":"execute_skill"}
+{"ts":"2026-12-06T08:02:12.011Z","level":"info","msg":"execute_start","run_id":"r_mxbjzo2v_l18hw","tool":"execute_skill","run_count":1,"skill":"lf-el","workspace_id":"lf","total_steps":3,"watch":false,"trigger":"chat","max_recovery_tier":2,"concurrent_runs":1,"tracking":{"enabled":false,"tracking_url_present":false,"tracking_token_present":false,"company_id":"","workspace_id":"lf","sync_endpoint":""}}
+{"ts":"2026-12-06T08:02:12.011Z","level":"info","msg":"tracking_disabled","workspace_id":"","workflow_id":"lf-el"}
+{"ts":"2026-12-06T08:02:12.012Z","level":"info","msg":"recovery_park_resumed","skill":"lf-el","step_index":1}
+{"ts":"2026-12-06T08:02:12.013Z","level":"info","msg":"test_phase","run_id":"r_mxbjzo2v_l18hw","phase":"step_1_click_start","ms":2,"step":1,"path":[1],"step_total":3,"intent":null,"destructive":false,"source_step_key":"rec1"}
+{"ts":"2026-12-06T08:02:12.015Z","level":"info","msg":"test_phase","run_id":"r_mxbjzo2v_l18hw","phase":"steps_failed:unknown","ms":4}
+{"ts":"2026-12-06T08:02:12.015Z","level":"error","msg":"execute_failed","run_id":"r_mxbjzo2v_l18hw","skill":"lf-el","error":"Step 2 (click) failed: Stopped at the question, as you chose."}
+{"ts":"2026-12-06T08:02:12.056Z","level":"info","msg":"test_phase","run_id":"r_mxbjzo2v_l18hw","phase":"tracking_flushed","ms":45}
+

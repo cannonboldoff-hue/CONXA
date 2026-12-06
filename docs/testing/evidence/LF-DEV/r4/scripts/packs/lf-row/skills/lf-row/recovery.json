@@ -1,0 +1,28 @@
+{
+  "steps": [
+    {
+      "step_id": 2,
+      "intent": "activate_control_open",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "open",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "role=button[name=\"Open\"]"
+      },
+      "recorded_context": {
+        "parent": "td",
+        "index_in_parent": 0
+      }
+    }
+  ]
+}
