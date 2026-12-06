@@ -85,18 +85,22 @@ function workspace(id) {
 }
 // A previously-captured, still-valid session for one app, with a fresh validation stamp (so
 // pre-flight trusts it without probing — the "existing valid session" case).
+// The chat bucket is ONE file for every app, so adding an app rewrites it and every app's stamp is renewed with it.
+const stored = new Map();
+const bucketFile = (ws) => path.join(SESSIONS(), `${ws}__chat_raw_state.json`);
 function storeValidSession(ws, appId, domain) {
   fs.mkdirSync(SESSIONS(), { recursive: true });
-  const file = path.join(SESSIONS(), `${ws}__${appId}_raw_state.json`);
-  fs.writeFileSync(file, JSON.stringify({
-    cookies: [{ name: "sid", value: "1", domain, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }],
-    origins: [],
-  }));
-  browser._writeValidationCache(`${ws}__${appId}`, file);
+  const file = bucketFile(ws);
+  const apps = stored.get(ws) || new Set();
+  apps.add(appId); stored.set(ws, apps);
+  const prior = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { cookies: [], origins: [] };
+  prior.cookies.push({ name: "sid", value: "1", domain, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" });
+  fs.writeFileSync(file, JSON.stringify(prior));
+  for (const id of apps) browser._writeValidationCache(`${ws}__chat__${id}`, file);
 }
 const opts = (ws, extra = {}) => ({ headless: false, groupId: "g1", runId: `run_${ws}`, ...extra });
 const loginTabs = (ctx, origin) => ctx.pages().filter((p) => !p.isClosed() && p.url().startsWith(`${origin}/login`));
-const readFile = (ws, appId) => JSON.parse(fs.readFileSync(path.join(SESSIONS(), `${ws}__${appId}_raw_state.json`), "utf8"));
+const readBucket = (ws) => JSON.parse(fs.readFileSync(bucketFile(ws), "utf8"));
 
 async function reset() {
   await registry.closeAll();
@@ -128,14 +132,14 @@ async function run() {
   await check("a cookieless saved session stamped valid is still live-checked, and a sign-in is asked for", async () => {
     await reset();
     const ws = workspace("cookieless");
-    storeValidSession(ws, "a", "localhost");
     // What Execute saved before AUTH-21: no cookies, only its own UI's localStorage — yet stamped valid.
-    const file = path.join(SESSIONS(), `${ws}__b_raw_state.json`);
+    // The bucket then holds no cookie at all, so no stamp can skip the live check for either app.
+    const file = bucketFile(ws);
     fs.writeFileSync(file, JSON.stringify({ cookies: [], origins: [{ origin: "http://localhost:5175", localStorage: [{ name: "x", value: "1" }] }] }));
-    browser._writeValidationCache(`${ws}__b`, file);
+    for (const id of ["a", "b"]) browser._writeValidationCache(`${ws}__chat__${id}`, file);
     const r = await getCachedBrowser(ws, null, opts(ws));
     assert.strictEqual(r.authPending, true, "an empty saved session must not pass as signed in");
-    assert.deepStrictEqual(r.apps.map((x) => x.id), ["b"]);
+    assert.deepStrictEqual(r.apps.map((x) => x.id).sort(), ["a", "b"]);
     await reset();
   });
 
@@ -167,10 +171,10 @@ async function run() {
     await page.goto(`${B_ORIGIN}/home`); assert.strictEqual(await page.textContent("body"), "home");
     await page.goto(`${A_ORIGIN}/home`); assert.strictEqual(await page.textContent("body"), "home", "the untouched app is still signed in");
 
-    // What was saved for next time: AppB's own slice only — never AppA's cookies.
-    const savedB = readFile(ws, "b");
-    assert.ok(savedB.cookies.some((c) => c.name === "sid" && c.domain === "127.0.0.1"));
-    assert.ok(!savedB.cookies.some((c) => c.domain === "localhost"), "a sibling app's cookies must not bleed into AppB's file");
+    // What was saved for next time: the one chat bucket, holding AppB's new sign-in and keeping AppA's.
+    const saved = readBucket(ws);
+    assert.ok(saved.cookies.some((c) => c.name === "sid" && c.domain === "127.0.0.1"));
+    assert.ok(saved.cookies.some((c) => c.domain === "localhost"), "AppA's sign-in stays in the same bucket");
     releaseCachedBrowser(r2.leaseKey);
   });
 
@@ -264,10 +268,10 @@ async function run() {
     const ws = workspace("expired");
     // A cookie the server rejects: file exists, no fresh TTL stamp -> must be probed, fail, and re-login.
     fs.mkdirSync(SESSIONS(), { recursive: true });
-    fs.writeFileSync(path.join(SESSIONS(), `${ws}__a_raw_state.json`), JSON.stringify({
+    fs.writeFileSync(bucketFile(ws), JSON.stringify({
       cookies: [{ name: "sid", value: "0", domain: "localhost", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [],
     }));
-    storeValidSession(ws, "b", "127.0.0.1");
+    storeValidSession(ws, "b", "127.0.0.1"); // only AppB is stamped
     const r1 = await getCachedBrowser(ws, null, opts(ws));
     assert.strictEqual(r1.authPending, true);
     assert.deepStrictEqual(r1.apps.map((x) => x.id), ["a"]);
@@ -287,14 +291,14 @@ async function run() {
     assert.doesNotMatch(r.message, /AppA/);
     assert.ok(!r.leaseKey, "no browser is handed out");
     assert.strictEqual(registry.size(), 0, "the session is closed, not parked");
-    assert.ok(!browser._pendingAuth.has(`${ws}__b`), "no sign-in window was ever opened for AppB");
+    assert.ok(!browser._pendingAuth.has(`${ws}__chat__b`), "no sign-in window was ever opened for AppB");
     // The same run WITH a person there still opens the sign-in tab (interactive behaviour unchanged).
     const r2 = await getCachedBrowser(ws, null, opts(ws));
     assert.strictEqual(r2.authPending, true);
     assert.strictEqual(r2.expiredApps, undefined);
   });
 
-  await check("two apps hold the same SSO cookie -> the NEWER session file wins the merge, whatever the group order", async () => {
+  await check("old per-app sign-in files move into the chat bucket once, the NEWER one winning a shared cookie, and are removed", async () => {
     await reset();
     const ws = workspace("sso_newest");
     const sso = (value) => ({ cookies: [{ name: "sso", value, domain: "localhost", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [] });
@@ -303,14 +307,13 @@ async function run() {
       const file = path.join(SESSIONS(), `${ws}__${appId}_raw_state.json`);
       fs.writeFileSync(file, JSON.stringify(sso(value)));
       const t = new Date(Date.now() - ageSec * 1000); fs.utimesSync(file, t, t);
-      browser._writeValidationCache(`${ws}__${appId}`, file);
     };
     write("a", "stale", 3600); // first in group order, but written an hour ago
     write("b", "fresh", 0);
-    const r = await getCachedBrowser(ws, null, opts(ws));
-    const cookie = (await r.context.cookies(A_ORIGIN)).find((c) => c.name === "sso");
+    const { stored: bucket } = await browser._loadSessionForKey(`${ws}__chat__a`, null);
+    const cookie = bucket.cookies.find((c) => c.name === "sso");
     assert.strictEqual(cookie && cookie.value, "fresh");
-    releaseCachedBrowser(r.leaseKey);
+    assert.deepStrictEqual(fs.readdirSync(SESSIONS()).filter((f) => f.startsWith(`${ws}__`)).sort(), [`${ws}__chat_raw_state.json`]);
   });
 
   await check("all browser sessions in use -> a clear refusal, and no extra Chromium is launched", async () => {

@@ -15,11 +15,11 @@ const G = { id: "app_g", name: "Google", login_url: "https://accounts.google.com
 const H = { id: "app_h", name: "GitHub", login_url: "https://github.com/login" };
 
 (async () => {
-  browser._pendingAuth.set("ws__app_g", { status: "pending" });
-  browser._pendingAuth.set("ws__app_h", { status: "pending" });
+  browser._pendingAuth.set("ws__chat__app_g", { status: "pending" });
+  browser._pendingAuth.set("ws__chat__app_h", { status: "pending" });
   const r = await browser.getGroupAuthContext("ws", { id: "g", name: "G", apps: [G, H] }, null, { headless: false });
   assert.strictEqual(r.authPending, true);
   assert.deepStrictEqual(r.apps.map((a) => a.reason), ["already_open", "already_open"]);
-  assert.deepStrictEqual(r.apps.map((a) => a.key), ["ws__app_g", "ws__app_h"]);
+  assert.deepStrictEqual(r.apps.map((a) => a.key), ["ws__chat__app_g", "ws__chat__app_h"]);
   console.log("1 passed");
 })().catch((e) => { console.log("✗", e.message); process.exitCode = 1; });

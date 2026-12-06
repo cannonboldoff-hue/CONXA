@@ -36,7 +36,7 @@ chromium.launch = async (opts) => { const b = await realLaunch({ ...opts, headle
 
 const browser = require("../../app/browser");
 const registry = require("../../app/browser_session");
-const { getCachedBrowser, awaitAuthPending, authAppStatus } = browser;
+const { getCachedBrowser, awaitAuthPending, authAppStatus, releaseCachedBrowser } = browser;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function waitFor(fn, what, ms = 15000) {
@@ -132,7 +132,7 @@ async function run() {
     const ws = workspace("otp");
     const r1 = await getCachedBrowser(ws, null, opts(ws));
     assert.strictEqual(r1.authPending, true);
-    const key = `${ws}__a`;
+    const key = `${ws}__chat__a`;
     const ctx = launched[0].contexts()[0];
     await waitFor(() => loginTabs(ctx).length === 1, "login tab");
     await loginTabs(ctx)[0].goto(`${ORIGIN}/auth-start`); // password "submitted" -> half-logged-in, MFA screen up
@@ -154,7 +154,7 @@ async function run() {
     // fired) — but the site's own login page still asks for sign-in, so the judge says no.
     await reset();
     const ws = workspace("phone");
-    const key = `${ws}__a`;
+    const key = `${ws}__chat__a`;
     const r1 = await getCachedBrowser(ws, null, opts(ws));
     const ctx = launched[0].contexts()[0];
     await waitFor(() => loginTabs(ctx).length === 1, "login tab");
@@ -201,7 +201,7 @@ async function run() {
     await loginTabs(ctx)[0].goto(`${ORIGIN}/mfa-complete`); // lands on /home, which fires the late cookie itself
     const waited = await awaitAuthPending(r1, { timeoutMs: 15000 });
     assert.deepStrictEqual(waited.map((w) => w.outcome), ["captured"]);
-    const saved = JSON.parse(fs.readFileSync(path.join(SESSIONS(), `${ws}__a_raw_state.json`), "utf8"));
+    const saved = JSON.parse(fs.readFileSync(path.join(SESSIONS(), `${ws}__chat_raw_state.json`), "utf8"));
     assert.ok(saved.cookies.some((c) => c.name === "sid"), "the real sign-in cookie was saved");
     assert.ok(saved.cookies.some((c) => c.name === "csrf"), "the late-arriving cookie was NOT missed");
   });
@@ -209,7 +209,7 @@ async function run() {
   await check("AUTH-6: the human-override file-drop forces a save even while the pause sign is showing", async () => {
     await reset();
     const ws = workspace("override");
-    const key = `${ws}__a`;
+    const key = `${ws}__chat__a`;
     const r1 = await getCachedBrowser(ws, null, opts(ws));
     const ctx = launched[0].contexts()[0];
     await waitFor(() => loginTabs(ctx).length === 1, "login tab");
@@ -235,8 +235,7 @@ async function run() {
     await reset();
     const ws = `ws_sso`;
     // Two apps sharing one origin (one SSO cookie): AppA has a valid, cache-trusted session; AppB
-    // has nothing stored, so pre-flight opens a login window for it — but the context is seeded
-    // with AppA's cookie first, so AppB's login page is ALREADY signed in the instant it's asked
+    // has nothing stored, so it is checked live — and the one bucket already holds the shared cookie
     // (docs/artifacts/login-desk.html "Old login still works").
     fs.mkdirSync(path.join(tmp, "skill-packs", ws), { recursive: true });
     fs.writeFileSync(path.join(tmp, "skill-packs", ws, "pack.json"), JSON.stringify({
@@ -246,26 +245,19 @@ async function run() {
       ] }],
     }));
     fs.mkdirSync(SESSIONS(), { recursive: true });
-    const fileA = path.join(SESSIONS(), `${ws}__a_raw_state.json`);
+    const fileA = path.join(SESSIONS(), `${ws}__chat_raw_state.json`);
     fs.writeFileSync(fileA, JSON.stringify({
       cookies: [{ name: "sid", value: "1", domain: "127.0.0.1", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }],
       origins: [],
     }));
-    browser._writeValidationCache(`${ws}__a`, fileA);
+    browser._writeValidationCache(`${ws}__chat__a`, fileA);
 
     const before = APP.hits.login;
     const r1 = await getCachedBrowser(ws, null, { headless: false, groupId: "g1", runId: `run_${ws}` });
-    assert.strictEqual(r1.authPending, true);
-    assert.deepStrictEqual(r1.apps.map((x) => x.id), ["b"], "only AppB needed a login window");
-    const waited = await awaitAuthPending(r1, { timeoutMs: 15000 });
-    assert.deepStrictEqual(waited.map((w) => w.outcome), ["captured"]);
-
-    const decisionLines = fs.readFileSync(path.join(tmp, "logs", "login_signals.log"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-    const last = decisionLines.filter((d) => d.key === `${ws}__b`).pop();
-    assert.strictEqual(last.decision, "already_signed_in", "the before-snapshot alone decided this, not the ladder");
-    // The before-snapshot, the visible login tab's own first navigation, and the prover's re-check
-    // each touch /login once — never the ladder's judge/lookout machinery on top of that.
-    assert.ok(APP.hits.login - before <= 3, "no extra /login hits from the ladder — the before-snapshot alone decided this");
+    // One bucket holds one SSO cookie for both apps: AppB's live check finds it signed in, so nobody is asked.
+    assert.ok(!r1.authPending, "the bucket's shared cookie already signs AppB in — no login window");
+    assert.ok(APP.hits.login - before <= 3, "AppB cost one live check, never a ladder");
+    releaseCachedBrowser(r1.leaseKey);
   });
 
   await check("judge: the whole OTP flow costs only a handful of /login hits, never one per poll tick", async () => {

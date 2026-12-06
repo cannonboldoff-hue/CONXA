@@ -1,6 +1,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const { fileKeyOf } = require("./session_bucket");
 
 // On-disk hints kept beside the saved sessions. browser.js passes its own sessions dir so there is
 // one source of truth for where that is.
@@ -52,7 +53,7 @@ module.exports = function authCache(sessionsDir) {
   // account page can look signed in while Drive bounces to sign-in). The mark holds until the
   // saved session file changes — i.e. until the person signs in again.
   const EXPIRED_FILE = "_auth_expired.json";
-  const newestSessionMtime = (key) => Math.max(...[`${key}_state.json`, `${key}_raw_state.json`]
+  const newestSessionMtime = (key) => Math.max(...[`${fileKeyOf(key)}_state.json`, `${fileKeyOf(key)}_raw_state.json`]
     .map((f) => { try { return fs.statSync(path.join(sessionsDir, f)).mtimeMs; } catch (_) { return 0; } }));
   function markExpired(key) {
     clearValidation(key);

@@ -10,6 +10,7 @@ const { loadInstallId } = require("./install_identity");
 const { installedSkillVersions } = require("./installed_versions");
 const { collectSyncErrors } = require("./sync_errors");
 const accessRefused = require("./access_refused");
+const planGate = require("./plan_gate");
 const pageScripts = require("./page_scripts");
 const pageStatus = require("./page_status");
 const { plainCause } = require("./errors");
@@ -934,6 +935,7 @@ async function _handleToolCall(name, args, extra) {
       runId: `auth_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       groupId: entry && entry.manifest && entry.manifest.group_id,
       visitedAppIds: entry ? _visitedApps([entry]) : undefined,
+      bucket: args._bucket,
     };
     // AUTH-1: hosts the recording visited that no group app covers — never blocks, but the agent can
     // tell the user to already be signed in there instead of the run dying at that login wall.
@@ -1149,6 +1151,7 @@ async function _handleToolCall(name, args, extra) {
     for (const run of runs) {
       let entry = _resolveSkill(String(run.skill || ""), run.workspace_id ? String(run.workspace_id) : null);
       if (!entry) return err(`Skill not found: ${run.skill}. Call list_skills.`);
+      if (planGate.endedFor(SKILL_PACKS_DIR, entry.workspace_id)) return err(planGate.ENDED_MESSAGE);
 
       // Integrity gate — re-read manifest from disk first. Studio restages the
       // pack into the same `current` junction while this process stays alive;
@@ -2020,6 +2023,7 @@ async function _handleToolCall(name, args, extra) {
           logFn: log,
           groupId: primary.entry.manifest && primary.entry.manifest.group_id,
           visitedAppIds: _visitedApps(resolved.map((r) => r.entry)),
+          bucket: args._bucket,
           runId: _runId,
           // The page height the workflow was recorded at, so a run sees the same page it was built on.
           viewportHeight: primary.entry.manifest?.environment?.viewport?.h,
@@ -2286,6 +2290,7 @@ async function _handleToolCall(name, args, extra) {
             const refreshResult = await captureReAuth(entry.workspace_id, loginUrl, authManager, SESSIONS_DIR, log, {
               groupId: entry.manifest && entry.manifest.group_id,
               fallbackUrl: entry.manifest?.target_url,
+              bucket: args._bucket,
             });
             // captureReAuth couldn't tie the failing page to any app this group actually
             // manages a saved session for — the login redirect isn't a tracked session dying
@@ -2520,11 +2525,11 @@ async function _handleToolCall(name, args, extra) {
           // Keep the new sign-in for the next run; a failure to save never stops this run from carrying on.
           try {
             await saveReAuthState(primary.entry.workspace_id, primary.entry.manifest && primary.entry.manifest.group_id,
-              runErr.apps && runErr.apps[0] && runErr.apps[0].id, _context, _hostOwned, [_siFailedPage], authManager, log);
+              runErr.apps && runErr.apps[0] && runErr.apps[0].id, _context, _hostOwned, [_siFailedPage], authManager, log, args._bucket);
           } catch (e) { log("warn", "sign_in_save_failed", { error: e && e.message }); }
           _handleTool("execute_skill", {
             skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt,
-            _run_id: _runId, _trigger: trigger, inputs: args.inputs, watch: true, dry_run: args.dry_run,
+            _run_id: _runId, _trigger: trigger, _bucket: args._bucket, inputs: args.inputs, watch: true, dry_run: args.dry_run,
           }).catch((e) => log("error", "sign_in_self_resume_failed", { error: e && e.message }));
         }).catch(() => {});
         return await handoverMod.buildHandoverRequest(_siFailedPage, _askStep, _failedAt, {

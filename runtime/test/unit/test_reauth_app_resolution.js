@@ -84,8 +84,8 @@ async function run() {
     // same dead session and fails identically — while the error promises a sign-in prompt.
     const sessionPath = path.join(tmpDataDir, "billing_session.json");
     fs.writeFileSync(sessionPath, JSON.stringify({ cookies: [] }));
-    const billingKey = `${WORKSPACE_ID}__${BILLING.id}`;
-    const renderKey = `${WORKSPACE_ID}__${RENDER.id}`;
+    const billingKey = `${WORKSPACE_ID}__chat__${BILLING.id}`;
+    const renderKey = `${WORKSPACE_ID}__chat__${RENDER.id}`;
     browser._writeValidationCache(billingKey, sessionPath);
     browser._writeValidationCache(renderKey, sessionPath);
     assert.ok(browser._readValidationCache(billingKey, sessionPath) > 0, "precondition: stamped");

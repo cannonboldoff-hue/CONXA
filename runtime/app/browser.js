@@ -4,6 +4,7 @@ const fs   = require("fs");
 const path = require("path");
 const hostBrowser = require("./host_browser");
 const sessions = require("./browser_session");
+const sessionBucket = require("./session_bucket");
 const pageScripts = require("./page_scripts");
 const { evalOn, EVAL_TIMED_OUT } = require("./page_eval");
 const loginSignals = require("./login_signals");
@@ -133,10 +134,9 @@ function _loginEntryUrl(app) {
 }
 
 // ─── Multi-app group auth ─────────────────────────────────────────────────
-// A WorkflowGroup's session files are keyed `${workspace_id}__${appId}` (see
-// auth_manager.js — every save/load function already takes the key as its
-// first argument, so keying is purely a call-site convention). Merging N
-// per-app storageStates into one lets a single Chromium context stay signed
+// A computer keeps two sign-in buckets per workspace (session_bucket.js), each one storageState holding every
+// app's cookies; auth_manager.js's save/load functions take the file key as their first argument. Merging
+// storageStates (a bucket with a staged copy, a sibling's) lets a single Chromium context stay signed
 // in to every app the group's workflows need. Python twin:
 // packages/conxa-core/conxa_core/storage/storage_state.py::merge_storage_states.
 function mergeStorageStates(states) {
@@ -201,8 +201,9 @@ function refreshAppState(previous, current, hosts = [], claimedElsewhere = null)
 // Resolve a workspace's WorkflowGroup from pack.json's `groups` block. null means the pack has no
 // `groups` (built before Workflow Groups) or not this group — getAuthContext reports that as a
 // pack that needs rebuilding; captureReAuth and target_hosts.js treat it as "no group info".
-// A group app's session key — see mergeStorageStates's comment above.
-const _appKey = (workspace_id, app) => `${workspace_id}__${app.id}`;
+// A group app's bookkeeping key (validation stamp, expired mark, landing hint). Its cookies live in the bucket file —
+// see session_bucket.js.
+const _appKey = (workspace_id, app, bucket) => sessionBucket.appKey(workspace_id, app.id, bucket);
 
 function _resolveGroup(workspace_id, groupId) {
   const pack = _loadPack(workspace_id);
@@ -248,11 +249,17 @@ function _protectedUrlOf(app, key) {
 // encrypted one on the spot (same steps the startup sweep runs), so this is a one-time
 // cost paid only by the first read after a fresh raw write, not every call. Returns the
 // session's file path too so callers can key mtime-sensitive caches on it.
-async function _loadSessionForKey(key, authManager, logFn) {
+async function _loadSessionForKey(appOrFileKey, authManager, logFn) {
+  const key = sessionBucket.fileKeyOf(appOrFileKey); // an app's key reads its bucket's file
   const encPath = path.join(SESSIONS_DIR, `${key}_state.json`);
   const rawPath = path.join(SESSIONS_DIR, `${key}_raw_state.json`);
-  const encMtime = _mtimeOrZero(encPath);
-  const rawMtime = _mtimeOrZero(rawPath);
+  let encMtime = _mtimeOrZero(encPath);
+  let rawMtime = _mtimeOrZero(rawPath);
+  if (encMtime === 0 && rawMtime === 0 && key.endsWith("__chat") && sessionBucket.isBucketFileKey(key)) {
+    await _migrateLegacySessions(key, authManager, logFn);
+    encMtime = _mtimeOrZero(encPath);
+    rawMtime = _mtimeOrZero(rawPath);
+  }
 
   if (rawMtime > 0 && rawMtime > encMtime) {
     let stored = null;
@@ -291,10 +298,53 @@ async function _loadSessionForKey(key, authManager, logFn) {
   return { stored: null, sessionPath: null };
 }
 
+// One-time move from one saved sign-in per app (`ws__app_state.json`) into the chat bucket: merge them, newest
+// first, save the bucket, and delete the old files only once the bucket reads back. Builder sign-ins are never
+// migrated (Build Studio stages them). Concurrent first loads share one move.
+const _migrations = new Map();
+function _migrateLegacySessions(bucketKey, authManager, logFn) {
+  if (!_migrations.has(bucketKey)) {
+    _migrations.set(bucketKey, _doMigrateLegacySessions(bucketKey, authManager, logFn)
+      .catch((e) => { if (logFn) logFn("warn", "session_bucket_migrate_failed", { error: e && e.message }); })
+      .finally(() => _migrations.delete(bucketKey)));
+  }
+  return _migrations.get(bucketKey);
+}
+
+async function _doMigrateLegacySessions(bucketKey, authManager, logFn) {
+  const prefix = `${bucketKey.slice(0, -"__chat".length)}__`;
+  let names;
+  try { names = fs.readdirSync(SESSIONS_DIR); } catch (_) { return; }
+  const legacyKeys = new Set();
+  for (const name of names) {
+    const m = /^(.+?)(?:_raw)?_state\.json$/.exec(name);
+    if (!m || !m[1].startsWith(prefix)) continue;
+    const rest = m[1].slice(prefix.length);
+    if (rest && rest !== "chat" && rest !== "builder") legacyKeys.add(m[1]);
+  }
+  if (legacyKeys.size === 0) return;
+  const found = [];
+  for (const legacyKey of legacyKeys) {
+    const { stored, sessionPath } = await _loadSessionForKey(legacyKey, authManager, logFn);
+    if (stored) found.push({ stored, mtime: _mtimeOrZero(sessionPath) });
+  }
+  if (found.length === 0) return;
+  found.sort((a, b) => b.mtime - a.mtime);
+  await _persistSession(bucketKey, mergeStorageStates(found.map((f) => f.stored)), authManager, SESSIONS_DIR, logFn);
+  const { stored: back } = await _loadSessionForKey(bucketKey, authManager, logFn);
+  if (!back) return; // the bucket did not save: keep the old files
+  for (const legacyKey of legacyKeys) {
+    for (const suffix of ["_state.json", "_raw_state.json"]) {
+      try { fs.unlinkSync(path.join(SESSIONS_DIR, `${legacyKey}${suffix}`)); } catch (_) {}
+    }
+  }
+  if (logFn) logFn("info", "session_bucket_migrated", { bucket: "chat", apps: legacyKeys.size });
+}
+
 // Thin per-app wrapper over _loadSessionForKey — kept as its own name since
 // getGroupAuthContext's caller comments and tests refer to "loading a group app session".
-async function _loadGroupAppSession(workspace_id, app, authManager, logFn) {
-  return _loadSessionForKey(_appKey(workspace_id, app), authManager, logFn);
+async function _loadGroupAppSession(workspace_id, app, authManager, logFn, bucket) {
+  return _loadSessionForKey(_appKey(workspace_id, app, bucket), authManager, logFn);
 }
 
 /** Group-aware auth resolution. A group is the unit of sign-in: a workflow in it runs only when
@@ -314,6 +364,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   const headless = opts.headless !== false;
   const logFn = opts.logFn;
   const key = _sessionKey(workspace_id, opts, headless);
+  const bucket = sessionBucket.bucketOf(opts.bucket);
 
   // opts.authOnly: the `authenticate` tool only wants to know whether sign-in is complete (opening
   // login tabs for whatever is missing) — never a run context, so every site that would build
@@ -327,10 +378,12 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   // live network check (see the TTL-cache helpers above).
   const _groupAuthT0 = Date.now();
   if (logFn) logFn("info", "test_phase", { phase: `group_auth_validate_start:${group.apps.map((a) => a.name).join(",")}`, ms: 0 });
-  const loaded = await Promise.all(group.apps.map((app) => _loadGroupAppSession(workspace_id, app, authManager, logFn)));
+  const loaded = await Promise.all(group.apps.map((app) => _loadGroupAppSession(workspace_id, app, authManager, logFn, bucket)));
   const results = [];
   const batch = [];
-  const needed = (app) => !Array.isArray(opts.visitedAppIds) || opts.visitedAppIds.includes(app.id);
+  // A person at the screen is asked for every missing app of the group at once (one tab each), so a run never parks
+  // at a login page it meets half way. A scheduled run checks only the apps its workflow visits.
+  const needed = (app) => !opts.noPrompt || !Array.isArray(opts.visitedAppIds) || opts.visitedAppIds.includes(app.id);
   group.apps.forEach((app, i) => {
     const { stored, sessionPath } = loaded[i];
     // An app this workflow never visits is not checked and never asked for; its saved session still comes along.
@@ -342,7 +395,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
       results.push({ app, stored: null, valid: false });
       return;
     }
-    const key = _appKey(workspace_id, app);
+    const key = _appKey(workspace_id, app, bucket);
     // A run already met this app's login wall since the session was saved: no probe can overrule
     // that, so ask the person to sign in again (the window keeps the old cookies as its start).
     if (authCache.isMarkedExpired(key)) {
@@ -396,7 +449,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
       message: e.message,
       apps: needy.map((r) => ({
         id: r.app.id, name: r.app.name, loginUrl: r.app.login_url,
-        authPending: true, key: _appKey(workspace_id, r.app), reason: "launch_failed", launchFailed: true, message: e.message,
+        authPending: true, key: _appKey(workspace_id, r.app, bucket), reason: "launch_failed", launchFailed: true, message: e.message,
       })),
     };
   }
@@ -404,7 +457,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   const { session, id } = opened;
   const protectedUrlOf = () => {
     const app = group.apps[0];
-    return app ? _protectedUrlOf(app, _appKey(workspace_id, app)) : "";
+    return app ? _protectedUrlOf(app, _appKey(workspace_id, app, bucket)) : "";
   };
   // A warm session of this key that another call parked in the meantime already passed pre-flight.
   if (opened.reused) return _sessionResult(session, id, { sessionSource: "group" });
@@ -477,10 +530,10 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
     };
     const hostsOf = (a) => [_hostOf(a.login_url), _hostOf(a.success_url)].filter(Boolean);
     const pendings = await Promise.all(missingRequired.map((r) =>
-      beginInteractiveAuth(_appKey(workspace_id, r.app), _loginEntryUrl(r.app), {
+      beginInteractiveAuth(_appKey(workspace_id, r.app, bucket), _loginEntryUrl(r.app), {
         label: r.app.name,
         storedState: r.stored,
-        protectedUrl: _protectedUrlOf(r.app, _appKey(workspace_id, r.app)),
+        protectedUrl: _protectedUrlOf(r.app, _appKey(workspace_id, r.app, bucket)),
         authManager,
         sessionsDir: SESSIONS_DIR,
         logFn,
@@ -519,7 +572,10 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   }
 }
 
-async function _persistSession(workspace_id, state, authManager, sessionsDir, logFn) {
+async function _persistSession(appOrFileKey, state, authManager, sessionsDir, logFn) {
+  // An app's key saves into its bucket's file. `state` is the whole context's snapshot (refreshAppState over what
+  // the bucket already held), so the bucket's other apps stay in it.
+  const workspace_id = sessionBucket.fileKeyOf(appOrFileKey);
   if (authManager) {
     try {
       const sessionKey = await authManager.getSessionKey(workspace_id, logFn);
@@ -580,7 +636,7 @@ function _sessionKey(workspace_id, opts, headless) {
   const host = !headless && opts.runId && hostBrowser.endpoint() ? `::host:${opts.runId}` : "";
   // A browser checked for fewer apps is never reused for a workflow that needs more.
   const apps = Array.isArray(opts.visitedAppIds) ? `::${[...opts.visitedAppIds].sort().join(",")}` : "";
-  return `${workspace_id}::${opts.groupId || ""}::${headless ? "h" : "w"}${host}${apps}`;
+  return `${workspace_id}::${opts.groupId || ""}::${sessionBucket.bucketOf(opts.bucket)}::${headless ? "h" : "w"}${host}${apps}`;
 }
 
 // Registers a new Chromium (or Execute view) for `key`, seeded with `stored`. Reuses a parked one if
@@ -657,7 +713,7 @@ async function getCachedBrowser(workspace_id, authManager, opts = {}) {
   if (hit) return { ..._sessionResult(hit.session, hit.id), cached: true };
   const result = await getAuthContext(workspace_id, authManager, {
     headless, logFn: opts.logFn, groupId: opts.groupId, runId: opts.runId, noPrompt: opts.noPrompt, minimized: opts.minimized,
-    visitedAppIds: opts.visitedAppIds,
+    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket,
   });
   // authPending / refused mean no browser was handed out — nothing to lease.
   return { ...result, cached: false, leaseKey: result.leaseKey || null };
@@ -1499,11 +1555,11 @@ async function _waitForSessionLogin(key, opened, opts = {}) {
 
 // A person signed in again on a run's own page, mid-run (server.js sign-in park): keep that app's fresh session so
 // the next run starts signed in. Sliced to the one app, same as a sign-in window's save (refreshAppState).
-async function saveReAuthState(workspace_id, groupId, appId, context, hostOwned, pages, authManager, logFn) {
+async function saveReAuthState(workspace_id, groupId, appId, context, hostOwned, pages, authManager, logFn, bucket) {
   const group = _resolveGroup(workspace_id, groupId);
   const app = group && (group.apps || []).find((a) => a.id === appId);
   if (!app) return false;
-  const key = _appKey(workspace_id, app);
+  const key = _appKey(workspace_id, app, bucket);
   const hostsOf = (a) => [_hostOf(a.login_url), _hostOf(a.success_url)].filter(Boolean);
   const { stored } = await _loadSessionForKey(key, authManager, logFn);
   const state = refreshAppState(stored, await _captureState(context, hostOwned, pages), hostsOf(app),
@@ -1700,7 +1756,7 @@ async function getAuthContext(workspace_id, authManager, opts = {}) {
   }
   return getGroupAuthContext(workspace_id, group, authManager, {
     headless, logFn, runId: opts.runId, authOnly: opts.authOnly, noPrompt: opts.noPrompt, minimized: opts.minimized,
-    visitedAppIds: opts.visitedAppIds,
+    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket,
   });
 }
 
@@ -1761,7 +1817,7 @@ async function captureReAuth(workspace_id, loginUrl, authManager, sessionsDir, l
       };
     }
     if (logFn) logFn("info", "reauth_app_resolved", { workspace_id, appId: app.id, matchedBy });
-    authCache.markExpired(_appKey(workspace_id, app));
+    authCache.markExpired(_appKey(workspace_id, app, opts.bucket));
     return {
       authPending: false,
       loginUrl: app.login_url,
