@@ -62,7 +62,21 @@ class MyWorkflowsMixin:
                     _LOCK.release()
         except cr.ComputerRuntimeError as exc:
             problem = str(exc)
-        return {"workflows": cr.installed_workflows(conxa_dir), "problem": problem}
+        flows = cr.installed_workflows(conxa_dir)
+        if not problem:  # an empty list after a failed sync is not "everything was taken away"
+            self._note_arrivals(flows)
+        return {"workflows": flows, "problem": problem}
+
+    def _note_arrivals(self, flows: list[dict[str, Any]]) -> None:
+        from conxa_compile import notices
+
+        before = notices.list_()["unread"]
+        try:
+            notices.note_arrivals(flows)
+        except Exception:  # noqa: BLE001 — a bell line is never worth failing the list
+            return
+        if notices.list_()["unread"] != before and getattr(self, "_notify", None):
+            _emit_event(None, phase="notice", notice=notices.public(notices.list_()["notices"][0]))
 
     def cmd_my_workflow_run(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile import computer_runtime as cr
@@ -310,12 +324,38 @@ class MyWorkflowsMixin:
             return {"schedules": []}
         rows = self._schedule_call("list_schedules", {}).get("schedules") or []
         names = {(w["workspace_id"], w["skill"]): w["name"] for w in cr.installed_workflows(cr.home() / ".conxa")}
-        return {"schedules": [
+        out = [
             {"id": r["id"], "name": names.get((r.get("workspace_id"), r.get("slug")), r.get("slug")),
              "when": run_chat.when(str(r.get("cron") or "")), "next_run_at": r.get("next_run_at"),
-             "last": (r.get("last_run") or {}).get("status"), "enabled": r.get("enabled") is not False}
+             "last": (r.get("last_run") or {}).get("status"), "enabled": r.get("enabled") is not False,
+             "waiting_since": (r.get("last_run") or {}).get("waiting_since") if (r.get("last_run") or {}).get("status") == "waiting" else None}
             for r in rows
-        ]}
+        ]
+        for row, r in zip(out, rows):
+            if row["waiting_since"]:
+                self._note_waiting(row, r)
+        return {"schedules": out}
+
+    _WAIT_REPORTED: set[str] = set()
+
+    def _note_waiting(self, row: dict[str, Any], raw: dict[str, Any]) -> None:
+        """A run waiting for a sign-in: a bell line at once, and the cloud hears of it after an hour (spec B.16)."""
+        import time
+        from datetime import datetime
+
+        notify = getattr(self, "_notify", None)
+        key = f"{row['id']}:{row['waiting_since']}"
+        if notify:
+            notify("run_waiting", f"{row['name']} is waiting for you to sign in.", "/schedule", f"sched_waiting:{key}")
+        try:
+            since = datetime.fromisoformat(str(row["waiting_since"]).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return
+        minutes = int((time.time() - since) // 60)
+        if minutes >= 60 and key not in self._WAIT_REPORTED:
+            self._WAIT_REPORTED.add(key)  # shortcut: per process, so a restart can tell the cloud once more
+            self._audit_run("run_waiting", schedule_id=row["id"], skill=str(raw.get("slug") or ""),
+                            trigger="scheduled", reason="sign_in", minutes=minutes)
 
     def cmd_my_schedule_pause(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Pause or resume one schedule. A paused schedule keeps its inputs and simply does not fire."""

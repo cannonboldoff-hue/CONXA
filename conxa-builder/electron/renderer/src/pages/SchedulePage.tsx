@@ -16,6 +16,7 @@ export const SCHEDULES_KEY = ['my-schedules']
 function lastResult(last: string | null) {
   if (last === null) return { glyph: '○', text: 'Not run yet', tone: 'text-[#8e8e8e]' }
   if (last === 'completed') return { glyph: '●', text: 'Finished', tone: 'text-emerald-400' }
+  if (last === 'waiting') return { glyph: '◔', text: 'Waiting for you to sign in', tone: 'text-amber-400' }
   return { glyph: '✕', text: "Didn't finish", tone: 'text-red-400' }
 }
 

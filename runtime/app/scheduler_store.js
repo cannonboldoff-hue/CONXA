@@ -53,7 +53,7 @@ function _defaultDecrypt(keyHex, payload) {
   }
 }
 
-const ALLOWED_PATCH_FIELDS = ["name", "enabled", "catchup_grace_minutes", "cron", "last_run", "last_slot_fired", "next_run_at"];
+const ALLOWED_PATCH_FIELDS = ["name", "enabled", "catchup_grace_minutes", "cron", "last_run", "last_slot_fired", "next_run_at", "wait_until"];
 
 /**
  * Fields every schedule record carries. Kept flat and JSON-only — no dates as

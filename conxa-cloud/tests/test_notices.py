@@ -59,3 +59,18 @@ def test_outbox_keeps_what_the_cloud_did_not_accept():
     assert "message" not in one["fields"] and event_outbox.add("unknown") is None
     assert event_outbox.flush(lambda *a, **k: {"accepted": [one["event_id"]]}) == 1
     assert [r["event_id"] for r in event_outbox.pending()] == [two["event_id"]]
+
+
+def _flow(skill, version="1"):
+    return {"workspace_id": "ws1", "skill": skill, "name": skill.title(), "version": version}
+
+
+def test_released_and_updated_workflows_reach_the_bell_but_the_first_look_is_silent():
+    notices.note_arrivals([_flow("pay")])
+    assert notices.list_()["unread"] == 0  # a fresh install: nothing is new
+    notices.note_arrivals([_flow("pay"), _flow("gst")])
+    notices.note_arrivals([_flow("pay", "2"), _flow("gst")])
+    texts = [n["text"] for n in notices.list_()["notices"]]
+    assert "Gst is ready to run." in texts and "Pay has a new version." in texts
+    notices.note_arrivals([_flow("pay", "2"), _flow("gst")])
+    assert len(notices.list_()["notices"]) == 2  # nothing changed, nothing new

@@ -44,7 +44,7 @@ export const runChat = (message: string, chatId?: string) => cmd<{ reply: ChatRe
 export const scheduleMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, cron: string) =>
   cmd<{ when: string; problem?: string }>('my_workflow_schedule', { workspace_id: w.workspace_id, skill: w.skill, inputs, cron })
 
-export type MySchedule = { id: string; name: string; when: string; next_run_at: string | null; last: string | null; enabled: boolean }
+export type MySchedule = { id: string; name: string; when: string; next_run_at: string | null; last: string | null; enabled: boolean; waiting_since?: string | null }
 
 export const mySchedules = () => cmd<{ schedules: MySchedule[] }>('my_schedules')
 

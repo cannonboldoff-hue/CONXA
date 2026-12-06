@@ -244,6 +244,7 @@ def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
                 "group": groups.get(slug) or "_default",
                 "name": manifest.get("name") or slug,
                 "description": manifest.get("description") or "",
+                "version": str(manifest.get("version") or ""),
                 "inputs": _read_json(current / "inputs.json").get("inputs") or [],
             })
     return out

@@ -176,3 +176,26 @@ test("a scheduled list is run by the app's backend and its own words are what th
   assert.strictEqual(none.code, 3);
   assert.match(none.message, /Open Conxa/);
 });
+
+test("a missing sign-in is 'waiting', not 'failed'; it is tried again later and stops after the cap", () => {
+  const { waitingDecision } = require("../../app/scheduler_daemon");
+  const text = "GST is not signed in — the saved sign-in is missing or has expired — and a scheduled run has nobody to sign in. Sign in on this machine.";
+  assert.strictEqual(classifyRunResult(text), "waiting");
+  assert.strictEqual(classifyRunResult("Something else broke"), "failed");
+  const first = waitingDecision(null, NOW);
+  assert.strictEqual(first.stop, false);
+  assert.strictEqual(first.since, NOW.toISOString());
+  assert.ok(Date.parse(first.retryAt) > NOW.getTime());
+  const later = new Date(NOW.getTime() + 12 * 60 * 60_000);
+  assert.strictEqual(waitingDecision(first.since, later).stop, true);
+  assert.strictEqual(waitingDecision(first.since, new Date(NOW.getTime() + 60_000)).stop, false);
+});
+
+test("a schedule waiting for a person is not fired before its next try, then is, even past grace", () => {
+  const s = sched({ wait_until: new Date(2026, 7, 26, 9, 5).toISOString(), catchup_grace_minutes: 0 });
+  assert.deepStrictEqual(computeActions([s], NOW, { inflight: [], maxParallel: 5 }), []);
+  const queued = new Set([`${s.id}|${s.next_run_at}`]);
+  const later = new Date(2026, 7, 26, 9, 6);
+  const fire = computeActions([s], later, { inflight: [], maxParallel: 5, queued }).find((a) => a.action === "fire");
+  assert.ok(fire);
+});

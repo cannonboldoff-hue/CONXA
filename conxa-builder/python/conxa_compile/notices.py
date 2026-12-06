@@ -10,6 +10,7 @@ import re
 import threading
 import time
 import uuid
+from urllib.parse import quote
 from typing import Any
 
 from conxa_core.config import settings
@@ -73,3 +74,24 @@ def mark_read(ids: list[str] | None = None) -> dict[str, Any]:
                 r["read_at"] = now
         _write(rows)
     return list_()
+
+
+def note_arrivals(flows: list[dict[str, Any]]) -> None:
+    """Bell lines for what the company released to this person: a new workflow, or a new version of one they have.
+    The first look only remembers what is there (nothing is "new" on a fresh install). Names only, never contents."""
+    path = settings.data_dir / "shell" / "seen_workflows.json"
+    now = {f"{f['workspace_id']}/{f['skill']}": (f.get("version") or "", f.get("name") or f["skill"], f["workspace_id"], f["skill"])
+           for f in flows}
+    try:
+        seen = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        seen = None
+    if isinstance(seen, dict):
+        for key, (version, name, ws, skill) in now.items():
+            route = f"/my-workflows/{quote(ws, safe='')}/{quote(skill, safe='')}"
+            if key not in seen:
+                add("workflow_released", f"{name} is ready to run.", route, f"released:{key}", source="cloud")
+            elif version and seen[key] and seen[key] != version:
+                add("workflow_updated", f"{name} has a new version.", route, f"updated:{key}:{version}", source="cloud")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({k: v[0] for k, v in now.items()}), encoding="utf-8")

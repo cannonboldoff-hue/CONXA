@@ -221,3 +221,7 @@ If you are watching a run and a sign-in runs out after the run has already chang
 **The written guides now describe the new shell — 2026-12-06**
 The product guides did not mention saving status, drafts that only their author sees, the test needed before approval, shared Google sign-in, schedule pause, or what happens when a sign-in runs out mid-run. They now do, and they say plainly what is not built yet.
 — 2026-12-06
+
+**A scheduled run with no sign-in now waits for you instead of failing — 2026-12-06**
+If a scheduled run found that a sign-in was missing, it used to fail and move on. Now nothing runs, you get a notice, the Schedule page says "Waiting for you to sign in", and Conxa tries again every few minutes. After 12 hours with no sign-in it stops and says so. Your bell also tells you when a new workflow is ready or an existing one has a new version.
+— 2026-12-06

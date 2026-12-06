@@ -183,3 +183,5 @@ Set aside until the 90-day plan works (Positioning §16, §17): Horizon 2 (our o
 - PROD-20 — `[DECISION]` Horizon 2 / Horizon 3 open questions
 - BUILD-63 — Split the god files (`session.py`, `bridge.js`, `server.js`, `build.py`, `browser.js`)
 - BUILD-72 — dashboard badge for workflows that use an agent span, and the Heal loop / ring release (Engine v2 C5, C6)
+
+- **Waiting runs, open parts (2026-12-06):** a scheduled run now waits only when a sign-in is missing at its start (nothing ran). A mid-run expiry or a popup question in a scheduled run still stops; parking a headless page for up to 12 hours is not built. The one-hour `run_waiting` report is sent only while Conxa is open. Cloud-sent bell lines (release, new version) are worked out on the computer from what arrived, not sent by the cloud.

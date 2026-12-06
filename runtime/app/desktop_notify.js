@@ -31,6 +31,10 @@ function scheduledFailureNote(schedule) {
   return { title: "Conxa", body: `The scheduled workflow "${schedule.slug}" did not finish. Open Conxa to see what happened.` };
 }
 
+function scheduledWaitingNote(schedule) {
+  return { title: "Conxa", body: `The scheduled workflow "${schedule.slug}" is waiting for you to sign in. Open Conxa to carry on.` };
+}
+
 function scheduledMissedNote(schedule, times) {
   const count = times === 1 ? "once" : `${times} times`;
   return { title: "Conxa", body: `The scheduled workflow "${schedule.slug}" was missed ${count} while this computer could not run it.` };
@@ -49,4 +53,4 @@ function notify({ title, body }, log = () => {}) {
   }
 }
 
-module.exports = { notifyCommand, scheduledFailureNote, scheduledMissedNote, notify };
+module.exports = { notifyCommand, scheduledFailureNote, scheduledMissedNote, scheduledWaitingNote, notify };

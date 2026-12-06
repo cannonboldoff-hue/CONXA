@@ -26,7 +26,7 @@ const { spawn } = require("child_process");
 const { parseCron, nextAfter } = require("./cron_lite");
 const { createStore } = require("./scheduler_store");
 const fileLock = require("./file_lock");
-const { notify, scheduledFailureNote, scheduledMissedNote } = require("./desktop_notify");
+const { notify, scheduledFailureNote, scheduledMissedNote, scheduledWaitingNote } = require("./desktop_notify");
 const { lowerPriority, scheduledParallel } = require("./low_priority");
 const runSlot = require("./run_slot");
 
@@ -60,6 +60,7 @@ function computeActions(schedules, now, ctx) {
   for (const s of schedules) {
     if (!s.enabled) continue;
     if (inflight.has(s.id)) continue;
+    if (s.wait_until && now.getTime() < Date.parse(s.wait_until)) continue; // waiting for a person: not before the next try
     let cron;
     try {
       cron = parseCron(s.cron);
@@ -143,6 +144,8 @@ function classifyRunResult(text) {
   // "Partly done." are not success: the work may or may not have happened.
   if (/^(Done\.|Done, please check\.|Submitted\.)/.test(trimmed)) return "completed";
   if (t.includes("Too many workflows are already running")) return "busy";
+  // Nothing ran: a sign-in is missing and nobody is there to give it. The run waits for a person instead of failing.
+  if (t.includes("a scheduled run has nobody to sign in")) return "waiting";
   return "failed";
 }
 
@@ -151,6 +154,20 @@ function classifyRunResult(text) {
  * out of time, so the page was parked. `resume_from: N` in the text is the step to check on. Null for anything else.
  * Pure.
  */
+// A run waiting for a person stops for good after this long (the 12-hour cap). A tried-again run keeps its slot until then.
+const WAIT_CAP_MS = Number(process.env.CONXA_WAIT_CAP_MS) >= 0 ? Number(process.env.CONXA_WAIT_CAP_MS) : 12 * 60 * 60_000;
+const WAIT_RETRY_MS = Number(process.env.CONXA_WAIT_RETRY_MS) >= 0 ? Number(process.env.CONXA_WAIT_RETRY_MS) : 5 * 60_000;
+
+/**
+ * What to do with a run that found a sign-in missing. `since`: ISO time it first waited on this slot (or null).
+ * Returns { stop, since, retryAt }: stop when the cap has run out. Pure.
+ */
+function waitingDecision(since, now) {
+  const first = since && !isNaN(Date.parse(since)) ? Date.parse(since) : now.getTime();
+  const stop = now.getTime() - first >= WAIT_CAP_MS;
+  return { stop, since: new Date(first).toISOString(), retryAt: new Date(now.getTime() + WAIT_RETRY_MS).toISOString() };
+}
+
 function submittedResume(text) {
   const t = String(text || "").trim();
   if (!/^Submitted\./.test(t)) return null;
@@ -376,8 +393,30 @@ function start(opts = {}) {
       }
       // Still not confirmed after all that: an honest failure, never a quiet "done".
       if (submittedResume(text)) text = `Couldn't confirm in time. ${String(text).trim()}`;
-      const status = classifyRunResult(text);
+      let status = classifyRunResult(text);
       const runId = _extractRunId(text);
+      if (status === "waiting" && slotIso) {
+        const prev = schedule.last_run && schedule.last_run.status === "waiting" && schedule.last_run.slot === slotIso ? schedule.last_run : null;
+        const w = waitingDecision(prev && prev.waiting_since, new Date());
+        if (!w.stop) {
+          // Keep the slot, try again later, say so once. Nothing ran, so nothing is repeated.
+          queued.add(`${id}|${slotIso}`);
+          saveQueued();
+          log("info", "scheduled_run_waiting", { schedule_id: id, slug: schedule.slug, slot: slotIso, since: w.since });
+          await store.update(id, {
+            wait_until: w.retryAt,
+            last_run: { at: startedAt, slot: slotIso, status: "waiting", waiting_since: w.since, run_id: runId,
+              message: String(text).trim().slice(0, 300) },
+          });
+          if (!prev) notify(scheduledWaitingNote(schedule), log);
+          return;
+        }
+        queued.delete(`${id}|${slotIso}`);
+        saveQueued();
+        text = "Nobody signed in within 12 hours, so this run was stopped. Nothing was run.";
+        status = "failed";
+      }
+      if (status === "completed" || status === "failed") { try { await store.update(id, { wait_until: null }); } catch (_) {} }
       log(status === "completed" ? "info" : "warn", "scheduled_run_" + status, {
         schedule_id: id, slug: schedule.slug, slot: slotIso, run_id: runId,
       });
@@ -592,4 +631,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, submittedResume, start, fileLock };
+module.exports = { computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, waitingDecision, submittedResume, start, fileLock };
