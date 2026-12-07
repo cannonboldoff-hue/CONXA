@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A new version of the Conxa app can be built again — 2026-12-07**
+The last attempt to build the app stopped because one of the automatic checks was out of date. The check was brought up to date. Nothing in the app itself behaves differently because of this.
+— 2026-12-07
+
 **"Go to Conxa download" now opens the download page — 2026-12-07**
 On the screen shown to invited people, the "Go to Conxa download" button opened the help pages. It now opens the download page, so they can get the app in one click. This takes effect once the website is deployed again.
 — 2026-12-07

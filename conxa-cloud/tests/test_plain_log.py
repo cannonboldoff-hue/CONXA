@@ -44,7 +44,7 @@ def test_the_handler_streams_lines_and_stop_cancels_the_engine(monkeypatch, tmp_
     monkeypatch.setattr(cr, "home", lambda: tmp_path)
     monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
     monkeypatch.setattr(cr, "installed_workflows", lambda d: [{"workspace_id": "w", "skill": "pay", "name": "Pay"}])
-    monkeypatch.setattr(cr, "record_run", lambda *a: None)
+    monkeypatch.setattr(cr, "record_run", lambda *a, **k: None)
     stopped = []
 
     def fake_call_tool(conxa_dir, data_dir, phase_sink=None):
