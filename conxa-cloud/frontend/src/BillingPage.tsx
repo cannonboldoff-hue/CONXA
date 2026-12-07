@@ -255,6 +255,7 @@ export function BillingSection() {
                   plan={plan}
                   currentPlan={currentPlan}
                   processingTier={processingTier}
+                  yearly={yearly}
                   onSubscribe={subscribe}
                 />
               ))}
@@ -426,8 +427,10 @@ function PlanCard({
   plan,
   currentPlan,
   processingTier,
+  yearly,
   onSubscribe,
 }: {
+  yearly: boolean
   plan: Plan
   currentPlan: string | null
   processingTier: string | null
@@ -491,8 +494,8 @@ function PlanCard({
         <CardContent className="flex flex-1 flex-col p-4 pt-0">
           <div>
             <div className="flex items-baseline gap-2">
-              <span className="text-xl font-semibold text-white">{formatPrice(plan)}</span>
-              <span className="text-xs text-zinc-600">/ {formatPeriod(plan)}</span>
+              <span className="text-xl font-semibold text-white">{formatPrice(plan, yearly)}</span>
+              <span className="text-xs text-zinc-600">/ {formatPeriod(plan, yearly)}</span>
             </div>
           </div>
 
@@ -628,9 +631,9 @@ function PaymentOperationsPanel({
         </div>
 
         <div className="rounded-md border border-white/8 bg-black/20 p-2.5">
-          <p className="text-sm font-medium text-cyan-300">Metering policy</p>
+          <p className="text-sm font-medium text-cyan-300">What is limited</p>
           <p className="mt-1.5 text-xs text-zinc-500">
-            Workflow creation and recording stay unlimited. Only computers, builds and AI credits are limited. Everyone in your company can be invited.
+            Recording, workflows, runs and the people you invite are never limited. Your plan limits only the number of computers, builds each month and AI credits.
           </p>
         </div>
       </CardContent>

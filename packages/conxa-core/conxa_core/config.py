@@ -456,13 +456,13 @@ class Settings(BaseSettings):
     cashfree_app_id: str = Field(default="", validation_alias="CASHFREE_APP_ID")
     cashfree_secret_key: str = Field(default="", validation_alias="CASHFREE_SECRET_KEY")
     cashfree_webhook_secret: str = Field(default="", validation_alias="CASHFREE_WEBHOOK_SECRET")
-    cashfree_starter_plan_id: str = Field(default="", validation_alias="CASHFREE_STARTER_PLAN_ID")
+    cashfree_office_plan_id: str = Field(default="", validation_alias="CASHFREE_OFFICE_PLAN_ID")
     cashfree_company_plan_id: str = Field(default="", validation_alias="CASHFREE_COMPANY_PLAN_ID")
-    cashfree_pro_plan_id: str = Field(default="", validation_alias="CASHFREE_PRO_PLAN_ID")
+    cashfree_business_plan_id: str = Field(default="", validation_alias="CASHFREE_BUSINESS_PLAN_ID")
     # Yearly plans (two months free). Optional: without them annual checkout is unavailable.
-    cashfree_starter_annual_plan_id: str = Field(default="", validation_alias="CASHFREE_STARTER_ANNUAL_PLAN_ID")
+    cashfree_office_annual_plan_id: str = Field(default="", validation_alias="CASHFREE_OFFICE_ANNUAL_PLAN_ID")
     cashfree_company_annual_plan_id: str = Field(default="", validation_alias="CASHFREE_COMPANY_ANNUAL_PLAN_ID")
-    cashfree_pro_annual_plan_id: str = Field(default="", validation_alias="CASHFREE_PRO_ANNUAL_PLAN_ID")
+    cashfree_business_annual_plan_id: str = Field(default="", validation_alias="CASHFREE_BUSINESS_ANNUAL_PLAN_ID")
     # Monthly add-ons (docs/cost_model.md section 3): three bundles, plus data privacy (monthly or yearly).
     # Optional: an add-on without its plan id answers "plan ID not configured" at checkout.
     cashfree_addon_small_plan_id: str = Field(default="", validation_alias="CASHFREE_ADDON_SMALL_PLAN_ID")

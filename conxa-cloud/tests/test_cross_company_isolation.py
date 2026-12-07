@@ -116,7 +116,7 @@ def test_subscription_verify_refuses_another_companys_subscription_and_unpaid_ow
             return {"subscription": {"status": self.status, "planId": "plan_pro"}}
 
     resp = _Resp()
-    with patch.object(settings, "cashfree_app_id", "cf_app"), patch.object(settings, "cashfree_pro_plan_id", "plan_pro"), \
+    with patch.object(settings, "cashfree_app_id", "cf_app"), patch.object(settings, "cashfree_business_plan_id", "plan_pro"), \
             patch("app.api.cashfree_routes._cf_request", return_value=resp) as cf:
         theirs = api.post("/api/v1/subscriptions/verify", json={"subscription_id": "subref_b"}, headers=_auth("tok_a"))
         assert theirs.status_code == 403

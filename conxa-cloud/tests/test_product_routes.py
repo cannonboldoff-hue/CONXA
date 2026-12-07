@@ -179,12 +179,12 @@ class ProductRoutesTests(unittest.TestCase):
             patch("conxa_core.config.settings.cashfree_app_id", "cf_app"),
             patch("conxa_core.config.settings.cashfree_secret_key", "cf_secret"),
             patch("conxa_core.config.settings.cashfree_webhook_secret", "cf_webhook"),
-            patch("conxa_core.config.settings.cashfree_starter_plan_id", ""),
+            patch("conxa_core.config.settings.cashfree_office_plan_id", ""),
             patch("conxa_core.config.settings.cashfree_company_plan_id", ""),
-            patch("conxa_core.config.settings.cashfree_pro_plan_id", ""),
+            patch("conxa_core.config.settings.cashfree_business_plan_id", ""),
         ):
             with self.assertRaisesRegex(
-                RuntimeError, "CASHFREE_STARTER_PLAN_ID / CASHFREE_COMPANY_PLAN_ID / CASHFREE_PRO_PLAN_ID"
+                RuntimeError, "CASHFREE_OFFICE_PLAN_ID / CASHFREE_COMPANY_PLAN_ID / CASHFREE_BUSINESS_PLAN_ID"
             ):
                 _validate_production_config()
 
@@ -200,9 +200,9 @@ class ProductRoutesTests(unittest.TestCase):
             patch("conxa_core.config.settings.cashfree_app_id", "cf_app"),
             patch("conxa_core.config.settings.cashfree_secret_key", "cf_secret"),
             patch("conxa_core.config.settings.cashfree_webhook_secret", "cf_webhook"),
-            patch("conxa_core.config.settings.cashfree_starter_plan_id", "plan_starter"),
+            patch("conxa_core.config.settings.cashfree_office_plan_id", "plan_starter"),
             patch("conxa_core.config.settings.cashfree_company_plan_id", "plan_company"),
-            patch("conxa_core.config.settings.cashfree_pro_plan_id", "plan_pro"),
+            patch("conxa_core.config.settings.cashfree_business_plan_id", "plan_pro"),
             patch("conxa_core.config.settings.api_base_url", "https://api.example"),
             patch("conxa_core.config.settings.tracking_hmac_secret", "hmac_secret"),
             patch.dict(os.environ, {"CONXA_MANIFEST_SIGNING_KEY": ""}),

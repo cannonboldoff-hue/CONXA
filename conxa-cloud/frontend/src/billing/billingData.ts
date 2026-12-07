@@ -24,7 +24,7 @@ export function formatAmount(amount: number) {
   return `₹${amount.toLocaleString('en-IN')}`
 }
 
-export function formatPrice(plan: Plan) {
+export function formatPrice(plan: Plan, yearly = false) {
   if (normalizePlan(plan.tier) === 'enterprise') return plan.amount ? `From ${formatAmount(plan.amount)}` : 'Custom'
   if (!plan.amount) return 'Free'
   if (!plan.currency) {
@@ -34,12 +34,14 @@ export function formatPrice(plan: Plan) {
   }
   const currency = plan.currency.toUpperCase()
   const symbol = currency === 'INR' ? '₹' : `${currency} `
-  return `${symbol}${plan.amount.toLocaleString()}`
+  const amount = yearly && plan.annual_amount ? plan.annual_amount : plan.amount
+  return `${symbol}${amount.toLocaleString()}`
 }
 
-export function formatPeriod(plan: Plan) {
+export function formatPeriod(plan: Plan, yearly = false) {
   if (normalizePlan(plan.tier) === 'enterprise') return plan.amount ? 'month' : 'contract'
   if (!plan.amount) return '30 days'
+  if (yearly && plan.annual_amount) return 'year'
   return plan.period || 'month'
 }
 

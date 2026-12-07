@@ -61,17 +61,17 @@ services:
         sync: false
       - key: CASHFREE_WEBHOOK_SECRET
         sync: false
-      - key: CASHFREE_STARTER_PLAN_ID
+      - key: CASHFREE_OFFICE_PLAN_ID
         sync: false
       - key: CASHFREE_COMPANY_PLAN_ID
         sync: false
-      - key: CASHFREE_PRO_PLAN_ID
+      - key: CASHFREE_BUSINESS_PLAN_ID
         sync: false
-      - key: CASHFREE_STARTER_ANNUAL_PLAN_ID
+      - key: CASHFREE_OFFICE_ANNUAL_PLAN_ID
         sync: false
       - key: CASHFREE_COMPANY_ANNUAL_PLAN_ID
         sync: false
-      - key: CASHFREE_PRO_ANNUAL_PLAN_ID
+      - key: CASHFREE_BUSINESS_ANNUAL_PLAN_ID
         sync: false
       - key: CASHFREE_ADDON_SMALL_PLAN_ID
         sync: false

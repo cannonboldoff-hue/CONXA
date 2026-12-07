@@ -78,9 +78,9 @@ def _validate_production_config() -> None:
     if not (settings.cashfree_app_id and settings.cashfree_secret_key and settings.cashfree_webhook_secret):
         missing.append("CASHFREE_APP_ID / CASHFREE_SECRET_KEY / CASHFREE_WEBHOOK_SECRET")
     if not (
-        settings.cashfree_starter_plan_id and settings.cashfree_company_plan_id and settings.cashfree_pro_plan_id
+        settings.cashfree_office_plan_id and settings.cashfree_company_plan_id and settings.cashfree_business_plan_id
     ):
-        missing.append("CASHFREE_STARTER_PLAN_ID / CASHFREE_COMPANY_PLAN_ID / CASHFREE_PRO_PLAN_ID")
+        missing.append("CASHFREE_OFFICE_PLAN_ID / CASHFREE_COMPANY_PLAN_ID / CASHFREE_BUSINESS_PLAN_ID")
     if not settings.api_base_url:
         missing.append("SKILL_API_BASE_URL (set to prevent X-Forwarded-Host injection into pack.json)")
     if not settings.tracking_hmac_secret:

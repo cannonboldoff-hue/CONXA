@@ -161,12 +161,12 @@ def _cf_request(method: str, path: str, **kwargs: Any) -> httpx.Response:
 def _configured_plan_ids() -> dict[tuple[str, str], str]:
     """(product, interval) -> Cashfree plan id. A product is a paid tier, an add-on bundle or ``privacy``."""
     return {
-        ("starter", "monthly"): settings.cashfree_starter_plan_id.strip(),
+        ("starter", "monthly"): settings.cashfree_office_plan_id.strip(),
         ("company", "monthly"): settings.cashfree_company_plan_id.strip(),
-        ("pro", "monthly"): settings.cashfree_pro_plan_id.strip(),
-        ("starter", "annual"): settings.cashfree_starter_annual_plan_id.strip(),
+        ("pro", "monthly"): settings.cashfree_business_plan_id.strip(),
+        ("starter", "annual"): settings.cashfree_office_annual_plan_id.strip(),
         ("company", "annual"): settings.cashfree_company_annual_plan_id.strip(),
-        ("pro", "annual"): settings.cashfree_pro_annual_plan_id.strip(),
+        ("pro", "annual"): settings.cashfree_business_annual_plan_id.strip(),
         ("addon_small", "monthly"): settings.cashfree_addon_small_plan_id.strip(),
         ("addon_medium", "monthly"): settings.cashfree_addon_medium_plan_id.strip(),
         ("addon_large", "monthly"): settings.cashfree_addon_large_plan_id.strip(),
