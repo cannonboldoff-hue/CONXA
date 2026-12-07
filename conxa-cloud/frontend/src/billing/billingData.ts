@@ -40,7 +40,7 @@ export function formatPrice(plan: Plan, yearly = false) {
 
 export function formatPeriod(plan: Plan, yearly = false) {
   if (normalizePlan(plan.tier) === 'enterprise') return plan.amount ? 'month' : 'contract'
-  if (!plan.amount) return '30 days'
+  if (!plan.amount) return '14 days'
   if (yearly && plan.annual_amount) return 'year'
   return plan.period || 'month'
 }

@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The home page now says the free trial is 14 days — 2026-12-07**
+The website offered 30 days free, but the trial really lasts 14 days. The buttons and plan prices now say 14 days. The "Book a walkthrough" button beside the main headline is also gone.
+— 2026-12-07
+
 **There is now a Download page on the Conxa website — 2026-12-07**
 People had no easy place to get the Conxa app. The website now has a Download page with the Windows installer and both Mac installers (Apple chip and Intel chip). The home page has a "Download Conxa" button at the top and a line at the bottom saying you can download Conxa for Windows and Mac, and the menu and footer link to the page too.
 — 2026-12-07

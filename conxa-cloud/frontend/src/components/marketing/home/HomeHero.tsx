@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BOOKING_HREF, ghostBtn, primaryBtn, WRAP } from './ui'
+import { ghostBtn, WRAP } from './ui'
 
 export function HomeHero() {
   return (
@@ -14,11 +14,8 @@ export function HomeHero() {
           Your AI repeats it.
         </h1>
         <div className="flex flex-wrap gap-2.5 lg:shrink-0 lg:pb-2">
-          <Link href={BOOKING_HREF} className={primaryBtn()}>
-            Book a walkthrough
-          </Link>
           <Link href="/sign-up" className={ghostBtn()}>
-            Start free for 30 days
+            Start free for 14 days
           </Link>
           <Link href="/download" className={ghostBtn()}>
             Download Conxa

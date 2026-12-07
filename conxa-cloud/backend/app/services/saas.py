@@ -438,7 +438,7 @@ def ensure_principal(principal: Principal) -> None:
                 "subscription_id": None,
                 "current_period_end": None,
                 # Stamped once, on first-ever sight of this workspace, so the free
-                # plan's 30-day trial clock starts here rather than at first billing
+                # plan's 14-day trial clock starts here rather than at first billing
                 # read. Paid plans never consult this field (see entitlements.trial_expired).
                 "trial_started_at": now,
                 "updated_at": now,

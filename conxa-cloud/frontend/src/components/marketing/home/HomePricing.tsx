@@ -34,7 +34,7 @@ export function HomePricing() {
                 <h3 className="m-0 text-lg font-semibold">{plan.name}</h3>
                 <p className="m-0">
                   <span className="text-[30px] font-semibold">{free ? '₹0' : formatPrice(plan)}</span>{' '}
-                  <span className="text-[#9ba3af]">{free ? '30 days' : tier === 'enterprise' ? '' : 'a month'}</span>
+                  <span className="text-[#9ba3af]">{free ? '14 days' : tier === 'enterprise' ? '' : 'a month'}</span>
                 </p>
                 <p className="m-0 text-[15px] text-[#c9ced6]">{LINE[tier]}</p>
                 {free ? (

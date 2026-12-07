@@ -27,7 +27,7 @@ export function HomeCta() {
             Book a walkthrough
           </Link>
           <Link href="/sign-up" className={ghostBtn('lg')}>
-            Start free for 30 days
+            Start free for 14 days
           </Link>
         </div>
         <p className="m-0 text-[#9ba3af]">

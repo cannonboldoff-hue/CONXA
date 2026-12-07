@@ -691,7 +691,7 @@ def ensure_ops_tier(principal: Principal, minimum: str) -> None:
 
 def ensure_trial_active(principal: Principal) -> None:
     """Blocks *building* — compile, human-edit LLM calls, publish, installer
-    upload — once a free trial has run past its 30 days. Deliberately not
+    upload — once a free trial has run past its 14 days. Deliberately not
     called from skill sync or telemetry ingest: execution is local and the
     cloud isn't in that path, so an already-installed machine keeps working
     even after the trial that built it has expired (docs/PRD.md §11)."""
