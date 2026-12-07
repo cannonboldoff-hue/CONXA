@@ -25,7 +25,6 @@ export function GroupsPage() {
   const qc = useQueryClient()
   const [range] = useRange()
   const q = useQuery({ queryKey: ['groups-summary', range], queryFn: () => fetchGroupsSummary(range), retry: false })
-  const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const [renaming, setRenaming] = useState<GroupSummary | null>(null)
   const [deleting, setDeleting] = useState<GroupSummary | null>(null)
@@ -40,8 +39,6 @@ export function GroupsPage() {
   const all = q.data?.groups ?? []
   const active = all.filter((g) => g.status !== 'deleted')
   const deleted = all.filter((g) => g.status === 'deleted')
-  const needle = search.trim().toLowerCase()
-  const shown = active.filter((g) => g.name.toLowerCase().includes(needle))
 
   return (
     <div className="h-full overflow-y-auto">
@@ -76,24 +73,27 @@ export function GroupsPage() {
               </div>
             ) : (
               <>
-                <Input aria-label="Search groups" placeholder="Search groups" value={search} onChange={(e) => setSearch(e.target.value)} className="h-11 max-w-sm md:h-9" />
-                {shown.length === 0 ? (
-                  <p className="text-sm text-zinc-300">No group matches “{search.trim()}”.</p>
-                ) : (
-                  <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {shown.map((g) => (
-                      <li key={g.group_id} className="relative">
+                {(
+                  <ul className="grid auto-rows-[190px] gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                    {active.map((g) => (
+                      <li key={g.group_id} className="relative h-full">
                         <Link
                           href={`/workflows/${encodeURIComponent(g.group_id)}`}
-                          className="block rounded-xl border border-white/8 bg-white/[0.02] p-5 outline-none motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400/70"
+                          className="folder-card group relative block h-full rounded-[10px] bg-white/10 outline-none motion-safe:transition-transform motion-safe:hover:-translate-y-0.5 hover:bg-white/20 focus-visible:bg-cyan-400"
                         >
-                          <p className="pr-10 text-base font-semibold text-zinc-50">{g.name}</p>
-                          <p className="mt-1 text-sm text-zinc-400">{g.workflows} workflows · {g.people} people</p>
-                          <div className="mt-4"><StatusWord word={g.word} count={g.word === 'needs_you' ? g.needs_you : undefined} /></div>
+                          <span aria-hidden className="folder-card-inner absolute inset-px rounded-[10px] bg-[#101317] group-hover:bg-[#171a1f] group-focus-visible:inset-[2px]" />
+                          <span className="absolute left-4 top-0 flex h-[26px] items-center text-[0.6875rem] font-medium text-zinc-400">
+                            {g.workflows} workflow{g.workflows === 1 ? '' : 's'}
+                          </span>
+                          <div className="folder-body relative flex h-full flex-col px-4 pb-4">
+                            <p className="truncate pr-10 text-base font-semibold text-zinc-50">{g.name}</p>
+                            <p className="mt-1 text-sm text-zinc-400">{g.people} {g.people === 1 ? 'person' : 'people'}</p>
+                            <div className="mt-auto"><StatusWord word={g.word} count={g.word === 'needs_you' ? g.needs_you : undefined} /></div>
+                          </div>
                         </Link>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="absolute right-2 top-2 size-11 md:size-8" aria-label={`Actions for ${g.name}`}><MoreHorizontal aria-hidden /></Button>
+                            <Button variant="ghost" size="icon" className="absolute right-2 top-7 size-11 md:size-8" aria-label={`Actions for ${g.name}`}><MoreHorizontal aria-hidden /></Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent>
                             <DropdownMenuItem onSelect={() => setRenaming(g)}>Rename…</DropdownMenuItem>

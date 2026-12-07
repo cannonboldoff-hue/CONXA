@@ -549,7 +549,7 @@ with a muted dash instead of a cyan tick — a tick beside a negative statement 
 
 Built from `docs/Cloud-Dashboard-UIUX-Plan.md`. The admin is the only person here. Every screen has loading, empty and error states (error = what failed, the server's reason, "Reference: id" when there is one, and Retry). Status is always an icon plus a word. Confirmations are sentences that name the person, the workflow or group and the number of computers, never a browser dialog.
 
-**Shell (`AppChrome.tsx`).** One sidebar list: Dashboard, Workflows, Approvals, Fleet, Impact, Audit, Usage & billing; Report a bug above the footer; the footer account button (initials, name, company) opens Settings. Workflows and Fleet show a small count of things waiting. The top right of every page is only Refresh ("Updated 2 min ago") and the bell. There is no organisation switcher and no avatar menu. On a phone-width screen the same list sits in a sheet. An employee email is sent to `/employee-email`; an unfinished company profile is sent to `/onboarding`.
+**Shell (`AppChrome.tsx`).** One sidebar list: Dashboard, Workflows, Approvals, Fleet, Impact, Audit, Usage & billing; the footer account button (initials, name, company) opens Settings. Workflows and Fleet show a small count of things waiting. The top right of every page is only Refresh ("Updated 2 min ago") and the bell. There is no organisation switcher and no avatar menu. On a phone-width screen the same list sits in a sheet. An employee email is sent to `/employee-email`; an unfinished company profile is sent to `/onboarding`.
 
 **Settings (a pop-up, `?settings=account|company|ai|alerts|about`).** Account (name, company, Sign out, Switch company only when there is more than one), Company (read-only, "To change these, write to support"; details and storage behind a fold), AI (whose AI for building and for everyday running; switches; asks before closing with unsaved edits), Alerts (two switches that save on toggle), About. Back and Esc close it.
 
@@ -567,13 +567,14 @@ Built from `docs/Cloud-Dashboard-UIUX-Plan.md`. The admin is the only person her
 
 **Sign-up.** `/onboarding` is one form (company, name, phone, position) shown after Clerk sign-up; `/employee-email` is the calm page for an email already used as a Conxa employee.
 
-### 3.8a Report a Bug Page (`app/(protected)/report-bug/page.tsx`, shipped 2026-09-24)
+### 3.8a Report a Bug Page (moved to the Conxa app's Builder tab, 2026-12-07; `renderer/src/pages/ReportBugPage.tsx`)
 
-**Purpose:** Let any workspace member send a bug report — description, the page it happened on, a contact email, and file attachments (screenshots, a screen recording, logs) — straight to the team's inbox, without leaving the dashboard.
-**Inputs:** A free-text description (required), an optional page URL, a contact email (prefilled from `/me`, editable), and up to 5 files (client-enforced 25MB combined size cap; the picker accepts images, video, `.log/.txt/.har/.json/.pdf/.zip`).
-**Outputs:** `POST /api/v1/bug-reports` (`docs/Backend-Schema.md` §5.9b) sent directly to the backend (bypassing the dashboard's own `/api/v1/*` proxy, whose request-size limit is far too small for a screen recording). A success toast clears the form; a failed or oversized submission shows the error inline via the existing toast/error styling.
+**Purpose:** Let any workspace member send a bug report — description, the page it happened on, a contact email, and file attachments (screenshots, a screen recording, logs) — straight to the team's inbox, without leaving the app. The dashboard no longer has this page.
+**Inputs:** A large free-text description (required); an optional workflow picker (the whole workflow, with its recording, steps and chats but never saved sign-ins, goes as one zip, items that do not fit the size cap are named in the report); the sender's email is taken from the signed-in account, not typed; and up to 5 files (client-enforced 25MB combined size cap; the picker accepts images, video, `.log/.txt/.har/.json/.pdf/.zip`).
+**Send button (two clicks):** the first click ("Tidy up with AI", `cmd_polish_bug_report`, task `bug_report_polish`, AI credits) rewrites the note into plain sections in the box for the person to edit; the second click ("Send report") sends. If the AI fails, the text stays and the next click sends it. Editing the text resets to the first click.
+**Outputs:** `POST /api/v1/bug-reports` (`docs/Backend-Schema.md` §5.9b) sent from the app's backend (`cmd_report_bug`) straight to the cloud with the signed-in person's token. A success toast clears the form; a failed or oversized submission shows the error inline via the existing toast/error styling.
 **User goal:** Report a problem with enough detail and evidence (a recording beats a description) without opening email or a separate tool.
-**Status:** Implemented. Sidebar entry sits in the **Manage** group, directly below Settings. No stored ticket or inbox in the dashboard — this is a stateless mailer; see TODO.md for a possible future in-app report list.
+**Status:** Implemented. Entry sits at the bottom of the Builder tab's sidebar, above the account button (same place the dashboard had it). No stored ticket or inbox in the dashboard — this is a stateless mailer; see TODO.md for a possible future in-app report list.
 
 ---
 
@@ -660,8 +661,7 @@ published.
 ├── /fleet                                  (?tab=waiting|history|computers)
 ├── /impact
 ├── /audit
-├── /usage                                  (#usage, #billing)
-└── /report-bug
+└── /usage                                  (#usage, #billing)
     (Settings is a pop-up: ?settings=account|company|ai|alerts|about)
     (old /packages, /people, /team, /settings, /billing, /dashboard/* redirect)
 
