@@ -9,11 +9,12 @@ import pytest
 from services import local_ai
 
 
-def test_it_is_offered_only_from_twelve_gigabytes():
+def test_it_is_offered_only_from_twelve_gigabytes(monkeypatch):
+    monkeypatch.setattr(local_ai, "_platform_key", lambda: ("win", "x64"))
     gb = 1024**3
     assert local_ai.why_not(8 * gb) and "12 GB" in local_ai.why_not(8 * gb)
     assert local_ai.why_not(11 * gb)
-    assert local_ai.why_not(12 * gb) == "" or local_ai._platform_key() is None  # a chip nobody ships a server for
+    assert local_ai.why_not(12 * gb) == ""
 
 
 def test_every_pinned_download_has_a_full_sha256():
@@ -36,6 +37,7 @@ def test_a_download_is_kept_only_when_it_matches_and_a_wrong_one_is_thrown_away(
 
 
 def test_status_says_why_when_it_cannot_run_and_when_it_is_ready(tmp_path, monkeypatch):
+    monkeypatch.setattr(local_ai, "_platform_key", lambda: ("win", "x64"))
     monkeypatch.setattr(local_ai, "total_memory_bytes", lambda: 4 * 1024**3)
     mine = local_ai.LocalAi(tmp_path)
     assert mine.status()["state"] == "unsupported" and "12 GB" in mine.status()["why"]
