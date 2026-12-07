@@ -112,3 +112,13 @@ def test_video_analysed_before_the_compile_is_folded_into_it():
     record = usage_reports.get_compile("wrk_local", "cmp_s1")
     assert record["video"]["seconds"] == 90 and record["video"]["output_tokens"] == 400
     assert [r["compile_id"] for r in usage_reports.compiles("wrk_local")] == ["cmp_s1"]
+
+
+def test_my_usage_counts_only_my_builds_and_ai_credits():
+    assert _call().status_code == 200  # 1300 credits, mine
+    usage_reports.record("wrk_local", "someone_else", "studio", input_tokens=5000, output_tokens=0)
+    for who, cid in ((ADMIN.user_id, "cmp_mine"), ("someone_else", "cmp_other")):
+        usage_reports.start_compile("wrk_local", cid, who=who, workflow_id="wf")
+        usage_reports.finish_compile("wrk_local", cid, "commit")
+    mine = client.get("/api/v1/usage/me", headers=STUDIO).json()
+    assert mine["builds_used"] == 1 and mine["ai_credits_used"] == 1300

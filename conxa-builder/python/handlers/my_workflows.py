@@ -123,7 +123,7 @@ class MyWorkflowsMixin:
                     "duration_ms": int((time.time() - started) * 1000),
                     **({"waiting": True} if asking else {}),
                     **({"kind": result["kind"]} if result.get("kind") else {}),
-                })
+                }, steps=cr.step_count(conxa_dir, found))
             self._end_log(sink, log_id, rid, result)
             self._notify_run(found["name"], workspace_id, skill, log_id, result)
             return result
@@ -178,6 +178,12 @@ class MyWorkflowsMixin:
         except Exception:  # noqa: BLE001 - a stop that cannot reach the engine just reports not stopped
             return {"stopped": False}
         return {"stopped": True}
+
+    def cmd_my_impact(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """This person's own finished runs, the time they saved (an estimate) and their three most-run workflows."""
+        from conxa_compile import computer_runtime as cr
+
+        return cr.impact(cr.home())
 
     def cmd_my_workflow_history(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_compile import computer_runtime as cr

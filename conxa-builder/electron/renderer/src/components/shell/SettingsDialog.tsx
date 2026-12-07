@@ -7,7 +7,7 @@ import { companyAi, testCompanyAi, type AiJob } from '@/api/companyAiApi'
 import { getStudioSettings, setStudioSettings } from '@/api/conversationApi'
 import { errorMessage } from '@/api/workflowApi'
 import { ArchivedTab } from '@/components/shell/ArchivedTab'
-import { EntitlementMeters } from '@/components/EntitlementMeters'
+import { ImpactTab, UsageTab } from '@/components/shell/PersonalTabs'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { performLogout, useAuth } from '@/contexts/AuthContext'
@@ -19,7 +19,8 @@ import { IS_MAC } from '@/lib/platform'
 
 const TABS: { id: SettingsTab; label: string; blurb: string }[] = [
   { id: 'account', label: 'Account', blurb: 'The account you are signed in with on this machine.' },
-  { id: 'usage', label: 'Usage', blurb: 'What this workspace has used so far.' },
+  { id: 'usage', label: 'Usage', blurb: "What you have used so far. Only your own, not the company's." },
+  { id: 'impact', label: 'Impact', blurb: 'What your runs have done for you.' },
   { id: 'testing', label: 'Testing', blurb: 'How tests behave after something fails.' },
   { id: 'archived', label: 'Archived', blurb: 'Chats and workflows you archived. Unarchive puts them back in the sidebar.' },
   { id: 'about', label: 'About', blurb: 'Details to include when you contact support.' },
@@ -290,7 +291,8 @@ export function SettingsDialog() {
           <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-7 py-6">
             <DialogDescription className="text-[13px] text-[var(--text-secondary)]">{current.blurb}</DialogDescription>
             {current.id === 'account' && <AccountTab />}
-            {current.id === 'usage' && <EntitlementMeters />}
+            {current.id === 'usage' && <UsageTab />}
+            {current.id === 'impact' && <ImpactTab />}
             {current.id === 'testing' && <TestingTab />}
             {current.id === 'archived' && <ArchivedTab />}
             {current.id === 'about' && <AboutTab />}

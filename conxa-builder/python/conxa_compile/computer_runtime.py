@@ -27,6 +27,9 @@ _FINISHED = ("Done.", "Done, please check.", "Submitted.")
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
 _HISTORY_FILE = "run-history.json"
 _HISTORY_MAX = 50
+_IMPACT_FILE = "impact.json"
+# A person doing one step by hand (find it, click or type, wait for the page): an estimate, said so on screen.
+_MANUAL_SECONDS_PER_STEP = 8
 
 
 class ComputerRuntimeError(RuntimeError):
@@ -116,7 +119,41 @@ def waiting_history(root: Path) -> list[dict[str, Any]]:
     return [_settled(r, now) for r in run_history(root)]
 
 
-def record_run(root: Path, entry: dict[str, Any]) -> None:
+def step_count(conxa_dir: Path, flow: dict[str, Any]) -> int:
+    """How many steps an installed workflow has: what a person would have done by hand."""
+    path = conxa_dir / "skill-packs" / flow.get("workspace_id", "") / (flow.get("group") or "_default") / flow.get("skill", "") / "current" / "execution.json"
+    try:
+        steps = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    return len(steps) if isinstance(steps, list) else 0
+
+
+def impact(root: Path) -> dict[str, Any]:
+    """What this person's finished runs on this computer have saved, kept apart from the capped run history."""
+    tally = _read_json(root / _IMPACT_FILE)
+    flows = [f for f in tally.values() if isinstance(f, dict)]
+    top = sorted(flows, key=lambda f: (-int(f.get("runs") or 0), str(f.get("name") or "")))[:3]
+    return {
+        "runs": sum(int(f.get("runs") or 0) for f in flows),
+        "saved_seconds": sum(int(f.get("saved_seconds") or 0) for f in flows),
+        "top": [{"name": f.get("name") or "", "runs": int(f.get("runs") or 0), "saved_seconds": int(f.get("saved_seconds") or 0)} for f in top],
+    }
+
+
+def _count_impact(root: Path, entry: dict[str, Any], steps: int) -> None:
+    if not entry.get("ok") or entry.get("waiting"):
+        return
+    tally = _read_json(root / _IMPACT_FILE)
+    key = f"{entry.get('workspace_id')}/{entry.get('skill')}"
+    row = tally.get(key) if isinstance(tally.get(key), dict) else {"runs": 0, "saved_seconds": 0}
+    saved = max(0, steps * _MANUAL_SECONDS_PER_STEP - int(entry.get("duration_ms") or 0) // 1000)
+    tally[key] = {"name": entry.get("name") or "", "runs": int(row.get("runs") or 0) + 1,
+                  "saved_seconds": int(row.get("saved_seconds") or 0) + saved}
+    _write_json(root / _IMPACT_FILE, tally)
+
+
+def record_run(root: Path, entry: dict[str, Any], steps: int = 0) -> None:
     # An answer (or an end) closes the question this workflow was waiting on.
     runs = [r for r in run_history(root) if not (r.get("waiting") and r.get("skill") == entry.get("skill")
                                                  and r.get("workspace_id") == entry.get("workspace_id"))]
@@ -125,6 +162,7 @@ def record_run(root: Path, entry: dict[str, Any]) -> None:
     tmp = root / f"{_HISTORY_FILE}.tmp"
     tmp.write_text(json.dumps(runs), encoding="utf-8")
     os.replace(tmp, root / _HISTORY_FILE)
+    _count_impact(root, entry, steps)
 
 
 def install_id(data_dir: Path) -> str:

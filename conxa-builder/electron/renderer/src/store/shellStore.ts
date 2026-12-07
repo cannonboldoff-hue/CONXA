@@ -29,7 +29,7 @@ function save(p: PersistedPanels) {
   }
 }
 
-export type SettingsTab = 'account' | 'usage' | 'testing' | 'archived' | 'about'
+export type SettingsTab = 'account' | 'usage' | 'impact' | 'testing' | 'archived' | 'about'
 
 /** `group_id` wins over `group` (a name), so two groups called the same never get mixed up. */
 export type WorkflowDraft = { name?: string; group?: string; group_id?: string; starting_page?: string }

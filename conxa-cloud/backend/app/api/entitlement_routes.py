@@ -80,6 +80,31 @@ def get_usage_compiles(request: Request, workflow_id: str = "", group_id: str = 
     return {"compiles": usage_reports.compiles(principal.workspace_id, workflow_id=workflow_id, group_id=group_id, who=who)}
 
 
+@router.get("/usage/me")
+def get_my_usage(request: Request) -> dict[str, Any]:
+    """What this one person has used this period: finished builds and AI credits (tokens). Never the company's total."""
+    from datetime import datetime
+
+    from app.services.entitlements import _months_before, usage_window_for_billing
+    from app.services.saas import billing_for_workspace
+
+    principal = current_principal(request)
+    who = _who(principal)
+    period, reset_at = usage_window_for_billing(billing_for_workspace(principal.workspace_id))
+    start = _months_before(datetime.fromisoformat(reset_at.replace("Z", "+00:00")), 1).timestamp()
+    builds = [
+        c for c in usage_reports.compiles(principal.workspace_id, who=who, limit=100_000)
+        if c.get("outcome") == "commit" and float(c.get("started_at") or 0) >= start
+    ]
+    by_channel = usage_reports.person_usage(principal.workspace_id, who, period).get("by_channel") or {}
+    return {
+        "period": period,
+        "reset_at": reset_at,
+        "builds_used": len(builds),
+        "ai_credits_used": sum(int(v) for k, v in by_channel.items() if k != "compile"),
+    }
+
+
 @router.get("/usage/compiles/{compile_id}")
 def get_usage_compile(compile_id: str, request: Request) -> dict[str, Any]:
     principal = current_principal(request)

@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { accessMe } from '@/api/accessApi'
 import { useAuth } from '@/contexts/AuthContext'
-import { useShellData } from '@/hooks/useShellData'
 import { ConnectionDot } from '@/components/shell/ConnectionStates'
 import { SyncStatus } from '@/components/shell/SyncStatus'
 import { SidebarTabs } from '@/components/shell/SidebarTabs'
@@ -15,7 +14,6 @@ import { allowedModes, modeForPath } from '@/lib/shellMode'
 import { cn } from '@/lib/utils'
 
 export function Sidebar({ rail }: { rail: boolean }) {
-  const { entitlements } = useShellData()
   const { identity } = useAuth()
   const setSettingsOpen = useShellStore((s) => s.setSettingsOpen)
   const storedMode = useShellStore((s) => s.mode)
@@ -39,10 +37,6 @@ export function Sidebar({ rail }: { rail: boolean }) {
   const subtitle = identity?.name && identity?.org_name ? identity.org_name : 'Local workspace'
   const initials =
     displayName.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || 'DU'
-
-  const compile = entitlements?.meters?.compile_credits
-  const ai = entitlements?.meters?.ai_usage_credits ?? entitlements?.meters?.human_edit_tokens
-  const aiPct = ai && !ai.unlimited && ai.limit ? Math.min(100, Math.round(((ai.used ?? 0) / ai.limit) * 100)) : null
 
   return (
     <aside
@@ -77,17 +71,6 @@ export function Sidebar({ rail }: { rail: boolean }) {
           )}
         </button>
         <SyncStatus compact={rail} />{/* stays mounted in rail mode so background sync never stops */}
-        {!rail && (
-          <div className="px-2.5 pt-1 text-xs text-[#8e8e8e]">
-            {(compile || aiPct !== null) && (
-              <p className="truncate">
-                {compile && compile.remaining != null ? `${compile.remaining} builds` : null}
-                {compile && compile.remaining != null && aiPct !== null ? ' · ' : null}
-                {aiPct !== null ? `AI tokens ${aiPct}% used` : null}
-              </p>
-            )}
-          </div>
-        )}
       </div>
     </aside>
   )

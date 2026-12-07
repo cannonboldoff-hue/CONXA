@@ -40,3 +40,19 @@ export async function fetchEntitlements(): Promise<EntitlementResponse> {
   if (nested?.meters) return nested
   return response ?? {}
 }
+
+export interface MyUsage {
+  reset_at?: string
+  builds_used: number
+  ai_credits_used: number
+}
+
+export const fetchMyUsage = () => cmd<MyUsage>('my_usage')
+
+export interface MyImpact {
+  runs: number
+  saved_seconds: number
+  top: { name: string; runs: number; saved_seconds: number }[]
+}
+
+export const fetchMyImpact = () => cmd<MyImpact>('my_impact')
