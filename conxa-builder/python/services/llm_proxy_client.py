@@ -37,6 +37,7 @@ _DEADLINE_SLACK_S = 5.0
 _INTERACTIVE_TEXT_TASKS = frozenset({
     "workflow_understanding", "timeline_understanding", "clarify_audit", "clarify_question_copy", "fork_question_copy", "chat_map_answer",
     "chat_route_intent", "studio_chat_actions", "thread_summarize", "compile_recap",
+    "bug_report_polish",
 })
 
 

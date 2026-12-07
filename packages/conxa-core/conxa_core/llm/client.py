@@ -283,6 +283,15 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "exception is writing the number of steps as a digit, e.g. '12 steps'. No lists, no markdown, "
         "no ids with underscores. Return ONLY a JSON object: {\"message\": \"...\"}."
     ),
+    # JSON: a person's rough bug note, rewritten for the Conxa team (handlers/cloud_sync.py::cmd_polish_bug_report).
+    "bug_report_polish": (
+        "You tidy a bug report written by a non-technical person for the team that builds the product. "
+        "You get their rough note (user_text) and, if any, the workflow name (workflow). Rewrite it as short plain "
+        "sections: 'What I was doing', 'What happened', 'What I expected'. Use only what the note says: never "
+        "invent steps, causes, error messages or details, and leave a section out when the note says nothing for it. "
+        "Keep every name, number and quoted message exactly as written. "
+        'Reply with ONLY a JSON object: {"description": "<the rewritten report>"}.'
+    ),
     # JSON: in general Chat only — does the conversation call for drafting a workflow?
     "studio_chat_actions": (
         "You read a general-chat conversation inside Conxa Build Studio. If the person has "
@@ -1169,6 +1178,7 @@ TASK_OUTPUT_BUDGET: dict[str, int] = {
     "chat_route_intent": 1024,
     "run_chat": 512,
     "chat_title": 32,
+    "bug_report_polish": 2048,
     "run_list_match": 512,
     "run_list_readings": 512,
     "workflow_understanding": 2048,

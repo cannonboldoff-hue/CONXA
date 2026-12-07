@@ -20,6 +20,7 @@ import { useShellStore } from '@/store/shellStore'
 
 // Pages
 import { GroupPage } from '@/pages/GroupPage'
+import { ReportBugPage } from '@/pages/ReportBugPage'
 import { HumanEditPage } from '@/pages/HumanEditPage'
 import { InspectorPage } from '@/pages/InspectorPage'
 import { HumanEditListPage } from '@/pages/HumanEditListPage'
@@ -402,6 +403,7 @@ export function App() {
             <Route path="/my-workflows/:workspaceId/:skill" element={<MyWorkflowRunPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
             <Route path="/schedule/new" element={<ScheduleNewPage />} />
+            <Route path="/report-bug" element={<ReportBugPage />} />
             <Route path="/settings" element={<OpenSettings />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />
           </Routes>

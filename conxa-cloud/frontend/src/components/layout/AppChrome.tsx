@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import {
-  Bug,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -49,8 +48,6 @@ const NAV = [
   { to: '/audit', label: 'Audit', icon: ClipboardCheck },
   { to: '/usage', label: 'Usage & billing', icon: CreditCard },
 ] as const satisfies readonly { to: string; label: string; icon: typeof Home; badge?: BadgeKey }[]
-
-const BUG = { to: '/report-bug', label: 'Report a bug', icon: Bug } as const
 
 function ProductMark() {
   return (
@@ -116,9 +113,6 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
       {NAV.map((item) => (
         <NavLink key={item.to} item={item} collapsed={collapsed} onNavigate={onNavigate} count={'badge' in item ? counts?.[item.badge] : undefined} />
       ))}
-      <div className="mt-auto pb-2 pt-3">
-        <NavLink item={BUG} collapsed={collapsed} onNavigate={onNavigate} />
-      </div>
     </nav>
   )
 }

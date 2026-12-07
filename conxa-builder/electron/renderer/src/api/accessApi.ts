@@ -36,6 +36,11 @@ export type SyncResult = {
 
 export const accessMe = () => cmd<{ me: Me }>('access_me').then((r) => r.me)
 export const mySubmissions = () => cmd<{ workflows: Record<string, Submission> }>('my_submissions')
+export type BugAttachment = { filename: string; content_type: string; content_base64: string }
+export const reportBug = (body: { description: string; contact_email: string; attachments: BugAttachment[]; workflow_id?: string }) =>
+  cmd('report_bug', body)
+export const polishBugReport = (body: { description: string; workflow_id?: string }) =>
+  cmd<{ description: string }>('polish_bug_report', body)
 export const syncNow = () => cmd<SyncResult>('sync_now')
 export const syncResolve = (bundle_id: string, keep: 'mine' | 'theirs') => cmd('sync_resolve', { bundle_id, keep })
 

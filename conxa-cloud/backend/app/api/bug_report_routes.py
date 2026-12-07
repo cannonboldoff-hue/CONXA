@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["bug-reports"])
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-_MAX_ATTACHMENTS = 5
+_MAX_ATTACHMENTS = 6  # five of the person's files plus one workflow bundle
 
 
 class BugReportAttachment(BaseModel):

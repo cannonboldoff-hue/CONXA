@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -13,6 +14,55 @@ logger = logging.getLogger(__name__)
 
 # One sync at a time: two would write the same files.
 _SYNC_LOCK = threading.Lock()
+
+
+# Raw bytes the whole report may carry (the cloud refuses more than 25 MB).
+_BUNDLE_BUDGET = 24 * 1024 * 1024
+# Anything whose name has one of these never goes into a bug report: saved sign-ins and secrets.
+_NEVER_SEND = ("auth", "storage_state", "storagestate", "credential", "cookie", "secret", "password", ".env", "download")
+
+
+def _workflow_bundle(workflow: Any, budget: int) -> tuple[dict[str, str], str]:
+    """One zip of a workflow: its record, built steps, recording folder and chats. Small files first; what does
+    not fit (usually the screen video) is named in the note. Saved sign-ins and secrets are never included."""
+    import base64
+    import io
+    import zipfile
+    from pathlib import Path
+
+    from conxa_core.config import settings
+    from conxa_core.storage.json_store import read_skill
+
+    folders = [("workflow", settings.data_dir / "workflows" / workflow.id)]
+    if workflow.session_id:
+        folders.append(("recording", settings.data_dir / "sessions" / workflow.session_id))
+    found: list[tuple[int, str, Path]] = []
+    for label, root in folders:
+        for path in root.rglob("*") if root.is_dir() else []:
+            rel = path.relative_to(root)
+            if path.is_file() and not any(bad in part.lower() for part in rel.parts for bad in _NEVER_SEND):
+                found.append((path.stat().st_size, f"{label}/{rel.as_posix()}", path))
+    found.sort(key=lambda f: f[0])
+
+    buf = io.BytesIO()
+    left_out: list[str] = []
+    used = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("workflow.json", workflow.model_dump_json(indent=2))
+        skill = read_skill(workflow.skill_id) if workflow.skill_id else None
+        if skill is not None:
+            zf.writestr("skill.json", json.dumps(skill, indent=2, default=str))
+        for size, name, path in found:
+            if used + size > max(budget, 0) - 64 * 1024:
+                left_out.append(name)
+                continue
+            zf.write(path, name)
+            used += size
+    note = f"{len(found) - len(left_out)} files from its folders included."
+    if left_out:
+        note += f" Left out because the report was too big: {', '.join(left_out[:8])}" + (" and more." if len(left_out) > 8 else ".")
+    return ({"filename": f"workflow-{workflow.id}.zip", "content_type": "application/zip",
+             "content_base64": base64.b64encode(buf.getvalue()).decode()}, note)
 
 
 class CloudSyncMixin:
@@ -35,9 +85,57 @@ class CloudSyncMixin:
         """Roles and group permissions of the signed-in person, as the cloud holds them."""
         return {"me": self._cloud_json("/api/v1/me")}
 
+    def cmd_my_usage(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Builds and AI credits this one person has used this period (never the company's total)."""
+        return self._cloud_json("/api/v1/usage/me")
+
     def cmd_my_submissions(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Review status of what was sent: waiting, rejected (with the reason) or live."""
         return self._cloud_json("/api/v1/me/submissions")
+
+    def cmd_polish_bug_report(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """The person's rough note, rewritten clearly by the AI. Nothing is sent to the Conxa team."""
+        from conxa_compile.llm.client import call_llm
+        from conxa_core.storage.workflow_store import get_workflow
+
+        description = str(payload.get("description") or "").strip()
+        if not description:
+            raise _CommandError("invalid_payload", "Describe the problem first.")
+        wf_id = str(payload.get("workflow_id") or "").strip()
+        workflow = get_workflow(wf_id) if wf_id else None
+        self._install_proxy_router(usage_class="ai_credits", workflow=workflow)
+        try:
+            data = call_llm("bug_report_polish", {"user_text": description[:8000], "workflow": workflow.name if workflow else ""}, 30_000)
+        except Exception as exc:  # noqa: BLE001 -- every AI failure is told in plain words
+            code, message = self._llm_error(exc)
+            raise _CommandError(code, message) from exc
+        better = str((data or {}).get("description") or "").strip() if isinstance(data, dict) else ""
+        if not better:
+            raise _CommandError("llm_no_output", "The AI gave no answer. Your text is unchanged.")
+        return {"description": better[:9000]}
+
+    def cmd_report_bug(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Send a problem report (text, contact email, files, optionally one whole workflow) to the Conxa team."""
+        description = str(payload.get("description") or "").strip()
+        if not description:
+            raise _CommandError("invalid_payload", "Describe the problem first.")
+        attachments = list(payload.get("attachments") or [])
+        wf_id = str(payload.get("workflow_id") or "").strip()
+        if wf_id:
+            from conxa_core.storage.workflow_store import get_workflow
+
+            workflow = get_workflow(wf_id)
+            if workflow is None:
+                raise _CommandError("not_found", "That workflow could not be found.")
+            used = sum(len(str(a.get("content_base64") or "")) * 3 // 4 for a in attachments)
+            bundle, note = _workflow_bundle(workflow, _BUNDLE_BUDGET - used)
+            attachments.append(bundle)
+            description = "\n\n".join([description[:9000], "--- Workflow attached ---", f"{workflow.name} ({workflow.id})\n{note}"])
+        return self._cloud_json("/api/v1/bug-reports", method="POST", body={
+            "description": description[:10_000],
+            "contact_email": str(payload.get("contact_email") or ""),
+            "attachments": attachments,
+        })
 
     def cmd_compile_usage(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """What each compile of one workflow used (video, screenshot and text tokens)."""

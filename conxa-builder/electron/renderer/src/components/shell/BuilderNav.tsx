@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { Map as MapIcon, Plus, Search, ChevronDown, ChevronRight } from 'lucide-react'
+import { Bug, Map as MapIcon, Plus, Search, ChevronDown, ChevronRight } from 'lucide-react'
 import { WorkflowMenu } from '@/components/WorkflowMenu'
 import { groupReviewLabel } from '@/api/groupsApi'
 import { useWorkflowMarks } from '@/hooks/useWorkflowMarks'
@@ -125,6 +125,9 @@ export function BuilderNav({ rail }: { rail: boolean }) {
           </div>
         </section>
       </div>
+      <nav className="px-2 pb-2" aria-label="Help">
+        <NavItem to="/report-bug" icon={Bug} label="Report a bug" rail={rail} />
+      </nav>
     </>
   )
 }
