@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**"Go to Conxa download" now opens the download page — 2026-12-07**
+On the screen shown to invited people, the "Go to Conxa download" button opened the help pages. It now opens the download page, so they can get the app in one click. This takes effect once the website is deployed again.
+— 2026-12-07
+
 **People without a company were stuck on the company setup form — 2026-12-07**
 An invited person signing in on the website was shown the "Tell us about your company" form, and a new company could not be created from it either. The website was turning back its own questions to the server for anyone without a company. It no longer does, so invited people are told to use the Conxa app. This takes effect once the website is deployed again.
 — 2026-12-07

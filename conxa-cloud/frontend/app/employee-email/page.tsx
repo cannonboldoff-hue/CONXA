@@ -15,7 +15,7 @@ export default function EmployeeEmailPage() {
         <p className="mt-2 text-sm text-zinc-300">The cloud dashboard is only for company admins. To sign in here, please use a different email address.</p>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row">
           <Button className="min-h-11 bg-cyan-400 text-black hover:bg-cyan-300 sm:min-h-8" onClick={() => signOut({ redirectUrl: '/sign-in' })}>Use a different email</Button>
-          <Button variant="outline" className="min-h-11 sm:min-h-8" asChild><Link href="/docs">Go to Conxa download</Link></Button>
+          <Button variant="outline" className="min-h-11 sm:min-h-8" asChild><Link href="/download">Go to Conxa download</Link></Button>
         </div>
       </div>
     </main>
