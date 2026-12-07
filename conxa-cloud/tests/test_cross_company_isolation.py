@@ -113,7 +113,7 @@ def test_subscription_verify_refuses_another_companys_subscription_and_unpaid_ow
         status = "ACTIVE"
 
         def json(self):
-            return {"subscription": {"status": self.status, "planId": "plan_pro"}}
+            return {"subscription_status": self.status, "plan_details": {"plan_id": "plan_pro"}}
 
     resp = _Resp()
     with patch.object(settings, "cashfree_app_id", "cf_app"), patch.object(settings, "cashfree_business_plan_id", "plan_pro"), \

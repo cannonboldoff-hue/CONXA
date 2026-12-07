@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Choosing a paid plan now opens the payment page — 2026-12-07**
+Choosing a plan showed "The plan could not be started" because Conxa was still using the payment company's old system, which turned it away. Plans, add-ons and cancelling now use the current system, and the payment page gets the phone number from your company details. This takes effect once the website and server are deployed again; it has not yet been tried with a real test payment.
+— 2026-12-07
+
+**The tiny stray arrows beside the page tabs are gone — 2026-12-07**
+On the Fleet page, two small up and down arrows showed next to the row of tabs and did nothing useful. They are removed, on every website page that has the same kind of tabs. This takes effect once the website is deployed again.
+— 2026-12-07
+
 **The phone number box on the company form is usable again — 2026-12-07**
 The country code list stretched across the whole row and squeezed the phone number box into a sliver. The code list is now small, and the position list says "Founder or Co-Founder" instead of "Owner or partner". This takes effect once the website is deployed again.
 — 2026-12-07

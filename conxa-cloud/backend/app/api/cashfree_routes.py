@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,9 +36,11 @@ router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
 
 # Cashfree Subscriptions v1 API (subscription-plans / subscriptions/nonSeamless)
 _CF_BASE = {
-    "PROD": "https://api.cashfree.com",
-    "TEST": "https://sandbox.cashfree.com",
+    "PROD": "https://api.cashfree.com/pg",
+    "TEST": "https://sandbox.cashfree.com/pg",
 }
+_CF_API_VERSION = "2025-01-01"
+_CF_ENDED = ("CANCELLED", "CUSTOMER_CANCELLED", "EXPIRED", "COMPLETED", "ON_HOLD")
 
 
 def _plan_features(tier: str) -> list[str]:
@@ -146,8 +149,9 @@ def _cf_headers() -> dict[str, str]:
     if not settings.cashfree_app_id or not settings.cashfree_secret_key:
         raise HTTPException(status_code=500, detail="Cashfree credentials not configured")
     return {
-        "X-Client-Id": settings.cashfree_app_id,
-        "X-Client-Secret": settings.cashfree_secret_key,
+        "x-client-id": settings.cashfree_app_id.strip(),
+        "x-client-secret": settings.cashfree_secret_key.strip(),
+        "x-api-version": _CF_API_VERSION,
         "Content-Type": "application/json",
     }
 
@@ -234,34 +238,33 @@ def _addon_for_plan_id(plan_id: str) -> str | None:
     return None
 
 
-def _record_addon(workspace_id: str, sub_reference_id: str, addon: str, active: bool) -> None:
+def _record_addon(workspace_id: str, subscription_id: str, addon: str, active: bool) -> None:
     """Keep one row per add-on subscription on billing; an ended one is removed. Never touches the plan."""
     addons = dict(billing_for_workspace(workspace_id).get("addons") or {})
     if active:
-        addons[sub_reference_id] = {"addon": addon, "status": "active"}
+        addons[subscription_id] = {"addon": addon, "status": "active"}
     else:
-        addons.pop(sub_reference_id, None)
+        addons.pop(subscription_id, None)
     upsert_billing(workspace_id, {"addons": addons})
 
 
 def _parse_next_charge(subscription: dict[str, Any]) -> int | None:
-    """Parse next charge timestamp from Cashfree subscription (YYYY-MM-DD HH:MM:SS format)."""
-    for key in ("nextChargeOn", "expiresOn", "next_payment_time"):
+    """The next charge time of a Cashfree subscription, else its expiry (ISO 8601)."""
+    for key in ("next_schedule_date", "subscription_expiry_time"):
         value = subscription.get(key)
         if not value:
             continue
         try:
-            # Cashfree v1 format: "2024-02-01 00:00:00"
-            dt = datetime.strptime(str(value), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-            return int(dt.timestamp())
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         except ValueError:
-            try:
-                # ISO format fallback
-                dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-                return int(dt.timestamp())
-            except (ValueError, AttributeError):
-                pass
+            continue
+        return int((dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)).timestamp())
     return None
+
+
+def _cf_cancel(subscription_id: str) -> httpx.Response:
+    return _cf_request("POST", f"/subscriptions/{subscription_id}/manage",
+                       json={"subscription_id": subscription_id, "action": "CANCEL"})
 
 
 def _exception_detail(exc: Exception) -> str:
@@ -288,7 +291,7 @@ def _cancel_replaced_subscription(workspace_id: str, new_reference_id: str) -> N
     if not old or old == new_reference_id or not settings.cashfree_app_id:
         return
     try:
-        resp = _cf_request("POST", f"/api/v2/subscriptions/{old}/cancel")
+        resp = _cf_cancel(old)
         if resp.status_code not in (200, 201):
             logger.error("cashfree_old_subscription_not_cancelled workspace_id=%s id=%s response=%s",
                          workspace_id, old, resp.text[:300])
@@ -316,17 +319,17 @@ def _ensure_plan(tier: str, interval: str = "monthly") -> str:
     info = _product_info(tier)
     plan_id = f"conxa_{tier}_{interval}"
     try:
-        resp = _cf_request("POST", "/api/v2/subscription-plans", json={
-            "planId": plan_id,
-            "planName": f"Conxa {info['name']} Plan ({interval})",
-            "type": "PERIODIC",
-            "recurringAmount": _amount(tier, interval),
-            "maxAmount": _amount(tier, interval),
-            "intervals": 1,
-            "intervalType": "YEAR" if interval == "annual" else "MONTH",
+        resp = _cf_request("POST", "/plans", json={
+            "plan_id": plan_id,
+            "plan_name": f"Conxa {info['name']} ({interval})"[:40],
+            "plan_type": "PERIODIC",
+            "plan_currency": info["currency"],
+            "plan_recurring_amount": _amount(tier, interval),
+            "plan_max_amount": _amount(tier, interval),
+            "plan_intervals": 1,
+            "plan_interval_type": "YEAR" if interval == "annual" else "MONTH",
         })
-        body = resp.json() if resp.content else {}
-        if resp.status_code not in (200, 201) and body.get("status") != "OK":
+        if resp.status_code not in (200, 201):
             # 409 means plan already exists — treat as success
             if resp.status_code != 409:
                 logger.error("cashfree_plan_create_failed tier=%s response=%s", tier, resp.text)
@@ -369,7 +372,7 @@ def cancel_subscription(principal: Principal = Depends(current_principal)) -> di
     subscription_id = str(billing.get("subscription_id") or "")
     if not subscription_id or billing.get("status") != "active":
         raise HTTPException(status_code=409, detail="no_active_subscription")
-    resp = _cf_request("POST", f"/api/v2/subscriptions/{subscription_id}/cancel")
+    resp = _cf_cancel(subscription_id)
     if resp.status_code not in (200, 201):
         logger.error("cashfree_cancel_failed workspace_id=%s response=%s", principal.workspace_id, resp.text[:300])
         raise HTTPException(status_code=502, detail="cashfree_cancel_failed")
@@ -377,10 +380,9 @@ def cancel_subscription(principal: Principal = Depends(current_principal)) -> di
     longest = now + (367 if billing.get("billing_interval") == "annual" else 32) * 86400
     end = int(billing.get("current_period_end") or 0)
     if end <= now:  # no date kept from the payment notice: ask Cashfree before assuming nothing is left
-        looked = _cf_request("GET", f"/api/v2/subscriptions/{subscription_id}")
+        looked = _cf_request("GET", f"/subscriptions/{subscription_id}")
         if looked.status_code == 200:
-            found = looked.json() if looked.content else {}
-            end = _parse_next_charge(found.get("subscription") or found) or 0
+            end = _parse_next_charge(looked.json() if looked.content else {}) or 0
     # A missing next-charge date falls back to Cashfree's expiry far in the future: never keep a plan past one period.
     end = min(end, longest)
     if end > now:
@@ -395,7 +397,7 @@ async def create_subscription(
     body: dict[str, str],
     principal: Principal = Depends(current_principal),
 ) -> dict[str, Any]:
-    """Create a Cashfree subscription for a tier. Returns subscription_id and auth_link."""
+    """Create a Cashfree subscription for a tier. Returns subscription_id and the checkout session."""
     require_admin(principal)
     tier = _normalize_tier(body.get("tier", ""))
     if tier not in ("starter", "company", "pro"):
@@ -429,44 +431,40 @@ def _start_checkout(
         customer_email = body.get("customer_email") or access.email_for(principal)
         if not customer_email:
             raise HTTPException(status_code=422, detail="customer_email_required")
-        # ponytail: no real phone number source exists anywhere in this system
-        # yet (Principal carries no phone field, Clerk's session doesn't require
-        # one). Cashfree's API requires a value, so this stays a placeholder
-        # until checkout collects a real one — add when Cashfree checkout gets
-        # its own phone-collection step.
-        customer_phone = body.get("customer_phone") or "9999999999"
-        return_url = f"{settings.app_url}/billing"
-        resp = _cf_request("POST", "/api/v2/subscriptions/nonSeamless/subscription", json={
-            "subscriptionId": sub_id,
-            "planId": plan_id,
-            "authAmount": amount,
-            "customerEmail": customer_email,
-            "customerPhone": customer_phone,
-            "customerName": principal.workspace_id,
-            "returnUrl": return_url,
-            "expiresOn": "2099-12-31 00:00:00",
-            "notificationChannels": ["EMAIL"],
+        # Cashfree needs a phone number: the admin gave one on the company form.
+        profile = access.get_settings(principal.workspace_id).get("profile") or {}
+        digits = re.sub(r"\D", "", str(body.get("customer_phone") or profile.get("phone") or ""))
+        resp = _cf_request("POST", "/subscriptions", json={
+            "subscription_id": sub_id,
+            "customer_details": {
+                "customer_name": principal.workspace_name or principal.workspace_id,
+                "customer_email": customer_email,
+                "customer_phone": digits[-10:] or "9999999999",
+            },
+            "plan_details": {"plan_id": plan_id},
+            # The first period is paid while approving the mandate.
+            "authorization_details": {"authorization_amount": amount, "authorization_amount_refund": False},
+            "subscription_meta": {"return_url": f"{settings.app_url}/billing", "notification_channel": ["EMAIL"]},
+            "subscription_expiry_time": "2099-12-31T00:00:00+05:30",
         })
         if resp.status_code not in (200, 201):
             raise HTTPException(
                 status_code=500,
                 detail=f"cashfree_subscription_create_failed: {resp.text}",
             )
-        body_json = resp.json() if resp.content else {}
-        data = body_json.get("data") or {}
-        sub_reference_id = str(data.get("subReferenceId") or "")
-        if not sub_reference_id:
-            raise HTTPException(status_code=500, detail=f"cashfree_no_reference_id: {resp.text}")
-        # Webhooks only carry Cashfree's subReferenceId (cf_planId is not a documented
-        # webhook field), so remember workspace/tier here for lookup on webhook delivery.
-        db_set("cashfree_sub_workspace", sub_reference_id, {
+        session_id = str((resp.json() if resp.content else {}).get("subscription_session_id") or "")
+        if not session_id:
+            raise HTTPException(status_code=500, detail=f"cashfree_no_session_id: {resp.text}")
+        # Remember workspace/tier for verify and for webhook delivery.
+        db_set("cashfree_sub_workspace", sub_id, {
             "workspace_id": principal.workspace_id,
             "interval": interval,
             **mapping_extra,
         })
         return {
-            "subscription_id": sub_reference_id,
-            "auth_link": data.get("authLink", ""),
+            "subscription_id": sub_id,
+            "session_id": session_id,
+            "checkout_mode": "production" if _cf_base() == _CF_BASE["PROD"] else "sandbox",
             "plan_id": plan_id,
             "amount": amount,
             "currency": info["currency"],
@@ -503,19 +501,12 @@ async def verify_subscription(
     if not settings.cashfree_app_id:
         raise HTTPException(status_code=500, detail="Cashfree credentials not configured")
     try:
-        resp = _cf_request(
-            "GET",
-            f"/api/v2/subscriptions/{subscription_id}",
-        )
+        resp = _cf_request("GET", f"/subscriptions/{subscription_id}")
         if resp.status_code != 200:
             raise HTTPException(status_code=400, detail=f"subscription_fetch_failed: {resp.text}")
-        body_json = resp.json() if resp.content else {}
-        subscription = body_json.get("subscription") or body_json
-        status = str(
-            subscription.get("status") or subscription.get("subStatus")
-            or subscription.get("subscriptionStatus") or ""
-        ).upper()
-        plan_id = str(subscription.get("planId") or "")
+        subscription = resp.json() if resp.content else {}
+        status = str(subscription.get("subscription_status") or "").upper()
+        plan_id = str((subscription.get("plan_details") or {}).get("plan_id") or "")
         addon = str(mapping.get("addon") or "") or _addon_for_plan_id(plan_id)
         if addon:
             # An add-on is its own subscription: it never changes the plan or cancels the plan's subscription.
@@ -612,13 +603,19 @@ async def subscribe_addon(
     return _start_checkout(principal, addon, interval, body, {"addon": addon})
 
 
-def _cf_webhook_signature(payload: dict[str, Any], secret: str) -> str:
-    """Cashfree subscriptions v1 webhook signature: sort cf_-prefixed fields
-    alphabetically, concatenate key+value with no delimiter, HMAC-SHA256 with
-    the webhook secret, base64-encode."""
-    cf_fields = {k: v for k, v in payload.items() if k.startswith("cf_")}
-    message = "".join(f"{k}{payload[k]}" for k in sorted(cf_fields))
-    digest = hmac.new(secret.encode(), message.encode(), hashlib.sha256).digest()
+def _fetch_next_charge(subscription_id: str) -> int | None:
+    """A payment notice carries no next-charge date, so ask. Best effort: the plan matters more."""
+    try:
+        resp = _cf_request("GET", f"/subscriptions/{subscription_id}")
+        return _parse_next_charge(resp.json()) if resp.status_code == 200 else None
+    except Exception:  # noqa: BLE001
+        logger.exception("cashfree_next_charge_lookup_failed id=%s", subscription_id)
+        return None
+
+
+def _cf_webhook_signature(timestamp: str, body: bytes, secret: str) -> str:
+    """Cashfree webhook signature: base64 HMAC-SHA256 of the timestamp followed by the raw body."""
+    digest = hmac.new(secret.encode(), timestamp.encode() + body, hashlib.sha256).digest()
     return base64.b64encode(digest).decode()
 
 
@@ -634,44 +631,44 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
     # Public route (Cashfree sends no Clerk token), so the signature is the only gate: fail closed.
     if not settings.cashfree_webhook_secret:
         raise HTTPException(status_code=503, detail="webhook_not_configured")
-    expected = _cf_webhook_signature(payload, settings.cashfree_webhook_secret)
-    received_sig = payload.get("signature", "")
-    if not received_sig or not hmac.compare_digest(expected, received_sig):
+    timestamp = request.headers.get("x-webhook-timestamp", "")
+    received_sig = request.headers.get("x-webhook-signature", "").encode()
+    # Cashfree signs with the API secret key; a separately issued webhook secret is accepted too.
+    keys = [k.strip() for k in (settings.cashfree_secret_key, settings.cashfree_webhook_secret) if k.strip()]
+    if not any(hmac.compare_digest(_cf_webhook_signature(timestamp, body, k).encode(), received_sig) for k in keys):
         raise HTTPException(status_code=400, detail="invalid_signature")
 
-    event_type = payload.get("cf_event", "")
-    sub_reference_id = str(payload.get("cf_subReferenceId") or "")
-    subscription_id = str(payload.get("cf_subscriptionId") or "")
-    plan_id = str(payload.get("cf_planId") or "")
-    status = str(
-        payload.get("cf_status") or payload.get("cf_subscriptionStatus") or ""
-    ).upper()
-    mapping = db_get("cashfree_sub_workspace", sub_reference_id) or {}
+    event_type = payload.get("type", "")
+    data = payload.get("data") or {}
+    details = data.get("subscription_details") or {}
+    subscription_id = str(details.get("subscription_id") or data.get("subscription_id") or "")
+    plan_id = str((data.get("plan_details") or {}).get("plan_id") or "")
+    status = str(details.get("subscription_status") or "").upper()
+    mapping = db_get("cashfree_sub_workspace", subscription_id) or {}
     workspace_id = mapping.get("workspace_id", "")
 
-    activated = event_type == "SUBSCRIPTION_NEW_PAYMENT" or (
-        event_type == "SUBSCRIPTION_STATUS_CHANGE" and status == "ACTIVE"
+    activated = event_type == "SUBSCRIPTION_PAYMENT_SUCCESS" or (
+        event_type == "SUBSCRIPTION_STATUS_CHANGED" and status == "ACTIVE"
     )
     addon = str(mapping.get("addon") or "") or _addon_for_plan_id(plan_id)
-    ended = event_type == "SUBSCRIPTION_PAYMENT_CANCELLED" or (
-        event_type == "SUBSCRIPTION_STATUS_CHANGE" and status in ("CANCELLED", "EXPIRED", "ONHOLD")
-    )
-    if addon and workspace_id and sub_reference_id and (activated or ended):
+    ended = event_type == "SUBSCRIPTION_STATUS_CHANGED" and status in _CF_ENDED
+    if addon and workspace_id and (activated or ended):
         # An add-on is its own subscription: it is recorded or removed, and the plan is never touched.
         try:
-            _record_addon(workspace_id, sub_reference_id, addon, activated)
+            _record_addon(workspace_id, subscription_id, addon, activated)
         except Exception as exc:
             logger.exception("cashfree_webhook_addon_update_failed event=%s workspace_id=%s", event_type, workspace_id)
             raise HTTPException(status_code=502, detail="webhook_addon_update_failed") from exc
         return {"received": True}
     if activated:
-        if workspace_id and sub_reference_id:
+        if workspace_id:
             try:
                 tier = _tier_for_plan_id(plan_id) or _normalize_tier(mapping.get("tier", ""))
                 if tier and tier != "free":
                     current = str(billing_for_workspace(workspace_id).get("subscription_id") or "")
-                    if current and current != sub_reference_id:
-                        _cancel_replaced_subscription(workspace_id, sub_reference_id)
+                    if current and current != subscription_id:
+                        _cancel_replaced_subscription(workspace_id, subscription_id)
+                    charged = _parse_next_charge(details) or _fetch_next_charge(subscription_id)
                     upsert_billing(
                         workspace_id,
                         {
@@ -679,10 +676,9 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
                             "cancel_at_period_end": False,
                             "billing_interval": mapping.get("interval") or _interval_for_plan_id(plan_id),
                             "status": "active",
-                            "subscription_id": sub_reference_id,
+                            "subscription_id": subscription_id,
                             # A notice without a date must not erase the one already known.
-                            **({"current_period_end": charged} if (charged := _parse_next_charge(
-                                {k.removeprefix("cf_"): v for k, v in payload.items()})) else {}),
+                            **({"current_period_end": charged} if charged else {}),
                         },
                     )
             except Exception as exc:
@@ -697,16 +693,14 @@ async def handle_cashfree_webhook(request: Request) -> dict[str, bool]:
                 # plan never upgraded, with nothing to prompt a retry. A non-2xx
                 # makes Cashfree's own retry schedule do the recovery.
                 raise HTTPException(status_code=502, detail="webhook_billing_update_failed") from exc
-    elif event_type == "SUBSCRIPTION_PAYMENT_CANCELLED" or (
-        event_type == "SUBSCRIPTION_STATUS_CHANGE" and status in ("CANCELLED", "EXPIRED", "ONHOLD")
-    ):
+    elif ended:
         billing = billing_for_workspace(workspace_id) if workspace_id else {}
         current = str(billing.get("subscription_id") or "")
         if billing.get("cancel_at_period_end") and int(billing.get("current_period_end") or 0) > time.time():
             logger.info("cashfree_cancel_waits_for_period_end workspace_id=%s", workspace_id)
-        elif current and current != sub_reference_id:
+        elif current and current != subscription_id:
             # The cancel of a subscription this workspace already replaced: nothing to downgrade.
-            logger.info("cashfree_stale_cancel_ignored workspace_id=%s id=%s", workspace_id, sub_reference_id)
+            logger.info("cashfree_stale_cancel_ignored workspace_id=%s id=%s", workspace_id, subscription_id)
         elif workspace_id:
             try:
                 upsert_billing(

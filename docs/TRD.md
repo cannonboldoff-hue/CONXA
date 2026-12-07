@@ -252,9 +252,9 @@ Everything is under `/api/v1/` except health checks and the permanent telemetry 
 
 | Route | Purpose | Auth |
 |---|---|---|
-| `POST /api/v1/subscriptions/create` | Create Cashfree subscription → `auth_link` | Clerk JWT |
+| `POST /api/v1/subscriptions/create` | Create Cashfree subscription → `session_id` for Cashfree checkout | Clerk JWT |
 | `POST /api/v1/subscriptions/addons/subscribe` | Start an add-on subscription `{addon, interval}` (Small/Medium/Large bundle monthly; privacy monthly or yearly). 409 `addon_needs_paid_plan`, `privacy_already_included`, `privacy_already_active`; 400 `unknown_addon` | admin / Clerk JWT |
-| `POST /api/v1/subscriptions/webhooks/cashfree` | Subscription webhook; HMAC over sorted `cf_` fields. Public at the sign-in gate; fails closed (503 `webhook_not_configured` with no secret, 400 `invalid_signature` on a missing or wrong signature) | Webhook secret |
+| `POST /api/v1/subscriptions/webhooks/cashfree` | Subscription webhook; HMAC over timestamp + raw body. Public at the sign-in gate; fails closed (503 `webhook_not_configured` with no secret, 400 `invalid_signature` on a missing or wrong signature) | Webhook secret |
 | `GET /api/v1/subscriptions/addons` | Add-on catalog (three bundles and privacy, plan-like shape) | Clerk JWT |
 
 **Also documented elsewhere in this file**
@@ -301,7 +301,7 @@ Two hazards: the unversioned and versioned installer routes share one FastAPI pa
 
 Cashfree (`app/api/cashfree_routes.py`, mounted at `/api/v1/subscriptions`).
 
-- **Subscriptions:** `POST /create` calls Cashfree's non-seamless subscription API and returns `auth_link`. Workspace↔subscription↔tier mapping lives in `cashfree_sub_workspace` KV, because webhooks carry only the subscription reference. `POST /verify` resolves the tier from `planId`. Activation/charge webhooks persist `current_period_end`, so paid usage windows reset on the payment date.
+- **Subscriptions:** `POST /create` calls Cashfree's `/pg/subscriptions` API (version 2025-01-01) and returns a session the website opens with Cashfree's browser script. Workspace↔subscription↔tier mapping lives in `cashfree_sub_workspace` KV, because Cashfree does not know the workspace. `POST /verify` resolves the tier from `plan_details.plan_id`. Activation/charge webhooks persist `current_period_end`, so paid usage windows reset on the payment date.
 - **Add-ons** are separate Cashfree subscriptions (`POST /addons/subscribe`), recorded in `billing["addons"][sub_ref] = {addon, status}` by `verify_subscription` and the webhook; they never change `plan` or its own subscription. Bundles (`addon_small/medium/large`: +5/+15/+50 computers, +20/+60/+150 builds, +2M/+6M/+15M AI tokens) add to the limits only on a paid plan. `privacy` sets `data_privacy` on Office and Company (Business and Enterprise include it; nothing consumes it yet). Plan ids: one env var per product and interval (`CASHFREE_COMPANY_PLAN_ID`, `CASHFREE_ADDON_*_PLAN_ID`, `CASHFREE_PRIVACY_*PLAN_ID`). The old one-time packs and `credit_wallet` balances still spend down.
 
 Contracts: `docs/Backend-Schema.md` §5.4.

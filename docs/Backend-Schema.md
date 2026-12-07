@@ -2264,11 +2264,12 @@ Request:
 
 `tier` accepts `starter`, `pro`, or one of the compile-credit add-on tiers (see below — `enterprise` is
 sales-assisted, never self-serve checkout). Calls Cashfree's
-`POST /api/v2/subscriptions/nonSeamless/subscription` server-side and returns:
+`POST /pg/subscriptions` (header `x-api-version: 2025-01-01`) server-side and returns:
 ```json
 {
-  "subscription_id": "<Cashfree subReferenceId>",
-  "auth_link": "https://payments.cashfree.com/...",
+  "subscription_id": "conxa_<workspace>_<tier>_<epoch>",
+  "session_id": "<Cashfree subscription_session_id>",
+  "checkout_mode": "sandbox",
   "plan_id": "<Cashfree planId>",
   "amount": 19999,
   "currency": "INR",
@@ -2276,7 +2277,7 @@ sales-assisted, never self-serve checkout). Calls Cashfree's
 }
 ```
 
-The workspace↔subscription↔tier mapping is stored server-side in the `cashfree_sub_workspace` KV namespace (keyed by `subReferenceId`) for later webhook lookup, since Cashfree webhooks only carry the subscription reference id, not the originating workspace. The frontend redirects the user to `auth_link` to complete payment.
+The workspace↔subscription↔tier mapping is stored server-side in the `cashfree_sub_workspace` KV namespace (keyed by our `subscription_id`) for later webhook lookup, since Cashfree does not know the originating workspace. The frontend opens checkout with Cashfree's browser script (`subscriptionsCheckout`, `session_id`, `checkout_mode`).
 
 **Compile credit add-ons** (rewritten 2026-08-22 - four self-serve SKUs, each a ONE-TIME purchase
 via a Cashfree Payment Link; catalog in `entitlements.ADDON_TIERS`):
@@ -2327,7 +2328,7 @@ Stops renewal. Returns `{"cancelled": true, "ends_at": <epoch|null>}`. The paid 
 
 Request:
 ```json
-{"subscription_id": "<Cashfree subReferenceId>"}
+{"subscription_id": "<subscription_id from create>"}
 ```
 
 Response:
@@ -2335,11 +2336,11 @@ Response:
 {"success": true}
 ```
 
-The subscription must belong to the caller's workspace (the `cashfree_sub_workspace` mapping written at checkout): another workspace's, or an unknown, id returns 403 `subscription_forbidden` before Cashfree is called. Fetches `GET /api/v2/subscriptions/{subscription_id}` from Cashfree, resolves the tier from the returned `planId`, and only when the status is `ACTIVE` upserts the billing record (`plan`, `status: "active"`, `subscription_id`, `current_period_end`); any other status returns 400 `subscription_not_active` and changes nothing.
+The subscription must belong to the caller's workspace (the `cashfree_sub_workspace` mapping written at checkout): another workspace's, or an unknown, id returns 403 `subscription_forbidden` before Cashfree is called. Fetches `GET /pg/subscriptions/{subscription_id}` from Cashfree, resolves the tier from the returned `plan_details.plan_id`, and only when `subscription_status` is `ACTIVE` upserts the billing record (`plan`, `status: "active"`, `subscription_id`, `current_period_end`); any other status returns 400 `subscription_not_active` and changes nothing.
 
 **POST /api/v1/subscriptions/webhooks/cashfree**
 
-Cashfree webhook endpoint. Public at the sign-in gate (Cashfree sends no Clerk token) and fail-closed: no `cashfree_webhook_secret` configured returns 503 `webhook_not_configured`, a missing or wrong signature returns 400 `invalid_signature` (the `cashfree-orders` webhook follows the same rules). The signature is verified by sorting all `cf_`-prefixed payload fields, concatenating `key+value` pairs, and comparing against the provided signature using the shared secret (`_cf_webhook_signature()`). Activation/charge events refresh `current_period_end`; cancellation clears it.
+Cashfree webhook endpoint. Public at the sign-in gate (Cashfree sends no Clerk token) and fail-closed: no `cashfree_webhook_secret` configured returns 503 `webhook_not_configured`, a missing or wrong signature returns 400 `invalid_signature` (the `cashfree-orders` webhook follows the same rules). The signature is base64 HMAC-SHA256 of `x-webhook-timestamp` + raw body, sent in `x-webhook-signature` (`_cf_webhook_signature()`), keyed by the API secret key or `CASHFREE_WEBHOOK_SECRET`. Handled types: `SUBSCRIPTION_PAYMENT_SUCCESS` and `SUBSCRIPTION_STATUS_CHANGED`; the Cashfree dashboard must send webhook version 2025-01-01. Activation/charge events refresh `current_period_end`; cancellation clears it.
 
 ### 5.5 LLM Proxy Usage Class
 
@@ -3390,7 +3391,7 @@ The tracking token (`secrets.token_urlsafe(32)`) is embedded in the installer, s
 Replaces the one-time `credits_addon_*` packs and their `/addon/order`, `/addon/verify` and `/webhooks/cashfree-orders` routes.
 
 - `GET /api/v1/subscriptions/addons` → bundles `addon_small` (₹2,999: +5 computers, +20 builds, +2M tokens), `addon_medium` (₹7,999: +15/+60/+6M), `addon_large` (₹19,999: +50/+150/+15M), and `privacy` (₹9,999/month, ₹99,990/year; Office and Company only).
-- `POST /api/v1/subscriptions/addons/subscribe` `{addon, interval}` (admin) → `{subscription_id, auth_link, addon, interval}`. Errors: 409 `addon_needs_paid_plan`, `privacy_already_included`, `privacy_already_active`; 400 `unknown_addon`, and 400 for a yearly bundle.
+- `POST /api/v1/subscriptions/addons/subscribe` `{addon, interval}` (admin) → `{subscription_id, session_id, checkout_mode, addon, interval}`. Errors: 409 `addon_needs_paid_plan`, `privacy_already_included`, `privacy_already_active`; 400 `unknown_addon`, and 400 for a yearly bundle.
 - Billing record: `addons: {<subscription_id>: {addon, status}}`; `cashfree_sub_workspace[sub]` carries `addon`.
 - Env: `CASHFREE_COMPANY_PLAN_ID`, `CASHFREE_COMPANY_ANNUAL_PLAN_ID`, `CASHFREE_ADDON_SMALL/MEDIUM/LARGE_PLAN_ID`, `CASHFREE_PRIVACY_PLAN_ID`, `CASHFREE_PRIVACY_ANNUAL_PLAN_ID`. Production start-up requires the Office, Company and Business ids; add-on ids are optional.
 - Entitlements gain `capabilities.data_privacy`.

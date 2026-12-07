@@ -34,7 +34,7 @@ export function TabBar({ tabs, param = 'tab', className }: { tabs: TabDef[]; par
   }
 
   return (
-    <div role="tablist" className={cn('flex gap-5 overflow-x-auto border-b border-white/8', className)}>
+    <div role="tablist" className={cn('flex gap-5 overflow-x-auto shadow-[inset_0_-1px_0_rgba(255,255,255,0.08)]', className)}>
       {tabs.map((t, i) => {
         const on = t.id === active
         return (
@@ -48,7 +48,7 @@ export function TabBar({ tabs, param = 'tab', className }: { tabs: TabDef[]; par
             onClick={() => pick(t.id)}
             onKeyDown={(e) => onKey(e, i)}
             className={cn(
-              '-mb-px min-h-11 shrink-0 border-b-2 px-0.5 text-sm outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400/70 md:min-h-9',
+              'min-h-11 shrink-0 border-b-2 px-0.5 text-sm outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400/70 md:min-h-9',
               on ? 'border-cyan-400 font-medium text-zinc-50' : 'border-transparent text-zinc-400 hover:text-zinc-100',
             )}
           >

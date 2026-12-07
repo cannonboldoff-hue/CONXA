@@ -12,7 +12,8 @@ export type Plan = {
 
 export type CreateSubscriptionResponse = {
   subscription_id: string
-  auth_link: string
+  session_id: string
+  checkout_mode: 'sandbox' | 'production'
   plan_id: string
   amount: number
   currency: string
@@ -78,4 +79,30 @@ export function subscribeAddon(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ addon, interval }),
   }).then((r) => json<AddonSubscribeResponse>(r))
+}
+
+type CashfreeSdk = (options: { mode: string }) => {
+  subscriptionsCheckout: (options: { subsSessionId: string; redirectTarget: string }) => Promise<{ error?: { message?: string } }>
+}
+
+/** Cashfree opens subscription checkout only through its own browser script. */
+export async function openCashfreeCheckout(order: CreateSubscriptionResponse): Promise<void> {
+  const w = window as typeof window & { Cashfree?: CashfreeSdk }
+  if (!w.Cashfree) {
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js'
+      script.onload = () => resolve()
+      script.onerror = () => {
+        script.remove()
+        reject(new Error('cashfree_script_failed'))
+      }
+      document.head.appendChild(script)
+    })
+  }
+  const result = await w.Cashfree!({ mode: order.checkout_mode }).subscriptionsCheckout({
+    subsSessionId: order.session_id,
+    redirectTarget: '_self',
+  })
+  if (result?.error) throw new Error(result.error.message ?? 'cashfree_checkout_failed')
 }

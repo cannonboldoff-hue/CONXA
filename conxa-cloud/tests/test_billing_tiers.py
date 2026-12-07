@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -48,9 +49,10 @@ def test_yearly_billing_still_resets_allowances_every_month():
 
 def _webhook(monkeypatch, event: str, reference: str, status: str):
     monkeypatch.setattr(settings, "cashfree_webhook_secret", "s")
-    payload = {"cf_event": event, "cf_subReferenceId": reference, "cf_status": status}
-    payload["signature"] = cashfree_routes._cf_webhook_signature(payload, "s")
-    return client.post("/api/v1/subscriptions/webhooks/cashfree", json=payload)
+    body = json.dumps({"type": event, "data": {"subscription_details": {
+        "subscription_id": reference, "subscription_status": status}}}).encode()
+    headers = {"x-webhook-timestamp": "1", "x-webhook-signature": cashfree_routes._cf_webhook_signature("1", body, "s")}
+    return client.post("/api/v1/subscriptions/webhooks/cashfree", content=body, headers=headers)
 
 
 def test_cancelling_a_replaced_subscription_does_not_downgrade(monkeypatch):
@@ -58,11 +60,11 @@ def test_cancelling_a_replaced_subscription_does_not_downgrade(monkeypatch):
 
     upsert_billing("org_x", {"plan": "pro", "subscription_id": "new"})
     db_set("cashfree_sub_workspace", "old", {"workspace_id": "org_x", "tier": "starter"})
-    assert _webhook(monkeypatch, "SUBSCRIPTION_STATUS_CHANGE", "old", "CANCELLED").status_code == 200
+    assert _webhook(monkeypatch, "SUBSCRIPTION_STATUS_CHANGED", "old", "CANCELLED").status_code == 200
     assert billing_for_workspace("org_x")["plan"] == "pro"
 
     db_set("cashfree_sub_workspace", "new", {"workspace_id": "org_x", "tier": "pro"})
-    _webhook(monkeypatch, "SUBSCRIPTION_STATUS_CHANGE", "new", "CANCELLED")
+    _webhook(monkeypatch, "SUBSCRIPTION_STATUS_CHANGED", "new", "CANCELLED")
     assert billing_for_workspace("org_x")["plan"] == "free"
 
 

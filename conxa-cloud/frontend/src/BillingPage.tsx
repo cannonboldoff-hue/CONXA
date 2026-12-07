@@ -27,6 +27,7 @@ import {
   createCashfreeSubscription,
   listAddons,
   listPlans,
+  openCashfreeCheckout,
   subscribeAddon,
   verifyCashfreeSubscription,
   type CheckoutTier,
@@ -176,15 +177,11 @@ export function BillingSection() {
         undefined,
         yearly ? 'annual' : 'monthly',
       )
-      if (!order.auth_link) {
-        setProcessingTier(null)
-        toast.error('Cashfree checkout link not received. Please try again.')
-        return
-      }
       // Store subscription_id in sessionStorage so we can verify after Cashfree redirects back.
       sessionStorage.setItem('cashfree_pending_sub', order.subscription_id)
-      window.location.href = order.auth_link
+      await openCashfreeCheckout(order)
     } catch (error) {
+      sessionStorage.removeItem('cashfree_pending_sub')
       setProcessingTier(null)
       toast.error(checkoutError(error, 'The plan could not be started.'))
     }
@@ -194,14 +191,11 @@ export function BillingSection() {
     setProcessingTier(addon)
     try {
       const order = await subscribeAddon(addon, addon === 'privacy' && yearly ? 'annual' : 'monthly')
-      if (!order.auth_link) {
-        toast.error('Cashfree checkout link not received. Please try again.')
-        return
-      }
       // Same return path as a plan: the pending subscription is verified when Cashfree redirects back.
       sessionStorage.setItem('cashfree_pending_sub', order.subscription_id)
-      window.location.href = order.auth_link
+      await openCashfreeCheckout(order)
     } catch (error) {
+      sessionStorage.removeItem('cashfree_pending_sub')
       toast.error(checkoutError(error, 'The add-on could not be started.'))
     } finally {
       setProcessingTier(null)

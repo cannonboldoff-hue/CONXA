@@ -7,6 +7,7 @@ mocked via ``_cf_request``; no network or real credentials are needed.
 
 from __future__ import annotations
 
+import json
 import shutil
 import tempfile
 import unittest
@@ -26,6 +27,31 @@ class FakeResponse:
 
     def json(self) -> dict[str, Any]:
         return self._payload
+
+
+def created(session: str = "sess") -> FakeResponse:
+    return FakeResponse(200, {"subscription_session_id": session})
+
+
+def entity(status: str, plan_id: str) -> FakeResponse:
+    return FakeResponse(200, {"subscription_status": status, "plan_details": {"plan_id": plan_id}})
+
+
+def signed_post(client: TestClient, payload: dict[str, Any], secret: str = "whsec"):
+    from app.api.cashfree_routes import _cf_webhook_signature
+
+    body = json.dumps(payload).encode()
+    headers = {"x-webhook-timestamp": "1", "x-webhook-signature": _cf_webhook_signature("1", body, secret)}
+    return client.post("/api/v1/subscriptions/webhooks/cashfree", content=body, headers=headers)
+
+
+def paid(sub_id: str) -> dict[str, Any]:
+    return {"type": "SUBSCRIPTION_PAYMENT_SUCCESS", "data": {"subscription_id": sub_id}}
+
+
+def changed(sub_id: str, status: str) -> dict[str, Any]:
+    return {"type": "SUBSCRIPTION_STATUS_CHANGED",
+            "data": {"subscription_details": {"subscription_id": sub_id, "subscription_status": status}}}
 
 
 class CashfreeRoutesTests(unittest.TestCase):
@@ -68,16 +94,14 @@ class CashfreeRoutesTests(unittest.TestCase):
     def test_create_subscription_returns_reference_and_stores_mapping(self) -> None:
         from conxa_core.db import db_get
 
-        fake = FakeResponse(200, {"data": {"subReferenceId": "subref123", "authLink": "https://auth.example"}})
-        with patch("app.api.cashfree_routes._cf_request", return_value=fake):
+        with patch("app.api.cashfree_routes._cf_request", return_value=created()) as cf:
             res = self._client().post("/api/v1/subscriptions/create", json={"tier": "starter"})
         self.assertEqual(res.status_code, 200, res.text)
         body = res.json()
-        self.assertEqual(body["subscription_id"], "subref123")
-        self.assertEqual(body["auth_link"], "https://auth.example")
-        self.assertEqual(body["tier"], "starter")
-        mapping = db_get("cashfree_sub_workspace", "subref123")
-        self.assertEqual(mapping["tier"], "starter")
+        self.assertEqual((body["session_id"], body["checkout_mode"], body["tier"]), ("sess", "sandbox", "starter"))
+        self.assertEqual(cf.call_args.args, ("POST", "/subscriptions"))
+        self.assertEqual(cf.call_args.kwargs["json"]["subscription_id"], body["subscription_id"])
+        self.assertEqual(db_get("cashfree_sub_workspace", body["subscription_id"])["tier"], "starter")
 
     def test_a_dashboard_sign_in_without_an_email_still_reaches_checkout(self) -> None:
         from app.api.deps import current_principal
@@ -88,11 +112,10 @@ class CashfreeRoutesTests(unittest.TestCase):
                         auth_provider="clerk", email=None, client="dashboard")
         app.dependency_overrides[current_principal] = lambda: who
         self.addCleanup(app.dependency_overrides.clear)
-        reply = FakeResponse(200, {"data": {"subReferenceId": "77", "authLink": "https://pay"}})
-        with patch("app.services.clerk_api.primary_email", return_value="a@b.co"),                 patch("app.api.cashfree_routes._cf_request", return_value=reply) as cf:
+        with patch("app.services.clerk_api.primary_email", return_value="a@b.co"),                 patch("app.api.cashfree_routes._cf_request", return_value=created()) as cf:
             res = self._client().post("/api/v1/subscriptions/create", json={"tier": "starter"})
         self.assertEqual(res.status_code, 200, res.text)
-        self.assertEqual(cf.call_args.kwargs["json"]["customerEmail"], "a@b.co")
+        self.assertEqual(cf.call_args.kwargs["json"]["customer_details"]["customer_email"], "a@b.co")
 
     def test_cancel_keeps_the_plan_until_the_paid_period_ends(self) -> None:
         import time
@@ -122,7 +145,7 @@ class CashfreeRoutesTests(unittest.TestCase):
         from conxa_core.db import db_set
 
         db_set("cashfree_sub_workspace", "subref123", {"workspace_id": "wrk_local", "tier": "starter"})
-        fake = FakeResponse(200, {"subscription": {"status": "ACTIVE", "planId": "plan_starter"}})
+        fake = entity("ACTIVE", "plan_starter")
         with patch("app.api.cashfree_routes._cf_request", return_value=fake):
             res = self._client().post(
                 "/api/v1/subscriptions/verify", json={"subscription_id": "subref123"}
@@ -136,7 +159,7 @@ class CashfreeRoutesTests(unittest.TestCase):
         from conxa_core.db import db_set
 
         db_set("cashfree_sub_workspace", "subref123", {"workspace_id": "wrk_local", "tier": "starter"})
-        fake = FakeResponse(200, {"subscription": {"status": "ACTIVE", "planId": "plan_unknown"}})
+        fake = entity("ACTIVE", "plan_unknown")
         with patch("app.api.cashfree_routes._cf_request", return_value=fake):
             res = self._client().post(
                 "/api/v1/subscriptions/verify", json={"subscription_id": "subref123"}
@@ -144,44 +167,33 @@ class CashfreeRoutesTests(unittest.TestCase):
         self.assertEqual(res.status_code, 400)
 
     def test_webhook_valid_signature_activates_then_cancels(self) -> None:
-        from app.api.cashfree_routes import _cf_webhook_signature
+        from conxa_core.db import db_set
 
-        secret = "whsec"
-        with patch("conxa_core.config.settings.cashfree_webhook_secret", secret):
-            from conxa_core.db import db_set
-
-            db_set("cashfree_sub_workspace", "subref123", {"workspace_id": "wrk_local", "tier": "starter"})
-
-            payload = {
-                "cf_event": "SUBSCRIPTION_NEW_PAYMENT",
-                "cf_subReferenceId": "subref123",
-                "cf_planId": "plan_starter",
-                "cf_status": "ACTIVE",
-            }
-            payload["signature"] = _cf_webhook_signature(payload, secret)
-            res = self._client().post("/api/v1/subscriptions/webhooks/cashfree", json=payload)
-            self.assertEqual(res.status_code, 200)
-            self.assertTrue(res.json()["received"])
-            sub = self._client().get("/api/v1/billing/subscription")
-            self.assertEqual(sub.json()["subscription"]["plan"], "starter")
+        db_set("cashfree_sub_workspace", "subref123", {"workspace_id": "wrk_local", "tier": "starter"})
+        client = self._client()
+        looked = FakeResponse(200, {"next_schedule_date": "2099-01-01T00:00:00+05:30"})
+        with patch("conxa_core.config.settings.cashfree_webhook_secret", "whsec"), patch(
+            "app.api.cashfree_routes._cf_request", return_value=looked
+        ):
+            res = signed_post(client, paid("subref123"))
+            self.assertEqual(res.status_code, 200, res.text)
+            sub = client.get("/api/v1/billing/subscription").json()["subscription"]
+            self.assertEqual(sub["plan"], "starter")
+            self.assertTrue(sub["current_period_end"])
+            # The API secret key signs real Cashfree notices.
+            self.assertEqual(signed_post(client, changed("subref123", "CANCELLED"), "cf_secret").status_code, 200)
+            self.assertEqual(client.get("/api/v1/billing/subscription").json()["subscription"]["plan"], "free")
 
     def test_webhook_invalid_signature_rejected(self) -> None:
         with patch("conxa_core.config.settings.cashfree_webhook_secret", "whsec"):
-            payload = {
-                "cf_event": "SUBSCRIPTION_NEW_PAYMENT",
-                "cf_subReferenceId": "subref123",
-                "cf_planId": "plan_starter",
-                "cf_status": "ACTIVE",
-                "signature": "not-the-right-signature",
-            }
-            res = self._client().post("/api/v1/subscriptions/webhooks/cashfree", json=payload)
+            res = signed_post(self._client(), paid("subref123"), "wrong")
             self.assertEqual(res.status_code, 400)
 
     def test_verify_subscription_only_upgrades_when_active(self) -> None:
         from conxa_core.db import db_set
 
         db_set("cashfree_sub_workspace", "subref123", {"workspace_id": "wrk_local", "tier": "starter"})
-        fake = FakeResponse(200, {"subscription": {"status": "INITIALIZED", "planId": "plan_starter"}})
+        fake = entity("INITIALIZED", "plan_starter")
         with patch("app.api.cashfree_routes._cf_request", return_value=fake):
             res = self._client().post("/api/v1/subscriptions/verify", json={"subscription_id": "subref123"})
         self.assertEqual(res.status_code, 400)
@@ -199,12 +211,11 @@ class CashfreeRoutesTests(unittest.TestCase):
         return ws
 
     def test_company_checkout_uses_its_own_plan_id(self) -> None:
-        fake = FakeResponse(200, {"data": {"subReferenceId": "subc", "authLink": "https://auth"}})
-        with patch("app.api.cashfree_routes._cf_request", return_value=fake) as cf:
+        with patch("app.api.cashfree_routes._cf_request", return_value=created()) as cf:
             res = self._client().post("/api/v1/subscriptions/create", json={"tier": "company"})
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(res.json()["plan_id"], "plan_company")
-        self.assertEqual(cf.call_args.kwargs["json"]["planId"], "plan_company")
+        self.assertEqual(cf.call_args.kwargs["json"]["plan_details"]["plan_id"], "plan_company")
 
     def test_production_company_checkout_without_its_plan_id_names_the_missing_one(self) -> None:
         from fastapi import HTTPException
@@ -235,13 +246,12 @@ class CashfreeRoutesTests(unittest.TestCase):
 
         client = self._client()
         ws = self._workspace(client, plan="company", status="active")
-        fake = FakeResponse(200, {"data": {"subReferenceId": "suba", "authLink": "https://auth"}})
-        with patch("app.api.cashfree_routes._cf_request", return_value=fake) as cf:
+        with patch("app.api.cashfree_routes._cf_request", return_value=created()) as cf:
             res = client.post("/api/v1/subscriptions/addons/subscribe", json={"addon": "addon_small"})
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(res.json()["plan_id"], "plan_small")
-        self.assertEqual(cf.call_args.kwargs["json"]["authAmount"], 2_999)
-        mapping = db_get("cashfree_sub_workspace", "suba")
+        self.assertEqual(cf.call_args.kwargs["json"]["authorization_details"]["authorization_amount"], 2_999)
+        mapping = db_get("cashfree_sub_workspace", res.json()["subscription_id"])
         self.assertEqual((mapping["workspace_id"], mapping["addon"]), (ws, "addon_small"))
         self.assertNotIn("tier", mapping)
 
@@ -265,7 +275,7 @@ class CashfreeRoutesTests(unittest.TestCase):
         client = self._client()
         ws = self._workspace(client, plan="company", status="active", subscription_id="main")
         db_set("cashfree_sub_workspace", "suba", {"workspace_id": ws, "addon": "addon_small"})
-        fake = FakeResponse(200, {"subscription": {"status": "ACTIVE", "planId": "plan_small"}})
+        fake = entity("ACTIVE", "plan_small")
         with patch("app.api.cashfree_routes._cf_request", return_value=fake) as cf:
             res = client.post("/api/v1/subscriptions/verify", json={"subscription_id": "suba"})
         self.assertEqual(res.status_code, 200, res.text)
@@ -275,7 +285,6 @@ class CashfreeRoutesTests(unittest.TestCase):
         self.assertEqual(billing["addons"], {"suba": {"addon": "addon_small", "status": "active"}})
 
     def test_addon_webhook_cancel_removes_only_the_addon(self) -> None:
-        from app.api.cashfree_routes import _cf_webhook_signature
         from app.services.saas import billing_for_workspace
 
         client = self._client()
@@ -287,17 +296,14 @@ class CashfreeRoutesTests(unittest.TestCase):
 
         db_set("cashfree_sub_workspace", "suba", {"workspace_id": ws, "addon": "addon_small"})
         with patch("conxa_core.config.settings.cashfree_webhook_secret", "whsec"):
-            payload = {"cf_event": "SUBSCRIPTION_STATUS_CHANGE", "cf_subReferenceId": "suba", "cf_status": "CANCELLED"}
-            payload["signature"] = _cf_webhook_signature(payload, "whsec")
-            res = client.post("/api/v1/subscriptions/webhooks/cashfree", json=payload)
+            res = signed_post(client, changed("suba", "CANCELLED"))
         self.assertEqual(res.status_code, 200)
         billing = billing_for_workspace(ws)
         self.assertEqual((billing["plan"], billing["status"], billing["addons"]), ("company", "active", {}))
 
     def test_unsigned_subscription_webhook_rejected_when_secret_set(self) -> None:
         with patch("conxa_core.config.settings.cashfree_webhook_secret", "whsec"):
-            payload = {"cf_event": "SUBSCRIPTION_NEW_PAYMENT", "cf_subReferenceId": "subref123", "cf_status": "ACTIVE"}
-            res = self._client().post("/api/v1/subscriptions/webhooks/cashfree", json=payload)
+            res = self._client().post("/api/v1/subscriptions/webhooks/cashfree", json=paid("subref123"))
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.json()["detail"], "invalid_signature")
 
@@ -315,19 +321,10 @@ class CashfreeRoutesTests(unittest.TestCase):
         from conxa_core.db import db_set
 
         db_set("cashfree_sub_workspace", "subref123", {"workspace_id": "wrk_local", "tier": "starter"})
-        payload = {
-            "cf_event": "SUBSCRIPTION_NEW_PAYMENT",
-            "cf_subReferenceId": "subref123",
-            "cf_planId": "plan_starter",
-            "cf_status": "ACTIVE",
-        }
-        from app.api.cashfree_routes import _cf_webhook_signature
-
-        payload["signature"] = _cf_webhook_signature(payload, "whsec")
         with patch("conxa_core.config.settings.cashfree_webhook_secret", "whsec"), patch(
             "app.api.cashfree_routes.upsert_billing", side_effect=RuntimeError("db down")
-        ):
-            res = self._client().post("/api/v1/subscriptions/webhooks/cashfree", json=payload)
+        ), patch("app.api.cashfree_routes._cf_request", return_value=FakeResponse(500, {})):
+            res = signed_post(self._client(), paid("subref123"))
         self.assertEqual(res.status_code, 502)
         self.assertEqual(res.json()["detail"], "webhook_billing_update_failed")
 
