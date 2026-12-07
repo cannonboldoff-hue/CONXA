@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { RefreshCw } from 'lucide-react'
+import { myWorkflows } from '@/api/myWorkflowsApi'
 import { accessMe, syncNow, syncResolve, type SyncResult } from '@/api/accessApi'
 import { Button } from '@/components/ui/button'
 import { allowedModes, syncAgo } from '@/lib/shellMode'
+import { cn } from '@/lib/utils'
 import type { LegalStatus } from '@/pages/LegalGateScreen'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -24,6 +27,8 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
   const [detail, setDetail] = useState<string | null>(null)
   const [lastAt, setLastAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const [pulling, setPulling] = useState(false)
+  const [problem, setProblem] = useState('')
 
   const run = useCallback(async () => {
     setProgress({ done: 0, total: 0 })
@@ -40,6 +45,22 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
       setProgress(null)
     }
   }, [queryClient])
+
+  // The button also downloads the workflows shared with this person; the timed sync leaves that to My workflows.
+  const syncAll = async () => {
+    setPulling(true)
+    setProblem('')
+    try {
+      await run()
+      const got = await myWorkflows(true)
+      queryClient.setQueryData(['my-workflows'], got)
+      setProblem(got.problem)
+    } catch {
+      setProblem("Your workflows couldn't be downloaded. Try again.")
+    } finally {
+      setPulling(false)
+    }
+  }
 
   useEffect(() => {
     if (!allowed) return
@@ -70,13 +91,15 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
   }, [run, allowed])
 
   if (!allowed) return null
-  if (result?.state === 'off') return null
   const conflicts = result?.conflicts ?? []
+  const busy = pulling || progress !== null
   const label = progress
     ? progress.total
       ? `Syncing ${progress.done} of ${progress.total}…`
       : 'Syncing…'
-    : result?.state === 'offline'
+    : problem
+      ? problem
+      : result?.state === 'offline'
       ? "Couldn't reach the cloud. Using what's on this computer."
       : conflicts.length
         ? `${conflicts.length} item${conflicts.length === 1 ? '' : 's'} changed by two people`
@@ -87,8 +110,6 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
           : result
             ? `Up to date · ${syncAgo(lastAt ?? now, now)}`
             : ''
-  if (!label && !compact) return null
-
   async function choose(bundleId: string, keep: 'mine' | 'theirs') {
     await syncResolve(bundleId, keep)
     await queryClient.invalidateQueries()
@@ -97,27 +118,27 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
 
   return (
     <>
-      {!compact && (
-      <div className="flex items-center gap-1 px-2.5 pt-1 text-xs text-[#8e8e8e]">
-        {conflicts.length ? (
-          <button type="button" className="min-w-0 flex-1 truncate text-left hover:text-[#e8e6e3]" onClick={() => setOpen(true)}>
-            {label}
-          </button>
-        ) : (
-          <span className="min-w-0 flex-1 truncate" role="status">{label}</span>
-        )}
-        {!progress && (
-          <button
-            type="button"
-            aria-label="Sync now"
-            className="shrink-0 rounded px-1.5 py-0.5 hover:bg-white/[0.04] hover:text-[#e8e6e3]"
-            onClick={() => void run()}
-          >
-            Sync now
-          </button>
-        )}
+      <div className={cn('flex items-center gap-1 pt-1 text-xs text-[#8e8e8e]', !compact && 'px-2.5')}>
+        {!compact &&
+          (conflicts.length ? (
+            <button type="button" className="min-w-0 flex-1 truncate text-left hover:text-[#e8e6e3]" onClick={() => setOpen(true)}>
+              {label}
+            </button>
+          ) : (
+            <span className="min-w-0 flex-1 truncate" role="status" title={label}>{label}</span>
+          ))}
+        <button
+          type="button"
+          aria-label="Sync with the cloud"
+          title="Sync workflows and groups with the cloud"
+          disabled={busy}
+          className="flex shrink-0 items-center gap-1 rounded border border-white/10 px-2 py-1 text-[#e8e6e3] hover:bg-white/[0.06] disabled:opacity-60"
+          onClick={() => void syncAll()}
+        >
+          <RefreshCw className={cn('size-3', busy && 'animate-spin')} />
+          {!compact && 'Sync now'}
+        </button>
       </div>
-      )}
       <Dialog open={open && conflicts.length > 0} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>

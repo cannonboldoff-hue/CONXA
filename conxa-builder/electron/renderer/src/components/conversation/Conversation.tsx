@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ShieldCheck, Square } from 'lucide-react'
+import { ArrowDown, ArrowUp, Paperclip, ShieldCheck, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AssistantMessage, ConversationDivider, EventRow, ThreadSkeleton, UserMessage } from '@/components/conversation/parts'
 import { cardComponent } from '@/components/conversation/cards'
@@ -30,6 +30,8 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
   }
 }
 
+type Approval = { auto: boolean; setAuto: (on: boolean) => void }
+
 /** The composer: Enter sends, Shift+Enter is a new line, Stop replaces Send while a turn runs. */
 function Composer({
   threadId,
@@ -39,7 +41,9 @@ function Composer({
   hero,
   prefill,
   onSend,
+  approval,
 }: {
+  approval?: Approval
   threadId: string
   placeholder: string
   note?: ReactNode
@@ -48,8 +52,9 @@ function Composer({
   hero?: boolean
   /** Text to drop into the box (e.g. a starter idea); a new object each time it should apply. */
   prefill?: { text: string } | null
-  onSend: (text: string) => void | Promise<void>
+  onSend: (text: string, files?: string[]) => void | Promise<void>
 }) {
+  const [files, setFiles] = useState<string[]>([])
   const t = useThreadStore(selectThread(threadId))
   const cancel = useThreadStore((s) => s.cancel)
   const [text, setText] = useState('')
@@ -77,7 +82,13 @@ function Composer({
     const v = text.trim()
     if (!v || disabledReason) return
     setText('')
-    void onSend(v)
+    setFiles([])
+    void onSend(v, files.length ? files : undefined)
+  }
+
+  const attach = async () => {
+    const picked = await window.conxa.pickFile({ multiple: true })
+    if (picked) setFiles((have) => [...new Set([...have, ...picked])])
   }
 
   return (
@@ -109,12 +120,42 @@ function Composer({
             hero ? 'min-h-[84px] px-2 pb-1 pt-1.5' : 'px-1.5 py-1',
           )}
         />
+        {files.length > 0 && (
+          <ul aria-label="Attached files" className="flex flex-wrap gap-1.5 px-1 pb-1">
+            {/* A long list is one chip: twenty names would push the box off the screen. */}
+            {(files.length > 3 ? [`${files.length} files`] : files).map((f) => (
+              <li key={f} title={f} className="flex items-center gap-1 rounded-[8px] border border-[var(--border-default)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
+                <span className="max-w-[14rem] truncate">{f.split(/[\\/]/).pop()}</span>
+                <button type="button" aria-label="Remove" onClick={() => setFiles((have) => (files.length > 3 ? [] : have.filter((x) => x !== f)))}>
+                  <X className="size-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mt-1 flex items-center gap-2">
-          {hero ? (
-            <span className="min-w-0 flex-1 truncate text-right text-xs text-[var(--text-meta)]">Enter to send · Shift+Enter for new line</span>
-          ) : (
-            <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-meta)]">{note}</span>
+          {approval && (
+            <>
+              <Button type="button" variant="ghost" size="icon-sm" disabled={Boolean(disabledReason)} onClick={attach} aria-label="Attach files or images" title="Attach files or images">
+                <Paperclip className="size-4" />
+              </Button>
+              <div role="group" aria-label="Approval" className="flex shrink-0 rounded-[8px] border border-[var(--border-default)] p-0.5 text-xs">
+                {([[false, 'Ask for approval', 'You press Run, and press before a file is read.'], [true, 'Auto approve', 'Reads attached files and runs without asking. A step that cannot be undone still waits for you.']] as const).map(([on, label, about]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    title={about}
+                    aria-pressed={approval.auto === on}
+                    onClick={() => approval.setAuto(on)}
+                    className={cn('rounded-[6px] px-2 py-0.5', approval.auto === on ? 'bg-white/[0.1] text-[var(--text-primary)]' : 'text-[var(--text-meta)]')}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
+          <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-meta)]">{hero ? null : note}</span>
           {busy ? (
             <Button type="button" variant="outline" size="sm" onClick={() => cancel(threadId)} aria-label="Stop the reply">
               <Square className="size-3" /> Stop
@@ -154,7 +195,10 @@ export function Conversation({
   emptyBelow,
   onSend,
   noEdit,
+  approval,
 }: {
+  /** A run chat: shows the attach button and the approval switch. */
+  approval?: Approval
   threadId: string
   empty?: ReactNode
   /** While the thread is empty, centre `empty` and a larger composer instead of pinning it to the bottom. */
@@ -170,7 +214,7 @@ export function Conversation({
   /** Rendered after the last item — e.g. the next step the lifecycle is waiting on. */
   tail?: ReactNode
   /** Replace the default send (e.g. a chat that must create its thread first). */
-  onSend?: (text: string) => void | Promise<void>
+  onSend?: (text: string, files?: string[]) => void | Promise<void>
   /** No "Edit and resend" (a run chat's messages are not planning turns). */
   noEdit?: boolean
 }) {
@@ -237,6 +281,7 @@ export function Conversation({
     note: composerNote,
     disabledReason: disabledReason ?? (offline ? 'You’re offline — replies need Conxa Cloud. Try again when the connection is back.' : undefined),
     onSend: onSend ?? ((text: string) => send(threadId, text, anchor)),
+    approval,
   }
 
   if (centerWhenEmpty && showEmpty && !t.turnId) {

@@ -13,9 +13,11 @@ interface Props {
   label?: string
   /** Render as a filled primary button (e.g. for "Create a Workflow" CTAs). */
   primary?: boolean
+  /** Extra classes for the primary button. */
+  className?: string
 }
 
-export function OpenInStudioButton({ workflowId, size = 'sm', label = 'Open in Studio', primary = false }: Props) {
+export function OpenInStudioButton({ workflowId, size = 'sm', label = 'Open in Studio', primary = false, className = '' }: Props) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -70,7 +72,7 @@ export function OpenInStudioButton({ workflowId, size = 'sm', label = 'Open in S
         <Button
           variant="default"
           size="sm"
-          className="gap-1.5 cursor-pointer"
+          className={`gap-1.5 cursor-pointer ${className}`}
           onClick={launch}
         >
           <Monitor className="size-3.5" />

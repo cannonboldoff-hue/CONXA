@@ -14,6 +14,7 @@ beautifulsoup4>=4.12.0
 lxml>=5.0.0
 imageio-ffmpeg>=0.5.1
 openpyxl>=3.1   # conxa_compile/run_list.py: running a workflow from an Excel list
+pypdf>=5   # conxa_compile/run_files.py: reading a PDF attached in chat
 websockets>=12.0   # recorder/screencast_video.py: raw CDP socket for in-panel recording video
 
 # OS credential storage — used by auth_service.py to store Clerk tokens securely

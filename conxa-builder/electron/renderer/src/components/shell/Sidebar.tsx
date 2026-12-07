@@ -33,8 +33,8 @@ export function Sidebar({ rail }: { rail: boolean }) {
   }, [routeMode, pathname, search, setMode, setLastPath])
 
   const emailName = identity?.email?.split('@')[0]
-  const displayName = identity?.name || identity?.org_name || emailName || 'Dev User'
-  const subtitle = identity?.name && identity?.org_name ? identity.org_name : 'Local workspace'
+  const displayName = identity?.name || emailName || 'Dev User'
+  const subtitle = me?.workspace_name || identity?.org_name || 'Local workspace'
   const initials =
     displayName.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || 'DU'
 

@@ -286,8 +286,32 @@ def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
                 "description": manifest.get("description") or "",
                 "version": str(manifest.get("version") or ""),
                 "inputs": _read_json(current / "inputs.json").get("inputs") or [],
+                **_step_facts(current / "execution.json"),
             })
     return out
+
+
+def _step_facts(path: Path) -> dict[str, Any]:
+    """Which inputs go into an upload, and whether a run may start without the person's press. Anything that
+    cannot be read, hands over to an AI or calls another workflow counts as "ask first"."""
+    try:
+        steps = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"file_inputs": [], "ask_first": True}
+    uploads: set[str] = set()
+    ask_first = False
+    todo = [steps]
+    while todo:
+        node = todo.pop()
+        if isinstance(node, list):
+            todo.extend(node)
+        elif isinstance(node, dict):
+            todo.extend(node.values())
+            if node.get("destructive") or node.get("type") in ("agent_span", "call_workflow"):
+                ask_first = True
+            if node.get("type") == "upload":
+                uploads.update(re.findall(r"\{\{\s*(\w+)\s*\}\}", str(node.get("value") or "")))
+    return {"file_inputs": sorted(uploads), "ask_first": ask_first}
 
 
 def _text(result: dict[str, Any]) -> str:

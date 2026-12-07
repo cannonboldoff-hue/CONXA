@@ -58,7 +58,7 @@ _inflight_by_workspace: dict[str, int] = {}
 
 
 # What the desktop app may ask the Running AI.
-_RUNNING_TASKS = {"run_chat", "chat_title", "run_list_match", "run_list_readings"}
+_RUNNING_TASKS = {"run_chat", "chat_title", "run_list_match", "run_list_readings", "run_files_read"}
 
 
 def _refuse_company_ai(org_id: str, usage_class: str) -> None:

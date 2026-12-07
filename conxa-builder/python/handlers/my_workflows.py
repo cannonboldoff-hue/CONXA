@@ -223,9 +223,10 @@ class MyWorkflowsMixin:
             raise _CommandError("cloud_unreachable", plain_ai_error(exc)) from exc
 
     def cmd_run_chat(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """One chat turn. It only ever proposes: running and scheduling wait for the person's button."""
+        """One chat turn. It only ever proposes: running and scheduling wait for the person's button, or for the
+        app's own "auto approve" switch. Attached files are never part of what the model is sent here."""
         from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_chat
+        from conxa_compile import run_chat, run_files
         from services.llm_proxy_client import CloudUnreachable, plain_ai_error
 
         message = str(payload.get("message") or "").strip()
@@ -247,8 +248,45 @@ class MyWorkflowsMixin:
             self._save_run_turn(payload.get("chat_id"), message, None, said)
             raise _CommandError("ai_unavailable", said) from exc
         reply = run_chat.read(answer, flows)
+        files = _attached(payload.get("files"))
+        if reply["tool"] in ("run", "schedule"):
+            flow = next(f for f in flows if f["workspace_id"] == reply["workspace_id"] and f["skill"] == reply["skill"])
+            reply["ask_first"] = flow.get("ask_first", True)
+            if files:
+                reply["files"], reply["inputs"] = run_files.plan(files, flow, reply["inputs"])
+                reply["missing"] = [n for n in reply["missing"] if n not in reply["inputs"]]
+                if reply["files"].get("read"):
+                    reply["files"]["goes_to"] = "your company's AI" if self._running_ai() is not None else "Conxa's AI"
         self._save_run_turn(payload.get("chat_id"), message, reply)
         return {"reply": reply, "goes_to": goes_to}
+
+    def cmd_run_files_read(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Read up to three attached files for form values. Called only on the person's press or their switch."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_files
+        from services.llm_proxy_client import CloudUnreachable, plain_ai_error
+
+        files = _attached(payload.get("files"))
+        flow = next((f for f in cr.installed_workflows(cr.home() / ".conxa")
+                     if f["workspace_id"] == payload.get("workspace_id") and f["skill"] == payload.get("skill")), None)
+        if flow is None:
+            raise _CommandError("not_available", "This workflow is no longer shared with you.")
+        if not 0 < len(files) <= run_files.MAX_READ:
+            raise _CommandError("file_problem", "Attach one to three files to have them read.")
+        fields = run_files.fields_to_read(flow)
+        try:
+            cfg = self._computer_cfg("running")
+            if cfg.get("chat_local") and cfg.get("chat_fallback") == "none":
+                raise _CommandError("ai_unavailable", "Your company keeps chat on this computer, so files are not read. Fill the fields yourself.")
+            asked = [run_files.payload(path, fields) for path in files]   # every file opens before any is sent
+            replies = [self._ask_running_ai(one, "run_files_read") for one in asked]
+        except run_files.FileUnreadable as exc:
+            raise _CommandError("file_problem", str(exc)) from exc
+        except CloudUnreachable as exc:
+            raise _CommandError("ai_unavailable", plain_ai_error(exc)) from exc
+        except RuntimeError as exc:
+            raise _CommandError("ai_unavailable", "The AI could not be used just now. Fill the fields yourself.") from exc
+        return {"values": run_files.merge(replies, fields)}
 
     def _save_run_turn(self, chat_id: Any, message: str, reply: dict[str, Any] | None, text: str = "") -> None:
         """Keep both turns of a Chat-tab chat on this computer (never synced), and name the chat after its first
@@ -575,6 +613,15 @@ class MyWorkflowsMixin:
 
 
 _MATCHES = "list-matches.json"
+
+
+def _attached(raw: Any) -> list[str]:
+    """The attached paths that are really files on this computer."""
+    from conxa_compile import run_files
+
+    if not isinstance(raw, list):
+        return []
+    return [p for p in raw[:run_files.MAX_FILES] if isinstance(p, str) and Path(p).is_file()]
 
 
 def _saved_matches() -> dict[str, Any]:

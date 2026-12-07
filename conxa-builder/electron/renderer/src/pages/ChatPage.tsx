@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { CalendarClock, CircleHelp, ListChecks, Play } from 'lucide-react'
 import { chatCreate, chatList } from '@/api/conversationApi'
-import { runChat, runChatInfo } from '@/api/myWorkflowsApi'
+import { loadAutoApprove, readChatFiles, runChat, runChatInfo, saveAutoApprove, type ChatReply } from '@/api/myWorkflowsApi'
+import { workflowPath } from '@/pages/MyWorkflowsPage'
 import { CmdError } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -62,19 +63,40 @@ export function ChatPage() {
   const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
   const chat = chatsQ.data?.chats.find((c) => c.id === chatId)
   const title = chat?.title ?? 'Chat'
-  const first = (location.state as { first?: string } | null)
+  const first = (location.state as { first?: string; files?: string[] } | null)
+  const [auto, setAutoState] = useState(loadAutoApprove)
+  const setAuto = (on: boolean) => {
+    setAutoState(on)
+    saveAutoApprove(on)
+  }
   const plan = chat ? chat.mode !== 'run' : false
   // Where messages go (positioning §13); hidden when the cloud cannot be reached.
   const infoQ = useQuery({ queryKey: ['run-chat-info'], queryFn: runChatInfo, retry: false, staleTime: 60_000, enabled: !plan })
   const info = infoQ.data
 
-  const sendRun = useCallback(async (text: string) => {
+  // "Auto approve": what the person's presses would have done. Anything doubtful stays as a card to press.
+  const approve = useCallback(async (reply: ChatReply) => {
+    if (reply.tool !== 'run' || reply.ask_first !== false) return
+    const files = reply.files
+    if (files && !(files.list || files.read || files.upload)) return
+    if (files?.list) {
+      // A spreadsheet that could also be the file to upload is the person's call.
+      if (!files.upload) navigate(workflowPath(reply), { state: { listPath: files.list, listAuto: true } })
+      return
+    }
+    const read = files?.read ? (await readChatFiles(reply, files.paths)).values : {}
+    const values = { ...read, ...reply.inputs }
+    navigate(workflowPath(reply), { state: { values, start: reply.missing.every((n) => values[n]) } })
+  }, [navigate])
+
+  const sendRun = useCallback(async (text: string, files?: string[]) => {
     if (!threadId || !chatId) return
     const t = useThreadStore.getState()
     const local = `local-${Date.now()}`
     t.onItem(threadId, { id: local, ts: new Date().toISOString(), kind: 'user_message', text })
     try {
-      await runChat(text, chatId)
+      const { reply } = await runChat(text, chatId, files)
+      if (loadAutoApprove()) await approve(reply)
     } catch (e) {
       // An AI problem is saved in the thread by the backend; only other failures need a pop-up.
       if (!(e instanceof CmdError && e.code === 'ai_unavailable')) toast.error(errorMessage(e, 'Chat could not answer.'))
@@ -83,7 +105,7 @@ export function ChatPage() {
       await t.load(threadId)
       void qc.invalidateQueries({ queryKey: ['chats'] })
     }
-  }, [threadId, chatId, qc])
+  }, [threadId, chatId, qc, approve])
 
   // A new chat is created on its first message, which is then sent once its thread is open.
   const pending = useRef<string | null>(first?.first ?? null)
@@ -91,14 +113,14 @@ export function ChatPage() {
     if (threadId && loaded && pending.current) {
       const text = pending.current
       pending.current = null
-      void sendRun(text)
+      void sendRun(text, first?.files)
     }
-  }, [threadId, loaded, sendRun])
+  }, [threadId, loaded, sendRun, first])
 
-  const startChat = async (text: string) => {
+  const startChat = async (text: string, files?: string[]) => {
     const { chat: made } = await chatCreate(undefined, 'run')
     qc.invalidateQueries({ queryKey: ['chats'] })
-    navigate(`/chat/${made.id}`, { replace: true, state: { first: text } })
+    navigate(`/chat/${made.id}`, { replace: true, state: { first: text, files } })
   }
 
   return (
@@ -119,6 +141,7 @@ export function ChatPage() {
             virtual={!threadId}
             onSend={threadId ? sendRun : startChat}
             noEdit
+            approval={{ auto, setAuto }}
             centerWhenEmpty
             placeholder="What do you need done?"
             composerNote={<>
@@ -130,7 +153,7 @@ export function ChatPage() {
               <div className="flex flex-col items-center gap-3 text-center">
                 <h2 className="text-[2rem] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">What do you need done?</h2>
                 <p className="max-w-[32.5rem] text-[0.9375rem] text-[var(--text-secondary)]">
-                  Ask in plain words. Conxa can run or schedule your workflows. Nothing runs until you press its button.
+                  Ask in plain words. Conxa can run or schedule your workflows.
                 </p>
               </div>
             }

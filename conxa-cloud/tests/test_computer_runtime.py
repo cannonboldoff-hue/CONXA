@@ -56,7 +56,7 @@ def test_only_skills_the_pack_lists_are_shown_with_their_inputs(tmp_path):
 
     assert cr.installed_workflows(tmp_path) == [
         {"workspace_id": "org_acme", "skill": "quote", "group": "_default", "name": "Quote", "description": "d", "version": "",
-         "inputs": [{"name": "client", "required": True}]}
+         "inputs": [{"name": "client", "required": True}], "file_inputs": [], "ask_first": True}
     ]
 
 

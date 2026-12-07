@@ -2160,7 +2160,7 @@ Free, Starter and Pro each have an independent single-deployment block: `LLM_{TI
 
 `services/llm_proxy_client.py` → `POST /api/v1/llm/proxy/{text,vision}[/stream]`:
 - headers: `Authorization: Bearer <Clerk token>`, `X-Conxa-Client: build-studio`, `X-Conxa-Machine` (§13.6, omitted if unreadable);
-- body `usage_class`: `compile` (default), `ai_credits` (canonical; `human_edit` is a permanent legacy alias) or `running_ai` (the Running AI: chat and list reading, tasks `run_chat` / `run_list_match` only; the other classes refuse those tasks, and `running_ai` refuses all others);
+- body `usage_class`: `compile` (default), `ai_credits` (canonical; `human_edit` is a permanent legacy alias) or `running_ai` (the Running AI: chat and list reading, tasks `run_chat` / `chat_title` / `run_list_match` / `run_list_readings` / `run_files_read` only; the other classes refuse those tasks, and `running_ai` refuses all others);
 - `CloudUnreachable`, `QuotaExceeded`, and entitlement errors propagate to the compiler as `compile_error` events.
 
 **Reliability:**
@@ -2350,6 +2350,7 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ### 13.12 Chat for people who run (2026-12-05)
 
+- **Attached files** (`conxa_compile/run_files.py`). `run_chat {files}` never puts them in the model's message. Code offers: one `.csv`/`.tsv`/`.xlsx` runs once per row; up to three images, PDFs or text files can be read (`run_files_read {workspace_id, skill, files}`, one call per file, values that disagree are dropped); the paths fill the workflow's upload field when it has exactly one. Refused when the admin keeps chat on this computer with no fallback. The app's "Auto approve" switch does the presses itself, never for a workflow with `ask_first` (a step that cannot be undone, an `agent_span`, a `call_workflow`, or unreadable steps) and never for a schedule.
 - **Menu.** The Running AI answers with one JSON object: `list`, `status`, `run`, `schedule` or `help` (task `run_chat`,
   JSON mode). `conxa_compile/run_chat.py::read` accepts only that: a real workflow number, real input names, a five-field
   schedule. Anything else is `help`. Every sentence the person reads is written by code.

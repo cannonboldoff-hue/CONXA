@@ -353,6 +353,8 @@ class Backend(
                 return reply
         if task == "run_chat" and self._running_ai_takes_schema():
             payload = {**payload, "response_schema": run_chat.SCHEMA}
+        if payload.get("image_base64"):
+            return client.route_vision(task, payload, 60_000)
         return client.route_text(task, payload, 30_000)
 
     def _local_ai(self):

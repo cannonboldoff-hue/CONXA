@@ -26,7 +26,7 @@ export function MyWorkflowRunPage() {
   const workflow = listQ.data?.workflows.find((w) => w.workspace_id === workspaceId && w.skill === skill)
   const key = workflowKey({ workspace_id: workspaceId, skill })
   const location = useLocation()
-  const carried = location.state as { values?: Record<string, string>; start?: boolean } | null
+  const carried = location.state as { values?: Record<string, string>; start?: boolean; listPath?: string; listAuto?: boolean } | null
   const active = useRunStore((s) => s.active)
   const draft = useRunStore((s) => s.drafts[key])
   const setDraft = useRunStore((s) => s.setDraft)
@@ -36,7 +36,7 @@ export function MyWorkflowRunPage() {
     setValuesState(v)
     setDraft(key, v)
   }
-  const [list, setList] = useState(false)
+  const [list, setList] = useState(Boolean(carried?.listPath))
 
   const run = (inputs: Record<string, string>) => {
     if (!workflow) return
@@ -126,7 +126,7 @@ export function MyWorkflowRunPage() {
               </Button>
             </div>
           </form>
-          {list && !other && <ListRunner workflow={workflow} />}
+          {list && !other && <ListRunner workflow={workflow} initialPath={carried?.listPath} auto={carried?.listAuto} />}
         </>
       )}
     </div>

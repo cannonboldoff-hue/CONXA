@@ -83,7 +83,8 @@ def test_an_existing_company_saves_its_profile_without_a_new_company(monkeypatch
     admin = _as("boss@acme.test", "admin", "dashboard")
     res = _post(GOOD, headers=admin)
     assert res.status_code == 200 and res.json()["org_id"] == ORG and not clerk_calls
-    assert client.get("/api/v1/me", headers=admin).json()["profile_complete"] is True
+    me = client.get("/api/v1/me", headers=admin).json()
+    assert me["profile_complete"] is True and me["workspace_name"] == "Acme CA"
     assert client.get("/api/v1/people", headers=admin).status_code == 200
 
 

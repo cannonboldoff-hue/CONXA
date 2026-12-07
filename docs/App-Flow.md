@@ -1062,7 +1062,7 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 
 ### Admin flows after the dashboard redesign (2026-12-07)
 
-- **Sign up.** The admin signs up with Clerk, then fills one company form (company, name, phone, position) before the dashboard opens. An email already used as a Conxa employee lands on a calm page and is asked to use a different email.
+- **Sign up.** The admin signs up with Clerk, then fills one company form (company, name, phone, position) before the dashboard opens. An email already used as a Conxa employee lands on a calm page with Open Conxa, Download Conxa and Sign out.
 - **Add a person.** Admin → Approvals, left half: who, what they can do (groups to run, groups to build; a build group is also a run group), then a sentence that says exactly what will happen. The right half lists everyone with access and holds Change access, Remove from company, Resend and Cancel invitation. Groups are made, renamed, deleted and restored only on the website, in Workflows.
 - **A fix.** When an AI repairs a failed run with the person's OK, the Dashboard shows a card: what broke, why, how it was fixed. The admin deploys it (a sentence names the computers), can undo for 60 seconds on the card and later from Fleet → History, or taps Not now (hidden for a day, still in Fleet → Waiting).
 - **Computers.** Fleet → Computers is the one list; signing one out frees its place under the plan's limit.

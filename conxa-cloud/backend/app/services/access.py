@@ -319,7 +319,7 @@ def groups_for_email(workspace_id: str, email: str) -> dict[str, list[str]]:
         # roster entry only; a desktop token is still never an admin.
         from app.api.skillpack_storage import group_status, list_known_groups
 
-        known = {g["group_id"] for g in list_known_groups(workspace_id) if group_status(g) != "deleted"}
+        known = {g["group_id"] for g in list_known_groups(workspace_dir_slug(workspace_id)) if group_status(g) != "deleted"}
         return {g: list(PERMS) for g in {*_all_group_access(workspace_id), *known, DEFAULT_GROUP_ID}}
     builder = bool(row["roles"].get("builder"))
     out: dict[str, set[str]] = {}
@@ -486,7 +486,8 @@ def me(principal: Principal) -> dict[str, Any]:
     run_groups, build_groups = person_groups(principal.workspace_id, row["email"]) if row and not is_local(principal) else ([], [])
     return {
         "workspace_id": principal.workspace_id,
-        "workspace_name": principal.workspace_name,
+        # App tokens carry no company name, so the one given at sign-up comes first.
+        "workspace_name": (get_settings(principal.workspace_id).get("profile") or {}).get("company_name") or principal.workspace_name,
         "user_id": principal.user_id,
         "email": row["email"] if row else principal.email,
         "status": status,

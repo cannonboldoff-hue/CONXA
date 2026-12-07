@@ -29,17 +29,30 @@ export const runScheduleNow = (id: string) => cmd<{ started: boolean }>('my_sche
 
 export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number; waiting?: boolean; kind?: string }
 
+/** Files attached in chat: what code offers to do with them. */
+export type ChatFiles = { paths: string[]; list?: string; read?: boolean; upload?: boolean; goes_to?: string }
+type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; files?: ChatFiles }
+
 export type ChatReply =
   | { tool: 'list' }
   | { tool: 'status' }
   | { tool: 'help' }
-  | { tool: 'run'; workspace_id: string; skill: string; inputs: Record<string, string> }
-  | { tool: 'schedule'; workspace_id: string; skill: string; inputs: Record<string, string>; cron: string; when: string }
+  | ({ tool: 'run' } & Picked)
+  | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
 export const runChatInfo = () => cmd<{ goes_to: string; local: string }>('run_chat_info')
 
-/** Only ever a proposal: running and scheduling wait for the person's button. */
-export const runChat = (message: string, chatId?: string) => cmd<{ reply: ChatReply; goes_to: string }>('run_chat', { message, chat_id: chatId })
+/** A proposal: running waits for the person's button, or their "auto approve" switch. */
+export const runChat = (message: string, chatId?: string, files?: string[]) =>
+  cmd<{ reply: ChatReply; goes_to: string }>('run_chat', { message, chat_id: chatId, files })
+
+/** Sends the files to the AI. Only on the person's press or their switch. */
+export const readChatFiles = (w: { workspace_id: string; skill: string }, files: string[]) =>
+  cmd<{ values: Record<string, string> }>('run_files_read', { workspace_id: w.workspace_id, skill: w.skill, files })
+
+const AUTO_KEY = 'conxa.chat.autoApprove'
+export const loadAutoApprove = () => localStorage.getItem(AUTO_KEY) === '1'
+export const saveAutoApprove = (on: boolean) => localStorage.setItem(AUTO_KEY, on ? '1' : '0')
 
 export const scheduleMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, cron: string) =>
   cmd<{ when: string; problem?: string }>('my_workflow_schedule', { workspace_id: w.workspace_id, skill: w.skill, inputs, cron })

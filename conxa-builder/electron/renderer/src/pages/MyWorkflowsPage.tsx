@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { myWorkflowHistory, myWorkflows, type MyRun } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RunOutcome } from '@/components/myWorkflows/RunOutcome'
 
@@ -17,14 +15,12 @@ export const workflowPath = (w: { workspace_id: string; skill: string }) =>
 
 /** What the admin shared with this person: a list to pick from. Running one is on its own page. */
 export function MyWorkflowsPage() {
-  const qc = useQueryClient()
   // Opening the page checks for new workflows; the list on this computer shows if that fails.
   const listQ = useQuery({ queryKey: KEY, queryFn: () => myWorkflows(true), staleTime: 5 * 60_000, retry: false })
-  const refresh = useMutation({ mutationFn: () => myWorkflows(true), onSuccess: (data) => qc.setQueryData(KEY, data) })
   const [q, setQ] = useState('')
-  const busy = listQ.isFetching || refresh.isPending
+  const busy = listQ.isFetching
   const workflows = listQ.data?.workflows ?? []
-  const problem = listQ.error ?? refresh.error
+  const problem = listQ.error
   const needle = q.trim().toLowerCase()
   const shown = needle
     ? workflows.filter((w) => `${w.name} ${w.description}`.toLowerCase().includes(needle))
@@ -32,16 +28,7 @@ export function MyWorkflowsPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4 overflow-y-auto p-6">
-      <PageHeader
-        title="My workflows"
-        inlineActions
-        actions={
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => refresh.mutate()}>
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-            Refresh
-          </Button>
-        }
-      />
+      <PageHeader title="My workflows" />
       {(problem || listQ.data?.problem) && (
         <p role="alert" className="text-sm text-amber-400">
           {problem ? errorMessage(problem, 'Your workflows could not be checked.') : listQ.data?.problem}

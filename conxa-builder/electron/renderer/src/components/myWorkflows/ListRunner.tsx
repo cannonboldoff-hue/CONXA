@@ -30,7 +30,7 @@ const readingKey = (r: Reading) =>
   r.kind === 'date' ? r.order : r.decimal === '.' ? 'dot,' : r.thousands === '.' ? 'comma.' : r.thousands === ' ' ? 'comma ' : 'comma-'
 
 /** One workflow, once per row of a spreadsheet: match the columns, check every row, confirm, then run. */
-export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
+export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkflow; initialPath?: string; auto?: boolean }) {
   const [path, setPath] = useState('')
   const [file, setFile] = useState<ListFile>()
   const [match, setMatch] = useState<Record<string, string>>({})
@@ -63,18 +63,22 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
     }
   }
 
+  const load = async (from: string) => {
+    const opened = await openList(workflow, from)
+    setPath(from)
+    setFile(opened)
+    setMatch(opened.match)
+    setReadings(opened.readings)
+    setChecked(undefined)
+    setProgress(undefined)
+    setScheduled('')
+    return opened
+  }
+
   const choose = () =>
     attempt('reading', async () => {
       const picked = await window.conxa.pickFile({ filters: [{ name: 'Lists', extensions: ['csv', 'xlsx', 'tsv'] }] })
-      if (!picked?.[0]) return
-      const opened = await openList(workflow, picked[0])
-      setPath(picked[0])
-      setFile(opened)
-      setMatch(opened.match)
-      setReadings(opened.readings)
-      setChecked(undefined)
-      setProgress(undefined)
-      setScheduled('')
+      if (picked?.[0]) await load(picked[0])
     })
 
   const schedule = () =>
@@ -110,6 +114,29 @@ export function ListRunner({ workflow }: { workflow: MyWorkflow }) {
         void qc.invalidateQueries({ queryKey: ['my-workflow-history'] })
       } while (!stop.current && !now.stopped && now.remaining > 0)
     })
+
+  // A list attached in chat opens here. With "auto approve" it also matches, checks and runs, and stops at
+  // anything the person has to settle: a field with no column, or a row with a problem.
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!initialPath || opened.current) return
+    opened.current = true
+    void attempt('reading', async () => {
+      let { match: columns, readings: how } = await load(initialPath)
+      if (!auto) return
+      const gap = () => workflow.inputs.some((i) => !i.optional && !columns[i.name])
+      if (gap()) {
+        ;({ match: columns, readings: how } = await suggestColumns(workflow, initialPath))
+        setMatch(columns)
+        setReadings(how)
+      }
+      if (gap()) return
+      const ready = await startList(workflow, initialPath, columns, how, false)
+      setChecked(ready)
+      if (!ready.problems.length && ready.batch_id && ready.remaining) await run(ready.batch_id)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPath])
 
   const state = progress ?? (checked?.problems.length ? undefined : (checked as ListProgress | undefined))
 

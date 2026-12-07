@@ -187,7 +187,14 @@ class CloudSyncMixin:
         try:
             # Anything that writes the same files must not be running underneath the sync.
             started = time.time()
-            done = {"state": "done", **self._studio_sync().run(progress), "last_at": int(time.time() * 1000)}
+            try:
+                done = {"state": "done", **self._studio_sync().run(progress), "last_at": int(time.time() * 1000)}
+            except _CommandError as exc:
+                # Draft sync off (the default), kept local by the admin, or not an author: the company's groups
+                # below still have to arrive, or a new person can build in none of them.
+                if exc.code not in ("sync_disabled", "sync_local_only", "builder_seat_required"):
+                    raise
+                done = {"state": "done", "downloaded": 0, "last_at": int(time.time() * 1000)}
             # One line per sync in the local log: counts and time only, never a name or a value.
             logger.info("sync done uploaded=%s downloaded=%s failed=%s conflicts=%s ms=%d", done.get("uploaded"),
                         done.get("downloaded"), len(done.get("failed") or []), len(done.get("conflicts") or []),
@@ -195,7 +202,7 @@ class CloudSyncMixin:
             try:  # the company's app lists: take what is missing here, send what is new here
                 from conxa_compile import shared_google
 
-                shared_google.pull_groups(self._cloud_json)
+                done["downloaded"] = (done.get("downloaded") or 0) + shared_google.pull_groups(self._cloud_json)
                 shared_google.pull_group_apps(self._cloud_json)
                 shared_google.push_group_apps(self._cloud_json)
             except _CommandError:
@@ -216,8 +223,6 @@ class CloudSyncMixin:
                 self._notify("sync_failed", "Conxa is offline. Your work is saved on this computer and will sync later.",
                              "/chat", "sync_failed")
                 return {"state": "offline"}  # local work stays; the next sync sends it
-            if exc.code in ("sync_disabled", "sync_local_only"):
-                return {"state": "off", "reason": exc.code}
             raise
         finally:
             _SYNC_LOCK.release()
