@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Iterator
 
@@ -2020,6 +2021,7 @@ def test_a_button_below_a_form_field_is_not_captioned_by_that_field(page: Page) 
     assert _label_of(page, "#u") == "Username"
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="ArrowDown on a select opens its popup on a Mac instead of picking")
 def test_a_keyboard_pick_in_a_native_list_is_one_select_step(page: Page) -> None:
     """Focusing a list and pressing the down arrow changes its value. That is one pick: recording the arrow and the
     list's value as typing as well made four steps, and a replayed arrow moved the choice again (WF-3 Leg B)."""

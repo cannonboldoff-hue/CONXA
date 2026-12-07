@@ -108,7 +108,7 @@ def _drive_test(monkeypatch, tmp_path, runtime_text):
     monkeypatch.setattr(conxa_runtime, "stale_app_layer_files", lambda *a: [])
     monkeypatch.setattr(conxa_runtime, "sync_skill_pack", lambda *a, **k: None)
     monkeypatch.setattr(conxa_runtime, "ensure_chromium_installed", lambda *a, **k: None)
-    monkeypatch.setattr(workflows, "_stage_runtime_auth", lambda *a: None)
+    monkeypatch.setattr(workflows, "_stage_runtime_auth", lambda *a, **k: None)
     monkeypatch.setattr(workflows, "_sign_in_setup_drift", lambda *a: None)
     envs: list[dict] = []
 

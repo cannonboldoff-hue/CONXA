@@ -8,7 +8,6 @@ changes the bucket (the same rule the per-app files had)."""
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 from typing import Any
 
