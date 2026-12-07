@@ -103,7 +103,9 @@ export function WindowTitleBar() {
   const browserFolded = useBrowserStore((b) => b.folded)
   const setBrowserFolded = useBrowserStore((b) => b.setFolded)
   const browserOnScreen = useBrowserStore(browserOpen)
-  const inHumanEdit = Boolean(useMatch('/edit') || useMatch('/edit/:skillId'))
+  const editMatch = useMatch('/edit')
+  const editSkillMatch = useMatch('/edit/:skillId')
+  const inHumanEdit = Boolean(editMatch || editSkillMatch)
   const recording = useBrowserStore((b) => (b.flow?.kind === 'record' ? (b.flow.state === 'paused' ? 'paused' : 'recording') : null))
 
   useEffect(() => {

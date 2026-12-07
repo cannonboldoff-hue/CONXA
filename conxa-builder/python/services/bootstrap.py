@@ -65,7 +65,7 @@ def _local_dep_name(manifest_name: str) -> str | None:
     """
     is_mac_entry = manifest_name.startswith("conxa-runtime-mac-")
     if sys.platform == "darwin":
-        if manifest_name == "conxa-runtime":
+        if manifest_name in ("conxa-runtime", "nsis"):  # nsis builds Windows installers
             return None
         if is_mac_entry:
             return "conxa-runtime" if manifest_name == f"conxa-runtime-mac-{_mac_arch()}" else None
