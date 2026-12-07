@@ -5,7 +5,7 @@ import { SUPPORT_EMAIL } from '@/lib/contact'
 import { displayName, useMe } from '@/settings/useMe'
 
 const POSITIONS: Record<string, string> = {
-  owner: 'Owner or partner',
+  owner: 'Founder or Co-Founder',
   director: 'Director',
   finance_head: 'Finance or accounts head',
   manager: 'Manager',

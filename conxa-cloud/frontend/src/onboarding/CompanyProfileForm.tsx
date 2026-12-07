@@ -13,14 +13,14 @@ import { ApiError, errorMessage } from '@/lib/apiBase'
 
 const CODES = ['+91', '+1', '+44', '+61', '+65', '+971', '+966', '+974', '+49', '+33', '+81', '+86']
 const POSITIONS: { v: Position; l: string }[] = [
-  { v: 'owner', l: 'Owner or partner' },
+  { v: 'owner', l: 'Founder or Co-Founder' },
   { v: 'director', l: 'Director' },
   { v: 'finance_head', l: 'Finance or accounts head' },
   { v: 'manager', l: 'Manager' },
   { v: 'it_ops', l: 'IT or operations' },
   { v: 'other', l: 'Other' },
 ]
-const SELECT = 'h-11 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm text-zinc-100 md:h-9'
+const SELECT = 'h-11 rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm text-zinc-100 md:h-9'
 
 type Draft = { company: string; first: string; last: string; code: string; otherCode: string; phone: string; position: '' | Position; positionOther: string }
 const EMPTY: Draft = { company: '', first: '', last: '', code: '+91', otherCode: '', phone: '', position: '', positionOther: '' }
@@ -129,7 +129,7 @@ export function CompanyProfileForm() {
         <div className="space-y-1.5">
           <Label htmlFor="phone">Phone number</Label>
           <div className="flex gap-2">
-            <select aria-label="Country code" className={`${SELECT} w-28 shrink-0`} value={d.code} onChange={(e) => set({ code: e.target.value })}>
+            <select aria-label="Country code" className={`${SELECT} w-24 shrink-0`} value={d.code} onChange={(e) => set({ code: e.target.value })}>
               {CODES.map((c) => <option key={c} value={c}>{c}</option>)}
               <option value="other">Other</option>
             </select>
@@ -140,7 +140,7 @@ export function CompanyProfileForm() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="position">Position in the company</Label>
-          <select id="position" className={SELECT} value={d.position} onChange={(e) => set({ position: e.target.value as Draft['position'] })} {...bad('position')}>
+          <select id="position" className={`${SELECT} w-full`} value={d.position} onChange={(e) => set({ position: e.target.value as Draft['position'] })} {...bad('position')}>
             <option value="">Choose one</option>
             {POSITIONS.map((p) => <option key={p.v} value={p.v}>{p.l}</option>)}
           </select>

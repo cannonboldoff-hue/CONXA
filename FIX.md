@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The phone number box on the company form is usable again — 2026-12-07**
+The country code list stretched across the whole row and squeezed the phone number box into a sliver. The code list is now small, and the position list says "Founder or Co-Founder" instead of "Owner or partner". This takes effect once the website is deployed again.
+— 2026-12-07
+
 **New admins now see the company details form first — 2026-12-07**
 Someone signing in for the first time could land on a dashboard full of "We could not load" errors, because the company details were not filled in yet. They are now taken to the company details form, and the dashboard opens after they save it. This takes effect once the website is deployed again.
 — 2026-12-07
