@@ -35,7 +35,8 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(signInUrl)
   }
 
-  if (!orgId && !isOnboarding(req) && !isPractice(req)) {
+  // Server calls are never bounced to the form: the server itself answers a person with no company.
+  if (!orgId && !isOnboarding(req) && !isPractice(req) && !req.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.redirect(new URL('/onboarding', req.url))
   }
 

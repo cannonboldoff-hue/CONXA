@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**People without a company were stuck on the company setup form — 2026-12-07**
+An invited person signing in on the website was shown the "Tell us about your company" form, and a new company could not be created from it either. The website was turning back its own questions to the server for anyone without a company. It no longer does, so invited people are told to use the Conxa app. This takes effect once the website is deployed again.
+— 2026-12-07
+
 **Invited people are asked for things Conxa does not need — 2026-12-07**
 Signing in on the website with an invited email asked for a username, a company name and a picture. These come from two settings in the sign-in service, which still need to be switched off. The website was also changed so that, once they are off, an admin who already has a company is not asked to set it up again.
 — 2026-12-07
