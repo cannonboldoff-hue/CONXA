@@ -42,7 +42,7 @@ export function CompanyProfileForm() {
   useEffect(() => {
     // A finished profile goes straight on; an employee email leaves; anything else shows the form.
     fetchMe()
-      .then(() => router.replace('/dashboard'))
+      .then((me) => { if (me.profile_complete || !me.auth_required) router.replace('/dashboard') })
       .catch((e) => { if (e instanceof ApiError && e.code === 'employee_email') router.replace('/employee-email') })
   }, [router])
 

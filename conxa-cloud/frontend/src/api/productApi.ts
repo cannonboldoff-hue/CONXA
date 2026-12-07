@@ -28,6 +28,7 @@ export type MeResponse = {
   profile?: { phone: string; position: string } | null
   memberships?: number
   auth_required: boolean
+  profile_complete: boolean
   identity_source?: 'trusted_proxy' | 'clerk_jwt' | 'local'
   proxy_identity_trusted?: boolean
   proxy_identity_status?: ProxyIdentityStatus

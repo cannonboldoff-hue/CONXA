@@ -193,12 +193,14 @@ export function AppChrome({ children }: { children: ReactNode }) {
   }, [collapsed])
 
   // An employee email never sees the dashboard; an unfinished company profile goes back to the form.
+  // /me itself answers 200 without a profile, so read the flag. A local (no sign-in) setup is never gated.
+  const noProfile = meQ.data?.auth_required === true && !meQ.data.profile_complete
   useEffect(() => {
     if (code === 'employee_email') router.replace('/employee-email')
-    else if (code === 'profile_incomplete') router.replace('/onboarding')
-  }, [code, router])
+    else if (noProfile) router.replace('/onboarding')
+  }, [code, noProfile, router])
 
-  if (meQ.isPending || code === 'employee_email' || code === 'profile_incomplete') {
+  if (meQ.isPending || code === 'employee_email' || noProfile) {
     return <div className="h-dvh bg-[#0a0c0f]" aria-busy="true" />
   }
 

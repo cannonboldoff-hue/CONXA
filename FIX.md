@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**New admins now see the company details form first — 2026-12-07**
+Someone signing in for the first time could land on a dashboard full of "We could not load" errors, because the company details were not filled in yet. They are now taken to the company details form, and the dashboard opens after they save it. This takes effect once the website is deployed again.
+— 2026-12-07
+
 **The Download page now shows the download buttons to visitors — 2026-12-07**
 Anyone who was not signed in saw "Not available right now" on the Download page, so they could not get the app. The page can now fetch the download links without a sign-in. This takes effect once the website is deployed again.
 — 2026-12-07
