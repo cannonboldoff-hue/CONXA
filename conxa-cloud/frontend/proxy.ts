@@ -15,6 +15,8 @@ const isPublic = createRouteMatcher([
   '/sign-in(.*)',
   '/sign-up(.*)',
   '/__clerk(.*)',
+  // Download links on the public /download page, asked for by signed-out visitors.
+  '/api/v1/updates/studio-manifest',
   '/api/v1/webhooks/(.*)',
 ])
 // The Build Studio tour's practice company needs a Conxa sign-in, but not a workspace.

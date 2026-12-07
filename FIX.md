@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The Download page now shows the download buttons to visitors — 2026-12-07**
+Anyone who was not signed in saw "Not available right now" on the Download page, so they could not get the app. The page can now fetch the download links without a sign-in. This takes effect once the website is deployed again.
+— 2026-12-07
+
 **The home page now says the free trial is 14 days — 2026-12-07**
 The website offered 30 days free, but the trial really lasts 14 days. The buttons and plan prices now say 14 days. The "Book a walkthrough" button beside the main headline is also gone.
 — 2026-12-07
