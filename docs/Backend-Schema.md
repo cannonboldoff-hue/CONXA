@@ -2336,7 +2336,7 @@ Response:
 {"success": true}
 ```
 
-The subscription must belong to the caller's workspace (the `cashfree_sub_workspace` mapping written at checkout): another workspace's, or an unknown, id returns 403 `subscription_forbidden` before Cashfree is called. Fetches `GET /pg/subscriptions/{subscription_id}` from Cashfree, resolves the tier from the returned `plan_details.plan_id`, and only when `subscription_status` is `ACTIVE` upserts the billing record (`plan`, `status: "active"`, `subscription_id`, `current_period_end`); any other status returns 400 `subscription_not_active` and changes nothing.
+The subscription must belong to the caller's workspace (the `cashfree_sub_workspace` mapping written at checkout): another workspace's, or an unknown, id returns 403 `subscription_forbidden` before Cashfree is called. Fetches `GET /pg/subscriptions/{subscription_id}` from Cashfree, resolves the tier from the returned `plan_details.plan_id`, and only when `subscription_status` is `ACTIVE` upserts the billing record (`plan`, `status: "active"`, `subscription_id`, `current_period_end`); `BANK_APPROVAL_PENDING` returns `{"success": false, "pending": true}`; any other status returns 400 `subscription_not_active`. Neither changes anything.
 
 **POST /api/v1/subscriptions/webhooks/cashfree**
 

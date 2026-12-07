@@ -507,6 +507,9 @@ async def verify_subscription(
         subscription = resp.json() if resp.content else {}
         status = str(subscription.get("subscription_status") or "").upper()
         plan_id = str((subscription.get("plan_details") or {}).get("plan_id") or "")
+        if status == "BANK_APPROVAL_PENDING":
+            # The person approved; the bank has not confirmed. Nothing changes until it is ACTIVE.
+            return {"success": False, "pending": True}
         addon = str(mapping.get("addon") or "") or _addon_for_plan_id(plan_id)
         if addon:
             # An add-on is its own subscription: it never changes the plan or cancels the plan's subscription.

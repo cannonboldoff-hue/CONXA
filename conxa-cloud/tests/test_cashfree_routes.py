@@ -201,6 +201,16 @@ class CashfreeRoutesTests(unittest.TestCase):
         sub = self._client().get("/api/v1/billing/subscription")
         self.assertNotEqual(sub.json()["subscription"]["plan"], "starter")
 
+    def test_verify_while_the_bank_confirms_is_pending_and_changes_nothing(self) -> None:
+        from conxa_core.db import db_set
+
+        db_set("cashfree_sub_workspace", "subref123", {"workspace_id": "wrk_local", "tier": "starter"})
+        with patch("app.api.cashfree_routes._cf_request", return_value=entity("BANK_APPROVAL_PENDING", "plan_starter")):
+            res = self._client().post("/api/v1/subscriptions/verify", json={"subscription_id": "subref123"})
+        self.assertEqual(res.json(), {"success": False, "pending": True})
+        sub = self._client().get("/api/v1/billing/subscription")
+        self.assertNotEqual(sub.json()["subscription"]["plan"], "starter")
+
     # ---- Company's own plan id, and the monthly add-ons (docs/cost_model.md sections 2 and 3) ----
 
     def _workspace(self, client: TestClient, **billing: Any) -> str:

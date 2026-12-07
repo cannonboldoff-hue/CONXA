@@ -105,7 +105,13 @@ export function BillingSection() {
     sessionStorage.removeItem('cashfree_pending_sub')
 
     void verifyCashfreeSubscription(pendingSubId)
-      .then(async () => {
+      .then(async (result) => {
+        if (result.pending) {
+          // Checked again the next time this page opens; Cashfree's notice also updates the plan.
+          sessionStorage.setItem('cashfree_pending_sub', pendingSubId)
+          toast.info('Waiting for your bank to confirm. Your plan changes once it does.')
+          return
+        }
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.subscription }),
           queryClient.invalidateQueries({ queryKey: queryKeys.entitlements }),

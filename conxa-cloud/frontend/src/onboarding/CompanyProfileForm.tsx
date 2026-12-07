@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useClerk, useUser } from '@clerk/nextjs'
+import { useAuth, useClerk, useOrganizationList, useUser } from '@clerk/nextjs'
 import { fetchMe } from '@/api/productApi'
 import { submitOnboarding, type Position } from '@/api/adminApi'
 import { Stepper } from '@/components/admin/Stepper'
@@ -37,6 +37,14 @@ export function CompanyProfileForm() {
   const formRef = useRef<HTMLFormElement>(null)
   const key = user ? `conxa-onboarding-draft:${user.id}` : null
   const email = user?.primaryEmailAddress?.emailAddress ?? ''
+
+  // A new sign-in may have no company selected: pick the one they already belong to, never ask again.
+  const { orgId } = useAuth()
+  const { userMemberships } = useOrganizationList({ userMemberships: true })
+  const ownOrg = userMemberships.data?.[0]?.organization.id
+  useEffect(() => {
+    if (ownOrg && !orgId) void setActive({ organization: ownOrg }).then(() => window.location.assign('/dashboard'))
+  }, [ownOrg, orgId, setActive])
 
   // An employee email never sees this form.
   useEffect(() => {

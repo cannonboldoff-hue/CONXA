@@ -2,6 +2,18 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Invited people are asked for things Conxa does not need — 2026-12-07**
+Signing in on the website with an invited email asked for a username, a company name and a picture. These come from two settings in the sign-in service, which still need to be switched off. The website was also changed so that, once they are off, an admin who already has a company is not asked to set it up again.
+— 2026-12-07
+
+**A payment waiting for the bank no longer shows an error — 2026-12-07**
+Right after a successful payment, Conxa could say the subscription was not active, because the bank had not confirmed it yet. It now says it is waiting for the bank and checks again when you reopen the page. Your plan changes once the bank confirms.
+— 2026-12-07
+
+**After paying, you now come back to the Conxa website — 2026-12-07**
+At the end of a test payment the browser went to a developer-only address that does not open for anyone else. The server is now told the real website address, which also corrects the links in invite emails. This takes effect once the server is deployed again.
+— 2026-12-07
+
 **Choosing a paid plan now opens the payment page — 2026-12-07**
 Choosing a plan showed "The plan could not be started" because Conxa was still using the payment company's old system, which turned it away. Plans, add-ons and cancelling now use the current system, and the payment page gets the phone number from your company details. This takes effect once the website and server are deployed again; it has not yet been tried with a real test payment.
 — 2026-12-07

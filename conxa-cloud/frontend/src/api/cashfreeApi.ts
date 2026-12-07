@@ -22,6 +22,7 @@ export type CreateSubscriptionResponse = {
 
 export type VerifySubscriptionResponse = {
   success: boolean
+  pending?: boolean
 }
 
 export type CheckoutTier = 'starter' | 'company' | 'pro'
