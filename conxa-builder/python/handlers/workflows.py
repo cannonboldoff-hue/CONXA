@@ -1554,6 +1554,10 @@ class WorkflowsMixin:
         deleted = bool(delete_workflow(workflow_id))
         if deleted:
             audit_wf(self, "deleted", workflow)
+        if deleted and workflow is not None:
+            from conxa_compile import own_copies
+
+            own_copies.forget(workflow.slug)
         if deleted and workflow is not None and workflow.skill_id:
             # The compiled skill file stays behind, but the workflow is gone: take its part out of the app maps.
             try:

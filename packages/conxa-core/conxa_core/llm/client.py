@@ -1177,6 +1177,8 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
 #  * timeline_understanding: summaries are written per row, so this scales with the recording. Raised
 #    from 6144 on 2026-11-02 after two recordings came back 200 with an unusable reply. Unconfirmed that
 #    the budget was the cause; the call site retries once and records `fallback_reason`.
+#  * compile_recap: a short message, but a thinking model needs room to think before it writes (1024 was all spent
+#    on thinking and the reply came back empty, 2026-12-08).
 #  * popup_choice, chat_*, thread_summarize, workflow_understanding: small structured or summary answers.
 TASK_OUTPUT_BUDGET: dict[str, int] = {
     "anchor_vision": 1024,
@@ -1200,7 +1202,7 @@ TASK_OUTPUT_BUDGET: dict[str, int] = {
     "run_files_read": 1024,
     "workflow_understanding": 2048,
     "thread_summarize": 2048,
-    "compile_recap": 1024,
+    "compile_recap": 16384,
 }
 
 # The largest reply the models we route to can give. A task's limit never goes above it.

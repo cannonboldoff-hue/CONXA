@@ -64,8 +64,6 @@ export function TestInputsCard({ threadId, item }: CardProps) {
   const [guard, setGuard] = useState(item.guard !== false)
   const showBrowser = item.show_browser !== false
   const aiSteps = Number(item.agent_step_count ?? 0)
-  // Dry Run ON = AI helper off. A workflow with AI steps can't be dry-run, so it starts (and stays) off.
-  const [dryRun, setDryRun] = useState(!(item.use_ai === true || aiSteps > 0))
   const [tried, setTried] = useState(false)
   // A one-line box drops line breaks without a word, so text with more than one line gets a box that keeps them.
   const [multiline, setMultiline] = useState<Record<string, boolean>>(() => Object.fromEntries(specs.map((s) => [s.id, String(s.value ?? '').includes('\n')])))
@@ -107,7 +105,7 @@ export function TestInputsCard({ threadId, item }: CardProps) {
             size="sm"
             data-tour="test-run"
             disabled={busy}
-            onClick={() => (missing.length ? setTried(true) : run(() => flowTestRun(wf, String(item.card_id), values, guard, showBrowser, !dryRun)))}
+            onClick={() => (missing.length ? setTried(true) : run(() => flowTestRun(wf, String(item.card_id), values, guard, showBrowser, aiSteps > 0)))}
           >
             Run test
           </Button>
@@ -197,19 +195,9 @@ export function TestInputsCard({ threadId, item }: CardProps) {
           )
         })}
 
-        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-          <input type="checkbox" role="switch" className="mt-1 accent-white" checked={dryRun} disabled={aiSteps > 0} onChange={(e) => setDryRun(e.target.checked)} />
-          <span>
-            <span className="text-[var(--text-primary)]">Keep the AI helper off</span>
-            <span className="block text-xs text-[var(--text-meta)]">
-              {dryRun
-                ? 'No AI credits are used. The test stops if it reaches a step that needs AI, or an unexpected popup. This does not hold back steps that can’t be undone: those are checked separately before each one runs.'
-                : aiSteps > 0
-                  ? `The AI helper has to stay on: this workflow has ${plural(aiSteps, 'part')} the AI agent does on its own. Uses AI credits.`
-                  : 'The AI helper is on. It can answer an unexpected popup, and uses AI credits only if one appears.'}
-            </span>
-          </span>
-        </label>
+        {aiSteps > 0 && (
+          <p className="text-xs text-[var(--text-meta)]">This workflow has {plural(aiSteps, 'part')} the AI agent does on its own. The test uses AI credits.</p>
+        )}
 
         {count > 0 && (
           <div className="rounded-[8px] border border-[var(--border-default)] p-3">

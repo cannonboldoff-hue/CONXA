@@ -38,7 +38,7 @@ def test_the_output_limit_grows_with_the_steps_and_stops_at_the_ceiling():
     assert _max_tokens("workflow_review", "steps", 10_000) == OUTPUT_CEILING
     assert _max_tokens("timeline_understanding", "rows", 50) == 4096 + 1200 * 50
     assert _max_tokens("timeline_understanding", "rows", 1000) == OUTPUT_CEILING
-    assert _max_tokens("compile_recap", "steps", 500) == 1024                 # a fixed-size reply never grows
+    assert _max_tokens("compile_recap", "steps", 500) == 16384                # a fixed-size reply never grows
 
 
 # ── the cut-off marker ──────────────────────────────────────────────────────────────────────

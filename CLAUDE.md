@@ -86,7 +86,7 @@ Each is explained in full in `docs/TRD.md`.
 - A row of a list is written to its journal before it runs and is never run twice (`conxa_compile/run_list.py`); every row is checked before the first one runs; the AI sees column names and three rows only when the person asks.
 - A practice demo (a workflow that starts on a `/practice` page) never calls a model, uploads a video, reaches the cloud or spends a credit, outside a `CONXA_PRACTICE_CAPTURE=1` run (`replay.model_blocked`, `LLMProxyClient(blocked=True)`). It cannot be approved or published. Never add a fallback to the model for it.
 - One workspace has one skill pack. `workspace_id` is the only identity key; never reintroduce a separately owned slug.
-- A computer gets workflows only through `runtime/sync.js` with the signed-in person's own token (`POST /computer-sign-in`). There is no company-wide sync key.
+- A computer gets workflows only through `runtime/sync.js` with the signed-in person's own token (`POST /computer-sign-in`). There is no company-wide sync key. One exception (owner, 2026-12-08): what a person approved is installed on that computer, in the company's own pack, for that person to run, list and schedule before release (`conxa_compile/own_copies.py`, `pack.own` in `sync.js`); it never reaches anyone else.
 - Mac runtime builds are published only to their own manifest components (`conxa_runtime_mac_arm64`, `conxa_runtime_mac_x64`), never to `conxa_runtime`: that would give every Windows runtime a Mac binary on its next self-update.
 - Conxa registers itself with no outside AI app. Do not add code that edits another program's settings.
 - Host exe is built `--no-bytecode` (bytecode crashes Playwright). `bootstrap.js` enforces the app layer's `min_host`; never bypass it.

@@ -87,6 +87,9 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   // new nested location below — a one-time forced resync per skill instead of a
   // separate migration pass.
   const skillGroups = pack.skill_groups || {};
+  // {slug: release held before} for copies this person approved here and the admin has not released yet
+  // (own_copies.py). The cloud is told that older release is still held, so only a newer one replaces the copy.
+  const own = { ...(pack.own || {}) };
   const sinceMap = {};
   for (const slug of pack.skills || []) {
     const group = skillGroups[slug] || "_default";
@@ -97,7 +100,7 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
       try { version = JSON.parse(fs.readFileSync(path.join(currentDir, "version.json"), "utf8")).skill_version || "0"; }
       catch (_) {}
     }
-    sinceMap[slug] = version;
+    sinceMap[slug] = own[slug] || version;
   }
 
   let delta;
@@ -217,13 +220,18 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   // Written unconditionally on any successful delta fetch — this is also what makes
   // the 5-minute recency-skip above actually engage on a no-op sync; previously the
   // write only happened when something was newly activated.
-  pack.skills = serverSkillNames;
+  for (const s of changed) {
+    if (activated.includes(`${s.name}@${s.version}`)) delete own[s.name];  // the release has taken the copy's place
+  }
+  pack.own = own;
+  pack.skills = [...new Set([...serverSkillNames, ...Object.keys(own)])];
   // Persisted so the *next* sync's sinceMap computation above (which only ever reads
   // the nested path) knows each skill's group without needing the delta again.
   pack.skill_groups = {};
   for (const s of delta.skills || []) {
     if (s.name) pack.skill_groups[s.name] = s.group || "_default";
   }
+  for (const slug of Object.keys(own)) pack.skill_groups[slug] = skillGroups[slug] || "_default";
   if (delta.plan && typeof delta.plan === "object") pack.plan = delta.plan; // kept so a plan that has ended stops runs offline too (plan_gate.js)
   pack.last_synced = new Date().toISOString();
   pack.last_sync_errors = syncErrors;

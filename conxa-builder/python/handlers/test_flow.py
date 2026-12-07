@@ -1035,12 +1035,36 @@ class TestFlowMixin:
             event_outbox.flush(self._cloud_json)
         except Exception:  # noqa: BLE001 — offline: the approval is kept and sent after the next sync
             pass
+        mine = not result.get("build_error") and self._tf_keep_own_copy(workflow)
         sent = self._submit_approved(workflow, rid)
         audit_wf(self, "approved", workflow, version=str(sent.get("version") or ""), result="sent" if sent["submitted"] else "pending")
-        text = ("Approved and sent to your admin. It goes live when they release it." if sent["submitted"]
+        text = ("Approved and sent to your admin. It goes live for others when they release it." if sent["submitted"]
                 else "Approved. It couldn’t be sent to your admin just now, so it will be sent the next time Conxa syncs.")
+        if mine:
+            text += " You can run it from your own chat now."
         harness.emit_item(sink, _thread(workflow.id), ts.append(_thread(workflow.id), "assistant_message", text=text))
         return {"ok": True, "approved": True, "built": bool(result.get("built")), **sent}
+
+    def _tf_keep_own_copy(self, workflow: Any) -> bool:
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import own_copies
+        from conxa_core.config import settings
+        from conxa_core.workspace import LOCAL_WORKSPACE_ID, workspace_dir_slug
+        from handlers.protocol import _stage_runtime_auth
+
+        try:
+            if not own_copies.workspace():  # this computer has not signed in to run anything yet
+                cr.sign_in(self._cloud_json, cr.home() / ".conxa", cr.home() / "data")
+            built = settings.data_dir / "skill-packs" / workspace_dir_slug(LOCAL_WORKSPACE_ID)
+            company = own_copies.save(workflow, built)
+            if company:  # the author's own sign-ins, where a normal run looks for them
+                _stage_runtime_auth(workflow, company, cr.home() / "data", bucket="chat")
+            return bool(company)
+        except Exception:  # noqa: BLE001 — the approval stands; only the early run from chat is missing
+            import traceback
+
+            traceback.print_exc()
+            return False
 
     def _submit_approved(self, workflow: Any, rid: str) -> dict[str, Any]:
         """Send an approved workflow to the admin as the next version. Every check in publish still runs. A failure

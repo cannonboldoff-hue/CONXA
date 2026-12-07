@@ -495,8 +495,8 @@ class CompileFlowMixin:
                                     (clarify.LOST_PASSES, "action", LOST_LEFT_OUT)):
             if (n := sum(1 for d in report.get("dropped") or [] if d.get("pass") in walls)):
                 left_out.append({"kind": kind, "count": n, "reason": reason})
-        # The message is written by one model call over these facts (llm/compile_recap.py), before `understanding`
-        # clears so the UI stays busy and nothing can be tested meanwhile. No template stands in for it.
+        # The message is written by one model call over these facts (llm/compile_recap.py). The person never waits for
+        # it: the first card is posted first and the message follows. No template stands in for it.
         from conxa_compile.conversation import harness
 
         open_qs = [q for q in questions if q.get("status") == "open"]
@@ -508,7 +508,7 @@ class CompileFlowMixin:
         reword = threading.Thread(target=self._flow_reword_safe, args=(workflow_id, sink), daemon=True) if questions else None
         if reword is not None:
             reword.start()
-        recap = write_recap({
+        facts = {
             "step_count": len(steps),
             "goal": "" if cant else str(understood.get("goal_summary") or workflow.task_description or "")[:200],
             "has_description": bool(workflow.task_description.strip()),
@@ -526,17 +526,22 @@ class CompileFlowMixin:
             "question_count": len([x for x in (clarify_store.load(workflow_id) or {}).get("questions") or []
                                    if x.get("status") not in ("assumed", "superseded") and not x.get("carried")]),
             "question_titles": [str(q.get("title")) for q in open_qs][:4],
-        }, error_detail=recap_why)
+        }
         if reword is not None:
             reword.join()   # bounded by the model call's own timeout
         runtime_state.set_flags(workflow_id, understanding=False)
+        if cant:
+            harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=cant))
+        if questions:
+            self._flow_post_next_question(workflow_id, sink)
+        else:
+            self._flow_post_summary(workflow_id, sink)
+        recap = write_recap(facts, error_detail=recap_why)
         if not recap:
             # The full reasons go to the log; the banner below says the cause in one plain sentence (BUILD-91 (1)).
             from conxa_compile.conversation import clarify_events
 
             clarify_events.log(workflow_id, "recap_failed", reasons=" | ".join(recap_why)[:600])
-        if cant:
-            harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=cant))
         if recap:
             harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=recap))
         else:
@@ -544,12 +549,8 @@ class CompileFlowMixin:
 
             # Why it is missing, never a stand-in summary (BUILD-98 (2)).
             harness.log_event(_thread(workflow_id), "Couldn’t write the summary of what was built", glyph="warn", sink=sink,
-                              subject=" ".join(filter(None, ("The workflow is saved; its questions and summary are below.",
+                              subject=" ".join(filter(None, ("The workflow and its questions are saved.",
                                                              plain_cause(recap_why)))))
-        if questions:
-            self._flow_post_next_question(workflow_id, sink)
-        else:
-            self._flow_post_summary(workflow_id, sink)
 
     def _flow_settle_repeat(self, workflow: Any, skill_id: str) -> tuple[dict[str, Any] | None, int]:
         """The understanding before the build already asked whether the repeated entries are always these or a list

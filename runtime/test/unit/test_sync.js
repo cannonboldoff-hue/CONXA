@@ -458,3 +458,29 @@ test("with nobody signed in, sync asks the cloud for nothing and keeps what is i
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(packPath, "utf8")).skills, ["skill-a"]);
   fs.rmSync(skillPacksDir, { recursive: true, force: true });
 });
+
+test("an author's approved copy stays until the cloud offers a release it did not have", async () => {
+  const dir = mkSkillPacksDir();
+  const packPath = writePack(dir, "ws_own", { skills: ["draft"], skill_groups: { draft: "g1" }, own: { draft: "1.0.0" } });
+  const read = () => JSON.parse(fs.readFileSync(packPath, "utf8"));
+
+  const get = mockDeltaResponse({ skills: [] });
+  await syncSkillPacks(dir, { log: () => {}, interactive: true });
+  assert.deepStrictEqual(read().skills, ["draft"]);
+  assert.deepStrictEqual(read().skill_groups, { draft: "g1" });
+  assert.match(decodeURIComponent(String(get.mock.calls[0].arguments[0])), /"draft":"1\.0\.0"/);
+  get.mock.restore();
+
+  const rested = read();
+  delete rested.last_synced; // past the five-minute rest
+  fs.writeFileSync(packPath, JSON.stringify(rested));
+  const body = Buffer.from(JSON.stringify({ name: "draft" }));
+  const released = mockDeltaResponse({ skills: [{
+    name: "draft", group: "g2", action: "update", version: "1.0.1",
+    files: [{ path: "manifest.json", content_base64: body.toString("base64"), sha256: crypto.createHash("sha256").update(body).digest("hex") }],
+  }] });
+  await syncSkillPacks(dir, { log: () => {}, interactive: true });
+  released.mock.restore();
+  assert.deepStrictEqual(read().own, {});
+  assert.deepStrictEqual(read().skill_groups, { draft: "g2" });
+});

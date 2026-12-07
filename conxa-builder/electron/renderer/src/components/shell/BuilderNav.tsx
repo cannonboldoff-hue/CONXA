@@ -11,7 +11,6 @@ import { useShellStore } from '@/store/shellStore'
 import { cn } from '@/lib/utils'
 import { mod } from '@/lib/platform'
 
-/** A group is a heading, not a page: its workflows are the rows under it. */
 function WorkflowRow({ w: { workflow, kind, note } }: { w: ShellWorkflow }) {
   const { pathname } = useLocation()
   const active = pathname === `/w/${workflow.id}`
@@ -36,21 +35,25 @@ function WorkflowRow({ w: { workflow, kind, note } }: { w: ShellWorkflow }) {
   )
 }
 
+/** The group's name opens its page; the arrow only folds the workflows under it. */
 function GroupBlock({ g, rail }: { g: ShellGroup; rail: boolean }) {
   const [open, setOpen] = useState(true)
+  const { pathname } = useLocation()
+  const to = `/groups/${encodeURIComponent(g.group.id)}`
+  const tone = pathname === to ? SELECTED : REST
   const attention = g.workflows.filter((w) => w.kind === 'warn' || w.kind === 'fail').length
 
   if (rail) {
     return (
-      <div title={g.group.name} className={cn(ROW, 'justify-center px-0', REST)}>
+      <NavLink to={to} title={g.group.name} className={cn(ROW, FOCUS, 'justify-center px-0', tone)}>
         <StatusGlyph kind={g.kind} label={g.group.name} />
-      </div>
+      </NavLink>
     )
   }
 
   return (
     <div>
-      <div className={cn(ROW, 'gap-1 px-1', REST)}>
+      <div className={cn(ROW, 'gap-1 px-1', tone)}>
         <button
           type="button"
           aria-label={open ? `Collapse ${g.group.name}` : `Expand ${g.group.name}`}
@@ -60,12 +63,12 @@ function GroupBlock({ g, rail }: { g: ShellGroup; rail: boolean }) {
         >
           {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         </button>
-        <span className="flex min-w-0 flex-1 items-center gap-2">
+        <NavLink to={to} className={cn('flex min-w-0 flex-1 items-center gap-2 rounded-[6px] outline-none', FOCUS)}>
           <span className="truncate">{g.group.name}</span>
           {groupReviewLabel(g.group) && (
             <span className="shrink-0 text-[11px] text-amber-300/90">{groupReviewLabel(g.group)}</span>
           )}
-        </span>
+        </NavLink>
         {attention > 0 && (
           <span className="flex items-center gap-1 pr-1.5 text-[0.6875rem] font-medium text-[#8e8e8e]">
             <StatusGlyph kind="warn" label={`${attention} need you`} />

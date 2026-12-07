@@ -42,6 +42,7 @@ class MyWorkflowsMixin:
     def cmd_my_workflows(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The installed list. ``refresh`` signs this computer in and downloads first."""
         from conxa_compile import computer_runtime as cr
+        from conxa_compile import own_copies
 
         problem = ""
         try:
@@ -64,7 +65,8 @@ class MyWorkflowsMixin:
             problem = str(exc)
         flows = cr.installed_workflows(conxa_dir)
         if not problem:  # an empty list after a failed sync is not "everything was taken away"
-            self._note_arrivals(flows)
+            mine = own_copies.skills()  # your own approval is not news
+            self._note_arrivals([f for f in flows if f["skill"] not in mine])
         return {"workflows": flows, "problem": problem}
 
     def _note_arrivals(self, flows: list[dict[str, Any]]) -> None:

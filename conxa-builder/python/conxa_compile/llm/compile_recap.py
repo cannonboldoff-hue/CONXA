@@ -13,8 +13,6 @@ import json
 import re
 from typing import Any
 
-from conxa_core.config import settings
-
 from conxa_compile.conversation.plain_words import plain_ok
 from conxa_compile.llm.client import call_llm
 from conxa_compile.llm.llm_cache import cache_key, read_cached, write_cached
@@ -23,6 +21,8 @@ _NAMESPACE = "compile_recap"
 _CACHE_VERSION = 4
 _MIN_CHARS, _MAX_CHARS = 40, 900
 _ATTEMPTS = 3
+# Nobody waits for this message, and a model that thinks first is slow.
+_TIMEOUT_MS = 90_000
 # The reason given for dragging and drawing the recording could not keep (handlers/compile_flow.py puts it in ``left_out``).
 DRAWING_LEFT_OUT = "dragging, and drawing, clicking or pressing keys in a drawing area, can't be recorded yet"
 HUMAN_CHECK_LEFT_OUT = "a robot check can't be done automatically; only a person may do it"
@@ -87,7 +87,7 @@ def write_recap(facts: dict[str, Any], *, error_detail: list[str] | None = None)
     for _ in range(_ATTEMPTS):
         try:
             raw = call_llm("compile_recap", {"user_text": json.dumps(payload, ensure_ascii=False)},
-                           settings.llm_text_timeout_ms, error_detail=error_detail)
+                           _TIMEOUT_MS, error_detail=error_detail)
         except Exception as exc:  # noqa: BLE001 -- the caller reports a missing message; it never fails a compile
             if error_detail is not None:
                 error_detail.append(f"{type(exc).__name__}: {exc}")
