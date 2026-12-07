@@ -2,6 +2,26 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The website's Workflows page shows folders again, with no search box — 2026-12-07**
+The Workflows page on the Conxa website listed groups as plain boxes with a search box above them. Each group now looks like a folder with its workflow count on the tab, and the search box is gone. Opening, renaming and deleting a group work as before.
+— 2026-12-07
+
+**Usage now shows only your own numbers, and there is a new Impact page — 2026-12-07**
+In the app's Settings, Usage used to show what the whole company had used. It now shows only the builds and AI credits you used yourself. A new Impact page shows the time your runs saved you (an estimate), how many workflows you ran, and your three most-run workflows. Runs from before this update are not counted in Impact.
+— 2026-12-07
+
+**The Report a bug page is bigger and can send a whole workflow — 2026-12-07**
+The box for describing the problem is now much larger, and the email box is gone because your sign-in email is used. You can pick a workflow, and everything about it (recording, steps, chats) is sent with the report, but never saved sign-ins. The first click on the button tidies your note into clear sections with AI so you can read and edit it, and the second click sends it.
+— 2026-12-07
+
+**The "Pay yearly" switch now changes the prices — 2026-12-07**
+On the Billing page, turning on "Pay yearly (2 months free)" did nothing visible, so it looked broken. The plan cards now show the yearly price when it is on, and checkout already charged yearly. The "Metering policy" box now says "What is limited" in plain words. The yearly payment settings for Office and Business were also renamed to match.
+— 2026-12-07
+
+**Payment plan settings now use the Office and Business names — 2026-12-07**
+The two payment settings for the lowest and highest paid plans still carried the old Starter and Pro names. They are now called Office and Business everywhere, so the settings match the plan names people see. Anyone setting up payments must use the new names.
+— 2026-12-07
+
 **AI models are now set up in two groups, not one per plan — 2026-12-07**
 Before, each plan needed its own AI model settings, which meant a lot of settings to fill in and keep in step. Now every plan except Enterprise shares one set of models, and Enterprise has its own. Video reading stays the same for everyone, and the step-checking helper is shared except for Enterprise, which can have its own. This means less to set up and fewer ways to get it wrong.
 — 2026-12-07
@@ -320,4 +340,8 @@ Before, every app in every group kept its own saved sign-in, so signing in to Go
 
 **Office and Company plans, add-ons, and five plan cards in a row — 2026-12-07**
 Office and Company now each have their own price on the payment service, and Company is marked as the one we suggest. You can add extra computers, builds and AI credits as monthly add-ons, and a data privacy add-on that you can pay monthly or yearly. On the Subscription Plans page all five plans now sit in one row with less empty space at the sides.
+— 2026-12-07
+
+**"Report a bug" moved from the website into the Conxa app — 2026-12-07**
+The "Report a bug" button used to sit at the bottom of the company website's side menu. It now sits at the bottom of the Builder tab in the Conxa app, in the same place, above your name. You describe the problem, add a screenshot or recording if you like, and it goes to the team the same way as before.
 — 2026-12-07
