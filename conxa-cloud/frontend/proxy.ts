@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 const isPublic = createRouteMatcher([
   '/',
   '/pricing',
+  '/download',
   '/robots.txt',
   '/sitemap.xml',
   '/llms.txt',

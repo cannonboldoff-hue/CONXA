@@ -20,6 +20,9 @@ export function HomeHero() {
           <Link href="/sign-up" className={ghostBtn()}>
             Start free for 30 days
           </Link>
+          <Link href="/download" className={ghostBtn()}>
+            Download Conxa
+          </Link>
         </div>
       </div>
 

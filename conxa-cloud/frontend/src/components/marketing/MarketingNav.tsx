@@ -14,6 +14,7 @@ const links = [
   { label: 'Your data', href: '/#data' },
   { label: 'Pricing', href: '/#pricing' },
   { label: 'Docs', href: '/docs' },
+  { label: 'Download', href: '/download' },
 ]
 
 /** Homepage section ids behind the anchor links — the scroll-spy tracks these.

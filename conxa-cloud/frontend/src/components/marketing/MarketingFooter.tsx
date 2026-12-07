@@ -34,6 +34,7 @@ export function MarketingFooter() {
               <Link href="/#faq" className="text-sm text-[#9ba3af] hover:text-white">Questions</Link>
               <Link href="/docs" className="text-sm text-[#9ba3af] hover:text-white">Docs</Link>
               <Link href="/sign-up" className="text-sm text-[#9ba3af] hover:text-white">Get started</Link>
+              <Link href="/download" className="text-sm text-[#9ba3af] hover:text-white">Download</Link>
             </div>
             <div className="flex flex-col gap-3">
               <p className="text-xs font-semibold uppercase tracking-widest text-[#6b7280]">Company</p>

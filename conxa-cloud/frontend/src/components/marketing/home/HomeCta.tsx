@@ -30,6 +30,12 @@ export function HomeCta() {
             Start free for 30 days
           </Link>
         </div>
+        <p className="m-0 text-[#9ba3af]">
+          Download Conxa for Windows and Mac.{' '}
+          <Link href="/download" className="text-cyan-300 underline">
+            Get the app
+          </Link>
+        </p>
       </div>
     </section>
   )
