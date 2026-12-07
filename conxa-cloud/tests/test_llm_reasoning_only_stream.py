@@ -21,7 +21,7 @@ def _entry(**overrides) -> PoolEntry:
         api_key="key",
         text_model="fake-text",
         vision_model="fake-vision",
-        pool="free",
+        pool="standard",
     )
     base.update(overrides)
     return PoolEntry(**base)

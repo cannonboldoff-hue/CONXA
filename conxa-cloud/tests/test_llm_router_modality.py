@@ -22,7 +22,7 @@ def _entry(**overrides) -> PoolEntry:
         text_model="fake-text",
         vision_model="fake-vision",
         multimodal_model="fake-multimodal",
-        pool="free",
+        pool="standard",
     )
     base.update(overrides)
     return PoolEntry(**base)

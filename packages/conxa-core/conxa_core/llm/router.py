@@ -66,7 +66,7 @@ class PoolEntry:
     api_key: str
     text_model: str
     vision_model: str
-    pool: str = "free"  # "free" | "starter" | "pro" — see Settings.llm_starter_provider / llm_pro_provider
+    pool: str = "standard"  # "standard" | "enterprise" — see Settings.llm_standard_provider / llm_enterprise_provider
     # Model to retry on this same entry when the primary model fails (empty = no fallback).
     # Only Starter/Pro tiers set these today; Free-pool entries leave them empty.
     fallback_text_model: str = ""
@@ -290,7 +290,7 @@ class LLMRouter:
     ) -> PoolEntry | None:
         """Pick next available entry from pool using LRU, skipping cooled entries.
 
-        ``pool`` (None = no filter) restricts to "free", "starter", or "pro"
+        ``pool`` (None = no filter) restricts to "standard" or "enterprise"
         entries — the caller passes the requesting workspace's compile_pool
         capability (docs/PRD.md §11). A pool with no matching entries falls
         through to None just like an exhausted pool, rather than silently
@@ -331,7 +331,7 @@ class LLMRouter:
         """Earliest clear time (monotonic) among entries matching ``for_vision``
         and ``pool`` (None = no filter), or None if no such entries exist at all (a
         config gap, not a cooldown). Filtering on ``pool`` matters — without it a
-        Free-tier caller could be told to wait out a Starter/Pro-only entry's cooldown.
+        standard caller could be told to wait out an Enterprise-only entry's cooldown.
         Accounts for quarantine too, since a quarantined entry isn't selectable
         even once its modality cooldown clears."""
         candidates = [
@@ -466,7 +466,7 @@ class LLMRouter:
     ) -> dict[str, Any] | None:
         """Route a text-only LLM call to an available provider.
 
-        ``pool`` restricts to "free", "starter", or "pro" providers; if the
+        ``pool`` restricts to "standard" or "enterprise" providers; if the
         requested pool has no available entry, falls back to any pool rather
         than failing a paying customer's compile over a provider misconfiguration.
 
@@ -477,8 +477,8 @@ class LLMRouter:
         retried — the caller sees whatever text arrived. Today only `copilot_reply` uses this."""
         if not self.pool:
             raise RuntimeError(
-                "No LLM providers enabled. Set at least one LLM_{TIER}_API_KEYS "
-                "(e.g. LLM_FREE_API_KEYS=sk-or-... for the Free/OpenRouter pool)."
+                "No LLM providers enabled. Set at least one LLM_{POOL}_API_KEYS "
+                "(e.g. LLM_STANDARD_API_KEYS=sk-or-... for the standard/OpenRouter pool)."
             )
         return self._route(
             task, payload, timeout_ms, for_vision=False, error_detail=error_detail, pool=pool,

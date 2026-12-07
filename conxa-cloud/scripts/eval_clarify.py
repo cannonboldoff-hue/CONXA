@@ -1,6 +1,6 @@
 """How good are the clarifying questions? Reads what the Studio already writes beside each workflow.
 
-    # from the repo root, with PYTHONPATH=conxa-builder/python:packages/conxa-core and LLM_FREE_API_KEYS=x
+    # from the repo root, with PYTHONPATH=conxa-builder/python:packages/conxa-core and LLM_STANDARD_API_KEYS=x
     python conxa-cloud/scripts/eval_clarify.py rates            # every workflow under the Studio data dir
     python conxa-cloud/scripts/eval_clarify.py rates --data-dir path/to/data --json out.json
 

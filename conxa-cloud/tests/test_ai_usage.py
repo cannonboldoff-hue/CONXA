@@ -92,15 +92,15 @@ def test_personal_limit_blocks_only_that_person():
     usage_reports.ensure_ai_allowed("wrk_local", "someone@else.test", "studio", 10)
 
 
-def test_every_plan_takes_its_model_from_env_and_defaults_to_openrouter(monkeypatch):
+def test_every_pool_takes_its_model_from_env_and_defaults_to_openrouter(monkeypatch):
     from conxa_core.config import Settings
 
-    for tier in ("FREE", "STARTER", "PRO"):
+    for tier in ("STANDARD", "ENTERPRISE"):
         monkeypatch.setenv(f"LLM_{tier}_API_KEYS", "k")
         monkeypatch.setenv(f"LLM_{tier}_MULTIMODAL_MODEL", "vendor/model")
     pools = Settings(_env_file=None).enabled_llm_providers()
-    assert {p.pool for p in pools} >= {"free", "starter", "pro"}
-    assert {p.text_model for p in pools if p.pool in ("free", "starter", "pro")} == {"vendor/model"}
+    assert {p.pool for p in pools} >= {"standard", "enterprise"}
+    assert {p.text_model for p in pools if p.pool in ("standard", "enterprise")} == {"vendor/model"}
     assert {p.endpoint for p in pools} == {"https://openrouter.ai/api/v1"}
 
 

@@ -103,7 +103,7 @@ class ProviderConfig:
     api_key: str
     text_model: str
     vision_model: str
-    pool: str = "free"  # "free" | "starter" | "pro" — see Settings.llm_starter_* / llm_pro_*
+    pool: str = "standard"  # "standard" | "enterprise" — see Settings.llm_standard_* / llm_enterprise_*
     # Model to retry on the same entry when the primary model fails. Empty = no fallback.
     fallback_text_model: str = ""
     fallback_vision_model: str = ""
@@ -386,24 +386,23 @@ class Settings(BaseSettings):
     # domain is verified with Resend only the account owner's own address receives them.
     alert_from_email: str = "Conxa <onboarding@resend.dev>"
 
-    # LLM key pool: three symmetric, single-deployment tiers (Free/Starter/Pro). Each tier has
-    # its own provider label, endpoint, keys, ONE multimodal model (serves text and screenshot
-    # calls alike) and ONE fallback multimodal model, tried on the same key if the primary
-    # fails. Video analysis has its own model + fallback below (video_model). See
-    # docs/cost_model.md "LLM Provider Strategy". A tier with no keys contributes no pool
-    # entries, so its compiles fall back to Free.
-    llm_free_provider: str = Field(
-        default="openrouter", validation_alias=_provider_env("LLM_FREE_PROVIDER")
+    # LLM key pool: two single-deployment pools. "standard" serves every plan except Enterprise;
+    # "enterprise" has its own keys and models. Each pool has its own provider label, endpoint, keys,
+    # ONE multimodal model (serves text and screenshot calls alike) and ONE fallback multimodal model,
+    # tried on the same key if the primary fails. Video analysis has its own model + fallback below
+    # (video_model) and is the same for every plan. An Enterprise pool with no keys falls back to standard.
+    llm_standard_provider: str = Field(
+        default="openrouter", validation_alias=_provider_env("LLM_STANDARD_PROVIDER")
     )
-    llm_free_endpoint: str = Field(
-        default="https://openrouter.ai/api/v1", validation_alias=_provider_env("LLM_FREE_ENDPOINT")
+    llm_standard_endpoint: str = Field(
+        default="https://openrouter.ai/api/v1", validation_alias=_provider_env("LLM_STANDARD_ENDPOINT")
     )
-    llm_free_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_FREE_API_KEYS"))
-    llm_free_multimodal_model: str = Field(
-        default="", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_MODEL")
+    llm_standard_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_STANDARD_API_KEYS"))
+    llm_standard_multimodal_model: str = Field(
+        default="", validation_alias=_provider_env("LLM_STANDARD_MULTIMODAL_MODEL")
     )
-    llm_free_multimodal_fallback_model: str = Field(
-        default="", validation_alias=_provider_env("LLM_FREE_MULTIMODAL_FALLBACK_MODEL")
+    llm_standard_multimodal_fallback_model: str = Field(
+        default="", validation_alias=_provider_env("LLM_STANDARD_MULTIMODAL_FALLBACK_MODEL")
     )
 
     # Proof-of-Done picker: a decision model that answers yes/no questions with a probability and writes
@@ -417,6 +416,13 @@ class Settings(BaseSettings):
         default="", validation_alias=_provider_env("LLM_DECISIONS_MODEL")
     )
     llm_decisions_api_key: str = Field(default="", validation_alias=_provider_env("LLM_DECISIONS_API_KEY"))
+    # Enterprise's own decision model. Blank = Enterprise uses the shared one above.
+    llm_enterprise_decisions_model: str = Field(
+        default="", validation_alias=_provider_env("LLM_ENTERPRISE_DECISIONS_MODEL")
+    )
+    llm_enterprise_decisions_api_key: str = Field(
+        default="", validation_alias=_provider_env("LLM_ENTERPRISE_DECISIONS_API_KEY")
+    )
 
     # Router behavior
     llm_router_cooldown_secs: int = 60
@@ -431,34 +437,19 @@ class Settings(BaseSettings):
     # a degraded pool returns a real 502 with error_detail instead of Render's edge
     # dropping the connection first. See docs/TRD.md §13.3.
     llm_router_total_budget_secs: float = 75.0
-    # Starter and Pro are fully independent deployments, same shape as Free above.
-    llm_starter_provider: str = Field(
-        default="openrouter", validation_alias=_provider_env("LLM_STARTER_PROVIDER")
+    # Enterprise pool: fully independent of the standard one, same shape.
+    llm_enterprise_provider: str = Field(
+        default="openrouter", validation_alias=_provider_env("LLM_ENTERPRISE_PROVIDER")
     )
-    llm_starter_endpoint: str = Field(
-        default="https://openrouter.ai/api/v1", validation_alias=_provider_env("LLM_STARTER_ENDPOINT")
+    llm_enterprise_endpoint: str = Field(
+        default="https://openrouter.ai/api/v1", validation_alias=_provider_env("LLM_ENTERPRISE_ENDPOINT")
     )
-    llm_starter_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_STARTER_API_KEYS"))
-    llm_starter_multimodal_model: str = Field(
-        default="", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_MODEL")
+    llm_enterprise_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_ENTERPRISE_API_KEYS"))
+    llm_enterprise_multimodal_model: str = Field(
+        default="", validation_alias=_provider_env("LLM_ENTERPRISE_MULTIMODAL_MODEL")
     )
-    llm_starter_multimodal_fallback_model: str = Field(
-        default="", validation_alias=_provider_env("LLM_STARTER_MULTIMODAL_FALLBACK_MODEL")
-    )
-
-    # Every tier goes through OpenRouter, so the keys here are OpenRouter keys.
-    llm_pro_provider: str = Field(
-        default="openrouter", validation_alias=_provider_env("LLM_PRO_PROVIDER")
-    )
-    llm_pro_endpoint: str = Field(
-        default="https://openrouter.ai/api/v1", validation_alias=_provider_env("LLM_PRO_ENDPOINT")
-    )
-    llm_pro_api_keys: str = Field(default="", validation_alias=_provider_env("LLM_PRO_API_KEYS"))
-    llm_pro_multimodal_model: str = Field(
-        default="", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_MODEL")
-    )
-    llm_pro_multimodal_fallback_model: str = Field(
-        default="", validation_alias=_provider_env("LLM_PRO_MULTIMODAL_FALLBACK_MODEL")
+    llm_enterprise_multimodal_fallback_model: str = Field(
+        default="", validation_alias=_provider_env("LLM_ENTERPRISE_MULTIMODAL_FALLBACK_MODEL")
     )
 
     # Cashfree payment gateway. These intentionally do not use the SKILL_ prefix.
@@ -563,14 +554,13 @@ class Settings(BaseSettings):
     def enabled_llm_providers(self) -> list[ProviderConfig]:
         """Load all enabled LLM providers with their API keys, returning a flat pool.
 
-        Free, Starter, and Pro are three symmetric, single-deployment tiers (see
+        Standard (every plan but Enterprise) and Enterprise are two single-deployment pools (see
         _tier_provider_configs) — each its own provider label, endpoint, keys, and
-        text/vision/fallback models, tagged pool="free"/"starter"/"pro". No endpoint/keys
-        configured for a tier means that plan contributes no pool entries and its
-        compiles fall back to the Free pool. (docs/PRD.md §11's compile_pool capability;
+        text/vision/fallback models, tagged pool="standard"/"enterprise". No endpoint/keys
+        configured for Enterprise means its compiles fall back to the standard pool. (docs/PRD.md §11's compile_pool capability;
         docs/cost_model.md "LLM Provider Strategy" for the current per-tier models.)"""
         result: list[ProviderConfig] = []
-        for tier in ("free", "starter", "pro"):
+        for tier in ("standard", "enterprise"):
             result.extend(self._tier_provider_configs(
                 tier, getattr(self, f"llm_{tier}_provider"), getattr(self, f"llm_{tier}_endpoint"),
                 getattr(self, f"llm_{tier}_api_keys"), getattr(self, f"llm_{tier}_multimodal_model"),
@@ -587,11 +577,11 @@ class Settings(BaseSettings):
         multimodal_model: str,
         multimodal_fallback_model: str,
     ) -> list[ProviderConfig]:
-        """Build the pool entries for a single-deployment tier (Free/Starter/Pro): its own
+        """Build the pool entries for a single-deployment pool (standard/enterprise): its own
         provider label, endpoint, keys and ONE multimodal model (+ fallback). The router still
         reads text/vision/multimodal slots, so all three are filled from the one model.
-        No endpoint/keys configured = no entries, so that tier's compiles fall back to the Free
-        pool (or fail outright if Free itself is unconfigured)."""
+        No endpoint/keys configured = no entries, so Enterprise compiles fall back to the standard
+        pool (or fail outright if standard itself is unconfigured)."""
         if not endpoint or not provider or not multimodal_model:
             return []
         return [
@@ -643,8 +633,8 @@ class Settings(BaseSettings):
             return self
         if not self.enabled_llm_providers():
             raise ValueError(
-                "No LLM providers enabled. Set at least one LLM_{TIER}_API_KEYS and its LLM_{TIER}_MULTIMODAL_MODEL "
-                "(e.g. LLM_FREE_API_KEYS=sk-or-... for the Free/OpenRouter pool). "
+                "No LLM providers enabled. Set at least one LLM_{POOL}_API_KEYS and its LLM_{POOL}_MULTIMODAL_MODEL "
+                "(e.g. LLM_STANDARD_API_KEYS=sk-or-... for the standard/OpenRouter pool). "
                 "See ROUTER_SETUP.md or .env.example for the full provider list."
             )
         return self

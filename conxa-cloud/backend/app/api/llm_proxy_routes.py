@@ -261,9 +261,11 @@ def proxy_vision(body: ProxyBody, request: Request) -> dict[str, Any]:
 def proxy_decide(body: ProxyBody, request: Request) -> dict[str, Any]:
     """Proof-of-Done picker: yes/no questions in, ``{"probabilities": {name: p}}`` out. With no key it answers
     501 (not 503, which Studio would retry): the caller just builds its checks from code alone."""
+    pool = compile_pool_for(current_principal(request))
+
     def _invoke() -> dict[str, Any] | None:
         try:
-            return decisions.decide(body.payload, timeout_s=body.timeout_ms / 1000)
+            return decisions.decide(body.payload, timeout_s=body.timeout_ms / 1000, pool=pool)
         except decisions.DecisionsUnavailable as exc:
             raise HTTPException(status_code=501, detail="decide_unavailable") from exc
 

@@ -70,7 +70,7 @@ def test_route_without_a_key_answers_501_and_a_provider_error_answers_502(monkey
     assert (r.status_code, r.json()["detail"]) == (501, "decide_unavailable")
 
     monkeypatch.setattr(settings, "llm_decisions_api_key", "k")
-    monkeypatch.setattr(decisions, "decide", lambda payload, timeout_s=30.0: None)
+    monkeypatch.setattr(decisions, "decide", lambda payload, timeout_s=30.0, pool="standard": None)
     assert client.post("/api/v1/llm/proxy/decide", json=body, headers=STUDIO_HEADER).status_code == 502
 
 
@@ -78,7 +78,7 @@ def test_route_requires_the_studio_header_and_meters_a_good_call(monkeypatch):
     body = {"task": "proof_pick", "payload": {"input": "x", "questions": [{"name": "a", "instructions": "q"}]}}
     assert client.post("/api/v1/llm/proxy/decide", json=body).status_code == 403
 
-    monkeypatch.setattr(decisions, "decide", lambda payload, timeout_s=30.0: {"probabilities": {"a": 0.7}})
+    monkeypatch.setattr(decisions, "decide", lambda payload, timeout_s=30.0, pool="standard": {"probabilities": {"a": 0.7}})
     before = llm_metering.get_usage("wrk_local")["requests"]
     r = client.post("/api/v1/llm/proxy/decide", json=body, headers=STUDIO_HEADER)
     assert r.status_code == 200 and r.json() == {"probabilities": {"a": 0.7}}

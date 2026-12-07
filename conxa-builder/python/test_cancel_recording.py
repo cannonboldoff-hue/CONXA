@@ -14,7 +14,7 @@ for path in (ROOT, CORE_ROOT):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-os.environ.setdefault("SKILL_LLM_FREE_API_KEYS", "test-key")
+os.environ.setdefault("SKILL_LLM_STANDARD_API_KEYS", "test-key")
 
 from handlers.session import SessionMixin  # noqa: E402
 

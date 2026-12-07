@@ -58,10 +58,12 @@ def parse_probabilities(data: Any, asked: set[str]) -> dict[str, float]:
     return out
 
 
-def decide(payload: dict[str, Any], timeout_s: float = 30.0) -> dict[str, Any] | None:
+def decide(payload: dict[str, Any], timeout_s: float = 30.0, pool: str = "standard") -> dict[str, Any] | None:
     """``{"probabilities": {name: p}}``, or None when the provider failed. Raises DecisionsUnavailable with no key."""
-    key = settings.llm_decisions_api_key.strip()
-    if not key or not settings.llm_decisions_model.strip():
+    enterprise = pool == "enterprise" and settings.llm_enterprise_decisions_model.strip()
+    key = (settings.llm_enterprise_decisions_api_key.strip() if enterprise else "") or settings.llm_decisions_api_key.strip()
+    model = settings.llm_enterprise_decisions_model.strip() if enterprise else settings.llm_decisions_model.strip()
+    if not key or not model:
         raise DecisionsUnavailable("decisions_not_configured")
     questions = clean_questions(payload.get("questions"))
     text = str(payload.get("input") or "")[:MAX_INPUT_CHARS]
@@ -69,7 +71,7 @@ def decide(payload: dict[str, Any], timeout_s: float = 30.0) -> dict[str, Any] |
         return {"probabilities": {}}
     url = settings.llm_decisions_endpoint.rstrip("/") + "/" + settings.llm_decisions_path.lstrip("/")
     body = {
-        "model": settings.llm_decisions_model,
+        "model": model,
         "state": [text],
         "questions": {
             q["name"]: {"type": "noul", "instructions": q["instructions"], "criteria": {"true": "Yes", "false": "No"}}

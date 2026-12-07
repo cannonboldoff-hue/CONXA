@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**AI models are now set up in two groups, not one per plan — 2026-12-07**
+Before, each plan needed its own AI model settings, which meant a lot of settings to fill in and keep in step. Now every plan except Enterprise shares one set of models, and Enterprise has its own. Video reading stays the same for everyone, and the step-checking helper is shared except for Enterprise, which can have its own. This means less to set up and fewer ways to get it wrong.
+— 2026-12-07
+
 **Subscription plans now match the price list, and a plan that has ended pauses workflows — 2026-12-07**
 The plans on the billing page, the pricing page and the help pages were out of date and showed different prices and limits. They now list the five plans (Trial, Office, Company, Business, Enterprise) with the computers, builds and AI credits from the price list, and the "workspace limits" line under each plan is gone. When a company's plan or trial ends, its computers now stop running workflows and schedules until it renews, and nothing is deleted. Your own AI can only be switched on with Business or Enterprise.
 — 2026-12-07

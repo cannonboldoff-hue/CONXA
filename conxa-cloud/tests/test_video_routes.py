@@ -181,12 +181,12 @@ def test_analyze_video_uses_fallback_model_when_primary_fails(monkeypatch):
 def test_tier_has_one_multimodal_model_and_video_env_aliases(monkeypatch):
     from conxa_core.config import Settings
 
-    monkeypatch.setenv("LLM_PRO_API_KEYS", "k1")
-    monkeypatch.setenv("LLM_PRO_MULTIMODAL_MODEL", "vendor/model")
+    monkeypatch.setenv("LLM_ENTERPRISE_API_KEYS", "k1")
+    monkeypatch.setenv("LLM_ENTERPRISE_MULTIMODAL_MODEL", "vendor/model")
     monkeypatch.setenv("SKILL_TWELVELABS_API_KEY", "old-name-key")
     monkeypatch.setenv("LLM_VIDEO_FALLBACK_MODEL", "pegasus-b")
     s = Settings(_env_file=None)
-    pro = [p for p in s.enabled_llm_providers() if p.pool == "pro"]
+    pro = [p for p in s.enabled_llm_providers() if p.pool == "enterprise"]
     assert [(p.text_model, p.vision_model, p.fallback_vision_model) for p in pro] == [
         ("vendor/model", "vendor/model", "")
     ]

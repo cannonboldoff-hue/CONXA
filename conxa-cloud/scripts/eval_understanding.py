@@ -9,7 +9,7 @@
     # how often the check dropped / retried / fell back, per prompt version (reads understanding.json, no model call)
     python eval_understanding.py rates -n 50
 
-Run from the repo root with PYTHONPATH=conxa-builder/python:packages/conxa-core and LLM_FREE_API_KEYS=x
+Run from the repo root with PYTHONPATH=conxa-builder/python:packages/conxa-core and LLM_STANDARD_API_KEYS=x
 (importing conxa_core.config needs one provider key set; it is never used here). Sessions come from
 ``<data_dir>/sessions/*/merged_timeline.json`` (``--sessions-dir`` to point elsewhere, ``-n`` for how many).
 What is compared per recording: goal, each candidate's verdict, the questions (kind, row, ref), how many

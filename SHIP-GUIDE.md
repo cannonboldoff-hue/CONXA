@@ -445,3 +445,54 @@ Order matters: Studio on a Mac needs the Mac runtime to exist first.
 2. **Studio.** Push a `studio-v...` tag. `test-mac` runs the checks on a Mac, `build-studio-mac` builds the dmg and zip for both chips, `release-studio-mac` merges `latest-mac.yml` and adds everything to the release. Then set on Render: `CONXA_STUDIO_MAC_ARM64_URL`, `CONXA_STUDIO_MAC_X64_URL` (the dmg links; defaults assume the standard file names) and, if hosting elsewhere, `CONXA_STUDIO_LATEST_MAC_YML_URL`.
 3. (Removed 2026-12-05: customer installers are no longer built.)
 4. **Apple signing (optional until the account exists).** GitHub secrets: `APPLE_CSC_LINK`, `APPLE_CSC_KEY_PASSWORD` (Developer ID Application, base64 .p12), `APPLE_API_KEY` (the .p8 contents), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Without them: Studio is unsigned (right-click, Open), host binaries are ad-hoc signed, the `.pkg` is unsigned.
+
+---
+
+## Release commands: Windows and Mac (added 2026-12-07)
+
+Three tag prefixes, each starts its own workflow. Windows and Mac come from the same tag.
+
+| Tag | Workflow | Windows | Mac |
+|---|---|---|---|
+| `host-vX.Y.Z` | `build-runtime-host.yml` | `conxa-runtime.exe` | `conxa-runtime-darwin-arm64` / `-x64` |
+| `app-vX.Y.Z` | `build-runtime-app.yml` | app layer (plain JS, one zip, all platforms) | same zip |
+| `studio-vX.Y.Z` | `build-studio.yml` | NSIS installer | dmg + zip, both chips |
+
+Order: **host, then app, then studio**. Skip host if `bootstrap.js` did not change. Studio on a Mac needs the Mac host to exist first.
+
+```bash
+# 1. clean tree, on main, tests green
+git status && git pull
+
+# 2. host (only if bootstrap.js / _pkg_stubs.js changed)
+git tag host-v1.1.0 && git push origin host-v1.1.0
+
+# 3. app layer (most releases)
+git tag app-v1.3.0 && git push origin app-v1.3.0
+
+# 4. Studio (the desktop app, Windows + Mac)
+git tag studio-v1.3.0 && git push origin studio-v1.3.0
+
+# watch
+gh run list --limit 5
+gh run watch
+gh release view studio-v1.3.0
+
+# test build, not for customers (suffix marks a prerelease)
+git tag studio-v1.3.0-beta.1 && git push origin studio-v1.3.0-beta.1
+
+# add only the Mac builds to an existing release
+gh workflow run build-runtime-host.yml -f tag=host-v1.1.0 -f only_mac=true
+gh workflow run build-studio.yml -f tag=studio-v1.3.0 -f only_mac=true
+
+# rerun a Windows build from the tag
+gh workflow run build-studio.yml -f tag=studio-v1.3.0
+
+# fix a bad tag
+git tag -d studio-v1.3.0 && git push origin :refs/tags/studio-v1.3.0
+
+# after a Studio release: check what the cloud serves
+curl "https://apis.conxa.in/api/v1/manifest.json"
+```
+
+After the Mac Studio build, set on Render `CONXA_STUDIO_MAC_ARM64_URL` and `CONXA_STUDIO_MAC_X64_URL` (dmg links), and the new `CONXA_STUDIO_VERSION` / `CONXA_HOST_VERSION` / `CONXA_APP_VERSION` in the backend env.
