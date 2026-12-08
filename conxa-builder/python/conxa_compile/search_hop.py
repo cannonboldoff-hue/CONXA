@@ -53,12 +53,23 @@ def drop_search_hop(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     while end < len(events) and _on_engine(events[end]):
         end += 1
     for i in range(end):
-        nav = _nav(events[i])
-        to_url = str(nav.get("to_url") or "")
-        if nav and to_url and not is_search_page(to_url):
-            first = copy.deepcopy(events[i])
-            nav["cause"] = "user"
-            nav["cause_source"] = "search_hop"
-            first["action"]["value"] = json.dumps(nav)
+        ev = events[i]
+        nav = _nav(ev)
+        delta = (ev.get("post_condition") or {}).get("url_delta") or {}
+        is_click = str((ev.get("action") or {}).get("action") or "") == "click"
+        # A result opened in this tab: either the navigation event, or (as recorded today) the click that carries it.
+        if nav:
+            before, after = str(nav.get("from_url") or ""), str(nav.get("to_url") or "")
+        elif is_click:
+            before, after = str(delta.get("before") or ""), str(delta.get("after") or "")
+        else:
+            continue
+        if after and not is_search_page(after):
+            first = copy.deepcopy(ev)
+            first["action"] = {**first["action"], "action": "manual_navigate",
+                               "value": json.dumps({"from_url": before, "to_url": after, "cause": "user", "cause_source": "search_hop"})}
+            first["target"] = {}
+            first.pop("post_condition", None)
+            first["page"] = {**(first.get("page") or {}), "url": after}
             return [first, *events[i + 1:]]
     return events

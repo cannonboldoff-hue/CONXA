@@ -45,6 +45,16 @@ def test_search_then_result_click_leaves_one_open_address_step():
     assert {r["sequence"] for r in ledger if r["pass"] == "search_hop"} == {1, 2}
 
 
+def test_the_click_that_carries_its_landing_address_becomes_the_open_step():
+    """As the recorder writes it: no navigation event, the click holds where it went."""
+    click = _act(4, "click", RESULTS)
+    click["post_condition"] = {"url_delta": {"before": RESULTS, "after": "https://github.com/"}}
+    events = [_nav(1, GOOGLE, GOOGLE + "?zx=1"), _act(2, "type", GOOGLE, "github"), _act(3, "keyboard_shortcut", RESULTS), click]
+    kept, ledger = _run(events)
+    assert [(e["action"]["action"], json.loads(e["action"]["value"])["to_url"]) for e in kept] == [("manual_navigate", "https://github.com/")]
+    assert {r["sequence"] for r in ledger if r["pass"] == "search_hop"} == {1, 2, 3}
+
+
 def test_a_typed_address_is_left_alone():
     events = [_nav(1, "about:blank", "https://github.com/", cause="user"), _act(2, "click", "https://github.com/")]
     kept, ledger = _run(events)
