@@ -137,6 +137,44 @@ def _note_facets(session_dir: Any) -> dict[str, str]:
             if q.get("kind") == "note" and q.get("facet")}
 
 
+def _repeat_picks(session_dir: Any) -> list[tuple[dict[str, Any], str]]:
+    """``(decision, "same"|"list")`` for each pre-build answer about repeated entries."""
+    from conxa_compile.conversation import decisions
+
+    means_of = {f"note:{q.get('row')}": {c.get("id"): c.get("means") for c in q.get("choices") or [] if isinstance(c, dict)}
+                for q in _understanding_questions(session_dir) if q.get("kind") == "note" and q.get("facet") == "repeat"}
+    picked = [(d, means_of[d["qid"]].get(d.get("choice"))) for d in decisions.load(session_dir) if d.get("qid") in means_of]
+    return [(d, m) for d, m in picked if m in ("same", "list")]
+
+
+def _list_loop_op(doc: dict[str, Any], note: str) -> dict[str, Any] | None:
+    """The "repeat these steps for each row" change for a recording that made the entry once: from the click that
+    opened the form to the click that sent it. None when nothing was typed."""
+    import re
+
+    from conxa_compile.compiler.action_semantics import action_name
+    from conxa_compile.compiler.step_key import step_keys
+
+    steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    typed = [i for i, s in enumerate(steps) if action_name(s).lower() in ("type", "fill") and s.get("input_binding")]
+    if not typed:
+        return None
+
+    def moved(s: dict[str, Any]) -> bool:
+        st = s.get("state") or {}
+        return (st.get("before") or {}).get("url") != (st.get("after") or {}).get("url")
+
+    start = next((i for i in range(typed[0] - 1, -1, -1) if action_name(steps[i]).lower() == "click" and moved(steps[i])), typed[0])
+    end = next((i for i in range(typed[-1] + 1, len(steps)) if action_name(steps[i]).lower() == "click"), typed[-1])
+    keys = step_keys(steps)
+    columns = {str(steps[i]["input_binding"]): keys[i] for i in typed}
+    named = re.search(r"list of (\w+)", note, flags=re.IGNORECASE)
+    return {"op": "make_table_loop", "from_step_key": keys[start], "to_step_key": keys[end],
+            "columns": [{"name": n, "step_key": k} for n, k in columns.items()],
+            "name": named.group(1).lower() if named else "entries",
+            "why": "You said you give a list each time.", "evidence_refs": ["your_answer"]}
+
+
 def _missing_item_events(workflow: Any, questions: list[dict[str, Any]]) -> set[str]:
     """Recorded events of the steps "what if the item can't be found?" covers (asked, or already set as the step's
     ``on_missing``), plus the typing of the run input that names their row (a search, then Edit)."""
@@ -484,7 +522,7 @@ class CompileFlowMixin:
         why = {"not_from_user": "the page did them on its own, not the person",
                "login_page": "they happened on a sign-in page, which is saved separately",
                "upstream_dedupe": "they were repeats"}.get(
-            next(iter(passes)) if len(passes) == 1 else None, "they were repeats, or things the page did on its own")
+            next(iter(passes)) if len(passes) == 1 else None, "they added nothing to the task")
         left_out = [{"kind": k, "count": n, "reason": why} for k, n in counts.items()]
         # Said in its own words, never folded into "nothing was left out" (the recap once said exactly that right
         # after the drawing line, WF-8 8.12).
@@ -524,7 +562,7 @@ class CompileFlowMixin:
             "coverage_gap": str(coverage.get("note") or "") if coverage.get("ok") is False else "",
             # The same count the cards show ("of N"), queued ones included.
             "question_count": len([x for x in (clarify_store.load(workflow_id) or {}).get("questions") or []
-                                   if x.get("status") not in ("assumed", "superseded") and not x.get("carried")]),
+                                   if x.get("status") not in ("assumed", "superseded", "answered") and not x.get("carried")]),
             "question_titles": [str(q.get("title")) for q in open_qs][:4],
         }
         if reword is not None:
@@ -567,11 +605,7 @@ class CompileFlowMixin:
         from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
 
-        session_dir = settings.data_dir / "sessions" / str(workflow.session_id)
-        means_of = {f"note:{q.get('row')}": {c.get("id"): c.get("means") for c in q.get("choices") or [] if isinstance(c, dict)}
-                    for q in _understanding_questions(session_dir) if q.get("kind") == "note" and q.get("facet") == "repeat"}
-        picked = [(d, means_of[d["qid"]].get(d.get("choice"))) for d in decisions.load(session_dir) if d.get("qid") in means_of]
-        picked = [(d, m) for d, m in picked if m in ("same", "list")]
+        picked = _repeat_picks(settings.data_dir / "sessions" / str(workflow.session_id))
         doc = read_skill(skill_id) if picked else None
         if not doc:
             return None, 0
@@ -821,6 +855,47 @@ class CompileFlowMixin:
         clarify_store.update_question(workflow_id, q["id"], card_id=card["card_id"])
         _clarify_events().log(workflow_id, "shown", q)
 
+    def _flow_offer_list(self, workflow_id: str, doc: dict[str, Any], sink: Any) -> None:
+        """"A list given each time", answered about a recording that made the entry only once: the build has no repeat
+        question to settle, so the change is offered here as one Apply card. Never raises."""
+        from conxa_compile.compiler.action_semantics import action_name
+        from conxa_compile.conversation import clarify_store, harness
+        from conxa_core.config import settings
+        from conxa_core.storage.workflow_store import get_workflow
+
+        try:
+            workflow = get_workflow(workflow_id)
+            data = clarify_store.load(workflow_id) or {}
+            steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+            if workflow is None or not workflow.session_id or data.get("list_offered") \
+                    or any(action_name(s).lower() == "for_each" for s in steps):
+                return
+            hit = next((d for d, m in _repeat_picks(settings.data_dir / "sessions" / workflow.session_id) if m == "list"), None)
+            op = _list_loop_op(doc, str(hit.get("note") or "")) if hit else None
+            if op is None:
+                return
+            found = self._thread_context("wf", workflow_id, None)["gate_proposals"]([op])
+            if not found:
+                return
+            from conxa_compile.editor.copilot_proposals import proposal_summary
+
+            proposal = found[0]
+            harness.post_card(
+                _thread(workflow_id), "pending_change", "open", sink=sink,
+                refs={"skill_id": workflow.skill_id, "proposal_id": proposal.get("id")},
+                title="Repeat for each entry in your list", why=proposal.get("why") or "", proposal=proposal,
+                summaries=[proposal_summary(proposal)], preview=proposal.get("preview"), actions=["apply", "dismiss"])
+
+            def mark(d: dict[str, Any]) -> None:
+                d["list_offered"] = True
+                d["settled_notes"] = [*(d.get("settled_notes") or []), hit.get("qid")]
+
+            clarify_store.mutate(workflow_id, mark)
+        except Exception:  # noqa: BLE001 -- the note still reaches the chat
+            import traceback
+
+            traceback.print_exc()
+
     def _flow_route_notes(self, workflow_id: str) -> None:
         """The words the person typed to a question before the build only rode along as compile context, so no
         step changed. Once the build is done and no question is open, hand them to the workflow chat once, where
@@ -854,7 +929,7 @@ class CompileFlowMixin:
             clarify_store.mutate(workflow_id, lambda d: d.__setitem__("notes_routed", True))
             message = ("In your answers you asked me to keep in mind: " + " | ".join(f"“{n}”" for n in notes) +
                        ". Propose the change to the workflow if one applies, or tell me it needs none. The person cannot see "
-                       "this message, so start your reply by saying in a few plain words which note you are answering.")
+                       "this message, so name the note you are answering, without saying that you are answering it.")
             threading.Thread(target=lambda: self.cmd_thread_turn({"thread_id": _thread(workflow_id), "message": message, "hidden": True},
                                                                  f"notes_{uuid.uuid4().hex[:10]}"), daemon=True).start()
         except Exception:  # noqa: BLE001 -- a missing follow-up must never break the summary
@@ -882,7 +957,7 @@ class CompileFlowMixin:
         walls = (doc.get("compile_report") or {}).get("dropped")
         cant = clarify.unsupported_sentence(walls) or clarify.human_check_sentence(walls)
         summary["goal"] = "" if cant else str((data.get("understanding") or {}).get("goal_summary") or "")
-        summary["input_names"] = [str(i.get("id")) for i in doc.get("inputs") or [] if isinstance(i, dict) and i.get("id")]
+        summary["input_names"] = [str(i.get("id")) + (" (list)" if i.get("type") == "rows" else "") for i in doc.get("inputs") or [] if isinstance(i, dict) and i.get("id")]
         summary["queued"] = sum(1 for q in data.get("questions") or [] if q.get("status") == "assumed")
         summary["assumptions"] = [a for a in data.get("assumptions") or [] if isinstance(a, dict)
                                   and any(q.get("id") == a.get("qid") and q.get("status") == "assumed" for q in data.get("questions") or [])]
@@ -918,6 +993,7 @@ class CompileFlowMixin:
             answered=len(answered), actions=["test", "review"] if summary["uncertain"] else ["test"],
         )
         if not updated:
+            self._flow_offer_list(workflow_id, doc, sink)
             self._flow_route_notes(workflow_id)
 
     def _flow_offer_variants(self, workflow_id: str, doc: dict[str, Any], sink: Any) -> None:
@@ -1088,7 +1164,13 @@ class CompileFlowMixin:
             self._close_superseded_cards(workflow_id, sink)
         if ops:
             self._flow_reevaluate_safe(workflow_id)       # the answer changed the workflow: it may raise a question it could not before
-        self._flow_post_next_question(workflow_id, sink)
+        # After a failed test, "That's everything" is the wrong thing to say: what broke is said instead.
+        after_test = question["kind"] in ("input_check", "test_followup")
+        if not after_test or any(q.get("status") in ("open", "queued")
+                                 for q in (clarify_store.load(workflow_id) or {}).get("questions") or []):
+            self._flow_post_next_question(workflow_id, sink)
+        elif ops:
+            self._flow_post_summary(workflow_id, sink, updated=True)
         if question["kind"] == "input_check":
             self._after_input_check(workflow_id, question, answer.get("choice"), rid)
         return {"ok": True, "receipt": receipt}

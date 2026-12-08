@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Raising issues in any repository, and a clearer build chat — 2026-12-08**
+A workflow that picked a repository from a short list on the home page failed for any repository not in that list. Conxa now opens the repository by its own address, and when a test fails this way it says so and offers the change. Saying "a list of issues each time" now gets the repeat offered right after the build, without asking for the title twice, and several confusing messages and labels were reworded. This has been checked by automated tests only, not yet by a real run on the website.
+— 2026-12-08
+
 **A list of what went wrong while building the "raise a GitHub issue" workflow — 2026-12-08**
 A test build of a workflow that raises GitHub issues failed every time, and the chat around it was confusing. The main cause: the person said the repository changes every time, but the step that opens the repository still looked for the old one. All the problems found are now written down in one document, in the order they should be fixed. Nothing in the product has changed yet.
 — 2026-12-08

@@ -473,18 +473,20 @@ class CopilotMixin:
         if kind == "rename_workflow":
             return self.cmd_rename_skill({"skill_id": skill_id, "title": op.get("name")}, rid)
 
-        if kind in ("set_loop_table", "make_table_loop"):
+        if kind in ("set_loop_table", "make_table_loop", "click_to_address"):
             # One code-owned write: the table input and the loop's source change together (EXEC-63).
             import copy
 
-            from conxa_compile.editor.copilot_proposals import apply_table_loop_op
+            from conxa_compile.editor.copilot_proposals import apply_table_loop_op, resolve_step_index
+            from conxa_compile.editor.workflow_mutations import click_to_address
             from conxa_core.storage.json_store import write_skill
 
             snapshot = copy.deepcopy(doc)
             try:
-                doc = apply_table_loop_op(doc, op)
+                doc = (click_to_address(doc, resolve_step_index(doc, str(op.get("step_key") or "")), str(op.get("name") or ""))
+                       if kind == "click_to_address" else apply_table_loop_op(doc, op))
             except ValueError as exc:
-                raise _CommandError("proposal_stale", "The steps changed since this was offered, so the list could not be set up.") from exc
+                raise _CommandError("proposal_stale", "The steps changed since this was offered, so it could not be applied.") from exc
             self._push_undo(skill_id, snapshot)
             write_skill(skill_id, doc)
             result = _skill_response(skill_id, doc)

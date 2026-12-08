@@ -152,7 +152,8 @@ ASSERTION_TYPES = (
 # address comes from a person (Human Edit) or is copied by code from an existing
 # step, and a branch / loop body is edited through its own ops, never as a raw array. `url` is a navigate
 # step's page address: chat may only turn part of it into an input (`parameterize`, code-written), never
-# point the step at another page (WF-12 12.5).
+# point the step at another page (WF-12 12.5). One code-written
+# exception (owner, 2026-12-08): `click_to_address` swaps a link click for the recorded landing address with an input in it.
 ADDRESS_KEYS = frozenset({
     "target", "identity_bundle", "compiled_selectors", "check_selector", "signals", "frame", "action",
     "recovery", "branch", "for_each", "url",

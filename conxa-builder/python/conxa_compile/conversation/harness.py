@@ -415,7 +415,8 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
         if editor_hints:
             offered += ("\n" if offered else "") + "- (a button under your reply that opens the step in Human Edit; it is a button, not a card)"
         offered = offered or "(none could be prepared)"
-        extra.append(("Changes you are offering — each takes effect only when the person presses Apply", offered))
+        heading = "Changes you are offering" + (" — each takes effect only when the person presses Apply" if proposals else "")
+        extra.append((heading, offered))
         pack = make_pack()
 
     # 3 ─ stream the reply.
@@ -494,11 +495,9 @@ def post_editor_hint_card(thread_id: str, sink: Any, hint: dict[str, Any], diges
                 if isinstance(s, dict) and s.get("step_key") == hint.get("step_key")), None)
     step_index = row.get("step_index") if row and isinstance(row.get("step_index"), int) else None
     where = f"step {step_index + 1}" if step_index is not None else "a step"
-    # A reason that names element addresses (role=…, #id, an xpath) goes behind "Technical details" (WF-5).
-    technical = is_technical(reason)
+    # The model's reason is never a button label (WF-5): it sits behind "Technical details".
     return post_card(thread_id, "action_link", "open", sink=sink, action="edit", target="edit",
-                     title=f"Open {where} in Human Edit" + (f" — {reason}" if reason and not technical else ""),
-                     detail=reason if technical else "", step_index=step_index, actions=["open"])
+                     title=f"Open {where} in Human Edit", detail=reason, step_index=step_index, actions=["open"])
 
 
 _TECHNICAL = re.compile(

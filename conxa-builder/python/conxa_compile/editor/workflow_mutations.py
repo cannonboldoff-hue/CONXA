@@ -10,9 +10,10 @@ from __future__ import annotations
 import copy
 import re
 from typing import Any
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from conxa_compile.compiler.action_policy import no_recovery_block
-from conxa_compile.compiler.action_semantics import action_name
+from conxa_compile.compiler.action_semantics import action_name, judged_irreversible
 from conxa_compile.compiler.entity_binding import template_identifier
 from conxa_compile.compiler.second_opinion import build_try_dismiss_from_hint
 from conxa_compile.compiler.patch import revalidate_step
@@ -1412,7 +1413,7 @@ def _template_assertion_targets(steps: list[Any], literal: str, token: str) -> N
                         and str(a.get("target") or "").strip().lower() in parts)
             ]
         for a in (step.get("validation") or {}).get("assertions") or []:
-            if not isinstance(a, dict) or a.get("type") not in ("url_pattern", "text_present"):
+            if not isinstance(a, dict) or a.get("type") not in ("url_pattern", "url_changed", "text_present"):
                 continue
             target = a.get("target")
             if not isinstance(target, str):
@@ -1472,6 +1473,23 @@ def _scrub_recorded_echoes(doc: dict[str, Any], literal: str, token: str) -> Non
             target["fallback_selectors"] = [s for s in target["fallback_selectors"] if not mentions(s)]
         if isinstance(step.get("video_context"), dict):
             step["video_context"] = reword(step["video_context"])
+        # Recovery anchors and intent names copy the clicked words; the failed-run report shows them as the target.
+        slug = re.sub(r"\W+", "_", literal.lower()).strip("_")
+        name = token.strip("{}")
+
+        def reintent(node: Any) -> Any:
+            if isinstance(node, str):
+                node = node.replace("_" + slug, "_" + name) if slug else node
+                return pattern.sub(lambda _m: token, node)
+            if isinstance(node, dict):
+                return {k: reintent(v) for k, v in node.items()}
+            if isinstance(node, list):
+                return [reintent(v) for v in node]
+            return node
+
+        for key in ("intent", "recovery"):
+            if step.get(key):
+                step[key] = reintent(step[key])
     if isinstance(doc.get("intent_graph"), dict):
         doc["intent_graph"] = reword(doc["intent_graph"])
 
@@ -1555,6 +1573,64 @@ def click_text_templatable(step: dict[str, Any]) -> bool:
     return bool(label) and _templated_click_step(step, label, "{{x}}") is not None
 
 
+def _address_step(step: dict[str, Any], literal: str, token: str) -> dict[str, Any] | None:
+    """A "open this address" step in place of a link click whose recorded landing address names ``literal``
+    (owner, 2026-12-08): a list on the page shows only some items, the address reaches any of them. The address
+    is the recorded one with that path part replaced by ``token``; code only, no model input. None unless the
+    click is a link, not irreversible, and the whole path part(s) match."""
+    from conxa_compile.compiler.build import _navigate_step  # noqa: PLC0415 -- editor imports the compiler
+
+    if action_name(step).lower() != "click" or judged_irreversible(step):
+        return None
+    fp = (step.get("identity_bundle") or {}).get("fingerprint") or {}
+    if str(fp.get("role") or "").lower() != "link" and str(fp.get("tag") or "").lower() != "a":
+        return None
+    state = step.get("state") or {}
+    before = str((state.get("before") or {}).get("url") or "")
+    after = str((state.get("after") or {}).get("url") or "")
+    if not after or after == before:
+        return None
+    parts = urlsplit(after)
+    if parts.scheme not in ("http", "https"):
+        return None
+    path = unquote(parts.path)
+    found = re.search(r"(?<=/)" + re.escape(literal) + r"(?=/|$)", path, flags=re.IGNORECASE)
+    if not found:
+        return None
+    url = urlunsplit((parts.scheme, parts.netloc, path[:found.start()] + token + path[found.end():], parts.query, ""))
+    out = _navigate_step(url, step.get("tab") or {}).model_dump(mode="json")
+    for key in ("step_id", "phase", "state", "run_if"):
+        if step.get(key) is not None:
+            out[key] = step[key]
+    out["semantic_description"] = f"Open the {token.strip('{}').replace('_', ' ')} page"
+    return out
+
+
+def click_to_address(document: dict[str, Any], step_index: int, name: str) -> dict[str, Any]:
+    """Chat's version of the same swap, for a click already made to follow the input ``name``. The recorded
+    words are the input's default (set when the click was parameterized)."""
+    doc = copy.deepcopy(document)
+    steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    if not 0 <= step_index < len(steps) or not isinstance(steps[step_index], dict):
+        raise ValueError("step_index_out_of_range")
+    row = next((r for r in doc.get("inputs") or [] if isinstance(r, dict) and r.get("id") == name), None)
+    literal = _words((row or {}).get("default"))
+    token = "{{%s}}" % name
+    step = steps[step_index]
+    if not literal or token not in str(step.get("identity_bundle")):
+        raise ValueError("no_address")
+    new = _address_step(step, literal, token)
+    if new is None:
+        raise ValueError("no_address")
+    steps[step_index] = new
+    _invalidate_compile_report(doc)
+    doc, _ = reconcile_inputs_with_step_values(doc)
+    meta = dict(doc.get("meta") or {})
+    meta["version"] = int(meta.get("version", 1)) + 1
+    doc["meta"] = meta
+    return doc
+
+
 def parameterize_click_text(
     document: dict[str, Any], literal: str, name: str, *, default: str = ""
 ) -> tuple[dict[str, Any], int]:
@@ -1581,7 +1657,7 @@ def parameterize_click_text(
             continue
         new = _templated_click_step(step, literal, token)
         if new is not None:
-            steps[i] = new
+            steps[i] = _address_step(step, literal, token) or new
             changed += 1
     if not changed:
         raise ValueError("literal_not_found")
@@ -1806,8 +1882,21 @@ def wrap_repeated_entries(document: dict[str, Any], suggestion: dict[str, Any], 
     old_ids: set[str] = set()
     for s in steps[start:end]:
         _scan_placeholder_ids(s, old_ids)
+    def swap(node: Any, old: str, new: str) -> Any:
+        if isinstance(node, str):
+            return node.replace(old, new)
+        if isinstance(node, dict):
+            return {k: swap(v, old, new) for k, v in node.items()}
+        return [swap(v, old, new) for v in node] if isinstance(node, list) else node
+
     for c in columns:
-        rewrite(body[int(c["offset"])], f"{{{{row.{c['name']}}}}}")
+        step = body[int(c["offset"])]
+        old, new = str(step.get("value") or ""), f"{{{{row.{c['name']}}}}}"
+        rewrite(step, new)
+        # Other steps in the loop (a check after "Create", a click into the box) name the same input: they follow the
+        # row too, or the old single-value input would stay and be asked for twice.
+        if FULL_PLACEHOLDER_RE.match(old):
+            body = swap(body, old, new)
     # A later step's checks name the first copy's typed words too (the Add click: "Alice" is on the page). Left as
     # recorded they would look for row 1 on every row, so they follow the row (or, optional, are dropped) (WF-11).
     # Longest first: "alice@example.com" is the email, not "Alice" plus "@example.com".
@@ -1936,6 +2025,8 @@ def make_table_loop(document: dict[str, Any], from_key: str, to_key: str, column
     if from_key not in keys or to_key not in keys or keys.index(from_key) > keys.index(to_key):
         raise ValueError("steps_not_found")
     start, end = keys.index(from_key), keys.index(to_key) + 1
+    while end < len(steps) and action_name(steps[end]).lower() == "scroll":
+        end += 1   # a scroll of the page the loop leaves behind means nothing once the loop is over
     if any(action_name(s).lower() in _REPEAT_EXCLUDED for s in steps[start:end]):
         raise ValueError("cannot_repeat_these_steps")
     cols = [c for c in columns if isinstance(c, dict)] if isinstance(columns, list) else []

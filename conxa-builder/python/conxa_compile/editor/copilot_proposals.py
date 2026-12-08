@@ -48,6 +48,7 @@ from conxa_compile.editor.workflow_mutations import (
     set_date_offset,
     set_fork_policy,
     set_loop_table,
+    click_to_address,
 )
 from conxa_compile.policy.bundle import get_policy_bundle
 
@@ -368,7 +369,7 @@ def resolve_step_index(doc: dict[str, Any], step_key: str) -> int:
 _STRUCTURAL_OPS = frozenset({
     "insert_step", "delete_step", "move_step", "update_inputs", "replace_literals", "parameterize",
     "body_insert_step", "body_delete_step", "body_move_step", "set_popup_decision", "flatten_popup",
-    "set_date_offset", "rename_workflow", "set_loop_table", "make_table_loop",
+    "set_date_offset", "rename_workflow", "set_loop_table", "make_table_loop", "click_to_address",
 })
 
 # Table loops (EXEC-63): one code-owned write each, so the input and the loop's source change together.
@@ -571,6 +572,8 @@ def proposal_summary(p: dict[str, Any]) -> str:
         return f"Change what happens after a choice on the “{title}” popup ({label})"
     if op == "flatten_popup":
         return f"Make the “{p.get('popup_title')}” popup an ordinary recorded step ({label}); it must show up every run"
+    if op == "click_to_address":
+        return f"Open the {str(p.get('name') or '').replace('_', ' ')} by its address instead of picking it from a list ({label})"
     if op == "set_date_offset":
         return f"Make the date in {label} today {int(p.get('days') or 0):+d} days"
     if op == "rename_workflow":
@@ -741,6 +744,17 @@ def gate_structural_proposals(doc: dict[str, Any], raw_proposals: list[Any]) -> 
                 continue
             out.append({**base, "literal": literal, "name": name, "kinds": kinds, "changed": changed,
                         "preview": {"before": literal, "after": "{{%s}}" % name}})
+
+        elif op == "click_to_address":
+            step_key = str(raw.get("step_key") or "")
+            name = str(raw.get("name") or "")
+            try:
+                after = click_to_address(copy.deepcopy(doc), resolve_step_index(doc, step_key), name)
+                url = after["skills"][0]["steps"][resolve_step_index(doc, step_key)]["url"]
+            except (ValueError, ProposalError):
+                continue
+            out.append({**base, "step_key": step_key, "name": name, "step_label": _step_label(doc, step_key),
+                        "preview": {"before": None, "after": url}})
 
         elif op in _TABLE_LOOP_OPS:
             fields = ("step_key", "columns") if op == "set_loop_table" else ("from_step_key", "to_step_key", "columns", "name")

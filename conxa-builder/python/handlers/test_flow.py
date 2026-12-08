@@ -354,6 +354,10 @@ class TestFlowMixin:
         harness.emit_item(sink, _thread(workflow_id), ts.append(
             _thread(workflow_id), "assistant_message",
             text="Let’s test it. Fill in the inputs the way a real request would — I’ve put your recorded values in to start."))
+        if workflow.last_test_status == "failed":   # any edit resets it, so "failed" means nothing changed since
+            harness.emit_item(sink, _thread(workflow_id), ts.append(
+                _thread(workflow_id), "assistant_message",
+                text="Nothing has changed since the last failed test. With the same values it will most likely fail the same way."))
         notice = _agent_span_notice(steps)
         if notice:
             harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=notice))
@@ -607,6 +611,10 @@ class TestFlowMixin:
         try:
             try:
                 self._tf_ensure_built(workflow, rid)
+                # A first test once took 4x as long as the next; this records how much of a test is the package build.
+                from conxa_compile.conversation import clarify_events
+
+                clarify_events.log(workflow_id, "test_built", seconds=round(time.time() - started, 1))
             except Exception as exc:  # noqa: BLE001 -- the test never started: this is not a test result
                 return self._tf_failed(workflow_id, card_id, rows, str(exc), sink, started, inputs, outcome="package_build", names=names)
             result = self.cmd_test_workflow(
@@ -840,6 +848,11 @@ class TestFlowMixin:
                                              (evidence.get("runtime_evidence") or {}).get("failure_kind"))
             if q is None or any(x.get("id") == q["id"] for x in data.get("questions") or []):
                 return False
+            q["tested"] = {i: str(inputs.get(i) or "") for i in q["input_ids"] if not is_secret_input(i)}
+            if any(x.get("kind") == "input_check" and (x.get("answer") or {}).get("choice") == "right"
+                   and x.get("input_ids") == q["input_ids"] and x.get("tested") == q["tested"]
+                   for x in data.get("questions") or []):
+                return False  # they already said these values are right: go straight to looking at the steps
             data["questions"] = [*(data.get("questions") or []), q]
             clarify_store.save(workflow_id, data)
             self._flow_post_next_question(workflow_id, _event_sink(f"inputcheck_{uuid.uuid4().hex[:10]}"))
@@ -1123,6 +1136,46 @@ class TestFlowMixin:
         threading.Thread(target=self._tf_investigate, args=(workflow.id,), daemon=True).start()
         return {"ok": True}
 
+    def _tf_offer_address(self, workflow_id: str, facts: dict[str, Any], sink: Any) -> bool:
+        """A failed click that picks the run's item out of a page list is answered by code, with no model: the list
+        may simply not show that item, and its address was recorded. True when that card was posted."""
+        try:
+            from conxa_compile.conversation import harness, thread_store as ts
+            from conxa_compile.editor.placeholder_grammar import PLACEHOLDER_RE
+            from conxa_compile.compiler.step_key import step_keys
+            from conxa_core.storage.json_store import read_skill
+
+            workflow = self._flow_workflow({"workflow_id": workflow_id})
+            doc = read_skill(workflow.skill_id) or {}
+            steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+            key = facts.get("failed_step_key")
+            step = next((s for k, s in zip(step_keys(steps), steps) if k == key), None)
+            if step is None:
+                return False
+            names = [m.strip("{}") for m in PLACEHOLDER_RE.findall(str(step.get("identity_bundle")))]
+            if not names:
+                return False
+            gate = self._thread_context("wf", workflow_id, None)["gate_proposals"]
+            found = gate([{"op": "click_to_address", "step_key": key, "name": names[0], "evidence_refs": ["last_test"],
+                           "why": "The list on that page only shows some items, so this one may not be in it."}])
+            if not found:
+                return False
+        except Exception:  # noqa: BLE001 -- the ordinary investigation still runs
+            return False
+        proposal = found[0]
+        thread = _thread(workflow_id)
+        what = names[0].replace("_", " ")
+        value = "" if is_secret_input(names[0]) else str(last_test_inputs(workflow).get(names[0]) or "")
+        harness.emit_item(sink, thread, ts.append(thread, "assistant_message", text=(
+            f"I looked for “{value}” in the list on that page and it wasn’t there. That list only shows some items. "
+            f"I can open the {what} by its address instead.")))
+        harness.post_card(
+            thread, "pending_change", "open", sink=sink,
+            refs={"skill_id": workflow.skill_id, "proposal_id": proposal.get("id"), "step_key": key},
+            title=_change_title(proposal), why=proposal.get("why") or "", proposal=proposal,
+            preview=proposal.get("preview"), actions=["apply", "dismiss"])
+        return True
+
     def _tf_propose_fix(self, workflow_id: str, sink: Any = None) -> tuple[str, list[dict[str, Any]], Any]:
         """The copilot's plain-words reading of the latest failure, and at most one gated fix proposal —
         its own call and gates. A change only a person can draw (a new element) becomes the same "Open Human Edit"
@@ -1192,6 +1245,9 @@ class TestFlowMixin:
         facts = self._tf_run_facts(workflow_id)
         if _is_deliberate_stop(facts["kind"]):
             harness.post_card(thread, "autofix", "needs_answer", sink=sink, reason=_deliberate_stop_message(facts), actions=[])
+            return
+
+        if self._tf_offer_address(workflow_id, facts, sink):
             return
 
         runtime_state.set_flags(workflow_id, investigating=True)

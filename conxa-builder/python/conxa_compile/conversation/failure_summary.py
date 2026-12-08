@@ -21,7 +21,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"Bound record matches more than one row", re.I), "More than one row on the page matches the item this step works on, so the test stopped instead of guessing which one to use."),
     (re.compile(r"Bound record could not be uniquely located", re.I), "The item this step works on isn’t on the page, so the test stopped instead of acting on a different one."),
     (re.compile(r"Ambiguous element resolution", re.I), "Couldn’t tell which of several matching elements to use. The page may have changed since you recorded it."),
-    (re.compile(r"Element not found \(resolve miss\)", re.I), "The element this step needs wasn’t found on the page."),
+    (re.compile(r"Element not found \(resolve miss\)", re.I), "What this step needs to click or fill wasn’t found on the page."),
     (re.compile(r"Containing frame could not be located", re.I), "The embedded section holding this element couldn’t be found. The page may have changed."),
     (re.compile(r"Element is disabled", re.I), "The element was disabled, so it couldn’t be clicked or typed into."),
     (re.compile(r"Tab not found", re.I), "The browser tab this step needs wasn’t open."),
@@ -49,7 +49,7 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
 
 _BY_KIND = {
     "ambiguous": "Couldn’t tell which of several matching elements to use. The page may have changed since you recorded it.",
-    "not_found": "The element this step needs wasn’t found on the page.",
+    "not_found": "What this step needs to click or fill wasn’t found on the page.",
     "element_changed": "What this step clicks has a different name on the page now, so nothing was clicked.",
     "entity_not_found": "The item this step works on wasn’t found on the page.",
     "frame_not_found": "The embedded section holding this element couldn’t be found. The page may have changed.",

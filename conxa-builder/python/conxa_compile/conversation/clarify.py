@@ -1016,9 +1016,12 @@ def generate_questions(
     seen: set[str] = set()
     uniq = [c for c in candidates if not (c["binding"] in seen or seen.add(c["binding"]))]
     if uniq:
+        already = [_humanize(str(r["id"])) for r in doc.get("inputs") or [] if isinstance(r, dict) and r.get("id")
+                   and r["id"] != "file_path" and str(r["id"]) not in {c["binding"] for c in candidates}]
         out.append(_question(
             "values", "values", "Which of these are different every time?",
-            "Tick the ones that are different every time. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it.",
+            "Tick the ones that are different every time. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it."
+            + (f" ({', '.join(already)} already changes every time.)" if already else ""),
             [{"id": c["binding"], "label": _humanize(c["binding"]), "detail": c["recorded"][:60] or "Text",
               "selected": c["binding"] not in fixed_typed and not c["fixed_by_event"]} for c in uniq],
             multi=True, step_keys_=[c["step_key"] for c in uniq], recorded={c["binding"]: c["recorded"] for c in uniq},
@@ -2071,6 +2074,8 @@ def step_checks(step: dict[str, Any]) -> list[str]:
         if c.get("plain") and c["plain"] != "the file was chosen":
             out.append(str(c["plain"]))
     out += _assertion_words(step)
+    for inner in (step.get("for_each") or {}).get("steps") or []:   # a loop's checks are on its inner steps
+        out += _assertion_words(inner)
     return list(dict.fromkeys(out))[:3]
 
 

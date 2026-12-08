@@ -162,7 +162,10 @@ def derive_input_binding(
     candidates = (target.get("placeholder"), target.get("aria_label"), target.get("label_text")) if own_first else (
         target.get("label_text"), target.get("placeholder"), target.get("aria_label"))
     for raw in candidates:
-        binding = _snake_case(str(raw or "").strip())
+        # A grey hint is an instruction ("Type your description here"); the input is named by what goes in the box.
+        words = re.sub(r"^(?:add|type|enter|write) (?:a|an|your|the) |[\s.…]*\bhere\b[\s.…]*$", "",
+                       str(raw or "").strip(), flags=re.IGNORECASE)
+        binding = _snake_case(words.strip() or str(raw or "").strip())
         if binding:
             return _credential(binding) or (f"{{{{{binding}}}}}", binding)
 

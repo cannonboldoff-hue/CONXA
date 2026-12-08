@@ -59,7 +59,7 @@ const CAUSE_PATTERNS: Array<[RegExp, string]> = [
   [/Timeout \d+ms exceeded/i, 'The page didn’t respond in time.'],
   [/net::ERR_NAME_NOT_RESOLVED/i, 'That website’s address couldn’t be found. Check the URL.'],
   [/net::ERR_CONNECTION|net::ERR_INTERNET_DISCONNECTED/i, 'Couldn’t connect to the website. Check your internet connection.'],
-  [/Element not found \(resolve miss\)/i, 'The element this step needs wasn’t found on the page.'],
+  [/Element not found \(resolve miss\)/i, 'What this step needs to click or fill wasn’t found on the page.'],
   [/Ambiguous element resolution/i, 'Found more than one matching element and couldn’t tell which one to use.'],
   [/Containing frame could not be located/i, 'The embedded section (iframe) holding this element couldn’t be found — the page may have changed.'],
   [/Element is disabled/i, 'The element was disabled and couldn’t be clicked or typed into.'],

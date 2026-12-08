@@ -10,11 +10,11 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 6 |
 | PILOT — P1 · Should fix | Before pilot | 18 |
-| PILOT — P2 · Verify live & polish | Before pilot | 10 |
+| PILOT — P2 · Verify live & polish | Before pilot | 11 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 20 |
-| **Total** | | **82** |
+| **Total** | | **83** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -88,7 +88,7 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (10 items)
+## PILOT — P2: Verify live and polish (11 items)
 
 Checks that need one live run, wording and ordering fixes, and test hygiene. Run them as one batch during pilot prep.
 
@@ -105,6 +105,8 @@ Checks that need one live run, wording and ordering fixes, and test hygiene. Run
 - **[Teach] Loops from chat (EXEC-66, BUILD-101).** `set_loop_table`/`make_table_loop` untested against a real model (run row 11.11 of `docs/testing/01-WORKFLOWS-TO-TEST.md`); the review dialog shows only the `repeat_rows` question already open; chat cannot supply a list's rows; a column takes a step's whole typed value ("Hello {{name}}" becomes `{{row.col}}`); a loop that reads rows off the page cannot become a table from chat (deliberate: address change stays in Human Edit); no renderer unit test for `ReviewQuestionsDialog`. A captured value falls back to the name of the value it read ("rs_400") when it uses `inner_text`; Human Edit does not show a position binding (`editor/workflow_dto.py:409` needs an identifier).
 
 - **[Teach] EXEC-48 New-block follow-ups.** M. `ai_review_attach` shows text files only; `run_if` has only `not_empty`/`equals`/`not_equals`; `wait_until` cannot wait for a clock time or beyond 120 s, and `scheduler_daemon.js` calls `execute_skill` with no timeout (the SDK default of 60 s may cut a longer scheduled run short; unchecked); a sign-in expiry inside a called workflow is a plain failure; the "Call another workflow" form takes the id as text with no picker; mark inputs secret and refuse them in `clipboard_write` and AI prompts, and restore the previous clipboard after a step (SG-22; the recorded copy step already restores it, LF-10); the destructive-step guard cannot pause inside a called workflow in a Studio test. Also BUILD-75 is dropped (old `ai_review` workflows: no customers have them).
+
+- **[Teach] "Raise a GitHub issue" session follow-ups (docs/Review-Github-Raise-Issue-Session.md).** S. Not yet run live: rebuild it, answer "different every time" and "a list of issues", test two rows in another repository (also proves "New issue" works from a created issue's page). F1: read the `test_built` timing and the two runs' recovery times before changing anything about speed. The "click into the box" step before typing is reworded, not hidden.
 
 - **[Plan] LF-5 Audit trail.** S.
 

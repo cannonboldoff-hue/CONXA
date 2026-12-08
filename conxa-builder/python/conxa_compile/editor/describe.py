@@ -190,10 +190,10 @@ def describe_step(step: dict[str, Any], step_index: int) -> str:
         list_label = _click_list_label(label, sel)
         quoted = _enquote_click_label(list_label) if list_label else ""
         if quoted:
-            return f"Step {n}: Focus {quoted}".strip()
+            return f"Step {n}: Click into {quoted}".strip()
         if sel:
-            return f"Step {n}: Focus target {sel}".strip()
-        return f"Step {n}: Focus".strip()
+            return f"Step {n}: Click into target {sel}".strip()
+        return f"Step {n}: Click into the box".strip()
     if act in _ACTION_VERBS:
         verb = _ACTION_VERBS[act]
         list_label = _click_list_label(label, sel)

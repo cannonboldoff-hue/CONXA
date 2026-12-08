@@ -1113,7 +1113,7 @@ def test_a_human_edit_link_keeps_element_addresses_behind_details(env):
     card = harness.post_editor_hint_card(f"wf:{wf.id}", None, {"reason": 'Use #userEmail, not role=textbox[name="x"]'}, None)
     assert "role=" not in card["title"] and "#userEmail" in card["detail"]
     plain = harness.post_editor_hint_card(f"wf:{wf.id}", None, {"reason": "The email box moved"}, None)
-    assert plain["title"].endswith("The email box moved") and not plain["detail"]
+    assert plain["title"] == "Open a step in Human Edit" and plain["detail"] == "The email box moved"
 
 
 

@@ -396,7 +396,7 @@ export function WorkflowSummaryCard({ threadId, item }: CardProps) {
         </span>
         {(s.input_names ?? []).map((n) => (
           <span key={n} title={n} className="rounded-full border border-[var(--border-default)] px-2.5 py-0.5 text-sm font-medium text-[var(--text-primary)]">
-            {n.replace(/_/g, ' ')}
+            {n.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())}
           </span>
         ))}
       </div>
