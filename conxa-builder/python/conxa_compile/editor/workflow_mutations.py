@@ -1463,6 +1463,20 @@ def _scrub_recorded_echoes(doc: dict[str, Any], literal: str, token: str) -> Non
             return [reword(v) for v in node]
         return node
 
+    # Recovery anchors and intent names copy the clicked words; the failed-run report shows them as the target.
+    slug = re.sub(r"\W+", "_", literal.lower()).strip("_")
+    name = token.strip("{}")
+
+    def reintent(node: Any) -> Any:
+        if isinstance(node, str):
+            node = node.replace("_" + slug, "_" + name) if slug else node
+            return pattern.sub(lambda _m: token, node)
+        if isinstance(node, dict):
+            return {k: reintent(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [reintent(v) for v in node]
+        return node
+
     fingerprint = (doc.get("meta") or {}).get("structural_fingerprint")
     if isinstance(fingerprint, dict) and isinstance(fingerprint.get("landmarks"), list):
         kept = [lm for lm in fingerprint["landmarks"] if not mentions(lm)]
@@ -1473,20 +1487,6 @@ def _scrub_recorded_echoes(doc: dict[str, Any], literal: str, token: str) -> Non
             target["fallback_selectors"] = [s for s in target["fallback_selectors"] if not mentions(s)]
         if isinstance(step.get("video_context"), dict):
             step["video_context"] = reword(step["video_context"])
-        # Recovery anchors and intent names copy the clicked words; the failed-run report shows them as the target.
-        slug = re.sub(r"\W+", "_", literal.lower()).strip("_")
-        name = token.strip("{}")
-
-        def reintent(node: Any) -> Any:
-            if isinstance(node, str):
-                node = node.replace("_" + slug, "_" + name) if slug else node
-                return pattern.sub(lambda _m: token, node)
-            if isinstance(node, dict):
-                return {k: reintent(v) for k, v in node.items()}
-            if isinstance(node, list):
-                return [reintent(v) for v in node]
-            return node
-
         for key in ("intent", "recovery"):
             if step.get(key):
                 step[key] = reintent(step[key])

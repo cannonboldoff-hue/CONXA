@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A new version of the Conxa app was sent for release — 2026-12-08**
+The latest improvements were not yet in the app people download. A new version has been sent to be built, without running the checks first, at the owner's request. From now on the checks run side by side so they finish sooner.
+— 2026-12-08
+
 **Raising issues in any repository, and a clearer build chat — 2026-12-08**
 A workflow that picked a repository from a short list on the home page failed for any repository not in that list. Conxa now opens the repository by its own address, and when a test fails this way it says so and offers the change. Saying "a list of issues each time" now gets the repeat offered right after the build, without asking for the title twice, and several confusing messages and labels were reworded. This has been checked by automated tests only, not yet by a real run on the website.
 — 2026-12-08

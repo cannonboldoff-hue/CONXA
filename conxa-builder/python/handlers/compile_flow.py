@@ -600,7 +600,7 @@ class CompileFlowMixin:
         import uuid
 
         from conxa_compile.compiler.step_key import step_keys
-        from conxa_compile.conversation import clarify, decisions
+        from conxa_compile.conversation import clarify
         from conxa_compile.editor.source_event import find_source_event
         from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill

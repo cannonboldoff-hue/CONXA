@@ -64,7 +64,7 @@ Three roles use Conxa inside a company: the **admin** (one per company: access, 
 ```bash
 .\scripts\setup.ps1        # first-time setup (Windows); ./scripts/setup.sh on macOS/Linux
 cd conxa-builder/electron && npm run dev             # Build Studio
-cd conxa-cloud && pytest -q tests                    # Python tests (core + compile + cloud)
+cd conxa-cloud && pytest -q -n auto tests            # Python tests (core + compile + cloud), always in parallel (pytest-xdist)
 cd conxa-cloud/backend && uvicorn app.main:app --reload --port 8000
 cd conxa-cloud/frontend && npm run dev | npm run lint | npm run build
 cd runtime && npm test | npm run build:win
