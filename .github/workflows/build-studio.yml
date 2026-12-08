@@ -2,6 +2,7 @@ name: Build Studio
 
 # Builds the Conxa Build Studio Electron app (NSIS installer for Windows).
 # Publishes to a private GitHub Release on the stable or beta channel.
+# A tag push builds Windows only. Mac is added to the same release later by a manual run (only_mac).
 # Tags: studio-v1.2.3 → stable, studio-v1.2.3-beta.1 → beta
 
 on:
@@ -93,7 +94,7 @@ jobs:
         run: npm run test:bridge
 
   build-windows:
-    needs: [test, test-mac]
+    needs: [test]
     if: ${{ inputs.only_mac != true }}
     runs-on: windows-latest
 
@@ -179,6 +180,7 @@ jobs:
   # ── macOS ────────────────────────────────────────────────────────────────────
   # The same checks as `test`, on a Mac: the only place the Mac-specific code paths really run.
   test-mac:
+    if: ${{ inputs.only_mac == true }}   # Mac is a separate run (Actions > Run workflow, only_mac), so it never holds up Windows
     runs-on: macos-15
     steps:
       - name: Checkout
@@ -240,7 +242,7 @@ jobs:
   # One build per chip, each on a Mac of that chip: the bundled Python backend is native code.
   build-mac:
     needs: [test, test-mac]
-    if: ${{ !cancelled() && !failure() }}   # `test` is skipped on an only_mac run
+    if: ${{ inputs.only_mac == true && !cancelled() && !failure() }}
     strategy:
       fail-fast: false
       matrix:
@@ -354,12 +356,14 @@ jobs:
           path: out
 
       - name: Download both chips' files
+        if: ${{ inputs.only_mac == true }}
         uses: actions/download-artifact@v4
         with:
           pattern: studio-mac-*
           path: mac
 
       - name: Gather the files and merge latest-mac.yml
+        if: ${{ inputs.only_mac == true }}
         working-directory: conxa-builder/electron
         run: |
           mkdir -p "$GITHUB_WORKSPACE/out"
