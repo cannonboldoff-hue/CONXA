@@ -2490,7 +2490,10 @@ async function _handleToolCall(name, args, extra) {
       const _siStep = typeof runErr.failedAt === "number" ? primary.steps[runErr.failedAt] : null;
       // A scheduled run is in a real (visible, minimized) window like any other run, so it parks the same way and
       // waits up to the 12-hour cap for a person; only a hidden page cannot be parked.
+      // The sign-in page met again at the step the person just signed in for (wrong password, a site that never lets
+      // them in) fails the run: waiting again could loop for ever.
       if (runErr.session_expired && runErr.authWindowOpened === false && (_hostOwned || watch)
+          && !(args._si_resumed && runErr.failedAt === args.resume_from)
           && resolved.length === 1 && _siStep && !_siStep.body && !_siStep.options && !_siStep.steps
           && _siFailedPage === page && !(typeof _siFailedPage.isClosed === "function" && _siFailedPage.isClosed())
           && primary.steps.slice(0, runErr.failedAt).every((s) => !!s && s.destructive !== true && s.consequence_unknown !== true
@@ -2528,7 +2531,7 @@ async function _handleToolCall(name, args, extra) {
               runErr.apps && runErr.apps[0] && runErr.apps[0].id, _context, _hostOwned, [_siFailedPage], authManager, log, args._bucket);
           } catch (e) { log("warn", "sign_in_save_failed", { error: e && e.message }); }
           _handleTool("execute_skill", {
-            skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt,
+            skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt, _si_resumed: true,
             _run_id: _runId, _trigger: trigger, _bucket: args._bucket, inputs: args.inputs, watch: true, dry_run: args.dry_run,
           }).catch((e) => log("error", "sign_in_self_resume_failed", { error: e && e.message }));
         }).catch(() => {});
