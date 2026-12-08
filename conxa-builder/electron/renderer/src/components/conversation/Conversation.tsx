@@ -17,7 +17,7 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
     case 'new_conversation':
       return <ConversationDivider ts={item.ts} />
     case 'assistant_message':
-      if (item.reply) return <RunReply reply={item.reply as ChatReply} ts={item.ts} />
+      if (item.reply) return <RunReply itemId={item.id} reply={item.reply as ChatReply} ts={item.ts} />
       return <AssistantMessage text={String(item.text ?? '')} ts={item.ts} />
     case 'event':
       return <EventRow item={item} />
@@ -140,7 +140,7 @@ function Composer({
                 <Paperclip className="size-4" />
               </Button>
               <div role="group" aria-label="Approval" className="flex shrink-0 rounded-[8px] border border-[var(--border-default)] p-0.5 text-xs">
-                {([[false, 'Ask for approval', 'You press Run, and press before a file is read.'], [true, 'Auto approve', 'Reads attached files and runs without asking. A step that cannot be undone still waits for you.']] as const).map(([on, label, about]) => (
+                {([[false, 'Ask for approval', 'You press Done to start, and press before a file is read.'], [true, 'Auto approve', 'Reads attached files and runs without asking. A step that cannot be undone still waits for you.']] as const).map(([on, label, about]) => (
                   <button
                     key={label}
                     type="button"

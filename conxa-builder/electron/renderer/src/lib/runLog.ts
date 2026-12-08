@@ -16,3 +16,8 @@ export function upsertLine(lines: RunLine[], segment: number, step: number, text
 export function settleLines(lines: RunLine[], state: RunLineState): RunLine[] {
   return lines.map((l) => (l.state === 'running' ? { ...l, state } : l))
 }
+
+/** What the chat keeps after a run that worked. Built from the run's own reply, never by a model. */
+export function runSummary(name: string, files: string[], warnings: string[]): string {
+  return [`${name} finished.`, ...files.map((f) => `Saved file: ${f}`), ...warnings.map((w) => `Note: ${w}`)].join('\n')
+}

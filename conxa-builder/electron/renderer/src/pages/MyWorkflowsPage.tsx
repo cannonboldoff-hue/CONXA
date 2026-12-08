@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { NavLink } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { myWorkflowHistory, myWorkflows, type MyRun } from '@/api/myWorkflowsApi'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { myWorkflowHistory, myWorkflows, openRunChat, type MyRun } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { RunOutcome } from '@/components/myWorkflows/RunOutcome'
 
@@ -13,11 +15,26 @@ const HISTORY_KEY = ['my-workflow-history']
 export const workflowPath = (w: { workspace_id: string; skill: string }) =>
   `/my-workflows/${encodeURIComponent(w.workspace_id)}/${encodeURIComponent(w.skill)}`
 
-/** What the admin shared with this person: a list to pick from. Running one is on its own page. */
+/** Run: a new chat with this workflow's input card. */
+export function useRunInChat() {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: openRunChat,
+    onSuccess: ({ chat_id }) => {
+      void qc.invalidateQueries({ queryKey: ['chats'] })
+      navigate(`/chat/${chat_id}`)
+    },
+    onError: (e) => toast.error(errorMessage(e, 'The chat could not be opened.')),
+  })
+}
+
+/** What the admin shared with this person. Run opens a chat; the name opens list runs and schedules. */
 export function MyWorkflowsPage() {
   // Opening the page checks for new workflows; the list on this computer shows if that fails.
   const listQ = useQuery({ queryKey: KEY, queryFn: () => myWorkflows(true), staleTime: 5 * 60_000, retry: false })
   const [q, setQ] = useState('')
+  const runInChat = useRunInChat()
   const busy = listQ.isFetching
   const workflows = listQ.data?.workflows ?? []
   const problem = listQ.error
@@ -48,14 +65,17 @@ export function MyWorkflowsPage() {
       ) : (
         <ul className="divide-y divide-white/[0.06] rounded-[10px] border border-white/[0.08]">
           {shown.map((w) => (
-            <li key={`${w.workspace_id}:${w.skill}`}>
+            <li key={`${w.workspace_id}:${w.skill}`} className="flex items-center gap-2 pr-3">
               <NavLink
                 to={workflowPath(w)}
-                className="block px-4 py-3 outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-brand/55"
+                className="block min-w-0 flex-1 px-4 py-3 outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-brand/55"
               >
                 <span className="block truncate text-sm text-[#e8e6e3]">{w.name}</span>
                 {w.description && <span className="block truncate text-xs text-[#8e8e8e]">{w.description}</span>}
               </NavLink>
+              <Button variant="outline" size="sm" aria-label={`Run ${w.name}`} disabled={runInChat.isPending} onClick={() => runInChat.mutate(w)}>
+                Run
+              </Button>
             </li>
           ))}
         </ul>

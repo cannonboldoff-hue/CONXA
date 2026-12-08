@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Starting a new workflow is now a short chat — 2026-12-08**
+You used to set up a group and sign in to every app before you could record anything. Now you type a name, pick who can run it, and a browser opens on the search page. Search for your site, sign in and do the task. Conxa leaves the search out of the workflow, remembers the sign-in for your own testing, and asks a person added to a group to sign in to its apps once.
+— 2026-12-08
+
+**Running a workflow is now one simple chat — 2026-12-08**
+If your message already has everything, the workflow now starts by itself, and asks only for what is missing. Pressing Run in My workflows opens a chat with the boxes to fill. Anything that cannot be undone still waits for your press.
+— 2026-12-08
+
+**A finished run in chat now closes itself — 2026-12-08**
+After a run in chat you had to press Done, and nothing stayed behind to say what happened. Now the browser closes by itself and the chat says the workflow finished, with any saved files and notes. A run that fails still stays on screen for you to read.
+— 2026-12-08
+
+**Building a new app version is faster and all-or-nothing — 2026-12-08**
+Building a new version could publish the Windows app while the Mac app had failed. All checks now run side by side, then all builds side by side, and nothing is published unless all of them pass. This has not yet been tried on a real release.
+— 2026-12-08
+
 **A new version of the Conxa app was sent for release — 2026-12-08**
 The latest improvements were not yet in the app people download. A new version has been sent to be built, without running the checks first, at the owner's request. From now on the checks run side by side so they finish sooner.
 — 2026-12-08

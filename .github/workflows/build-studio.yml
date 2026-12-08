@@ -18,6 +18,8 @@ on:
         type: boolean
         default: false
 
+# The two test jobs run side by side, then the three builds side by side. Only `release` publishes,
+# and only if nothing failed, so a failed run leaves no half-made release.
 jobs:
   # Regression gate — runs the Build Studio's Python + TypeScript quality checks
   # before the (slow, Windows-only) packaging job. Closes the historical gap where
@@ -42,7 +44,7 @@ jobs:
           python -m pip install packages/conxa-core
           python -m pip install -r conxa-builder/python/requirements.txt
           python -m pip install --ignore-installed PyJWT -r conxa-cloud/backend/requirements.txt
-          python -m pip install pytest ruff razorpay
+          python -m pip install pytest pytest-xdist ruff razorpay
 
       - name: Install Chromium for Playwright tests
         run: python -m playwright install chromium
@@ -57,12 +59,15 @@ jobs:
         # cloud billing/config tests needing external credentials). Tracked in
         # PHASE_1_REFACTOR_REPORT.md; excluded so this gate stays deterministic.
         run: |
-          pytest -q \
+          pytest -q -n auto \
             --ignore=tests/test_conxa_runtime.py \
             --ignore=tests/test_element_fingerprint.py \
             --ignore=tests/test_razorpay_routes.py \
             --ignore=tests/test_product_routes.py \
-            --ignore=tests/test_llm_proxy_and_publish.py
+            --ignore=tests/test_llm_proxy_and_publish.py \
+            --ignore=tests/test_screencast_video.py
+          # Times frames against the wall clock, so it fails on a machine busy with parallel tests.
+          pytest -q tests/test_screencast_video.py
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -87,15 +92,13 @@ jobs:
         working-directory: conxa-builder/electron
         run: npm run test:bridge
 
-  build-studio:
-    needs: test
+  build-windows:
+    needs: [test, test-mac]
+    if: ${{ inputs.only_mac != true }}
     runs-on: windows-latest
-    permissions:
-      contents: write
 
     env:
       STUDIO_VERSION: ${{ github.event.inputs.tag || github.ref_name }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # used by electron-builder publish
 
     steps:
       - name: Checkout
@@ -162,20 +165,6 @@ jobs:
           CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.STUDIO_VERSION }}
-          name: Build Studio ${{ env.STUDIO_VERSION }}
-          files: |
-            conxa-builder/electron/dist/studio/*.exe
-            conxa-builder/electron/dist/studio/*.exe.blockmap
-            conxa-builder/electron/dist/studio/latest*.yml
-          # Dev-lane prereleases (studio-v1.3.0-dev.N / -beta.N / -rc.N) are marked
-          # prerelease so the stable auto-updater channel never offers them.
-          prerelease: ${{ contains(env.STUDIO_VERSION, '-dev') || contains(env.STUDIO_VERSION, 'beta') || contains(env.STUDIO_VERSION, '-rc') }}
-          fail_on_unmatched_files: true
-
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
@@ -185,6 +174,7 @@ jobs:
             conxa-builder/electron/dist/studio/*.exe.blockmap
             conxa-builder/electron/dist/studio/latest*.yml
           retention-days: 30
+          if-no-files-found: error
 
   # ── macOS ────────────────────────────────────────────────────────────────────
   # The same checks as `test`, on a Mac: the only place the Mac-specific code paths really run.
@@ -207,7 +197,7 @@ jobs:
           python -m pip install packages/conxa-core
           python -m pip install -r conxa-builder/python/requirements.txt
           python -m pip install --ignore-installed PyJWT -r conxa-cloud/backend/requirements.txt
-          python -m pip install pytest ruff razorpay
+          python -m pip install pytest pytest-xdist ruff razorpay
 
       - name: Install Chromium for Playwright tests
         run: python -m playwright install chromium
@@ -215,12 +205,15 @@ jobs:
       - name: Pytest (Build Studio pipeline, on a Mac)
         working-directory: conxa-cloud
         run: |
-          pytest -q \
+          pytest -q -n auto \
             --ignore=tests/test_conxa_runtime.py \
             --ignore=tests/test_element_fingerprint.py \
             --ignore=tests/test_razorpay_routes.py \
             --ignore=tests/test_product_routes.py \
-            --ignore=tests/test_llm_proxy_and_publish.py
+            --ignore=tests/test_llm_proxy_and_publish.py \
+            --ignore=tests/test_screencast_video.py
+          # Times frames against the wall clock, so it fails on a machine busy with parallel tests.
+          pytest -q tests/test_screencast_video.py
 
       - name: Build Studio's own Python tests (bootstrap, installer)
         working-directory: conxa-builder/python
@@ -245,9 +238,9 @@ jobs:
           npm test
 
   # One build per chip, each on a Mac of that chip: the bundled Python backend is native code.
-  build-studio-mac:
-    needs: test
-    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+  build-mac:
+    needs: [test, test-mac]
+    if: ${{ !cancelled() && !failure() }}   # `test` is skipped on an only_mac run
     strategy:
       fail-fast: false
       matrix:
@@ -333,10 +326,10 @@ jobs:
             conxa-builder/electron/dist/studio/latest-mac.yml
           retention-days: 7
 
-  # Joins the two chips' update files into one and puts everything on the release.
-  release-studio-mac:
-    needs: [build-studio, build-studio-mac]
-    if: ${{ !cancelled() && needs.build-studio-mac.result == 'success' }}   # the Windows job makes the release first
+  # The one place anything is published.
+  release:
+    needs: [test, test-mac, build-windows, build-mac]
+    if: ${{ !cancelled() && !failure() }}   # `test` and `build-windows` are skipped on an only_mac run
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -353,29 +346,36 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Download the Windows files
+        if: ${{ inputs.only_mac != true }}
+        uses: actions/download-artifact@v4
+        with:
+          name: conxa-build-studio-installer
+          path: out
+
       - name: Download both chips' files
         uses: actions/download-artifact@v4
         with:
           pattern: studio-mac-*
           path: mac
 
-      - name: Merge latest-mac.yml
+      - name: Gather the files and merge latest-mac.yml
         working-directory: conxa-builder/electron
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$GITHUB_WORKSPACE"/mac/studio-mac-*/*.{dmg,zip,blockmap} "$GITHUB_WORKSPACE/out/"
           npm install --no-save js-yaml@4
-          node scripts/merge-latest-mac.js "$GITHUB_WORKSPACE/mac/latest-mac.yml" \
+          node scripts/merge-latest-mac.js "$GITHUB_WORKSPACE/out/latest-mac.yml" \
             "$GITHUB_WORKSPACE/mac/studio-mac-arm64/latest-mac.yml" \
             "$GITHUB_WORKSPACE/mac/studio-mac-x64/latest-mac.yml"
 
-      - name: Add to the GitHub Release
+      - name: Create the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.STUDIO_VERSION }}
           name: Build Studio ${{ env.STUDIO_VERSION }}
-          files: |
-            mac/studio-mac-*/*.dmg
-            mac/studio-mac-*/*.zip
-            mac/studio-mac-*/*.blockmap
-            mac/latest-mac.yml
+          files: out/*
+          # Dev-lane prereleases (studio-v1.3.0-dev.N / -beta.N / -rc.N) are marked
+          # prerelease so the stable auto-updater channel never offers them.
           prerelease: ${{ contains(env.STUDIO_VERSION, '-dev') || contains(env.STUDIO_VERSION, 'beta') || contains(env.STUDIO_VERSION, '-rc') }}
           fail_on_unmatched_files: true

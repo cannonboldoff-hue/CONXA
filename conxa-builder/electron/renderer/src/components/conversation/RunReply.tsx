@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, type ChatReply } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
@@ -7,18 +7,22 @@ import { finishRun } from '@/pages/MyWorkflowRunPage'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { CardShell } from '@/components/conversation/parts'
 import { runBlock } from '@/api/myWorkflowsApi'
-import { useRunStore, workflowKey } from '@/store/runStore'
+import { selectThread, useThreadStore } from '@/store/threadStore'
+import { startChatRun } from '@/lib/chatRun'
+import { useRunStore } from '@/store/runStore'
 import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
 
 /** What Conxa says back in a Chat-tab chat. It proposes: the person's button runs or schedules ("auto approve" presses it in ChatPage). */
-export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
+export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string; itemId: string }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const { chatId } = useParams()
   const active = useRunStore((s) => s.active)
-  const startRun = useRunStore((s) => s.start)
+  // Once its run has worked, the summary below is the whole story: the card goes.
+  const ran = useThreadStore((s) => selectThread(`chat:${chatId}`)(s).items.some((i) => i.for === itemId))
   const flows = useQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false), staleTime: 5 * 60_000, retry: false })
   const history = useQuery({ queryKey: ['my-workflow-history'], queryFn: myWorkflowHistory, enabled: reply.tool === 'status' })
   const workflows = flows.data?.workflows ?? []
@@ -49,9 +53,10 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
       ? 'I did not catch which workflow you mean. Try its name, for example "Run Download GST returns for April". I can also list your workflows, tell you how recent runs went, or schedule one.'
       : 'Nothing has been shared with you yet, so there is nothing to run. Ask your admin to release a workflow to your group.'} />
   }
-  const run = (inputs: Record<string, string>) =>
-    void startRun(found, inputs).finally(() => qc.invalidateQueries({ queryKey: ['my-workflow-history'] }))
-  const here = active && workflowKey(active.workflow) === workflowKey(found)
+  const run = (inputs: Record<string, string>) => {
+    if (chatId) startChatRun(qc, chatId, itemId, found, inputs)
+  }
+  const here = active?.chat?.itemId === itemId
   const missing = found.inputs.some((i) => !i.optional && !values[i.name]?.trim())
   const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill })
   const files = reply.files
@@ -71,7 +76,7 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
   return (
     <div className="space-y-2">
       <AssistantMessage ts={ts} text={`I can ${reply.tool === 'run' ? 'run' : 'schedule'} ${found.name} for you.${reply.tool === 'schedule' ? ` It would run ${reply.when}.` : ''}`} />
-      <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
+      {!ran && <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
         {files && (
           <div className="space-y-2 text-xs text-[#8e8e8e]">
             <p className="break-all">
@@ -104,7 +109,7 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
         ) : (<>
         <WorkflowForm workflow={found} values={values} onChange={setValues} />
         {reply.tool === 'run' && reply.ask_first && loadAutoApprove() && (
-          <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so press Run yourself.</p>
+          <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so press Done yourself.</p>
         )}
         <div className="flex gap-2">
           <Button
@@ -113,7 +118,7 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
             disabled={missing || Boolean(active)}
             onClick={() => run(values)}
           >
-            Run
+            Done
           </Button>
           <Button
             variant="outline"
@@ -124,7 +129,7 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
           </Button>
         </div>
         </>)}
-      </div>
+      </div>}
     </div>
   )
 }

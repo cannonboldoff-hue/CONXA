@@ -24,6 +24,8 @@ export type ThreadItem = {
   ts: string
   kind: ThreadItemKind
   text?: string
+  /** A run summary: the item whose input card it closes. */
+  for?: string
   glyph?: 'ok' | 'warn' | 'fail' | 'run' | 'none'
   card_id?: string
   card_type?: string

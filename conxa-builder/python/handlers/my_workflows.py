@@ -262,6 +262,34 @@ class MyWorkflowsMixin:
         self._save_run_turn(payload.get("chat_id"), message, reply)
         return {"reply": reply, "goes_to": goes_to}
 
+    def cmd_run_chat_note(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """A line Conxa itself wrote (a run's summary), kept in the chat on this computer. No model is involved."""
+        from conxa_compile.conversation import thread_store as ts
+
+        text = str(payload.get("text") or "").strip()
+        thread = f"chat:{payload.get('chat_id')}"
+        ts.parse_thread_id(thread)
+        if text and any(c.get("id") == payload.get("chat_id") for c in ts.list_chats()):
+            ts.append(thread, "assistant_message", text=text, **({"for": str(payload["for"])} if payload.get("for") else {}))
+        return {}
+
+    def cmd_run_chat_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Run pressed in My workflows: a new chat holding that workflow's input card. No model is asked."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile.conversation import thread_store as ts
+
+        flow = next((f for f in cr.installed_workflows(cr.home() / ".conxa")
+                     if f["workspace_id"] == payload.get("workspace_id") and f["skill"] == payload.get("skill")), None)
+        if flow is None:
+            raise _CommandError("not_available", "This workflow is no longer shared with you.")
+        chat = ts.create_chat(flow["name"], "run")
+        ts.append(f"chat:{chat['id']}", "assistant_message", text="", reply={
+            "tool": "run", "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],
+            "inputs": {}, "missing": [i["name"] for i in flow["inputs"] if not i.get("optional")],
+            "ask_first": flow.get("ask_first", True),
+        })
+        return {"chat_id": chat["id"]}
+
     def cmd_run_files_read(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Read up to three attached files for form values. Called only on the person's press or their switch."""
         from conxa_compile import computer_runtime as cr

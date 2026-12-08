@@ -1,0 +1,19 @@
+import type { QueryClient } from '@tanstack/react-query'
+import { runBlock, runChatNote, type MyWorkflow } from '@/api/myWorkflowsApi'
+import { runSummary } from '@/lib/runLog'
+import { finishRun } from '@/pages/MyWorkflowRunPage'
+import { useRunStore } from '@/store/runStore'
+import { useThreadStore } from '@/store/threadStore'
+
+/** A run shown on one chat card. If it works, its browser closes and the chat keeps a summary; a failed one stays to be read. */
+export function startChatRun(qc: QueryClient, chatId: string, itemId: string, workflow: MyWorkflow, inputs: Record<string, string>) {
+  const onSuccess = async ({ message }: { message: string }) => {
+    await finishRun()
+    await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning')), itemId)
+    await useThreadStore.getState().load(`chat:${chatId}`)
+  }
+  void useRunStore
+    .getState()
+    .start(workflow, inputs, { itemId, onSuccess: (r) => void onSuccess(r) })
+    .finally(() => qc.invalidateQueries({ queryKey: ['my-workflow-history'] }))
+}

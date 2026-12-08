@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upsertLine, settleLines } from '../renderer/src/lib/runLog.ts'
+import { upsertLine, settleLines, runSummary } from '../renderer/src/lib/runLog.ts'
 
 test('a later event for the same step replaces it in place', () => {
   let l = upsertLine([], 0, 1, 'Opening the page', 'running')
@@ -19,4 +19,9 @@ test('an answered question starts a new segment instead of overwriting', () => {
 test('ending a run settles steps still running', () => {
   const l = settleLines(upsertLine(upsertLine([], 0, 1, 'a', 'done'), 0, 2, 'b', 'running'), 'failed')
   assert.deepEqual(l.map((x) => x.state), ['done', 'failed'])
+})
+
+test('the summary names the workflow, its files and its warnings', () => {
+  assert.equal(runSummary('Raise issue', [], []), 'Raise issue finished.')
+  assert.equal(runSummary('A', ['x.pdf'], ['w']), 'A finished.\nSaved file: x.pdf\nNote: w')
 })

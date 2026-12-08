@@ -7,6 +7,8 @@ import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
 export type RunResult = { ok: boolean; message: string; ask?: RunAsk }
 
 /** The one run the person started from My workflows or Chat on this computer, until they press Done. */
+type ChatCard = { itemId: string; onSuccess: (result: RunResult) => void }
+
 export type ActiveRun = {
   logId: string
   workflow: MyWorkflow
@@ -17,6 +19,7 @@ export type ActiveRun = {
   /** Bumped each time a question is answered, so the second part of the run adds lines instead of overwriting. */
   segment: number
   status: 'running' | 'finished'
+  chat?: ChatCard
   result?: RunResult
 }
 
@@ -24,10 +27,8 @@ export const workflowKey = (w: { workspace_id: string; skill: string }) => `${w.
 
 type Store = {
   active: ActiveRun | null
-  /** What was typed in each workflow's form this session (never saved to disk). */
-  drafts: Record<string, Record<string, string>>
-  setDraft: (key: string, values: Record<string, string>) => void
-  start: (w: MyWorkflow, inputs: Record<string, string>) => Promise<void>
+  /** `chat`: the card that shows this run, and what to do when it works (fires once, even after an answered question). */
+  start: (w: MyWorkflow, inputs: Record<string, string>, chat?: ChatCard) => Promise<void>
   answer: (answer: RunAnswer) => Promise<void>
   stop: () => Promise<void>
   /** Finish a run that is only waiting for an answer nobody will give. */
@@ -42,6 +43,8 @@ async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkf
     set((s) => (s.active?.logId !== logId ? {} : {
       active: { ...s.active, status: 'finished', result, lines: settleLines(s.active.lines, result.ask ? 'needs_you' : result.ok ? 'done' : 'failed') },
     }))
+    const now = useRunStore.getState().active
+    if (result.ok && !result.ask && now?.logId === logId) now.chat?.onSuccess(result)
   } catch (e) {
     const message = e instanceof Error ? e.message : 'This run could not start.'
     set((s) => (s.active?.logId !== logId ? {} : {
@@ -52,12 +55,10 @@ async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkf
 
 export const useRunStore = create<Store>((set, get) => ({
   active: null,
-  drafts: {},
-  setDraft: (key, values) => set((s) => ({ drafts: { ...s.drafts, [key]: values } })),
-  start: async (workflow, inputs) => {
+  start: async (workflow, inputs, chat) => {
     if (get().active) return
     const logId = crypto.randomUUID()
-    set({ active: { logId, workflow, inputs, lines: [], details: [], segment: 0, status: 'running' } })
+    set({ active: { logId, workflow, inputs, lines: [], details: [], segment: 0, status: 'running', chat } })
     await drive(set, workflow, inputs, logId)
   },
   answer: async (answer) => {

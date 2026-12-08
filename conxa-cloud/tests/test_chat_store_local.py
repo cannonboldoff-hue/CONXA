@@ -150,3 +150,24 @@ def test_workflow_pin_and_archive_persist_locally_and_never_sync(monkeypatch):
     with pytest.raises(Exception) as dup:  # a second workflow with the same name is refused on this computer
         app.cmd_create_workflow({"name": " alpha ", "group_id": g.id}, "r")
     assert getattr(dup.value, "code", "") == "name_taken"
+
+
+def test_run_chat_open_makes_a_chat_with_the_input_card_and_asks_no_model(monkeypatch):
+    asked: dict = {}
+    app = _app(monkeypatch, asked)
+    from conxa_compile import computer_runtime as cr
+
+    monkeypatch.setattr(cr, "installed_workflows", lambda _d: [
+        {"workspace_id": "w", "skill": "s", "name": "Raise issue", "inputs": [{"name": "title"}], "ask_first": False}])
+    chat_id = app.cmd_run_chat_open({"workspace_id": "w", "skill": "s"}, "1")["chat_id"]
+    [item] = ts.read_raw(f"chat:{chat_id}")
+    assert item["reply"]["missing"] == ["title"] and item["reply"]["inputs"] == {}
+    assert not asked
+
+
+def test_run_chat_note_is_kept_in_the_chat(monkeypatch):
+    app = _app(monkeypatch, {})
+    chat = ts.create_chat("New chat", "run")
+    app.cmd_run_chat_note({"chat_id": chat["id"], "text": "Raise issue finished."}, "1")
+    items = ts.read_raw(f"chat:{chat['id']}")
+    assert [(i["kind"], i["text"]) for i in items] == [("assistant_message", "Raise issue finished.")]

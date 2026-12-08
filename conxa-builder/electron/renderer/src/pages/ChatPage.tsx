@@ -4,10 +4,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { CalendarClock, CircleHelp, ListChecks, Play } from 'lucide-react'
 import { chatCreate, chatList } from '@/api/conversationApi'
-import { loadAutoApprove, readChatFiles, runChat, saveAutoApprove, type ChatReply } from '@/api/myWorkflowsApi'
+import { choseAutoApprove, loadAutoApprove, myWorkflows, readChatFiles, runChat, saveAutoApprove, type ChatReply } from '@/api/myWorkflowsApi'
 import { workflowPath } from '@/pages/MyWorkflowsPage'
 import { CmdError } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
+import { startChatRun } from '@/lib/chatRun'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
@@ -72,7 +73,7 @@ export function ChatPage() {
   const plan = chat ? chat.mode !== 'run' : false
 
   // "Auto approve": what the person's presses would have done. Anything doubtful stays as a card to press.
-  const approve = useCallback(async (reply: ChatReply) => {
+  const approve = useCallback(async (reply: ChatReply, itemId: string) => {
     if (reply.tool !== 'run' || reply.ask_first !== false) return
     const files = reply.files
     if (files && !(files.list || files.read || files.upload)) return
@@ -81,19 +82,23 @@ export function ChatPage() {
       if (!files.upload) navigate(workflowPath(reply), { state: { listPath: files.list, listAuto: true } })
       return
     }
+    if (files?.read && !choseAutoApprove()) return
     const read = files?.read ? (await readChatFiles(reply, files.paths)).values : {}
     const values = { ...read, ...reply.inputs }
-    navigate(workflowPath(reply), { state: { values, start: reply.missing.every((n) => values[n]) } })
-  }, [navigate])
+    if (!chatId || !reply.missing.every((n) => values[n])) return
+    const flows = await qc.fetchQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false) })
+    const flow = flows.workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
+    if (flow) startChatRun(qc, chatId, itemId, flow, values)
+  }, [navigate, qc, chatId])
 
   const sendRun = useCallback(async (text: string, files?: string[]) => {
     if (!threadId || !chatId) return
     const t = useThreadStore.getState()
     const local = `local-${Date.now()}`
     t.onItem(threadId, { id: local, ts: new Date().toISOString(), kind: 'user_message', text })
+    let reply: ChatReply | undefined
     try {
-      const { reply } = await runChat(text, chatId, files)
-      if (loadAutoApprove()) await approve(reply)
+      reply = (await runChat(text, chatId, files)).reply
     } catch (e) {
       // An AI problem is saved in the thread by the backend; only other failures need a pop-up.
       if (!(e instanceof CmdError && e.code === 'ai_unavailable')) toast.error(errorMessage(e, 'Chat could not answer.'))
@@ -101,6 +106,10 @@ export function ChatPage() {
       t.onItem(threadId, { id: `retract-${local}`, ts: '', kind: 'retract', ids: [local] })
       await t.load(threadId)
       void qc.invalidateQueries({ queryKey: ['chats'] })
+    }
+    const card = selectThread(threadId)(useThreadStore.getState()).items.filter((i) => i.reply).pop()
+    if (reply && card && loadAutoApprove()) {
+      await approve(reply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
     }
   }, [threadId, chatId, qc, approve])
 

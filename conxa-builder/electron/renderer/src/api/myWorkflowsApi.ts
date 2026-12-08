@@ -40,6 +40,9 @@ export type ChatReply =
   | ({ tool: 'run' } & Picked)
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
+export const runChatNote = (chatId: string, text: string, forItem: string) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem })
+export const openRunChat = (w: { workspace_id: string; skill: string }) =>
+  cmd<{ chat_id: string }>('run_chat_open', { workspace_id: w.workspace_id, skill: w.skill })
 export const runChatInfo = () => cmd<{ goes_to: string; local: string }>('run_chat_info')
 
 /** A proposal: running waits for the person's button, or their "auto approve" switch. */
@@ -51,7 +54,10 @@ export const readChatFiles = (w: { workspace_id: string; skill: string }, files:
   cmd<{ values: Record<string, string> }>('run_files_read', { workspace_id: w.workspace_id, skill: w.skill, files })
 
 const AUTO_KEY = 'conxa.chat.autoApprove'
-export const loadAutoApprove = () => localStorage.getItem(AUTO_KEY) === '1'
+/** On unless the person turned it off. */
+export const loadAutoApprove = () => localStorage.getItem(AUTO_KEY) !== '0'
+/** Sending files to the AI needs the person's own act, so the default alone never does it. */
+export const choseAutoApprove = () => localStorage.getItem(AUTO_KEY) === '1'
 export const saveAutoApprove = (on: boolean) => localStorage.setItem(AUTO_KEY, on ? '1' : '0')
 
 export const scheduleMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, cron: string) =>
