@@ -448,3 +448,24 @@ test("buildHandoverRequest: the pause text names the run id", async () => {
   const resp = await handover.buildHandoverRequest(mockPage(), { message: "m" }, 0, { runId: "run-xyz" });
   assert.match(resp.content[0].text, /get_execution_status with run_id: run-xyz/);
 });
+
+// ── autoSignal: the caller can say the person finished, without a click on Done ──
+
+test("arm: autoSignal firing true twice in a row resolves the signal as 'auto'", async () => {
+  const context = mockContext();
+  let looks = 0;
+  const armed = await handover.arm(context, mockPage(), { message: "m" }, "run-auto", { autoSignal: async () => { looks += 1; return true; } });
+  const via = await Promise.race([armed.signal, new Promise((r) => setTimeout(() => r("timeout"), 6000))]);
+  await armed.disarm();
+  assert.strictEqual(via, "auto");
+  assert.ok(looks >= 2);
+});
+
+test("arm: autoSignal that flips back to false never fires", async () => {
+  const context = mockContext();
+  let n = 0;
+  const armed = await handover.arm(context, mockPage(), { message: "m" }, "run-auto-no", { autoSignal: async () => (n++ % 2 === 0) });
+  const via = await Promise.race([armed.signal, new Promise((r) => setTimeout(() => r("timeout"), 5000))]);
+  await armed.disarm();
+  assert.strictEqual(via, "timeout");
+});

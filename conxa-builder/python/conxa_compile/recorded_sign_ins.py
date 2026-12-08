@@ -53,7 +53,7 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
                 definition, _why = run(sess.learn_auth(app.login_url, None, ""))
             except Exception as exc:  # noqa: BLE001 -- no check learned: the person's own sign-in stands in below
                 log.warning("sign-in check not learned for %s: %s", app.name, exc)
-        out.append({"app_id": app.id, "host": urlsplit(app.login_url).hostname or "", "definition": definition})
+        out.append({"app_id": app.id, "name": app.name, "host": urlsplit(app.login_url).hostname or "", "definition": definition})
     return out
 
 

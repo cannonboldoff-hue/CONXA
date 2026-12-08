@@ -12,6 +12,8 @@ const { collectSyncErrors } = require("./sync_errors");
 const accessRefused = require("./access_refused");
 const planGate = require("./plan_gate");
 const pageScripts = require("./page_scripts");
+const { evalOn, EVAL_TIMED_OUT } = require("./page_eval");
+const loginSignals = require("./login_signals");
 const pageStatus = require("./page_status");
 const { plainCause } = require("./errors");
 const hostBrowser = require("./host_browser");
@@ -2497,12 +2499,19 @@ async function _handleToolCall(name, args, extra) {
           && resolved.length === 1 && _siStep && !_siStep.body && !_siStep.options && !_siStep.steps
           && _siFailedPage === page && !(typeof _siFailedPage.isClosed === "function" && _siFailedPage.isClosed())
           && primary.steps.slice(0, runErr.failedAt).every((s) => !!s && s.destructive !== true && s.consequence_unknown !== true
-            && !["send", "delete"].includes(proofMod.effectKind(s)))
-          && !(primary.steps.slice(0, runErr.failedAt).every((s) => !!s && proofMod.safeToRepeat(s) && s.consequence_unknown !== true
-            && !["send", "delete"].includes(proofMod.effectKind(s))))) {
+            && !["send", "delete"].includes(proofMod.effectKind(s)))) {
         const _appName = (runErr.apps && runErr.apps[0] && (runErr.apps[0].name || runErr.apps[0].id)) || "your";
-        const _askStep = { type: "handover", message: `${_appName === "your" ? "Your" : _appName + "'s"} sign-in ran out. Sign in on this page, then click Done and the run carries on.` };
-        const armed = await handoverMod.arm(_context, _siFailedPage, _askStep, _runId, { hostOwned: _hostOwned, hostRunId: _hostRunId });
+        const _askStep = { type: "handover", message: `${_appName === "your" ? "Your" : _appName + "'s"} sign-in ran out. Sign in on this page and the run carries on by itself (or click Done).` };
+        // The person finishing the sign-in is seen without a click on Done: the page has left the sign-in wall for a
+        // real page that is not asking for a code.
+        const _parkedUrl = _siFailedPage.url();
+        const _signedInNow = async () => {
+          const u = _siFailedPage.url();
+          if (!/^https?:/i.test(u) || u === _parkedUrl || await isAuthFailure(_siFailedPage, primary.steps, _siStep)) return false;
+          const pause = await evalOn(_siFailedPage, pageScripts.pauseSignProbe, undefined, 1200).catch(() => null);
+          return !(pause && pause !== EVAL_TIMED_OUT && loginSignals.looksPaused(pause));
+        };
+        const armed = await handoverMod.arm(_context, _siFailedPage, _askStep, _runId, { hostOwned: _hostOwned, hostRunId: _hostRunId, autoSignal: _signedInNow });
         if (!_hostOwned) { // our own window, perhaps minimized: bring it forward so the person can see where to sign in
           try {
             const cdp = await _context.newCDPSession(_siFailedPage);

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { RecordingCard, SignInCard } from '@/components/conversation/cards/FlowCards'
+import { RecordingCard, SignInCard, SignInCheckCard } from '@/components/conversation/cards/FlowCards'
 import { ClarifyQuestionCard, CompileCard, ForkVariantCard, WorkflowSummaryCard } from '@/components/conversation/cards/CompileClarifyCards'
 import { AutofixCard, TestInputsCard, TestRunCard } from '@/components/conversation/cards/TestCards'
 import { ActionLinkCard, ConfirmActionCard } from '@/components/conversation/cards/ActionCards'
@@ -19,6 +19,7 @@ export const CARD_REGISTRY: Record<string, ComponentType<CardProps>> = {
   draft_workflow: DraftWorkflowCard,
   error: ErrorCard,
   sign_in: SignInCard,
+  sign_in_check: SignInCheckCard,
   recording: RecordingCard,
   record_plan: () => null,   // retired card: old threads still hold one
   compile: CompileCard,

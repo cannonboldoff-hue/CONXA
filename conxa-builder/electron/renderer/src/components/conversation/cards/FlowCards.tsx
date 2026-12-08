@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useThreadStore } from '@/store/threadStore'
 import {
   flowCaptureValue,
   flowDiscardRecording,
@@ -262,5 +263,33 @@ export function RecordingCard({ threadId, item }: CardProps) {
         </>
       )}
     </CardShell>
+  )
+}
+
+/** Conxa could not tell signed-in from signed-out for an app the person signed in to while recording. */
+export function SignInCheckCard({ threadId, item }: CardProps) {
+  const act = useThreadStore((s) => s.act)
+  const [busy, setBusy] = useState(false)
+  const app = String(item.app_name ?? 'this app')
+  const state = String(item.state)
+  if (state === 'kept') return <p className="text-sm text-[var(--text-secondary)]">Kept your sign-in to {app}.</p>
+  if (state === 'removed') return <p className="text-sm text-[var(--text-secondary)]">Took {app} out of the group.</p>
+  const send = async (action: 'yes' | 'no') => {
+    setBusy(true)
+    await act(threadId, String(item.card_id), action)
+    setBusy(false)
+  }
+  return (
+    <CardShell
+      glyph="warn"
+      title={`Did you sign in to ${app} while recording?`}
+      meta="Conxa can’t check this sign-in by itself, so it goes on your word."
+      footer={
+        <>
+          <Button variant="brand" size="sm" disabled={busy} onClick={() => send('yes')}>Yes, I signed in</Button>
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => send('no')}>No, leave it out</Button>
+        </>
+      }
+    />
   )
 }

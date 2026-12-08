@@ -196,7 +196,22 @@ async function arm(context, page, step, runId, host) {
     httpPort = httpServer.address().port;
   } catch (_) { httpPort = null; }
 
+  // 4) Optional: the caller can say "the person finished" itself (host.autoSignal, e.g. the sign-in wall is gone).
+  // It must hold on two looks, two seconds apart, so a page still moving never counts. Done stays as the fallback.
+  let autoTimer = null;
+  if (host && typeof host.autoSignal === "function") {
+    let streak = 0;
+    let busy = false;
+    autoTimer = setInterval(async () => {
+      if (settled || busy) return;
+      busy = true;
+      try { streak = (await host.autoSignal()) ? streak + 1 : 0; if (streak >= 2) fire("auto"); } catch (_) { streak = 0; } finally { busy = false; }
+    }, 2000);
+    if (autoTimer.unref) autoTimer.unref();
+  }
+
   const disarm = async () => {
+    if (autoTimer) clearInterval(autoTimer);
     context.off("page", onNewPage);
     // Playwright has no removeBinding — the exposed function outlives disarm(), but its ping now
     // answers false (and `fire` is a no-op), so a stale init script draws nothing.

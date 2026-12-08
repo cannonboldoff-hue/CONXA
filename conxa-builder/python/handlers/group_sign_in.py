@@ -59,3 +59,18 @@ class GroupSignInMixin:
         if done:
             group_sign_ins.mark_seen(group)
         return {"signed_in": done, "message": str(status.get("message") or ""), "apps": status.get("apps") or []}
+
+    def _card_sign_in_check(self, thread_id: str, card: dict[str, Any], action: str,
+                            body: dict[str, Any], rid: str, sink: Any) -> dict[str, Any]:
+        """"Did you sign in to this app while recording?" Yes keeps it (already saved on the person's word); no takes
+        the app back out of the group."""
+        from conxa_compile.conversation import harness
+        from conxa_core.storage.group_store import remove_app
+
+        if action not in ("yes", "no"):
+            raise _CommandError("card_action_unsupported", f"A sign-in question can’t “{action}”.")
+        refs = card.get("refs") or {}
+        if action == "no":
+            remove_app(str(refs.get("group_id") or ""), str(refs.get("app_id") or ""))
+        harness.update_card(thread_id, card["card_id"], sink=sink, state="kept" if action == "yes" else "removed", actions=[])
+        return {"ok": True}

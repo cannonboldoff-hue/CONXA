@@ -95,6 +95,12 @@ class WorkflowFlowMixin:
         save_sign_ins(workflow.group_id, learned, Path(settings.data_dir) / "workflows" / workflow.id / "merged_group_state.json")
         names = ", ".join(i["host"].removeprefix("www.") for i in learned)
         self._flow_say(workflow.id, f"I saved your sign-in to {names} on this computer, so you can test right away.", sink)
+        from conxa_compile.conversation import harness
+
+        for item in learned:  # no check could be learned for this site: ask, and keep the person's word meanwhile
+            if item["definition"] is None:
+                harness.post_card(_thread(workflow.id), "sign_in_check", "asking", sink=sink, app_name=item["name"],
+                                  refs={"group_id": workflow.group_id, "app_id": item["app_id"]}, actions=["yes", "no"])
 
     def _flow_say(self, workflow_id: str, text: str, sink: Any) -> None:
         from conxa_compile.conversation import harness, thread_store as ts
