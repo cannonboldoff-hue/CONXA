@@ -1,6 +1,12 @@
 # Simple Workflow Creation: one chat, one recording
 
-Status: proposal, 2026-12-08. Nothing here is built. It replaces the "set up the group, sign in to every app, then record" flow in `App-Flow.md`.
+Status: built in part, 2026-12-08. It replaces the "set up the group, sign in to every app, then record" flow in `App-Flow.md`.
+
+Owner decisions (2026-12-08): sign-in cut found by code only, no model; unattended runs keep today's 12-hour wait (not "stop"); the group is picked in the first chat, before recording; name stays unique per company.
+
+**Built:** chat start on the Google page with no sign-in gate (`NewWorkflowPage.tsx`, "More options" keeps the full form); Google search removed at compile (`conxa_compile/search_hop.py`, checked on a live recording); a site signed in to while recording joins the group with its own saved sign-in and a learned check (`recorded_sign_ins.py`, wired in `workflow_flow.py`); a second sign-in wall at the same step fails a resumed run (`runtime/app/server.js`); onboarding: a bell note and a page that signs in to each app of a group (`group_sign_ins.py`, `GroupSignInPage.tsx`).
+
+**Not built yet:** the "Was this where you finished signing in?" question (an app whose check could not be learned is kept on the person's word instead); the "Needs a signed-in GitHub account" line on the workflow screen; auto-resume when the sign-in is detected (the Done button still resumes); parking at the failed step instead of restarting from the top; a question when a search has no clicked result; the "replace the check?" question when a group already has one for that app. The sign-in half of recording (learn the check, save the cookies) and the onboarding page are covered by unit tests only: they were not run live because they need a real account and a second person.
 
 ## 1. Problem
 
