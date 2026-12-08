@@ -1052,7 +1052,7 @@ class TestFlowMixin:
         sent = self._submit_approved(workflow, rid)
         audit_wf(self, "approved", workflow, version=str(sent.get("version") or ""), result="sent" if sent["submitted"] else "pending")
         text = ("Approved and sent to your admin. It goes live for others when they release it." if sent["submitted"]
-                else "Approved. It couldn’t be sent to your admin just now, so it will be sent the next time Conxa syncs.")
+                else f"Approved. It couldn’t be sent to your admin just now ({sent.get('submit_error') or 'unknown reason'}), so it will be sent the next time Conxa syncs.")
         if mine:
             text += " You can run it from your own chat now."
         harness.emit_item(sink, _thread(workflow.id), ts.append(_thread(workflow.id), "assistant_message", text=text))
@@ -1089,7 +1089,7 @@ class TestFlowMixin:
             return f"{m[1]}.{m[2]}.{int(m[3]) + 1}" if m else "1.0.0"
 
         try:
-            listed = self.cmd_list_skill_pack_versions({}, rid).get("versions") or []
+            listed = self.cmd_list_skill_pack_versions({"skill_slug": workflow.slug}, rid).get("versions") or []
             latest = max((str(v.get("version") or "") for v in listed),
                          key=lambda v: tuple(int(x) for x in (re.findall(r"\d+", v) + ["0", "0", "0"])[:3]), default="")
             version = bump(latest)

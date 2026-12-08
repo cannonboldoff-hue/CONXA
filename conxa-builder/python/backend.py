@@ -755,6 +755,10 @@ class Backend(
                          "account_revoked"):
                 if f'"{code}"' in body_text:
                     raise _CommandError(code, self._entitlement_error_message(code)) from exc
+            if exc.code == 409 and "test_required" in body_text:
+                raise _CommandError(
+                    "test_required", "The cloud has no passing test for this exact version yet. Test it again, then approve.",
+                ) from exc
             if exc.code == 409:
                 raise _CommandError(
                     "skill_pack_version_exists",

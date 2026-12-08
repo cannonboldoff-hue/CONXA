@@ -340,9 +340,11 @@ def group_summary(principal: Principal, range_value: str) -> dict[str, Any]:
     out = []
     for g in list_known_groups(slug):
         gid = str(g.get("group_id") or "")
-        if not gid or gid == access.DEFAULT_GROUP_ID:
+        if not gid:
             continue
         mine = [r for r in rows.values() if r["group_id"] == gid and not r["archived"]]
+        if gid == access.DEFAULT_GROUP_ID and not mine:
+            continue  # the built-in group shows only once someone's workflow is in it
         needs = sum(1 for i in items if (i.get("group") or {}).get("group_id") == gid)
         word = "failing" if any(r["word"] == "failing" for r in mine) else ("needs_you" if needs else "healthy")
         out.append({"group_id": gid, "name": g.get("group_name", ""),

@@ -130,3 +130,12 @@ def test_release_needs_a_group_when_the_version_has_none():
     assert access.groups_for_email(ORG, RIA).get(SALES)
     token = client.post("/api/v1/computer-sign-in", json={"install_id": "m1"}, headers=_as(RIA)).json()["token"]
     assert [s["name"] for s in _delta(token).json()["skills"]] == ["quote"]
+
+
+def test_a_workflow_sent_from_the_default_group_shows_on_the_admin_workflows_page():
+    _setup_people()
+    assert _publish("quote", "1.0.0", "_default").status_code == 200
+    groups = client.get("/api/v1/groups/summary", headers=ADMIN).json()["groups"]
+    assert [g["workflows"] for g in groups if g["group_id"] == "_default"] == [1]
+    rows = client.get("/api/v1/workflows/summary?group=_default", headers=ADMIN).json()["rows"]
+    assert [r["skill_slug"] for r in rows] == ["quote"]

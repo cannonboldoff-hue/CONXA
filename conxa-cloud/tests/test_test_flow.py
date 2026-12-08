@@ -1056,3 +1056,13 @@ def test_a_taken_version_is_bumped_once(env, monkeypatch):
     monkeypatch.setattr(b, "cmd_publish_skill_pack", publish)
     assert b.cmd_flow_approve({"workflow_id": wf.id, "card_id": card_id}, "r")["version"] == "1.0.1"
     assert tried == ["1.0.0", "1.0.1"]
+
+
+def test_the_send_asks_for_this_workflows_own_version_history(env, monkeypatch):
+    """The version lookup once went out with no workflow name, the cloud refused it, and every approval stayed unsent."""
+    b, wf, card_id = _passed_card(env, monkeypatch)
+    asked: list = []
+    monkeypatch.setattr(b, "cmd_list_skill_pack_versions", lambda p, r: asked.append(p) or {"versions": []})
+    monkeypatch.setattr(b, "cmd_publish_skill_pack", lambda p, r: None)
+    assert b.cmd_flow_approve({"workflow_id": wf.id, "card_id": card_id}, "r")["submitted"] is True
+    assert asked == [{"skill_slug": get_workflow(wf.id).slug}]
