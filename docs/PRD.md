@@ -66,8 +66,9 @@ This cost never shows up as one line in the budget. It shows up as:
 ### What companies are asking for
 
 Companies want this work automated, **and** they want their data to stay inside the company. For
-accounting firms, stockbrokers, banks and government bodies, keeping data in-house is often a legal or
-client requirement. No affordable product does both today. That gap is our market.
+regulated offices (accounting firms, stockbrokers, banks, insurers, healthcare billing, government
+bodies), keeping data in-house is often a legal or client requirement. No affordable product does both
+today. That gap is our market, and it exists in every country.
 
 ---
 
@@ -117,9 +118,18 @@ with a rulebook.
 
 ## 4. Who we sell to
 
-### The first market: accounting firms and stockbrokers in India
+### Our market
 
-These are our first customers because:
+**Any regulated small or mid-size office doing repetitive browser work that cannot hand its data to an
+AI company.** Examples: accounting and tax firms, stockbrokers, banks, insurers, healthcare billing,
+logistics paperwork, HR and payroll portals. This market is global and large. Nothing in the product is
+specific to one country or one industry.
+
+We do not try to reach all of it at once. We start in one place, win there, and widen.
+
+### Where we start: accounting firms and stockbrokers in India
+
+This is our starting point, not the limit of the market. These are our first customers because:
 - **The work is repetitive and high-volume.** They use the GST, Income Tax, MCA, TRACES, NSE and BSE
   websites every day.
 - **The data is sensitive.** Client tax and financial records cannot be handed to outside AI companies.
@@ -128,10 +138,11 @@ These are our first customers because:
 
 **Goal:** 5 design-partner customers in this industry by early March 2027 (90 days from 2026-12-05).
 
-### Next markets
+### Where we grow next
 
-Banks, insurance companies, public-sector bodies and other regulated businesses. For them, "your data
-never leaves your computers" is often what gets a product through their security review.
+The same product, sold to the rest of the market above: banks, insurers, healthcare billing, logistics
+and HR and payroll teams, in India and abroad. For them, "your data never leaves your computers" is
+often what gets a product through their security review.
 
 ### A good customer has all of these
 
@@ -510,7 +521,8 @@ protections.
 | Time to fix a broken task | 5 minutes or less |
 | Test set | 50 real tasks |
 | "Same each time" check | 8 of 10 cases |
-| First market and goal | Accounting firms and stockbrokers in India; 5 design partners in 90 days |
+| Market | Regulated small and mid-size offices doing repetitive browser work, worldwide |
+| Starting market and goal | Accounting firms and stockbrokers in India; 5 design partners in 90 days |
 
 ### Still open
 
@@ -524,7 +536,26 @@ protections.
 
 ## 17. Later, not now
 
-These come only after the targets in section 8 are met for Easy and Medium-easy tasks.
+### The vision, through Stage 5
+
+**Everything runs locally, on the company's own AI. People are needed only where real thinking is
+needed.**
+
+Each stage builds on the one before:
+
+| Stage | Conxa… | What it means |
+|---|---|---|
+| 1 (today) | **does** the work | Checked tasks run the same way every time, on the company's own computers |
+| 2 | **thinks** | Our own AI runs inside the company, so even AI help never leaves it |
+| 3 | **understands** | Conxa knows what work exists, how it flows, and where time goes |
+| 4 | **runs** the operation | Conxa plans and runs the routine work; people make the decisions |
+| 5 | **connects** companies | Work between companies moves directly from one company's Conxa to another's |
+
+At the end of Stage 4, the routine work of the back office runs itself, inside the company. People
+set the goals and rules, answer the questions that need judgement, and approve every change.
+Stage 5 then connects these companies, so work between them moves the same way.
+
+These stages come only after the targets in section 8 are met for Easy and Medium-easy tasks.
 
 ### Stage 2: more work, and our own AI
 
@@ -543,6 +574,40 @@ These come only after the targets in section 8 are met for Easy and Medium-easy 
   where they fail. A dashboard on it tells leaders where time goes and what to automate next.
 - **Later:** leaders could ask questions in plain words.
 - **Limit:** Conxa only recommends. People decide, and every change still needs the admin's approval.
+
+### Stage 4: running the operation
+
+- **From tasks to outcomes.** Leaders set goals and rules ("every filing on time", "a second person
+  signs off any payment over ₹1 lakh"). Conxa plans the work, hands it to its own runs or to the right
+  person, follows it through, and reports.
+- **People only where thinking is needed.** Routine work runs on its own. A person is asked only for
+  judgement: a decision, an exception, an approval. Everyone else's role moves from doing to
+  supervising.
+- **Everything local.** Planning, running and AI all happen on the company's own computers and its
+  own AI (Stage 2). Nothing about the work leaves the company.
+- **Rules still hold.** Conxa never answers a consequential question on anyone's behalf, the admin
+  still approves every change, and every action is in the record.
+- **Needs all three earlier stages:** reliable hands (Stage 1), a local brain (Stage 2), and knowledge
+  of how the work flows (Stage 3).
+
+### Stage 5: connecting companies
+
+- **The problem.** Much work happens between two companies: a CA firm and its clients, a broker and
+  its customers, a supplier and a buyer, a company and its payroll firm. Today it moves by WhatsApp,
+  email, reminders and re-typing.
+- **The idea.** When both companies run Conxa, their Conxas talk to each other directly. Example: the
+  CA's Conxa asks the client's Conxa for the month's bills; the client's Conxa gathers them and asks
+  the owner once, "Send these 42 bills to your CA?"; the bills arrive ready to use; the CA's Conxa
+  files and sends back the receipt. People step in only for the decision that needs them.
+- **Like UPI, for work.** UPI connected every bank so money moves in seconds. Conxa connects offices
+  so work moves the same way.
+- **Data stays with each company.** Each company's data stays on its own computers. Nothing is shared
+  unless that company says yes, each time or by a rule its admin set. Conxa's cloud only helps the
+  two sides find each other; it never sees what is sent.
+- **Why it matters.** Every company that joins makes Conxa more useful to every company it works with
+  (a network effect). Each customer brings in more customers: the CA brings its clients, the clients
+  bring their partners. A competitor cannot copy a network that already exists.
+- **Needs Stage 4:** each company's Conxa must already run its own side of the work.
 
 ---
 

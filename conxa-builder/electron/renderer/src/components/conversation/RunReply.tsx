@@ -1,8 +1,13 @@
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, type ChatReply } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { workflowPath as path } from '@/pages/MyWorkflowsPage'
+import { finishRun } from '@/pages/MyWorkflowRunPage'
+import { StatusGlyph } from '@/components/shell/StatusGlyph'
+import { CardShell } from '@/components/conversation/parts'
+import { runBlock } from '@/api/myWorkflowsApi'
+import { useRunStore, workflowKey } from '@/store/runStore'
 import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
 import { Button } from '@/components/ui/button'
@@ -11,6 +16,9 @@ import { useState } from 'react'
 /** What Conxa says back in a Chat-tab chat. It proposes: the person's button runs or schedules ("auto approve" presses it in ChatPage). */
 export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
   const navigate = useNavigate()
+  const qc = useQueryClient()
+  const active = useRunStore((s) => s.active)
+  const startRun = useRunStore((s) => s.start)
   const flows = useQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false), staleTime: 5 * 60_000, retry: false })
   const history = useQuery({ queryKey: ['my-workflow-history'], queryFn: myWorkflowHistory, enabled: reply.tool === 'status' })
   const workflows = flows.data?.workflows ?? []
@@ -41,6 +49,9 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
       ? 'I did not catch which workflow you mean. Try its name, for example "Run Download GST returns for April". I can also list your workflows, tell you how recent runs went, or schedule one.'
       : 'Nothing has been shared with you yet, so there is nothing to run. Ask your admin to release a workflow to your group.'} />
   }
+  const run = (inputs: Record<string, string>) =>
+    void startRun(found, inputs).finally(() => qc.invalidateQueries({ queryKey: ['my-workflow-history'] }))
+  const here = active && workflowKey(active.workflow) === workflowKey(found)
   const missing = found.inputs.some((i) => !i.optional && !values[i.name]?.trim())
   const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill })
   const files = reply.files
@@ -82,6 +93,15 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
             {problem && <p role="alert" className="text-amber-400">{problem}</p>}
           </div>
         )}
+        {here ? (
+          <ChatRun
+            onDone={() => void finishRun()}
+            onRunAgain={() => {
+              const inputs = active.inputs
+              void finishRun().then(() => run(inputs))
+            }}
+          />
+        ) : (<>
         <WorkflowForm workflow={found} values={values} onChange={setValues} />
         {reply.tool === 'run' && reply.ask_first && loadAutoApprove() && (
           <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so press Run yourself.</p>
@@ -90,8 +110,8 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
           <Button
             variant="brand"
             size="sm"
-            disabled={missing}
-            onClick={() => navigate(path(found), { state: { values, start: true } })}
+            disabled={missing || Boolean(active)}
+            onClick={() => run(values)}
           >
             Run
           </Button>
@@ -103,7 +123,78 @@ export function RunReply({ reply, ts }: { reply: ChatReply; ts?: string }) {
             Schedule it
           </Button>
         </div>
+        </>)}
       </div>
     </div>
+  )
+}
+
+const GLYPH = { running: 'run', done: 'ok', failed: 'fail', needs_you: 'warn' } as const
+
+/** A run started from chat, laid out like a test in the builder: every step as it happens, a question as a card to pick from. */
+function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () => void }) {
+  const run = useRunStore((s) => s.active)
+  const answer = useRunStore((s) => s.answer)
+  const stop = useRunStore((s) => s.stop)
+  const abandon = useRunStore((s) => s.abandon)
+  if (!run) return null
+  const finished = run.status === 'finished'
+  const result = run.result
+  const ask = result?.ask
+  const files = result ? runBlock(result.message, 'Downloaded files') : []
+  const warnings = result ? runBlock(result.message, 'Warning') : []
+  const steps = (
+    <ol className="space-y-1">
+      {run.lines.map((l) => (
+        <li key={l.key} className="flex items-start gap-2.5">
+          <span className="mt-[3px]"><StatusGlyph kind={GLYPH[l.state] ?? 'none'} /></span>
+          <span className={l.state === 'failed' ? 'text-status-error' : 'text-[var(--text-primary)]'}>{l.text}</span>
+        </li>
+      ))}
+      {!run.lines.length && !finished && <li className="text-[var(--text-meta)]">Getting started…</li>}
+    </ol>
+  )
+  if (ask) {
+    return (
+      <CardShell
+        glyph="warn"
+        title={ask.title || 'The page needs your decision'}
+        lead={ask.message || undefined}
+        meta="Paused"
+        footer={<Button variant="ghost" size="sm" onClick={abandon}>Stop this run</Button>}
+      >
+        <ul className="space-y-1.5" role="radiogroup" aria-label={ask.title || 'Choose'}>
+          {ask.choices.map((c) => (
+            <li key={c.id}>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] border border-[var(--border-default)] px-3 py-2 hover:bg-white/[0.04]">
+                <input type="radio" name={`ask-${ask.step_index}`} className="mt-1 accent-white" checked={false}
+                  onChange={() => void answer({ step_index: ask.step_index, choice: c.id })} />
+                <span className="min-w-0">
+                  <span className="block text-[var(--text-primary)]">{c.label}</span>
+                  {c.role === 'consequential' && <span className="block text-xs text-[var(--text-meta)]">Changes or removes data</span>}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3">{steps}</div>
+      </CardShell>
+    )
+  }
+  return (
+    <CardShell
+      glyph={!finished ? 'run' : result?.ok ? 'ok' : 'fail'}
+      title={!finished ? `Running ${run.workflow.name}` : result?.ok ? 'Finished' : 'Didn’t finish'}
+      footer={!finished
+        ? <Button variant="outline" size="sm" onClick={() => void stop()}>Stop this run</Button>
+        : <>
+            <Button variant="brand" size="sm" onClick={onDone}>Done</Button>
+            <Button variant="outline" size="sm" onClick={onRunAgain}>Run again</Button>
+          </>}
+    >
+      {steps}
+      {files.map((f) => <p key={f} className="mt-2 break-all text-xs text-[var(--text-secondary)]">Saved file: {f}</p>)}
+      {warnings.map((w) => <p key={w} className="mt-1 text-xs text-status-warn">▲ {w}</p>)}
+    </CardShell>
   )
 }

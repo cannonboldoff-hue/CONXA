@@ -14,7 +14,7 @@
 
 **Why we do not try to do everything.** The biggest AI companies already sell browser agents that try to do any task you describe; Claude in Chrome, from a company worth around a trillion dollars, is one. Even these agents do not succeed every time. A real example: on the NSE website you open the sidebar, pick from a drop-down, pick one of the options that appear, and download a file from the new page. If the site changes, so the sidebar is gone and the drop-down moves to a separate page, even the best agent can fail. If companies with that much money cannot reach near-perfect "do anything", a small team cannot win that race. We will not run it.
 
-**What we do instead.** Many companies have simple, repetitive browser work they want automated, and they do not want their data to leave. Local automation for them is a big market, and it is ours.
+**What we do instead.** Many companies have simple, repetitive browser work they want automated, and they do not want their data to leave. Our market is any regulated small or mid-size office doing repetitive browser work that cannot hand its data to an AI company: accounting and tax firms, stockbrokers, banks, insurers, healthcare billing, logistics paperwork, HR and payroll portals. That market is global and large, and it is ours. Indian accounting firms and stockbrokers are where we start (section 18), not the limit.
 
 **Our promises:**
 

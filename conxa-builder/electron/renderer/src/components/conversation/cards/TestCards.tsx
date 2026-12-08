@@ -61,7 +61,7 @@ export function TestInputsCard({ threadId, item }: CardProps) {
   const { busy, run } = useAction(threadId)
   const specs = (Array.isArray(item.inputs) ? item.inputs : []) as InputSpec[]
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(specs.map((s) => [s.id, String(s.value ?? '')])))
-  const [guard, setGuard] = useState(item.guard !== false)
+  const guard = item.guard !== false
   const showBrowser = item.show_browser !== false
   const aiSteps = Number(item.agent_step_count ?? 0)
   const [tried, setTried] = useState(false)
@@ -79,9 +79,6 @@ export function TestInputsCard({ threadId, item }: CardProps) {
     if (picked?.[0]) setValues((v) => ({ ...v, [id]: picked[0] }))
   }
   const state = String(item.state)
-  const irreversible = (Array.isArray(item.irreversible) ? item.irreversible : []) as string[]
-  const count = Number(item.irreversible_count ?? irreversible.length)
-  const goAhead = (Array.isArray(item.go_ahead) ? item.go_ahead : []) as string[]
   const missing = specs.filter((s) => s.required && !(values[s.id] ?? '').trim())
 
   if (state !== 'open') {
@@ -199,31 +196,6 @@ export function TestInputsCard({ threadId, item }: CardProps) {
           <p className="text-xs text-[var(--text-meta)]">This workflow has {plural(aiSteps, 'part')} the AI agent does on its own. The test uses AI credits.</p>
         )}
 
-        {count > 0 && (
-          <div className="rounded-[8px] border border-[var(--border-default)] p-3">
-            <p className="flex items-start gap-2 text-sm text-[var(--text-primary)]">
-              <StatusGlyph kind="warn" />
-              <span>
-                This is a real run. {count === 1 ? 'The last step' : `The last ${count} steps`}
-                {irreversible.length ? <> — {irreversible.map((n) => `“${n}”`).join(', ')} —</> : null} can’t be undone.
-              </span>
-            </p>
-            {goAhead.length > 0 && (
-              <p className="mt-2 text-xs text-[var(--text-meta)]">
-                You said to go ahead without asking on {goAhead.map((n) => `“${n}”`).join(', ')}, so the test won’t stop there.
-              </p>
-            )}
-            <label className="mt-2 flex cursor-pointer items-start gap-2.5 text-sm">
-              <input type="checkbox" className="mt-1 accent-white" checked={guard} onChange={(e) => setGuard(e.target.checked)} />
-              <span>
-                <span className="text-[var(--text-primary)]">Ask before steps that can’t be undone</span>
-                <span className="block text-xs text-[var(--text-meta)]">
-                  {guard ? 'The test pauses before them so nothing real is sent without your OK.' : 'Runs straight through and does the real thing. Use data you control.'}
-                </span>
-              </span>
-            </label>
-          </div>
-        )}
       </div>
     </CardShell>
   )
@@ -318,31 +290,39 @@ export function TestRunCard({ threadId, item }: CardProps) {
     return (
       <CardShell
         glyph="warn"
-        title={fork.native ? 'The page is asking you: OK or Cancel?' : `A popup needs your decision${fork.title ? `: “${fork.title}”` : ''}`}
-        meta={`${plural(rows.filter((r) => r.status === 'done').length, 'step')} passed`}
+        title={fork.title || (fork.native ? 'The page is asking you: OK or Cancel?' : 'The page needs your decision')}
+        lead={fork.message ? (fork.native ? `“${fork.message}”` : fork.message) : undefined}
+        meta={`Paused · ${plural(rows.filter((r) => r.status === 'done').length, 'step')} passed`}
         footer={
           <>
-            {choices.map((c) => (
-              <Button
-                key={c.id}
-                variant={c.role === 'consequential' ? 'outline' : 'brand'}
-                size="sm"
-                disabled={busy}
-                onClick={() => run(() => flowTestDecision(wf, `fork:${c.id}`))}
-              >
-                {c.label}{c.id === fork.suggested ? ' (what you chose when recording)' : ''}
-              </Button>
-            ))}
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestDecision(wf, 'end_here'))}>End the test here</Button>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => flowTestDecision(wf, 'end_here'))}>End the test here</Button>
+            <span className="text-xs text-[var(--text-meta)]">
+              {fork.native ? 'Conxa never answers this for you. Your choice is pressed on the page.' : 'The test waits on the page. Nothing has changed yet.'}
+            </span>
           </>
         }
       >
-        {fork.message ? <p>{fork.native ? `“${fork.message}”` : fork.message}</p> : null}
-        <p className="mt-2 text-xs text-[var(--text-secondary)]">
-          {fork.native
-            ? 'The test is paused while the page waits. Conxa never answers this for you: your choice is pressed on the page.'
-            : 'The test is paused on the page. Nothing has been changed yet.'}
-        </p>
+        <ul className="space-y-1.5" role="radiogroup" aria-label={fork.title || 'Choose'}>
+          {choices.map((c) => (
+            <li key={c.id}>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] border border-[var(--border-default)] px-3 py-2 hover:bg-white/[0.04]">
+                <input
+                  type="radio"
+                  name={String(item.card_id)}
+                  className="mt-1 accent-white"
+                  checked={false}
+                  disabled={busy}
+                  onChange={() => run(() => flowTestDecision(wf, `fork:${c.id}`))}
+                />
+                <span className="min-w-0">
+                  <span className="block text-[var(--text-primary)]">{c.label}</span>
+                  {c.role === 'consequential' && <span className="block text-xs text-[var(--text-meta)]">Changes or removes data</span>}
+                  {c.id === fork.suggested && <span className="block text-xs text-[var(--text-meta)]">What you chose when recording</span>}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
         <div className="mt-3">{rowList}</div>
       </CardShell>
     )

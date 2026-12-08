@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { CalendarClock, CircleHelp, ListChecks, Play } from 'lucide-react'
 import { chatCreate, chatList } from '@/api/conversationApi'
-import { loadAutoApprove, readChatFiles, runChat, runChatInfo, saveAutoApprove, type ChatReply } from '@/api/myWorkflowsApi'
+import { loadAutoApprove, readChatFiles, runChat, saveAutoApprove, type ChatReply } from '@/api/myWorkflowsApi'
 import { workflowPath } from '@/pages/MyWorkflowsPage'
 import { CmdError } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
@@ -70,9 +70,6 @@ export function ChatPage() {
     saveAutoApprove(on)
   }
   const plan = chat ? chat.mode !== 'run' : false
-  // Where messages go (positioning §13); hidden when the cloud cannot be reached.
-  const infoQ = useQuery({ queryKey: ['run-chat-info'], queryFn: runChatInfo, retry: false, staleTime: 60_000, enabled: !plan })
-  const info = infoQ.data
 
   // "Auto approve": what the person's presses would have done. Anything doubtful stays as a card to press.
   const approve = useCallback(async (reply: ChatReply) => {
@@ -144,11 +141,6 @@ export function ChatPage() {
             approval={{ auto, setAuto }}
             centerWhenEmpty
             placeholder="What do you need done?"
-            composerNote={<>
-              {info?.goes_to ? <>Chat messages go to {info.goes_to}. Workflows still run on this computer. </> : null}
-              Conxa sees your workflow names and whether recent runs finished. What a run reads or returns is never sent.
-              {info?.local ? <> {info.local}</> : null}
-            </>}
             empty={
               <div className="flex flex-col items-center gap-3 text-center">
                 <h2 className="text-[2rem] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">What do you need done?</h2>
