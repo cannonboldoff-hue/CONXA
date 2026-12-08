@@ -222,8 +222,12 @@ def group_apps_needing_sign_in(group: Any, workflow: Any) -> list[Any]:
     headless browser; the rest are probed together in one browser seeded with the whole group's
     sessions (capped at 30s, see check_group_sessions_sync), so N apps cost one wait. Returns the
     apps in group order."""
+    from conxa_compile.search_hop import is_search_page
     from conxa_core.storage.group_store import apps_for_workflow, get_group, set_group_app_checked
 
+    # A workflow that starts on the search page signs in while recording; nothing is needed first.
+    if is_search_page(workflow.target_url or "") and not workflow.protected_url:
+        return []
     wanted = {a.id for a in apps_for_workflow(group.apps, workflow.target_url, workflow.protected_url)}
     now = time.time()
     to_probe = [

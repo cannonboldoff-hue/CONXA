@@ -30,11 +30,123 @@ function isWebUrl(s: string): boolean {
 const nameCheck = (name: string) =>
   cmd<{ available: boolean | null; reason?: string }>('workflow_name_check', { name })
 
+/** Where a chat-started workflow begins: the person searches for the site, signs in and does the task (compile drops the search). */
+const SEARCH_START = 'https://www.google.com/'
+
+/**
+ * New workflow, as a short chat: what to call it, then who may run it. Recording starts on the search page; no
+ * group or sign-in setup first. The full form (start address) stays one click away ("More options").
+ */
+function NewWorkflowChat({ onMore }: { onMore: () => void }) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const { groups: allGroups, loading, failed } = useShellData()
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
+  const groups = me && !me.all_groups && me.build_group_ids ? allGroups.filter((g) => me.build_group_ids.includes(g.group.id)) : allGroups
+
+  const [name, setName] = useState('')
+  const [asked, setAsked] = useState(false) // the name is in; now "who should be able to run this?"
+  const [debounced, setDebounced] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(name.trim()), 400)
+    return () => clearTimeout(t)
+  }, [name])
+  const checkQ = useQuery({
+    queryKey: ['workflow-name-check', debounced],
+    queryFn: () => nameCheck(debounced),
+    enabled: debounced.length > 0,
+    retry: false,
+    staleTime: 10_000,
+  })
+  const nameOk = name.trim().length > 0
+  const checking = nameOk && (debounced !== name.trim() || checkQ.isFetching)
+  const takenOnCheck = nameOk && !checking && checkQ.data?.available === false
+
+  const create = useMutation({
+    mutationFn: (groupId: string) => createWorkflow({ name: name.trim(), target_url: SEARCH_START, group_id: groupId }),
+    onSuccess: ({ workflow }) => {
+      qc.invalidateQueries({ queryKey: ['workflows'] })
+      qc.invalidateQueries({ queryKey: ['groups'] })
+      navigate(`/w/${workflow.id}`, { state: { startRecording: true } })
+    },
+    // Someone took the name a moment ago: ask again.
+    onError: (e) => { if ((e as { code?: string }).code === 'name_taken') setAsked(false) },
+  })
+  const taken = takenOnCheck || (create.error as { code?: string } | null)?.code === 'name_taken'
+
+  const next = () => {
+    if (!nameOk || checking || taken) return
+    if (groups.length === 1) create.mutate(groups[0].group.id)
+    else setAsked(true)
+  }
+
+  if (!loading && !failed && groups.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <p className="max-w-sm text-center text-sm text-[var(--text-secondary)]">
+          You can't build in any group yet. Your admin adds you to groups in the Conxa dashboard.
+        </p>
+      </div>
+    )
+  }
+
+  const bubble = 'max-w-[28rem] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-raised)] px-4 py-3 text-[0.9375rem] leading-[1.65]'
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-[36rem] space-y-4 px-4 py-8">
+        <p className={bubble}>Hi! What should we call this workflow?</p>
+        {asked ? (
+          <>
+            <p className="ml-auto w-fit max-w-[28rem] rounded-[10px] bg-[var(--bg-raised)] px-4 py-3 text-[0.9375rem]">{name.trim()}</p>
+            <p className={bubble}>Who should be able to run this?</p>
+            <div className="flex flex-wrap gap-2">
+              {groups.map((g) => (
+                <Button key={g.group.id} variant="outline" disabled={create.isPending} onClick={() => create.mutate(g.group.id)}>{g.group.name}</Button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); next() }}>
+            <Input
+              autoFocus
+              aria-label="Workflow name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Create invoice"
+              disabled={create.isPending}
+              aria-invalid={taken}
+              className={cn(taken && 'border-[var(--status-warn)]')}
+            />
+            <div aria-live="polite">
+              {checking && <p className="text-xs text-[var(--text-meta)]">Checking the name…</p>}
+              {taken && <p className="text-xs text-status-warn">▲ That name is already used. Please pick a different one.</p>}
+            </div>
+            <Button type="submit" variant="brand" disabled={!nameOk || checking || taken || create.isPending}>{create.isPending ? 'Creating…' : 'Next'}</Button>
+          </form>
+        )}
+        {create.isError && !taken && <p className="text-sm text-status-error">✕ {(create.error as Error).message}</p>}
+        <p className="text-xs text-[var(--text-meta)]">
+          Next, a browser opens on the search page. Search for your site, sign in, and do the task. Press Finish and save when you are done.{' '}
+          <button type="button" className="underline" onClick={onMore}>More options</button>
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** The chat start; the full form when a draft is waiting, the practice tour runs, or the person asks for more options. */
+export function NewWorkflowPage() {
+  const draft = useShellStore((s) => s.newWorkflowDraft)
+  const touring = useTourStore((s) => tourActive(s))
+  const [full, setFull] = useState(false)
+  return draft || touring || full ? <NewWorkflowForm /> : <NewWorkflowChat onMore={() => setFull(true)} />
+}
+
 /**
  * New workflow: name, group, start address. A workflow belongs to exactly one group the person may
  * build in. "Start recording" creates the workflow and opens its conversation.
  */
-export function NewWorkflowPage() {
+function NewWorkflowForm() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { groups: allGroups, loading, failed } = useShellData()

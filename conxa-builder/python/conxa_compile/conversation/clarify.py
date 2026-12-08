@@ -48,7 +48,7 @@ _PRIORITY = {
 # value on one of them is not "lost" and is never asked about. "not_from_user" is the page's own
 # script (recorder `origin`), which the person never typed or chose, so it is never asked about either.
 # "typed_over" is text the person replaced in the same box (compiler/build.py::_mark_typed_over): the final value stands.
-_MERGE_PASSES = frozenset({"choice_collapsed", "date_collapsed", "not_from_user", "login_page", "typed_over"})
+_MERGE_PASSES = frozenset({"choice_collapsed", "date_collapsed", "not_from_user", "login_page", "typed_over", "search_hop"})
 SourceLookup = Callable[[dict[str, Any]], "dict[str, Any] | None"]
 
 

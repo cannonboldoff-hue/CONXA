@@ -1947,6 +1947,12 @@ def prepare_compile_events(
     outside = [e for e in human if not in_human_check(e)]
     _record_drops(ledger, human, outside, "human_check")
     human = outside
+    # The Google search that only led to the site is not a step; the click's landing address is the first one.
+    from conxa_compile.search_hop import drop_search_hop  # noqa: PLC0415
+
+    hopped = drop_search_hop(human)
+    _record_drops(ledger, human, hopped, "search_hop")
+    human = hopped
     typed = _drop_empty_typing(human)
     _record_drops(ledger, human, typed, "empty_typing")
     human = typed
