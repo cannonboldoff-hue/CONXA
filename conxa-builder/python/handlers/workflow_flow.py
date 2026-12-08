@@ -76,6 +76,26 @@ class WorkflowFlowMixin:
             return []
         return group_apps_needing_sign_in(group, workflow)
 
+    def _flow_add_recorded_sign_ins(self, workflow: Any, sess: Any) -> list[dict[str, Any]]:
+        from conxa_compile.recorded_sign_ins import add_and_learn
+
+        sites = list(getattr(sess, "_login_sites", None) or [])
+        if not sites or not workflow.group_id:
+            return []
+        return add_and_learn(workflow.group_id, sites, sess, self._loop.run)
+
+    def _flow_save_recorded_sign_ins(self, workflow: Any, learned: list[dict[str, Any]], sink: Any) -> None:
+        from pathlib import Path
+
+        from conxa_compile.recorded_sign_ins import save_sign_ins
+        from conxa_core.config import settings
+
+        if not learned:
+            return
+        save_sign_ins(workflow.group_id, learned, Path(settings.data_dir) / "workflows" / workflow.id / "merged_group_state.json")
+        names = ", ".join(i["host"].removeprefix("www.") for i in learned)
+        self._flow_say(workflow.id, f"I saved your sign-in to {names} on this computer, so you can test right away.", sink)
+
     def _flow_say(self, workflow_id: str, text: str, sink: Any) -> None:
         from conxa_compile.conversation import harness, thread_store as ts
 
@@ -463,6 +483,8 @@ class WorkflowFlowMixin:
             return self._flow_finish_segment(workflow, card, sid, segment_from, rid, sink,
                                              str((card.get("refs") or {}).get("segment_mode") or "replace"))
         harness.update_card(_thread(workflow.id), card["card_id"], state="saving", actions=[], sink=sink)
+        # A site signed in to while recording joins the group before the browser closes (its sign-in check is learned now).
+        learned = self._flow_add_recorded_sign_ins(workflow, _sess)
         try:
             result = self.cmd_stop_recording({"session_id": sid, "workflow_id": workflow.id}, rid)
         except _CommandError as exc:
@@ -470,6 +492,7 @@ class WorkflowFlowMixin:
             harness.update_card(_thread(workflow.id), card["card_id"], state="discarded", note=exc.message, actions=[], sink=sink)
             raise
         runtime_state.set_flags(workflow.id, recording=False, recording_paused=False)
+        self._flow_save_recorded_sign_ins(workflow, learned, sink)
         saved = get_workflow(workflow.id)
         seconds = int(getattr(saved, "recording_duration_seconds", 0) or 0)
         count = int(result.get("action_count", result.get("event_count")) or 0)
