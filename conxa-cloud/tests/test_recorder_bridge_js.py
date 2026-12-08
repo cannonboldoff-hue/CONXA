@@ -484,7 +484,8 @@ def test_iframe_sidebar_form_records_when_bridge_runs_as_init_script(browser: Br
         page.wait_for_timeout(80)
 
         actions = page.evaluate(
-            "() => window.__events.map(event => [event.action.action, event.target.id, event.action.value])"
+            "() => window.__events.filter(event => event && event.action && event.target)"
+            ".map(event => [event.action.action, event.target.id, event.action.value])"
         )
         # click() moves the real pointer to #create first, which now also records a
         # legitimate "hover" — filter to the type/click pair this test actually covers.
