@@ -8,7 +8,7 @@ const under = (p: string, base: string) => p === base || p.startsWith(base + '/'
 export function modeForPath(p: string): ShellMode | null {
   const sign = /^\/sign-in\/[^/]+\/(chat|builder)\/?$/.exec(p)
   if (sign) return sign[1] as ShellMode
-  if (['/chat', '/my-workflows', '/schedule'].some((b) => under(p, b))) return 'chat'
+  if (['/chat', '/my-workflows', '/schedule', '/group-sign-in'].some((b) => under(p, b))) return 'chat'
   if (['/new', '/w', '/workflows', '/groups', '/edit', '/human-edit', '/app-maps', '/publish'].some((b) => under(p, b))) {
     return 'builder'
   }

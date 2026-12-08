@@ -31,6 +31,7 @@ import { SchedulePage } from '@/pages/SchedulePage'
 import { ScheduleNewPage } from '@/pages/ScheduleNewPage'
 import { ChatPage } from '@/pages/ChatPage'
 import { NewWorkflowPage } from '@/pages/NewWorkflowPage'
+import { GroupSignInPage } from '@/pages/GroupSignInPage'
 import { FirstLaunchPage } from '@/pages/FirstLaunchPage'
 import { useShellData } from '@/hooks/useShellData'
 import { WorkflowConversationPage } from '@/pages/WorkflowConversationPage'
@@ -401,6 +402,7 @@ export function App() {
             <Route path="/publish" element={<Navigate to="/new" replace />} />
             <Route path="/my-workflows" element={<MyWorkflowsPage />} />
             <Route path="/my-workflows/:workspaceId/:skill" element={<MyWorkflowRunPage />} />
+            <Route path="/group-sign-in/:workspaceId/:skill" element={<GroupSignInPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
             <Route path="/schedule/new" element={<ScheduleNewPage />} />
             <Route path="/report-bug" element={<ReportBugPage />} />
