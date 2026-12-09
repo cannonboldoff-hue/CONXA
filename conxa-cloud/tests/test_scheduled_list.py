@@ -77,12 +77,39 @@ def test_a_folder_that_is_gone_stops_and_says_so(setup):
     assert "isn't there any more" in status()["message"] and not status().get("nothing")
 
 
-def test_a_changed_set_of_columns_stops_before_anything_runs(setup):
+def test_a_column_that_is_gone_stops_before_anything_runs(setup):
     folder, job, status = setup
-    (folder / "x.csv").write_text("Bill,Due,Extra\nINV-1,05/01/2026,1\n")
+    (folder / "x.csv").write_text("Bill,Due Date\nINV-1,05/01/2026\n")   # "Due" renamed: never guessed when nobody watches
     call = _call([])
     assert scheduled_list.run(job(), call=call) == 3 and not call.seen
-    assert "columns" in status()["message"]
+    assert "no column called “Due”" in status()["message"] and (folder / "x.csv").exists()
+
+
+def test_an_extra_or_moved_column_does_no_harm(setup):
+    folder, job, _status = setup
+    (folder / "x.csv").write_text("Extra,Due,Bill\n1,05/01/2026,INV-1\n")
+    call = _call(["Done."])
+    assert scheduled_list.run(job(), call=call) == 0
+    assert call.seen[0]["inputs"] == {"invoice": "INV-1", "due": "2026-01-05"}
+
+
+def test_a_row_with_a_wrong_value_stops_the_list_and_says_why_without_the_value(setup, monkeypatch):
+    folder, job, status = setup
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [{**FLOW[0], "inputs": [{"name": "invoice", "label": "PAN"}, {"name": "due"}]}])
+    (folder / "x.csv").write_text("Bill,Due\nABCDE123,05/01/2026\n")
+    call = _call([])
+    assert scheduled_list.run(job(), call=call) == 3 and not call.seen
+    message = status()["message"]
+    assert "row 1: PAN is not a PAN" in message and "ABCDE123" not in message
+
+
+def test_a_list_with_untidy_cells_runs_unwatched_with_tidy_values(setup, monkeypatch):
+    folder, job, _status = setup
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [{**FLOW[0], "inputs": [{"name": "invoice", "label": "PAN"}, {"name": "due"}]}])
+    (folder / "x.csv").write_text("Bill,Due\n abcde 1234-f ,05/01/2026\n")
+    call = _call(["Done."])
+    assert scheduled_list.run(job(), call=call) == 0
+    assert call.seen[0]["inputs"]["invoice"] == "ABCDE1234F"
 
 
 def test_a_row_that_cannot_be_read_stops_the_whole_list_before_the_first_row(setup):

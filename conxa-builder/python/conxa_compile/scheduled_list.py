@@ -40,6 +40,16 @@ def _move_to_done(file: Path) -> None:
             os.replace(source, done / f"{stamp} {source.name}")   # atomic: never a copy left in both places
 
 
+def _why(problem: dict[str, Any]) -> str:
+    """The first problem in plain words, with no cell value in it: this message is shown as a notification."""
+    first = (problem.get("invalid") or [None])[0]
+    if first:
+        return f"row {problem['row']}: {first['label']} {first['reason']}"
+    if problem.get("missing"):
+        return f"row {problem['row']}: nothing in {problem['missing'][0]}"
+    return f"row {problem['row']}"
+
+
 def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]] | None = None) -> int:
     job = json.loads(job_path.read_text(encoding="utf-8"))
     spec, workspace_id, skill = job["list"], job["workspace_id"], job["slug"]
@@ -67,15 +77,20 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
                 return finish(3, f"“{file.name}” was still being saved when the list was due, so nothing was run. "
                                  "It will be picked up next time.")
         headers, rows = run_list.read_table(file)
-        if headers != spec["headers"]:
-            return finish(3, f"The columns in “{file.name}” are not the same as when this was set up. Nothing was run.")
+        # Nobody is watching, so a column is never guessed: every column this list was set up with must still be
+        # there under the same name. Extra columns do no harm.
+        gone = [c for c in dict.fromkeys(spec["match"].values()) if c not in headers]
+        if gone:
+            return finish(3, f"“{file.name}” has no column called “{gone[0]}” any more, which this list was set up with. "
+                             "Nothing was run. Open the list in Conxa to match the columns again.")
         inputs = next((w["inputs"] for w in cr.installed_workflows(cr.home() / ".conxa")
                        if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
         if inputs is None:
             return finish(3, "This workflow is no longer shared with you. Nothing was run.")
         problems = run_list.check(rows, spec["match"], inputs, spec.get("readings"))
         if problems:
-            return finish(3, f"{len(problems)} rows in “{file.name}” need a look (for example row {problems[0]['row']}). Nothing was run.")
+            return finish(3, f"{len(problems)} rows in “{file.name}” need a look ({_why(problems[0])}). Nothing was run. "
+                             "Open the list in Conxa to fix them or leave them out.")
         batch = run_list.open_batch(cr.home() / "lists", file, workspace_id, skill, spec["match"], readings=spec.get("readings"),
                                     inputs=inputs)
         if call is None:
