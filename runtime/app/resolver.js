@@ -119,6 +119,8 @@ function withoutLostIds(fp, node) {
 // A keyboard-shortcut tail on the live side is dropped first, so that case is an exact match here. Contained-in alone
 // stays under the confidence threshold: a look-alike with only a longer name is never clicked on text alone.
 const CONTAINED_CREDIT = 0.4;
+const squashName = (s) => s.replace(/[\s*]+/g, " ").trim();
+const sameWords = (a, b) => squashName(a) !== "" && squashName(a) === squashName(b);
 // A count shown and then repeated in brackets for screen readers ("Pull requests 58 (58)", "Issues 1.1k (1.1k)") is a
 // live count, never part of the name: dropped on both sides, the recorded tab is still the same words (EXEC-67).
 // Only the echoed form: a lone trailing number ("Page 2") may be what tells two links apart.
@@ -128,6 +130,8 @@ function textCredit(recorded, live, keepNumbers) {
   const l = norm(stripKeyboardShortcutTail(str(live)));
   if (!r || !l) return 0;
   if (l === r) return 1;
+  // A form's "required" star and the spaces around it are decoration, not part of the name ("Repository name *" = "Repository name*").
+  if (sameWords(l, r)) return 1;
   const rBare = r.replace(COUNT_ECHO_RE, "");
   if (rBare !== r && rBare && rBare === l.replace(COUNT_ECHO_RE, "")) return 1;
   if (containedWhole(l, r)) return CONTAINED_CREDIT;

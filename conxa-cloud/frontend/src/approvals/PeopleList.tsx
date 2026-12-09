@@ -72,7 +72,7 @@ export function PeopleList() {
     <section aria-labelledby="people-h" className="space-y-4">
       <div className="space-y-3 lg:sticky lg:top-0 lg:z-10 lg:bg-[#0a0c0f] lg:pb-3">
         <h2 id="people-h" className="text-sm font-semibold text-zinc-100">
-          People with access <span className="ml-1 text-[11px] font-normal tabular-nums text-zinc-400">{all.length}</span>
+          People with access <span className="ml-1 text-[11px] font-normal tabular-nums text-zinc-400">{q.isPending ? '' : all.length}</span>
         </h2>
         <Input aria-label="Search by name or email" placeholder="Search by name or email" value={search} onChange={(e) => setSearch(e.target.value)} className="h-11 md:h-9" />
         <div role="radiogroup" aria-label="Show" className="inline-flex rounded-lg border border-white/10 bg-white/[0.03] p-0.5">

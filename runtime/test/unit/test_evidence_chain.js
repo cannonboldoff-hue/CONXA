@@ -311,3 +311,38 @@ test("mapErrorToCode: recognized failures still classify; everything else is 'un
   assert.strictEqual(mapErrorToCode(new Error("Permission denied writing to disk")), "unknown");
   assert.strictEqual(mapErrorToCode(new Error("Unexpected token in JSON")), "unknown");
 });
+
+// BUG-01 — a final flush asked for while another is in flight must wait and send, not return early and lose wf_ok.
+test("final flush during an in-flight flush still delivers the closing event", async () => {
+  await withTempDataDir(async () => {
+    delete require.cache[require.resolve("../../app/tracker")];
+    const { createTracker } = require("../../app/tracker");
+    const received = [];
+    const server = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => { body += c; });
+      req.on("end", () => {
+        received.push(JSON.parse(body));
+        setTimeout(() => { res.writeHead(202); res.end("{}"); }, 150); // slow, so the next flush overlaps
+      });
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const tracker = createTracker(
+        { enabled: true, tracking_url: `http://127.0.0.1:${server.address().port}/events`, tracking_token: "tok" },
+        { runtime_version: "1.0.0", workflow_id: "wf1" }
+      );
+      const run = tracker.forRun("run-x", { uid: "u1", wid: "" });
+      run.emit("wf_start", {});
+      const first = tracker.flush(); // in flight
+      run.emit("wf_ok", { dur: 1, tot: 1, rec: 0 });
+      await tracker.flush(); // the final flush
+      await first;
+      tracker.destroy();
+      const codes = received.flatMap((b) => b.evts.map((e) => e.e));
+      assert.deepStrictEqual(codes, ["wf_start", "wf_ok"]);
+    } finally {
+      server.close();
+    }
+  });
+});

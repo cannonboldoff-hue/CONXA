@@ -43,7 +43,7 @@ export function ReleaseItem({ item, groupName }: { item: AttentionItem; groupNam
   const [open, setOpen] = useState(false)
   const wf = item.workflow
   if (!wf || !item.version) return null
-  const who = item.person?.name ?? 'Someone'
+  const who = item.person?.name || item.person?.email || 'Someone'
   return (
     <Row text={`${who} approved ${wf.name} v${item.version}. It is waiting for you to release it.`}>
       <Button variant="outline" size="sm" className="min-h-11 sm:min-h-7" onClick={() => setOpen(true)}>Release…</Button>

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from typing import Any
 
 
@@ -32,6 +34,12 @@ def find_source_event(step: dict[str, Any], document: dict[str, Any]) -> dict[st
         elif (ev.get("snapshot") or {}).get("ref") == snapshot_ref:
             return ev
     return None
+
+
+def _as_typed(text: str) -> str:
+    """A search kept in an address reads "markdown+parser"; the person typed "markdown parser". Words joined only by
+    plus signs are shown as typed (prefill only; "c++" and values with spaces are left alone)."""
+    return text.replace("+", " ") if re.fullmatch(r"\w+(?:\+\w+)+", text) else text
 
 
 def recorded_input_values(document: dict[str, Any]) -> dict[str, str]:
@@ -69,7 +77,7 @@ def recorded_input_values(document: dict[str, Any]) -> dict[str, str]:
                     except (TypeError, ValueError):
                         pass
                 if text:
-                    out[name] = text
+                    out[name] = _as_typed(text)
             walk(step.get("steps"))
 
     walk(((document.get("skills") or [{}])[0] or {}).get("steps"))

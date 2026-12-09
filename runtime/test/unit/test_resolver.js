@@ -364,3 +364,11 @@ test("near-miss: a unique test id still breaks an earlier tie", () => {
   const r = resolve([ROLE_SIG, lowTestid], { role: "button", aria_label: "Go", data_testid: "go-b" }, root, {});
   assert.strictEqual(r.node, b);
 });
+
+test("a required star and the spaces around it do not change a name (BUG-12)", () => {
+  const { scoreCandidate } = require("../../app/resolver");
+  const fp = { tag: "input", role: "textbox", label_text: "Repository name *", name: "Repository name *" };
+  const mk = (n) => ({ role: "textbox", name: n, text: "", label: n });
+  assert.strictEqual(scoreCandidate(mk("Repository name*"), fp, true), 1);
+  assert.ok(scoreCandidate(mk("Description"), fp, true) < 0.9);
+});

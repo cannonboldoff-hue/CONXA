@@ -20,6 +20,8 @@ import type { CardProps } from '@/components/conversation/cards/ChangeAndDraftCa
 import type { StatusKind } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { tourActive, useTourStore } from '@/store/tourStore'
+import { useBrowserStore } from '@/store/browserStore'
+import { OutputsView } from '@/components/myWorkflows/RunOutputs'
 
 const workflowIdOf = (threadId: string) => threadId.replace(/^wf:/, '')
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -94,7 +96,7 @@ export function TestInputsCard({ threadId, item }: CardProps) {
   return (
     <CardShell
       title="Test inputs"
-      meta={`from this workflow’s ${plural(specs.length, 'input')} · version ${String(item.version ?? '')}`}
+      meta={`from this workflow’s ${plural(specs.length, 'input')} · draft ${String(item.version ?? '')}`}
       footer={
         <>
           <Button
@@ -106,7 +108,11 @@ export function TestInputsCard({ threadId, item }: CardProps) {
           >
             Run test
           </Button>
-          <span className="text-xs text-[var(--text-meta)]">Builds a fresh test copy first (a few seconds). Tests don’t publish anything.</span>
+          <span className="text-xs text-[var(--text-meta)]">
+            {Number(item.irreversible_count) > 0
+              ? `Builds a fresh test copy first (a few seconds). This test can really do something that can’t be undone${guard ? ', and you’ll be asked before it happens.' : ' and will not ask first.'}`
+              : 'Builds a fresh test copy first (a few seconds). Tests don’t publish anything.'}
+          </span>
         </>
       }
     >
@@ -391,7 +397,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
       <CardShell
         glyph={careful && !approved ? 'warn' : 'ok'}
         title={approved ? 'Approved' : outcome === 'done_please_check' ? 'Test finished — please check' : outcome === 'submitted' ? 'Couldn’t confirm it finished' : 'Test passed'}
-        meta={approved ? `by you${item.approved_version ? ` · version ${String(item.approved_version)}` : ''}` : `${plural(Number(item.steps_ran ?? rows.length), 'step')}${clock ? ` · ${clock}` : ''}`}
+        meta={approved ? 'by you' : `${plural(Number(item.steps_ran ?? rows.length), 'step')}${clock ? ` · ${clock}` : ''}`}
         footer={
           <>
             {!approved && !careful && (
@@ -412,7 +418,10 @@ export function TestRunCard({ threadId, item }: CardProps) {
         )}
         {!approved && outcome === 'done_please_check' && unproven.length > 0 && (
           <div className="mt-2">
-            <p className="text-[var(--text-secondary)]">Look at the app and tick each one that really happened:</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[var(--text-secondary)]">Look at the page and tick each one that really happened:</p>
+              <ShowTestPage />
+            </div>
             <ul className="mt-1 space-y-1">
               {unproven.map((u) => (
                 <li key={u}>
@@ -449,11 +458,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
         {typeof item.outputs === 'object' && item.outputs !== null && Object.keys(item.outputs as Record<string, string>).length > 0 && (
           <div className="mt-2">
             <p className="text-xs text-[var(--text-meta)]">What the run read back</p>
-            <ul className="mt-1 space-y-0.5">
-              {Object.entries(item.outputs as Record<string, string>).map(([k, v]) => (
-                <li key={k} className="text-[var(--text-secondary)]"><span className="text-[var(--text-primary)]">{k}</span>: {typeof v === 'object' ? JSON.stringify(v) : String(v)}</li>
-              ))}
-            </ul>
+            <OutputsView outputs={Object.entries(item.outputs as Record<string, unknown>).map(([name, value]) => ({ name, value }))} />
           </div>
         )}
         {approved && typeof item.build_error === 'string' && item.build_error && <p className="mt-2 text-xs text-status-warn">▲ Approved, but packaging it failed: {item.build_error}</p>}
@@ -527,7 +532,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
       >
         <p>
           The test paused because a saved sign-in stopped working — nothing in the workflow failed, and no automatic fix was tried.
-          “Sign in and test again” signs in, then runs the same test with the same inputs.
+          Use the same account you recorded with. “Sign in and test again” signs in, then runs the same test with the same inputs.
         </p>
         {item.detail ? <p className="mt-1 text-xs text-[var(--text-meta)]">{String(item.detail)}</p> : null}
       </CardShell>
@@ -577,6 +582,7 @@ export function AutofixCard({ threadId, item }: CardProps) {
   if (state === 'no_fix') {
     return (
       <CardShell glyph="warn" title="No fix I’m sure about" footer={<>{retry}{editByHand}</>}>
+        {item.cause ? <p className="mb-1 text-[var(--text-primary)]">{String(item.cause)}</p> : null}
         Tell me in the chat how you’d like it fixed, and I’ll turn that into a change for you to approve.
       </CardShell>
     )
@@ -602,4 +608,12 @@ export function AutofixCard({ threadId, item }: CardProps) {
       {item.reason ? <p className="text-[var(--text-primary)]">{String(item.reason)}</p> : <p>Nothing was changed.</p>}
     </CardShell>
   )
+}
+
+/** The test's browser stays open after the run so the result can be checked; this brings it back if it was folded away. */
+function ShowTestPage() {
+  const open = useBrowserStore((b) => b.run?.kind === 'test')
+  const setFolded = useBrowserStore((b) => b.setFolded)
+  if (!open) return <span className="text-xs text-[var(--text-meta)]">The test browser has closed. Test again with “Show the browser” on to look at the page.</span>
+  return <Button type="button" variant="outline" size="sm" onClick={() => setFolded(false)}>Show me the page</Button>
 }

@@ -214,6 +214,7 @@ class CloudSyncMixin:
             except _CommandError:
                 pass
             self._resubmit_approved(rid)
+            self._pull_released()
             if done.get("failed"):
                 self._notify("sync_failed", "Some of your work couldn’t be synced. Conxa will try again.", "/chat", "sync_failed")
                 self._audit("sync_failed", reason="items_failed", count=len(done["failed"]))
@@ -235,6 +236,17 @@ class CloudSyncMixin:
         for wf in list_workflows():
             if wf.signed_off and submit_pending.is_pending(wf.id):
                 self._submit_approved(wf, rid)
+
+    def _pull_released(self) -> None:
+        """Which of this person's approved workflows the admin has released, so the sidebar stops saying "waiting"."""
+        from conxa_compile import release_state
+        from conxa_core.storage.workflow_store import list_workflows
+
+        try:
+            reply = self.cmd_my_submissions({}, "")
+        except Exception:  # noqa: BLE001 -- a release lookup must never fail a sync; the last known state stays
+            return
+        release_state.replace(release_state.from_submissions(reply, [(wf.id, getattr(wf, "slug", "") or "") for wf in list_workflows()]))
 
     def cmd_sync_resolve(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         bundle_id = str(payload.get("bundle_id") or "")

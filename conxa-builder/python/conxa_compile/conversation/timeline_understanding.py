@@ -512,10 +512,16 @@ _VALUE_PROMPT = {
 }
 
 
+_VERSION_LABEL = re.compile(r"^v?\d+(?:\.\d+){1,3}$", re.IGNORECASE)
+
+
 def _value_question(cand: dict[str, Any], row: dict[str, Any], guess: str) -> dict[str, Any]:
     label = _short_label(cand)
+    prompt = _VALUE_PROMPT.get(cand["kind"], _VALUE_PROMPT["click"]).format(label=label)
+    if cand["kind"] == "url" and _VERSION_LABEL.match(label):  # "always this page" can mean this version or the newest
+        prompt = f"You opened the page for version {label}. Next time, always that exact version, or the newest one each time?"
     return {"kind": "value", "row": row["row_ref"], "event_id": row.get("event_id"), "ref": cand["ref"],
-            "prompt": _VALUE_PROMPT.get(cand["kind"], _VALUE_PROMPT["click"]).format(label=label), "why": "",
+            "prompt": prompt, "why": "",
             "choices": _choices_for("value", None), "best_guess": guess, "cost_rank": 3}
 
 

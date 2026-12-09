@@ -42,7 +42,7 @@ type BadgeKey = 'releases_waiting' | 'fixes_waiting'
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: Home },
   { to: '/workflows', label: 'Workflows', icon: PackageCheck, badge: 'releases_waiting' },
-  { to: '/approvals', label: 'Approvals', icon: UserPlus },
+  { to: '/people', label: 'People', icon: UserPlus },
   { to: '/fleet', label: 'Fleet', icon: Server, badge: 'fixes_waiting' },
   { to: '/impact', label: 'Impact', icon: TrendingUp },
   { to: '/audit', label: 'Audit', icon: ClipboardCheck },

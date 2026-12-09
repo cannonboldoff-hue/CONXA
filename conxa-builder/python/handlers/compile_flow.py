@@ -841,7 +841,7 @@ class CompileFlowMixin:
             return  # its card is already on screen: asking again would only stack a second copy
         # Every question the person will have to answer, the queued ones too: the same count the header ("N questions
         # need you") uses, so the two never disagree and the total only grows when a new question really appears.
-        asked = [x for x in questions if x.get("status") not in ("assumed", "superseded") and not x.get("carried")]
+        asked = [x for x in questions if x.get("status") not in ("assumed", "superseded")]   # carried ones count: the header counts them
         number = asked.index(q) + 1
         card = harness.post_card(
             _thread(workflow_id), "clarify_question", "open", sink=sink, refs={"question_id": q["id"]},
@@ -965,19 +965,19 @@ class CompileFlowMixin:
         answered = [q for q in questions if q.get("status") == "answered"]
         if updated:
             # After a chat change was applied: the card again, with the new version, and nothing re-offered.
-            text = f"Updated — here’s the workflow as it stands, saved as version {summary['version']}."
+            text = f"Updated — here’s the workflow as it stands, saved as draft {summary['version']}."
         elif questions:
             text = "That’s everything."
             if added > 0:
                 text += f" Your answers added {added} step{'s' if added != 1 else ''}."
             elif added < 0:  # a list of entries folds its copies into one repeated set of steps
                 text += f" Your answers made it {-added} step{'s' if added != -1 else ''} shorter."
-            text += f" Here’s the workflow as it stands, saved as version {summary['version']}."
+            text += f" Here’s the workflow as it stands, saved as draft {summary['version']}."
             if summary["queued"]:
                 text += (f" I was sure about {summary['queued']} small thing{'s' if summary['queued'] != 1 else ''}, so I didn’t ask"
                          " — say “ask me” if you want to check them.")
         else:
-            text = f"Here’s the workflow, saved as version {summary['version']}."
+            text = f"Here’s the workflow, saved as draft {summary['version']}."
         # "No, a part is missing" is kept as the answer; now that nothing else is asked, it opens the way to add the
         # part: the chat (plain words) or the editor (BUILD-110 (4)).
         summary["missing_part"] = any(q.get("kind") == "coverage" and (q.get("answer") or {}).get("choice") == "incomplete"

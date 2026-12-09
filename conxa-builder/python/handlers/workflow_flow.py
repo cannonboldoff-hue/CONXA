@@ -439,8 +439,9 @@ class WorkflowFlowMixin:
         if sess is None or card.get("state") != "recording":
             raise _CommandError("not_recording", "Capture a value while you are recording.")
         on = payload.get("on", True) is not False
-        sess.request_capture(on)
-        return {"ok": True, "capturing": on}
+        shape = "rows" if payload.get("shape") == "rows" else "value"
+        sess.request_capture(on, shape)
+        return {"ok": True, "capturing": on, "shape": shape}
 
     def cmd_flow_pause_recording(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import harness, runtime_state

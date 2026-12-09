@@ -347,6 +347,44 @@ function readFieldValue(el) {
   return null;
 }
 
+// The rows of the table or list `el` is (or holds), for an extract step that reads a whole table:
+// { header, rows, total }. A row is the array of its cells' visible text. A table gives one row per <tr> (a row of
+// only <th> is the header); a list gives one row per <li>, or per most-common-kind child, and its cells are the text of
+// the item's innermost elements. Only what is shown is read (innerText leaves hidden text out). Runs in the page.
+function readRows(el, maxRows) {
+  const clean = (n) => String(n.innerText != null ? n.innerText : n.textContent || "").replace(/\s+/g, " ").trim();
+  let header = [];
+  let rows = [];
+  const table = el.tagName === "TABLE" ? el : el.querySelector("table");
+  if (table) {
+    for (const tr of Array.from(table.querySelectorAll("tr"))) {
+      const cells = Array.from(tr.children).filter((c) => c.tagName === "TD" || c.tagName === "TH");
+      if (!cells.length) continue;
+      const texts = cells.map(clean);
+      if (!header.length && !rows.length && cells.every((c) => c.tagName === "TH")) header = texts;
+      else rows.push(texts);
+    }
+  } else {
+    let items = Array.from(el.children);
+    const li = items.filter((c) => c.tagName === "LI");
+    if (li.length >= 2) items = li;
+    else {
+      const sig = (c) => c.tagName + "." + (typeof c.className === "string" ? c.className : "");
+      const counts = {};
+      for (const c of items) counts[sig(c)] = (counts[sig(c)] || 0) + 1;
+      const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+      items = items.filter((c) => sig(c) === best);
+    }
+    for (const item of items) {
+      const leaves = Array.from(item.querySelectorAll("*")).filter((n) => !n.children.length && clean(n));
+      const parts = leaves.map(clean).filter((t, i, all) => all.indexOf(t) === i);
+      rows.push(parts.length ? parts : [clean(item)]);
+    }
+  }
+  rows = rows.filter((r) => r.some(Boolean));
+  return { header, rows: rows.slice(0, maxRows), total: rows.length };
+}
+
 // Cheap, deterministic snapshot of page shape used only to answer "did anything happen" for the
 // state_changed assertion. No LLM, no DOM diffing — three counters compared before vs. after.
 function preStepSignature(sel) {
@@ -1292,6 +1330,7 @@ module.exports = {
   scrollBy,
   getScrollY,
   readFieldValue,
+  readRows,
   revealHoverPoints,
   armClickWitness,
   readClickWitness,

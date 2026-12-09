@@ -46,6 +46,7 @@ declare global {
       cmd: <T = unknown>(type: string, payload?: unknown) => Promise<CmdResponse<T>>;
       onEvent: (handler: (event: BackendEvent) => void) => () => void;
       openExternal: (url: string) => Promise<void>;
+      showInFolder: (path: string) => Promise<boolean>;
       pickFile: (opts?: {
         filters?: { name: string; extensions: string[] }[];
         defaultPath?: string;

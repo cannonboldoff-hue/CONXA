@@ -22,6 +22,9 @@ from conxa_compile import conxa_runtime
 
 _AWAITING_META = "conxa/awaiting_auth"
 _FORK_META = "conxa/fork"
+_GUARD_META = "conxa/guard"
+GUARD_GO, GUARD_STOP = "Yes, go ahead", "No, stop here"
+_GUARD_PENDING: dict[tuple[str, str], dict[str, Any]] = {}   # (workspace, skill) -> the parked step a run is waiting on
 # The first words of a run that finished; the same list as the scheduler's (runtime classifyRunResult).
 _FINISHED = ("Done.", "Done, please check.", "Submitted.")
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
@@ -333,10 +336,36 @@ def run_workflow(
                             "answer_popups": attended and ask}
     if not attended:
         args["_trigger"] = "scheduled"   # nobody is there: a question stops the run cleanly and a window never opens
+    key = (workspace_id, skill)
+    if attended and ask:
+        # Before a step that cannot be undone, a person who is watching is asked, as a test asks (UX-19). An engine that
+        # does not know this argument ignores it; a scheduled run or a list row never asks (they stop or run as before).
+        args["_pause_before_irreversible"] = True
     if answer is not None:
         step, choice = answer
-        args.update(resume_from=step, review_results={str(step): {"choice": choice}})
+        pending = _GUARD_PENDING.pop(key, None)
+        if pending and pending["step"] == step:
+            if choice != GUARD_GO:
+                try:
+                    call("cancel_execution", {"run_id": pending["run_id"]})
+                except Exception:  # noqa: BLE001 — the parked page also closes by itself after its wait
+                    pass
+                return {"ok": False, "message": "Stopped before the step that can't be undone. Nothing was done there."}
+            args.update(resume_from=step, _guard_release=True)
+        else:
+            args.update(resume_from=step, review_results={str(step): {"choice": choice}})
     result = call("execute_skill", args)
+    guard = (result.get("_meta") or {}).get(_GUARD_META)
+    if guard:
+        from conxa_compile.plain_log import humanize
+
+        step_name = humanize(str(guard.get("step_intent") or "")) or "the next step"
+        _GUARD_PENDING[key] = {"step": guard.get("step_index"), "run_id": guard.get("run_id")}
+        return {"ok": False, "message": "This run is waiting for your go-ahead.",
+                "ask": {"step_index": guard.get("step_index"), "title": "This can't be undone",
+                        "message": f"Next: {step_name}. Once it happens it cannot be taken back. Go ahead?",
+                        "choices": [{"id": GUARD_GO, "label": GUARD_GO, "role": "consequential"},
+                                    {"id": GUARD_STOP, "label": GUARD_STOP}]}}
     fork = (result.get("_meta") or {}).get(_FORK_META)
     if fork:
         return {"ok": False, "message": "This run is waiting for your decision.",
@@ -348,6 +377,10 @@ def run_workflow(
         message = _text(result)
         out = {"ok": message.startswith(_FINISHED), "message": message}
         kind = ((result.get("_meta") or {}).get("conxa/failure") or {}).get("kind")
+        if not out["ok"]:
+            from conxa_compile.conversation.failure_summary import summarize
+
+            out["reason"] = summarize(message, str(kind) if kind else None)   # one plain sentence; the raw text stays in Details
         return {**out, "kind": str(kind)} if kind and not out["ok"] else out
     while True:
         try:

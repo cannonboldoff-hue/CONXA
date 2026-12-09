@@ -604,6 +604,7 @@ class RecordingSession:
     # to touch Playwright pages. None = nothing pending.
     _capture_pending: bool | None = None
     _capture_on: bool = False
+    _capture_shape: str = "value"   # "rows": the click picks a whole table or list
     _zip_downloads: dict[str, dict[str, Any]] = field(default_factory=dict)
     _pending_file_pick: dict[str, Any] | None = None
     # Set by the caller (handlers/session.py) before start(): (request_id, dialog_type, message,
@@ -2982,10 +2983,11 @@ class RecordingSession:
         except Exception as exc:  # noqa: BLE001
             self.binding_errors.append(f"file_chooser_event_error: {exc!s}")
 
-    def request_capture(self, on: bool = True) -> None:
+    def request_capture(self, on: bool = True, shape: str = "value") -> None:
         """Ask the recorder to switch "capture a value" mode on (the next click reads the element
         instead of acting on it) or off. Queued, not applied here: evaluating in a page is a
         Playwright sync call and belongs to the recorder's own thread (see _apply_capture_mode_sync)."""
+        self._capture_shape = "rows" if shape == "rows" else "value"
         self._capture_pending = self._capture_on = bool(on)
 
     def _apply_capture_mode_sync(self) -> None:
@@ -2996,7 +2998,8 @@ class RecordingSession:
         for page in list(self._context.pages):
             for frame in list(page.frames):
                 try:
-                    frame.evaluate("(on) => typeof window.__conxaCapture === 'function' && window.__conxaCapture(on)", pending)
+                    frame.evaluate("([on, shape]) => typeof window.__conxaCapture === 'function' && window.__conxaCapture(on, shape)",
+                                   [pending, self._capture_shape])
                 except Exception:  # noqa: BLE001 -- a frame that navigated away just misses the toggle
                     pass
 

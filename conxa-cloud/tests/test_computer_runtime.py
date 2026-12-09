@@ -82,7 +82,8 @@ def test_a_run_waiting_for_sign_in_is_followed_until_it_ends():
 
 def test_a_failed_run_says_so():
     result = cr.run_workflow(lambda *_: _text("Step 2 failed"), "org_acme", "quote", {})
-    assert result == {"ok": False, "message": "Step 2 failed"}
+    assert result["ok"] is False and result["message"] == "Step 2 failed"
+    assert result["reason"]   # one plain sentence, never the raw text
 
 
 def test_the_last_fifty_runs_are_kept_newest_first(tmp_path):
@@ -251,3 +252,28 @@ def test_an_ai_fix_is_sent_as_the_live_steps_with_only_the_repaired_ones_replace
     fixed = json.loads(base64.b64decode(body["execution_json_base64"]))["steps"]
     assert fixed[0] == steps[0] and fixed[2] == steps[2]
     assert fixed[1]["origin"] == "ai_fix" and fixed[1]["target"]["primary_selector"] == 'internal:role=button[name="Add filter"]'
+
+
+def test_a_watched_run_asks_before_a_step_that_cannot_be_undone_and_a_list_row_or_schedule_does_not():
+    sent: list[tuple[str, dict]] = []
+
+    def call(tool, args):
+        sent.append((tool, args))
+        if args.get("_guard_release"):
+            return {"content": [{"type": "text", "text": "Done."}]}
+        return {"content": [{"type": "text", "text": "paused"}],
+                "_meta": {"conxa/guard": {"step_index": 4, "step_intent": "click_create_repository", "run_id": "r1"}}}
+
+    first = cr.run_workflow(call, "w", "s", {})
+    assert sent[0][1]["_pause_before_irreversible"] is True
+    assert [c["id"] for c in first["ask"]["choices"]] == [cr.GUARD_GO, cr.GUARD_STOP] and first["ask"]["step_index"] == 4
+    done = cr.run_workflow(call, "w", "s", {}, answer=(4, cr.GUARD_GO))
+    assert done["ok"] and sent[-1][1]["resume_from"] == 4 and sent[-1][1]["_guard_release"] is True
+    # Stopping cancels the parked run and never resumes it.
+    cr.run_workflow(call, "w", "s", {})
+    stopped = cr.run_workflow(call, "w", "s", {}, answer=(4, cr.GUARD_STOP))
+    assert not stopped["ok"] and sent[-1] == ("cancel_execution", {"run_id": "r1"})
+    for kwargs in ({"ask": False}, {"attended": False}):
+        sent.clear()
+        cr.run_workflow(call, "w", "s", {}, **kwargs)
+        assert "_pause_before_irreversible" not in sent[0][1]

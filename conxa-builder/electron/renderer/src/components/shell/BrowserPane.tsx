@@ -209,10 +209,22 @@ function Toolbar({ run, tab, dlOpen, onToggleDownloads }: { run: PanelRun; tab: 
   const failed = run.downloads.some((d) => d.state === 'cancelled' || d.state === 'interrupted')
   const input = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState<string | null>(null) // null = showing the page's own address
+  const justFocused = useRef(false) // the click that focused the box must not drop the select-all on mouse-up
+  const typed = useRef(false) // the person changed the text; an untouched draft follows the page
+  const clearDraft = () => {
+    typed.current = false
+    setDraft(null)
+  }
   const nav = (action: 'back' | 'forward' | 'reload' | 'stop') => window.conxa.panel.navigate({ runId: run.runId, tabId: tab.id, action })
 
   // Switching tabs drops what was half-typed, as in a browser.
-  useEffect(() => setDraft(null), [tab.id])
+  useEffect(clearDraft, [tab.id])
+
+  // The page moved on (a redirect, or Next on a new workflow) while the bar held an untouched copy of the old address:
+  // follow the page, never keep showing the old site (BUG-04).
+  useEffect(() => {
+    if (!typed.current) setDraft(null)
+  }, [tab.url])
 
   // Ctrl+L / F6 inside the page, or the + button: put the cursor in the address bar.
   useEffect(() => {
@@ -254,7 +266,7 @@ function Toolbar({ run, tab, dlOpen, onToggleDownloads }: { run: PanelRun; tab: 
           const v = (draft ?? '').trim()
           if (!v) return
           void window.conxa.panel.navigate({ runId: run.runId, tabId: tab.id, action: 'load', url: v })
-          setDraft(null)
+          clearDraft()
           input.current?.blur()
         }}
       >
@@ -265,15 +277,28 @@ function Toolbar({ run, tab, dlOpen, onToggleDownloads }: { run: PanelRun; tab: 
           aria-label="Address and search bar"
           spellCheck={false}
           autoComplete="off"
-          onChange={(e) => setDraft(e.target.value)}
-          onFocus={(e) => {
-            if (draft === null) setDraft(tab.url)
-            e.target.select()
+          onChange={(e) => {
+            typed.current = true
+            setDraft(e.target.value)
           }}
-          onBlur={() => setDraft((d) => (d === tab.url ? null : d))}
+          onFocus={(e) => {
+            const el = e.target
+            justFocused.current = true
+            if (draft === null) setDraft(tab.url)
+            // The box swaps the site name for the full address on focus; select after that render, or typing is
+            // appended to the old address ("https://old.site/" + "new.site/page").
+            setTimeout(() => el.select(), 0)
+          }}
+          onMouseUp={(e) => {
+            if (justFocused.current) e.preventDefault()
+            justFocused.current = false
+          }}
+          onBlur={() => {
+            if (!typed.current) setDraft(null)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
-              setDraft(null)
+              clearDraft()
               e.currentTarget.blur()
             }
           }}

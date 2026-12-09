@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { runBlock } from '@/api/myWorkflowsApi'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
+import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
+import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { RunQuestion } from '@/components/myWorkflows/RunQuestion'
 import { Button } from '@/components/ui/button'
 import type { StatusKind } from '@/lib/status'
@@ -68,9 +70,10 @@ export function RunLog({ onDone, onRunAgain, progress }: {
       {finished && result && !ask && (
         <div className="space-y-1">
           <p role="status" className="text-sm text-[var(--text-primary)]">
-            {result.ok ? 'This run finished.' : 'This run did not finish.'}
+            {result.ok ? 'This run finished.' : `This run did not finish.${result.reason ? ` ${result.reason}` : ''}`}
           </p>
-          {files.map((f) => <p key={f} className="break-all text-xs text-[var(--text-secondary)]">Saved file: {f}</p>)}
+          {result && <RunOutputs message={result.message} />}
+          {files.map((f) => <SavedFile key={f} path={f} />)}
           {warnings.map((w) => <p key={w} className="text-xs text-status-warn">▲ {w}</p>)}
         </div>
       )}

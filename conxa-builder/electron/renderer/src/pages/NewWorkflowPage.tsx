@@ -45,22 +45,10 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
   const groups = me && !me.all_groups && me.build_group_ids ? allGroups.filter((g) => me.build_group_ids.includes(g.group.id)) : allGroups
 
   const [name, setName] = useState('')
+  const [sent, setSent] = useState('') // the name the person sent; shown as their message
   const [asked, setAsked] = useState(false) // the name is in; now "who should be able to run this?"
-  const [debounced, setDebounced] = useState('')
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(name.trim()), 400)
-    return () => clearTimeout(t)
-  }, [name])
-  const checkQ = useQuery({
-    queryKey: ['workflow-name-check', debounced],
-    queryFn: () => nameCheck(debounced),
-    enabled: debounced.length > 0,
-    retry: false,
-    staleTime: 10_000,
-  })
+  const [takenName, setTakenName] = useState('') // a name we answered "already used" for
   const nameOk = name.trim().length > 0
-  const checking = nameOk && (debounced !== name.trim() || checkQ.isFetching)
-  const takenOnCheck = nameOk && !checking && checkQ.data?.available === false
 
   const create = useMutation({
     mutationFn: (groupId: string) => createWorkflow({ name: name.trim(), target_url: SEARCH_START, group_id: groupId }),
@@ -70,15 +58,26 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
       navigate(`/w/${workflow.id}`, { state: { startRecording: true } })
     },
     // Someone took the name a moment ago: ask again.
-    onError: (e) => { if ((e as { code?: string }).code === 'name_taken') setAsked(false) },
+    onError: (e) => { if ((e as { code?: string }).code === 'name_taken') { setTakenName(sent); setAsked(false) } },
   })
-  const taken = takenOnCheck || (create.error as { code?: string } | null)?.code === 'name_taken'
 
-  const next = () => {
-    if (!nameOk || checking || taken) return
-    if (groups.length === 1) create.mutate(groups[0].group.id)
-    else setAsked(true)
+  // Send the name: ask the server whether it is free (offline never blocks), then ask who may run it.
+  const check = useMutation({
+    mutationFn: async (n: string) => (await nameCheck(n).catch(() => ({ available: null }))).available,
+    onSuccess: (available, n) => {
+      if (available === false) { setTakenName(n); setSent(''); return }
+      setTakenName('')
+      if (groups.length === 1) create.mutate(groups[0].group.id)
+      else setAsked(true)
+    },
+  })
+  const send = () => {
+    const n = name.trim()
+    if (!n || check.isPending || create.isPending) return
+    setSent(n)
+    check.mutate(n)
   }
+  const busy = check.isPending || create.isPending
 
   if (!loading && !failed && groups.length === 0) {
     return (
@@ -91,45 +90,44 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
   }
 
   const bubble = 'max-w-[28rem] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-raised)] px-4 py-3 text-[0.9375rem] leading-[1.65]'
+  const mine = 'ml-auto w-fit max-w-[28rem] rounded-[10px] bg-[var(--bg-raised)] px-4 py-3 text-[0.9375rem]'
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-[36rem] space-y-4 px-4 py-8">
-        <p className={bubble}>Hi! What should we call this workflow?</p>
-        {asked ? (
-          <>
-            <p className="ml-auto w-fit max-w-[28rem] rounded-[10px] bg-[var(--bg-raised)] px-4 py-3 text-[0.9375rem]">{name.trim()}</p>
-            <p className={bubble}>Who should be able to run this?</p>
-            <div className="flex flex-wrap gap-2">
-              {groups.map((g) => (
-                <Button key={g.group.id} variant="outline" disabled={create.isPending} onClick={() => create.mutate(g.group.id)}>{g.group.name}</Button>
-              ))}
-            </div>
-          </>
-        ) : (
-          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); next() }}>
-            <Input
-              autoFocus
-              aria-label="Workflow name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Create invoice"
-              disabled={create.isPending}
-              aria-invalid={taken}
-              className={cn(taken && 'border-[var(--status-warn)]')}
-            />
-            <div aria-live="polite">
-              {checking && <p className="text-xs text-[var(--text-meta)]">Checking the name…</p>}
-              {taken && <p className="text-xs text-status-warn">▲ That name is already used. Please pick a different one.</p>}
-            </div>
-            <Button type="submit" variant="brand" disabled={!nameOk || checking || taken || create.isPending}>{create.isPending ? 'Creating…' : 'Next'}</Button>
-          </form>
-        )}
-        {create.isError && !taken && <p className="text-sm text-status-error">✕ {(create.error as Error).message}</p>}
-        <p className="text-xs text-[var(--text-meta)]">
-          Next, a browser opens on the search page. Search for your site, sign in, and do the task. Press Finish and save when you are done.{' '}
-          <button type="button" className="underline" onClick={onMore}>More options</button>
-        </p>
+    <div className="flex h-full flex-col">
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[36rem] space-y-4 px-4 py-8" aria-live="polite">
+          <p className={bubble}>Hi! What should we call this workflow?</p>
+          {sent && <p className={mine}>{sent}</p>}
+          {takenName && <p className={bubble}>“{takenName}” is already used. Please pick a different name.</p>}
+          {asked && (
+            <>
+              <p className={bubble}>Who should be able to run this?</p>
+              <div className="flex flex-wrap gap-2">
+                {groups.map((g) => (
+                  <Button key={g.group.id} variant="outline" disabled={create.isPending} onClick={() => create.mutate(g.group.id)}>{g.group.name}</Button>
+                ))}
+              </div>
+            </>
+          )}
+          {create.isError && (create.error as { code?: string }).code !== 'name_taken' && <p className="text-sm text-status-error">✕ {(create.error as Error).message}</p>}
+          <p className="text-xs text-[var(--text-meta)]">
+            After this, a browser opens on the search page. Search for your site, sign in, and do the task. Press Finish and save when you are done.{' '}
+            <button type="button" className="underline" onClick={onMore}>More options</button>
+          </p>
+        </div>
       </div>
+      {!asked && (
+        <form className="mx-auto flex w-full max-w-[36rem] items-center gap-2 px-4 pb-6" onSubmit={(e) => { e.preventDefault(); send() }}>
+          <Input
+            autoFocus
+            aria-label="Workflow name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Create invoice"
+            disabled={busy}
+          />
+          <Button type="submit" variant="brand" aria-label="Send" disabled={!nameOk || busy}>{busy ? '…' : 'Send'}</Button>
+        </form>
+      )}
     </div>
   )
 }

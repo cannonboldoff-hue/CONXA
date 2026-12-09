@@ -30,6 +30,13 @@ def test_one_plain_line_per_step_and_no_typed_value():
     assert line_for({"phase": "step_1_extract_start", "step": 1, "intent": "read balance 4,200"})["text"] == "Reading a value"
 
 
+def test_a_click_uses_the_workflow_cards_own_name_for_the_step():
+    click = {"phase": "step_2_click_start", "step": 2, "intent": None}
+    assert line_for({**click, "label": "Click the checksums file to download it"})["text"] == "Click the checksums file to download it"
+    assert line_for({**click, "label": "Open https://x.test/a/b"})["text"] == "Clicking a button"  # an address never reaches the screen
+    assert line_for({**{"phase": "step_1_fill_start", "step": 1}, "label": "Type PAN into the box"})["text"] == "Filling in a field"
+
+
 def test_the_handler_streams_lines_and_stop_cancels_the_engine(monkeypatch, tmp_path):
     from conxa_compile import computer_runtime as cr
     from handlers import my_workflows

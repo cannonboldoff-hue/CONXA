@@ -589,6 +589,8 @@ function buildStepPatch(step: StepEditorDTO, values: FormValues): Record<string,
       value: name,
       extract: {
         source: values.extract_source,
+        // A table or list read keeps its shape: this form edits one value's source and pattern only.
+        ...(step.extract?.shape === 'rows' ? { shape: 'rows', max_rows: step.extract.max_rows ?? 50 } : {}),
         ...(values.extract_source === 'attribute' ? { attribute: values.extract_attribute.trim() } : {}),
         ...(values.extract_pattern.trim() ? { pattern: values.extract_pattern.trim() } : {}),
       },
@@ -1193,7 +1195,11 @@ export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
             </>
           ) : null}
 
-          {isExtractStep ? (
+          {isExtractStep && step.extract?.shape === 'rows' ? (
+            <p className="text-muted-foreground text-xs">
+              This step reads every row of a table or list (up to {step.extract.max_rows ?? 50}) and returns them as a table.
+            </p>
+          ) : isExtractStep ? (
             <>
               <div className="grid gap-2">
                 <Label htmlFor="extract_source">What to read</Label>

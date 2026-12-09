@@ -193,6 +193,17 @@ export function RecordingCard({ threadId, item }: CardProps) {
                 Capture a value
               </Button>
             )}
+            {state === 'recording' && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                title="Click anywhere in a table or list in the browser to have the finished workflow report every row back"
+                onClick={() => run(() => flowCaptureValue(wf, cardId, true, 'rows'))}
+              >
+                Capture a table or list
+              </Button>
+            )}
             {state === 'recording' ? (
               <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowPauseRecording(wf, cardId))}>Pause</Button>
             ) : (

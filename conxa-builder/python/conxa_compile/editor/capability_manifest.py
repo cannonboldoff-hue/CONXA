@@ -49,7 +49,7 @@ RUNTIME_NOTES: dict[str, str] = {
     "browser_forward": "page.goForward() only — same non-navigating url caveat as browser_back.",
     "click": "Runs handler_hints.hover_chain first if present; intercepted-pointer retries once.",
     "dblclick": "Same resolution path as click.",
-    "extract": "Reads one value off the matched element into the output named by `value`; nothing is clicked. extract.source is text, value or attribute (extract.attribute); extract.pattern keeps its first capture group. No match is a clear failure, never an empty output.",
+    "extract": "Reads one value off the matched element into the output named by `value`; nothing is clicked. extract.source is text, value or attribute (extract.attribute); extract.pattern keeps its first capture group. With extract.shape \"rows\" the matched element is a table or list and the output is every row (extract.max_rows, default 50). No match is a clear failure, never an empty output.",
     "right_click": "Same resolution path as click.",
     "hover": "Same resolution path as click; no value, no side effect beyond hovering.",
     "focus": "Falls back to click-then-focus; no-op if the step has no target.",

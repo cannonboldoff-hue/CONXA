@@ -1,5 +1,7 @@
 import { CheckCircle2, XCircle } from 'lucide-react'
 import { runBlock } from '@/api/myWorkflowsApi'
+import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
+import { SavedFile } from '@/components/myWorkflows/SavedFile'
 
 /** Plain words first; the engine's full reply is behind the summary line. */
 export function RunOutcome({ run, label }: { run: { ok: boolean; message: string }; label?: string }) {
@@ -17,8 +19,9 @@ export function RunOutcome({ run, label }: { run: { ok: boolean; message: string
           <summary className="cursor-pointer text-[#e8e6e3]">{label ?? (run.ok ? 'Done.' : 'This run did not finish.')}</summary>
           <pre className="whitespace-pre-wrap break-words text-xs text-[#8e8e8e]">{run.message}</pre>
         </details>
+        <RunOutputs message={run.message} />
         {files.map((f) => (
-          <p key={f} className="break-all text-xs text-[#a3a3a3]">Saved file: {f}</p>
+          <SavedFile key={f} path={f} />
         ))}
         {warnings.map((w) => (
           <p key={w} className="text-xs text-amber-400">{w}</p>

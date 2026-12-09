@@ -1,6 +1,5 @@
-import { redirect } from 'next/navigation'
+import { ApprovalsPage } from '@/ApprovalsPage'
 
-// People moved into Approvals.
 export default function Route() {
-  redirect('/approvals')
+  return <ApprovalsPage />
 }

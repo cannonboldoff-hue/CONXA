@@ -1,12 +1,14 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, type ChatReply } from '@/api/myWorkflowsApi'
+import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, runChatNote, type ChatReply } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { workflowPath as path } from '@/pages/MyWorkflowsPage'
 import { finishRun } from '@/pages/MyWorkflowRunPage'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { CardShell } from '@/components/conversation/parts'
 import { runBlock } from '@/api/myWorkflowsApi'
+import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
+import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { startChatRun } from '@/lib/chatRun'
 import { useRunStore } from '@/store/runStore'
@@ -23,6 +25,17 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const active = useRunStore((s) => s.active)
   // Once its run has worked, the summary below is the whole story: the card goes.
   const ran = useThreadStore((s) => selectThread(`chat:${chatId}`)(s).items.some((i) => i.for === itemId))
+  // Only the newest request in a chat can start a run, and only for a while: an old filled-in form (a real issue,
+  // a real payment) must not wait there for a stray click (UX-11).
+  const newest = useThreadStore((s) => {
+    const asks = selectThread(`chat:${chatId}`)(s).items.filter((i) => {
+      const r = i.reply as ChatReply | undefined
+      return r && (r.tool === 'run' || r.tool === 'schedule')
+    })
+    return asks[asks.length - 1]?.id === itemId
+  })
+  const age = ts ? Date.now() - Date.parse(ts) : 0
+  const stale = !newest || age > 12 * 3600_000
   const flows = useQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false), staleTime: 5 * 60_000, retry: false })
   const history = useQuery({ queryKey: ['my-workflow-history'], queryFn: myWorkflowHistory, enabled: reply.tool === 'status' })
   const workflows = flows.data?.workflows ?? []
@@ -76,7 +89,13 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   return (
     <div className="space-y-2">
       <AssistantMessage ts={ts} text={`I can ${reply.tool === 'run' ? 'run' : 'schedule'} ${found.name} for you.${reply.tool === 'schedule' ? ` It would run ${reply.when}.` : ''}`} />
-      {!ran && <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
+      {!ran && stale && !here && (
+        <div className="ml-9 flex items-center gap-3 text-xs text-[#8e8e8e]">
+          <span>This request is old. Start a new run so you know what it will do.</span>
+          <Button variant="outline" size="sm" onClick={() => navigate(path(found))}>Open {found.name}</Button>
+        </div>
+      )}
+      {!ran && (!stale || here) && <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
         {files && (
           <div className="space-y-2 text-xs text-[#8e8e8e]">
             <p className="break-all">
@@ -100,16 +119,30 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
         )}
         {here ? (
           <ChatRun
-            onDone={() => void finishRun()}
+            onDone={() => {
+              const failed = active.status === 'finished' && active.result && !active.result.ok && !active.result.ask
+              // A run that did not finish leaves a line in the chat, so closing its card does not erase the failure (UX-16).
+              const note = failed && chatId
+                ? runChatNote(chatId, `${found.name} didn’t finish.${active.result?.reason ? ` ${active.result.reason}` : ''}`, '')
+                  .then(() => useThreadStore.getState().load(`chat:${chatId}`))
+                : Promise.resolve()
+              void note.catch(() => undefined).then(() => finishRun())
+            }}
             onRunAgain={() => {
               const inputs = active.inputs
+              // Something that cannot be undone shows its values again first instead of starting at once (UX-17).
+              if (reply.tool === 'run' && reply.ask_first) {
+                setValues(inputs)
+                void finishRun()
+                return
+              }
               void finishRun().then(() => run(inputs))
             }}
           />
         ) : (<>
         <WorkflowForm workflow={found} values={values} onChange={setValues} />
         {reply.tool === 'run' && reply.ask_first && loadAutoApprove() && (
-          <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so press Done yourself.</p>
+          <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so press Run now yourself. It will ask you once more just before that step.</p>
         )}
         <div className="flex gap-2">
           <Button
@@ -118,7 +151,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
             disabled={missing || Boolean(active)}
             onClick={() => run(values)}
           >
-            Done
+            Run now
           </Button>
           <Button
             variant="outline"
@@ -198,7 +231,9 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
           </>}
     >
       {steps}
-      {files.map((f) => <p key={f} className="mt-2 break-all text-xs text-[var(--text-secondary)]">Saved file: {f}</p>)}
+      {finished && result && !result.ok && result.reason && <p role="status" className="mt-2 text-[var(--text-primary)]">{result.reason}</p>}
+      {result && <RunOutputs message={result.message} />}
+      {files.map((f) => <div key={f} className="mt-2"><SavedFile path={f} /></div>)}
       {warnings.map((w) => <p key={w} className="mt-1 text-xs text-status-warn">▲ {w}</p>)}
     </CardShell>
   )

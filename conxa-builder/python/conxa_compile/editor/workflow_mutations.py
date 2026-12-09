@@ -1428,6 +1428,11 @@ def _template_assertion_targets(steps: list[Any], literal: str, token: str) -> N
             a["target"] = "".join(pieces)
 
 
+def _action_of(step: dict[str, Any]) -> str:
+    act = step.get("action")
+    return str(act.get("action") if isinstance(act, dict) else act or "").lower()
+
+
 def _scrub_recorded_echoes(doc: dict[str, Any], literal: str, token: str) -> None:
     """Once a recorded value becomes a run input, the places that only COPIED it stop being true.
 
@@ -1481,17 +1486,27 @@ def _scrub_recorded_echoes(doc: dict[str, Any], literal: str, token: str) -> Non
     if isinstance(fingerprint, dict) and isinstance(fingerprint.get("landmarks"), list):
         kept = [lm for lm in fingerprint["landmarks"] if not mentions(lm)]
         fingerprint["landmarks"], fingerprint["landmark_count"] = kept, len(kept)
-    for step in walk_steps(((doc.get("skills") or [{}])[0] or {}).get("steps") or []):
+    top_steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    # A step that READS a value (extract) is not told which word was searched: what it reads ("Dune") is the result of the
+    # search, so it stays as recorded. Rewriting it made the step look for a heading that says the search word (BUG-11).
+    reads = {i for i, s in enumerate(top_steps) if isinstance(s, dict) and _action_of(s) == "extract"}
+    for step in walk_steps(top_steps):
         target = step.get("target")
         if isinstance(target, dict) and isinstance(target.get("fallback_selectors"), list):
             target["fallback_selectors"] = [s for s in target["fallback_selectors"] if not mentions(s)]
         if isinstance(step.get("video_context"), dict):
             step["video_context"] = reword(step["video_context"])
         for key in ("intent", "recovery"):
-            if step.get(key):
+            if step.get(key) and not (key == "recovery" and _action_of(step) == "extract"):
                 step[key] = reintent(step[key])
-    if isinstance(doc.get("intent_graph"), dict):
-        doc["intent_graph"] = reword(doc["intent_graph"])
+    graph = doc.get("intent_graph")
+    if isinstance(graph, dict):
+        kept = {i: (graph["steps"][i].get("verification_anchor") if isinstance(graph.get("steps"), list) and i < len(graph["steps"])
+                    and isinstance(graph["steps"][i], dict) else None) for i in reads}
+        doc["intent_graph"] = reword(graph)
+        for i, anchor in kept.items():
+            if anchor is not None and i < len(doc["intent_graph"].get("steps") or []):
+                doc["intent_graph"]["steps"][i]["verification_anchor"] = anchor
 
 
 _CLICK_TEXT_ENGINES = frozenset({"role", "text_based", "text", "aria"})

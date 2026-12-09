@@ -85,6 +85,8 @@ DEFAULT_ALLOWED_KEYS = frozenset({
 # value is a name the run produces, never one the caller supplies.
 EXTRACT_ALLOWED_KEYS = (DEFAULT_ALLOWED_KEYS - {"input_binding"}) | {"extract"}
 EXTRACT_SOURCES = ("text", "value", "attribute")
+EXTRACT_SHAPES = ("value", "rows")   # one value, or every row of a table or list
+MAX_EXTRACT_ROWS = 500
 RUN_IF_OPS = ("not_empty", "equals", "not_equals")
 
 
@@ -261,6 +263,12 @@ def _validate_extract_spec(raw: Any) -> None:
         raise ValueError("extract_source_invalid")
     if source == "attribute" and not str(raw.get("attribute") or "").strip():
         raise ValueError("extract_attribute_required")
+    if str(raw.get("shape") or "value") not in EXTRACT_SHAPES:
+        raise ValueError("extract_shape_invalid")
+    if raw.get("max_rows") is not None:
+        rows = raw["max_rows"]
+        if isinstance(rows, bool) or not isinstance(rows, int) or not 1 <= rows <= MAX_EXTRACT_ROWS:
+            raise ValueError("extract_max_rows_invalid")
     pattern = str(raw.get("pattern") or "")
     if pattern:
         if len(pattern) > 200:

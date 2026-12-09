@@ -116,8 +116,8 @@ export const flowContinueAfterSignIn = (workflowId: string) => cmd<{ ok: boolean
 export const flowDiscardRecording = (workflowId: string, cardId: string) =>
   cmd<{ ok: boolean }>('flow_discard_recording', { workflow_id: workflowId, card_id: cardId })
 /** "Read this": the next click in the recording browser reads that element's value into an output, instead of clicking it. */
-export const flowCaptureValue = (workflowId: string, cardId: string, on = true) =>
-  cmd<{ ok: boolean; capturing: boolean }>('flow_capture_value', { workflow_id: workflowId, card_id: cardId, on })
+export const flowCaptureValue = (workflowId: string, cardId: string, on = true, shape: 'value' | 'rows' = 'value') =>
+  cmd<{ ok: boolean; capturing: boolean }>('flow_capture_value', { workflow_id: workflowId, card_id: cardId, on, shape })
 export const flowSetVaries = (sessionId: string, sequence: number, varies: boolean | null) =>
   cmd<{ varies: Record<string, boolean> }>('flow_set_varies', { session_id: sessionId, sequence, varies })
 export const recordingRows = (sessionId: string) =>

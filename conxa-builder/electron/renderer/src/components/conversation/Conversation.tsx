@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { AssistantMessage, ConversationDivider, EventRow, ThreadSkeleton, UserMessage } from '@/components/conversation/parts'
 import { cardComponent } from '@/components/conversation/cards'
 import { RunReply } from '@/components/conversation/RunReply'
+import { SavedFile, splitSavedFiles } from '@/components/myWorkflows/SavedFile'
 import type { ChatReply } from '@/api/myWorkflowsApi'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { editableMessageId, visibleItems, type ThreadItem } from '@/lib/thread'
@@ -18,7 +19,7 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
       return <ConversationDivider ts={item.ts} />
     case 'assistant_message':
       if (item.reply) return <RunReply itemId={item.id} reply={item.reply as ChatReply} ts={item.ts} />
-      return <AssistantMessage text={String(item.text ?? '')} ts={item.ts} />
+      return <SavedFilesNote text={String(item.text ?? '')} ts={item.ts} />
     case 'event':
       return <EventRow item={item} />
     case 'card': {
@@ -28,6 +29,17 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
     default:
       return null
   }
+}
+
+/** A message that may hold "Saved file:" lines from a run: names in the text, a Show in folder button each. */
+function SavedFilesNote({ text, ts }: { text: string; ts?: string }) {
+  const { text: shown, paths } = splitSavedFiles(text)
+  return (
+    <div className="space-y-1.5">
+      <AssistantMessage text={shown} ts={ts} />
+      {paths.map((p) => <div key={p} className="ml-9"><SavedFile path={p} label={false} /></div>)}
+    </div>
+  )
 }
 
 type Approval = { auto: boolean; setAuto: (on: boolean) => void }
@@ -140,7 +152,7 @@ function Composer({
                 <Paperclip className="size-4" />
               </Button>
               <div role="group" aria-label="Approval" className="flex shrink-0 rounded-[8px] border border-[var(--border-default)] p-0.5 text-xs">
-                {([[false, 'Ask for approval', 'You press Done to start, and press before a file is read.'], [true, 'Auto approve', 'Reads attached files and runs without asking. A step that cannot be undone still waits for you.']] as const).map(([on, label, about]) => (
+                {([[false, 'Ask for approval', 'You press Run now to start, and press before a file is read.'], [true, 'Auto approve', 'Reads attached files and runs without asking. A step that cannot be undone still waits for you.']] as const).map(([on, label, about]) => (
                   <button
                     key={label}
                     type="button"

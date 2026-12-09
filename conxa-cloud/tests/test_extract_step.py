@@ -163,15 +163,18 @@ def test_capture_mode_is_applied_on_the_recorders_own_thread_to_every_frame():
     from conxa_compile.recorder.session import RecordingSession
 
     calls: list[tuple[str, bool]] = []
-    frame = lambda name: SimpleNamespace(evaluate=lambda js, on: calls.append((name, on)))  # noqa: E731
+    frame = lambda name: SimpleNamespace(evaluate=lambda js, arg: calls.append((name, arg[0], arg[1])))  # noqa: E731
     page = SimpleNamespace(frames=[frame("main"), frame("iframe")])
-    fake = SimpleNamespace(_capture_pending=None, _context=SimpleNamespace(pages=[page]))
+    fake = SimpleNamespace(_capture_pending=None, _capture_shape="value", _context=SimpleNamespace(pages=[page]))
     RecordingSession.request_capture(fake, True)
     assert fake._capture_pending is True and calls == []          # queued, not applied from the caller's thread
     RecordingSession._apply_capture_mode_sync(fake)
-    assert calls == [("main", True), ("iframe", True)] and fake._capture_pending is None
+    assert calls == [("main", True, "value"), ("iframe", True, "value")] and fake._capture_pending is None
     RecordingSession._apply_capture_mode_sync(fake)                # nothing pending: no second round
     assert len(calls) == 2
+    RecordingSession.request_capture(fake, True, "rows")           # a whole table or list is asked for the same way
+    RecordingSession._apply_capture_mode_sync(fake)
+    assert calls[-1] == ("iframe", True, "rows")
 
 
 def test_the_capture_command_only_works_during_a_recording(monkeypatch):
@@ -191,8 +194,8 @@ def test_the_capture_command_only_works_during_a_recording(monkeypatch):
     monkeypatch.setattr(b, "_flow_workflow", lambda payload: SimpleNamespaceId("w1"))
     monkeypatch.setattr(b, "_flow_card", lambda wid, cid: {"state": "recording", "refs": {"session_id": "s"}})
     monkeypatch.setattr(b, "_flow_session", lambda card: ("s", session))
-    assert b.cmd_flow_capture_value({"workflow_id": "w1", "card_id": "c"}, "r") == {"ok": True, "capturing": True}
-    assert b.cmd_flow_capture_value({"workflow_id": "w1", "card_id": "c", "on": False}, "r") == {"ok": True, "capturing": False}
+    assert b.cmd_flow_capture_value({"workflow_id": "w1", "card_id": "c"}, "r") == {"ok": True, "capturing": True, "shape": "value"}
+    assert b.cmd_flow_capture_value({"workflow_id": "w1", "card_id": "c", "on": False}, "r") == {"ok": True, "capturing": False, "shape": "value"}
     assert seen == [True, False]
     monkeypatch.setattr(b, "_flow_card", lambda wid, cid: {"state": "paused", "refs": {}})
     with pytest.raises(_CommandError):
@@ -208,7 +211,7 @@ class SimpleNamespaceCapture:
     def __init__(self, seen):
         self.seen = seen
 
-    def request_capture(self, on):
+    def request_capture(self, on, shape="value"):
         self.seen.append(on)
 
 
@@ -225,7 +228,7 @@ def test_a_captured_value_is_confirmed_once_and_removal_deletes_just_that_step()
          "semantic_description": "Order total", "validation": {"assertions": []}, "identity_bundle": {"stable_hash": "b"}},
     ]}]}
     qs = [q for q in generate_questions(doc) if q["kind"] == "output"]
-    assert len(qs) == 1 and qs[0]["title"] == "Show \u201corder_total\u201d to the user when it finishes?"
+    assert len(qs) == 1 and qs[0]["title"] == "Show \u201cOrder total\u201d to the user when it finishes?"
     assert plan_answer(qs[0], {"choice": "keep"}, doc) == ([], "Shown to the user as \u201corder_total\u201d")
     ops, receipt = plan_answer(qs[0], {"choice": "remove"}, doc)
     assert ops == [{"op": "delete_step", "step_key": qs[0]["step_keys"][0]}] and receipt == "Not shown to the user"
@@ -319,3 +322,49 @@ def test_a_captured_value_is_not_found_by_its_words_but_a_captured_label_still_i
         fingerprint=ElementFingerprint(tag="span", inner_text="Rs. 400")))
     strip_value_from_identity(only, {"tag": "span", "inner_text": "Rs. 400"})
     assert len(only.identity_bundle.signals) == 1
+
+
+def test_a_read_is_never_described_as_picking_or_opening_something():
+    # BUG-05: reading the first result's name was worded "Pick one repository from the search results list".
+    from conxa_compile.compiler.build import _prose_contradicts_action
+
+    assert _prose_contradicts_action("Pick one repository from the search results list", "extract")
+    assert _prose_contradicts_action("Open the first result", "extract")
+    assert not _prose_contradicts_action("Read the name of the first result", "extract")
+    assert not _prose_contradicts_action("Pick one repository", "click")
+
+
+def test_a_whole_table_is_compiled_as_a_rows_read_and_a_heading_read_gets_a_warning():
+    # UX-06 / BUG-03: "Capture a table or list" compiles to a rows step; a one-word heading read is warned about.
+    from conxa_compile.conversation.clarify import generate_questions
+
+    pkg = _compile([_extract_event(1, "", shape="rows", label="7-day forecast")])
+    step = next(s for s in pkg.skills[0].steps if s.extract)
+    assert step.extract == {"source": "text", "shape": "rows", "max_rows": 50}
+    assert step.value == "day_forecast" and "expect" not in step.extract
+    doc = {"meta": {"version": 1}, "inputs": [], "skills": [{"steps": [
+        {"action": {"action": "extract"}, "intent": "read", "value": "forecast", "extract": step.extract, "signals": {"extract_hint": {"rows": True}},
+         "semantic_description": "7-day forecast", "validation": {"assertions": []}, "identity_bundle": {"stable_hash": "b"}},
+        {"action": {"action": "extract"}, "intent": "read", "value": "heading", "extract": {"source": "text"}, "signals": {"extract_hint": {"short": True}},
+         "semantic_description": "Extended Forecast", "validation": {"assertions": []}, "identity_bundle": {"stable_hash": "c"}},
+    ]}]}
+    qs = [q for q in generate_questions(doc) if q["kind"] == "output"]
+    assert "table or list" in qs[0]["title"]
+    assert "short heading" in qs[1]["body"]
+
+
+def test_the_gate_checks_a_rows_read():
+    base = {"source": "text", "shape": "rows", "max_rows": 20}
+    from conxa_compile.editor.patch_gate import _validate_extract_spec
+
+    _validate_extract_spec(base)
+    for bad in ({**base, "shape": "grid"}, {**base, "max_rows": 0}, {**base, "max_rows": 9999}, {**base, "max_rows": True}):
+        with pytest.raises(ValueError):
+            _validate_extract_spec(bad)
+
+
+def test_a_table_comes_back_from_the_runtimes_text_as_rows():
+    from handlers.workflows import outputs_from_message
+
+    msg = 'Done.\n\nOutputs:\n  forecast: [{"Day":"Mon","High":"54"}]\n  note: hello'
+    assert outputs_from_message(msg) == {"forecast": [{"Day": "Mon", "High": "54"}], "note": "hello"}

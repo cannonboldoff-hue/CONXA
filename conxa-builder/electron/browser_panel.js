@@ -344,7 +344,7 @@ function _addTab(run, runId, view, { label, background = false, marker = true, o
       }
     },
   }));
-  for (const ev of ["page-title-updated", "did-navigate", "did-navigate-in-page", "did-start-loading", "did-stop-loading"]) {
+  for (const ev of ["page-title-updated", "did-navigate", "did-navigate-in-page", "did-redirect-navigation", "did-finish-load", "did-start-loading", "did-stop-loading"]) {
     view.webContents.on(ev, () => _emit(runId));
   }
   view.webContents.on("did-start-navigation", (_e, _url, isInPlace, isMainFrame) => {

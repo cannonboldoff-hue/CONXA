@@ -91,7 +91,7 @@ export function OverviewTab({ row, range }: { row: WorkflowRow; range: Range }) 
             {runs.data.runs.slice(0, 5).map((r) => (
               <li key={r.run_id}>
                 <Link href={`${base}/runs/${encodeURIComponent(r.run_id)}`} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2 text-sm hover:bg-white/[0.03]">
-                  <span className="text-zinc-300">{whenWord(r.at)} · {r.person?.name ?? 'Someone'}</span>
+                  <span className="text-zinc-300">{whenWord(r.at)} · {r.person?.name || r.person?.email || 'Someone'}</span>
                   <span className="text-zinc-100">{resultWord(r)}</span>
                 </Link>
               </li>

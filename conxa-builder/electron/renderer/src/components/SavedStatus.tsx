@@ -47,7 +47,7 @@ export function SavedStatus({ workflowId }: { workflowId: string }) {
           <ul className="space-y-0.5">
             {versions.map((v, i) => (
               <li key={v.rev} className="flex justify-between gap-2 px-1 text-[var(--text-secondary)]">
-                <span>v{v.rev}{i === 0 ? ' (latest)' : ''}</span>
+                <span>Saved copy {v.rev}{i === 0 ? ' (latest)' : ''}</span>
                 <span className="text-[var(--text-meta)]">{when(v.at)}</span>
               </li>
             ))}

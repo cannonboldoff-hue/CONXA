@@ -35,7 +35,7 @@
 
 ```mermaid
 flowchart TD
-    A[Company signs up at app.conxa.in] --> B[Clerk sign-up flow]
+    A[Company signs up at www.conxa.in/dashboard] --> B[Clerk sign-up flow]
     B --> C{First-time login?}
     C -->|Yes| D[Download Build Studio installer]
     C -->|No| E[Record]
@@ -139,7 +139,7 @@ flowchart LR
     SUM --> T[Test inputs]
     SUM --> E[Human Edit<br/>Test changes]
     E --> T
-    T --> TR[Test running<br/>guard pauses before steps that can't be undone]
+    T --> TR[Test running<br/>guard pauses before steps that can't be undone; a watched released run asks the same way]
     TR -- sign-in expired --> SX[Paused: sign in again, test again]
     TR -- failed to find an element, and an input looks wrong --> IC[Ask: is this value right?<br/>input_check question]
     IC -- value was wrong --> T

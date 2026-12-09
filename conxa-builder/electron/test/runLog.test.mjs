@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upsertLine, settleLines, runSummary } from '../renderer/src/lib/runLog.ts'
+import { upsertLine, settleLines, runSummary, outputCsv } from '../renderer/src/lib/runLog.ts'
 
 test('a later event for the same step replaces it in place', () => {
   let l = upsertLine([], 0, 1, 'Opening the page', 'running')
@@ -24,4 +24,14 @@ test('ending a run settles steps still running', () => {
 test('the summary names the workflow, its files and its warnings', () => {
   assert.equal(runSummary('Raise issue', [], []), 'Raise issue finished.')
   assert.equal(runSummary('A', ['x.pdf'], ['w']), 'A finished.\nSaved file: x.pdf\nNote: w')
+})
+
+test('what a run read is kept in the chat note: a value as a line, a table as short rows', () => {
+  assert.equal(runSummary('A', [], [], [{ name: 'extended_forecast_for', value: 'Mon 54F' }]), 'A finished.\nExtended forecast for: Mon 54F')
+  const rows = [{ Day: 'Mon', High: '54' }, { Day: 'Tue', High: '51' }]
+  assert.equal(runSummary('A', [], [], [{ name: 'forecast', value: rows }]), 'A finished.\nForecast (2 rows):\n  - Mon | 54\n  - Tue | 51')
+})
+
+test('a table becomes spreadsheet text, quoting cells that hold commas or quotes', () => {
+  assert.equal(outputCsv([{ Name: 'a, b', Stars: '9' }, { Name: 'say "hi"', Stars: '' }]), 'Name,Stars\r\n"a, b",9\r\n"say ""hi""",')
 })

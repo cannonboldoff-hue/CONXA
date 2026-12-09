@@ -314,3 +314,23 @@ def test_a_value_too_short_to_tell_apart_from_ordinary_words_is_left_in_the_copi
     doc = {"intent_graph": {"goal": "Open 12 items"}, "meta": {}}
     _scrub_recorded_echoes(doc, "12", "{{n}}")
     assert doc["intent_graph"]["goal"] == "Open 12 items"
+
+
+def test_search_word_never_rewrites_what_an_extract_step_reads():
+    """BUG-11: the search word is "dune" and the step reads the first result's title, also "Dune". Making the word an
+    input must not turn the title it reads into the input too."""
+    doc = {
+        "inputs": [],
+        "meta": {"version": 1},
+        "skills": [{"steps": [
+            {"action": {"action": "navigate"}, "url": "https://openlibrary.org/search?q=dune"},
+            {"action": {"action": "extract"}, "intent": "read_title", "target": {"primary_selector": 'text="Dune"'},
+             "recovery": {"anchors": [{"element": "Dune"}]}},
+        ]}],
+        "intent_graph": {"steps": [{}, {"verification_anchor": "Dune"}]},
+    }
+    out, _ = parameterize_literal(doc, "dune", "book_search_term")
+    steps = out["skills"][0]["steps"]
+    assert steps[0]["url"].endswith("{{book_search_term}}")
+    assert steps[1]["recovery"]["anchors"][0]["element"] == "Dune"
+    assert out["intent_graph"]["steps"][1]["verification_anchor"] == "Dune"

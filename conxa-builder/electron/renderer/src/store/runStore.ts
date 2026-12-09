@@ -4,7 +4,7 @@ import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
 import { settleLines, upsertLine, type RunLine } from '@/lib/runLog'
 import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
 
-export type RunResult = { ok: boolean; message: string; ask?: RunAsk }
+export type RunResult = { ok: boolean; message: string; reason?: string; ask?: RunAsk }
 
 /** The one run the person started from My workflows or Chat on this computer, until they press Done. */
 type ChatCard = { itemId: string; onSuccess: (result: RunResult) => void }

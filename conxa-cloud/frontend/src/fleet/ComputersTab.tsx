@@ -58,7 +58,7 @@ export function ComputersTab() {
     <div className="space-y-5">
       <div>
         <p className="text-sm text-zinc-200 tabular-nums">{limit === null ? `${used} computers.` : `${used} of ${limit} computers in use.`}</p>
-        <p className="mt-1 text-xs text-zinc-400">Signing a computer out frees its place. If that person opens Conxa on it again, it takes a place again. To keep someone off, remove them in Approvals.</p>
+        <p className="mt-1 text-xs text-zinc-400">Signing a computer out frees its place. If that person opens Conxa on it again, it takes a place again. To keep someone off, remove them in People.</p>
         {full && (
           <p role="status" className="mt-2 flex items-start gap-2 text-sm text-amber-200">
             <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />

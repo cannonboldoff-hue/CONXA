@@ -40,6 +40,16 @@ test("a saved pick never crosses to another value that only looked the same", ()
   assert.strictEqual(mem.recall(mem.load(dir, "w", "s"), "step", "महाराष्ट्र"), null);
 });
 
+test("an element answer holds for every step that names that element, a plain pick stays per step", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-picks-"));
+  mem.remember(dir, "w", "gh", "step_2@element", "Repository name *", "Repository name*");
+  mem.remember(dir, "w", "gh", "step_5", "QR", "QR Recent");
+  const kept = mem.load(dir, "w", "gh");
+  assert.strictEqual(mem.recall(kept, "step_3@element", "Repository name *"), "Repository name*");
+  assert.strictEqual(mem.recall(kept, "step_3@element", "Other field"), null);
+  assert.strictEqual(mem.recall(kept, "step_6", "QR"), null);
+});
+
 test("a pick saved for '<10' is not recalled for '>10' (LFB-031)", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-picks-"));
   mem.remember(dir, "ws_1", "pay", "step_a", "<10", "Under 10");

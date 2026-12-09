@@ -150,7 +150,8 @@ def derive_lifecycle(
             stage, substate, glyph, note, actions = "edit", "change_pending", WARN, "A proposed change is waiting — apply or dismiss it", ["test", "edit"]
         elif last_test == "passed":
             if signed_off:
-                note = "Approved · sending to your admin" if rt.get("submit_pending") else "Approved · waiting for release"
+                note = ("Approved · sending to your admin" if rt.get("submit_pending")
+                        else "Approved · released" if rt.get("released") else "Approved · waiting for release")
                 stage, substate, glyph, actions = "approve", "approved", OK, ["test", "edit"]
             elif practice_approved:
                 stage, substate, glyph, note, actions = "approve", "approved", OK, "Approved", ["test", "edit"]
@@ -325,7 +326,10 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
     items = _thread_items(workflow.id)
     from conxa_compile import submit_pending
 
-    flags = {**runtime_state.get_flags(workflow.id), "submit_pending": submit_pending.is_pending(workflow.id)}
+    from conxa_compile import release_state
+
+    flags = {**runtime_state.get_flags(workflow.id), "submit_pending": submit_pending.is_pending(workflow.id),
+             "released": release_state.is_released(workflow.id)}
     lc = derive_lifecycle(
         workflow,
         auth_missing=auth_missing,

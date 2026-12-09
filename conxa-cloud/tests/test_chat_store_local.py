@@ -163,6 +163,10 @@ def test_run_chat_open_makes_a_chat_with_the_input_card_and_asks_no_model(monkey
     [item] = ts.read_raw(f"chat:{chat_id}")
     assert item["reply"]["missing"] == ["title"] and item["reply"]["inputs"] == {}
     assert not asked
+    # UX-09: pressing Run again on the same workflow reuses its chat with a fresh request, not a second chat of that name.
+    assert app.cmd_run_chat_open({"workspace_id": "w", "skill": "s"}, "2")["chat_id"] == chat_id
+    assert len(ts.read_raw(f"chat:{chat_id}")) == 2
+    assert [c["title"] for c in ts.list_chats()].count("Raise issue") == 1
 
 
 def test_run_chat_note_is_kept_in_the_chat(monkeypatch):

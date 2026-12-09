@@ -309,6 +309,14 @@ ipcMain.handle("python:cmd", async (_e, { type, payload }) => {
 
 ipcMain.handle("open-external", (_e, url) => shell.openExternal(url));
 
+// "Show in folder" for a file a run saved. Only reveals it in the file manager (nothing is opened or run).
+ipcMain.handle("show-in-folder", (_e, p) => {
+  const abs = typeof p === "string" && path.isAbsolute(p) ? path.resolve(p) : "";
+  if (!abs || !fs.existsSync(abs)) return false;
+  shell.showItemInFolder(abs);
+  return true;
+});
+
 ipcMain.handle("engine:status", () => ({ state: engineState }));
 ipcMain.handle("engine:diagnostics", () => `Engine state: ${engineState}\n${_engineTail.join("\n")}`);
 ipcMain.handle("engine:restart", () => {

@@ -1409,7 +1409,8 @@ async function _handleToolCall(name, args, extra) {
     const _tracker    = createTracker(primary.entry.pack?.tracking || {}, {
       runtime_version: RUNTIME_VERSION,
       workflow_id:      primary.entry.slug,
-      workflow_version: primary.entry.manifest?.version || "0",
+      // the published version the admin sees in Fleet; the manifest keeps its draft default (0.1.0) after publishing
+      workflow_version: primary.entry.pack?.skill_pack_version || primary.entry.manifest?.version || "0",
       company_id:      primary.entry.workspace_id,
       log,
     });
@@ -2217,7 +2218,7 @@ async function _handleToolCall(name, args, extra) {
               const top = path[0];
               const s = inner ? (info && info.step) : steps[top];
               exec.step = top;
-              _phase(`${inner ? "inner" : "step"}_${top}_${s?.type || "?"}_start`, { step: top, path, step_total: steps.length, intent: s?.intent || null, destructive: s?.destructive === true, source_step_key: s?.source_step_key || null });
+              _phase(`${inner ? "inner" : "step"}_${top}_${s?.type || "?"}_start`, { step: top, path, step_total: steps.length, intent: s?.intent || null, label: s?.label || null, destructive: s?.destructive === true, source_step_key: s?.source_step_key || null });
             },
             onPhase:       _phase,
             cancelCheck:   _execCancelled,
@@ -2412,7 +2413,7 @@ async function _handleToolCall(name, args, extra) {
       _phase(`steps_failed:${mapErrorToCode(runErr)}`);
       // A parked wait is not a failure: a step still working, or a run handed to an agent that asked to go on
       // (a "someone says yes first" step). Logged as a pause, never as an error.
-      const parkedWait = !!(runErr.proofPause || runErr.spanPause);
+      const parkedWait = !!(runErr.proofPause || runErr.spanPause || runErr.forkPause || runErr.guardPause);
       if (runErr.spanPause) {
         log("info", "execute_paused", { run_id: _runId, skill: primary.entry.slug, reason: "agent_span" });
       } else if (!parkedWait) {

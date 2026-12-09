@@ -139,7 +139,7 @@ function GiveAccess({
             </button>
           ))}
         </div>
-        <p className="text-xs text-zinc-400">Someone new? <Link href="/approvals" className="underline underline-offset-2">Add them in Approvals.</Link></p>
+        <p className="text-xs text-zinc-400">Someone new? <Link href="/people" className="underline underline-offset-2">Add them in People.</Link></p>
         {chosen && (
           <div role="radiogroup" aria-label="What they can do" className="space-y-2">
             {([['run', 'Runs', 'Gets this group’s workflows and the Chat tab.'], ['build', 'Runs and builds', 'Also records and edits workflows here, with the Builder tab.']] as const).map(([v, l, h]) => (

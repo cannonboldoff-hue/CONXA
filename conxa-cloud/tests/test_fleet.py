@@ -206,3 +206,9 @@ def test_no_payload_carries_page_text():
     blob = " ".join(texts)
     for needle in ("ravi@firm.in", "https://", "4,25,000", "bank.example"):
         assert needle not in blob, needle
+
+
+def test_the_approver_is_named_from_the_sign_in_when_the_people_list_has_no_row():
+    # BUG-08: "Someone approved ..." when the approval carried a name but no people-list match.
+    assert fleet._person(ORG, "", "", "Kiran N") == {"email": "", "name": "Kiran N"}
+    assert fleet._person(ORG, "", "", "") is None

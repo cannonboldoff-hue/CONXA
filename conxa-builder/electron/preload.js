@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld("conxa", {
   },
 
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
+  showInFolder: (p) => ipcRenderer.invoke("show-in-folder", p),
 
   pickFile: (opts) => ipcRenderer.invoke("dialog:pick-file", opts),
 

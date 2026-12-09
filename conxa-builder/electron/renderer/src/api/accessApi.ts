@@ -5,6 +5,8 @@ export type Me = {
   roles: { builder: boolean; runner: boolean }
   is_admin: boolean
   email?: string
+  first_name?: string
+  last_name?: string
   workspace_name?: string
   all_groups: boolean
   groups: Record<string, string[]>

@@ -282,7 +282,13 @@ class MyWorkflowsMixin:
                      if f["workspace_id"] == payload.get("workspace_id") and f["skill"] == payload.get("skill")), None)
         if flow is None:
             raise _CommandError("not_available", "This workflow is no longer shared with you.")
-        chat = ts.create_chat(flow["name"], "run")
+        # One chat per workflow: Run again adds a fresh request to it (the older one expires) instead of a new
+        # chat with the same name every time.
+        chat = next((c for c in ts.list_chats() if c.get("mode") == "run" and c.get("title") == flow["name"][:80]), None)
+        if chat is None:
+            chat = ts.create_chat(flow["name"], "run")
+        else:
+            ts.touch_chat(chat["id"])
         ts.append(f"chat:{chat['id']}", "assistant_message", text="", reply={
             "tool": "run", "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],
             "inputs": {}, "missing": [i["name"] for i in flow["inputs"] if not i.get("optional")],

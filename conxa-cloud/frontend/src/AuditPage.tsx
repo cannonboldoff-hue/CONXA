@@ -373,9 +373,13 @@ export function AuditPage() {
               <SummaryMetric label="Events loaded" value={String(summary.total)} detail="Latest 200 records" icon={Activity} />
               <SummaryMetric label="Actors" value={String(summary.users)} detail="People and computers" icon={UserRound} />
               <SummaryMetric
-                label="Failures of a known kind"
-                value={summary.knownShare === null ? 'None failed' : `${summary.knownShare}%`}
-                detail={`${summary.failures} runs did not finish. By week (newest first): ${summary.trend.join(' · ')}`}
+                label="Runs that did not finish"
+                value={summary.failures === 0 ? 'None' : `${summary.failures} run${summary.failures === 1 ? '' : 's'}`}
+                detail={
+                  summary.failures >= 5 && summary.knownShare !== null
+                    ? `${summary.knownShare}% have a known cause. By week (newest first): ${summary.trend.join(' · ')}`
+                    : 'Among the latest records loaded.'
+                }
                 icon={Database}
               />
               <SummaryMetric

@@ -24,6 +24,8 @@ function load(dataDir, workspaceId, slug) {
 function remember(dataDir, workspaceId, slug, stepKey, asked, label) {
   const kept = load(dataDir, workspaceId, slug);
   kept[keyOf(stepKey, asked)] = String(label);
+  // An element's answer holds for every step that names that element, not only the one that was asked about.
+  if (String(stepKey).endsWith("@element")) kept[keyOf("@element", asked)] = String(label);
   const keys = Object.keys(kept);
   for (const k of keys.slice(0, Math.max(0, keys.length - MAX_KEEP))) delete kept[k];
   const file = fileFor(dataDir, workspaceId, slug);
@@ -32,7 +34,8 @@ function remember(dataDir, workspaceId, slug, stepKey, asked, label) {
   fs.renameSync(file + ".tmp", file);
 }
 
-const recall = (kept, stepKey, asked) => (kept && kept[keyOf(stepKey, asked)]) || null;
+const recall = (kept, stepKey, asked) => (kept && (kept[keyOf(stepKey, asked)]
+  || (String(stepKey).endsWith("@element") ? kept[keyOf("@element", asked)] : null))) || null;
 
 /** Forget one saved pick (the person said it was wrong), or all of this workflow's. */
 function forget(dataDir, workspaceId, slug) {

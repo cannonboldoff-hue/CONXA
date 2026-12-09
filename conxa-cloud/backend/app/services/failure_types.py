@@ -12,7 +12,7 @@ _KINDS = {
     "wrong_tab": ("tab_not_found",),
     "slow_or_unreachable": ("timeout", "navigation_failed"),
     "layout": ("url_mismatch", "fault_page_size"),
-    "unconfirmed": ("couldnt_confirm", "proof_failed", "sent_no_result"),
+    "unconfirmed": ("couldnt_confirm", "proof_failed", "sent_no_result", "verify_fail"),
     "input": ("bad_input", "branch_no_match"),
     "ambiguous": ("pick_ambiguous",),
     "not_found": ("not_found", "frame_not_found"),

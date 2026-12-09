@@ -7,7 +7,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_core.step_words import GENERIC as _GENERIC, humanize  # noqa: F401  (humanize is imported from here elsewhere)
+from conxa_core.step_words import GENERIC as _GENERIC, _UNSAFE, humanize  # noqa: F401  (humanize is imported from here elsewhere)
+
+def _step_label(entry: dict[str, Any]) -> str:
+    """The workflow card's own name for the step ("Click the checksums file"), unless it carries an address, an
+    email or a long number: then the generic sentence is used instead."""
+    text = str(entry.get("label") or "").strip()
+    if not text or _UNSAFE.search(text):
+        return ""
+    return text if len(text) <= 60 else text[:60].rsplit(" ", 1)[0]
+
 
 def line_for(entry: dict[str, Any]) -> dict[str, Any] | None:
     """A ``{step, text, state:'running'}`` row for a ``step_<i>_<kind>_start`` marker, else None."""
@@ -16,7 +25,7 @@ def line_for(entry: dict[str, Any]) -> dict[str, Any] | None:
         return None
     parts = phase.split("_")
     kind = parts[2] if len(parts) >= 4 else "step"
-    text = _GENERIC.get(kind) or (humanize(entry.get("intent")) if entry.get("intent") else "Clicking a button")
+    text = _GENERIC.get(kind) or _step_label(entry) or (humanize(entry.get("intent")) if entry.get("intent") else "Clicking a button")
     return {"step": int(entry["step"]), "text": text, "state": "running"}
 
 

@@ -639,7 +639,16 @@ class TestFlowMixin:
             ran_destructive = any(r.get("destructive") and r["status"] == "done" for r in rows)
             outcome = result.get("outcome") or "done"
             if outcome == "done" and workflow is not None and workflow.skill_id:
-                self._tf_calibrate(workflow.skill_id, result.get("proof_steps") or [])
+                if self._tf_calibrate(workflow.skill_id, result.get("proof_steps") or []):
+                    # Calibrating rewrote the skill after the test was reported with the old hash; report the pass again
+                    # for the final one, or the cloud refuses the approval with "test_required".
+                    from conxa_core.storage.workflow_store import get_workflow as _fresh_workflow
+                    from services import studio_sync
+
+                    fresh = _fresh_workflow(workflow.id)
+                    if fresh is not None:
+
+                        audit_wf(self, "test_finished", fresh, outcome="passed", skill_sha=studio_sync.skill_sha(fresh))
             notes = [str(n) for n in (result.get("notes") or [])][:10]
             # An approval step's yes is the run's own bookkeeping, not something the workflow read from the app.
             # Said in the card's own words: the person never sees a step's token or an output's internal name.
@@ -1052,6 +1061,7 @@ class TestFlowMixin:
         sent = self._submit_approved(workflow, rid)
         audit_wf(self, "approved", workflow, version=str(sent.get("version") or ""), result="sent" if sent["submitted"] else "pending")
         text = ("Approved and sent to your admin. It goes live for others when they release it." if sent["submitted"]
+                else "Approved here, but not sent to your admin yet. Test it once more, then approve again." if sent.get("needs_test")
                 else f"Approved. It couldn’t be sent to your admin just now ({sent.get('submit_error') or 'unknown reason'}), so it will be sent the next time Conxa syncs.")
         if mine:
             text += " You can run it from your own chat now."
@@ -1106,9 +1116,16 @@ class TestFlowMixin:
                         continue
                     raise
         except _CommandError as exc:
+            if exc.code == "test_required":
+                # Retrying cannot help: the cloud needs a fresh passing test of this exact version first.
+                submit_pending.mark(workflow.id, False)
+                return {"submitted": False, "submit_error": exc.message, "needs_test": True}
             submit_pending.mark(workflow.id, True)
             return {"submitted": False, "submit_error": exc.message}
         submit_pending.mark(workflow.id, False)
+        from conxa_compile import release_state
+
+        release_state.discard(workflow.id)  # a new version is with the admin; it is "waiting" again until released
         return {"submitted": True, "version": version}
 
     # ── settings ────────────────────────────────────────────────────────────────────────────
@@ -1273,7 +1290,11 @@ class TestFlowMixin:
             elif not proposals and not post_hint:
                 say("I’m not sure how to fix this. Tell me how you’d like it fixed here in the chat, or open Human Edit.")
             if not proposals:
-                return end("no_fix", actions=["investigate", "human_edit"])
+                from conxa_compile.conversation.failure_summary import summarize
+
+                # Lead with the cause in one sentence, so the card is not only "no fix" (UX-14).
+                cause = summarize(facts["message"], facts["kind"], facts["candidates"]) if facts["message"] else ""
+                return end("no_fix", cause=cause, actions=["investigate", "human_edit"])
             proposal = proposals[0]
             harness.post_card(
                 thread, "pending_change", "open", sink=sink,

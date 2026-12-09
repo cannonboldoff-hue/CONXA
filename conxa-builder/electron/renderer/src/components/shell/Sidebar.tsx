@@ -33,7 +33,9 @@ export function Sidebar({ rail }: { rail: boolean }) {
   }, [routeMode, pathname, search, setMode, setLastPath])
 
   const emailName = identity?.email?.split('@')[0]
-  const displayName = identity?.name || emailName || 'Dev User'
+  // The name the company holds for this person (what the dashboard shows) beats the cached sign-in profile (BUG-09).
+  const companyName = [me?.first_name, me?.last_name].filter(Boolean).join(' ')
+  const displayName = companyName || identity?.name || emailName || 'Dev User'
   const subtitle = me?.workspace_name || identity?.org_name || 'Local workspace'
   const initials =
     displayName.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || 'DU'

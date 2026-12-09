@@ -129,6 +129,7 @@ function mapErrorToCode(err) {
   if (err && err.elementDoubt) return "element_changed";       // the page shows it under another name
   if (err && err.tiedLabels) return "pick_ambiguous";           // two or three options fitted equally well
   if (err && err.fileNotDownloaded) return "file_not_downloaded"; // the file never arrived, or arrived empty
+  if (err && err.verifyFail) return "verify_fail";              // the step ran but the page did not end up where it should
   if (/url .* does not match/i.test(msg))    return "url_mismatch";
   if (/timeout/i.test(msg))                  return "timeout";
   if (/net::|ERR_|navigation/i.test(msg))    return "navigation_failed";
@@ -223,7 +224,8 @@ function createTracker(trackingConfig, runtimeContext) {
 
   let queue    = [];
   let _flushing = false;
-  let _timer   = setInterval(_tick, FLUSH_MS);
+  let _inflight = null; // promise of the flush now in flight
+  let _timer  = setInterval(_tick, FLUSH_MS);
   if (_timer.unref) _timer.unref(); // don't prevent process exit
 
   // Active run context (set by forRun)
@@ -264,9 +266,17 @@ function createTracker(trackingConfig, runtimeContext) {
     };
   }
 
+  // A flush asked for while another is in flight waits for it, then sends what queued meanwhile. Returning early
+  // here lost the run's closing wf_ok/wf_fail when the final flush met a start-receipt or auto flush (BUG-01).
   async function _flushNow(timeoutMs) {
-    if (_flushing || queue.length === 0) return { ok: true }; // nothing to send is not a failure
+    while (_flushing) await _inflight;
+    if (queue.length === 0) return { ok: true }; // nothing to send is not a failure
     _flushing = true;
+    _inflight = _sendQueued(timeoutMs);
+    return _inflight;
+  }
+
+  async function _sendQueued(timeoutMs) {
     const batch = queue.splice(0, queue.length);
     const envelope = _buildEnvelope(batch);
     let result = { ok: false };

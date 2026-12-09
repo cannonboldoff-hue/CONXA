@@ -38,6 +38,11 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
       if (next.state === 'done') setLastAt(next.last_at ?? Date.now())
       // Roles and groups can have changed since the last sync: re-read them so a tab appears or goes at once.
       if (next.state === 'done') void queryClient.invalidateQueries({ queryKey: ['access-me'] })
+      // A sync also learns which approved workflows the admin released: refresh the sidebar's notes (BUG-02).
+      if (next.state === 'done') {
+        void queryClient.invalidateQueries({ queryKey: ['lifecycles'] })
+        void queryClient.invalidateQueries({ queryKey: ['lifecycle'] })
+      }
       if (next.downloaded) void queryClient.invalidateQueries()
     } catch {
       setResult({ state: 'offline' })

@@ -18,7 +18,7 @@ export type RunAnswer = { step_index: number; choice: string }
 
 /** `ask` means the run is paused on a popup until the person picks one of its choices. */
 export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer, logId?: string) =>
-  cmd<{ ok: boolean; message: string; ask?: RunAsk }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId })
+  cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId })
 
 /** Event `{phase:'run_log', log_id, line}`: one plain line per step. Event `{phase:'run_detail', log_id, entry}`: step codes only. */
 export type PlainLogLine = { step: number; text: string; state: 'running' | 'done' | 'failed' | 'needs_you'; ts: number }
@@ -72,11 +72,32 @@ export const deleteMySchedule = (id: string) => cmd<{ ok: boolean }>('my_schedul
 export const myWorkflowHistory = () => cmd<{ runs: MyRun[] }>('my_workflow_history')
 
 /** The engine's reply lists saved files and warnings as indented blocks under a heading. */
-export function runBlock(message: string, heading: 'Downloaded files' | 'Warning'): string[] {
+export function runBlock(message: string, heading: 'Downloaded files' | 'Warning' | 'Outputs'): string[] {
   const lines = message.split(/\r?\n/)
   const start = lines.indexOf(`${heading}:`)
   if (start < 0) return []
   const rest = lines.slice(start + 1)
   const end = rest.findIndex((l) => !l.startsWith('  '))
   return rest.slice(0, end < 0 ? rest.length : end).map((l) => l.trim()).filter(Boolean)
+}
+
+export type RunOutput = { name: string; value: unknown }
+
+/** What the run read off the page: the "Outputs" block as name and value. A table or list arrives as JSON text. */
+export function runOutputs(message: string): RunOutput[] {
+  return runBlock(message, 'Outputs').flatMap((line) => {
+    const at = line.indexOf(':')
+    if (at < 1) return []
+    const name = line.slice(0, at).trim()
+    const raw = line.slice(at + 1).trim()
+    let value: unknown = raw
+    if (/^[[{]/.test(raw)) {
+      try {
+        value = JSON.parse(raw)
+      } catch {
+        /* not JSON after all: show the text */
+      }
+    }
+    return [{ name, value }]
+  })
 }

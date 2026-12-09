@@ -572,7 +572,7 @@ const HANDLERS = {
     }
     try {
       await runLocatorStep(page, step, inputs, async locator => {
-        inputs[name] = await readExtractValue(locator.first(), asObject(step.extract), inputs);
+        inputs[name] = await readExtract(locator.first(), asObject(step.extract), inputs);
       });
     } catch (err) {
       // An empty element has no size, so it never counts as visible and the wait ran out ("didn't respond in time").
@@ -582,7 +582,7 @@ const HANDLERS = {
         const loc = await resolveStep(page, step, inputs).catch(() => null);
         if (loc) {
           let empty = null;
-          await readExtractValue(loc.first(), asObject(step.extract), inputs).catch((e) => { if (e && e.emptyValue) empty = e; });
+          await readExtract(loc.first(), asObject(step.extract), inputs).catch((e) => { if (e && e.emptyValue) empty = e; });
           if (empty) throw empty;
         }
       }
@@ -1300,6 +1300,21 @@ function looksNumeric(value) {
   return /\d/.test(text) && text.replace(/[\d\s.,:%+\-\/()₹$€£]/g, "").length <= 4;
 }
 
+// A whole table or list (spec.shape "rows"): an array of { column: text } objects, at most spec.max_rows of them.
+// No rows at all is the same clear failure as an empty value, never an empty output.
+async function readExtractRows(loc, spec) {
+  const max = Math.min(Math.max(parseInt(spec.max_rows, 10) || 50, 1), 500);
+  const got = await evalOn(loc, pageScripts.readRows, max, SECONDARY_ACTION_TIMEOUT_MS);
+  if (got === EVAL_TIMED_OUT || !got || !Array.isArray(got.rows) || !got.rows.length) {
+    throw Object.assign(new Error("The table or list was found but it holds no rows to extract."), { badInput: true, emptyValue: true });
+  }
+  const width = Math.max(...got.rows.map((r) => r.length));
+  const names = Array.from({ length: width }, (_, i) => (got.header && got.header[i]) || (width === 1 ? "Item" : `Column ${i + 1}`));
+  return got.rows.map((r) => Object.fromEntries(names.map((n, i) => [n, r[i] === undefined ? "" : r[i]])));
+}
+
+const readExtract = (loc, spec, inputs) => (spec.shape === "rows" ? readExtractRows(loc, spec) : readExtractValue(loc, spec, inputs));
+
 async function readExtractValue(loc, spec, inputs = {}) {
   const source = String(spec.source || "text").toLowerCase();
   let raw;
@@ -1465,6 +1480,7 @@ function applyStepOverrides(steps, overrides, opts = {}) {
 
 module.exports = {
   restoreClipboard,
+  readExtractRows,
   NOOP_STEP_TYPES,
   PRE_DISPATCH_STEP_TYPES,
   probePresent,

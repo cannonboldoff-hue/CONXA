@@ -162,11 +162,12 @@ def _ref(slug: str, skill_slug: str) -> tuple[dict[str, Any] | None, dict[str, A
             {"group_id": gid, "name": (g or {}).get("group_name", "")} if gid else None)
 
 
-def _person(workspace_id: str, email: str = "", user_id: str = "") -> dict[str, str] | None:
-    row = access.get_person(workspace_id, email) if email else access.person_by_user(workspace_id, user_id)
+def _person(workspace_id: str, email: str = "", user_id: str = "", name: str = "") -> dict[str, str] | None:
+    """Who did it. The people record wins; the name the sign-in carried is the fallback (BUG-08: "Someone approved")."""
+    row = access.get_person(workspace_id, email) if email else (access.person_by_user(workspace_id, user_id) if user_id else None)
     if row is None:
-        return {"email": email, "name": ""} if email else None
-    return {"email": row["email"], "name": row.get("name") or ""}
+        return {"email": email, "name": name} if (email or name) else None
+    return {"email": row["email"], "name": row.get("name") or name}
 
 
 def _version_rows(slug: str) -> list[tuple[dict[str, Any], dict[str, Any]]]:
@@ -196,7 +197,8 @@ def _waiting(principal: Principal, slug: str) -> tuple[list[dict[str, Any]], dic
         item = {"id": f"{'ai_fix_waiting' if is_fix else 'release_waiting'}:{fixes.fix_id(skill, version) if is_fix else skill}",
                 "kind": "ai_fix_waiting" if is_fix else "release_waiting",
                 "severity": _SEVERITY["ai_fix_waiting" if is_fix else "release_waiting"],
-                "workflow": wf, "group": grp, "person": _person(principal.workspace_id, str(by.get("email") or "")),
+                "workflow": wf, "group": grp, "person": _person(principal.workspace_id, str(by.get("email") or ""), str(by.get("user_id") or ""),
+                                  str(by.get("name") or "")),
                 "since": int(float(row.get("published_at") or now) * 1000), "version": version}
         if is_fix:
             item["fix_id"] = fixes.fix_id(skill, version)

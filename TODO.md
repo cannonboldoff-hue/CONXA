@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 6 |
-| PILOT — P1 · Should fix | Before pilot | 18 |
-| PILOT — P2 · Verify live & polish | Before pilot | 11 |
+| PILOT — P1 · Should fix | Before pilot | 19 |
+| PILOT — P2 · Verify live & polish | Before pilot | 12 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 20 |
-| **Total** | | **83** |
+| **Total** | | **84** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -36,10 +36,12 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Plan] LF-7 Chat.** M. A new engine host release (it must bundle the MCP client or scheduled runs fail; also UPD-GATE-1: the scheduler daemon spawns its own exe, so scheduled runs never pick up a staged host update and need their own respawn path). Try with a real model including a small local one. Force the reply shape with a schema where the model server supports it. Rename the old Execute chat meter. **Done when:** chat never receives run results and a small model can only produce a valid tool call (checked live).
 
-## PILOT — P1: Should fix before the pilot (18 items)
+## PILOT — P1: Should fix before the pilot (19 items)
 
 Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day plan the pilot needs, and the signing and legal items.
 
+
+- **[Run] LIVE-1 Live re-test of the 2026-12-09 easy-level fixes (Part 2 and Part 3 reports).** M. Built, unit-tested, not yet seen live: ask before an irreversible step in a watched released run (`computer_runtime.run_workflow`, `_GUARD_PENDING`), the star/space field-name rule and element-wide saved answers, the extract anchors fix, approve after calibration, run `reason` sentence, audit kinds. **Open, cause not proven:** BUG-18 may also need a "wait until the page is quiet" before a destructive click (GitHub's name check); BUG-14 saved GitHub sign-in expiring within minutes (check the test copy loads the saved state, `handlers/protocol.py:194-214`); BUG-06 run audit still showing 0.1.0 when a pack lacks `skill_pack_version` (`runtime/app/server.js:1412`); BUG-15 stale "Your answers added N steps" summary after Dismiss (`compile_flow.py::_flow_post_summary`); UX-02 live step lines should use the workflow card's plain step names (`plain_log.py`). **Done when:** WF-E3a released run 3 of 3 creates the repository after one "Yes, go ahead", approve reaches Fleet on the first try, and WF-E2c passes with a different search word.
 - **[Plan] LF-9 Rules and the test set (also EXEC-75, EXEC-76).** XL. Wire the new rules (dates and numbers in the site's shape, table row across pages, page ready, cookie notices, download arrived) into step execution. Report the page shape of unknown failures once the admin's consent is on. Record the ~50 test workflows and run them nightly on a Windows machine, a Mac and an 8 GB laptop. Two small rule gaps: popup button labels and titles in non-Latin scripts have no signature (EXEC-75, `fork.js` and `outcome_fork.py` together with `decision_surface_cases.json`); a download link that answers 404 waits the full 120 s (EXEC-76, `download_observed`). **Done when:** a nightly scoreboard exists and every rule has fixture tests.
 
 - **[Plan] LF-6 Ask during a run, and the failure choice (also EXEC-21 leftovers, EXEC-50/51/52, BUILD-125, CLOUD-23).** XL. Left:
@@ -88,7 +90,7 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (11 items)
+## PILOT — P2: Verify live and polish (12 items)
 
 Checks that need one live run, wording and ordering fixes, and test hygiene. Run them as one batch during pilot prep.
 
@@ -113,6 +115,8 @@ Checks that need one live run, wording and ordering fixes, and test hygiene. Run
 - **[Hygiene] Test lanes (TEST-13 a, TEST-17, Workflow Groups CI gate, PROOF-1 tests).** `integration_host_lock.js` and `integration_auth_detached.js` fail 4 checks each on a clean checkout since AUTH-9 (the fixture server answers every path with the same page; make a pre-seeded session distinguishable from the cookie-less baseline, or give the fixture apps a learned `auth_definition`). The execution gate's fixture has no `groups` block, so the group-aware path in `browser.js` is not exercised by `gate_replay.js`, which has not yet been run against a packed runtime; add a one-app group and a matching raw-state file (`716ca9d0` added a group, app and `gate-signin` skill). A dev lane without a video service cannot compile: write an empty analysis into the session's video cache (`prepare_video` then `video.signals.write_cache(...)`) then Retry; recipe in `docs/testing/10-LOCAL-FIRST-DEV-FIX-PLAN.md` (TEST-17). Two cloud tests are unreliable: `test_test_flow.py::test_prepare_prefills_recorded_values_and_names_what_cant_be_undone` fails on a clean checkout (asking "test" twice makes a second card) and `test_llm_router_backoff.py::test_waits_for_soonest_cooldown_then_succeeds` is timing-flaky; fix both, five runs in a row.
 
 - **[Hygiene] Studio sandbox and probes (TEST-5, TEST-8, TEST-10).** S each. Retry `shutil.rmtree` in `stage_runtime_payload()` and `sync_skill_pack()` like `_ensure_junction` does; `runtime_tool.py` kills the child on timeout without `wait()` and never closes the pipes; two `test_workflow` calls can race on the one sandbox (a per-command lock). A timed-out `check_app_session_sync` probe leaves its Playwright driver and browser running; use a killable subprocess. `_write_diagnostics_sync` runs on every recorded event (O(n²) CDP traffic) and should run once at session end; `_capture_a11y_async` spawns a thread per event (reimplemented 2026-09-01 per BUILD-10; keep its cost in mind).
+
+- **[Live test] Leftovers from the 2026-12-09 easy-level live test (EZ-1 to EZ-4).** S each. (1) A test of a workflow with no inputs still needs "Test it" then "Run test"; start it in one press without hiding the show-browser and guard options. (2) Find the model-written copy "The test will ask you for 'search query'" (not in code; likely the question-copy prompt) and make it use the plain label. (3) Show the dashboard release next to the app version on the main pages, not only under Settings, About. (4) Retest everything in `docs/Easy-Level-Live-Test-Results-2026-12-09.md` live: audit "worked" lines, "Approved, released" after Sync now, address bar, run chat tables, "Capture a table or list" on the forecast and top-ten workflows, and the recovery breaks RC-E1a to RC-E3c that were never run.
 
 ## LAUNCH — P1: Required before public launch (19 items)
 

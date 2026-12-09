@@ -2515,9 +2515,18 @@ def _describe_without_left_out_drawing(steps: list[SkillStep]) -> None:
             step.intent = _snake_case(title) or step.intent
 
 
+# A step that only reads a value is never "picked", "clicked" or "opened" (WF-E2b: reading the first result's name was
+# described as "Pick one repository from the search results").
+_ACTING_WORDS = re.compile(r"^\s*(?:pick|choose|select|click|press|tap|open|go to|navigate|visit)(?![a-z])", re.IGNORECASE)
+
+
 def _prose_contradicts_action(prose: str, action: str | None) -> bool:
-    """True when a step that only types, picks or drags is described as opening a page."""
-    return str(action or "").lower() in _NON_NAVIGATING_ACTIONS and bool(_NAVIGATION_WORDS.match(prose or ""))
+    """True when a step that only types, picks or drags is described as opening a page, or a step that only reads
+    a value is described as acting on the page."""
+    kind = str(action or "").lower()
+    if kind == "extract":
+        return bool(_ACTING_WORDS.match(prose or ""))
+    return kind in _NON_NAVIGATING_ACTIONS and bool(_NAVIGATION_WORDS.match(prose or ""))
 
 
 _WORD_RE = re.compile(r"[a-z0-9]{3,}")
@@ -2818,8 +2827,12 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
             spec["attribute"] = str(raw["attribute"])
         if raw.get("pattern"):
             spec["pattern"] = str(raw["pattern"])[:200]
+        rows = raw.get("shape") == "rows"   # a whole table or list, not one value
+        if rows:
+            spec = {"source": "text", "shape": "rows", "max_rows": 50}
         target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
-        wanted = str((ev.get("action") or {}).get("value") or "") or _extract_label(ev, target)
+        wanted = str((ev.get("action") or {}).get("value") or "") or (
+            str(raw.get("label") or "").strip() or "table" if rows else _extract_label(ev, target))
         base = re.sub(r"[^a-z0-9]+", "_", wanted.lower()).strip("_")[:40].strip("_")
         base = re.sub(r"^[0-9_]+", "", base) or "extracted_value"
         name, n = base, 2
@@ -2827,8 +2840,15 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
             name = f"{base}_{n}"
             n += 1
         taken.add(name)
-        if spec["source"] != "attribute" and _looks_numeric(str(target.get("inner_text") or "")):
+        if not rows and spec["source"] != "attribute" and _looks_numeric(str(target.get("inner_text") or "")):
             spec["expect"] = "number"   # checked at run time: a different line of words is never returned (BUG-014)
+        own = str(target.get("inner_text") or "").strip()
+        heading = str(target.get("tag") or "").lower() in ("h1", "h2", "h3", "h4", "h5", "h6") or str(target.get("role") or "").lower() == "heading"
+        if rows:
+            step.signals["extract_hint"] = {"rows": True, "label": str(raw.get("label") or "")[:60]}
+        elif heading or (0 < len(own) < 12 and not re.search(r"\d", own)):
+            # Only a heading or a word or two was read: ask whether the table or list under it was meant (BUG-03).
+            step.signals["extract_hint"] = {"short": True}
         step.value = name
         step.input_binding = None
         step.extract = spec

@@ -2637,11 +2637,43 @@
   // a click's (so it is found the same way at replay); the page never sees the click. One shot: capture
   // mode turns itself off, and Studio can switch it off early with window.__conxaCapture(false).
   let _captureNext = false;
-  window.__conxaCapture = function (on) {
+  let _captureShape = "value"; // "rows": the click picks a whole table or list instead of one value
+  window.__conxaCapture = function (on, shape) {
     _captureNext = !!on;
+    _captureShape = _captureNext && shape === "rows" ? "rows" : "value";
     try { document.documentElement.style.cursor = _captureNext ? "crosshair" : ""; } catch (_e) {}
     return _captureNext;
   };
+  // The table or list a click landed in: a <table>, a <ul>/<ol>, or the parent of three or more like siblings
+  // (same tag and class) that holds the clicked element. null when the click is on no repeated structure.
+  function _captureContainer(el) {
+    const sig = (n) => (n.tagName || "") + "." + String(n.className && n.className.baseVal !== undefined ? n.className.baseVal : n.className || "");
+    for (let n = el, depth = 0; n && n.nodeType === 1 && depth < 12; n = n.parentElement, depth++) {
+      const tag = (n.tagName || "").toLowerCase();
+      if (tag === "table") return n;
+      if (tag === "ul" || tag === "ol") return n;
+      if (tag === "body" || tag === "html") return null;
+      const kids = Array.from(n.children);
+      if (kids.length >= 3) {
+        const counts = {};
+        for (const k of kids) counts[sig(k)] = (counts[sig(k)] || 0) + 1;
+        if (Math.max.apply(null, Object.values(counts)) >= 3 && n !== el) return n;
+      }
+    }
+    return null;
+  }
+  // What the table or list is called: its caption or label, else the nearest heading before it.
+  function _captureLabel(container) {
+    const own = (container.getAttribute("aria-label") || "").trim() || ((container.querySelector && container.querySelector("caption")) || {}).textContent;
+    if (own && own.trim()) return own.trim().slice(0, 60);
+    for (let n = container, hops = 0; n && hops < 6; n = n.parentElement, hops++) {
+      for (let p = n.previousElementSibling; p; p = p.previousElementSibling) {
+        const t = (p.textContent || "").trim();
+        if (/^h[1-6]$/i.test(p.tagName || "") && t) return t.slice(0, 60);
+      }
+    }
+    return "";
+  }
   function _captureSource(el) {
     const tag = (el.tagName || "").toLowerCase();
     return tag === "input" || tag === "textarea" || tag === "select" ? "value" : "text";
@@ -2765,10 +2797,12 @@
         ev.preventDefault();
         ev.stopPropagation();
         if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
-        const picked = resolveMeaningfulTarget(el) || el;
+        const rowsWanted = _captureShape === "rows";
+        const container = rowsWanted ? _captureContainer(el) : null;
+        const picked = container || resolveMeaningfulTarget(el) || el;
         window.__conxaCapture(false);
         const p = serializeTarget(picked, "extract", null);
-        p.extract = { source: _captureSource(picked) };
+        p.extract = container ? { source: "text", shape: "rows", label: _captureLabel(container) } : { source: _captureSource(picked) };
         finalizeState(p);
         return;
       }

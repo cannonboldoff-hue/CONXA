@@ -332,6 +332,8 @@ type Summary = {
   inputs: number
   uncertain: number
   step_names: string[]
+  /** Per step: its action, so a run of scrolls shows as one line. Display only. */
+  step_kinds?: string[]
   /** Per step: the index of the action that caused it (a download, a new tab), or null. Display only. */
   step_parents?: (number | null)[]
   /** Plain-words checks per step, shown as sub-steps (a, b, c) under their action. */
@@ -355,7 +357,14 @@ export function WorkflowSummaryCard({ threadId, item }: CardProps) {
   const compiled = s.steps - s.added_steps
   const [expanded, setExpanded] = useState(false)
   const checkCount = (s.step_checks ?? []).reduce((n, c) => n + c.length, 0)
-  const shown = expanded ? s.step_names : s.step_names.slice(0, 6)
+  // Scrolls kept apart for the run (a list may load at each pause) read as one line here (UX-10).
+  const rows: { from: number; to: number }[] = []
+  s.step_names.forEach((_, i) => {
+    const last = rows[rows.length - 1]
+    if (last && s.step_kinds?.[i] === 'scroll' && s.step_kinds[last.to] === 'scroll') last.to = i
+    else rows.push({ from: i, to: i })
+  })
+  const shown = expanded ? rows : rows.slice(0, 6)
   const wf = workflowIdOf(threadId)
   const lifecycleQ = useQuery({ queryKey: ['lifecycle', wf], queryFn: () => getLifecycle(wf), retry: false })
   // Same rule as the action strip: no Test it while the lifecycle says a test isn't allowed.
@@ -376,7 +385,7 @@ export function WorkflowSummaryCard({ threadId, item }: CardProps) {
   return (
     <CardShell
       title={s.name}
-      meta={`version ${s.version}`}
+      meta={`draft ${s.version}`}
       footer={
         <>
           {canTest && <Button variant="brand" size="sm" data-tour="test-it" disabled={busy} onClick={test}>Test it</Button>}
@@ -401,25 +410,30 @@ export function WorkflowSummaryCard({ threadId, item }: CardProps) {
         ))}
       </div>
       <ol className="space-y-1">
-        {shown.map((n, i) => (
-          <li key={i}>
-            <div className="flex gap-2">
-              <span className="w-5 shrink-0 text-right tabular-nums text-[var(--text-meta)]">{i + 1}</span>
-              <span className="text-[var(--text-primary)]">{n}</span>
-            </div>
-            {(s.step_checks?.[i] ?? []).map((c, j) => (
-              <div key={j} className="flex gap-2 pl-7 text-[var(--text-secondary)]">
-                <span className="shrink-0 tabular-nums text-[var(--text-meta)]">✓ {i + 1}{String.fromCharCode(97 + j)}</span>
-                <span>Check that {c}</span>
+        {shown.map(({ from, to }) => {
+          const checks = [...new Set((s.step_checks ?? []).slice(from, to + 1).flat())]
+          return (
+            <li key={from}>
+              <div className="flex gap-2">
+                <span className="w-5 shrink-0 text-right tabular-nums text-[var(--text-meta)]">{from + 1}</span>
+                <span className="text-[var(--text-primary)]">
+                  {to > from ? `Scroll down the page (${to - from + 1} times)` : s.step_names[from]}
+                </span>
               </div>
-            ))}
-          </li>
-        ))}
-        {s.step_names.length > 6 && (
+              {checks.map((c, j) => (
+                <div key={j} className="flex gap-2 pl-7 text-[var(--text-secondary)]">
+                  <span className="shrink-0 tabular-nums text-[var(--text-meta)]">✓ {from + 1}{String.fromCharCode(97 + j)}</span>
+                  <span>Check that {c}</span>
+                </div>
+              ))}
+            </li>
+          )
+        })}
+        {rows.length > 6 && (
           <li className="pl-7 text-xs">
             <button type="button" className="text-[var(--text-meta)] underline-offset-2 hover:text-[var(--text-primary)] hover:underline"
               aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
-              {expanded ? 'Show fewer' : `and ${s.step_names.length - 6} more`}
+              {expanded ? 'Show fewer' : `and ${rows.length - 6} more`}
             </button>
           </li>
         )}

@@ -166,7 +166,9 @@ function executedStepsBreadcrumb(steps, failedAt) {
     const s = steps[i];
     if (!s) continue;
     const intent = String(s._intent || s.label || s.type || "").slice(0, 80);
-    lines.push(`  ${i}: ${s.type || "?"} — ${intent}`);
+    // A typed value never leaves the computer, but that it WAS typed is a fact the explanation needs (BUG-13).
+    const typed = s.type === "type" || s.type === "fill" ? " (done: the text was typed; the value is not shown)" : "";
+    lines.push(`  ${i}: ${s.type || "?"} — ${intent}${typed}`);
   }
   return lines.length ? `Executed steps (leading context):\n${lines.join("\n")}` : null;
 }

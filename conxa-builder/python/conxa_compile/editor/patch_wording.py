@@ -97,6 +97,8 @@ _WORDING: dict[str, str] = {
     "extract_attribute_required": "Say which part of the element to read the value from.",
     "extract_output_name_invalid": "Give the value a short name using letters, numbers and underscores only.",
     "extract_pattern_invalid": "The pattern used to pick out the value isn't valid. Simplify it or remove it.",
+    "extract_shape_invalid": "Choose whether this step reads one value or every row of a table or list.",
+    "extract_max_rows_invalid": "The most rows to read must be a whole number from 1 to 500.",
     "extract_pattern_too_long": "The pattern used to pick out the value is too long. Shorten it.",
     "extract_source_invalid": "Choose where to read the value from using the list.",
     # Repeat for each row

@@ -258,10 +258,11 @@ def _app_layer_supports(conxa_dir: Path, capability: str) -> bool:
     return isinstance(caps, list) and capability in caps
 
 
-def outputs_from_message(message: str) -> dict[str, str]:
+def outputs_from_message(message: str) -> dict[str, Any]:
     """The values a run read off the page, from the runtime's success text ("Outputs:" followed by
-    indented ``name: value`` lines). Empty when the run extracted nothing."""
-    out: dict[str, str] = {}
+    indented ``name: value`` lines). A table or list arrives as JSON text and is returned as rows.
+    Empty when the run extracted nothing."""
+    out: dict[str, Any] = {}
     lines = str(message or "").splitlines()
     for i, line in enumerate(lines):
         if line.strip() == "Outputs:":
@@ -269,7 +270,13 @@ def outputs_from_message(message: str) -> dict[str, str]:
                 if not row.startswith("  ") or ":" not in row:
                     break
                 name, _, value = row.strip().partition(":")
-                out[name.strip()] = value.strip()
+                value = value.strip()
+                if value[:1] in "[{":
+                    try:
+                        value = json.loads(value)
+                    except ValueError:
+                        pass
+                out[name.strip()] = value
             break
     return out
 

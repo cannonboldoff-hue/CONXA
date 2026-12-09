@@ -633,6 +633,9 @@ def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None
         for key in ("attribute", "pattern"):
             if spec.get(key):
                 read[key] = str(spec[key])
+        if spec.get("shape") == "rows":
+            read["shape"] = "rows"
+            read["max_rows"] = int(spec.get("max_rows") or 50)
         return _copy_saved_common(step, {"type": "extract", "selector": selector, "output_name": name, "extract": read})
 
     if action in {"type", "fill", "date_pick"}:

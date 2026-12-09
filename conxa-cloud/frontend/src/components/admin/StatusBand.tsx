@@ -50,8 +50,10 @@ export function StatusBand({ range }: { range: Range }) {
 
   const d = q.data
   const empty = d.runs === 0
-  const { word: stateWord, tone } = STATE[d.state]
   const offline = d.computers_total - d.computers_online
+  // Too few runs to judge, or a computer off, is not trouble, but a failed run beside "All good." reads as a contradiction (BUG-07).
+  const soft = d.state === 'all_good' && (offline > 0 || (!d.judged && d.failed > 0))
+  const { word: stateWord, tone } = soft ? { word: 'Mostly good.', tone: 'warn' as Tone } : STATE[d.state]
   const hi = 'text-zinc-50'
   return (
     <div className="space-y-6">

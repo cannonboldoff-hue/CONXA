@@ -464,14 +464,20 @@ export function GroupAuthWizard({
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 {isUnverified ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isChecking}
-                    onClick={() => checkMut.mutate(app.id)}
-                  >
-                    {isChecking ? <Loader2 className="size-3.5 animate-spin" /> : 'Check now'}
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isChecking}
+                      onClick={() => checkMut.mutate(app.id)}
+                    >
+                      {isChecking ? <Loader2 className="size-3.5 animate-spin" /> : 'Check now'}
+                    </Button>
+                    {/* A session that cannot be confirmed may be dead: sign-in is one click away, not only in the menu (UX-20). */}
+                    <Button size="sm" variant="outline" disabled={!!activeAppId || isChecking} onClick={() => startMut.mutate(app.id)}>
+                      Sign in again
+                    </Button>
+                  </>
                 ) : isReady ? null : isFailed ? (
                   <>
                     <Button size="sm" variant="outline" onClick={skip}>Skip</Button>

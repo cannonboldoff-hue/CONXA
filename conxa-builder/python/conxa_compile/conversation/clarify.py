@@ -116,7 +116,11 @@ def step_name(step: dict[str, Any]) -> str:
 
 
 def _humanize(binding: str) -> str:
-    return binding.replace("_", " ").strip().capitalize()
+    words = [w for w in binding.split("_") if w]
+    half = len(words) // 2
+    if half and len(words) == half * 2 and words[:half] == words[half:]:
+        words = words[:half]  # an item named by its owner and itself ("markdown_it_markdown_it") reads once
+    return " ".join(words).capitalize()
 
 
 def _address_from_pattern(pattern: str) -> str:
@@ -1038,9 +1042,17 @@ def generate_questions(
             cut("output")
             continue
         label = step_name(s)
+        hint = (s.get("signals") or {}).get("extract_hint") or {}
+        what = "table or list" if hint.get("rows") else ""
+        why = (f"While recording you chose to read the table or list \u201c{label}\u201d. Whoever uses this workflow gets every row back when it is done."
+               if what else
+               f"While recording you chose to read \u201c{label}\u201d from the screen. Whoever uses this workflow can get that text back when it is done.")
+        if hint.get("short"):
+            why += " It only read a short heading or a word or two. If you meant the table or list under it, answer No, record again and use \u201cCapture a table or list\u201d."
         out.append(_question(
-            "output", f"output:{keys[i]}", f"Show \u201c{s['value']}\u201d to the user when it finishes?",
-            f"While recording you chose to read \u201c{label}\u201d from the screen. Whoever uses this workflow can get that text back when it is done.",
+            "output", f"output:{keys[i]}", f"Show the {what} \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?" if what
+            else f"Show \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?",
+            why,
             [
                 {"id": "keep", "label": "Yes, show it", "detail": "It is handed back with a name, and later steps can use it too."},
                 {"id": "remove", "label": "No, don\u2019t show it", "detail": "I\u2019ll remove the step that reads it."},
@@ -2098,6 +2110,7 @@ def build_summary(doc: dict[str, Any], *, recorded_actions: int, added_steps: in
         "inputs": len(inputs),
         "uncertain": uncertain,
         "step_names": names,
+        "step_kinds": [_action_name(s) for s in steps],   # display only: lets the card fold a run of scrolls into one line
         "step_parents": effect_parents(steps),
         "step_checks": [step_checks(s) for s in steps],
         "done_when": required_checks[:3],
