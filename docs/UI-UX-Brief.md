@@ -327,6 +327,8 @@ example value, **Check the list**, **Let AI suggest the columns** with what it w
 
 **List readings and schedule** (2026-12-06): a column of dates or numbers gets one extra dropdown, "<field> is written", with example forms (31/12/2026, 1.234,56). Below the column dropdowns a quiet block, "Or run it by itself", has a time, a Weekdays only box and **Choose the folder and schedule**; the result is one plain sentence saying when and from where.
 
+**List clean-up and guesses** (2026-12-10): under the column dropdowns, one amber line per guessed column ("Please check "Client name": Conxa picked "Alpha" from a similar name", with a **Looks right** link) and one per column whose contents do not look like the field; **Check the list** and both schedule buttons stay disabled until the guesses are settled. A quiet line says how many cells were tidied, with up to five examples (row, field, before, after). A row that cannot run is a small card: the reason in plain words, an input to type the right value, **Leave this row out**; below the cards **Check again** and **Leave all N rows out**. "Left out: row 3, 7" has a **Put them back** link, and the progress sentence adds "N left out by you". After **Let AI suggest the columns** an amber note appears if the AI could not be used.
+
 **Chat box** (2026-12-05): above the workflows. One line input, Send, and a sentence saying where messages go and that
 run results never do. Answers are plain sentences or the workflow's own form with values filled in (button **Run** or
 **Schedule it**). **Scheduled** lists what runs by itself, with **Remove**.

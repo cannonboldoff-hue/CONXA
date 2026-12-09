@@ -2376,10 +2376,28 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 `conxa_compile/run_list.py`, all on the computer. CSV or Excel (first sheet), at most 2,000 rows and 10 MB. A row with more
 values than there are column names is refused, never cut; UTF-16 with a byte-order mark is read, other binary-looking text refused.
 
-- **Columns.** Saved match for the same headers, else columns named like the field. Only if the person asks, the Running AI
-  is shown the field names, column names and first three rows (sensitive and secret-looking columns hidden), task
-  `run_list_match`; anything not a real field and column is dropped. The person confirms the match.
-- **Before running.** Every row is checked for the required fields; one bad row means nothing runs. The person confirms the
+- **Columns.** `list_match.code_match`, no model: the person's saved match for every column still in the file (the same
+  headers keep it exactly, "Not in the list" included), then the same name, then a synonym group, token overlap or close spelling,
+  then what is inside the column (only PAN, GSTIN and email, which are certain shapes). One column serves one field; a secret field is
+  matched by name only and its column is never read. A score under 0.9 is `how: "similar"|"values"`: the screen marks it "please
+  check", and Check, Schedule and the chat auto-run wait until the person confirms it. `list_match.warnings` says when a chosen
+  column does not look like the field. Only if the person asks, the Running AI (task `run_list_match`) is asked about the fields
+  code could not match for sure, shown only the other columns' names and the first three rows (sensitive and secret-looking columns
+  hidden); its answer is dropped where the column is missing, taken, or fails the shape check, and what it picks is `how: "ai"`
+  (also confirmed). If it cannot be reached the reply is code's own guesses with a note. No other call is made.
+- **Tidying and checking (2026-12-10).** `list_clean.py`, code only, applied in `run_list.values` before the reading: trim and
+  collapse spaces, remove zero-width and non-breaking characters, upper-case and strip separators in PAN and GSTIN, lower-case an
+  email, strip separators in a phone number, drop `.0` from an all-digit ID. A field's kind comes from its definition (`sensitive`,
+  `format: date`, else the words in its name and label). A secret field is never touched. `list_clean.problem` is the second
+  step: a PAN, GSTIN, email or phone that does not fit, an ID Excel shortened (1.2E+11), or a value outside the field's `pattern`.
+  `run_list.check` returns such a row as `invalid` with the reason; `run_list.tidied` counts what tidying changed. The
+  field definitions are kept in the journal, so a resumed or scheduled list tidies as it began.
+- **Left-out rows and typed values.** `list_start` accepts `skip_rows` and `overrides` (row to field to value; never for a secret
+  field, as the journal is on disk). A left-out row is journaled `skipped` and never run; a typed value goes through the same
+  tidy and reading as a cell. Neither changes the list's identity: reopening puts back a row that has not started and never touches
+  one that has. The results file says "left out by you".
+- **Before running.** Every row is checked for the required fields and the shape of each value; one bad row means nothing runs
+  until the person fixes it or leaves it out. The person confirms the
   count ("anything it sends or saves happens N times").
 - **Running.** One row per request (`cmd_list_step`), so it can stop between any two. A row is written to the journal
   before it runs, so a closed or crashed app never repeats it; such a row is reported as "check by hand". The list stops on an
@@ -2397,7 +2415,7 @@ values than there are column names is refused, never cut; UTF-16 with a byte-ord
 - **Scheduled lists.** A schedule may carry `list: {folder, headers, match, readings}` (`scheduler_store.js`). When it fires the
   daemon starts the app's own backend, `backend --run-list <job.json>` (`CONXA_LIST_BACKEND`, set by the app when it starts the
   scheduler; only the packaged app has it), which runs `conxa_compile/scheduled_list.py`: newest list in the folder, same checks,
-  journal and batch as an app run, `attended=False`, no question asked. Changed columns, a row needing a look, a website question
+  journal and batch as an app run, `attended=False`, no question asked. A column the list was set up with that is gone (extra or moved columns are fine, a column is never guessed), a row needing a look (the reason is in the notice, never the value), a website question
   or an outage stop it with the reason (exit 3; some rows failed, or a row was started and never finished: 1, naming it). The same
   list dropped again (every row already in its journal) runs nothing, is put in `done/` and ends exit 3 with "every row had already
   run"; the person starts it over from the app (owner decision 2026-12-06). A
