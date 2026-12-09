@@ -1,7 +1,6 @@
 import { TourLayer } from '@/components/tour/TourLayer'
-import { type ReactNode, useEffect, useState } from 'react'
-import { useMatch } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { useLocation, useMatch } from 'react-router-dom'
 import { useBackendEvents } from '@/hooks/usePythonCmd'
 import { useShellShortcuts } from '@/hooks/useShellShortcuts'
 import { useConnection } from '@/hooks/useConnection'
@@ -20,7 +19,9 @@ import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { INSPECTOR, NAV, resolveBrowserLayout, resolveLayout } from '@/lib/panels'
-import { paneRun, useBrowserStore } from '@/store/browserStore'
+import { keepsNav, paneRun, useBrowserStore } from '@/store/browserStore'
+import { checkOnLaunch } from '@/store/applicationsStore'
+import { useQueryClient } from '@tanstack/react-query'
 import { BrowserPane } from '@/components/shell/BrowserPane'
 import { WindowTitleBar } from '@/components/layout/WindowTitleBar'
 import { PageHeaderProvider, usePageHeaderContext } from '@/contexts/PageHeaderContext'
@@ -218,6 +219,15 @@ function Shell({ children }: { children: ReactNode }) {
   const engine = useConnectionStore((c) => c.engine)
   const engineDown = engine !== 'running'
 
+  // Once per launch, a little after the window is up: try every saved sign-in on its real site, in the background.
+  const qc = useQueryClient()
+  const launchChecked = useRef(false)
+  useEffect(() => {
+    if (engine !== 'running' || launchChecked.current) return
+    const t = setTimeout(() => { launchChecked.current = true; void checkOnLaunch(qc).catch(() => {}) }, 15_000)
+    return () => clearTimeout(t)
+  }, [engine, qc])
+
   // The embedded test browser: Electron tells us which views exist; we tell it where to draw them.
   const setAvailable = useBrowserStore((b) => b.setAvailable)
   const onTabs = useBrowserStore((b) => b.onTabs)
@@ -238,6 +248,10 @@ function Shell({ children }: { children: ReactNode }) {
   const s = useShellStore()
   const browserRun = useBrowserStore((b) => paneRun(b))
   const browserFolded = useBrowserStore((b) => b.folded)
+  const browserOwner = useBrowserStore((b) => b.owner)
+  // The browser belongs to the page it opened on. Leave that page and it tucks away; come back and it is there again.
+  const { pathname } = useLocation()
+  const browserAway = Boolean(browserOwner && browserOwner !== pathname)
   const browserWide = useBrowserStore((b) => b.wide)
   const layout = resolveLayout({
     windowWidth: s.windowWidth,
@@ -245,10 +259,11 @@ function Shell({ children }: { children: ReactNode }) {
     inspectorWidth: s.inspectorWidth,
     navCollapsed: s.navCollapsed,
     inspectorAvailable: workflowId != null,
-    inspectorOpen: s.inspectorOpen && !(browserRun && !browserFolded),
+    inspectorOpen: s.inspectorOpen && !(browserRun && !browserFolded && !browserAway),
   })
-  const browser = browserRun ? resolveBrowserLayout({ windowWidth: s.windowWidth }) : null
-  const browserShown = Boolean(browser && !browserFolded)
+  const navStays = keepsNav(browserOwner)
+  const browser = browserRun ? resolveBrowserLayout({ windowWidth: s.windowWidth, navWidth: navStays && layout.navMode === 'full' ? layout.navWidth : undefined }) : null
+  const browserShown = Boolean(browser && !browserFolded && !browserAway)
   // Wide: the browser takes the room and the conversation folds to a 64 px rail (kept mounted).
   const wide = browserShown && browserWide
   // While the browser is shown navigation is the rail and the inspector its strip: nothing is hidden.
@@ -257,7 +272,7 @@ function Shell({ children }: { children: ReactNode }) {
   const editMatch = useMatch('/edit')
   const editSkillMatch = useMatch('/edit/:skillId')
   const inHumanEdit = Boolean(editMatch || editSkillMatch)
-  const rail = layout.navMode === 'rail' || browserShown || inHumanEdit
+  const rail = layout.navMode === 'rail' || (browserShown && !navStays) || inHumanEdit
 
   return (
     <div className="flex min-h-0 flex-1">

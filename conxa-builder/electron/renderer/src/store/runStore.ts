@@ -19,6 +19,8 @@ export type ActiveRun = {
   /** Bumped each time a question is answered, so the second part of the run adds lines instead of overwriting. */
   segment: number
   status: 'running' | 'finished'
+  /** After "Stop this run": waiting for the engine to end it, or it could not be reached (try again). */
+  stopState?: 'stopping' | 'failed'
   chat?: ChatCard
   result?: RunResult
 }
@@ -64,12 +66,16 @@ export const useRunStore = create<Store>((set, get) => ({
   answer: async (answer) => {
     const a = get().active
     if (!a) return
-    set({ active: { ...a, status: 'running', result: undefined, segment: a.segment + 1 } })
+    set({ active: { ...a, status: 'running', result: undefined, stopState: undefined, segment: a.segment + 1 } })
     await drive(set, a.workflow, a.inputs, a.logId, answer)
   },
   stop: async () => {
     const a = get().active
-    if (a) await stopMyWorkflow(a.logId).catch(() => undefined)
+    if (!a) return
+    set({ active: { ...a, stopState: 'stopping' } })
+    const reached = await stopMyWorkflow(a.logId).then((r) => r.stopped, () => false)
+    // A stop that did not reach the run says so, so the button can be pressed again.
+    if (!reached) set((s) => (s.active?.logId === a.logId && s.active.status === 'running' ? { active: { ...s.active, stopState: 'failed' } } : {}))
   },
   abandon: () =>
     set((s) => (s.active ? { active: { ...s.active, status: 'finished', result: { ok: false, message: 'You stopped this run.' }, lines: settleLines(s.active.lines, 'failed') } } : {})),

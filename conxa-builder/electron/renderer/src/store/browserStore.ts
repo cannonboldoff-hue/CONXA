@@ -52,6 +52,9 @@ type Store = {
   run: PanelRun | null
   /** The person folded the panel (hiding never stops the run; the header pill brings it back). */
   folded: boolean
+  /** The page the browser belongs to (a chat, My applications): it shows only there, and shows again when the
+   *  person comes back. null = not tied to a page. Set when the run first appears. */
+  owner: string | null
   /** The browser takes the room and the conversation folds to a rail. */
   wide: boolean
   /** Navigation hides while the browser is on screen; true = the person brought it back (as the
@@ -74,10 +77,17 @@ type Store = {
   releaseRun: (runId: string) => void
 }
 
+/** The page the person is on (the app routes by hash). */
+const currentPath = (): string | null => (typeof window === 'undefined' ? null : window.location.hash.replace(/^#/, '').split('?')[0] || null)
+
+/** Pages whose browser sits beside the full sidebar, narrower, instead of folding the sidebar to its rail. */
+const KEEP_NAV_OWNERS = ['/my-applications']
+
 export const useBrowserStore = create<Store>((set) => ({
   available: false,
   run: null,
   folded: false,
+  owner: null,
   wide: false,
   navShown: false,
   flow: null,
@@ -87,12 +97,12 @@ export const useBrowserStore = create<Store>((set) => ({
     set((s) => {
       if (closed || tabs.length === 0) {
         const released = closed ? s.released.filter((id) => id !== runId) : s.released
-        return s.run?.runId === runId ? { run: null, released, folded: false, wide: false, navShown: false } : { released }
+        return s.run?.runId === runId ? { run: null, released, folded: false, owner: null, wide: false, navShown: false } : { released }
       }
       if (s.released.includes(runId)) return s
       // A new run replaces a finished one, and shows itself even if the last one was folded.
       const isNewRun = s.run?.runId !== runId
-      return { run: { runId, tabs, finished: Boolean(finished), kind: kind ?? 'test', downloads: downloads ?? [] }, folded: isNewRun ? false : s.folded, wide: isNewRun ? false : s.wide, navShown: isNewRun ? false : s.navShown }
+      return { run: { runId, tabs, finished: Boolean(finished), kind: kind ?? 'test', downloads: downloads ?? [] }, owner: isNewRun ? currentPath() : s.owner, folded: isNewRun ? false : s.folded, wide: isNewRun ? false : s.wide, navShown: isNewRun ? false : s.navShown }
     }),
   setFolded: (folded) => set(folded ? { folded, wide: false, navShown: false } : { folded }),
   setWide: (wide) => set({ wide }),
@@ -102,7 +112,7 @@ export const useBrowserStore = create<Store>((set) => ({
   releaseRun: (runId) =>
     set((s) => ({
       released: s.released.includes(runId) ? s.released : [...s.released, runId],
-      ...(s.run?.runId === runId ? { run: null, folded: false, wide: false, navShown: false } : {}),
+      ...(s.run?.runId === runId ? { run: null, folded: false, owner: null, wide: false, navShown: false } : {}),
     })),
 }))
 
@@ -115,3 +125,10 @@ export const paneRun = (s: Pick<Store, 'run' | 'flow'>): PanelRun | null =>
 
 /** Whether the browser pane is open on screen (not folded away). */
 export const browserOpen = (s: Pick<Store, 'run' | 'flow' | 'folded'>): boolean => paneRun(s) !== null && !s.folded
+
+/** Whether the browser is on screen at `path`: open, and the person is on the page it belongs to. */
+export const browserOnPage = (s: Pick<Store, 'run' | 'flow' | 'folded' | 'owner'>, path: string): boolean =>
+  browserOpen(s) && (!s.owner || s.owner === path)
+
+/** The browser of My applications leaves the sidebar as it is. */
+export const keepsNav = (owner: string | null): boolean => owner !== null && KEEP_NAV_OWNERS.includes(owner)

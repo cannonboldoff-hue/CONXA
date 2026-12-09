@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, MessageSquare, Pin, Play, Plus } from 'lucide-react'
+import { AppWindow, CalendarClock, MessageSquare, Pin, Play, Plus } from 'lucide-react'
 import { chatList, type ChatRow } from '@/api/conversationApi'
 import { ChatMenu } from '@/components/shell/ChatMenu'
 import { cn } from '@/lib/utils'
@@ -19,6 +19,7 @@ export function ChatNav({ rail }: { rail: boolean }) {
       <nav className="space-y-0.5 px-2" aria-label="Chat">
         <NavItem to="/chat" icon={Plus} label="New chat" rail={rail} exact />
         <NavItem to="/my-workflows" icon={Play} label="My workflows" rail={rail} />
+        <NavItem to="/my-applications" icon={AppWindow} label="My applications" rail={rail} />
         <NavItem to="/schedule" icon={CalendarClock} label="Schedule" rail={rail} />
       </nav>
       <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-3">

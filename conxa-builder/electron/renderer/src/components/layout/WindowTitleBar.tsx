@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useMatch, useNavigate } from 'react-router-dom'
+import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Copy, Info, Minus, PanelLeft, PanelRight, RefreshCw, Square, X } from 'lucide-react'
 import { usePageHeaderContext } from '@/contexts/PageHeaderContext'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useShellStore } from '@/store/shellStore'
-import { browserOpen, useBrowserStore } from '@/store/browserStore'
+import { browserOnPage, keepsNav, useBrowserStore } from '@/store/browserStore'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { IS_MAC, mod } from '@/lib/platform'
@@ -100,9 +100,10 @@ export function WindowTitleBar() {
   const navWidth = useShellStore((s) => s.navWidth)
   const toggleNav = useShellStore((s) => s.toggleNav)
   const browserRun = useBrowserStore((b) => b.run)
-  const browserFolded = useBrowserStore((b) => b.folded)
   const setBrowserFolded = useBrowserStore((b) => b.setFolded)
-  const browserOnScreen = useBrowserStore(browserOpen)
+  const { pathname } = useLocation()
+  const browserOnScreen = useBrowserStore((b) => browserOnPage(b, pathname))
+  const browserOwner = useBrowserStore((b) => b.owner)
   const editMatch = useMatch('/edit')
   const editSkillMatch = useMatch('/edit/:skillId')
   const inHumanEdit = Boolean(editMatch || editSkillMatch)
@@ -133,7 +134,7 @@ export function WindowTitleBar() {
         // Lines up with the full sidebar below; while the browser is open the sidebar steps aside
         // (or is only its rail), so this shrinks to its content too.
         // On a Mac the system's red/yellow/green buttons sit in the top-left corner, so leave room for them.
-        style={{ width: navCollapsed || browserOnScreen || inHumanEdit ? undefined : navWidth, ...(IS_MAC ? { paddingLeft: 78 } : {}) }}
+        style={{ width: navCollapsed || (browserOnScreen && !keepsNav(browserOwner)) || inHumanEdit ? undefined : navWidth, ...(IS_MAC ? { paddingLeft: 78 } : {}) }}
       >
         <img src={logoUrl} alt="" className="mr-1 size-5 shrink-0 rounded-[5px]" draggable={false} />
         <span className="mr-2 truncate text-sm font-semibold text-white">Conxa</span>
@@ -185,13 +186,17 @@ export function WindowTitleBar() {
         variant="ghost"
         size="sm"
         disabled={!browserRun}
-        aria-pressed={Boolean(browserRun && !browserFolded)}
-        title={browserFolded ? 'Show the browser' : 'Hide the browser'}
+        aria-pressed={browserOnScreen}
+        title={browserOnScreen ? 'Hide the browser' : 'Show the browser'}
         className={cn(
           'app-region-no-drag mr-2 gap-1.5 text-zinc-400 hover:bg-white/8 hover:text-white disabled:opacity-40',
-          browserRun && !browserFolded && 'bg-white/[0.07] text-white',
+          browserOnScreen && 'bg-white/[0.07] text-white',
         )}
-        onClick={() => setBrowserFolded(!browserFolded)}
+        onClick={() => {
+          // Away from the page the browser belongs to, the button takes the person back to it.
+          if (browserOwner && browserOwner !== pathname) navigate(browserOwner)
+          setBrowserFolded(browserOnScreen)
+        }}
       >
         <PanelRight className="size-4" />
         Browser

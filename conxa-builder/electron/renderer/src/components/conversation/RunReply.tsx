@@ -141,9 +141,12 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
           />
         ) : (<>
         <WorkflowForm workflow={found} values={values} onChange={setValues} />
-        {reply.tool === 'run' && reply.ask_first && loadAutoApprove() && (
-          <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so press Run now yourself. It will ask you once more just before that step.</p>
+        {reply.tool === 'run' && reply.ask_first && (
+          <p className="text-xs text-[#8e8e8e]">
+            This one can do something that cannot be undone{loadAutoApprove() ? ', so press Run now yourself' : ''}. It will ask you once more just before that step.
+          </p>
         )}
+        {active && <p role="status" className="text-xs text-[#8e8e8e]">Another workflow is running. Stop it or press Done on it first.</p>}
         <div className="flex gap-2">
           <Button
             variant="brand"
@@ -224,13 +227,16 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
       glyph={!finished ? 'run' : result?.ok ? 'ok' : 'fail'}
       title={!finished ? `Running ${run.workflow.name}` : result?.ok ? 'Finished' : 'Didn’t finish'}
       footer={!finished
-        ? <Button variant="outline" size="sm" onClick={() => void stop()}>Stop this run</Button>
+        ? <Button variant="outline" size="sm" disabled={run.stopState === 'stopping'} onClick={() => void stop()}>
+            {run.stopState === 'stopping' ? 'Stopping…' : 'Stop this run'}
+          </Button>
         : <>
             <Button variant="brand" size="sm" onClick={onDone}>Done</Button>
             <Button variant="outline" size="sm" onClick={onRunAgain}>Run again</Button>
           </>}
     >
       {steps}
+      {run.stopState === 'failed' && !finished && <p role="status" className="mt-2 text-xs text-status-warn">Stop did not reach the run yet. Press Stop again in a moment.</p>}
       {finished && result && !result.ok && result.reason && <p role="status" className="mt-2 text-[var(--text-primary)]">{result.reason}</p>}
       {result && <RunOutputs message={result.message} />}
       {files.map((f) => <div key={f} className="mt-2"><SavedFile path={f} /></div>)}

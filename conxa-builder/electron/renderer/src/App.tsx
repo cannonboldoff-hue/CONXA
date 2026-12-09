@@ -26,6 +26,7 @@ import { InspectorPage } from '@/pages/InspectorPage'
 import { HumanEditListPage } from '@/pages/HumanEditListPage'
 import { AppMapPage } from '@/pages/AppMapPage'
 import { MyWorkflowsPage } from '@/pages/MyWorkflowsPage'
+import { MyApplicationsPage } from '@/pages/MyApplicationsPage'
 import { MyWorkflowRunPage } from '@/pages/MyWorkflowRunPage'
 import { SchedulePage } from '@/pages/SchedulePage'
 import { ScheduleNewPage } from '@/pages/ScheduleNewPage'
@@ -401,6 +402,7 @@ export function App() {
             <Route path="/app-maps" element={<AppMapPage />} />
             <Route path="/publish" element={<Navigate to="/new" replace />} />
             <Route path="/my-workflows" element={<MyWorkflowsPage />} />
+            <Route path="/my-applications" element={<MyApplicationsPage />} />
             <Route path="/my-workflows/:workspaceId/:skill" element={<MyWorkflowRunPage />} />
             <Route path="/group-sign-in/:workspaceId/:skill" element={<GroupSignInPage />} />
             <Route path="/schedule" element={<SchedulePage />} />

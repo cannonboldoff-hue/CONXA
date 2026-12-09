@@ -125,10 +125,12 @@ export function applyDelta(current: Streaming, turnId: string, chunk: string): S
   return { turnId, text: chunk }
 }
 
-/** Where a message's `ts` places it, as a short clock time. Falls back to '' for a bad date. */
-export function clockTime(ts: string | undefined, locale?: string): string {
+/** Where a message's `ts` places it, as a short clock time; a message from another day also says the day, so old and
+ * new messages never look mixed. Falls back to '' for a bad date. */
+export function clockTime(ts: string | undefined, locale?: string, now: Date = new Date()): string {
   if (!ts) return ''
   const d = new Date(ts)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+  const time = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+  return d.toDateString() === now.toDateString() ? time : `${d.toLocaleDateString(locale, { month: 'short', day: 'numeric' })}, ${time}`
 }

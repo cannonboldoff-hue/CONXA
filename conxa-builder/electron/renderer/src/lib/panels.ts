@@ -105,7 +105,7 @@ export type BrowserLayout = { width: number }
  * Where the browser goes. While it is open navigation stays as the 56 px rail and the inspector strip
  * is not drawn; the conversation gets what is left of the window.
  */
-export function resolveBrowserLayout(i: { windowWidth: number }): BrowserLayout {
-  const room = i.windowWidth - NAV.rail - BROWSER.conversationMin
+export function resolveBrowserLayout(i: { windowWidth: number; navWidth?: number }): BrowserLayout {
+  const room = i.windowWidth - (i.navWidth ?? NAV.rail) - BROWSER.conversationMin
   return { width: Math.round(Math.min(i.windowWidth * BROWSER.fraction, room)) }
 }

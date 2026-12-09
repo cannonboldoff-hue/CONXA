@@ -77,6 +77,10 @@ test("clock time tolerates a bad date", () => {
   assert.equal(clockTime("not a date"), "");
   assert.equal(clockTime(undefined), "");
   assert.match(clockTime("2026-10-18T15:06:00Z", "en-US"), /\d/);
+  // A message from another day says the day; one from today shows only the time.
+  const now = new Date("2026-10-18T20:00:00");
+  assert.doesNotMatch(clockTime("2026-10-18T15:06:00", "en-US", now), /Oct/);
+  assert.match(clockTime("2026-10-17T15:06:00", "en-US", now), /Oct 17/);
 });
 
 // WF-12 12.7: "Edit and resend" and "New conversation".

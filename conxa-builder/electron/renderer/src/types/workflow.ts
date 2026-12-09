@@ -155,7 +155,7 @@ export type StepEditorDTO = {
    * `extract` step reads. Empty or null when the step has none. */
   run_if?: { input?: string; op?: string; value?: string }
   on_missing?: string | null
-  extract?: { source?: string; attribute?: string; pattern?: string; shape?: string; max_rows?: number }
+  extract?: { source?: string; attribute?: string; pattern?: string; shape?: string; max_rows?: number; below_heading?: boolean }
   entity_binding?: Record<string, unknown>
   /** Read-only visibility additions — the 2026-07-10 Human Edit vs. Skill Package redesign.
    * None of these accept edits; patch_gate.py (conxa_compile/editor) is the sole write path. */

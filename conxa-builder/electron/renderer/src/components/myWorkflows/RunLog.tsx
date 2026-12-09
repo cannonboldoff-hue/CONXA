@@ -98,7 +98,12 @@ export function RunLog({ onDone, onRunAgain, progress }: {
 
       <div className="flex gap-2">
         {!finished && (
-          <Button variant="outline" size="sm" onClick={() => void stop()}>Stop this run</Button>
+          <Button variant="outline" size="sm" disabled={run.stopState === 'stopping'} onClick={() => void stop()}>
+            {run.stopState === 'stopping' ? 'Stopping…' : 'Stop this run'}
+          </Button>
+        )}
+        {run.stopState === 'failed' && !finished && (
+          <p role="status" className="self-center text-xs text-status-warn">Stop did not reach the run yet. Press Stop again in a moment.</p>
         )}
         {finished && !ask && (
           <>
