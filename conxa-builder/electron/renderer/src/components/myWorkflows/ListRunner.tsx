@@ -34,6 +34,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
   const [path, setPath] = useState('')
   const [file, setFile] = useState<ListFile>()
   const [match, setMatch] = useState<Record<string, string>>({})
+  const [guessed, setGuessed] = useState<Record<string, string>>({}) // fields whose column Conxa only guessed, until the person picks
   const [readings, setReadings] = useState<Readings>({})
   const [checked, setChecked] = useState<ListStart>()
   const [progress, setProgress] = useState<ListProgress>()
@@ -70,6 +71,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
     setPath(from)
     setFile(opened)
     setMatch(opened.match)
+    setGuessed(Object.fromEntries(Object.entries(opened.how).filter(([, h]) => h === 'similar' || h === 'values').map(([f, h]) => [f, h === 'values' ? 'from what is in the column' : 'from a similar name'])))
     setReadings(opened.readings)
     setChecked(undefined)
     setProgress(undefined)
@@ -136,8 +138,9 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
     if (!initialPath || opened.current) return
     opened.current = true
     void attempt('reading', async () => {
-      let { match: columns, readings: how } = await load(initialPath)
-      if (!auto) return
+      const first = await load(initialPath)
+      let { match: columns, readings: how } = first
+      if (!auto || Object.values(first.how).some((h) => h === 'similar' || h === 'values')) return   // a guess waits for the person
       const gap = () => workflow.inputs.some((i) => !i.optional && !columns[i.name])
       if (gap()) {
         ;({ match: columns, readings: how } = await suggestColumns(workflow, initialPath))
@@ -151,6 +154,9 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPath])
+
+  // A column Conxa only guessed is never used until the person has looked at it.
+  const unsure = workflow.inputs.some((i) => guessed[i.name] && match[i.name])
 
   const state = progress ?? (checked?.problems.length ? undefined : (checked as ListProgress | undefined))
 
@@ -175,6 +181,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
                 value={match[i.name] ?? ''}
                 disabled={busy !== ''}
                 onChange={(e) => {
+                  setGuessed(({ [i.name]: _unsure, ...rest }) => rest)
                   setMatch((m) => ({ ...m, [i.name]: e.target.value }))
                   setReadings(({ [i.name]: _gone, ...rest }) => rest)
                   setChecked(undefined)
@@ -189,6 +196,15 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
                 ))}
               </select>
             </label>
+          ))}
+          {workflow.inputs.filter((i) => guessed[i.name] && match[i.name]).map((i) => (
+            <p key={`guess-${i.name}`} className="text-sm text-amber-400">
+              Please check “{i.label || i.name.replace(/_/g, ' ')}”: Conxa picked “{match[i.name]}” {guessed[i.name]}.{' '}
+              <button type="button" className="underline" onClick={() => setGuessed(({ [i.name]: _unsure, ...rest }) => rest)}>Looks right</button>
+            </p>
+          ))}
+          {workflow.inputs.filter((i) => file.warnings[i.name] && match[i.name] === file.match[i.name]).map((i) => (
+            <p key={`warn-${i.name}`} className="text-sm text-amber-400">{file.warnings[i.name]}</p>
           ))}
           {workflow.inputs.filter((i) => readings[i.name]).map((i) => (
             <label key={`reading-${i.name}`} className="flex items-center justify-between gap-3 text-sm text-[#a3a3a3]">
@@ -215,7 +231,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={() => check(false)}>
+            <Button type="button" size="sm" variant="outline" disabled={busy !== '' || unsure} onClick={() => check(false)}>
               Check the list
             </Button>
             <Button
@@ -243,8 +259,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
               <label className="flex items-center gap-1">
                 <input type="checkbox" checked={weekdays} onChange={(e) => setWeekdays(e.target.checked)} /> Weekdays only
               </label>
-              <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={schedule}>Choose the folder and schedule</Button>
-              <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={scheduleOnArrival}>Run when a new list arrives</Button>
+              <Button type="button" size="sm" variant="outline" disabled={busy !== '' || unsure} onClick={schedule}>Choose the folder and schedule</Button>
+              <Button type="button" size="sm" variant="outline" disabled={busy !== '' || unsure} onClick={scheduleOnArrival}>Run when a new list arrives</Button>
             </div>
             {scheduled && <p role="status" className="text-sm text-[#e8e6e3]">{scheduled}</p>}
           </div>

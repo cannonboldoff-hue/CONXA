@@ -11,6 +11,10 @@ export type ListFile = {
   sample: Record<string, string>[]
   match: Record<string, string>
   matched_by: 'saved' | 'names'
+  /** Per field: "saved" or "name" are sure; "similar" or "values" are a guess Conxa wants the person to look at. */
+  how: Record<string, 'saved' | 'name' | 'similar' | 'values'>
+  /** Per field: why the chosen column looks wrong, in plain words. */
+  warnings: Record<string, string>
   readings: Readings
   /** What tidying changed (extra spaces, capital letters in codes), with a few examples. */
   tidied: { cells: number; examples: { row: number; label: string; from: string; to: string }[] }

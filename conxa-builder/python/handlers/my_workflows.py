@@ -536,18 +536,31 @@ class MyWorkflowsMixin:
         return skip, overrides
 
     def cmd_list_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Read the file and match columns from what is already known. Nothing is sent anywhere."""
-        from conxa_compile import run_list
+        """Read the file and match columns from what is already known: the person's earlier choice, then the same
+        names, then close names and what is inside the columns. Nothing is sent anywhere."""
+        from conxa_compile import list_match, run_list
 
         flow, headers, rows = self._list_target(payload)
         saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
         known = saved.get("headers") == headers
-        match = run_list.read_match(saved.get("match"), headers, flow["inputs"]) if known else run_list.guess(headers, flow["inputs"])
-        readings = (saved.get("readings") or {}) if known else {}
+        # A saved choice still holds for every column that is still in the file, even if others came or went.
+        match = run_list.read_match(saved.get("match"), headers, flow["inputs"])
+        how = dict.fromkeys(match, "saved")
+        if not known:   # the same file as last time keeps exactly what the person chose, including "Not in the list"
+            for name, column in run_list.guess(headers, flow["inputs"]).items():
+                if name not in match and column not in match.values():
+                    match[name], how[name] = column, "name"
+            for name, got in list_match.suggest(headers, rows, flow["inputs"], taken=match).items():
+                match[name], how[name] = got["column"], "name" if got["level"] == "high" else got["how"]
+        saved_readings = saved.get("readings") or {}
+        readings = saved_readings if known else {f: r for f, r in saved_readings.items() if f in match and saved.get("match", {}).get(f) == match[f]}
         return {"headers": headers, "rows": len(rows), "sample": rows[:3], "match": match,
                 "matched_by": "saved" if known else "names",
+                # "saved", "name" (sure), or "similar" / "values" (a guess the person should look at).
+                "how": how,
+                "warnings": list_match.warnings(rows, match, flow["inputs"]),
                 # Dates and numbers the code is sure about, unless the person already confirmed them for this file.
-                "readings": readings or run_list.guess_readings(rows, match),
+                "readings": {**run_list.guess_readings(rows, match), **readings},
                 # What was tidied (spaces, letter case of codes), so the person can see it was only that.
                 "tidied": run_list.tidied(rows, match, flow["inputs"])}
 

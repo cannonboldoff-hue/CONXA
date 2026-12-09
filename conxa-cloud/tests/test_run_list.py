@@ -139,7 +139,9 @@ def test_a_list_runs_row_by_row_from_the_app_and_remembers_the_column_match(monk
     who = {"path": str(path), "workspace_id": "w", "skill": "pay"}
 
     opened = app.cmd_list_open(who, "1")
-    assert (opened["rows"], opened["match"], opened["headers"]) == (2, {}, ["Bill", "Total"])
+    # No model: "Bill" and "Total" are known synonyms of the two fields.
+    assert (opened["rows"], opened["match"], opened["headers"]) == (2, {"invoice_number": "Bill", "amount": "Total"}, ["Bill", "Total"])
+    assert opened["how"] == {"invoice_number": "name", "amount": "name"}
     assert app.cmd_list_start({**who, "match": {"invoice_number": "Bill"}}, "2")["problems"][0] == {"row": 1, "missing": ["amount"]}
     assert sent == []   # a bad row anywhere means nothing runs
 
@@ -290,3 +292,16 @@ def test_a_utf16_file_is_read_and_a_binary_one_refused(tmp_path):
     path.write_bytes("Client\tAmount\nAcme\t5\n".encode("utf-16-le"))
     with pytest.raises(run_list.ListError, match="not a text list"):
         run_list.read_table(path)
+
+
+def test_a_saved_match_still_holds_for_columns_that_are_still_there(monkeypatch, tmp_path):
+    app, _ = _app(monkeypatch, tmp_path, [{"content": [{"type": "text", "text": "Done."}]}])
+    first = _csv(tmp_path, "Bill,Total\nINV-1,5\n", "first.csv")
+    who = {"workspace_id": "w", "skill": "pay"}
+    app.cmd_list_start({**who, "path": str(first), "match": {"invoice_number": "Bill", "amount": "Total"}}, "1")
+
+    # Next month: one column added and "Total" renamed to something close but not the same.
+    second = _csv(tmp_path, "Bill,Extra,Grand Total\nINV-2,x,6\n", "second.csv")
+    opened = app.cmd_list_open({**who, "path": str(second)}, "2")
+    assert opened["match"] == {"invoice_number": "Bill", "amount": "Grand Total"}
+    assert opened["how"] == {"invoice_number": "saved", "amount": "name"} and opened["matched_by"] == "names"
