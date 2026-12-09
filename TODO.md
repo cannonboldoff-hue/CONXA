@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 6 |
-| PILOT — P1 · Should fix | Before pilot | 19 |
+| PILOT — P1 · Should fix | Before pilot | 20 |
 | PILOT — P2 · Verify live & polish | Before pilot | 12 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 20 |
-| **Total** | | **84** |
+| **Total** | | **85** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -36,12 +36,13 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Plan] LF-7 Chat.** M. A new engine host release (it must bundle the MCP client or scheduled runs fail; also UPD-GATE-1: the scheduler daemon spawns its own exe, so scheduled runs never pick up a staged host update and need their own respawn path). Try with a real model including a small local one. Force the reply shape with a schema where the model server supports it. Rename the old Execute chat meter. **Done when:** chat never receives run results and a small model can only produce a valid tool call (checked live).
 
-## PILOT — P1: Should fix before the pilot (19 items)
+## PILOT — P1: Should fix before the pilot (20 items)
 
 Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day plan the pilot needs, and the signing and legal items.
 
 
 - **[Run] LIVE-1 Live re-test of the 2026-12-09 easy-level fixes (Part 2 and Part 3 reports).** M. Built, unit-tested, not yet seen live: ask before an irreversible step in a watched released run (`computer_runtime.run_workflow`, `_GUARD_PENDING`), the star/space field-name rule and element-wide saved answers, the extract anchors fix, approve after calibration, run `reason` sentence, audit kinds. **Open, cause not proven:** BUG-18 may also need a "wait until the page is quiet" before a destructive click (GitHub's name check); BUG-14 saved GitHub sign-in expiring within minutes (check the test copy loads the saved state, `handlers/protocol.py:194-214`); BUG-06 run audit still showing 0.1.0 when a pack lacks `skill_pack_version` (`runtime/app/server.js:1412`); BUG-15 stale "Your answers added N steps" summary after Dismiss (`compile_flow.py::_flow_post_summary`); UX-02 live step lines should use the workflow card's plain step names (`plain_log.py`). **Done when:** WF-E3a released run 3 of 3 creates the repository after one "Yes, go ahead", approve reaches Fleet on the first try, and WF-E2c passes with a different search word.
+- **[Run] LIVE-2 Live re-test and leftovers from the 2026-12-10 easy-level findings.** M. Built and unit-tested, not seen live: Stop waking a sign-in wait, watched runs asking only for visited apps, the "Waiting for you" card line, a confirm-before step asking in a person's run (WF-E3a), the dismiss-click question (BUG-08 PR workflow), the readable audit page with one end line per run (run id shared by the computer and the runtime), the "Released · recent runs failing" badge, and "I meant the table or list under it" on a heading read (BUG-04). **Not built:** (1) UX-02 re-check that Run reuses one chat; UX-04 re-check the Recent runs text. **Manual:** confirm the Company plan and ₹19,999 renewal were not charged without a payment; check the Dec 8 chat AI entry; re-record WF-E1b and WF-E2b; record E2a, E3b, E3c. **Done when:** the Easy tier passes 3 of 3 per workflow.
 - **[Plan] LF-9 Rules and the test set (also EXEC-75, EXEC-76).** XL. Wire the new rules (dates and numbers in the site's shape, table row across pages, page ready, cookie notices, download arrived) into step execution. Report the page shape of unknown failures once the admin's consent is on. Record the ~50 test workflows and run them nightly on a Windows machine, a Mac and an 8 GB laptop. Two small rule gaps: popup button labels and titles in non-Latin scripts have no signature (EXEC-75, `fork.js` and `outcome_fork.py` together with `decision_surface_cases.json`); a download link that answers 404 waits the full 120 s (EXEC-76, `download_observed`). **Done when:** a nightly scoreboard exists and every rule has fixture tests.
 
 - **[Plan] LF-6 Ask during a run, and the failure choice (also EXEC-21 leftovers, EXEC-50/51/52, BUILD-125, CLOUD-23).** XL. Left:

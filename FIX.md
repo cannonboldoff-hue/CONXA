@@ -2,6 +2,36 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Stop works while a run waits for you to sign in, and the card says so — 2026-12-10**
+A run that was waiting for a sign-in showed only "Getting started…" for ten minutes, and pressing Stop did nothing. It now tells you which website to sign in to, Stop ends the wait straight away, and a run only asks you to sign in to the websites its workflow really uses (the euro-rate workflow no longer opens GitHub).
+— 2026-12-10
+
+**A "confirm before" step now asks you instead of failing — 2026-12-10**
+Workflows like "Create repository" stopped with "Something went wrong at this step" and never asked the question they promised. They now show "Go ahead?" with Yes and No, and a Yes carries on. Saved files are also copied to a "Conxa" folder inside Downloads, named after the workflow, so you can find them.
+— 2026-12-10
+
+**Pop-ups that only show once now get a question — 2026-12-10**
+A step that clicks "Not now" or "Close" on a one-time pop-up passed its test but failed on every real run, because the pop-up was gone the second time. The app now asks "Should it be skipped when that is not there?" while you answer questions, and after a failed test it points out other steps that could fail the same way. The "I checked, it worked" button on a test now always shows what you should check first.
+— 2026-12-10
+
+**A released workflow that keeps failing now says so — 2026-12-10**
+After you sent a workflow to your admin and it was released, the list still showed a calm "Approved · released" even when every real run failed. It now shows "Released · recent runs failing" once the last three runs on your computer have all failed. The audit page also lists each run once, not two or three times.
+— 2026-12-10
+
+**You can say "I meant the table under it" when a read grabbed a heading — 2026-12-10**
+A workflow meant to save a forecast table sometimes saved only the title above it, and the only fix was to record again. The question now has a third answer, "I meant the table or list under it", and the workflow then reads every row of the table just below that heading.
+— 2026-12-10
+
+**The company dashboard and audit page read in plain words — 2026-12-10**
+The dashboard no longer says "Released" before you release a workflow, no longer says "Mostly good" above a failed-run count, and says "1 person" instead of "1 people". Each run in the audit page is one sentence ("Ria's run of 'quote' did not finish: it needed a sign-in") with the technical details one click away. Chat messages from earlier days now show the date, and People lists groups with commas.
+— 2026-12-10
+
+**A new "My applications" button shows where you are signed in — 2026-12-10**
+In Chat, under "My workflows", there is now a "My applications" button. It lists every application your workflows use. Each application has its own "Check" button (it spins until the answer is in, and you can check several at once), its own "Sign in" button, and a "Last checked" time; each group also has "Check all". A check really visits the website to see if you are still signed in, and Conxa does this for every application once each time it starts. When you sign in, the browser slides in beside the page with the left menu still open. Click any other button on the left and the browser tucks away; come back to "My applications" (or to the chat a browser belongs to) and it is there again.
+— 2026-12-10**
+In Chat, under "My workflows", there is now a "My applications" button. It lists every application your workflows use and says whether this computer is signed in to each. Press "Sign in" and the browser slides in beside the page, narrower, and the left menu stays open. Sign in there and it is saved. Click any other button on the left and the browser tucks away so you see that page; come back to "My applications" (or to the chat a browser belongs to) and the browser is there again.
+— 2026-12-10
+
 **You can sign in during a test, then it carries on — 2026-12-10**
 While a test ran, the built-in browser was locked, so when a sign-in page appeared (at the start or because a session ran out halfway) you could not click anything and the test just ended. The sign-in page is now unlocked for you, the test waits while you sign in, then locks the page again and continues from where it stopped. If you do not sign in within ten minutes, the test stops with the usual "sign in, then run again" message.
 — 2026-12-10
