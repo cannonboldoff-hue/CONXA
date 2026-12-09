@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import type { MyWorkflow } from '@/api/myWorkflowsApi'
-import { openList, scheduleList, startList, stepList, suggestColumns, type ListFile, type ListProgress, type ListStart, type Reading, type Readings } from '@/api/runListApi'
+import { openList, scheduleList, startList, stepList, suggestColumns, type ListChoices, type ListFile, type ListProgress, type ListStart, type Reading, type Readings } from '@/api/runListApi'
 import { errorMessage } from '@/api/workflowApi'
 import { Button } from '@/components/ui/button'
 
@@ -37,6 +37,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
   const [readings, setReadings] = useState<Readings>({})
   const [checked, setChecked] = useState<ListStart>()
   const [progress, setProgress] = useState<ListProgress>()
+  const [skip, setSkip] = useState<number[]>([])
+  const [fixes, setFixes] = useState<Record<string, Record<string, string>>>({})
   const [busy, setBusy] = useState<'' | 'reading' | 'running'>('')
   const [problem, setProblem] = useState('')
   const [at, setAt] = useState('08:00')
@@ -71,6 +73,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
     setReadings(opened.readings)
     setChecked(undefined)
     setProgress(undefined)
+    setSkip([])
+    setFixes({})
     setScheduled('')
     return opened
   }
@@ -98,10 +102,20 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
       setScheduled(`Every time a new list lands in ${done.folder}, it will be run, even when Conxa is closed.${done.running ? '' : ' Open Conxa again if it does not start.'}`)
     })
 
-  const check = (restart: boolean) =>
+  const choices = (rows: number[]): ListChoices => ({
+    skip_rows: rows,
+    overrides: Object.fromEntries(
+      Object.entries(fixes)
+        .map(([row, f]) => [row, Object.fromEntries(Object.entries(f).filter(([, v]) => v.trim()))] as const)
+        .filter(([, f]) => Object.keys(f).length),
+    ),
+  })
+
+  const check = (restart: boolean, leaveOut: number[] = skip) =>
     attempt('reading', async () => {
       setProgress(undefined)
-      setChecked(await startList(workflow, path, match, readings, restart))
+      setSkip(leaveOut)
+      setChecked(await startList(workflow, path, match, readings, restart, choices(leaveOut)))
     })
 
   const run = (batchId: string) =>
@@ -194,6 +208,12 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
               </select>
             </label>
           ))}
+          {file.tidied.cells > 0 && (
+            <p className={muted}>
+              Conxa tidied {file.tidied.cells} {file.tidied.cells === 1 ? 'cell' : 'cells'} (extra spaces, capital letters in codes). Nothing else was changed.
+              {file.tidied.examples.map((e) => ` Row ${e.row}, ${e.label}: “${e.from}” becomes “${e.to}”.`).join('')}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={() => check(false)}>
               Check the list
@@ -229,12 +249,57 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
             {scheduled && <p role="status" className="text-sm text-[#e8e6e3]">{scheduled}</p>}
           </div>
 
+          {skip.length > 0 && (
+            <p className={muted}>
+              Left out: row {skip.join(', ')}. These will not run.{' '}
+              <button type="button" className="underline" disabled={busy !== ''} onClick={() => { setSkip([]); setChecked(undefined) }}>
+                Put them back
+              </button>
+            </p>
+          )}
+
           {checked && checked.problems.length > 0 && (
-            <div role="alert" className="text-sm text-amber-400">
-              <p>Nothing was run. {checked.problem_rows} rows need a look:</p>
-              {checked.problems.slice(0, 5).map((p) => (
-                <p key={p.row}>Row {p.row}: {p.unreadable ?? p.missing.join(', ')}</p>
+            <div role="alert" className="space-y-2 text-sm text-amber-400">
+              <p>
+                Nothing was run. {checked.problem_rows} {checked.problem_rows === 1 ? 'row needs' : 'rows need'} a look
+                {(checked.problem_rows ?? 0) > checked.problems.length && ` (the first ${checked.problems.length} are shown)`}. Type a
+                corrected value, or leave the row out.
+              </p>
+              {checked.problems.map((p) => (
+                <div key={p.row} className="space-y-1 rounded-md border border-white/[0.08] p-2">
+                  <p>
+                    Row {p.row}:{' '}
+                    {p.unreadable ??
+                      [p.missing.length ? `nothing in ${p.missing.join(', ')}` : '', ...(p.invalid ?? []).map((i) => `${i.label} “${i.value}” ${i.reason}`)]
+                        .filter(Boolean)
+                        .join('; ')}
+                  </p>
+                  {(p.invalid ?? []).map((i) => (
+                    <label key={i.field} className="flex items-center justify-between gap-3 text-[#a3a3a3]">
+                      <span>{i.label}, row {p.row}</span>
+                      <input
+                        className="rounded-md border border-white/10 bg-[#111] px-2 py-1 text-[#e8e6e3]"
+                        value={fixes[String(p.row)]?.[i.field] ?? ''}
+                        placeholder="Type the right value"
+                        onChange={(e) => setFixes((f) => ({ ...f, [String(p.row)]: { ...f[String(p.row)], [i.field]: e.target.value } }))}
+                      />
+                    </label>
+                  ))}
+                  <Button type="button" size="sm" variant="ghost" disabled={busy !== ''} onClick={() => check(false, [...new Set([...skip, p.row])])}>
+                    Leave this row out
+                  </Button>
+                </div>
               ))}
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={busy !== ''} onClick={() => check(false)}>
+                  Check again
+                </Button>
+                {(checked.problem_numbers?.length ?? 0) > 1 && (
+                  <Button type="button" size="sm" variant="ghost" disabled={busy !== ''} onClick={() => check(false, [...new Set([...skip, ...(checked.problem_numbers ?? [])])])}>
+                    Leave all {checked.problem_numbers?.length} rows out
+                  </Button>
+                )}
+              </div>
             </div>
           )}
 
@@ -243,6 +308,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
               <p>
                 {state.done} of {state.total} finished
                 {state.failed > 0 && `, ${state.failed} did not`}
+                {(state.skipped ?? 0) > 0 && `, ${state.skipped} left out by you`}
                 {state.remaining > 0 && `, ${state.remaining} still to run`}.
               </p>
               {state.unknown.length > 0 && busy !== 'running' && (

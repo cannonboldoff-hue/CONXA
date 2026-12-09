@@ -521,6 +521,20 @@ class MyWorkflowsMixin:
             raise _CommandError("list_problem", str(exc)) from exc
         return flow, headers, rows
 
+    @staticmethod
+    def _list_choices(payload: dict[str, Any], rows: list[Any], inputs: list[dict[str, Any]]) -> tuple[set[int], dict[str, dict[str, str]]]:
+        """The rows the person left out and the values they typed in; anything that is not a real row or field is dropped.
+        A secret field is never taken: what is typed here is kept in the list's journal on this computer."""
+        skip = {n for n in payload.get("skip_rows") or [] if isinstance(n, int) and 1 <= n <= len(rows)}
+        names = {f["name"] for f in inputs if not f.get("sensitive")}
+        overrides: dict[str, dict[str, str]] = {}
+        for n, fields in (payload.get("overrides") or {}).items():
+            if isinstance(fields, dict) and str(n).isdigit() and 1 <= int(n) <= len(rows):
+                got = {k: v[:200] for k, v in fields.items() if k in names and isinstance(v, str)}
+                if got:
+                    overrides[str(int(n))] = got
+        return skip, overrides
+
     def cmd_list_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Read the file and match columns from what is already known. Nothing is sent anywhere."""
         from conxa_compile import run_list
@@ -533,7 +547,9 @@ class MyWorkflowsMixin:
         return {"headers": headers, "rows": len(rows), "sample": rows[:3], "match": match,
                 "matched_by": "saved" if known else "names",
                 # Dates and numbers the code is sure about, unless the person already confirmed them for this file.
-                "readings": readings or run_list.guess_readings(rows, match)}
+                "readings": readings or run_list.guess_readings(rows, match),
+                # What was tidied (spaces, letter case of codes), so the person can see it was only that.
+                "tidied": run_list.tidied(rows, match, flow["inputs"])}
 
     def cmd_list_suggest(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The person asked the Running AI which column is which. It sees the column names and three rows."""
@@ -562,13 +578,14 @@ class MyWorkflowsMixin:
         flow, headers, rows = self._list_target(payload)
         match = run_list.read_match(payload.get("match"), headers, flow["inputs"])
         readings = run_list.read_readings(payload.get("readings"), flow["inputs"])
-        problems = run_list.check(rows, match, flow["inputs"], readings)
+        skip, overrides = self._list_choices(payload, rows, flow["inputs"])
+        problems = run_list.check(rows, match, flow["inputs"], readings, skip, overrides)
         if problems:
-            return {"problems": problems[:20], "problem_rows": len(problems)}
+            return {"problems": problems[:20], "problem_rows": len(problems), "problem_numbers": [p["row"] for p in problems]}
         try:
             batch = run_list.open_batch(cr.home() / "lists", str(payload.get("path")), flow["workspace_id"],
                                         flow["skill"], match, restart=bool(payload.get("restart")), readings=readings,
-                                        inputs=flow["inputs"])
+                                        inputs=flow["inputs"], skip=skip, overrides=overrides)
         except (run_list.ListError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
         saved = _saved_matches()

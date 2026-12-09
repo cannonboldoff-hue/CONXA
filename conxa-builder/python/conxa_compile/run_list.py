@@ -128,13 +128,16 @@ def read_match(reply: Any, headers: list[str], inputs: list[dict[str, Any]]) -> 
 
 
 def values(row: dict[str, str], match: dict[str, str], readings: dict[str, dict[str, str]] | None = None,
-           fields: dict[str, dict[str, Any]] | None = None) -> dict[str, str]:
+           fields: dict[str, dict[str, Any]] | None = None, override: dict[str, str] | None = None) -> dict[str, str]:
     """What each field is given. The cell is tidied first (``list_clean.tidy``: spaces, the case of a PAN, Excel's
     ".0"); a field with a confirmed reading is then turned into one plain form (a date as YYYY-MM-DD, a number
-    as 1234.56); a value that does not fit its reading is a ``ListError`` (see ``check``)."""
+    as 1234.56); a value that does not fit its reading is a ``ListError`` (see ``check``). ``override`` is what the
+    person typed in place of a cell; it goes through the same steps."""
     out = {}
-    for name, column in match.items():
-        cell = list_clean.tidy(row.get(column) or "", (fields or {}).get(name))
+    override = override or {}
+    for name in [*match, *(k for k in override if k not in match)]:
+        raw = override[name] if name in override else row.get(match.get(name) or "")
+        cell = list_clean.tidy(raw or "", (fields or {}).get(name))
         if cell:
             out[name] = normalize(cell, readings[name]) if readings and name in readings else cell
     return out
@@ -148,21 +151,44 @@ def field_defs(inputs: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]
 
 
 def check(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[str, Any]],
-          readings: dict[str, dict[str, str]] | None = None) -> list[dict[str, Any]]:
+          readings: dict[str, dict[str, str]] | None = None, skip: Any = (),
+          overrides: dict[str, dict[str, str]] | None = None) -> list[dict[str, Any]]:
+    """Every row that cannot run as it is, with why: a needed value is missing, or one does not fit its field
+    (``invalid``), or a date or number cannot be read (``unreadable``). Rows the person left out are not checked."""
     needed = [f for f in inputs if not f.get("optional")]
     labels = {f["name"]: f.get("label") or f["name"] for f in inputs}
     fields = field_defs(inputs)
     problems = []
     for n, row in enumerate(rows, 1):
+        if n in skip:
+            continue
         try:
-            have = values(row, match, readings, fields)
+            have = values(row, match, readings, fields, (overrides or {}).get(str(n)))
         except ListError as exc:
             problems.append({"row": n, "missing": [], "unreadable": str(exc)})
             continue
         missing = [labels[f["name"]] for f in needed if f["name"] not in have]
-        if missing:
-            problems.append({"row": n, "missing": missing})
+        invalid = [{"field": name, "label": labels.get(name, name), "value": value[:30], "reason": why}
+                   for name, value in have.items() if (why := list_clean.problem(value, fields.get(name)))]
+        if missing or invalid:
+            problems.append({"row": n, "missing": missing, **({"invalid": invalid} if invalid else {})})
     return problems
+
+
+def tidied(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[str, Any]]) -> dict[str, Any]:
+    """What tidying changed, so the person can see it: a count and a few examples. A secret column is never shown."""
+    fields = field_defs(inputs)
+    labels = {f["name"]: f.get("label") or f["name"] for f in inputs}
+    count, examples = 0, []
+    for n, row in enumerate(rows, 1):
+        for name, column in match.items():
+            before = row.get(column) or ""
+            after = list_clean.tidy(before, fields.get(name))
+            if after != before and not (fields.get(name) or {}).get("sensitive"):
+                count += 1
+                if len(examples) < 5:
+                    examples.append({"row": n, "label": labels.get(name, name), "from": before[:40], "to": after[:40]})
+    return {"cells": count, "examples": examples}
 
 
 # ── dates and numbers: the same text can mean two things, so a person confirms how this file writes them ──
@@ -313,6 +339,17 @@ class Batch:
             raise ListError("The file changed since this list started. Open it again.")
         return read_table(path)
 
+    def set_choices(self, skip: Any, overrides: dict[str, dict[str, str]] | None) -> None:
+        """The rows the person left out and the values they typed in. A row that has started keeps what it ran
+        with; a row left out earlier and not now is put back."""
+        state = self.data["rows"]
+        for n, got in list(state.items()):
+            if got["state"] == "skipped" and int(n) not in skip:
+                del state[n]
+        for n in skip:
+            state.setdefault(str(n), {"state": "skipped", "details": "Left out by you."})
+        self.data["overrides"] = {n: v for n, v in (overrides or {}).items() if n not in state}
+
     def _save(self) -> None:
         self.journal.parent.mkdir(parents=True, exist_ok=True)
         _write(self.journal, json.dumps(self.data))
@@ -322,7 +359,7 @@ class Batch:
         states = [r["state"] for r in rows.values()]
         return {
             "batch_id": self.id, "total": self.data["total"], "done": states.count("done"),
-            "failed": states.count("failed"), "remaining": self.data["total"] - len(rows),
+            "failed": states.count("failed"), "skipped": states.count("skipped"), "remaining": self.data["total"] - len(rows),
             # Started and never finished: Conxa closed under it. It may or may not have happened.
             "unknown": sorted(int(n) for n, r in rows.items() if r["state"] == "started"),
             "results_path": self.data.get("results_path", ""),
@@ -337,7 +374,8 @@ class Batch:
             return {**self.summary(), "row": None, "ok": True, "stopped": None}
         state[str(number)] = {"state": "started"}
         self._save()   # before the run: whatever happens next, this row is not run again
-        result = run(values(rows[number - 1], self.data["match"], self.data.get("readings"), self.data.get("fields")))
+        result = run(values(rows[number - 1], self.data["match"], self.data.get("readings"), self.data.get("fields"),
+                         self.data.get("overrides", {}).get(str(number))))
         ok = bool(result.get("ok"))
         said = str(result.get("message") or "").strip().split("\n", 1)[0][:500]
         needs_choice = result.get("kind") in ("ambiguous", "element_changed")
@@ -365,7 +403,8 @@ class Batch:
         return {**self.summary(), "row": number, "ok": ok, "stopped": stopped}
 
     def _write_results(self, headers: list[str], rows: list[dict[str, str]]) -> None:
-        words = {"done": "finished", "failed": "did not finish", "started": "not known: check by hand"}
+        words = {"done": "finished", "failed": "did not finish", "started": "not known: check by hand",
+                 "skipped": "left out by you"}
         lines: list[str] = []
 
         class _Out:
@@ -395,7 +434,8 @@ def _sha(path: Path) -> str:
 
 def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dict[str, str], *,
                restart: bool = False, readings: dict[str, dict[str, str]] | None = None,
-               inputs: list[dict[str, Any]] | None = None) -> Batch:
+               inputs: list[dict[str, Any]] | None = None, skip: Any = (),
+               overrides: dict[str, dict[str, str]] | None = None) -> Batch:
     """The same file, workflow, match and readings is the same list: reopening it carries on where it was.
     ``inputs`` (the workflow's fields) is not part of that identity: a list already started keeps the tidying
     it began with."""
@@ -412,5 +452,6 @@ def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dic
         batch = Batch(journal, {"path": str(path), "file_sha": sha, "workspace_id": workspace_id, "skill": skill,
                                 "match": match, "readings": readings, "fields": field_defs(inputs),
                                 "total": len(rows), "rows": {}})
+    batch.set_choices(set(skip), overrides)
     batch._save()
     return batch

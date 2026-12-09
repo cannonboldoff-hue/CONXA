@@ -12,18 +12,30 @@ export type ListFile = {
   match: Record<string, string>
   matched_by: 'saved' | 'names'
   readings: Readings
+  /** What tidying changed (extra spaces, capital letters in codes), with a few examples. */
+  tidied: { cells: number; examples: { row: number; label: string; from: string; to: string }[] }
 }
 export type ListProgress = {
   batch_id: string
   total: number
   done: number
   failed: number
+  skipped?: number
   remaining: number
   unknown: number[]
   results_path: string
   stopped?: string | null
 }
-export type ListStart = Partial<ListProgress> & { problems: { row: number; missing: string[]; unreadable?: string }[]; problem_rows?: number }
+export type ListProblem = {
+  row: number
+  missing: string[]
+  unreadable?: string
+  /** A value that is there but does not fit its field, with why in plain words. */
+  invalid?: { field: string; label: string; value: string; reason: string }[]
+}
+export type ListStart = Partial<ListProgress> & { problems: ListProblem[]; problem_rows?: number; problem_numbers?: number[] }
+/** What the person settled: rows to leave out, and values typed in place of a cell (row number -> field -> value). */
+export type ListChoices = { skip_rows: number[]; overrides: Record<string, Record<string, string>> }
 
 const target = (w: MyWorkflow, path: string) => ({ workspace_id: w.workspace_id, skill: w.skill, path })
 
@@ -32,8 +44,8 @@ export const openList = (w: MyWorkflow, path: string) => cmd<ListFile>('list_ope
 /** Sends the column names and the first three rows to the Running AI. */
 export const suggestColumns = (w: MyWorkflow, path: string) => cmd<{ match: Record<string, string>; readings: Readings }>('list_suggest', target(w, path))
 
-export const startList = (w: MyWorkflow, path: string, match: Record<string, string>, readings: Readings, restart: boolean) =>
-  cmd<ListStart>('list_start', { ...target(w, path), match, readings, restart })
+export const startList = (w: MyWorkflow, path: string, match: Record<string, string>, readings: Readings, restart: boolean, choices?: ListChoices) =>
+  cmd<ListStart>('list_start', { ...target(w, path), match, readings, restart, ...choices })
 
 /** Runs exactly one row. */
 export const stepList = (batchId: string, logId?: string) => cmd<ListProgress>('list_step', { batch_id: batchId, log_id: logId })
