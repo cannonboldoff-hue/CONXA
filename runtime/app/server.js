@@ -958,6 +958,7 @@ async function _handleToolCall(name, args, extra) {
       visitedAppIds: entry ? _visitedApps([entry]) : undefined,
       bucket: args._bucket,
       appId: args.app_id ? String(args.app_id) : undefined,
+      force: args.force === true,
     };
     // AUTH-1: hosts the recording visited that no group app covers — never blocks, but the agent can
     // tell the user to already be signed in there instead of the run dying at that login wall.

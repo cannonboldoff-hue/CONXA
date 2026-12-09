@@ -396,6 +396,12 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
       results.push({ app, stored: null, valid: false });
       return;
     }
+    // A person who pressed Sign in on My applications gets the window even when the saved sign-in still works,
+    // and it starts signed out (the old cookies stay on disk until the new sign-in replaces them).
+    if (opts.force) {
+      results.push({ app, stored: null, valid: false });
+      return;
+    }
     const key = _appKey(workspace_id, app, bucket);
     // A run already met this app's login wall since the session was saved: no probe can overrule
     // that, so ask the person to sign in again (the window keeps the old cookies as its start).
@@ -461,7 +467,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
     return app ? _protectedUrlOf(app, _appKey(workspace_id, app, bucket)) : "";
   };
   // A warm session of this key that another call parked in the meantime already passed pre-flight.
-  if (opened.reused) return _sessionResult(session, id, { sessionSource: "group" });
+  if (opened.reused && !opts.force) return _sessionResult(session, id, { sessionSource: "group" });
 
   try {
     if (batch.length > 0) {
@@ -1802,7 +1808,7 @@ async function getAuthContext(workspace_id, authManager, opts = {}) {
   const only = opts.appId ? group.apps.filter((a) => a.id === opts.appId) : null;
   return getGroupAuthContext(workspace_id, only && only.length ? { ...group, apps: only } : group, authManager, {
     headless, logFn, runId: opts.runId, authOnly: opts.authOnly, noPrompt: opts.noPrompt, minimized: opts.minimized,
-    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket,
+    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket, force: opts.force,
   });
 }
 

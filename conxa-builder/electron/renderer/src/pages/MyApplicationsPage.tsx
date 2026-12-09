@@ -23,7 +23,8 @@ export function MyApplicationsPage() {
   // Opens the browser panel on this app's sign-in page; the sign-in is saved when it works.
   const signIn = useMutation({
     mutationFn: ({ row, app }: { row: Row; app: App }) => cmd<{ signed_in: boolean; message: string }>('group_sign_in', { workspace_id: row.workspace_id, skill: row.skill, app_id: app.id }),
-    onSettled: (_d, _e, t) => void checkApplications(qc, t.row, t.app),
+    // Only a finished sign-in is worth confirming; a busy or cancelled one must not look like a Check click.
+    onSuccess: (d, t) => { if (d.signed_in) void checkApplications(qc, t.row, t.app) },
   })
   const groups = q.data?.groups ?? []
   const signing = (row: Row, app: App) => signIn.isPending && signIn.variables?.app.id === app.id && signIn.variables.row === row

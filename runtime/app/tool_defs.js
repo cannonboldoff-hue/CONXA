@@ -196,6 +196,7 @@ const CORE_TOOL_DEFS = [
         workspace_id: { type: "string", description: "Alternative to skill, or to disambiguate it." },
         wait_seconds: { type: "number", description: "How long to block waiting for sign-in. Default 45, max 600." },
         app_id:       { type: "string", description: "Sign in to this one application of the group only." },
+        force:        { type: "boolean", description: "Open the sign-in window even when the saved sign-in still works, and save the new one." },
       },
       required: [],
     },

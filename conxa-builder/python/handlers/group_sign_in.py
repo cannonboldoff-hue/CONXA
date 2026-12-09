@@ -91,7 +91,7 @@ class GroupSignInMixin:
         try:
             conxa_dir, data_dir = cr.prepare()
             result = cr.call_tool(conxa_dir, data_dir)("authenticate", {"skill": skill, "workspace_id": ws, "wait_seconds": 600,
-                                                                      **({"app_id": app_id} if app_id else {})})
+                                                                      **({"app_id": app_id, "force": True} if app_id else {})})
         finally:
             _LOCK.release()
         try:
