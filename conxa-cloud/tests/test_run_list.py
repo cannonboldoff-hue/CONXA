@@ -162,15 +162,58 @@ def test_a_sign_in_that_ran_out_is_seen_from_the_engines_reply():
 
 
 def test_the_ai_is_asked_about_columns_only_when_the_person_asks(monkeypatch, tmp_path):
-    path = _csv(tmp_path, "Bill,Total\nINV-1,5\n")
+    path = _csv(tmp_path, "Alpha,Beta\nINV-1,5\n")
     app, _ = _app(monkeypatch, tmp_path, [])
     asked = []
-    app._ask_running_ai = lambda payload, task: asked.append(task) or {"invoice_number": "Bill", "amount": "Total", "x": "y"}
+    app._ask_running_ai = lambda payload, task: asked.append(task) or {"invoice_number": "Alpha", "amount": "Beta", "x": "y"}
     who = {"path": str(path), "workspace_id": "w", "skill": "pay"}
     app.cmd_list_open(who, "1")
     assert asked == []
-    assert app.cmd_list_suggest(who, "2")["match"] == {"invoice_number": "Bill", "amount": "Total"}
+    got = app.cmd_list_suggest(who, "2")
+    assert got["match"] == {"invoice_number": "Alpha", "amount": "Beta"} and got["how"] == {"invoice_number": "ai", "amount": "ai"}
     assert asked == ["run_list_match"]
+
+
+def test_the_ai_is_not_asked_when_every_column_is_already_matched(monkeypatch, tmp_path):
+    path = _csv(tmp_path, "Bill,Total\nINV-1,5\n")
+    app, _ = _app(monkeypatch, tmp_path, [])
+    app._ask_running_ai = lambda payload, task: pytest.fail("nothing was left to ask")
+    got = app.cmd_list_suggest({"path": str(path), "workspace_id": "w", "skill": "pay"}, "1")
+    assert got["match"] == {"invoice_number": "Bill", "amount": "Total"} and got["note"] == ""
+
+
+def test_the_ai_sees_only_the_columns_code_could_not_match(monkeypatch, tmp_path):
+    path = _csv(tmp_path, "Bill,Mystery,Password\nINV-1,5,hunter2\n")
+    app, _ = _app(monkeypatch, tmp_path, [])
+    sent = []
+    app._ask_running_ai = lambda payload, task: sent.append(json.dumps(payload)) or {"amount": "Mystery"}
+    got = app.cmd_list_suggest({"path": str(path), "workspace_id": "w", "skill": "pay"}, "1")
+    assert got["match"]["amount"] == "Mystery" and got["match"]["invoice_number"] == "Bill"
+    assert "INV-1" not in sent[0] and "hunter2" not in sent[0] and "Bill" not in sent[0]
+
+
+def test_when_the_ai_is_down_the_person_still_gets_codes_own_guesses(monkeypatch, tmp_path):
+    path = _csv(tmp_path, "Bill,Mystery\nINV-1,5\n")
+    app, _ = _app(monkeypatch, tmp_path, [])
+
+    def down(payload, task):
+        raise RuntimeError("offline")
+
+    app._ask_running_ai = down
+    got = app.cmd_list_suggest({"path": str(path), "workspace_id": "w", "skill": "pay"}, "1")
+    assert got["match"] == {"invoice_number": "Bill"} and "own guesses" in got["note"]
+
+
+def test_an_ai_answer_that_does_not_fit_the_field_is_dropped(monkeypatch, tmp_path):
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    path = _csv(tmp_path, "Notes,Mystery\nhello,world\n")
+    app, _ = _app(monkeypatch, tmp_path, [])
+    app._ask_running_ai = lambda payload, task: {"pan": "Notes"}
+    monkeypatch.setattr(MyWorkflowsMixin, "_list_target", lambda self, p: (
+        {"workspace_id": "w", "skill": "pay", "inputs": [{"name": "pan", "label": "PAN"}]}, ["Notes", "Mystery"],
+        [{"Notes": "hello", "Mystery": "world"}]))
+    assert app.cmd_list_suggest({}, "1")["match"] == {}
 
 
 def test_a_failure_about_one_rows_data_does_not_stop_the_list_at_once(tmp_path):

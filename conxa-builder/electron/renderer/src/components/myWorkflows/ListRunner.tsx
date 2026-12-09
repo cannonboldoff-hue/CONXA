@@ -29,6 +29,10 @@ const READING_LABELS: Record<string, string> = {
 const readingKey = (r: Reading) =>
   r.kind === 'date' ? r.order : r.decimal === '.' ? 'dot,' : r.thousands === '.' ? 'comma.' : r.thousands === ' ' ? 'comma ' : 'comma-'
 
+/** Fields whose column was only guessed, and how, until the person looks at them. */
+const WHY: Record<string, string> = { similar: 'from a similar name', values: 'from what is in the column', ai: 'with the AI' }
+const guessesIn = (how: Record<string, string>) => Object.fromEntries(Object.entries(how).filter(([, h]) => h in WHY).map(([f, h]) => [f, WHY[h]]))
+
 /** One workflow, once per row of a spreadsheet: match the columns, check every row, confirm, then run. */
 export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkflow; initialPath?: string; auto?: boolean }) {
   const [path, setPath] = useState('')
@@ -39,6 +43,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
   const [checked, setChecked] = useState<ListStart>()
   const [progress, setProgress] = useState<ListProgress>()
   const [skip, setSkip] = useState<number[]>([])
+  const [warnings, setWarnings] = useState<Record<string, string>>({})
+  const [note, setNote] = useState('')
   const [fixes, setFixes] = useState<Record<string, Record<string, string>>>({})
   const [busy, setBusy] = useState<'' | 'reading' | 'running'>('')
   const [problem, setProblem] = useState('')
@@ -71,7 +77,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
     setPath(from)
     setFile(opened)
     setMatch(opened.match)
-    setGuessed(Object.fromEntries(Object.entries(opened.how).filter(([, h]) => h === 'similar' || h === 'values').map(([f, h]) => [f, h === 'values' ? 'from what is in the column' : 'from a similar name'])))
+    setGuessed(guessesIn(opened.how))
+    setWarnings(opened.warnings)
     setReadings(opened.readings)
     setChecked(undefined)
     setProgress(undefined)
@@ -143,9 +150,13 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
       if (!auto || Object.values(first.how).some((h) => h === 'similar' || h === 'values')) return   // a guess waits for the person
       const gap = () => workflow.inputs.some((i) => !i.optional && !columns[i.name])
       if (gap()) {
-        ;({ match: columns, readings: how } = await suggestColumns(workflow, initialPath))
+        const got = await suggestColumns(workflow, initialPath)
+        ;({ match: columns, readings: how } = got)
         setMatch(columns)
         setReadings(how)
+        setGuessed(guessesIn(got.how))
+        setWarnings(got.warnings)
+        if (Object.keys(guessesIn(got.how)).length) return // an AI guess waits for the person
       }
       if (gap()) return
       const ready = await startList(workflow, initialPath, columns, how, false)
@@ -182,6 +193,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
                 disabled={busy !== ''}
                 onChange={(e) => {
                   setGuessed(({ [i.name]: _unsure, ...rest }) => rest)
+                  setWarnings(({ [i.name]: _warned, ...rest }) => rest)
                   setMatch((m) => ({ ...m, [i.name]: e.target.value }))
                   setReadings(({ [i.name]: _gone, ...rest }) => rest)
                   setChecked(undefined)
@@ -203,8 +215,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
               <button type="button" className="underline" onClick={() => setGuessed(({ [i.name]: _unsure, ...rest }) => rest)}>Looks right</button>
             </p>
           ))}
-          {workflow.inputs.filter((i) => file.warnings[i.name] && match[i.name] === file.match[i.name]).map((i) => (
-            <p key={`warn-${i.name}`} className="text-sm text-amber-400">{file.warnings[i.name]}</p>
+          {workflow.inputs.filter((i) => warnings[i.name] && match[i.name]).map((i) => (
+            <p key={`warn-${i.name}`} className="text-sm text-amber-400">{warnings[i.name]}</p>
           ))}
           {workflow.inputs.filter((i) => readings[i.name]).map((i) => (
             <label key={`reading-${i.name}`} className="flex items-center justify-between gap-3 text-sm text-[#a3a3a3]">
@@ -243,14 +255,19 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
                 attempt('reading', async () => {
                   const got = await suggestColumns(workflow, path)
                   setMatch(got.match)
+                  setGuessed(guessesIn(got.how))
+                  setWarnings(got.warnings)
+                  setNote(got.note)
                   setReadings(got.readings)
+                  setChecked(undefined)
                 })
               }
             >
               Let AI suggest the columns
             </Button>
-            <span className="text-xs text-[#8e8e8e]">The AI would see the column names and the first three rows.</span>
+            <span className="text-xs text-[#8e8e8e]">The AI is asked only about the fields not matched yet. It would see those columns' names and the first three rows.</span>
           </div>
+          {note && <p role="status" className="text-sm text-amber-400">{note}</p>}
 
           <div className="space-y-1 border-t border-white/[0.08] pt-2">
             <p className={muted}>Or run it by itself: pick a folder where new lists are dropped. Finished lists move to a “done” folder inside it.</p>

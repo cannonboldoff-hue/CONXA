@@ -45,8 +45,8 @@ const target = (w: MyWorkflow, path: string) => ({ workspace_id: w.workspace_id,
 
 export const openList = (w: MyWorkflow, path: string) => cmd<ListFile>('list_open', target(w, path))
 
-/** Sends the column names and the first three rows to the Running AI. */
-export const suggestColumns = (w: MyWorkflow, path: string) => cmd<{ match: Record<string, string>; readings: Readings }>('list_suggest', target(w, path))
+/** Asks the Running AI only about fields Conxa could not match for sure; it sees those columns' names and the first three rows. */
+export const suggestColumns = (w: MyWorkflow, path: string) => cmd<{ match: Record<string, string>; how: Record<string, string>; readings: Readings; warnings: Record<string, string>; note: string }>('list_suggest', target(w, path))
 
 export const startList = (w: MyWorkflow, path: string, match: Record<string, string>, readings: Readings, restart: boolean, choices?: ListChoices) =>
   cmd<ListStart>('list_start', { ...target(w, path), match, readings, restart, ...choices })

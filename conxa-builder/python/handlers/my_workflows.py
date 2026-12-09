@@ -542,16 +542,7 @@ class MyWorkflowsMixin:
 
         flow, headers, rows = self._list_target(payload)
         saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
-        known = saved.get("headers") == headers
-        # A saved choice still holds for every column that is still in the file, even if others came or went.
-        match = run_list.read_match(saved.get("match"), headers, flow["inputs"])
-        how = dict.fromkeys(match, "saved")
-        if not known:   # the same file as last time keeps exactly what the person chose, including "Not in the list"
-            for name, column in run_list.guess(headers, flow["inputs"]).items():
-                if name not in match and column not in match.values():
-                    match[name], how[name] = column, "name"
-            for name, got in list_match.suggest(headers, rows, flow["inputs"], taken=match).items():
-                match[name], how[name] = got["column"], "name" if got["level"] == "high" else got["how"]
+        match, how, known = list_match.code_match(headers, rows, flow["inputs"], saved)
         saved_readings = saved.get("readings") or {}
         readings = saved_readings if known else {f: r for f, r in saved_readings.items() if f in match and saved.get("match", {}).get(f) == match[f]}
         return {"headers": headers, "rows": len(rows), "sample": rows[:3], "match": match,
@@ -565,23 +556,40 @@ class MyWorkflowsMixin:
                 "tidied": run_list.tidied(rows, match, flow["inputs"])}
 
     def cmd_list_suggest(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """The person asked the Running AI which column is which. It sees the column names and three rows."""
-        from conxa_compile import run_list
+        """The person asked the Running AI which column is which. It is asked only about the fields code could not
+        match for sure, sees only the other columns' names and three rows, and its answer is kept only where the
+        column exists and looks like what the field holds. If it cannot be reached, code's own guesses are returned."""
+        from conxa_compile import list_match, run_list
 
         flow, headers, rows = self._list_target(payload)
-        try:
-            reply = self._ask_running_ai(run_list.match_payload(headers, rows, flow["inputs"]), "run_list_match")
-        except RuntimeError as exc:
-            raise _CommandError("ai_unavailable", "The AI could not be used just now. Pick the columns yourself.") from exc
-        match = {**run_list.read_match(reply, headers, flow["inputs"]), **run_list.guess(headers, flow["inputs"])}
+        saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
+        match, how, _known = list_match.code_match(headers, rows, flow["inputs"], saved)
+        sure = {f for f, h in how.items() if h in ("saved", "name")}
+        open_fields = [f for f in flow["inputs"] if f["name"] not in sure]
+        note = ""
+        free = [h for h in headers if h not in {match[f] for f in sure}]
+        if open_fields and free:   # nothing to ask when every column already has a field
+            try:
+                reply = run_list.read_match(self._ask_running_ai(run_list.match_payload(free, rows, open_fields), "run_list_match"), free, open_fields)
+            except RuntimeError:
+                reply, note = {}, "The AI could not be used just now. These are Conxa's own guesses."
+            used = {match[f] for f in sure}
+            for name, column in reply.items():
+                if column in used or list_match.warnings(rows, {name: column}, open_fields):
+                    continue   # a column already taken, or one that does not look like the field
+                used.add(column)
+                for other in [f for f, c in match.items() if c == column and f != name and f not in sure]:
+                    del match[other], how[other]   # code's weaker guess for the same column gives way
+                match[name], how[name] = column, "ai"
         readings = run_list.guess_readings(rows, match)
         ask = run_list.readings_payload(headers, rows, match, flow["inputs"], skip=set(readings))
-        if ask is not None:
+        if ask is not None and not note:
             try:
                 readings = {**run_list.read_readings(self._ask_running_ai(ask, "run_list_readings"), flow["inputs"]), **readings}
             except RuntimeError:
                 pass   # the match is still useful; the person sets the readings by hand
-        return {"match": match, "readings": readings}
+        return {"match": match, "how": how, "readings": readings, "note": note,
+                "warnings": list_match.warnings(rows, match, flow["inputs"])}
 
     def cmd_list_start(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Check every row, then write the list down. Nothing runs until the first step."""

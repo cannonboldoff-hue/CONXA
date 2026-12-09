@@ -11,7 +11,7 @@ import difflib
 import re
 from typing import Any
 
-from conxa_compile import list_clean
+from conxa_compile import list_clean, run_list
 
 HIGH = 0.9
 _FLOOR = 0.6
@@ -125,3 +125,22 @@ def warnings(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dic
             label = field.get("label") or field["name"].replace("_", " ")
             out[field["name"]] = f"Most of what is in “{column}” does not look like a {label}."
     return out
+
+
+def code_match(headers: list[str], rows: list[dict[str, str]], inputs: list[dict[str, Any]],
+               saved: dict[str, Any] | None = None) -> tuple[dict[str, str], dict[str, str], bool]:
+    """Everything code can match with no model: ``(match, how, same_file)``. In order: what the person chose
+    before (for every column still in the file), the same names, then synonyms, close names and contents.
+    ``how`` per field is "saved", "name" (sure), "similar" or "values" (a guess the person should look at).
+    The same file as last time keeps exactly what the person chose, "Not in the list" included."""
+    saved = saved or {}
+    same_file = saved.get("headers") == headers
+    match = run_list.read_match(saved.get("match"), headers, inputs)
+    how = dict.fromkeys(match, "saved")
+    if not same_file:
+        for name, column in run_list.guess(headers, inputs).items():
+            if name not in match and column not in match.values():
+                match[name], how[name] = column, "name"
+        for name, got in suggest(headers, rows, inputs, taken=match).items():
+            match[name], how[name] = got["column"], "name" if got["level"] == "high" else got["how"]
+    return match, how, same_file
