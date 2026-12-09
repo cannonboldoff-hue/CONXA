@@ -76,7 +76,8 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
         problems = run_list.check(rows, spec["match"], inputs, spec.get("readings"))
         if problems:
             return finish(3, f"{len(problems)} rows in “{file.name}” need a look (for example row {problems[0]['row']}). Nothing was run.")
-        batch = run_list.open_batch(cr.home() / "lists", file, workspace_id, skill, spec["match"], readings=spec.get("readings"))
+        batch = run_list.open_batch(cr.home() / "lists", file, workspace_id, skill, spec["match"], readings=spec.get("readings"),
+                                    inputs=inputs)
         if call is None:
             conxa_dir, data_dir = cr.prepare()
             call = cr.call_tool(conxa_dir, data_dir)

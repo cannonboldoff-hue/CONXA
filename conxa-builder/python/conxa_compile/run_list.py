@@ -15,6 +15,8 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
+from conxa_compile import list_clean
+
 MAX_ROWS = 2000
 _MAX_BYTES = 10 * 1024 * 1024
 _SAMPLE_ROWS = 3
@@ -125,24 +127,35 @@ def read_match(reply: Any, headers: list[str], inputs: list[dict[str, Any]]) -> 
     return {k: v for k, v in reply.items() if k in names and isinstance(v, str) and v in headers}
 
 
-def values(row: dict[str, str], match: dict[str, str], readings: dict[str, dict[str, str]] | None = None) -> dict[str, str]:
-    """What each field is given. A field with a confirmed reading is turned into one plain form (a date as
-    YYYY-MM-DD, a number as 1234.56); a value that does not fit its reading is a ``ListError`` (see ``check``)."""
+def values(row: dict[str, str], match: dict[str, str], readings: dict[str, dict[str, str]] | None = None,
+           fields: dict[str, dict[str, Any]] | None = None) -> dict[str, str]:
+    """What each field is given. The cell is tidied first (``list_clean.tidy``: spaces, the case of a PAN, Excel's
+    ".0"); a field with a confirmed reading is then turned into one plain form (a date as YYYY-MM-DD, a number
+    as 1234.56); a value that does not fit its reading is a ``ListError`` (see ``check``)."""
     out = {}
     for name, column in match.items():
-        if row.get(column):
-            out[name] = normalize(row[column], readings[name]) if readings and name in readings else row[column]
+        cell = list_clean.tidy(row.get(column) or "", (fields or {}).get(name))
+        if cell:
+            out[name] = normalize(cell, readings[name]) if readings and name in readings else cell
     return out
+
+
+def field_defs(inputs: list[dict[str, Any]] | None) -> dict[str, dict[str, Any]]:
+    """The few things about each field that tidying and checking need; kept in the journal so a run resumed later
+    (or a scheduled one) treats every row the same way."""
+    keep = ("name", "label", "format", "pattern", "sensitive")
+    return {f["name"]: {k: f[k] for k in keep if f.get(k)} for f in inputs or []}
 
 
 def check(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[str, Any]],
           readings: dict[str, dict[str, str]] | None = None) -> list[dict[str, Any]]:
     needed = [f for f in inputs if not f.get("optional")]
     labels = {f["name"]: f.get("label") or f["name"] for f in inputs}
+    fields = field_defs(inputs)
     problems = []
     for n, row in enumerate(rows, 1):
         try:
-            have = values(row, match, readings)
+            have = values(row, match, readings, fields)
         except ListError as exc:
             problems.append({"row": n, "missing": [], "unreadable": str(exc)})
             continue
@@ -324,7 +337,7 @@ class Batch:
             return {**self.summary(), "row": None, "ok": True, "stopped": None}
         state[str(number)] = {"state": "started"}
         self._save()   # before the run: whatever happens next, this row is not run again
-        result = run(values(rows[number - 1], self.data["match"], self.data.get("readings")))
+        result = run(values(rows[number - 1], self.data["match"], self.data.get("readings"), self.data.get("fields")))
         ok = bool(result.get("ok"))
         said = str(result.get("message") or "").strip().split("\n", 1)[0][:500]
         needs_choice = result.get("kind") in ("ambiguous", "element_changed")
@@ -381,8 +394,11 @@ def _sha(path: Path) -> str:
 
 
 def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dict[str, str], *,
-               restart: bool = False, readings: dict[str, dict[str, str]] | None = None) -> Batch:
-    """The same file, workflow, match and readings is the same list: reopening it carries on where it was."""
+               restart: bool = False, readings: dict[str, dict[str, str]] | None = None,
+               inputs: list[dict[str, Any]] | None = None) -> Batch:
+    """The same file, workflow, match and readings is the same list: reopening it carries on where it was.
+    ``inputs`` (the workflow's fields) is not part of that identity: a list already started keeps the tidying
+    it began with."""
     path = Path(path)
     sha = _sha(path)
     readings = readings or {}
@@ -394,6 +410,7 @@ def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dic
     else:
         _headers, rows = read_table(path)
         batch = Batch(journal, {"path": str(path), "file_sha": sha, "workspace_id": workspace_id, "skill": skill,
-                                "match": match, "readings": readings, "total": len(rows), "rows": {}})
+                                "match": match, "readings": readings, "fields": field_defs(inputs),
+                                "total": len(rows), "rows": {}})
     batch._save()
     return batch

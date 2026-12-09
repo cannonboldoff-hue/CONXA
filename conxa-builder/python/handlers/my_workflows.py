@@ -567,7 +567,8 @@ class MyWorkflowsMixin:
             return {"problems": problems[:20], "problem_rows": len(problems)}
         try:
             batch = run_list.open_batch(cr.home() / "lists", str(payload.get("path")), flow["workspace_id"],
-                                        flow["skill"], match, restart=bool(payload.get("restart")), readings=readings)
+                                        flow["skill"], match, restart=bool(payload.get("restart")), readings=readings,
+                                        inputs=flow["inputs"])
         except (run_list.ListError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
         saved = _saved_matches()
