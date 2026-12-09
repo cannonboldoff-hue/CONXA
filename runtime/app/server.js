@@ -276,6 +276,7 @@ let getAuthContext;
 let awaitAuthPending;
 let describeAuthWait;
 let authAppStatus;
+let getGroupAuthStatus;
 let releaseCachedBrowser;
 let teardownExecBrowser;
 let captureReAuth;
@@ -300,7 +301,7 @@ try {
   authManager  = require("./auth_manager");
   ({ runPlan, enrichStepsWithRecovery, applyStepOverrides, appendRecoveryEvent, clearRetryBudget, checkRetryBudget, isAuthFailure, stepAssertions, frameScopedInventory, uniqueDownloadName, sweepOldRuns, extractZipOnce, declaredOutputNames, flattenAnswer, dismissNativeQuestions } = require("./run"));
   ({ getCachedBrowser, releaseCachedBrowser, teardownExecBrowser, captureReAuth, saveReAuthState, gracefulShutdown,
-     getAuthContext, awaitAuthPending, describeAuthWait, authAppStatus,
+     getAuthContext, awaitAuthPending, describeAuthWait, authAppStatus, getGroupAuthStatus,
      _resolveGroup: resolveGroup } = require("./browser"));
   ({ resolveTargetHosts } = require("./target_hosts"));
   callWorkflow = require("./call_workflow");
@@ -790,11 +791,14 @@ function _detachUntilSignedIn({ runId, toolName, args, skill, workspaceId, auth 
   const dup = runRegistry.findAwaiting(fingerprint);
   if (dup) return { runId: dup.run_id, names: dup.apps.map((a) => a.app), joined: true };
 
-  runRegistry.beginAwaitingAuth({ run_id: runId, skill, workspace_id: workspaceId, apps, statusOf: authAppStatus, fingerprint });
+  let wake;
+  const woken = new Promise((resolve) => { wake = resolve; });
+  runRegistry.beginAwaitingAuth({ run_id: runId, skill, workspace_id: workspaceId, apps, statusOf: authAppStatus, fingerprint, wake });
   log("info", "auth_detached", { run_id: runId, skill, apps: names });
   (async () => {
     try {
-      const waited = await awaitAuthPending(auth, { timeoutMs: AUTH_DETACH_MAX_WAIT_MS });
+      // Stop wakes `woken`, so a cancelled run ends at once instead of when the sign-in tab times out.
+      const waited = await Promise.race([awaitAuthPending(auth, { timeoutMs: AUTH_DETACH_MAX_WAIT_MS }), woken]);
       if (runRegistry.isAuthCancelled(runId)) {
         runRegistry.recordResult(runId, { skill, status: "cancelled", summary: "Cancelled while waiting for sign-in." });
       } else if (!waited.every((w) => w.outcome === "captured")) {
@@ -925,6 +929,19 @@ async function _handleToolCall(name, args, extra) {
     }));
   }
 
+  // ── check_sign_ins ───────────────────────────────────────────────────────────
+  // Each app of a skill's group as signed_in / expired / missing, from saved sign-ins only; opens nothing (the app's
+  // "My applications" page). Its own tool, not an `authenticate` option: an older engine must answer "unknown tool"
+  // here, never open sign-in windows.
+  if (name === "check_sign_ins") {
+    const entry = _resolveSkill(String(args.skill || ""), args.workspace_id ? String(args.workspace_id) : null);
+    if (!entry) return err(`Skill not found: ${args.skill}. Call list_skills first.`);
+    const group = resolveGroup(entry.workspace_id, entry.manifest && entry.manifest.group_id);
+    const apps = group ? await getGroupAuthStatus(entry.workspace_id, group, authManager,
+      { bucket: args._bucket, logFn: log, live: args.live === true, appId: args.app_id ? String(args.app_id) : undefined }) : [];
+    return text(JSON.stringify({ apps }));
+  }
+
   // ── authenticate ─────────────────────────────────────────────────────────────
   // Opens sign-in windows for whatever a skill needs and blocks (bounded) until the user finishes.
   // Idempotent: a second call while a window is still open just re-waits on that same window.
@@ -940,6 +957,7 @@ async function _handleToolCall(name, args, extra) {
       groupId: entry && entry.manifest && entry.manifest.group_id,
       visitedAppIds: entry ? _visitedApps([entry]) : undefined,
       bucket: args._bucket,
+      appId: args.app_id ? String(args.app_id) : undefined,
     };
     // AUTH-1: hosts the recording visited that no group app covers — never blocks, but the agent can
     // tell the user to already be signed in there instead of the run dying at that login wall.
@@ -2077,9 +2095,8 @@ async function _handleToolCall(name, args, extra) {
               workspaceId: primary.entry.workspace_id, auth: _authResult,
             });
             _phase("auth_awaiting_detached");
-            // Pairs the wf_start above; same failure code the old "sign in, then run again" used.
-            _runTracker.emit("wf_fail", { dur: Date.now() - _wfStartAt, fsi: null,
-              fc: mapErrorToCode(Object.assign(new Error("sign-in required"), { session_expired: true })) });
+            // No end event here: the run is not over. It ends when the sign-in lands (the resumed call
+            // reports its own wf_ok/wf_fail) or when the wait is stopped or times out (the app records that).
             return {
               content: [{ type: "text", text: d.joined
                 ? `${_awaitingAuthMessage(d.names, d.runId, true)} (This is the same request already waiting.)`

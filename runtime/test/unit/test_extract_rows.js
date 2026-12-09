@@ -56,3 +56,19 @@ test("readRows reports the total so a cap is visible", () => {
   assert.strictEqual(got.rows.length, 3);
   assert.strictEqual(got.total, 4);
 });
+
+test("a read pointed at a heading (below_heading) takes the nearest table or list after it", async () => {
+  const table = el("TABLE", [el("TR", [cell("TH", "Day"), cell("TH", "High")]), el("TR", [cell("TD", "Mon"), cell("TD", "54")])]);
+  const heading = el("H2", "Extended Forecast for");
+  const section = el("DIV", [heading, el("P", "note"), table]);
+  const link = (nodes) => nodes.forEach((n, i) => { n.nextElementSibling = nodes[i + 1] || null; });
+  link([heading, section.children[1], table]);
+  heading.parentElement = section; section.parentElement = null; section.nextElementSibling = null;
+  assert.deepStrictEqual(await readExtractRows(loc(heading), { below_heading: true }), [{ Day: "Mon", High: "54" }]);
+  // Without the flag the heading holds no rows at all: the same clear failure as before.
+  await assert.rejects(() => readExtractRows(loc(heading), {}), (e) => e.emptyValue === true);
+  // Nothing after it: still the clear failure, never an empty output.
+  const alone = el("H2", "Nothing below");
+  alone.nextElementSibling = null; alone.parentElement = null;
+  await assert.rejects(() => readExtractRows(loc(alone), { below_heading: true }), (e) => e.emptyValue === true);
+});

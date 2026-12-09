@@ -130,6 +130,7 @@ function mapErrorToCode(err) {
   if (err && err.tiedLabels) return "pick_ambiguous";           // two or three options fitted equally well
   if (err && err.fileNotDownloaded) return "file_not_downloaded"; // the file never arrived, or arrived empty
   if (err && err.verifyFail) return "verify_fail";              // the step ran but the page did not end up where it should
+  if (err && err.session_expired) return "auth_failure";        // a sign-in is missing or expired (kind: sign_in)
   if (/url .* does not match/i.test(msg))    return "url_mismatch";
   if (/timeout/i.test(msg))                  return "timeout";
   if (/net::|ERR_|navigation/i.test(msg))    return "navigation_failed";

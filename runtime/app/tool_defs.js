@@ -195,8 +195,23 @@ const CORE_TOOL_DEFS = [
         skill:        { type: "string", description: "The skill about to be run — resolves which workspace and group need sign-in. Preferred." },
         workspace_id: { type: "string", description: "Alternative to skill, or to disambiguate it." },
         wait_seconds: { type: "number", description: "How long to block waiting for sign-in. Default 45, max 600." },
+        app_id:       { type: "string", description: "Sign in to this one application of the group only." },
       },
       required: [],
+    },
+  },
+  {
+    name: "check_sign_ins",
+    description: "Conxa automation: report which of a skill's group applications have a saved sign-in on this computer (state signed_in, expired or missing). Opens no window and visits no page.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        skill:        { type: "string", description: "The skill whose group to check." },
+        workspace_id: { type: "string", description: "Disambiguates the skill." },
+        app_id:       { type: "string", description: "Report this one application only." },
+        live:         { type: "boolean", description: "Also try each saved sign-in on its real site (headless, no window shown). An app that cannot be confirmed reads \"unconfirmed\"." },
+      },
+      required: ["skill"],
     },
   },
   {

@@ -67,7 +67,12 @@ function requestCancel(runId) {
   if (exec) { exec.cancelRequested = true; return true; }
   // A run still waiting for a human to sign in has no exec yet — flag the wait so it never starts.
   const waiting = _awaiting.get(runId);
-  if (waiting) { waiting.cancelled = true; return true; }
+  if (waiting) {
+    waiting.cancelled = true;
+    // Wake the sign-in wait now; without this Stop took effect only when the sign-in tab timed out.
+    if (typeof waiting.wake === "function") waiting.wake();
+    return true;
+  }
   return false;
 }
 

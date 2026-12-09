@@ -73,6 +73,19 @@ test("cancel reaches a run that is only waiting for sign-in, and the waiter can 
   assert.strictEqual(reg.requestCancel("nope"), false, "an unknown id is still reported, not silently accepted");
 });
 
+test("cancel wakes the sign-in wait at once, so Stop does not wait for the sign-in tab to time out", () => {
+  let woke = 0;
+  reg.beginAwaitingAuth({ run_id: "r_w", skill: "s", workspace_id: "ws", apps, statusOf: (k) => state[k], wake: () => { woke += 1; } });
+  assert.strictEqual(reg.requestCancel("r_w"), true);
+  assert.strictEqual(woke, 1);
+  assert.strictEqual(reg.isAuthCancelled("r_w"), true);
+});
+
+test("a missing sign-in is reported as auth_failure, not unknown", () => {
+  const { mapErrorToCode } = require("../../app/tracker");
+  assert.strictEqual(mapErrorToCode(Object.assign(new Error("sign-in required"), { session_expired: true })), "auth_failure");
+});
+
 test("awaiting runs do not count against the concurrent-run cap (they hold no run slot)", () => {
   begin();
   assert.strictEqual(reg.count(), 0);

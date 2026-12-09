@@ -1304,7 +1304,7 @@ function looksNumeric(value) {
 // No rows at all is the same clear failure as an empty value, never an empty output.
 async function readExtractRows(loc, spec) {
   const max = Math.min(Math.max(parseInt(spec.max_rows, 10) || 50, 1), 500);
-  const got = await evalOn(loc, pageScripts.readRows, max, SECONDARY_ACTION_TIMEOUT_MS);
+  const got = await evalOn(loc, pageScripts.readRows, spec.below_heading === true ? { max, after: true } : max, SECONDARY_ACTION_TIMEOUT_MS);
   if (got === EVAL_TIMED_OUT || !got || !Array.isArray(got.rows) || !got.rows.length) {
     throw Object.assign(new Error("The table or list was found but it holds no rows to extract."), { badInput: true, emptyValue: true });
   }

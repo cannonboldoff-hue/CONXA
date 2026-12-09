@@ -63,15 +63,17 @@ const put = (file, state, ageSec = 0) => {
     assert.deepStrictEqual(fs.readdirSync(SESSIONS).filter((f) => f.startsWith("w2__")), ["w2__chat_raw_state.json"]);
   });
 
-  await check("a person at the screen is asked for every app of the group, a scheduled run only for the apps it visits", async () => {
+  await check("a watched run and a scheduled run are both asked only for the apps the workflow visits; no list means the whole group", async () => {
     const A = { id: "app_a", name: "AppA", login_url: "https://a.example.test/login" };
     const B = { id: "app_b", name: "AppB", login_url: "https://b.example.test/login" };
     const group = { id: "g", name: "G", apps: [A, B] };
     const names = (r) => (r.expiredApps || (r.apps || []).map((x) => x.name)).slice().sort();
     const attended = await browser.getGroupAuthContext("w3", group, null, { headless: true, visitedAppIds: ["app_a"] });
-    assert.deepStrictEqual(names(attended), ["AppA", "AppB"]);
+    assert.deepStrictEqual(names(attended), ["AppA"]);
     const scheduled = await browser.getGroupAuthContext("w4", group, null, { headless: true, noPrompt: true, visitedAppIds: ["app_a"] });
     assert.deepStrictEqual(names(scheduled), ["AppA"]);
+    const unlisted = await browser.getGroupAuthContext("w5", group, null, { headless: true, noPrompt: true });
+    assert.deepStrictEqual(names(unlisted), ["AppA", "AppB"]);
   });
 
   console.log(`\n${pass} passed`);

@@ -381,9 +381,10 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   const loaded = await Promise.all(group.apps.map((app) => _loadGroupAppSession(workspace_id, app, authManager, logFn, bucket)));
   const results = [];
   const batch = [];
-  // A person at the screen is asked for every missing app of the group at once (one tab each), so a run never parks
-  // at a login page it meets half way. A scheduled run checks only the apps its workflow visits.
-  const needed = (app) => !opts.noPrompt || !Array.isArray(opts.visitedAppIds) || opts.visitedAppIds.includes(app.id);
+  // Every run, watched or scheduled, checks and asks for only the apps its workflow visits (owner, 2026-12-10: a
+  // euro-rate run opened Google and GitHub sign-ins it never needed). Missing apps open one tab each, all at once.
+  // A pack that does not list its visited apps falls back to the whole group.
+  const needed = (app) => !Array.isArray(opts.visitedAppIds) || opts.visitedAppIds.includes(app.id);
   group.apps.forEach((app, i) => {
     const { stored, sessionPath } = loaded[i];
     // An app this workflow never visits is not checked and never asked for; its saved session still comes along.
@@ -570,6 +571,49 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
     sessions.release(id, { closeNow: true });
     throw e;
   }
+}
+
+/** Where each app of a group stands on this computer. Without `opts.live` it reads the saved sign-ins only (no browser,
+ * no page visited): "signed_in" then means a sign-in is saved and no run has met that app's login wall since.
+ * With `opts.live` each saved sign-in is also tried on the real site in one headless browser, one throwaway tab per
+ * app, with the same rule a run uses: only a positive answer is "signed_in"; anything else is "unconfirmed" (the site
+ * said signed out, or could not be reached: this cannot tell which, so nothing is marked expired from it).
+ * `opts.appId` narrows the answer to one app. */
+async function getGroupAuthStatus(workspace_id, group, authManager, opts = {}) {
+  const bucket = sessionBucket.bucketOf(opts.bucket);
+  const apps = opts.appId ? group.apps.filter((a) => a.id === opts.appId) : group.apps;
+  const rows = await Promise.all(apps.map(async (app) => {
+    const { stored, sessionPath } = await _loadGroupAppSession(workspace_id, app, authManager, opts.logFn, bucket);
+    const key = _appKey(workspace_id, app, bucket);
+    const hasCookies = Boolean(stored) && Array.isArray(stored.cookies) && stored.cookies.length > 0;
+    const state = !stored ? "missing" : (!hasCookies || authCache.isMarkedExpired(key)) ? "expired" : "signed_in";
+    return { id: app.id, app: app.name, state, key, stored, sessionPath, def: app };
+  }));
+  const toProbe = opts.live ? rows.filter((r) => r.state === "signed_in") : [];
+  if (toProbe.length) {
+    try {
+      // A key of its own (visitedAppIds), so no run ever picks this browser up.
+      const popts = { headless: true, logFn: opts.logFn, groupId: group.id, bucket: opts.bucket, visitedAppIds: ["__status__"] };
+      const seed = mergeStorageStates(toProbe.map((r) => r.stored));
+      const opened = await _openSession(_sessionKey(workspace_id, popts, true), seed, true, popts);
+      if (!opened.refused) {
+        try {
+          const outcomes = await _probeInSession(opened.session, toProbe.map((r) => ({
+            key: r.key, navUrl: r.def.login_url, label: r.app,
+            app: { success_url: r.def.success_url, auth_definition: r.def.auth_definition, person_confirmed: r.def.person_confirmed === true },
+          })));
+          for (const r of toProbe) {
+            if (outcomes.get(r.key)) { if (r.sessionPath) _writeValidationCache(r.key, r.sessionPath); } else r.state = "unconfirmed";
+          }
+        } finally {
+          sessions.release(opened.id, { closeNow: true });
+        }
+      }
+    } catch (e) {
+      if (opts.logFn) opts.logFn("warn", "check_sign_ins_live_failed", { error: e && e.message });
+    }
+  }
+  return rows.map(({ id, app, state }) => ({ id, app, state }));
 }
 
 async function _persistSession(appOrFileKey, state, authManager, sessionsDir, logFn) {
@@ -1754,7 +1798,9 @@ async function getAuthContext(workspace_id, authManager, opts = {}) {
       "This workflow's sign-in settings haven't reached this computer yet. " +
       "Ask the person who publishes your workflows to publish it again.");
   }
-  return getGroupAuthContext(workspace_id, group, authManager, {
+  // opts.appId: sign in to this one app of the group (the My applications page); the gate of a run never narrows.
+  const only = opts.appId ? group.apps.filter((a) => a.id === opts.appId) : null;
+  return getGroupAuthContext(workspace_id, only && only.length ? { ...group, apps: only } : group, authManager, {
     headless, logFn, runId: opts.runId, authOnly: opts.authOnly, noPrompt: opts.noPrompt, minimized: opts.minimized,
     visitedAppIds: opts.visitedAppIds, bucket: opts.bucket,
   });
@@ -1873,6 +1919,7 @@ module.exports = {
   teardownExecBrowser,
   getAuthContext,
   getGroupAuthContext,
+  getGroupAuthStatus,
   captureReAuth,
   saveReAuthState,
   beginInteractiveAuth,

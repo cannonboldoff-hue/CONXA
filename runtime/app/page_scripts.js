@@ -351,7 +351,22 @@ function readFieldValue(el) {
 // { header, rows, total }. A row is the array of its cells' visible text. A table gives one row per <tr> (a row of
 // only <th> is the header); a list gives one row per <li>, or per most-common-kind child, and its cells are the text of
 // the item's innermost elements. Only what is shown is read (innerText leaves hidden text out). Runs in the page.
-function readRows(el, maxRows) {
+function readRows(start, limit) {
+  // `limit` is a row count, or { max, after: true } for a read that was pointed at a heading: the table or list is then
+  // the nearest one after it (its next siblings, then its parent's, up to four levels).
+  const maxRows = typeof limit === "object" && limit ? limit.max : limit;
+  const after = typeof limit === "object" && limit && limit.after === true;
+  const listIn = (n) => (n.tagName === "TABLE" || n.tagName === "UL" || n.tagName === "OL" ? n
+    : n.querySelector ? n.querySelector("table") || n.querySelector("ul") || n.querySelector("ol") : null);
+  let el = start;
+  if (after) {
+    search: for (let n = start, depth = 0; n && depth < 4; n = n.parentElement, depth++) {
+      for (let sib = n.nextElementSibling; sib; sib = sib.nextElementSibling) {
+        const hit = listIn(sib);
+        if (hit) { el = hit; break search; }
+      }
+    }
+  }
   const clean = (n) => String(n.innerText != null ? n.innerText : n.textContent || "").replace(/\s+/g, " ").trim();
   let header = [];
   let rows = [];
