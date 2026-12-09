@@ -41,6 +41,10 @@ def post_events(body: EventsBody, request: Request) -> dict[str, Any]:
     for ev in body.events:
         if ev.kind in KIND_AREA and db_get(seen_ns, ev.event_id) is None:
             fields = clean_fields(ev.fields)
+            if ev.kind in saas.RUN_END_KINDS and not saas.claim_run_end(principal.workspace_id, str(fields.get("run_id") or "")):
+                db_set(seen_ns, ev.event_id, {"t": time.time()})   # this run's end is already on the trail
+                accepted.append(ev.event_id)
+                continue
             meta = {"area": KIND_AREA[ev.kind], "at": ev.at, "event_id": ev.event_id, **fields}
             saas.add_audit_event(
                 principal, ev.kind, resource_type=KIND_AREA[ev.kind],

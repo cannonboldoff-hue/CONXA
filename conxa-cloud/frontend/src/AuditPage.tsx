@@ -175,22 +175,56 @@ function ActionBadge({ action }: { action: string }) {
   )
 }
 
+const RUN_WHY: Record<string, string> = {
+  sign_in: 'it needed a sign-in',
+  auth_failure: 'it needed a sign-in',
+  element_moved: 'it could not find something on the page',
+  popup: 'a pop-up it was not taught appeared',
+  slow_or_unreachable: 'the website was slow or unreachable',
+  unconfirmed: 'it could not confirm the work finished',
+  input: 'an input was missing or wrong',
+  stopped_by_person: 'it was stopped',
+}
+
+/** One plain sentence for a run event, or null for any other event (which keeps its badge and details). */
+export function runSentence(event: AuditEvent): string | null {
+  const meta = (event.metadata ?? {}) as Record<string, unknown>
+  const who = event.actor ?? 'Someone'
+  const flow = `“${String(meta.skill ?? event.resource_id ?? 'a workflow')}”`
+  const code = String(meta.kind || meta.reason || '')
+  const why = RUN_WHY[code] ? `: ${RUN_WHY[code]}` : ''
+  const test = meta.test ? ' (a test)' : ''
+  switch (event.action) {
+    case 'run_started':
+      return `${who} started ${flow}.`
+    case 'run_paused':
+      return `${who}’s run of ${flow} is waiting for a decision.`
+    case 'run_stopped':
+      return `${who} stopped ${flow}.`
+    case 'run_ok':
+      return `${who}’s run of ${flow} worked${test}.`
+    case 'run_failed':
+      return `${who}’s run of ${flow} did not finish${why}${test}.`
+    case 'run_finished':
+      return meta.result === 'failed' ? `${who}’s run of ${flow} did not finish${why}.` : `${who}’s run of ${flow} finished.`
+    default:
+      return null
+  }
+}
+
 function MetadataPreview({ metadata }: { metadata: Record<string, unknown> }) {
-  const keys = Object.keys(metadata ?? {})
+  // "unknown" and blank values say nothing; a time is shown as a time, not as milliseconds.
+  const keys = Object.keys(metadata ?? {}).filter((k) => metadata[k] !== 'unknown' && metadata[k] !== '')
   if (keys.length === 0) return <span className="text-zinc-600">No metadata</span>
+  const show = (key: string) => (key === 'at' && Number(metadata[key]) > 1e12 ? formatEpochDateTime(Number(metadata[key]) / 1000) : String(metadata[key]).slice(0, 40))
 
   return (
     <div className="flex max-w-md flex-wrap gap-1.5">
-      {keys.slice(0, 3).map((key) => (
+      {keys.map((key) => (
         <Badge key={key} variant="outline" className="border-white/10 bg-white/[0.035] font-mono text-[11px] text-zinc-400">
-          {key}: {String(metadata[key]).slice(0, 40)}
+          {key}: {show(key)}
         </Badge>
       ))}
-      {keys.length > 3 ? (
-        <Badge variant="outline" className="border-white/10 bg-white/[0.035] text-[11px] text-zinc-500">
-          +{keys.length - 3}
-        </Badge>
-      ) : null}
     </div>
   )
 }
@@ -230,7 +264,7 @@ function AuditTable({ rows }: { rows: AuditEvent[] }) {
                   </td>
                   <td className="px-4 py-3 align-top">
                     <ActionBadge action={event.action} />
-                    <p className="mt-1 font-mono text-[11px] text-zinc-700">{event.id}</p>
+                    {runSentence(event) ? <p className="mt-1.5 max-w-xs text-sm text-zinc-300">{runSentence(event)}</p> : null}
                   </td>
                   <td className="px-4 py-3 align-top">
                     <p className="font-medium text-zinc-200">{event.resource_type}</p>
@@ -240,7 +274,13 @@ function AuditTable({ rows }: { rows: AuditEvent[] }) {
                     <p className="max-w-44 truncate font-mono text-xs text-zinc-400">{event.actor ?? event.user_id}</p>
                   </td>
                   <td className="px-4 py-3 align-top">
-                    <MetadataPreview metadata={event.metadata} />
+                    <details>
+                      <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">Details</summary>
+                      <div className="mt-2 space-y-1.5">
+                        <MetadataPreview metadata={event.metadata} />
+                        <p className="font-mono text-[11px] text-zinc-700">{event.id}</p>
+                      </div>
+                    </details>
                   </td>
                 </tr>
               ))}
@@ -298,7 +338,7 @@ export function AuditPage() {
       if (!current || event.created_at > current.created_at) return event
       return current
     }, null)
-    const failures = events.filter((event) => event.action === 'run_failed')
+    const failures = events.filter((event) => event.action === 'run_failed' || (event.action === 'run_finished' && event.metadata?.result === 'failed'))
     const known = failures.filter((event) => event.metadata?.kind && event.metadata.kind !== 'unknown')
     // Known share per week for the last four weeks, newest first: the number should climb as rules are added.
     const week = 7 * 86_400

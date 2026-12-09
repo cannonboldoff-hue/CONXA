@@ -134,13 +134,16 @@ def list_audit_events(
         raise entitlement_http_error(exc) from exc
     names = {p["user_id"]: p["email"] for p in access.list_people(principal.workspace_id) if p.get("user_id")}
     wanted_action = {"ok": "run_ok", "failed": "run_failed"}.get(outcome)
+    # A run's one end line is either the runtime's (run_ok / run_failed) or the computer's (run_finished with a result).
+    wanted_result = {"ok": "ok", "failed": "failed"}.get(outcome)
     needle, flow = person.strip().lower(), workflow.strip().lower()
 
     def matches(e: dict[str, Any]) -> bool:
         meta = e.get("metadata") or {}
         at = float(e.get("created_at") or 0)
         return (
-            (not outcome or e.get("action") == wanted_action)
+            (not outcome or e.get("action") == wanted_action
+             or (e.get("action") == "run_finished" and meta.get("result") == wanted_result))
             and (not needle or needle in f"{e.get('actor')} {e.get('user_id')}".lower())
             and (not flow or flow in f"{e.get('resource_id')} {meta.get('skill_slug')} {meta.get('workflow_id')}".lower())
             and (not since or at >= since)

@@ -38,7 +38,7 @@ from app.services.tracking import (
     read_governance_policy,
     write_governance_policy,
 )
-from app.services import mailer, tracking_analytics
+from app.services import mailer, saas, tracking_analytics
 
 router = APIRouter(prefix="/tracking", tags=["tracking"])
 # Versioned equivalent of the ingest route below, nested under /workflows — see
@@ -60,6 +60,8 @@ def _audit_runs(report: dict[str, Any]) -> None:
         return str(value or "")[:64]
 
     for end in ends:
+        if not saas.claim_run_end(workspace_id, code(report.get("run_id"))):
+            continue   # the computer already reported how this run ended
         failed = end["e"] == "wf_fail" or end.get("oc") == "couldnt_confirm"
         step = end.get("fsi")
         details = {

@@ -51,8 +51,10 @@ export function StatusBand({ range }: { range: Range }) {
   const d = q.data
   const empty = d.runs === 0
   const offline = d.computers_total - d.computers_online
-  // Too few runs to judge, or a computer off, is not trouble, but a failed run beside "All good." reads as a contradiction (BUG-07).
-  const soft = d.state === 'all_good' && (offline > 0 || (!d.judged && d.failed > 0))
+  // With too few runs to judge, a failed run is said first and plainly ("3 of 8 runs failed"); a headline of
+  // "Mostly good." above a failure count read as a contradiction (live test UX-06).
+  const fewFailed = !d.judged && d.failed > 0
+  const soft = d.state === 'all_good' && offline > 0 && !fewFailed
   const { word: stateWord, tone } = soft ? { word: 'Mostly good.', tone: 'warn' as Tone } : STATE[d.state]
   const hi = 'text-zinc-50'
   return (
@@ -69,12 +71,24 @@ export function StatusBand({ range }: { range: Range }) {
         </div>
       ) : (
       <h2 className="text-2xl tracking-tight text-zinc-400 sm:text-3xl">
-        <span className={`inline-flex items-center gap-2 ${toneStyle(tone).text}`}>
-          <ToneIcon tone={tone} className="size-6 shrink-0" />
-          {stateWord}
-        </span>{' '}
-        <span className={hi}>{fmt(d.worked)}</span> of <span className={hi}>{fmt(d.runs)}</span> runs {word} worked.
-        {!d.judged ? ' Too few runs to judge yet.' : ''}
+        {fewFailed ? (
+          <>
+            <span className={`inline-flex items-center gap-2 ${toneStyle('warn').text}`}>
+              <ToneIcon tone="warn" className="size-6 shrink-0" />
+              <span><span className={hi}>{fmt(d.failed)}</span> of <span className={hi}>{fmt(d.runs)}</span> runs {word} failed.</span>
+            </span>
+            {' '}Too few runs to judge yet.
+          </>
+        ) : (
+          <>
+            <span className={`inline-flex items-center gap-2 ${toneStyle(tone).text}`}>
+              <ToneIcon tone={tone} className="size-6 shrink-0" />
+              {stateWord}
+            </span>{' '}
+            <span className={hi}>{fmt(d.worked)}</span> of <span className={hi}>{fmt(d.runs)}</span> runs {word} worked.
+            {!d.judged ? ' Too few runs to judge yet.' : ''}
+          </>
+        )}
         {offline > 0 ? ` ${offline} ${offline === 1 ? 'computer is' : 'computers are'} offline.` : ''}
       </h2>
       )}

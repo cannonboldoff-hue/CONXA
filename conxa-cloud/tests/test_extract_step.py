@@ -368,3 +368,28 @@ def test_a_table_comes_back_from_the_runtimes_text_as_rows():
 
     msg = 'Done.\n\nOutputs:\n  forecast: [{"Day":"Mon","High":"54"}]\n  note: hello'
     assert outputs_from_message(msg) == {"forecast": [{"Day": "Mon", "High": "54"}], "note": "hello"}
+
+
+def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answer():
+    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.editor.workflow_mutations import widen_read_to_rows
+
+    step = {"action": {"action": "extract"}, "intent": "read", "value": "forecast_for", "extract": {"source": "text"},
+            "signals": {"extract_hint": {"short": True}}, "semantic_description": "Extended Forecast for",
+            "validation": {"assertions": []}, "identity_bundle": {"stable_hash": "c"}}
+    doc = {"meta": {"version": 1}, "inputs": [], "skills": [{"steps": [step]}]}
+    question = next(q for q in generate_questions(doc) if q["kind"] == "output")
+    assert [c["id"] for c in question["choices"]] == ["keep", "table", "remove"]
+    ops, receipt = plan_answer(question, {"choice": "table"}, doc)
+    assert ops == [{"op": "widen_read_to_rows", "step_key": question["step_keys"][0]}] and "table or list" in receipt
+    widened = widen_read_to_rows(doc, 0)["skills"][0]["steps"][0]
+    assert widened["extract"] == {"source": "text", "shape": "rows", "max_rows": 50, "below_heading": True}
+    assert widened["signals"]["extract_hint"] == {"rows": True, "label": ""}
+    assert widened["value"] == "forecast_for"   # the output name stays, so later steps still find it
+    exported = _saved_step_to_execution_step({**widened, "target": {"primary_selector": "h2"}, "value": "forecast_for"})
+    assert exported and exported["extract"]["below_heading"] is True   # it survives into the package the runtime reads
+    # Only a text read can be widened; a table read or another kind of step refuses.
+    with pytest.raises(ValueError, match="step_is_not_a_text_read"):
+        widen_read_to_rows({"skills": [{"steps": [widened]}]}, 0)
+    with pytest.raises(ValueError, match="step_is_not_a_text_read"):
+        widen_read_to_rows({"skills": [{"steps": [{"action": {"action": "click"}}]}]}, 0)

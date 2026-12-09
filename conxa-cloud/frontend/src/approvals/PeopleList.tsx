@@ -17,7 +17,6 @@ import { errorMessage } from '@/lib/apiBase'
 import { initials } from '@/lib/initials'
 import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
-import { listNames } from '@/approvals/accessRules'
 import { EditAccessDialog } from '@/approvals/EditAccessDialog'
 import { useMe } from '@/settings/useMe'
 
@@ -118,8 +117,8 @@ export function PeopleList() {
                 <p className="truncate text-xs text-zinc-400">{p.email}</p>
                 {!p.is_admin && (
                   <>
-                    <p className="text-xs text-zinc-300">Runs: {listNames(p.run_groups, names) || 'None'}</p>
-                    <p className="text-xs text-zinc-300">Builds: {listNames(p.build_groups, names) || 'None'}</p>
+                    <p className="text-xs text-zinc-300">Runs: {p.run_groups.map((id) => names[id] ?? id).join(', ') || 'None'}</p>
+                    <p className="text-xs text-zinc-300">Builds: {p.build_groups.map((id) => names[id] ?? id).join(', ') || 'None'}</p>
                   </>
                 )}
                 <p className="text-[11px] text-zinc-500">

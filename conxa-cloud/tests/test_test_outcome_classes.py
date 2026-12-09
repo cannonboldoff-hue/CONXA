@@ -57,3 +57,28 @@ def test_a_real_pass_still_offers_approve():
 def test_package_build_failure_is_said_plainly():
     sentence = fs.summarize("Error: pyinstaller exploded", "package_build")
     assert "ready to test" in sentence and "nothing was run" in sentence
+
+
+def test_a_released_workflow_whose_last_three_runs_all_failed_says_so(tmp_path):
+    import json
+
+    from conxa_compile import computer_runtime as cr
+
+    def history(*oks, waiting_first=False):
+        rows = [{"skill": "pay", "ok": ok} for ok in oks]
+        (tmp_path / "run-history.json").write_text(json.dumps(([{"skill": "pay", "ok": False, "waiting": True}] if waiting_first else []) + rows), encoding="utf-8")
+
+    history(False, False, False)
+    assert cr.recently_failing(tmp_path, "pay") is True
+    history(False, False)                       # fewer than three results is not enough to say so
+    assert cr.recently_failing(tmp_path, "pay") is False
+    history(False, True, False)
+    assert cr.recently_failing(tmp_path, "pay") is False
+    history(False, False, False, waiting_first=True)   # a question still waiting is not a result
+    assert cr.recently_failing(tmp_path, "pay") is True
+    assert cr.recently_failing(tmp_path, "other") is False
+
+    wf = _wf(last_test_status="passed", signed_off=True)
+    assert derive_lifecycle(wf, runtime={"released": True})["note"] == "Approved · released"
+    lc = derive_lifecycle(wf, runtime={"released": True, "released_failing": True})
+    assert lc["note"] == "Released · recent runs failing"

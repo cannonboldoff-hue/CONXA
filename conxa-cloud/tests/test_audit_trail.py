@@ -14,7 +14,7 @@ from app.main import app
 from app.services.saas import Principal, add_audit_event, audit_events_for, upsert_billing
 
 sys.path.insert(0, str(Path(__file__).parent))
-from test_access_approvals import ADMIN, ORG, RIA, SLUG, _claims, _computer_sign_in, _live_skill  # noqa: E402
+from test_access_approvals import ADMIN, ORG, RIA, SLUG, _as, _claims, _computer_sign_in, _live_skill  # noqa: E402
 
 client = TestClient(app)
 
@@ -86,3 +86,24 @@ def test_the_trail_filters_by_person_workflow_outcome_and_date():
 def test_there_is_no_way_to_change_or_remove_an_entry():
     paths = {(m, r.path) for r in app.routes if "audit" in getattr(r, "path", "") for m in r.methods}
     assert {m for m, _ in paths} <= {"GET", "HEAD"}
+
+
+def _computer_event(event_id: str, kind: str, **fields) -> None:
+    r = client.post("/api/v1/events", headers=_as(RIA),
+                    json={"events": [{"event_id": event_id, "kind": kind, "at": 1, "fields": fields}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["accepted"] == [event_id]
+
+
+@pytest.mark.parametrize("computer_first", [True, False])
+def test_a_run_has_one_end_line_whichever_report_arrives_first(computer_first):
+    _live_skill()
+    send_computer = lambda: _computer_event("evt-computer-1", "run_finished",
+                                            skill="quote", run_id="r7", result="failed", reason="sign_in")
+    send_runtime = lambda: _report([{"e": "wf_fail", "fc": "auth_failure", "dur": 5}], "r7")
+    for send in ((send_computer, send_runtime) if computer_first else (send_runtime, send_computer)):
+        send()
+    ends = [e for e in _trail("?limit=50") if e["action"] in ("run_finished", "run_failed", "run_ok")]
+    assert len(ends) == 1
+    # Either line counts as a failure for the "failed" filter.
+    assert len(_trail("?outcome=failed")) == 1

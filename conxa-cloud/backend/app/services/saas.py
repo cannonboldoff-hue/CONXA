@@ -482,6 +482,24 @@ def record_audit(
     return event
 
 
+RUN_END_KINDS = frozenset({"run_finished", "run_failed", "run_ok", "run_stopped", "run_done"})
+
+
+def claim_run_end(workspace_id: str, run_id: str) -> bool:
+    """True the first time a run's end is reported. The computer and the runtime's usage report both say how a run ended,
+    each carrying the same run id: the first one is kept, the second is dropped, so a run has one end line.
+    A report with no run id is always kept."""
+    if not run_id:
+        return True
+    ns = f"run-ends/{workspace_id}"
+    if db_get(ns, run_id) is not None:
+        return False
+    # shortcut: one small row per run, never trimmed (like event-ids); not atomic, so two reports landing in the same
+    # instant could both be kept. Upgrade to a month-keyed list if this grows large.
+    db_set(ns, run_id, {"t": time.time()})
+    return True
+
+
 def add_audit_event(
     principal: Principal,
     action: str,

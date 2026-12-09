@@ -93,7 +93,11 @@ export function WorkflowPage({ groupParam, skillSlug }: { groupParam: string; sk
       />
       <div className="mx-auto w-full max-w-4xl px-4 pt-4 sm:px-6">
         <p className="mb-3 text-sm text-zinc-400">
-          Released to <Link href={groupHref} className="text-zinc-200 underline underline-offset-2">{groupName}</Link> ({row.people} people) · last run {row.last_run_at ? ago(row.last_run_at) : 'never'} · {row.computers} computers on this version
+          {row.waiting_release ? (
+            <>Not released yet. It goes to <Link href={groupHref} className="text-zinc-200 underline underline-offset-2">{groupName}</Link> when you release it.</>
+          ) : (
+            <>Released to <Link href={groupHref} className="text-zinc-200 underline underline-offset-2">{groupName}</Link> ({row.people} {row.people === 1 ? 'person' : 'people'}) · last run {row.last_run_at ? ago(row.last_run_at) : 'never'} · {row.computers} {row.computers === 1 ? 'computer' : 'computers'} on this version</>
+          )}
         </p>
         <div className="flex items-end justify-between gap-4">
           <TabBar className="flex-1 border-b-0" tabs={[{ id: 'overview', label: 'Overview' }, { id: 'runs', label: 'Runs' }, { id: 'steps', label: 'Steps' }, { id: 'versions', label: 'Versions & fixes' }, { id: 'settings', label: 'Settings' }]} />

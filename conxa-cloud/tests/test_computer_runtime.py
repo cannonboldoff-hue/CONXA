@@ -277,3 +277,74 @@ def test_a_watched_run_asks_before_a_step_that_cannot_be_undone_and_a_list_row_o
         sent.clear()
         cr.run_workflow(call, "w", "s", {}, **kwargs)
         assert "_pause_before_irreversible" not in sent[0][1]
+
+
+_CONFIRM_SPAN = {"conxa/agent_span": {
+    "step_index": 5, "goal": "Confirm before “Click Create repository to finish making it”", "allowed": [],
+    "answer_schema": {"type": "object", "properties": {"confirmed": {"type": "boolean", "enum": [True]}},
+                      "required": ["confirmed"]}}}
+
+
+def test_a_confirm_before_step_asks_the_person_instead_of_failing_and_a_yes_resumes_it_once():
+    sent: list[tuple[str, dict]] = []
+
+    def call(tool, args):
+        sent.append((tool, args))
+        if args.get("span_actions"):
+            return {"content": [{"type": "text", "text": "Done."}]}
+        return {"content": [{"type": "text", "text": "paused (run_id: r9)"}], "_meta": _CONFIRM_SPAN}
+
+    first = cr.run_workflow(call, "w", "confirm", {})
+    assert first["ok"] is False and first["ask"]["step_index"] == 5 and "Create repository" in first["ask"]["message"]
+    done = cr.run_workflow(call, "w", "confirm", {}, answer=(5, cr.GUARD_GO))
+    resumed = sent[-1][1]
+    assert done["ok"] and resumed["resume_from"] == 5 and resumed["_guard_release"] is True
+    assert resumed["span_actions"] == {"5": {"kind": "done", "answer": {"confirmed": True}}}
+    cr.run_workflow(call, "w", "confirm", {})
+    stopped = cr.run_workflow(call, "w", "confirm", {}, answer=(5, cr.GUARD_STOP))
+    assert not stopped["ok"] and sent[-1] == ("cancel_execution", {"run_id": "r9"})
+
+
+def test_a_confirm_before_step_never_asks_in_a_scheduled_run():
+    def call(tool, args):
+        return {"content": [{"type": "text", "text": "paused"}], "_meta": _CONFIRM_SPAN}
+
+    assert "ask" not in cr.run_workflow(call, "w", "s", {}, attended=False)
+
+
+def test_a_run_stopped_while_waiting_for_sign_in_says_so_and_reports_the_wait():
+    heard: list[tuple[str, list[str], str]] = []
+    replies = iter([
+        {"content": [{"type": "text", "text": "Authentication required"}],
+         "_meta": {"conxa/awaiting_auth": {"run_id": "r_1", "apps": ["GitHub"]}}},
+        _text(json.dumps({"state": "cancelled", "summary": "Cancelled while waiting for sign-in."})),
+    ])
+    result = cr.run_workflow(lambda *_: next(replies), "w", "s", {}, on_wait=lambda *a: heard.append(a))
+    assert heard == [("r_1", ["GitHub"], "waiting"), ("r_1", [], "cancelled")]
+    assert result["ok"] is False and result["kind"] == "stopped_by_person"
+
+
+def test_a_could_not_confirm_note_with_no_unproven_step_still_gives_the_person_something_to_tick():
+    from handlers.workflows import unproven_steps
+
+    notes = ["I couldn't confirm that “Pick one repository from the search results list” finished."]
+    assert unproven_steps([], notes) == ["Pick one repository from the search results list"]
+    assert unproven_steps([{"intent": "Save", "verdict": "unproven"}], notes) == ["Save"]
+    assert unproven_steps([{"intent": "Save", "verdict": "proven"}], []) == []
+
+
+def test_saved_files_are_copied_to_a_downloads_folder_named_after_the_workflow(tmp_path):
+    deep = tmp_path / "data" / "runs" / "r1"
+    deep.mkdir(parents=True)
+    (deep / "a.txt").write_text("x", encoding="utf-8")
+    message = f"Done.\nDownloaded files:\n  {deep / 'a.txt'}\n  {deep / 'missing.txt'}\n(run_id: r1)"
+    downloads = tmp_path / "Downloads"
+    out = cr.copy_saved_files(message, "Save: report?", downloads)
+    copy = downloads / "Conxa" / "Save report" / "a.txt"
+    assert copy.read_text(encoding="utf-8") == "x"
+    assert f"  {copy}" in out and f"  {deep / 'missing.txt'}" in out and out.endswith("(run_id: r1)")
+    # A second run keeps the first copy.
+    assert (downloads / "Conxa" / "Save report" / "a (2).txt").exists() is False
+    cr.copy_saved_files(message, "Save: report?", downloads)
+    assert (downloads / "Conxa" / "Save report" / "a (2).txt").exists()
+    assert cr.copy_saved_files("Done.", "x", downloads) == "Done."

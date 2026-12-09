@@ -50,7 +50,7 @@ def test_a_runs_own_message_never_reaches_the_bell_or_the_outbox(monkeypatch):
     assert "ZZSECRET" not in seen and "4,200" not in seen
     row = notices.list_()["notices"][0]
     assert row["text"] == "Pay invoice didn't finish." and row["route"] == "/my-workflows/Org_X/pay"  # a mixed-case id is a fine in-app path
-    assert event_outbox.pending()[0]["fields"] == {"skill": "pay", "kind": "app_fault", "result": "failed"}
+    assert event_outbox.pending()[0]["fields"] == {"skill": "pay", "kind": "app_fault", "result": "failed", "reason": "app_fault"}
 
 
 def test_outbox_keeps_what_the_cloud_did_not_accept():
