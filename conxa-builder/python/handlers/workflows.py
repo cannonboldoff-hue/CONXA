@@ -1333,6 +1333,11 @@ class WorkflowsMixin:
             }
             if bucketed:
                 run_args["_bucket"] = "builder"
+            # A sign-in page met at the start or mid-run: the engine unlocks the page, waits for the person to sign in
+            # and carries on in this same call. An older engine ignores the argument and ends the test as before.
+            sign_in_here = _app_layer_supports(conxa_dir, "sign_in_here")
+            if sign_in_here:
+                run_args["_sign_in_here"] = True
             previewed = False
             # Replay up to a step and park there (re-recording from it). The engine must know the argument:
             # an older one would ignore it and run the whole workflow.
@@ -1367,6 +1372,7 @@ class WorkflowsMixin:
                 conxa_dir=conxa_dir,
                 env=run_env,
                 phase_sink=_phase_sink,
+                **({"timeout_s": 1800} if sign_in_here else {}),  # the person may take minutes to sign in
             )
             # No MCP agent is present in a Studio test run to answer an agent span's park/resume
             # request — Studio answers it itself through the metered cloud proxy and resumes, exactly

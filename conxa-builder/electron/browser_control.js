@@ -65,15 +65,15 @@ function start() {
   });
 }
 
-async function dispatch({ op, runId, tabId, label, focus, kind, viewport, url, dest, timeoutMs, open, type, quality }) {
+async function dispatch({ op, runId, tabId, label, focus, kind, viewport, url, dest, timeoutMs, open, type, quality, loginKey }) {
   if (!runId) throw new Error("missing runId");
   // Timestamped beside main.js's "window minimized" line, so a minimize can be matched to the op that came just before it (BUILD-94).
   if (op !== "capture" && op !== "ensure_geometry") console.error("[ctl]", new Date().toISOString(), op, runId);
   switch (op) {
     case "new_view":
       if (!kind || kind === "test") await panel.prepareTestRun();
-      return panel.newView(runId, { label, kind, viewport });
-    case "new_tab": return panel.newTab(runId, { label, focus });
+      return panel.newView(runId, { label, kind, viewport, signIn: !!loginKey });
+    case "new_tab": return panel.newTab(runId, { label, focus, signIn: !!loginKey });
     case "adopt_view": return panel.adoptRun(runId, { kind, viewport });
     case "close_view":
       if (!tabId) throw new Error("missing tabId");

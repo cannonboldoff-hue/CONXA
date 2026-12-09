@@ -303,7 +303,8 @@ function _dropShield(run) {
   try { shield.webContents.close(); } catch (_) { /* best effort */ }
 }
 
-const _shieldCovers = (run, tab) => !!(run.shield && !run.finished && !run.handedOver && tab && tab.openedBy !== "person");
+// A sign-in tab (and a popup it opens) is the person's to use: the shield never covers it.
+const _shieldCovers = (run, tab) => !!(run.shield && !run.finished && !run.handedOver && tab && tab.openedBy !== "person" && tab.openedBy !== "sign_in");
 
 // Sized to the page it covers, raised above every tab (adding a child again moves it to the top), and given the
 // keyboard focus so typing does not reach the page either.
@@ -335,7 +336,8 @@ function _addTab(run, runId, view, { label, background = false, marker = true, o
       const byPerson = details && details.disposition === "background-tab";
       try {
         const nv = new WebContentsView({ webContents: guest, webPreferences: prefs });
-        _addTab(run, runId, nv, { marker: false, opener: tabId, background: byPerson, openedBy: byPerson ? "person" : null });
+        const fromSignIn = (run.tabs.find((t) => t.id === tabId) || {}).openedBy === "sign_in";
+        _addTab(run, runId, nv, { marker: false, opener: tabId, background: byPerson, openedBy: byPerson ? "person" : (fromSignIn ? "sign_in" : null) });
         return nv.webContents;
       } catch (err) {
         console.error("browser panel: could not open the new tab", err);
@@ -698,7 +700,7 @@ async function prepareTestRun() {
   }
 }
 
-function newView(runId, { label, kind = "test", viewport } = {}) {
+function newView(runId, { label, kind = "test", viewport, signIn = false } = {}) {
   let run = _runs.get(runId);
   if (!run) {
     if (!KINDS.has(kind)) throw new Error(`browser_panel: unknown run kind ${kind}`);
@@ -712,14 +714,14 @@ function newView(runId, { label, kind = "test", viewport } = {}) {
     _hookDownloads(run.partition);
     void _dropFinishedRuns(runId);
   }
-  const tabId = _createTab(run, runId, label);
+  const tabId = _createTab(run, runId, label, false, signIn ? "sign_in" : null);
   return { markerUrl: run.tabs.find((t) => t.id === tabId).markerUrl, tabId };
 }
 
-function newTab(runId, { label, focus } = {}) {
+function newTab(runId, { label, focus, signIn = false } = {}) {
   const run = _runs.get(runId);
   if (!run) throw new Error(`browser_panel: no run ${runId} to add a tab to`);
-  const tabId = _createTab(run, runId, label, focus === false);
+  const tabId = _createTab(run, runId, label, focus === false, signIn ? "sign_in" : null);
   return { markerUrl: run.tabs.find((t) => t.id === tabId).markerUrl, tabId };
 }
 

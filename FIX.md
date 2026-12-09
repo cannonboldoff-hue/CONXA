@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**You can sign in during a test, then it carries on — 2026-12-10**
+While a test ran, the built-in browser was locked, so when a sign-in page appeared (at the start or because a session ran out halfway) you could not click anything and the test just ended. The sign-in page is now unlocked for you, the test waits while you sign in, then locks the page again and continues from where it stopped. If you do not sign in within ten minutes, the test stops with the usual "sign in, then run again" message.
+— 2026-12-10
+
 **A run now asks before the one step that cannot be undone — 2026-12-09**
 When you ran a workflow like "Create repository" from your list, it clicked the final button straight away, and on some sites the page was not ready, so the run failed even though the test had passed. A run you are watching now stops just before that step, shows what is next, and waits for "Yes, go ahead". Runs nobody is watching behave as before.
 — 2026-12-09
@@ -72,4 +76,8 @@ When someone pressed Approve, the app tried to look up the workflow's earlier ve
 
 **New workflow now feels like a chat — 2026-12-09**
 Starting a new workflow showed a text box and a Next button, which felt like filling in a form. Now you type the name in a message bar at the bottom and send it, like a chat. Your name appears as your message, and Conxa answers in the conversation, including when a name is already taken.
+— 2026-12-09
+
+**Investor deck updated for the new plan — 2026-12-09**
+The investor slides still described the old pitch and asked for ₹4 Cr. A new copy now says Conxa learns a task once and runs it on the office's own computers. It targets accounting firms and stockbrokers first, and asks for ₹2 Cr ($200K). The old file is untouched.
 — 2026-12-09

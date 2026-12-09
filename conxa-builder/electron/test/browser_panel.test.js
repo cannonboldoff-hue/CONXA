@@ -492,6 +492,17 @@ test("a person's own tab in a test run is never covered", () => {
   assert.ok(mine);
 });
 
+test("a sign-in tab in a test run is never covered, and the run's own tab is covered again after it", () => {
+  const { tabId } = panel.newView("sh-si");
+  panel.setActiveBounds("sh-si", tabId, RECT);
+  const shield = shieldOf(added);
+  const { tabId: si } = panel.newTab("sh-si", { signIn: true });
+  panel.setActiveBounds("sh-si", si, RECT);
+  assert.deepStrictEqual(shield.bounds, { x: 0, y: 0, width: 0, height: 0 }, "sign-in tab is the person's to click");
+  panel.selectTab("sh-si", tabId);
+  assert.deepStrictEqual(shield.bounds, RECT, "run's own tab is locked again");
+});
+
 test("the shield is lifted when the run ends, so the person can check the final page", async () => {
   const { tabId } = panel.newView("sh3");
   panel.setActiveBounds("sh3", tabId, RECT);

@@ -101,6 +101,8 @@ const EXECUTION_DEADLINE_MS = Number(process.env.CONXA_EXECUTION_DEADLINE_MS) ||
 // own 10-minute deadline (browser.js LOGIN_WAIT_MS) plus one reopen; this is the outer bound on the
 // background wait for all of them.
 const AUTH_DETACH_MAX_WAIT_MS = 25 * 60 * 1000;
+// A Studio test waits this long, in the same call, for the person to sign in (`_sign_in_here`).
+const SIGN_IN_HERE_MAX_WAIT_MS = Number(process.env.CONXA_SIGN_IN_HERE_MAX_WAIT_MS) || 10 * 60 * 1000;
 
 // ─── Parked recovery page (Tier 3/4 cross-call self-healing) ──────────────────
 // State + page-fingerprint helpers live in recovery_park.js; see that file's
@@ -2033,7 +2035,19 @@ async function _handleToolCall(name, args, extra) {
           noPrompt: trigger === "scheduled", // nobody is there to sign in — report it, never open a window
           minimized: trigger === "scheduled", // a real window, but it never takes the person's focus
         });
-        const _authResult = await _getBrowser();
+        let _authResult = await _getBrowser();
+        // Studio's test: the sign-in tab is open and unshielded, so wait for the person right here, then carry on.
+        if (_authResult.authPending && args._sign_in_here && watch && trigger !== "scheduled"
+            && !(Array.isArray(_authResult.apps) ? _authResult.apps : [_authResult]).some((a) => a.reason === "launch_failed")) {
+          _phase("auth_awaiting_here");
+          const _waited = await awaitAuthPending(_authResult, { timeoutMs: SIGN_IN_HERE_MAX_WAIT_MS });
+          if (_waited.every((w) => w.outcome === "captured")) {
+            _authResult = await _getBrowser();
+          } else {
+            throw Object.assign(new Error(`Authentication failed or was cancelled. ${describeAuthWait(_waited)}`),
+              { session_expired: true, login_url: _authResult.loginUrl, apps: _appRefs(Array.isArray(_authResult.apps) ? _authResult.apps : [_authResult]) });
+          }
+        }
         _phase("browser_context_ready");
         // AUTH-1: warn (never block) about hosts this skill visits that have no sign-in app. Goes out
         // as a test_phase entry — the only runtime log line Studio's Run Test relays to its test log.
@@ -2533,21 +2547,40 @@ async function _handleToolCall(name, args, extra) {
           attachPageListeners: _attachPageListeners, trackOpenedTab: _trackOpenedTab, armed });
         log("info", "sign_in_park_created", { run_id: _runId, skill: primary.entry.slug, step_index: _failedAt });
         _runTracker.emit("park_created", { si: _failedAt, kind: "sign_in" });
-        armed.signal.then(async (via) => {
+        const _resumeAfterSignIn = async (via) => {
           log("info", "sign_in_signalled", { skill: primary.entry.slug, step_index: _failedAt, via });
           // Keep the new sign-in for the next run; a failure to save never stops this run from carrying on.
           try {
             await saveReAuthState(primary.entry.workspace_id, primary.entry.manifest && primary.entry.manifest.group_id,
               runErr.apps && runErr.apps[0] && runErr.apps[0].id, _context, _hostOwned, [_siFailedPage], authManager, log, args._bucket);
           } catch (e) { log("warn", "sign_in_save_failed", { error: e && e.message }); }
-          _handleTool("execute_skill", {
+          return _handleTool("execute_skill", {
             skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt, _si_resumed: true,
             _run_id: _runId, _trigger: trigger, _bucket: args._bucket, inputs: args.inputs, watch: true, dry_run: args.dry_run,
-          }).catch((e) => log("error", "sign_in_self_resume_failed", { error: e && e.message }));
-        }).catch(() => {});
-        return await handoverMod.buildHandoverRequest(_siFailedPage, _askStep, _failedAt, {
-          runId: _runId, httpPort: armed.httpPort, token: armed.token, cmdFile: armed.cmdFile,
-        });
+            ...(args._sign_in_here ? { _sign_in_here: true, wait_for_auth: args.wait_for_auth } : {}),
+          });
+        };
+        if (args._sign_in_here) {
+          // Studio's test is waiting on this call: stay here until the person signs in, then hand back the real result.
+          let _waitTimer;
+          const via = await Promise.race([armed.signal, new Promise((r) => { _waitTimer = setTimeout(() => r(null), SIGN_IN_HERE_MAX_WAIT_MS); })]);
+          clearTimeout(_waitTimer);
+          clearTimeout(timer);
+          // The resume adopts the park and disarms it itself (see _resumeHandoverStep).
+          if (via) {
+            runRegistry.end(_runId); // the resume registers the same run again; it must not count twice against the cap
+            return await _resumeAfterSignIn(via);
+          }
+          // Nobody signed in: drop the park and fall through to the plain "sign in, then run again" failure below.
+          await armed.disarm().catch(() => {});
+          _setParkedRecovery(_parkKey, null);
+          runErr.authWindowOpened = true; // not "no window": the person had one, so no silent restart is queued
+        } else {
+          armed.signal.then(_resumeAfterSignIn).catch((e) => log("error", "sign_in_self_resume_failed", { error: e && e.message }));
+          return await handoverMod.buildHandoverRequest(_siFailedPage, _askStep, _failedAt, {
+            runId: _runId, httpPort: armed.httpPort, token: armed.token, cmdFile: armed.cmdFile,
+          });
+        }
       }
       if (runErr.session_expired) {
         if (page) await page.close().catch(() => {});
