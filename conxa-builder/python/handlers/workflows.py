@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -240,10 +241,16 @@ def _extract_couldnt_run(result: dict[str, Any]) -> dict[str, Any] | None:
     return {"kind": str(info.get("kind") or ""), "step_index": info.get("step_index")} if isinstance(info, dict) else None
 
 
-def unproven_steps(proof_steps: list[dict[str, Any]]) -> list[str]:
-    """Plain names of the steps whose result the run did not prove, for the tick list a person confirms before Approve."""
-    return [str(s.get("intent") or "").strip() or f"Step {int(s.get('index') or 0) + 1}"
-            for s in proof_steps if str(s.get("verdict") or "") not in ("proven", "")][:20]
+def unproven_steps(proof_steps: list[dict[str, Any]], notes: list[str] | None = None) -> list[str]:
+    """Plain names of the steps whose result the run did not prove, for the tick list a person confirms before Approve.
+    When the run said "I couldn't confirm that X finished" but no step carries an unproven verdict, those words are the
+    list, so "I checked, it worked" always has something to tick."""
+    named = [str(s.get("intent") or "").strip() or f"Step {int(s.get('index') or 0) + 1}"
+             for s in proof_steps if str(s.get("verdict") or "") not in ("proven", "")][:20]
+    if named:
+        return named
+    found = [re.search(r"confirm that (.+?) finished", str(n)) for n in notes or []]
+    return [m.group(1).strip("“”\"") for m in found if m][:20]
 
 
 def _app_layer_supports(conxa_dir: Path, capability: str) -> bool:
@@ -1505,7 +1512,7 @@ class WorkflowsMixin:
         if unconfirmed:
             from conxa_core.storage.workflow_store import set_workflow_test_outcome  # noqa: PLC0415
 
-            set_workflow_test_outcome(workflow_id, {"outcome": outcome, "unproven_steps": unproven_steps(proof_steps),
+            set_workflow_test_outcome(workflow_id, {"outcome": outcome, "unproven_steps": unproven_steps(proof_steps, notes_from_message(message)),
                                                     "notes": notes_from_message(message)[:10]})
         sink({"kind": "workflow_test", "message": message})
         return {
@@ -1517,7 +1524,7 @@ class WorkflowsMixin:
             "outcome": outcome,
             "notes": notes_from_message(message),
             "proof_steps": proof_steps,
-            "unproven_steps": unproven_steps(proof_steps) if unconfirmed else [],
+            "unproven_steps": unproven_steps(proof_steps, notes_from_message(message)) if unconfirmed else [],
         }
 
     def cmd_cancel_test_workflow(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:

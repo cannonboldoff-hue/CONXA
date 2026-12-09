@@ -24,7 +24,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from conxa_compile.plain_log import humanize as _humanize
 from conxa_core.redact import MASK, is_secret_input
@@ -660,7 +660,7 @@ class TestFlowMixin:
             push(state="passed", seconds=elapsed, steps_ran=len(rows), irreversible_ran=ran_destructive,
                  outputs=outputs, actions=["approve", "test_again"],
                  outcome=outcome, notes=notes, proof_steps=proof_steps,
-                 unproven_steps=unproven_steps(proof_steps) if outcome in ("submitted", "done_please_check") else [])
+                 unproven_steps=unproven_steps(proof_steps, notes) if outcome in ("submitted", "done_please_check") else [])
             if outcome == "done_please_check":
                 text = ("It ran to the end, but I couldn’t confirm everything" + (": " + " ".join(notes) if notes else ".")
                         + " Look at the result in the app. If it’s right, press “I checked — it worked” on the test card; "
@@ -1303,9 +1303,23 @@ class TestFlowMixin:
                 title=_change_title(proposal), why=proposal.get("why") or "", proposal=proposal, preview=proposal.get("preview"),
                 actions=["apply", "dismiss"],
             )
+            self._tf_warn_same_weakness(workflow_id, say)
             end("done")
         finally:
             runtime_state.set_flags(workflow_id, investigating=False)
+
+    def _tf_warn_same_weakness(self, workflow_id: str, say: Callable[[str], None]) -> None:
+        """A fix for one pop-up that was not there on the second visit says which other steps close a pop-up or banner:
+        a test that passes now only because the pop-up was already seen can still fail the same way in a real run."""
+        from conxa_compile.conversation.clarify import is_dismiss_click, step_name
+        from conxa_core.storage.json_store import read_skill
+
+        skill_id = self._flow_workflow({"workflow_id": workflow_id}).skill_id
+        steps = (((read_skill(skill_id) or {}).get("skills") or [{}])[0].get("steps")) or []
+        names = [step_name(s) for s in steps if isinstance(s, dict) and is_dismiss_click(s)]
+        if names:
+            say("These steps close a pop-up or banner, so they can fail the same way when it does not show up: "
+                + ", ".join(names[:5]) + ". Make each one “skip it when it’s not there” in Human Edit.")
 
     def _tf_retest_after_fix(self, workflow_id: str, sink: Any) -> bool:
         """After a change card is applied: re-test at once, with the guard on, when the workflow's latest test

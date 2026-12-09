@@ -23,6 +23,7 @@ from conxa_compile import conxa_runtime
 _AWAITING_META = "conxa/awaiting_auth"
 _FORK_META = "conxa/fork"
 _GUARD_META = "conxa/guard"
+_SPAN_META = "conxa/agent_span"
 GUARD_GO, GUARD_STOP = "Yes, go ahead", "No, stop here"
 _GUARD_PENDING: dict[tuple[str, str], dict[str, Any]] = {}   # (workspace, skill) -> the parked step a run is waiting on
 # The first words of a run that finished; the same list as the scheduler's (runtime classifyRunResult).
@@ -120,6 +121,13 @@ def waiting_history(root: Path) -> list[dict[str, Any]]:
     """The history as the person sees it: waiting questions that ran out of time are marked as unanswered."""
     now = time.time()
     return [_settled(r, now) for r in run_history(root)]
+
+
+def recently_failing(root: Path, skill: str, n: int = 3) -> bool:
+    """Did this person's last ``n`` finished runs of this workflow on this computer all fail? A run still waiting for an
+    answer is not a result, and fewer than ``n`` results is not enough to say so."""
+    results = [r for r in run_history(root) if r.get("skill") == skill and not r.get("waiting")][:n]
+    return len(results) == n and not any(r.get("ok") for r in results)
 
 
 def step_count(conxa_dir: Path, flow: dict[str, Any]) -> int:
@@ -317,20 +325,60 @@ def _step_facts(path: Path) -> dict[str, Any]:
     return {"file_inputs": sorted(uploads), "ask_first": ask_first}
 
 
+def copy_saved_files(message: str, workflow_name: str, downloads: Path | None = None) -> str:
+    """The files a run saved sit deep in this computer's run folders. Each is copied to ``Downloads/Conxa/<workflow>`` and
+    the reply names the copy, so "Show in folder" opens a place a person can find. A file that cannot be copied keeps its
+    first path; the run is never failed by this."""
+    import shutil
+
+    lines = message.split("\n")
+    try:
+        start = lines.index("Downloaded files:")
+    except ValueError:
+        return message
+    folder = (downloads or Path.home() / "Downloads") / "Conxa" / (re.sub(r'[\\/:*?"<>|\s]+', " ", workflow_name).strip()[:60] or "Workflow")
+    for i in range(start + 1, len(lines)):
+        if not lines[i].startswith("  "):
+            break
+        source = Path(lines[i].strip())
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            target, n = folder / source.name, 1
+            while target.exists():
+                n += 1
+                target = folder / f"{source.stem} ({n}){source.suffix}"
+            shutil.copy2(source, target)
+            lines[i] = f"  {target}"
+        except OSError:
+            continue
+    return "\n".join(lines)
+
+
 def _text(result: dict[str, Any]) -> str:
     return "\n".join(
         str(c.get("text") or "") for c in result.get("content") or [] if isinstance(c, dict) and c.get("type") == "text"
     ).strip()
 
 
+def _confirm_only(span: dict[str, Any]) -> bool:
+    """An agent step that only asks "go ahead?" (no actions, one yes answer): the author's own confirm step."""
+    from conxa_compile.editor.patch_gate import is_confirm_only_span
+
+    acting = [k for k in span.get("allowed") or [] if k not in ("done", "give_up", "wait", "read_text")]
+    return is_confirm_only_span({"agent_span_allowed": acting, "agent_span_answer_schema": span.get("answer_schema"),
+                                 "agent_span_on_failure": "abort"})
+
+
 def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
     *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True,
+    on_wait: Callable[[str, list[str], str], None] | None = None,
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
     sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked. ``attended=False``
     is a scheduled run: no window, no question to ask. ``ask=False`` is a person's run that must not stop to ask
-    (a list row): it still opens windows and sign-in."""
+    (a list row): it still opens windows and sign-in. ``on_wait(run_id, app names, state)`` hears the sign-in wait
+    begin (``"waiting"``) and end (the run's state then), so the screen can say what the run is waiting for."""
     # The person started this run and is watching it, so a popup nobody recorded is put to them too.
     args: dict[str, Any] = {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": attended,
                             "answer_popups": attended and ask}
@@ -352,6 +400,8 @@ def run_workflow(
                     pass
                 return {"ok": False, "message": "Stopped before the step that can't be undone. Nothing was done there."}
             args.update(resume_from=step, _guard_release=True)
+            if pending.get("span"):   # the "confirm before" step is answered yes; the person's yes also covers the step after it
+                args["span_actions"] = {str(step): {"kind": "done", "answer": {"confirmed": True}}}
         else:
             args.update(resume_from=step, review_results={str(step): {"choice": choice}})
     result = call("execute_skill", args)
@@ -364,6 +414,18 @@ def run_workflow(
         return {"ok": False, "message": "This run is waiting for your go-ahead.",
                 "ask": {"step_index": guard.get("step_index"), "title": "This can't be undone",
                         "message": f"Next: {step_name}. Once it happens it cannot be taken back. Go ahead?",
+                        "choices": [{"id": GUARD_GO, "label": GUARD_GO, "role": "consequential"},
+                                    {"id": GUARD_STOP, "label": GUARD_STOP}]}}
+    span = (result.get("_meta") or {}).get(_SPAN_META)
+    if isinstance(span, dict) and attended and ask and isinstance(span.get("step_index"), int) and _confirm_only(span):
+        # A "confirm before" step the author put in. Only a person can answer it: put it to them (it used to end the run
+        # as "something went wrong"). Their yes also releases the can't-be-undone check, so they are asked once.
+        found = re.search(r"\(run_id:\s*([\w-]+)\)", _text(result))
+        _GUARD_PENDING[key] = {"step": span["step_index"], "run_id": found.group(1) if found else None, "span": True}
+        goal = str(span.get("goal") or "").strip().rstrip(".")
+        return {"ok": False, "message": "This run is waiting for your go-ahead.",
+                "ask": {"step_index": span["step_index"], "title": "Please confirm",
+                        "message": f"{goal or 'The next step needs your go-ahead'}. Go ahead?",
                         "choices": [{"id": GUARD_GO, "label": GUARD_GO, "role": "consequential"},
                                     {"id": GUARD_STOP, "label": GUARD_STOP}]}}
     fork = (result.get("_meta") or {}).get(_FORK_META)
@@ -382,14 +444,24 @@ def run_workflow(
 
             out["reason"] = summarize(message, str(kind) if kind else None)   # one plain sentence; the raw text stays in Details
         return {**out, "kind": str(kind)} if kind and not out["ok"] else out
+    if on_wait:
+        on_wait(str(waiting["run_id"]), [str(n) for n in waiting.get("apps") or []], "waiting")
     while True:
         try:
             status = json.loads(_text(call("get_execution_status", {"run_id": waiting["run_id"], "wait_seconds": 30})))
         except ValueError:
             status = {}
-        if status.get("state") not in ("running", "awaiting_auth"):
-            return {"ok": status.get("state") == "completed",
-                    "message": str(status.get("summary") or "The run could not be followed.")}
+        state = status.get("state")
+        if state not in ("running", "awaiting_auth"):
+            if on_wait:
+                on_wait(str(waiting["run_id"]), [], str(state or "failed"))
+            message = str(status.get("summary") or "The run could not be followed.")
+            out: dict[str, Any] = {"ok": state == "completed", "message": message}
+            if state == "cancelled":   # the person pressed Stop while the run waited for a sign-in
+                out.update(kind="stopped_by_person", reason="You stopped this run before it started.")
+            elif state == "failed" and message.startswith("Authentication failed"):
+                out.update(kind="sign_in", reason="The sign-in was not finished, so the run did not start.")
+            return out
 
 
 # How long the engine holds the page open while a person decides. Its default (3 minutes) suits a program.

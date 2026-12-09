@@ -151,8 +151,11 @@ def derive_lifecycle(
         elif last_test == "passed":
             if signed_off:
                 note = ("Approved · sending to your admin" if rt.get("submit_pending")
+                        else "Released · recent runs failing" if rt.get("released") and rt.get("released_failing")
                         else "Approved · released" if rt.get("released") else "Approved · waiting for release")
                 stage, substate, glyph, actions = "approve", "approved", OK, ["test", "edit"]
+                if rt.get("released") and rt.get("released_failing") and not rt.get("submit_pending"):
+                    glyph = WARN
             elif practice_approved:
                 stage, substate, glyph, note, actions = "approve", "approved", OK, "Approved", ["test", "edit"]
             else:
@@ -303,6 +306,16 @@ def _auth_missing(workflow: Any) -> bool:
     return any(not a.captured_at for a in required)
 
 
+def _released_runs_failing(workflow: Any) -> bool:
+    """The last three runs of this released workflow on this computer all failed. Never raises."""
+    from conxa_compile import computer_runtime as cr
+
+    try:
+        return cr.recently_failing(cr.home(), str(getattr(workflow, "slug", "") or ""))
+    except Exception:  # noqa: BLE001 — a history read failing must not hide the workflow
+        return False
+
+
 def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[str, Any]:
     """Derive the lifecycle for a stored workflow, reading the clarify answers and in-memory
     runtime flags. Never raises: a read that fails degrades to a missing optional input.
@@ -328,8 +341,9 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
 
     from conxa_compile import release_state
 
+    released = release_state.is_released(workflow.id)
     flags = {**runtime_state.get_flags(workflow.id), "submit_pending": submit_pending.is_pending(workflow.id),
-             "released": release_state.is_released(workflow.id)}
+             "released": released, "released_failing": released and _released_runs_failing(workflow)}
     lc = derive_lifecycle(
         workflow,
         auth_missing=auth_missing,

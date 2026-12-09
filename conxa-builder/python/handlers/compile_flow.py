@@ -1633,6 +1633,19 @@ class CompileFlowMixin:
                 except ValueError as exc:
                     raise _CommandError(str(exc), "The step changed since this was asked, so its checks could not be set.") from exc
                 self._log_edit("retire_effect", skill_id, before, source="clarify", proposal_id=None)
+            elif kind == "widen_read_to_rows":
+                # No command door of its own: only the person's answer to "Show ... to the user?" gets here.
+                import copy
+
+                from conxa_compile.editor.workflow_mutations import widen_read_to_rows
+
+                doc = read_skill(skill_id) or {}
+                self._push_undo(skill_id, copy.deepcopy(doc))
+                try:
+                    write_skill(skill_id, widen_read_to_rows(doc, index_of(op["step_key"])))
+                except ValueError as exc:
+                    raise _CommandError(str(exc), "The step changed since this was asked, so it could not read the table.") from exc
+                self._log_edit("widen_read_to_rows", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "confirm_optional":
                 self.cmd_confirm_optional_interstitial(
                     {"skill_id": skill_id, "step_index": index_of(op["step_key"]), "keep_as_step": bool(op.get("keep_as_step"))}, rid)

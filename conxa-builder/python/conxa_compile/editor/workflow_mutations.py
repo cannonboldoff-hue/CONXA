@@ -260,6 +260,36 @@ def confirm_effect(document: dict[str, Any], step_index: int) -> dict[str, Any]:
 AUTHOR_UNTICKED = "author_unticked"
 
 
+def widen_read_to_rows(document: dict[str, Any], step_index: int) -> dict[str, Any]:
+    """The author said the heading a read step captured was only the title of a table or list ("the table under it").
+    The step keeps its target and output name and now reads every row of the nearest table or list after that heading
+    (``extract.below_heading``, read by ``page_scripts.readRows``). Code only; asked from the person's answer in Clarify,
+    never from a model. Only a text read of a heading or a word or two may be widened."""
+    doc = dict(document)
+    skills = list(doc.get("skills") or [])
+    if not skills:
+        raise ValueError("no_skills_block")
+    block = dict(skills[0])
+    steps = list(block.get("steps") or [])
+    if step_index < 0 or step_index >= len(steps):
+        raise ValueError("step_index_out_of_range")
+    step = dict(steps[step_index])
+    action = step.get("action")
+    name = str(action if isinstance(action, str) else (action or {}).get("action") or "")
+    extract = step.get("extract") if isinstance(step.get("extract"), dict) else None
+    if name != "extract" or extract is None or extract.get("shape") == "rows" or str(extract.get("source") or "text") != "text":
+        raise ValueError("step_is_not_a_text_read")
+    step["extract"] = {"source": "text", "shape": "rows", "max_rows": 50, "below_heading": True}
+    signals = dict(step.get("signals") or {})
+    signals["extract_hint"] = {"rows": True, "label": str((signals.get("extract_hint") or {}).get("label") or "")[:60]}
+    step["signals"] = signals
+    steps[step_index] = step
+    block["steps"] = steps
+    skills[0] = block
+    doc["skills"] = skills
+    return doc
+
+
 def retire_effect(document: dict[str, Any], step_index: int) -> dict[str, Any]:
     """The author unticked a step's completion checks in "How can we tell it worked?" (BUILD-103 (2)): they no longer
     count. Written as the dead mark every reader already honours (``effects._dead``, the runtime's ``effect_probes`` /
@@ -586,7 +616,15 @@ def confirm_optional_interstitial(
     step = dict(steps[step_index])
     hint = step.get("optional_hint") if isinstance(step.get("optional_hint"), dict) else None
     if not hint:
-        raise ValueError("step_has_no_optional_hint")
+        # A "close it" click the recorder never flagged (clarify.is_dismiss_click) has no hint: "keep it" changes
+        # nothing, "skip it when missing" builds the same branch from the step's own selector alone.
+        from conxa_compile.conversation.clarify import is_dismiss_click
+
+        if not is_dismiss_click(step):
+            raise ValueError("step_has_no_optional_hint")
+        if keep_as_step:
+            return document
+        hint = {}
 
     if not keep_as_step:
         target = step.get("target") if isinstance(step.get("target"), dict) else {}

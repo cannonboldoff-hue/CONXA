@@ -131,6 +131,20 @@ def _address_from_pattern(pattern: str) -> str:
     return _readable(text).strip()
 
 
+# Buttons whose only job is to close something that may not be there next time. Used only to decide whether to ASK
+# (owner, 2026-12-10); the person's answer decides, nothing is made optional on these words alone.
+_DISMISS_CLICK = re.compile(
+    r"^(close|dismiss|not now|no,? thanks|maybe later|remind me later|got it|skip|later|x|×|✕)[ .!]*$", re.IGNORECASE)
+
+
+def is_dismiss_click(step: dict[str, Any]) -> bool:
+    """A plain click whose own label reads as "close this": a one-time pop-up or banner that a later run may not see."""
+    if _action_name(step) not in ("click", "dblclick") or step.get("branch"):
+        return False
+    match = re.match(r"^Click “(.+)”$", _action_title(step))
+    return bool(match and _DISMISS_CLICK.match(match.group(1).strip()))
+
+
 def _quoted(text: str) -> str:
     """``“text”`` for a person, without doubling the quotes when ``readable`` already added them
     (a target that is only a ``{{token}}`` comes back already quoted)."""
@@ -1047,16 +1061,19 @@ def generate_questions(
         why = (f"While recording you chose to read the table or list \u201c{label}\u201d. Whoever uses this workflow gets every row back when it is done."
                if what else
                f"While recording you chose to read \u201c{label}\u201d from the screen. Whoever uses this workflow can get that text back when it is done.")
+        choices = [
+            {"id": "keep", "label": "Yes, show it", "detail": "It is handed back with a name, and later steps can use it too."},
+            {"id": "remove", "label": "No, don\u2019t show it", "detail": "I\u2019ll remove the step that reads it."},
+        ]
         if hint.get("short"):
-            why += " It only read a short heading or a word or two. If you meant the table or list under it, answer No, record again and use \u201cCapture a table or list\u201d."
+            why += " It only read a short heading or a word or two. If you meant the table or list under it, choose the table below."
+            choices.insert(1, {"id": "table", "label": "I meant the table or list under it",
+                               "detail": "It will read every row of the table or list just below that heading."})
         out.append(_question(
             "output", f"output:{keys[i]}", f"Show the {what} \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?" if what
             else f"Show \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?",
             why,
-            [
-                {"id": "keep", "label": "Yes, show it", "detail": "It is handed back with a name, and later steps can use it too."},
-                {"id": "remove", "label": "No, don\u2019t show it", "detail": "I\u2019ll remove the step that reads it."},
-            ],
+            choices,
             step_keys_=[keys[i]], output_name=str(s["value"]),
         ))
 
@@ -1188,11 +1205,15 @@ def generate_questions(
 
     # 4 ─ pop-ups the recorder saw but only a person can classify.
     for i, s in enumerate(steps):
-        if isinstance(s.get("optional_hint"), dict) and s["optional_hint"]:
+        seen = isinstance(s.get("optional_hint"), dict) and s["optional_hint"]
+        if seen or is_dismiss_click(s):
             name = step_name(s)
             out.append(_question(
-                "popup", f"popup:{keys[i]}", f"A small window popped up at “{name}”. Should it be closed whenever it shows up?",
-                "You saw it while recording. Only you know if it appears every time or only sometimes.",
+                "popup", f"popup:{keys[i]}",
+                f"A small window popped up at “{name}”. Should it be closed whenever it shows up?" if seen
+                else f"“{name}” closes something. Should it be skipped when that is not there?",
+                "You saw it while recording. Only you know if it appears every time or only sometimes." if seen
+                else "A pop-up or banner often shows only the first time. If it is missing next time and this step is required, the run fails.",
                 [
                     {"id": "dismiss", "label": "Yes, close it if it shows up", "detail": "If it’s there it gets closed. If not, it carries on."},
                     {"id": "once", "label": "No, that only happened once", "detail": "Keep it as a normal step."},
@@ -1794,6 +1815,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         if answer.get("choice") == "remove":
             ops.append({"op": "delete_step", "step_key": keys[0]})
             return ops, "Not shown to the user"
+        if answer.get("choice") == "table":
+            ops.append({"op": "widen_read_to_rows", "step_key": keys[0]})
+            return ops, f"Reads the table or list under \u201c{question.get('output_name') or 'the heading'}\u201d"
         return ops, f"Shown to the user as \u201c{question.get('output_name') or 'the result'}\u201d"
 
     if kind == "confirm":

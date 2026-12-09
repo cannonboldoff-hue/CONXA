@@ -636,6 +636,8 @@ def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None
         if spec.get("shape") == "rows":
             read["shape"] = "rows"
             read["max_rows"] = int(spec.get("max_rows") or 50)
+            if spec.get("below_heading") is True:
+                read["below_heading"] = True   # the step points at a heading; the table is the one after it
         return _copy_saved_common(step, {"type": "extract", "selector": selector, "output_name": name, "extract": read})
 
     if action in {"type", "fill", "date_pick"}:

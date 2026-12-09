@@ -111,7 +111,10 @@ class MyWorkflowsMixin:
                 active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
                 sink = _log_sink(log_id, rid, active)
             try:
-                result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir, sink), workspace_id, skill, inputs, answer=answer)
+                result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir, sink), workspace_id, skill, inputs, answer=answer,
+                                         on_wait=self._wait_note(active, log_id, rid) if sink else None)
+                if result.get("ok"):
+                    result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
             finally:
                 # What was typed into the form is never kept. A run still waiting for an answer has not ended.
                 # A run waiting for an answer is written down as waiting: answered, it is replaced by how it ended; never
@@ -136,6 +139,21 @@ class MyWorkflowsMixin:
             _ACTIVE.pop(log_id, None)
             _LOCK.release()
 
+    @staticmethod
+    def _wait_note(active: dict[str, Any], log_id: str, rid: str):
+        """Tells the run screen a run is waiting for a sign-in (and gives Stop its run id before any step has started),
+        then settles that line when the wait is over. App names only; never an address."""
+        def note(run_id: str, apps: list[str], state: str) -> None:
+            active["run_id"] = run_id
+            if state == "waiting":
+                names = ", ".join(a[:40] for a in apps) or "the website"
+                text, row_state = f"Waiting for you: sign in to {names} in the window on the right. The run carries on after.", "needs_you"
+            else:
+                text, row_state = ("Signed in", "done") if state in ("completed", "running") else ("Not signed in", "failed")
+            _emit_event(rid, phase="run_log", log_id=log_id,
+                        line={"step": -1, "text": text, "state": row_state, "ts": int(time.time() * 1000)})
+        return note
+
     def _audit_run(self, event: str, /, **fields: Any) -> None:
         audit = getattr(self, "_audit", None)  # a bare mixin (tests) has none
         if audit:
@@ -157,9 +175,18 @@ class MyWorkflowsMixin:
         # "run_waiting" is the cloud's one-hour mark (spec B.16), sent by the parked run itself; a question put to the
         # person now is only a pause in the record.
         event = {"run_waiting": "run_paused", "run_done": "run_finished", "run_failed": "run_finished"}[kind]
-        self._audit_run(event, skill=skill, kind=str(result.get("kind") or ""),
+        run_kind = str(result.get("kind") or "")
+        # The engine's run id (the same one its usage report carries) lets the cloud keep one end line per run.
+        found = re.search(r"\(run_id:\s*([\w-]+)\)", str(result.get("message") or ""))
+        run_id = _ACTIVE.get(log_id, {}).get("run_id") or (found.group(1) if found else "")
+        if run_kind == "stopped_by_person":
+            event = "run_stopped"   # the person's own Stop is not a failure
+        # An empty kind is left out so the audit page never shows a blank "kind:"; a failure always says why in a code.
+        self._audit_run(event, skill=skill, **({"run_id": run_id} if run_id and event != "run_paused" else {}),
+                        **({"kind": run_kind} if run_kind else {}),
                         result="paused" if "ask" in result else "ok" if result.get("ok") else "failed",
-                        **({"reason": "decision"} if "ask" in result else {}))
+                        **({"reason": "decision"} if "ask" in result else
+                           {} if result.get("ok") else {"reason": run_kind or "not_finished"}))
 
     @staticmethod
     def _end_log(sink: Any, log_id: str, rid: str, result: dict[str, Any]) -> None:

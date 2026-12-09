@@ -3,9 +3,14 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from typing import Any
 
 from handlers.protocol import _CommandError, _safe_id
+
+# Several apps are checked at once (one command each); the engine folder is staged by one of them at a time.
+_PREPARE = threading.Lock()
 
 
 class GroupSignInMixin:
@@ -36,6 +41,42 @@ class GroupSignInMixin:
         group, _ws, _skill = self._group_of_skill(payload)
         return {"group": group["name"], "apps": [a["name"] for a in group["apps"]]}
 
+    def cmd_my_applications(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Per group of the installed workflows: each app and whether this computer holds a sign-in for it. Opens no
+        window. ``skill`` is any workflow of the group, for the page that signs in. Only ``check`` asks the engine; the
+        plain list says "unknown" and never starts it."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import group_sign_ins
+        from conxa_compile.runtime_tool import RuntimeToolError
+
+        conxa_dir = cr.home() / ".conxa"
+        seen: set[tuple[str, str]] = set()
+        groups: list[dict[str, Any]] = []
+        call = None
+        app_id = _safe_id(payload["app_id"], "app_id") if payload.get("app_id") else ""
+        only_group = str(payload.get("group_id") or "")  # one group's check, not every group's
+        for f in cr.installed_workflows(conxa_dir):
+            group = group_sign_ins.group_of(conxa_dir, f["workspace_id"], f["group"])
+            if group is None or not group["apps"] or (f["workspace_id"], group["id"]) in seen:
+                continue
+            if only_group and (f["workspace_id"] != str(payload.get("workspace_id")) or group["id"] != only_group):
+                continue
+            seen.add((f["workspace_id"], group["id"]))
+            state = {a["id"]: "unknown" for a in group["apps"]}
+            if payload.get("check"):
+                try:
+                    if call is None:
+                        with _PREPARE:
+                            call = cr.call_tool(*cr.prepare())
+                    status = json.loads(cr._text(call("check_sign_ins", {"skill": f["skill"], "workspace_id": f["workspace_id"],
+                                                                              "live": True, **({"app_id": app_id} if app_id else {})})))
+                    state.update({str(a.get("id")): str(a.get("state")) for a in status.get("apps") or []})
+                except (cr.ComputerRuntimeError, RuntimeToolError, ValueError):
+                    pass  # the page then says "not checked" rather than guessing
+            groups.append({"group": group["name"], "group_id": group["id"], "workspace_id": f["workspace_id"], "skill": f["skill"],
+                           "apps": [{"id": a["id"], "name": a["name"], "state": state[a["id"]]} for a in group["apps"]]})
+        return {"groups": groups, "checked_at": int(time.time()) if payload.get("check") else None}
+
     def cmd_group_sign_in(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Opens every app's sign-in page, one tab each, and waits while the person signs in (the engine closes each
         tab when its check passes). ``signed_in`` is true only when every app is done."""
@@ -44,11 +85,13 @@ class GroupSignInMixin:
         from handlers.my_workflows import _LOCK
 
         group, ws, skill = self._group_of_skill(payload)
+        app_id = _safe_id(payload["app_id"], "app_id") if payload.get("app_id") else ""
         if not _LOCK.acquire(blocking=False):
             return {"signed_in": False, "message": "Conxa is busy with another run. Try again in a moment.", "apps": []}
         try:
             conxa_dir, data_dir = cr.prepare()
-            result = cr.call_tool(conxa_dir, data_dir)("authenticate", {"skill": skill, "workspace_id": ws, "wait_seconds": 600})
+            result = cr.call_tool(conxa_dir, data_dir)("authenticate", {"skill": skill, "workspace_id": ws, "wait_seconds": 600,
+                                                                      **({"app_id": app_id} if app_id else {})})
         finally:
             _LOCK.release()
         try:
@@ -56,7 +99,7 @@ class GroupSignInMixin:
         except ValueError:
             status = {}
         done = status.get("status") == "signed_in"
-        if done:
+        if done and not app_id:
             group_sign_ins.mark_seen(group)
         return {"signed_in": done, "message": str(status.get("message") or ""), "apps": status.get("apps") or []}
 
