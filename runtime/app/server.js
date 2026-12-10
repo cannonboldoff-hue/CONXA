@@ -979,7 +979,8 @@ async function _handleToolCall(name, args, extra) {
       if (r.refused) return err(r.message);
       const waited = await awaitAuthPending(r, { timeoutMs: waitMs });
       if (waited.every((w) => w.outcome === "captured")) {
-        r = await getAuthContext(workspaceId, authManager, authOpts);
+        // force only opens the window; the sign-in just captured is checked normally, else this reopens a signed-out window.
+        r = await getAuthContext(workspaceId, authManager, { ...authOpts, force: false });
         // A captured sign-in can still carry a Prover warning (the saved session didn't check out
         // in a fresh probe) — additive field, never changes `status`, so existing callers reading
         // just that are unaffected.

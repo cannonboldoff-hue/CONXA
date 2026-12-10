@@ -28,9 +28,16 @@ function check(cond, label) {
 }
 
 async function main() {
-  // /login bounces to /home at once (no credentials needed); everything else is "logged in".
+  // Cookie-based, like a real site: /login bounces to /home when the cookie is there; without it the
+  // page "signs the person in" a moment later (/done sets the cookie), so a probe sees signed out.
   const app = http.createServer((req, res) => {
-    if (req.url.startsWith("/login")) { res.writeHead(302, { Location: "/home" }); return res.end(); }
+    const hasCookie = /(?:^|;\s*)s=1/.test(req.headers.cookie || "");
+    if (req.url.startsWith("/done")) { res.writeHead(302, { "Set-Cookie": "s=1; Path=/", Location: "/home" }); return res.end(); }
+    if (req.url.startsWith("/login")) {
+      if (hasCookie) { res.writeHead(302, { Location: "/home" }); return res.end(); }
+      res.writeHead(200, { "Content-Type": "text/html" });
+      return res.end('<title>login</title><h1>Log in</h1><script>setTimeout(()=>{location="/done"},800)</script>');
+    }
     res.writeHead(200, { "Content-Type": "text/html" });
     res.end("<title>home</title><h1>home</h1>");
   });
@@ -147,6 +154,14 @@ async function main() {
     // authenticate on an already-signed-in skill is an instant yes.
     const auth = await send("tools/call", { name: "authenticate", arguments: { skill: "gate-skill", workspace_id: workspaceId } });
     check(/"status":"signed_in"/.test(auth?.result?.content?.[0]?.text || ""), "authenticate reports signed_in once the session exists");
+
+    // My applications "Sign in" (force): opens one signed-out window; once the person signs in, the
+    // confirm check must pass instead of forcing a second window.
+    stderrBuf = "";
+    const forced = await send("tools/call", { name: "authenticate", arguments: { skill: "gate-skill", workspace_id: workspaceId, force: true, wait_seconds: 30 } });
+    console.log("# forced ->", (forced?.result?.content?.[0]?.text || JSON.stringify(forced)).slice(0, 400));
+    check(/"status":"signed_in"/.test(forced?.result?.content?.[0]?.text || ""), "a forced sign-in that was captured reports signed_in");
+    check((stderrBuf.match(/group_auth_validate_done:0\/1_valid/g) || []).length === 1, "a forced sign-in opens exactly one sign-in window");
   } finally {
     child.kill();
     app.close();

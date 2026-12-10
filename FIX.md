@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Signing in on My applications no longer opens a second login window — 2026-12-10**
+After you signed in to an application such as Jira, Conxa accepted the sign-in but then opened the login page again and said "Could not confirm the sign-in", even though it had worked. Now, once you have signed in, Conxa checks the new sign-in normally and tells you it is signed in at once. The window only opens fresh when you press Sign in, as before.
+— 2026-12-10
+
 **Sign-in browser can be closed, and Google stays signed in — 2026-12-10**
 After pressing Sign in on My applications, the sign-in browser could only be folded away, so Conxa kept waiting and said "busy" the next time. The browser now has a ✕ at the top right: it closes the browser, cancels the sign-in and says "Sign-in cancelled. Nothing was changed." Also, signing in to an application such as Jira no longer logs you out of Google first, so "Sign in with Google" works with one click.
 — 2026-12-10
