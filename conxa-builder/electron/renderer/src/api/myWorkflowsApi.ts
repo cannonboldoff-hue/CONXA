@@ -89,6 +89,7 @@ export function runOutputs(message: string): RunOutput[] {
     const at = line.indexOf(':')
     if (at < 1) return []
     const name = line.slice(0, at).trim()
+    if (name === 'confirmed_to_continue') return []   // the person's own yes to a confirm step is not a result (BUG-07)
     const raw = line.slice(at + 1).trim()
     let value: unknown = raw
     if (/^[[{]/.test(raw)) {

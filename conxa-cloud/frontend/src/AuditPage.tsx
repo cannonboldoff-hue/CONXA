@@ -417,7 +417,7 @@ export function AuditPage() {
                 value={summary.failures === 0 ? 'None' : `${summary.failures} run${summary.failures === 1 ? '' : 's'}`}
                 detail={
                   summary.failures >= 5 && summary.knownShare !== null
-                    ? `${summary.knownShare}% have a known cause. By week (newest first): ${summary.trend.join(' · ')}`
+                    ? `We know why ${summary.knownShare}% of these runs failed. By week (newest first): ${summary.trend.join(' · ')}`
                     : 'Among the latest records loaded.'
                 }
                 icon={Database}

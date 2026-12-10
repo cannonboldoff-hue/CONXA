@@ -256,6 +256,44 @@ def confirm_effect(document: dict[str, Any], step_index: int) -> dict[str, Any]:
     return doc
 
 
+def add_typed_proof(document: dict[str, Any], step_index: int, words: list[str]) -> dict[str, Any]:
+    """The author typed words they see on the screen once a step that cannot be undone has worked ("Created Task").
+    Built by code from those words alone (owner, 2026-12-11): a ``new_text`` completion check the author has agreed to
+    (``confirmed``), so the step's proof is no longer a guess. No model, no selector. Words already checked are not added twice."""
+    clean = [w for w in dict.fromkeys(str(w).lower() for w in words) if w][:12]
+    if not clean:
+        raise ValueError("no_words")
+    doc = dict(document)
+    skills = list(doc.get("skills") or [])
+    if not skills:
+        raise ValueError("no_skills_block")
+    block = dict(skills[0])
+    steps = list(block.get("steps") or [])
+    if step_index < 0 or step_index >= len(steps):
+        raise ValueError("step_index_out_of_range")
+    step = dict(steps[step_index])
+    validation = dict(step.get("validation") or {})
+    effect = dict(validation.get("effect") or {})
+    checks = [dict(c) for c in effect.get("checks") or []]
+    if not any((c.get("probe") or {}).get("type") == "new_text" and (c.get("probe") or {}).get("words") == clean for c in checks):
+        # Before the failure signal, which stays last: it is a veto that beats any good news.
+        at = next((i for i, c in enumerate(checks) if c.get("role") == "veto"), len(checks))
+        ids = {str(c.get("id") or "") for c in checks}
+        n = len(checks) + 1
+        while f"c{n}" in ids:
+            n += 1
+        checks.insert(at, {"id": f"c{n}", "rung": "completed", "witness": "renderer", "role": "support",
+                           "probe": {"type": "new_text", "words": clean}, "plain": f"the app says “{' '.join(clean)}”",
+                           "confirmed": True, "source": "typed"})
+    validation["effect"] = {**effect, "checks": checks}
+    step["validation"] = validation
+    steps[step_index] = step
+    block["steps"] = steps
+    skills[0] = block
+    doc["skills"] = skills
+    return doc
+
+
 # The basis written when the author unticked a completion check: never a check id, so it is never read as a test run's.
 AUTHOR_UNTICKED = "author_unticked"
 

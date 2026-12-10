@@ -2129,6 +2129,34 @@ def bind_suggestion_picks(steps: list[SkillStep], events: list[dict[str, Any]]) 
             step.handler_hints.suggestion_input = name
 
 
+def _follow_searched_row(step: SkillStep, typed: dict[tuple[str, str], tuple[str, str]], tab: str,
+                         rest_steps: list[SkillStep]) -> bool:
+    """A click inside the result row of the searched item follows the input (owner decision 2026-12-11, BUG-05): "search
+    for a book, open its Borrow link" must find the row of the book searched for, not the recorded one. Only a click on
+    a row bound to words the person typed earlier on this tab, and never one that cannot be undone. The row becomes "the
+    one row containing the input"; none or several fail at run time (resolution.js::entityRoots). Code only, no model."""
+    eb = step.entity_binding
+    if eb is None or not eb.identifier or "{{" in eb.identifier or not eb.container_selector:
+        return False
+    if step.consequence == "irreversible" or step.identity_bundle.destructive:
+        return False
+    row = eb.identifier.lower()
+    hits = [(lit, found) for (t, lit), found in typed.items() if t == tab and lit in row]
+    if not hits:
+        return False
+    _lit, (name, literal) = max(hits, key=lambda h: len(h[0]))
+    token = "{{" + name + "}}"
+    step.entity_binding = eb.model_copy(update={"identifier": token, "source": "input", "match": "contains",
+                                                "confirmed": True, "recorded_matches": 0})
+    from conxa_compile.editor.workflow_mutations import _template_assertion_targets  # noqa: PLC0415 -- editor imports the compiler
+
+    rest = [s.model_dump(mode="json") for s in rest_steps]
+    _template_assertion_targets(rest, literal, token)   # later checks that name the recorded item follow the input too
+    for s, d in zip(rest_steps, rest):
+        s.validation = type(s.validation).model_validate(d.get("validation") or {})
+    return True
+
+
 def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """BUILD-22b (owner rule 2026-11-29): "search, then click the result" follows the input. A click whose own words are
     exactly what an earlier step typed on the same tab finds its item by that step's input. Code does the rewrite
@@ -2165,6 +2193,8 @@ def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]])
         label = " ".join(str(fp.inner_text or fp.aria_label or fp.label_text or fp.title or fp.alt or "").split())
         found = typed.get((tab, label.lower()))
         if found is None:
+            if _follow_searched_row(step, typed, tab, rest_steps=steps[i + 1:]):
+                done.append({"event": step.source_event, "input": step.entity_binding.identifier.strip("{}"), "row": True})
             continue
         name, literal = found
         token = "{{" + name + "}}"
@@ -2835,6 +2865,10 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
             str(raw.get("label") or "").strip() or "table" if rows else _extract_label(ev, target))
         base = re.sub(r"[^a-z0-9]+", "_", wanted.lower()).strip("_")[:40].strip("_")
         base = re.sub(r"^[0-9_]+", "", base) or "extracted_value"
+        words = [w for w in base.split("_") if w]
+        half = len(words) // 2
+        if half and len(words) == half * 2 and words[:half] == words[half:]:
+            base = "_".join(words[:half])   # a name that is its owner and itself ("markdown_it_markdown_it") reads once (BUG-04)
         name, n = base, 2
         while name in taken:
             name = f"{base}_{n}"

@@ -403,7 +403,8 @@ def run_workflow(
             if pending.get("span"):   # the "confirm before" step is answered yes; the person's yes also covers the step after it
                 args["span_actions"] = {str(step): {"kind": "done", "answer": {"confirmed": True}}}
         else:
-            args.update(resume_from=step, review_results={str(step): {"choice": choice}})
+            # The person clicked this answer in the app: the run log says so (BUG-13), as a test's answer does.
+            args.update(resume_from=step, review_results={str(step): {"choice": choice, "by": "person"}})
     result = call("execute_skill", args)
     guard = (result.get("_meta") or {}).get(_GUARD_META)
     if guard:
@@ -422,10 +423,12 @@ def run_workflow(
         # as "something went wrong"). Their yes also releases the can't-be-undone check, so they are asked once.
         found = re.search(r"\(run_id:\s*([\w-]+)\)", _text(result))
         _GUARD_PENDING[key] = {"step": span["step_index"], "run_id": found.group(1) if found else None, "span": True}
-        goal = str(span.get("goal") or "").strip().rstrip(".")
+        goal = str(span.get("goal") or "").strip()
+        # The goal can already end in a question ("Should it go ahead?"): ask it once (BUG-18).
+        ask_text = goal if goal.endswith("?") else f"{goal.rstrip('.! ') or 'The next step needs your go-ahead'}. Go ahead?"
         return {"ok": False, "message": "This run is waiting for your go-ahead.",
                 "ask": {"step_index": span["step_index"], "title": "Please confirm",
-                        "message": f"{goal or 'The next step needs your go-ahead'}. Go ahead?",
+                        "message": ask_text,
                         "choices": [{"id": GUARD_GO, "label": GUARD_GO, "role": "consequential"},
                                     {"id": GUARD_STOP, "label": GUARD_STOP}]}}
     fork = (result.get("_meta") or {}).get(_FORK_META)
@@ -433,7 +436,8 @@ def run_workflow(
         return {"ok": False, "message": "This run is waiting for your decision.",
                 "ask": {k: fork.get(k) for k in ("step_index", "title", "message", "choices")}}
     if "conxa/session_expired" in (result.get("_meta") or {}):
-        return {"ok": False, "message": _text(result), "signed_out": True}
+        return {"ok": False, "message": _text(result), "signed_out": True,
+                "reason": "You were signed out of the site. Sign in again from My applications, then run it again."}
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
     if not waiting:
         message = _text(result)
@@ -461,6 +465,8 @@ def run_workflow(
                 out.update(kind="stopped_by_person", reason="You stopped this run before it started.")
             elif state == "failed" and message.startswith("Authentication failed"):
                 out.update(kind="sign_in", reason="The sign-in was not finished, so the run did not start.")
+            elif not out["ok"]:   # never leave the card without a reason (BUG-01)
+                out["reason"] = "The run stopped before it finished. Try again; if it happens again, tell your admin."
             return out
 
 

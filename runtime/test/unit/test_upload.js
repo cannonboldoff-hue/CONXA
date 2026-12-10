@@ -15,6 +15,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
+// The recovery log goes to a temp folder, never into the real ~/.conxa (BUG-10).
+process.env.CONXA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-upload-test-"));
+
 const { executeStep, interpolate, resolveUploadPaths } = require("../../app/run");
 
 // The handler throws before touching the page whenever the path is empty, so these cases need

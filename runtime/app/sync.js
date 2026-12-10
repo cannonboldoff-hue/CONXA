@@ -49,7 +49,7 @@ function atomicWrite(targetPath, content, expectedSha256) {
 // never needs a backup-copy dance the way flat-file sync used to — a failed activation
 // just leaves `current` pointing at whatever it pointed at before.
 
-async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = null) {
+async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = null, force = false) {
   const packPath = path.join(skillPacksDir, workspace_id, "pack.json");
   if (!fs.existsSync(packPath)) return;
 
@@ -66,8 +66,9 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
     return;
   }
 
-  // Recency check: skip if synced within the last 5 minutes
-  if (pack.last_synced) {
+  // Recency check: skip if synced within the last 5 minutes. A person who pressed "Sync now" is waiting to see what
+  // arrived, so they are never told "nothing new" because of the rest (UX-03).
+  if (pack.last_synced && !force) {
     const ageMs = Date.now() - new Date(pack.last_synced).getTime();
     if (ageMs < 5 * 60 * 1000) {
       log(`[sync:skip] ${workspace_id} synced ${Math.floor(ageMs / 1000)}s ago — skipping`);
@@ -351,11 +352,11 @@ async function _syncArtifacts(skillPacksDir, tasks, log) {
   }
 }
 
-async function _doSync(skillPacksDir, log, artifactTasks = null) {
+async function _doSync(skillPacksDir, log, artifactTasks = null, force = false) {
   if (!fs.existsSync(skillPacksDir)) return;
   const workspaceIds = fs.readdirSync(skillPacksDir);
   await Promise.allSettled(
-    workspaceIds.map(workspaceId => _syncCompany(skillPacksDir, workspaceId, log, artifactTasks))
+    workspaceIds.map(workspaceId => _syncCompany(skillPacksDir, workspaceId, log, artifactTasks, force))
   );
 }
 
@@ -383,7 +384,7 @@ async function syncSkillPacks(skillPacksDir, options = {}) {
   const artifactTasks = artifacts ? [] : null;
   try {
     await Promise.race([
-      _doSync(skillPacksDir, log, artifactTasks),
+      _doSync(skillPacksDir, log, artifactTasks, interactive),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("sync timeout")), timeoutMs); }),
     ]);
   } finally {

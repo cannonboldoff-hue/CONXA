@@ -250,7 +250,7 @@ def _all_items(principal: Principal, range_value: str) -> tuple[list[dict[str, A
             wf, grp = _ref(slug, skill)
             items.append({"id": f"workflow_failing:{skill}", "kind": "workflow_failing", "severity": _SEVERITY["workflow_failing"],
                           "workflow": wf, "group": grp, "person": None,
-                          "since": min(tracking._record_time_ms(r) for r in recs if classify(r) == "failed"), "count": fails})
+                          "since": min((tracking._record_time_ms(r) for r in recs if classify(r) == "failed"), default=now), "count": fails})
     items += _run_waiting_items(principal, slug)
     for skill, recs in by_skill.items():
         done = sorted((r for r in recs if classify(r)), key=tracking._record_time_ms)
@@ -261,7 +261,8 @@ def _all_items(principal: Principal, range_value: str) -> tuple[list[dict[str, A
                           "workflow": wf, "group": grp, "person": None, "since": tracking._record_time_ms(done[-1]), "app_name": None})
     c = counts(in_range)
     fleet_facts = {"counts": c, "judged": c["runs"] >= MIN_RUNS, "success": _success_pct(c), "spec": spec, "records": in_range}
-    if fleet_facts["judged"] and FLOOR_PCT <= fleet_facts["success"] < TARGET_PCT and not items:
+    # Below the floor too: "Trouble" with "Nothing needs you" side by side told the admin nothing to do (BUG-08).
+    if fleet_facts["judged"] and fleet_facts["success"] < TARGET_PCT and not items:
         items.append({"id": "success_below_target:fleet", "kind": "success_below_target", "severity": 5, "workflow": None, "group": None,
                       "person": None, "since": now, "count": int(fleet_facts["success"])})
     order = ["ai_fix_waiting", "workflow_failing", "run_waiting", "release_waiting", "sign_in_expired", "success_below_target"]
@@ -320,9 +321,12 @@ def workflow_rows(principal: Principal, group: str, range_value: str) -> dict[st
             continue
         recs = by_skill.get(skill, [])
         c = counts(recs)
+        word = workflow_word(recs, now)
+        if word == "healthy" and c["runs"] >= 2 and c["worked"] == 0 and c["failed"] >= 1:
+            word = "failing"   # two runs and none worked is not "Healthy", though too few runs to judge the fleet (BUG-08)
         rows.append({
             "skill_slug": skill, "name": known.get("workflow_name") or skill, "group_id": gid, "company": slug,
-            "word": workflow_word(recs, now), "runs": c["runs"], "worked": c["worked"], "needed_person": c["needed_person"],
+            "word": word, "runs": c["runs"], "worked": c["worked"], "needed_person": c["needed_person"],
             "failed": c["failed"], "last_run_at": max((tracking._record_time_ms(r) for r in recs), default=None),
             "waiting_release": waiting_release.get(skill), "fix_waiting": fix_waiting.get(skill),
             "current_version": release_channel.get_stable_version(slug, skill), "archived": bool(known.get("archived")),

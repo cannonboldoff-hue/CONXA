@@ -113,7 +113,7 @@ export function WorkflowPage({ groupParam, skillSlug }: { groupParam: string; sk
         {tab === 'settings' && <WorkflowSettingsTab row={row} />}
       </main>
 
-      {row.waiting_release && <ReleaseSheet open={releasing} onOpenChange={setReleasing} skillSlug={row.skill_slug} workflowName={row.name} version={row.waiting_release} groupName={groupName} />}
+      {row.waiting_release && <ReleaseSheet open={releasing} onOpenChange={setReleasing} skillSlug={row.skill_slug} workflowName={row.name} version={row.waiting_release} groupName={groupName} people={row.people} />}
       <ConfirmSheet
         open={rolling}
         onOpenChange={setRolling}

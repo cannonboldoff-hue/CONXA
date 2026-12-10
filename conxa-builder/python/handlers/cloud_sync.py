@@ -246,7 +246,9 @@ class CloudSyncMixin:
             reply = self.cmd_my_submissions({}, "")
         except Exception:  # noqa: BLE001 -- a release lookup must never fail a sync; the last known state stays
             return
-        release_state.replace(release_state.from_submissions(reply, [(wf.id, getattr(wf, "slug", "") or "") for wf in list_workflows()]))
+        local = [(wf.id, getattr(wf, "slug", "") or "") for wf in list_workflows()]
+        release_state.replace(release_state.from_submissions(reply, local))
+        release_state.replace_archived(release_state.archived_from_submissions(reply, local))
 
     def cmd_sync_resolve(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         bundle_id = str(payload.get("bundle_id") or "")

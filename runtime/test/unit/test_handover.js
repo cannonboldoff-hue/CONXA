@@ -17,6 +17,7 @@ const path = require("path");
 const fs = require("fs");
 const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-handover-test-"));
 process.env.CONXA_DATA_DIR = tmpDataDir;
+process.env.CONXA_DIR = tmpDataDir;   // the recovery log goes here, never into the real ~/.conxa (BUG-10)
 
 const test   = require("node:test");
 const assert = require("node:assert");

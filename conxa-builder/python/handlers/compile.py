@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from conxa_compile.recorder.session import registry as _recorder_registry
@@ -209,6 +210,12 @@ class CompileMixin:
         compile_report = package.compile_report or {}
         if workflow is not None and not payload.get("segment"):
             workflow.skill_id = skill_id
+            # A new workflow starts on a placeholder page; Details should show where the recording really begins (BUG-16).
+            if re.match(r"^(about:blank|https?://(www\.)?google\.com/?)$", str(workflow.target_url or ""), re.IGNORECASE):
+                first = next((str(s.get("url") or "") for s in (doc.get("skills") or [{}])[0].get("steps") or []
+                              if isinstance(s, dict) and str(s.get("action") if isinstance(s.get("action"), str) else (s.get("action") or {}).get("action") or "") in ("navigate", "goto")), "")
+                if first.startswith(("http://", "https://")):
+                    workflow.target_url = first
             workflow.recording_status = "compiled"
             workflow.compile_status = compile_report.get("status")
             workflow.compile_min_confidence = compile_report.get("min_confidence")

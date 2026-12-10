@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LogOut, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
+import { accessMe } from '@/api/accessApi'
 import { companyAi, testCompanyAi, type AiJob } from '@/api/companyAiApi'
 import { getStudioSettings, setStudioSettings } from '@/api/conversationApi'
 import { errorMessage } from '@/api/workflowApi'
@@ -118,7 +119,10 @@ function CompanyAiRow() {
 function AccountTab() {
   const { identity, setIdentity } = useAuth()
   const [signOutNote, setSignOutNote] = useState<string | null>(null)
-  const name = identity?.name || identity?.email || ''
+  // The same name the sidebar shows: the one the company holds beats the cached sign-in profile (BUG-09).
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
+  const companyName = [me?.first_name, me?.last_name].filter(Boolean).join(' ')
+  const name = companyName || identity?.name || identity?.email || ''
   if (!identity) return <p className="text-sm text-[var(--text-meta)]">Not signed in.</p>
   return (
     <>
@@ -131,7 +135,7 @@ function AccountTab() {
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-medium text-[var(--text-primary)]">{name}</p>
-        {identity.name && identity.email && <p className="truncate text-sm text-[var(--text-secondary)]">{identity.email}</p>}
+        {name !== identity.email && identity.email && <p className="truncate text-sm text-[var(--text-secondary)]">{identity.email}</p>}
         {identity.org_name && <p className="truncate text-sm text-[var(--text-meta)]">{identity.org_name}</p>}
       </div>
       <Button variant="outline" size="sm" className="gap-2" onClick={async () => setSignOutNote(await performLogout(setIdentity))}>
@@ -184,7 +188,7 @@ function AboutTab() {
   return (
     <div className={cn(BOX, 'overflow-hidden')}>
       <Row label="Product">Conxa</Row>
-      <Row label="Description">Offline AI-native workflow recorder &amp; compiler</Row>
+      <Row label="Description">Show it once. It runs on your computer, the same way, every time.</Row>
       <Row label="Version">
         <span className="font-mono text-[13px] tabular-nums">{currentVersion || '—'}</span>
         {status.phase === 'available' && <span className="ml-3 text-[var(--text-secondary)]">{status.latestVersion} available</span>}

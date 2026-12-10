@@ -43,6 +43,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
     reply.tool === 'run' || reply.tool === 'schedule' ? reply.inputs : {},
   )
 
+  const [starting, setStarting] = useState(false)
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState('')
 
@@ -70,6 +71,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
     if (chatId) startChatRun(qc, chatId, itemId, found, inputs)
   }
   const here = active?.chat?.itemId === itemId
+  // Only a run still going (or waiting for an answer) blocks another; a finished one is replaced (BUG-02).
+  const blocked = Boolean(active && (active.status === 'running' || active.result?.ask))
   const missing = found.inputs.some((i) => !i.optional && !values[i.name]?.trim())
   const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill })
   const files = reply.files
@@ -136,7 +139,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
                 void finishRun()
                 return
               }
-              void finishRun().then(() => run(inputs))
+              setStarting(true)   // no blank gap between the old card closing and the new run showing (UX-01)
+              void finishRun().then(() => run(inputs)).finally(() => setStarting(false))
             }}
           />
         ) : (<>
@@ -146,15 +150,16 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
             This one can do something that cannot be undone{loadAutoApprove() ? ', so press Run now yourself' : ''}. It will ask you once more just before that step.
           </p>
         )}
-        {active && <p role="status" className="text-xs text-[#8e8e8e]">Another workflow is running. Stop it or press Done on it first.</p>}
+        {blocked && active && <p role="status" className="text-xs text-[#8e8e8e]">{active.workflow.name} is still running. Press Stop on its card, or wait for it to finish.</p>}
+        {starting && <p role="status" className="text-xs text-[#8e8e8e]">Starting…</p>}
         <div className="flex gap-2">
           <Button
             variant="brand"
             size="sm"
-            disabled={missing || Boolean(active)}
+            disabled={missing || blocked || starting}
             onClick={() => run(values)}
           >
-            Run now
+            {starting ? 'Starting…' : 'Run now'}
           </Button>
           <Button
             variant="outline"
@@ -207,14 +212,16 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
         <ul className="space-y-1.5" role="radiogroup" aria-label={ask.title || 'Choose'}>
           {ask.choices.map((c) => (
             <li key={c.id}>
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] border border-[var(--border-default)] px-3 py-2 hover:bg-white/[0.04]">
-                <input type="radio" name={`ask-${ask.step_index}`} className="mt-1 accent-white" checked={false}
-                  onChange={() => void answer({ step_index: ask.step_index, choice: c.id })} />
+              {/* A button, not a never-checked radio: a click while the card redraws was dropped (BUG-18). */}
+              <button type="button" role="radio" aria-checked={false}
+                className="flex w-full cursor-pointer items-start gap-2.5 rounded-[8px] border border-[var(--border-default)] px-3 py-2 text-left hover:bg-white/[0.04]"
+                onClick={() => void answer({ step_index: ask.step_index, choice: c.id })}>
+                <span aria-hidden className="mt-1 size-3 shrink-0 rounded-full border border-white/60" />
                 <span className="min-w-0">
                   <span className="block text-[var(--text-primary)]">{c.label}</span>
                   {c.role === 'consequential' && <span className="block text-xs text-[var(--text-meta)]">Changes or removes data</span>}
                 </span>
-              </label>
+              </button>
             </li>
           ))}
         </ul>
@@ -237,7 +244,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
     >
       {steps}
       {run.stopState === 'failed' && !finished && <p role="status" className="mt-2 text-xs text-status-warn">Stop did not reach the run yet. Press Stop again in a moment.</p>}
-      {finished && result && !result.ok && result.reason && <p role="status" className="mt-2 text-[var(--text-primary)]">{result.reason}</p>}
+      {finished && result && !result.ok && (result.reason || result.message) && <p role="status" className="mt-2 text-[var(--text-primary)]">{result.reason || result.message}</p>}
       {result && <RunOutputs message={result.message} />}
       {files.map((f) => <div key={f} className="mt-2"><SavedFile path={f} /></div>)}
       {warnings.map((w) => <p key={w} className="mt-1 text-xs text-status-warn">▲ {w}</p>)}

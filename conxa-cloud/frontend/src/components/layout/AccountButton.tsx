@@ -29,6 +29,7 @@ export function AccountButton({ collapsed = false, onOpen }: { collapsed?: boole
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium text-zinc-100">{name}</span>
           <span className="block truncate text-xs text-zinc-400">{company}</span>
+          <span className="block truncate text-[10px] text-zinc-500">Dashboard release {process.env.NEXT_PUBLIC_APP_VERSION ?? 'dev'}</span>
         </span>
       )}
     </button>

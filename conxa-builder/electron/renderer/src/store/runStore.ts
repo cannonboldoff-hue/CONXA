@@ -58,7 +58,8 @@ async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkf
 export const useRunStore = create<Store>((set, get) => ({
   active: null,
   start: async (workflow, inputs, chat) => {
-    if (get().active) return
+    const now = get().active
+    if (now && (now.status === 'running' || now.result?.ask)) return   // a finished run is replaced, not a lock (BUG-02)
     const logId = crypto.randomUUID()
     set({ active: { logId, workflow, inputs, lines: [], details: [], segment: 0, status: 'running', chat } })
     await drive(set, workflow, inputs, logId)
@@ -66,7 +67,8 @@ export const useRunStore = create<Store>((set, get) => ({
   answer: async (answer) => {
     const a = get().active
     if (!a) return
-    set({ active: { ...a, status: 'running', result: undefined, stopState: undefined, segment: a.segment + 1 } })
+    // The resumed run says its question step again under the new segment: the old "needs you" line goes (BUG-18).
+    set({ active: { ...a, status: 'running', result: undefined, stopState: undefined, segment: a.segment + 1, lines: a.lines.filter((l) => l.state !== 'needs_you') } })
     await drive(set, a.workflow, a.inputs, a.logId, answer)
   },
   stop: async () => {

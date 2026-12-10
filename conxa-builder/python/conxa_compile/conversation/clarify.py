@@ -111,7 +111,9 @@ def step_name(step: dict[str, Any]) -> str:
             text = _readable(re.sub(r"^Step \d+:\s*", "", text))
             if "_" in text and " " not in text:
                 text = text.replace("_", " ")
-            return text[:1].upper() + text[1:80] + suffix
+            if len(text) > 80:   # cut at a word, and say so, never mid-word with an open bracket (BUG-16)
+                text = text[:80].rsplit(" ", 1)[0].rstrip(" ,(“\"") + "…"
+            return text[:1].upper() + text[1:] + suffix
     return _action_name(step).replace("_", " ").capitalize() or "This step"
 
 
@@ -134,7 +136,9 @@ def _address_from_pattern(pattern: str) -> str:
 # Buttons whose only job is to close something that may not be there next time. Used only to decide whether to ASK
 # (owner, 2026-12-10); the person's answer decides, nothing is made optional on these words alone.
 _DISMISS_CLICK = re.compile(
-    r"^(close|dismiss|not now|no,? thanks|maybe later|remind me later|got it|skip|later|x|×|✕)[ .!]*$", re.IGNORECASE)
+    r"^((close|dismiss|hide)\b[\w ,'’-]{0,30}|not now|no,? thanks|maybe later|remind me later|got it|skip|later|x|×|✕"
+    r"|(accept|allow|agree to|reject|decline)( all)?( optional)?( cookies?)?|(accept |allow )?only (necessary|essential)( cookies?)?"
+    r"|(necessary|essential) only)[ .!]*$", re.IGNORECASE)   # a cookie or notice banner reads this way too (BUG-06)
 
 
 def is_dismiss_click(step: dict[str, Any]) -> bool:
@@ -2038,6 +2042,11 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                 if key == end_key or (a.get("type") == "text_present" and words_on_final_page(doc, words)):
                     a["goal"] = True
             ops.append({"op": "patch", "step_key": key, "patch": {"validation": {"assertions": assertions}}})
+        if custom and not already and not after_fork:
+            # Typed words are how the person knows a step that cannot be undone worked: that is its proof (owner, 2026-12-11).
+            words = re.findall(r"[^\W_]+", re.sub(r"\{\{\w+\}\}", " ", custom).lower())
+            if words:
+                ops.extend({"op": "add_typed_proof", "step_key": k, "words": words} for k in irreversible_without_proof(doc))
         labels = [c["label"] for c in question.get("choices") or [] if c["id"] in selected]
         if already:
             labels.append(f"I didn’t add “{custom}” as a check: it was already on the screen before that part ran, so "

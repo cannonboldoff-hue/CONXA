@@ -1037,6 +1037,13 @@ class TestFlowMixin:
         if workflow.last_test_status != "passed":
             raise _CommandError("test_required", "The workflow changed since that test. Test it again, then approve.")
         self._require_allowed(workflow.id, "approve")   # an unanswered question blocks approval
+        try:   # the admin could never receive it otherwise: say so now, not after "Approved" (BUG-15)
+            self._require_proof_for_irreversible(workflow.skill_id, workflow.slug)
+        except _CommandError as exc:
+            if exc.code != "irreversible_step_requires_proof":
+                raise
+            raise _CommandError(exc.code, "Not approved yet. A step that can’t be undone has no way to tell it worked. "
+                                "Answer “How can we tell it worked?” with words you see on the screen when it works, then test again.") from exc
         result = self.cmd_sign_off_workflow({"skill_id": workflow.skill_id}, rid)
         if not result.get("signed_off"):
             raise _CommandError("approve_failed", "Couldn’t approve this workflow.")
@@ -1062,6 +1069,7 @@ class TestFlowMixin:
         audit_wf(self, "approved", workflow, version=str(sent.get("version") or ""), result="sent" if sent["submitted"] else "pending")
         text = ("Approved and sent to your admin. It goes live for others when they release it." if sent["submitted"]
                 else "Approved here, but not sent to your admin yet. Test it once more, then approve again." if sent.get("needs_test")
+                else f"Approved here, but not sent to your admin yet: {sent['submit_error']}." if sent.get("needs_proof")
                 else f"Approved. It couldn’t be sent to your admin just now ({sent.get('submit_error') or 'unknown reason'}), so it will be sent the next time Conxa syncs.")
         if mine:
             text += " You can run it from your own chat now."
@@ -1120,6 +1128,12 @@ class TestFlowMixin:
                 # Retrying cannot help: the cloud needs a fresh passing test of this exact version first.
                 submit_pending.mark(workflow.id, False)
                 return {"submitted": False, "submit_error": exc.message, "needs_test": True}
+            if exc.code == "irreversible_step_requires_proof":
+                # Also deterministic: retrying on every sync can never work. The person is told what to answer (BUG-15).
+                submit_pending.mark(workflow.id, False)
+                return {"submitted": False, "needs_proof": True,
+                        "submit_error": "a step that can’t be undone has no way to tell it worked. "
+                                        "Answer “How can we tell it worked?” and approve again"}
             submit_pending.mark(workflow.id, True)
             return {"submitted": False, "submit_error": exc.message}
         submit_pending.mark(workflow.id, False)

@@ -80,7 +80,7 @@ def _audit_runs(report: dict[str, Any]) -> None:
                                          details["kind"])
         record_audit(
             workspace_id, "run_failed" if failed else "run_ok", resource_type="workflow",
-            user_id=code(who.get("user_id")), actor=str(who.get("email") or "Unknown computer"),
+            user_id=code(who.get("user_id")), actor=str(who.get("email") or "A computer with no one signed in"),
             resource_id=code(report.get("workflow_id")),
             metadata={k: v for k, v in details.items() if v not in (None, "")},
         )

@@ -16,11 +16,13 @@ type Props = {
   version: string
   /** Null when the version has no group yet: the admin then picks one. */
   groupName: string | null
+  /** How many people can run workflows in that group, when known. */
+  people?: number
   onDone?: () => void
 }
 
 /** Release one waiting version. The sentence names the workflow, version and group. */
-export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, version, groupName, onDone }: Props) {
+export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, version, groupName, people, onDone }: Props) {
   const qc = useQueryClient()
   const [pick, setPick] = useState('')
   const groups = useQuery({ queryKey: queryKeys.groups, queryFn: fetchGroups, enabled: open && !groupName })
@@ -47,7 +49,10 @@ export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, vers
       sentence={
         <div className="space-y-3">
           <p>
-            Release {workflowName} v{version} to {target}? Every computer in the group gets it at its next sync.
+            Release {workflowName} v{version} to {target}?{' '}
+            {groupName && typeof people === 'number'
+              ? `${people} ${people === 1 ? 'person gets' : 'people get'} it on their computers at the next sync.`
+              : 'Every computer in the group gets it at its next sync.'}
           </p>
           {!groupName && (
             <div>

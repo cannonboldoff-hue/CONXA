@@ -416,7 +416,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
         {outcome === 'submitted' && (
           <p className="text-[var(--text-secondary)]">The app took the work, but nothing on screen showed that it finished. Look at the result in the app. If it’s there, press “I checked — it worked”; if not, test it again.</p>
         )}
-        {!approved && outcome === 'done_please_check' && unproven.length > 0 && (
+        {!approved && careful && unproven.length > 0 && (
           <div className="mt-2">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-[var(--text-secondary)]">Look at the page and tick each one that really happened:</p>
@@ -437,6 +437,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
                 </li>
               ))}
             </ul>
+            {!allTicked && <p className="mt-2 text-xs text-[var(--text-meta)]">Tick each one, then press “I checked — it worked”.</p>}
           </div>
         )}
         {notes.length > 0 && (
@@ -562,7 +563,7 @@ export function AutofixCard({ threadId, item }: CardProps) {
   const retry = (
     <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowInvestigate(wf))}>Try again</Button>
   )
-  const editByHand = openEdit && <Button variant="outline" size="sm" onClick={openEdit}>Fix it myself in Human Edit</Button>
+  const editByHand = openEdit && <Button variant="outline" size="sm" title="Opens Human Edit" onClick={openEdit}>Edit the steps myself</Button>
 
   if (state === 'running') {
     return (

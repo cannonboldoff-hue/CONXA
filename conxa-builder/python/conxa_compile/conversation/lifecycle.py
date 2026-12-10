@@ -151,6 +151,7 @@ def derive_lifecycle(
         elif last_test == "passed":
             if signed_off:
                 note = ("Approved · sending to your admin" if rt.get("submit_pending")
+                        else "Approved · your admin archived it (it won’t be released)" if rt.get("archived_by_admin")
                         else "Released · recent runs failing" if rt.get("released") and rt.get("released_failing")
                         else "Approved · released" if rt.get("released") else "Approved · waiting for release")
                 stage, substate, glyph, actions = "approve", "approved", OK, ["test", "edit"]
@@ -258,11 +259,16 @@ def _rows(wf: Any, auth_missing: bool, rt: dict[str, Any], cl: dict[str, Any], r
         else {"label": "Sign in", "kind": WARN, "note": "Sign-in needed"} if auth_missing and not recorded
         else {"label": "Sign in", "kind": OK, "note": ""}
     )
+    discarding = bool(rt.get("discarding"))   # the recording is being thrown away: it is not "recorded" any more (BUG-14)
     if rt.get("recording"):
         record = {"label": "Record", "kind": RUN, "note": "Paused" if rt.get("recording_paused") else "Recording"}
+    elif discarding:
+        record = {"label": "Record", "kind": RUN, "note": "Discarding"}
     else:
         record = {"label": "Record", "kind": OK if recorded else NONE, "note": "" if recorded else "Not recorded yet"}
-    if compiled:
+    if discarding and not compiled:
+        compile_row = {"label": "Compile", "kind": NONE, "note": ""}
+    elif compiled:
         compile_row = {"label": "Compile", "kind": OK, "note": ""}
     elif rt.get("compiling") or rt.get("queued"):
         compile_row = {"label": "Compile", "kind": RUN, "note": "Compiling" if rt.get("compiling") else "Waiting"}
@@ -284,10 +290,16 @@ def _rows(wf: Any, auth_missing: bool, rt: dict[str, Any], cl: dict[str, Any], r
     if rt.get("testing"):
         test_row = {"label": "Test", "kind": RUN, "note": "Running"}
     else:
+        outcome = _g(wf, "last_test_outcome")
+        ended = str(outcome.get("outcome") or "") if isinstance(outcome, dict) and last_test not in ("passed", "failed") else ""
         test_row = {
             "label": "Test",
-            "kind": OK if last_test == "passed" else FAIL if last_test == "failed" else NONE,
-            "note": {"passed": "Passed", "failed": "Failed"}.get(last_test, "Not tested yet"),
+            "kind": OK if last_test == "passed" else FAIL if last_test == "failed" else WARN if ended else NONE,
+            # A test that ran but was not proven is not "not tested yet" (BUG-11): it matches the line the chat shows.
+            "note": {"passed": "Passed", "failed": "Failed"}.get(last_test) or (
+                "Ran — your check is needed" if ended in ("submitted", "done_please_check")
+                else "Couldn’t confirm" if ended in ("couldnt_confirm", "partly_done")
+                else "Ended early" if ended else "Not tested yet"),
         }
     approve = {"label": "Approve", "kind": OK if signed_off else NONE, "note": "Approved" if signed_off else "Not approved"}
     return [sign_in, record, compile_row, clarify_row, edit_row, test_row, approve]
@@ -343,7 +355,8 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
 
     released = release_state.is_released(workflow.id)
     flags = {**runtime_state.get_flags(workflow.id), "submit_pending": submit_pending.is_pending(workflow.id),
-             "released": released, "released_failing": released and _released_runs_failing(workflow)}
+             "released": released, "released_failing": released and _released_runs_failing(workflow),
+             "archived_by_admin": (not released) and release_state.is_archived(workflow.id)}
     lc = derive_lifecycle(
         workflow,
         auth_missing=auth_missing,

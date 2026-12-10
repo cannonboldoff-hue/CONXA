@@ -53,6 +53,16 @@ class GroupSignInMixin:
         seen: set[tuple[str, str]] = set()
         groups: list[dict[str, Any]] = []
         call = None
+        # The last answer is kept on this computer, so a restart does not turn every app back into "not checked" (UX-08).
+        # Only a state word per app, never an address or a page's words.
+        kept_path = conxa_dir / "app_checks.json"
+        try:
+            kept = json.loads(kept_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            kept = {}
+        if not isinstance(kept, dict):
+            kept = {}
+        checked_now = False
         app_id = _safe_id(payload["app_id"], "app_id") if payload.get("app_id") else ""
         only_group = str(payload.get("group_id") or "")  # one group's check, not every group's
         for f in cr.installed_workflows(conxa_dir):
@@ -62,7 +72,9 @@ class GroupSignInMixin:
             if only_group and (f["workspace_id"] != str(payload.get("workspace_id")) or group["id"] != only_group):
                 continue
             seen.add((f["workspace_id"], group["id"]))
-            state = {a["id"]: "unknown" for a in group["apps"]}
+            key = f"{f['workspace_id']}/{group['id']}"
+            old = kept.get(key) if isinstance(kept.get(key), dict) else {}
+            state = {a["id"]: str((old.get("apps") or {}).get(a["id"]) or "unknown") for a in group["apps"]}
             if payload.get("check"):
                 try:
                     if call is None:
@@ -71,11 +83,20 @@ class GroupSignInMixin:
                     status = json.loads(cr._text(call("check_sign_ins", {"skill": f["skill"], "workspace_id": f["workspace_id"],
                                                                               "live": True, **({"app_id": app_id} if app_id else {})})))
                     state.update({str(a.get("id")): str(a.get("state")) for a in status.get("apps") or []})
+                    kept[key] = {"checked_at": int(time.time()), "apps": state}
+                    checked_now = True
                 except (cr.ComputerRuntimeError, RuntimeToolError, ValueError):
-                    pass  # the page then says "not checked" rather than guessing
+                    pass  # what was known last time stays, instead of guessing
             groups.append({"group": group["name"], "group_id": group["id"], "workspace_id": f["workspace_id"], "skill": f["skill"],
                            "apps": [{"id": a["id"], "name": a["name"], "state": state[a["id"]]} for a in group["apps"]]})
-        return {"groups": groups, "checked_at": int(time.time()) if payload.get("check") else None}
+        if checked_now:
+            try:
+                kept_path.write_text(json.dumps(kept), encoding="utf-8")
+            except OSError:
+                pass  # a note that cannot be kept is not worth failing the page
+        last = max((int(v.get("checked_at") or 0) for v in kept.values() if isinstance(v, dict)), default=0)
+        # A check that got no answer says so (None): the page then keeps what it showed and says it could not confirm.
+        return {"groups": groups, "checked_at": int(time.time()) if checked_now else (None if payload.get("check") else (last or None))}
 
     def cmd_group_sign_in(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Opens every app's sign-in page, one tab each, and waits while the person signs in (the engine closes each

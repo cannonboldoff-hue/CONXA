@@ -47,7 +47,9 @@ class MyWorkflowsMixin:
         problem = ""
         try:
             conxa_dir = cr.home() / ".conxa"
-            if payload.get("refresh") and _LOCK.acquire(blocking=False):
+            if payload.get("refresh") and not _LOCK.acquire(blocking=False):
+                problem = "Conxa is busy with a run right now. Press Sync again when it finishes."   # never a silent skip (UX-03)
+            elif payload.get("refresh"):
                 try:
                     conxa_dir, data_dir = cr.prepare()
                     try:
@@ -102,6 +104,7 @@ class MyWorkflowsMixin:
             found = next((w for w in cr.installed_workflows(conxa_dir)
                           if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
             if found is None:
+                self._audit_run("run_finished", skill=skill, result="failed", reason="not_available", kind="not_available")
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
             started = time.time()
             if answer is None:  # an answer to a question continues a run that already started
@@ -134,6 +137,8 @@ class MyWorkflowsMixin:
             return result
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
             self._end_log(sink, log_id, rid, {"ok": False})
+            # A run that could not even start still leaves one line for the admin (BUG-01).
+            self._audit_run("run_finished", skill=skill, result="failed", reason="could_not_start", kind="could_not_start")
             raise _CommandError("run_failed", str(exc)) from exc
         finally:
             _ACTIVE.pop(log_id, None)

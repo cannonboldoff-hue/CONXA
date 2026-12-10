@@ -353,6 +353,11 @@ class WorkflowFlowMixin:
             if not by_person(data):
                 return  # the page's own act: never a step, so never shown or counted as captured
             row = describe_event(data)
+            # The same page opened again straight away (a redirect or a page that reloads itself) is one row (BUG-16).
+            same = str(row.get("text") or "")
+            if same.startswith("Opened") and same == counter.get("last_text"):
+                return
+            counter["last_text"] = same
             # The compiled workflow gets a "switch tab" step when an action lands on another tab than the one before
             # it (build.py::_insert_tab_markers); show that here too, so the list matches what was saved.
             tab_id = str((data.get("tab") or {}).get("id") or "")
@@ -366,6 +371,16 @@ class WorkflowFlowMixin:
             counter["n"] += 1
             _emit_event(None, phase="recording_event", workflow_id=workflow_id, session_id=session_id,
                         row=row, count=_action_count(sess.snapshot_events()) if sess is not None else counter["n"])
+            if not counter.get("warned_human"):
+                try:   # said once, in plain words; nothing is clicked or skipped because of it (BUG-14)
+                    from conxa_compile.compiler.human_check import page_asks_if_human
+
+                    if page_asks_if_human(data):
+                        counter["warned_human"] = True
+                        harness.log_event(_thread(workflow_id), "This site is asking if you are a person. A run cannot pass that check; "
+                                          "try another page, or add a step where a person does it.", glyph="warn", sink=_event_sink(None))
+                except Exception:  # noqa: BLE001 -- advisory only
+                    pass
             if hinter is not None:
                 try:
                     hint = hinter(data)
@@ -772,6 +787,9 @@ class WorkflowFlowMixin:
             self.cmd_cancel_recording({"session_id": sid, "workflow_id": workflow.id}, rid)
         finally:
             runtime_state.set_flags(workflow.id, discarding=False, recording_discarded=not is_variant)
+            # Say it again: the screen re-reads the workflow's state on each card change, and the flag flip above
+            # sent none, so "Discarding" or "Ready to compile" stayed on the panel (BUG-14).
+            harness.update_card(_thread(workflow.id), card["card_id"], state="discarded", actions=[], sink=sink)
         return {"ok": True}
 
     def cmd_flow_set_varies(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
@@ -790,5 +808,13 @@ class WorkflowFlowMixin:
 
         session_id = _safe_id(payload.get("session_id"), "session_id")
         sess = _recorder_registry.get(session_id)
-        rows = [describe_event(e) for e in (sess.snapshot_events() if sess is not None else []) if by_person(e)]
+        rows = []
+        for e in (sess.snapshot_events() if sess is not None else []):
+            if not by_person(e):
+                continue
+            row = describe_event(e)
+            text = str(row.get("text") or "")
+            if text.startswith("Opened") and rows and rows[-1].get("text") == text:
+                continue   # the same page opened again straight away is one row (BUG-16)
+            rows.append(row)
         return {"rows": rows, "varies": hints.load(session_id).get("varies", {}), "paused": bool(sess and sess.status().get("paused"))}

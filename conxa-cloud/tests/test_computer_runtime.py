@@ -137,7 +137,7 @@ def test_a_popup_that_needs_a_decision_is_put_to_the_person_and_their_answer_con
     assert sent[0]["watch"] is True and sent[0]["answer_popups"] is True and "resume_from" not in sent[0]
 
     assert cr.run_workflow(call, "org_acme", "quote", {"po": "1"}, answer=(4, "keep")) == {"ok": True, "message": "Done. 6 steps"}
-    assert sent[1]["resume_from"] == 4 and sent[1]["review_results"] == {"4": {"choice": "keep"}}
+    assert sent[1]["resume_from"] == 4 and sent[1]["review_results"] == {"4": {"choice": "keep", "by": "person"}}
     assert sent[1]["inputs"] == {"po": "1"}
 
 

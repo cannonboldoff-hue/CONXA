@@ -1,6 +1,6 @@
 import { runOutputs } from '@/api/myWorkflowsApi'
 import { Button } from '@/components/ui/button'
-import { outputCsv, outputLabel, outputRows } from '@/lib/runLog'
+import { outputCsv, outputLabel, outputRows, plainValue } from '@/lib/runLog'
 
 /** Hands the table to the person as a file their spreadsheet opens (the browser's own save, no path to find). */
 function saveCsv(name: string, rows: Record<string, unknown>[]) {
@@ -27,7 +27,7 @@ export function OutputsView({ outputs }: { outputs: { name: string; value: unkno
           return (
             <p key={name} className="break-words text-sm text-[var(--text-primary)]">
               <span className="text-[var(--text-secondary)]">{outputLabel(name)}: </span>
-              {typeof value === 'string' ? value : JSON.stringify(value)}
+              {plainValue(value)}
             </p>
           )
         }

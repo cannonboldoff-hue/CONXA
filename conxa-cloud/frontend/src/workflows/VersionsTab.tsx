@@ -93,7 +93,7 @@ function Item({ v, row, live, previousStable, openFix, groupName }: { v: SkillPa
           </div>
         )}
       </details>
-      <ReleaseSheet open={act === 'release'} onOpenChange={(o) => !o && setAct(null)} skillSlug={row.skill_slug} workflowName={row.name} version={v.version} groupName={groupName} onDone={done} />
+      <ReleaseSheet open={act === 'release'} onOpenChange={(o) => !o && setAct(null)} skillSlug={row.skill_slug} workflowName={row.name} version={v.version} groupName={groupName} people={row.people} onDone={done} />
       <ConfirmSheet
         open={act === 'deploy' || act === 'reject' || act === 'rollback'}
         onOpenChange={(o) => !o && setAct(null)}

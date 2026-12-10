@@ -37,11 +37,21 @@ export function outputCsv(rows: Record<string, unknown>[]): string {
   return [columns.map(cell).join(','), ...rows.map((r) => columns.map((c) => cell(r[c])).join(','))].join('\r\n')
 }
 
+/** One value as a person reads it: words as they are, an object as "name: value" pairs, never raw braces (UX-07). */
+export function plainValue(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.entries(value as Record<string, unknown>).map(([k, v]) => `${outputLabel(k)} ${plainValue(v)}`).join(', ')
+  }
+  if (Array.isArray(value)) return value.map(plainValue).join(', ')
+  return String(value ?? '')
+}
+
 /** What the run read, as lines for the chat note: one line for a value, a short list for a table. */
 export function outputLines(outputs: { name: string; value: unknown }[]): string[] {
   return outputs.flatMap(({ name, value }) => {
     const rows = outputRows(value)
-    if (!rows) return [`${outputLabel(name)}: ${typeof value === 'string' ? value : JSON.stringify(value)}`]
+    if (!rows) return [`${outputLabel(name)}: ${plainValue(value)}`]
     return [
       `${outputLabel(name)} (${rows.length} row${rows.length === 1 ? '' : 's'}):`,
       ...rows.slice(0, 10).map((r) => `  - ${Object.values(r).join(' | ')}`),

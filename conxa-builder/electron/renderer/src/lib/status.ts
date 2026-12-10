@@ -41,8 +41,9 @@ export type WorkflowGlyphInput = {
 }
 
 /** A last test that ran but could not be judged: stored as neither passed nor failed, and named as such. */
-export function unsureTestLabel(wf: Pick<WorkflowGlyphInput, 'last_test_outcome'>): "Couldn’t confirm" | 'Partly done' | null {
+export function unsureTestLabel(wf: Pick<WorkflowGlyphInput, 'last_test_outcome'>): "Couldn’t confirm" | 'Partly done' | 'Ran — your check is needed' | null {
   const outcome = wf.last_test_outcome?.outcome
+  if (outcome === 'submitted' || outcome === 'done_please_check') return 'Ran — your check is needed'
   return outcome === 'couldnt_confirm' ? "Couldn’t confirm" : outcome === 'partly_done' ? 'Partly done' : null
 }
 

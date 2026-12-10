@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upsertLine, settleLines, runSummary, outputCsv } from '../renderer/src/lib/runLog.ts'
+import { upsertLine, settleLines, runSummary, outputCsv, plainValue } from '../renderer/src/lib/runLog.ts'
 
 test('a later event for the same step replaces it in place', () => {
   let l = upsertLine([], 0, 1, 'Opening the page', 'running')
@@ -30,6 +30,11 @@ test('what a run read is kept in the chat note: a value as a line, a table as sh
   assert.equal(runSummary('A', [], [], [{ name: 'extended_forecast_for', value: 'Mon 54F' }]), 'A finished.\nExtended forecast for: Mon 54F')
   const rows = [{ Day: 'Mon', High: '54' }, { Day: 'Tue', High: '51' }]
   assert.equal(runSummary('A', [], [], [{ name: 'forecast', value: rows }]), 'A finished.\nForecast (2 rows):\n  - Mon | 54\n  - Tue | 51')
+})
+
+test('an object result reads as words, never raw braces', () => {
+  assert.equal(plainValue({ confirmed: true }), 'Confirmed true')
+  assert.equal(runSummary('A', [], [], [{ name: 'x', value: { a: 'one', b: 2 } }]), 'A finished.\nX: A one, B 2')
 })
 
 test('a table becomes spreadsheet text, quoting cells that hold commas or quotes', () => {

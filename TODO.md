@@ -10,11 +10,11 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 6 |
 | PILOT — P1 · Should fix | Before pilot | 20 |
-| PILOT — P2 · Verify live & polish | Before pilot | 12 |
+| PILOT — P2 · Verify live & polish | Before pilot | 13 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 20 |
-| **Total** | | **85** |
+| **Total** | | **86** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -92,9 +92,11 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (12 items)
+## PILOT — P2: Verify live and polish (13 items)
 
 Checks that need one live run, wording and ordering fixes, and test hygiene. Run them as one batch during pilot prep.
+
+- **[Run] Live-test 2026-12-11 follow-ups (`docs/Easy-Level-Live-Test-Findings-2026-12-11.md`).** Code fixes for BUG-01..18 and UX-01..13 are in the tree, uncommitted; hand-verify them in a live re-run of WF-E1b, E2b, E2c, E3a, E3b, RC-E3b. Still open: BUG-01 (window closed or minimised when a run is driven in the background: repeat by hand with the window behind another app); BUG-03/04 (a read that takes a heading instead of the table: existing workflows need a rebuild and the "table or list under it" answer); BUG-05 only helps when the recorded click carries a row binding; BUG-17 has no "Try again" button; UX-08 has no per-app timeout on the sign-in check (up to 15 minutes); the dashboard's "Healthy" word still ignores runs that left no end line.
 
 - **[Run] Run result and wording (BUILD-123, BUILD-114 (2)(3), BUILD-93, BUILD-97).** Say in the run result when a cookie notice was accepted or a popup closed by the run. The warning "N/M expected landmarks are missing" is technical and the chat repeats it: reword in `run.js` together with BUILD-90's false alarm. After Undo the model remembers the undone change and may refuse to offer it again. Live reruns not yet done on this build: `lf-report` (cookie1/2, agree, closeacct, news, discard, other, bgonly, clean), `lf-frames noshadow`, `lf-dl`, `lf-row`, `lf-tabs`, `integration_overlay_dismiss.js` (its third case still expects the old refusal word) (BUILD-123); round 2: `run.js lf-inf clean`, `inf2.js`, `lf-report clean|reid|late3|news|bgonly|stale|captcha`, `lf-row`, `lf-hover`, `lf-tabs`, `lf-noread clean`, a scheduled run of `lf-report clean`, `e2e-up.ps1` then Refresh in My workflows to see the sync address is local; if the first still shows 20 items at the click, make a scroll step with no target wait for the page to settle (`settle.js::waitForSettle`) (BUILD-127). Prompt-pinned names and phase labels can differ between compiles (BUILD-97, accepted).
 

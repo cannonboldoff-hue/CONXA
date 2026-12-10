@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { flowDoAction, type Lifecycle } from '@/api/conversationApi'
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,7 @@ import { ACTION_INFO } from '@/lib/actions'
  *  Typing the same thing in chat runs the same action — this is just the discoverable version. */
 export function ActionStrip({ workflowId, lifecycle }: { workflowId: string; lifecycle: Lifecycle | undefined }) {
   const { busy, run } = useFlowAction(workflowId)
+  const [pending, setPending] = useState('')
   const openEdit = useOpenEdit(`wf:${workflowId}`)
   const actions = (lifecycle?.allowed_actions ?? []).filter((a) => ACTION_INFO[a]?.strip)
   // No button to show, but "checking" is a wait the person should see: nothing else on screen says why Test isn't there yet.
@@ -20,6 +22,7 @@ export function ActionStrip({ workflowId, lifecycle }: { workflowId: string; lif
       if (info.target === 'edit') openEdit?.()
       return
     }
+    setPending(id)
     void run(async () => {
       const r = await flowDoAction(workflowId, id)
       if (r.ok === false && r.message) toast.error(r.message)
@@ -36,7 +39,8 @@ export function ActionStrip({ workflowId, lifecycle }: { workflowId: string; lif
       )}
       {actions.map((id) => (
         <Button key={id} size="sm" variant={ACTION_INFO[id].primary ? 'brand' : 'outline'} disabled={busy} onClick={() => press(id)}>
-          {ACTION_INFO[id].label}
+          {/* The pressed button says what is happening instead of just dimming (UX-13). */}
+          {busy && pending === id ? (id === 'record' ? 'Opening the browser…' : 'Working…') : ACTION_INFO[id].label}
         </Button>
       ))}
     </div>

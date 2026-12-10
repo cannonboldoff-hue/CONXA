@@ -50,6 +50,8 @@ async function run(CONXA_DIR, APP_ROOT, versionManager, hostVersion) {
       // open or be killed halfway through. Nothing is lost: the artifacts are only read
       // when a step fails, and server.js's startup sync on first launch collects them.
       artifacts: false,
+      // The app asks for this after a person signs in or presses "Sync now": skip the five-minute rest (UX-03).
+      interactive: true,
     });
     process.stdout.write("[bootstrap] sync: skill sync complete\n");
   } catch (e) {

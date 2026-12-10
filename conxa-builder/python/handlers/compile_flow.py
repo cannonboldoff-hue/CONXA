@@ -588,7 +588,8 @@ class CompileFlowMixin:
             # Why it is missing, never a stand-in summary (BUILD-98 (2)).
             harness.log_event(_thread(workflow_id), "Couldn’t write the summary of what was built", glyph="warn", sink=sink,
                               subject=" ".join(filter(None, ("The workflow and its questions are saved.",
-                                                             plain_cause(recap_why)))))
+                                                             # Never a warning with no reason (BUG-17).
+                                                             plain_cause(recap_why) or "The AI did not answer in time; you can carry on without it."))))
 
     def _flow_settle_repeat(self, workflow: Any, skill_id: str) -> tuple[dict[str, Any] | None, int]:
         """The understanding before the build already asked whether the repeated entries are always these or a list
@@ -1620,6 +1621,19 @@ class CompileFlowMixin:
             elif kind == "confirm_effect":
                 self.cmd_confirm_effect({"skill_id": skill_id, "step_index": index_of(op["step_key"])}, rid)
                 self._log_edit("confirm_effect", skill_id, before, source="clarify", proposal_id=None)
+            elif kind == "add_typed_proof":
+                # No command door of its own: only the words the person typed under "How can we tell it worked?" get here.
+                import copy
+
+                from conxa_compile.editor.workflow_mutations import add_typed_proof
+
+                doc = read_skill(skill_id) or {}
+                self._push_undo(skill_id, copy.deepcopy(doc))
+                try:
+                    write_skill(skill_id, add_typed_proof(doc, index_of(op["step_key"]), list(op.get("words") or [])))
+                except ValueError as exc:
+                    raise _CommandError(str(exc), "The step changed since this was asked, so its check could not be set.") from exc
+                self._log_edit("add_typed_proof", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "retire_effect":
                 # No command door of its own: only an answer the person gave to "How can we tell it worked?" gets here.
                 import copy

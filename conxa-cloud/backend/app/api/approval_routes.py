@@ -130,6 +130,7 @@ def get_my_submissions(request: Request) -> dict[str, Any]:
             "latest_status": latest.get("status", "published"),
             "reason": latest.get("reason", ""),
             "live_version": release_channel.get_stable_version(slug, skill["skill_slug"]),
+            "archived": bool(skill.get("archived")),   # the admin put it away: it will never be released (BUG-12)
         }
     return {"groups": groups, "workflows": workflows}
 

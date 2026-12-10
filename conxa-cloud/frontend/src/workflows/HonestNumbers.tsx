@@ -33,14 +33,14 @@ export function HonestNumbers({ data }: { data: Honest }) {
     <section aria-labelledby="honest-h" className="space-y-1">
       <h2 id="honest-h" className="text-sm font-semibold text-zinc-100">How it is doing</h2>
       <div>
-        <Row label="Worked while the website did not change" value={data.worked_unchanged_rate === null ? 'Not measured yet' : `${data.worked_unchanged_rate}%`}
+        <Row label="Worked while the website did not change" value={data.worked_unchanged_rate === null ? 'Not measured yet' : `${Math.round(data.worked_unchanged_rate * 100)}%`}
           help="Of the runs where the website looked the same as when it was recorded, how many finished." />
         <Row bad={(data.wrong_actions ?? 0) > 0} label="Wrong actions"
           value={data.wrong_actions === null ? 'Not measured yet' : data.wrong_actions > 0 ? <span className="inline-flex items-center gap-1.5"><XCircle className="size-4" aria-hidden />{data.wrong_actions}. Check this now</span> : data.wrong_actions}
           help="Times a step acted on the wrong thing. This must be zero." />
         <Row label="Time from “it broke” to “it was fixed”" value={data.time_to_fix_ms === null ? 'No fixes yet' : hm(data.time_to_fix_ms)}
           help="From the first failed run to the fix being deployed." />
-        <Row label="How often an AI fix held on the next run" value={data.fix_held_rate === null ? 'No AI fixes yet' : `${data.fix_held_rate}%`}
+        <Row label="How often an AI fix held on the next run" value={data.fix_held_rate === null ? 'No AI fixes yet' : `${Math.round(data.fix_held_rate * 100)}%`}
           help="Of AI fixes that were deployed, how many worked on the next run." />
         <div className="py-3">
           <div className="flex items-center justify-between gap-4">

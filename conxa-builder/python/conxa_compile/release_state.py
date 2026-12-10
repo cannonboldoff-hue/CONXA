@@ -53,6 +53,37 @@ def is_released(workflow_id: str) -> bool:
         return workflow_id in _read()
 
 
+def _archived_path():
+    return settings.data_dir / "shell" / "archived_by_admin.json"
+
+
+def replace_archived(ids: set[str]) -> None:
+    """Workflows the admin has archived, as the cloud just reported them (this computer only)."""
+    with _lock:
+        path = _archived_path()
+        try:
+            have = {str(r) for r in json.loads(path.read_text(encoding="utf-8"))}
+        except (OSError, ValueError, TypeError):
+            have = set()
+        if ids != have:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(sorted(ids)), encoding="utf-8")
+
+
+def is_archived(workflow_id: str) -> bool:
+    with _lock:
+        try:
+            return workflow_id in {str(r) for r in json.loads(_archived_path().read_text(encoding="utf-8"))}
+        except (OSError, ValueError, TypeError):
+            return False
+
+
+def archived_from_submissions(reply: dict, local: list[tuple[str, str]]) -> set[str]:
+    rows = reply.get("workflows") if isinstance(reply, dict) else None
+    return {wf_id for wf_id, slug in local
+            if isinstance((row := (rows or {}).get(wf_id) or (rows or {}).get(slug)), dict) and row.get("archived") is True}
+
+
 def from_submissions(reply: dict, local: list[tuple[str, str]]) -> set[str]:
     """``reply`` is the cloud's ``/me/submissions``; ``local`` is ``(workflow_id, slug)`` per workflow here.
     Released means the version the admin made live is the latest one sent."""
