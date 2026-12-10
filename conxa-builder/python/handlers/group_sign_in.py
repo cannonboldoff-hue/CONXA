@@ -101,7 +101,9 @@ class GroupSignInMixin:
         done = status.get("status") == "signed_in"
         if done and not app_id:
             group_sign_ins.mark_seen(group)
-        return {"signed_in": done, "message": str(status.get("message") or ""), "apps": status.get("apps") or []}
+        # confirmed: the engine already tried the new sign-in on the real site and it held, so the page needs no second check.
+        return {"signed_in": done, "confirmed": done and not status.get("login_warnings"),
+                "message": str(status.get("message") or ""), "apps": status.get("apps") or []}
 
     def _card_sign_in_check(self, thread_id: str, card: dict[str, Any], action: str,
                             body: dict[str, Any], rid: str, sink: Any) -> dict[str, Any]:

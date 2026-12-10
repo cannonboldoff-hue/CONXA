@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Signing in to an application is faster and no longer ends with a false warning — 2026-12-10**
+After you signed in to an application such as GitHub, Conxa checked the sign-in three times, which was slow, left an empty browser window open and sometimes still said "Could not confirm the sign-in". Now it checks once, closes the browser window when you are done, and the page shows "Signed in" straight away. If a check cannot be done because the site was slow to answer, Conxa no longer treats that as a failed sign-in, and the message now says what to do next.
+— 2026-12-10
+
 **Sign in on My applications now opens the window for every application — 2026-12-10**
 Pressing Sign in next to an application (for example GitHub) did nothing when the first workflow of that group did not use that application. It then reported "Could not confirm the sign-in" a few seconds later. Now the window always opens for the application you picked, whichever workflow the group lists first.
 — 2026-12-10

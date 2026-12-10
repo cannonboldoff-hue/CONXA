@@ -3,11 +3,11 @@ import { Loader2 } from 'lucide-react'
 import { cmd } from '@/lib/ipc'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { APPS_KEY, appKey, checkApplications, useApplicationsStore, type AppState, type Data, type Row, type App } from '@/store/applicationsStore'
+import { APPS_KEY, appKey, checkApplications, markSignedIn, useApplicationsStore, type AppState, type Data, type Row, type App } from '@/store/applicationsStore'
 
 const WORDS: Record<AppState, { text: string; tone: string }> = {
   signed_in: { text: 'Signed in', tone: 'text-status-ok' },
-  unconfirmed: { text: 'Could not confirm the sign-in', tone: 'text-status-warn' },
+  unconfirmed: { text: 'Could not confirm the sign-in. Check again, or sign in', tone: 'text-status-warn' },
   expired: { text: 'Sign in again', tone: 'text-status-warn' },
   missing: { text: 'Not signed in', tone: 'text-status-error' },
   unknown: { text: 'Not checked', tone: 'text-[#8e8e8e]' },
@@ -22,9 +22,10 @@ export function MyApplicationsPage() {
   const failed = useApplicationsStore((s) => s.failed)
   // Opens the browser panel on this app's sign-in page; the sign-in is saved when it works.
   const signIn = useMutation({
-    mutationFn: ({ row, app }: { row: Row; app: App }) => cmd<{ signed_in: boolean; message: string }>('group_sign_in', { workspace_id: row.workspace_id, skill: row.skill, app_id: app.id }),
-    // Only a finished sign-in is worth confirming; a busy or cancelled one must not look like a Check click.
-    onSuccess: (d, t) => { if (d.signed_in) void checkApplications(qc, t.row, t.app) },
+    mutationFn: ({ row, app }: { row: Row; app: App }) => cmd<{ signed_in: boolean; confirmed?: boolean; message: string }>('group_sign_in', { workspace_id: row.workspace_id, skill: row.skill, app_id: app.id }),
+    // A sign-in the engine already proved needs no second check; one it could not prove is tried again on the site. A busy or
+    // cancelled one must not look like a Check click.
+    onSuccess: (d, t) => { if (d.confirmed) markSignedIn(qc, t.row, t.app); else if (d.signed_in) void checkApplications(qc, t.row, t.app) },
   })
   const groups = q.data?.groups ?? []
   const signing = (row: Row, app: App) => signIn.isPending && signIn.variables?.app.id === app.id && signIn.variables.row === row

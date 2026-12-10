@@ -72,3 +72,27 @@ test("_probeInSession reports NOT signed-in when the probe still shows a passwor
   const outcomes = await _probeInSession(session, [{ key: "ws__github", navUrl: loginUrl, label: "GitHub" }]);
   assert.strictEqual(outcomes.get("ws__github"), false);
 });
+
+// The cookie-less baseline can be blocked or time out (a headless fetch of a bot-protected login page). That is no
+// evidence the sign-in is bad: the probe alone decides, by "not login-shaped".
+function sessionWithoutBaseline({ probeUrl, probeHasPasswordBox }) {
+  return {
+    hostOwned: false,
+    context: { newPage: async () => fakePage(probeUrl, probeHasPasswordBox) },
+    browser: { newContext: async () => { throw new Error("blocked"); } },
+  };
+}
+
+test("_probeInSession: a failed baseline fetch still confirms a login URL that redirected away with no password box", async () => {
+  const loginUrl = "https://github-no-baseline-in.test/login";
+  const session = sessionWithoutBaseline({ probeUrl: "https://github-no-baseline-in.test/", probeHasPasswordBox: false });
+  const outcomes = await _probeInSession(session, [{ key: "ws__github", navUrl: loginUrl, label: "GitHub" }]);
+  assert.strictEqual(outcomes.get("ws__github"), true);
+});
+
+test("_probeInSession: a failed baseline fetch never confirms a page that still shows a password box", async () => {
+  const loginUrl = "https://github-no-baseline-out.test/login";
+  const session = sessionWithoutBaseline({ probeUrl: loginUrl, probeHasPasswordBox: true });
+  const outcomes = await _probeInSession(session, [{ key: "ws__github", navUrl: loginUrl, label: "GitHub" }]);
+  assert.strictEqual(outcomes.get("ws__github"), false);
+});

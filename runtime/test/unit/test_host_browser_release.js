@@ -110,3 +110,14 @@ test("release never throws when Execute's control channel is unreachable", async
     delete process.env.CONXA_HOST_CONTROL_URL;
   }
 });
+
+test("closeRun destroys the whole run's panel (close_run), unlike release which only marks it finished", async () => {
+  const stub = await startControlStub();
+  try {
+    await hostBrowser.closeRun({ runId: "r1" });
+    assert.deepStrictEqual(stub.calls.map((c) => c.op), ["close_run"]);
+    assert.strictEqual(stub.calls[0].runId, "r1");
+  } finally {
+    stub.close();
+  }
+});

@@ -38,6 +38,10 @@ const LOGIN_TIMEKEEPER_POLL_MS = Number(process.env.CONXA_LOGIN_TIMEKEEPER_POLL_
 const LOGIN_TIMEKEEPER_BUDGET_MS =
   Number(process.env.CONXA_LOGIN_TIMEKEEPER_BUDGET_MS) || Number(process.env.CONXA_LOGIN_SETTLE_MS) || 5000;
 
+// How long a verifying page load may take: the baseline fetch, the judge's re-ask and the prover's probe. A site that
+// has not answered in this long is not going to settle a sign-in check; the person is waiting on every one of them.
+const VERIFY_NAV_TIMEOUT_MS = Number(process.env.CONXA_VERIFY_NAV_TIMEOUT_MS) || 8000;
+
 // env.js is authoritative (see server.js note): process.env is already normalized
 // under the host exe; the resolve() fallback only serves standalone dev mode.
 const _envInfo       = global.__conxaEnv || require("./env").resolve();
@@ -534,7 +538,10 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
     const hold = { remaining: missingRequired.length, clean: true };
     const settleOne = () => {
       if (--hold.remaining > 0 || !inSession) return;
-      sessions.release(id, { closeNow: !hold.clean });
+      // Nothing runs after a sign-in-only call, so a host panel's view goes with it instead of staying open and blank.
+      const panelDone = opts.authOnly && Boolean(session.hostOwned);
+      sessions.release(id, { closeNow: !hold.clean || panelDone });
+      if (panelDone) void hostBrowser.closeRun({ runId: session.hostRunId });
     };
     const hostsOf = (a) => [_hostOf(a.login_url), _hostOf(a.success_url)].filter(Boolean);
     const pendings = await Promise.all(missingRequired.map((r) =>
@@ -826,7 +833,7 @@ async function _signedOutBaseline(session, entryUrl) {
   try {
     ctx = await session.browser.newContext(STEALTH_CONTEXT_OPTIONS); // no storageState = genuinely signed out
     const page = await ctx.newPage();
-    await page.goto(entryUrl, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await page.goto(entryUrl, { waitUntil: "domcontentloaded", timeout: VERIFY_NAV_TIMEOUT_MS });
     const hasPasswordBox = await evalOn(page, pageScripts.passwordBoxProbe, undefined, 1200);
     const snapshot = { url: page.url(), hasPasswordBox: hasPasswordBox === true };
     _baselineCache.set(entryUrl, { snapshot, ts: Date.now() });
@@ -861,7 +868,7 @@ async function _gatherDefinitionObservation(page, probeUrl) {
   page.on("response", onResponse);
   let docStatus = null;
   try {
-    const nav = await page.goto(probeUrl, { waitUntil: "domcontentloaded", timeout: 15000 }).catch(() => null);
+    const nav = await page.goto(probeUrl, { waitUntil: "domcontentloaded", timeout: VERIFY_NAV_TIMEOUT_MS }).catch(() => null);
     docStatus = nav ? nav.status() : null; // the final document, after redirects
     await page.waitForTimeout(1500).catch(() => {}); // let SPA XHRs fired on load settle
   } finally {
@@ -948,7 +955,10 @@ async function _isAuthenticated(session, page, entryUrl, app = {}) {
     // A learned rule decides alone; the settle loop and the baseline are the generic path's.
     if (!definition) await _settleOffLogin(page, observation);
     const baseline = definition ? null : await _signedOutBaseline(session, entryUrl);
-    const state = loginSignals.classifySession(observation, baseline, app, { noBaselineOk: Boolean(session.hostOwned) });
+    // No baseline (Execute cannot make one, or the cookie-less fetch was blocked or timed out) falls back to "not
+    // login-shaped": a failed baseline fetch is no evidence the sign-in is bad. A password box or a sign-in address
+    // still reads signed out, so a signed-out app never passes on this.
+    const state = loginSignals.classifySession(observation, baseline, app, { noBaselineOk: true });
     // A person's "I'm signed in" stands for a site this generic check cannot judge (no learned rule): its login page
     // looks the same signed in or out, so "expired" and "unverified" are no evidence against them. A run that really
     // is signed out is still caught mid-run by the sign-in-redirect check.
@@ -977,7 +987,7 @@ async function _snapshotLoginEntry(session, entryUrl) {
   let tab;
   try {
     tab = await _newSessionPage(session, { label: "verify", focus: false });
-    await tab.page.goto(entryUrl, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await tab.page.goto(entryUrl, { waitUntil: "domcontentloaded", timeout: VERIFY_NAV_TIMEOUT_MS });
     const hasPasswordBox = await evalOn(tab.page, pageScripts.passwordBoxProbe, undefined, 1200);
     return { url: tab.page.url(), hasPasswordBox: hasPasswordBox === true };
   } catch (_) {
@@ -1576,10 +1586,15 @@ async function _waitForSessionLogin(key, opened, opts = {}) {
       if (logFn) logFn("warn", "login_capture_failed", { key, error: e.message });
     }
     if (state) {
-      proveOk = await _proveSession(entryUrl,
-        { hostOwned: session.hostOwned, context: ctx, hostRunId: session.hostRunId, browser: session.browser, state, definition: authDefinition });
+      // In the shared context the prover only reloads the login page in a fresh tab, which is what the judge's yes
+      // just did: asking again costs a page load and proves nothing new. A launched browser's isolated re-test does.
+      const judgeProved = session.hostOwned && (decisionReason === "judge_yes" || decisionReason === "auth_definition_yes");
+      [proveOk, accountName] = await Promise.all([
+        judgeProved ? true : _proveSession(entryUrl,
+          { hostOwned: session.hostOwned, context: ctx, hostRunId: session.hostRunId, browser: session.browser, state, definition: authDefinition }),
+        _probeAccountName(page),
+      ]);
       if (logFn && !proveOk) logFn("warn", "login_prove_failed", { key });
-      accountName = await _probeAccountName(page);
     }
   }
 

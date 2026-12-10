@@ -666,7 +666,7 @@ A live sign-in is watched by `_waitForSessionLogin` / `_waitForInteractiveAuth`,
 
 **After "save":**
 - **Timekeeper** (`_waitForTicketsCalm`): two consecutive matching ticket samples after the decision, or `CONXA_LOGIN_TIMEKEEPER_BUDGET_MS` (default 5 s).
-- **Prover** (`_proveSession`): re-tests the captured state in an isolated `browser.newContext({storageState})` (a fresh tab of the shared context under Execute). Failure doesn't block the save; it surfaces as `login_warnings`.
+- **Prover** (`_proveSession`): re-tests the captured state in an isolated `browser.newContext({storageState})` (a fresh tab of the shared context under Execute). Failure doesn't block the save; it surfaces as `login_warnings`. Runs in parallel with the account-name probe, and is skipped under Execute/Studio's shared context when the judge already said yes (the judge's re-ask is the same fresh-tab load). Verifying page loads (baseline, judge, prover) time out at 8 s (`VERIFY_NAV_TIMEOUT_MS`); a failed baseline fetch falls back to "not login-shaped" (`noBaselineOk`), never to signed in past a password box. My applications' Sign in returns `confirmed` (no `login_warnings`) and the page then skips its own Check; a sign-in-only call (`authenticate`) under a host panel closes the panel's run (`host_browser.closeRun`, op `close_run`) instead of leaving a blank view.
 - **Account name** (`page_scripts.js::accountNameProbe`, the only text-reading probe): best-effort, surfaced as `signed_in_as`.
 - **Landing address:** `_writeLanding` remembers the first real post-login origin (never login-shaped) as a navigation hint.
 

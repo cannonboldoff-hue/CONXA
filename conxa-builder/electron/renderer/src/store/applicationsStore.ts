@@ -46,6 +46,16 @@ export async function checkApplications(qc: QueryClient, row: Row, app?: App): P
   }
 }
 
+/** A sign-in the engine already proved on the real site: show it as signed in now, with no second check. */
+export function markSignedIn(qc: QueryClient, row: Row, app: App): void {
+  const now = Math.floor(Date.now() / 1000)
+  qc.setQueryData<Data>(APPS_KEY, (old) => old && {
+    ...old,
+    groups: old.groups.map((g) => g.workspace_id !== row.workspace_id || g.group_id !== row.group_id ? g
+      : { ...g, apps: g.apps.map((a) => a.id === app.id ? { ...a, state: 'signed_in' as const, checked_at: now } : a) }),
+  })
+}
+
 /** Once per launch: lists the apps, then tries each group's saved sign-ins on their real sites. */
 export async function checkOnLaunch(qc: QueryClient): Promise<void> {
   const d = await qc.fetchQuery({ queryKey: APPS_KEY, queryFn: () => cmd<Data>('my_applications', {}), staleTime: Infinity })

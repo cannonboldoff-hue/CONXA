@@ -229,4 +229,10 @@ function release({ runId, tabId }) {
   // idle cleanup (or app restart) reclaims it; never worth failing a run over.
 }
 
-module.exports = { endpoint, controlUrl, acquire, newTab, openTab, release, ensureGeometry, setInputOpen, capture, pageCookies, setPageCookies, saveDownload, _isLoopback };
+// Destroy a run's views and its panel for good (`release` without a tabId only marks the run finished, which keeps
+// the last page on screen for a person to read). For a run nobody has a result to read in: a sign-in only call.
+function closeRun({ runId }) {
+  return _controlPost("close_run", { runId }).catch(() => {});
+}
+
+module.exports = { endpoint, controlUrl, acquire, newTab, openTab, release, closeRun, ensureGeometry, setInputOpen, capture, pageCookies, setPageCookies, saveDownload, _isLoopback };
