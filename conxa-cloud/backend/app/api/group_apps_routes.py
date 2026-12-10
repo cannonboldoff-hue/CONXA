@@ -59,6 +59,16 @@ def _clean(app: AppBody) -> dict[str, Any]:
             "signup_url": _plain_url(app.signup_url), "success_signal": signal}
 
 
+def apps_by_group(workspace_id: str, allowed: set[str] | None) -> dict[str, list[dict[str, str]]]:
+    """Each group's apps (name and addresses only) for the computer sync; ``allowed`` None means every group."""
+    out: dict[str, list[dict[str, str]]] = {}
+    for row in db_list(_ns(workspace_id)):
+        if isinstance(row, dict) and row.get("group_id") and (allowed is None or row["group_id"] in allowed):
+            out[row["group_id"]] = [{k: str(a.get(k) or "") for k in ("id", "name", "login_url", "signup_url")}
+                                    for a in row.get("apps") or [] if isinstance(a, dict)]
+    return out
+
+
 @router.get("/groups/apps")
 def get_group_apps(request: Request) -> dict[str, Any]:
     """The app lists of every group the caller can see, for the start-up sync."""

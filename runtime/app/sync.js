@@ -223,6 +223,14 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   for (const s of changed) {
     if (activated.includes(`${s.name}@${s.version}`)) delete own[s.name];  // the release has taken the copy's place
   }
+  // The cloud's app list per group is the truth: add what is new, drop what the admin removed, keep what this
+  // computer already learned about an app it still has (auth_definition, success_url, person_confirmed).
+  for (const [gid, apps] of Object.entries(delta.group_apps || {})) {
+    const g = (pack.groups || []).find((x) => x.id === gid);
+    if (!g || !Array.isArray(apps)) continue;
+    const have = new Map((g.apps || []).map((a) => [a.id, a]));
+    g.apps = apps.filter((a) => a && a.id && a.login_url).map((a) => ({ ...a, ...(have.get(a.id) || {}) }));
+  }
   pack.own = own;
   pack.skills = [...new Set([...serverSkillNames, ...Object.keys(own)])];
   // Persisted so the *next* sync's sinceMap computation above (which only ever reads

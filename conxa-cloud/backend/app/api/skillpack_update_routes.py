@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 from conxa_core.config import settings
 from conxa_core.db import db_get, db_set, db_list, db_list_kv, using_database
+from app.api.group_apps_routes import apps_by_group
 from app.api.product_ownership import validate_installer_version
 from app.api.skillpack_storage import list_known_skills, skill_packs_dir, skillpack_files_ns
 from app.services import access, agent_auth
@@ -309,6 +310,8 @@ def _delta_impl(workspace_id: str, since: str, request: Request) -> dict[str, An
         out: dict[str, Any] = {"skills": []}
     else:
         out = _build_delta(workspace_id, {str(k): str(v) for k, v in since_map.items()}, allowed)
+    # The apps each group needs, so "My applications" on this computer follows what authors and the admin added since install.
+    out["group_apps"] = apps_by_group(workspace_id, group_ids)
     if plan is not None:
         out["plan"] = plan  # the computer keeps it, so a plan that has ended stops runs even offline
     return out

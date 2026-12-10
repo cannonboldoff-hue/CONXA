@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**My applications now follows what the company has set up — 2026-12-10**
+When an author or the admin added an application to a group after you had received its workflows, your My applications page never heard about it, so you could not sign in to it. Now every sync also brings the group's current list of applications from the company, adds the new ones and drops the ones the admin removed. You only ever see the applications of groups you are allowed to run, and your saved sign-ins are not touched.
+— 2026-12-10
+
 **Signing in to an application is faster and no longer ends with a false warning — 2026-12-10**
 After you signed in to an application such as GitHub, Conxa checked the sign-in three times, which was slow, left an empty browser window open and sometimes still said "Could not confirm the sign-in". Now it checks once, closes the browser window when you are done, and the page shows "Signed in" straight away. If a check cannot be done because the site was slow to answer, Conxa no longer treats that as a failed sign-in, and the message now says what to do next.
 — 2026-12-10

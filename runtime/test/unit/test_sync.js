@@ -484,3 +484,30 @@ test("an author's approved copy stays until the cloud offers a release it did no
   assert.deepStrictEqual(read().own, {});
   assert.deepStrictEqual(read().skill_groups, { draft: "g2" });
 });
+
+test("a group's app list follows the cloud: new apps arrive, removed ones go, what the computer learned stays", async (t) => {
+  const skillPacksDir = mkSkillPacksDir();
+  const packPath = writePack(skillPacksDir, "acme", {
+    groups: [{ id: "g1", name: "Sales", apps: [
+      { id: "gst", name: "GST", login_url: "https://gst.test", auth_definition: { learned: true } },
+      { id: "old", name: "Old", login_url: "https://old.test" },
+    ] }],
+  });
+  const getMock = mockDeltaResponse({
+    skills: [],
+    group_apps: {
+      g1: [{ id: "gst", name: "GST portal", login_url: "https://gst.test" }, { id: "tds", name: "TDS", login_url: "https://tds.test" }],
+      other: [{ id: "x", name: "X", login_url: "https://x.test" }],
+    },
+  });
+  t.after(() => getMock.mock.restore());
+
+  await syncSkillPacks(skillPacksDir, { timeoutMs: 4000, log: () => {} });
+
+  const pack = JSON.parse(fs.readFileSync(packPath, "utf8"));
+  assert.deepStrictEqual(pack.groups.length, 1, "a group this computer has no workflow in is not invented");
+  assert.deepStrictEqual(pack.groups[0].apps.map((a) => a.id), ["gst", "tds"]);
+  assert.deepStrictEqual(pack.groups[0].apps[0].auth_definition, { learned: true });
+
+  fs.rmSync(skillPacksDir, { recursive: true, force: true });
+});

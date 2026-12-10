@@ -275,6 +275,16 @@ def test_signed_in_machine_gets_only_the_groups_that_person_may_run():
     assert _delta(token, "m2").json()["skills"] == []
 
 
+def test_a_machine_is_told_the_apps_of_its_own_groups_only():
+    _live_skill()
+    token = _sign_in_machine(RIA)
+    app = {"id": "gst", "name": "GST", "login_url": "https://gst.test/login"}
+    other = {"id": "hr", "name": "HR", "login_url": "https://hr.test/login"}
+    for gid, apps in ((SALES, [app]), (HR, [other])):
+        assert client.put(f"/api/v1/groups/{gid}/apps", json={"apps": apps}, headers=ADMIN).status_code == 200
+    assert _delta(token).json()["group_apps"] == {SALES: [{**app, "signup_url": ""}]}
+
+
 def test_revoking_a_person_empties_their_machine():
     _live_skill()
     token = _sign_in_machine(RIA)

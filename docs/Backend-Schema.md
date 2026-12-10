@@ -2641,7 +2641,7 @@ skipped, unchanged from before.
 
 ### 5.9 Skill-Pack Delta Sync
 
-**GET /api/v1/skill-packs/{company}/delta?since={json-map}** (legacy, permanent) and **GET /api/v1/workflows/{installer_version}/{company}/skill-packs/delta?since={json-map}** (versioned, §5.1a) — identical contract, both delegate to `_delta_impl()`/`_build_delta()`. `{installer_version}` is validated but not yet branched on — reserved for a future skill-pack wire-format generation, not dead code.
+**GET /api/v1/skill-packs/{company}/delta?since={json-map}** (legacy, permanent) and **GET /api/v1/workflows/{installer_version}/{company}/skill-packs/delta?since={json-map}** (versioned, §5.1a) — identical contract, both delegate to `_delta_impl()`/`_build_delta()`. The answer also carries `group_apps`: `{group_id: [{id, name, login_url, signup_url}]}` for the groups the token may run (`group_apps_routes.apps_by_group`); `runtime/app/sync.js` mirrors it into `pack.json` `groups[].apps`, keeping what the computer learned for an app it still has. `{installer_version}` is validated but not yet branched on — reserved for a future skill-pack wire-format generation, not dead code.
 
 `since` is a JSON-encoded map of `{skill_slug: last_known_version}` (URL-encoded), letting each skill be compared and shipped independently instead of one shared pack-wide version — republishing one skill never triggers a redownload of the others (see `_skill_version()`/`_build_delta()` in `skillpack_update_routes.py`).
 
