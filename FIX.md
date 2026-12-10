@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Sign-in browser can be closed, and Google stays signed in — 2026-12-10**
+After pressing Sign in on My applications, the sign-in browser could only be folded away, so Conxa kept waiting and said "busy" the next time. The browser now has a ✕ at the top right: it closes the browser, cancels the sign-in and says "Sign-in cancelled. Nothing was changed." Also, signing in to an application such as Jira no longer logs you out of Google first, so "Sign in with Google" works with one click.
+— 2026-12-10
+
 **My applications now follows what the company has set up — 2026-12-10**
 When an author or the admin added an application to a group after you had received its workflows, your My applications page never heard about it, so you could not sign in to it. Now every sync also brings the group's current list of applications from the company, adds the new ones and drops the ones the admin removed. You only ever see the applications of groups you are allowed to run, and your saved sign-ins are not touched.
 — 2026-12-10

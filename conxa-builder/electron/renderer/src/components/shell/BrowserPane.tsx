@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Download, ExternalLink, FileText, FolderOpen, Globe, Loader2, Maximize2, Minimize2, PanelRightClose, Plus, RotateCw, X } from 'lucide-react'
-import { flowFinishRecording, flowSignInDone } from '@/api/conversationApi'
+import { flowFinishRecording, flowSignInCancel, flowSignInDone } from '@/api/conversationApi'
 import { useFlowAction } from '@/components/conversation/cards/useFlowAction'
 import { useNativeViewRegion } from '@/components/shell/useNativeViewRegion'
 import { Button } from '@/components/ui/button'
@@ -35,6 +35,16 @@ function WidePrimary({ flow }: { flow: FlowControls }) {
   )
 }
 
+/** The ✕ of a Build chat sign-in: the same as the card's Cancel button. */
+function SignInClose({ flow, className }: { flow: FlowControls; className: string }) {
+  const { busy, run } = useFlowAction(flow.workflowId)
+  return (
+    <Button type="button" variant="ghost" size="icon-sm" className={className} disabled={busy} aria-label="Close and cancel sign-in" title="Close and cancel sign-in" onClick={() => run(() => flowSignInCancel(flow.workflowId, flow.cardId))}>
+      <X className="size-4" />
+    </Button>
+  )
+}
+
 /** A tab's icon: the site's favicon, a spinner while it loads, a globe otherwise. */
 function TabIcon({ tab }: { tab: PanelTab }) {
   const [broken, setBroken] = useState(false)
@@ -47,8 +57,10 @@ function TabIcon({ tab }: { tab: PanelTab }) {
 /** The top row, as in Claude's browser: every tab with its icon, title and close button, then + for a new
  *  tab; at the right, widen and close. Nothing else sits in the pane: the run's state and its controls live
  *  on the conversation's card. */
-function TabStrip({ run, seen, wide, flow, myRun, onToggleWide, onClose }: {
+function TabStrip({ run, seen, wide, flow, myRun, signIn, onToggleWide, onClose }: {
   run: PanelRun
+  /** A sign-in started from My applications: the runtime opens it as a plain run, so the page it belongs to says so. */
+  signIn: boolean
   /** A workflow the person started from My workflows or Chat: only its Done button ends the browser. */
   myRun: boolean
   seen: Set<string>
@@ -58,8 +70,8 @@ function TabStrip({ run, seen, wide, flow, myRun, onToggleWide, onClose }: {
   onClose: () => void
 }) {
   // Closing a finished test frees the browser; closing anything else only hides it, and it keeps going.
-  const frees = run.kind === 'test' && run.finished && !myRun
-  const closeLabel = myRun ? 'Hide browser — it stays as it is' : frees ? 'Close browser' : run.kind === 'test' ? 'Hide browser — a running test keeps going' : 'Hide browser — it keeps going'
+  const frees = (run.kind === 'test' && run.finished && !myRun) || signIn
+  const closeLabel = signIn ? 'Close and cancel sign-in' : myRun ? 'Hide browser — it stays as it is' : frees ? 'Close browser' : run.kind === 'test' ? 'Hide browser — a running test keeps going' : 'Hide browser — it keeps going'
   const iconBtn = 'text-[var(--text-meta)]'
   return (
     <div className="flex h-10 shrink-0 items-stretch bg-[#1f1f1f] pl-1.5 pr-1">
@@ -129,9 +141,13 @@ function TabStrip({ run, seen, wide, flow, myRun, onToggleWide, onClose }: {
       >
         {wide ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" className={iconBtn} aria-label={closeLabel} title={closeLabel} onClick={onClose}>
-        {frees ? <X className="size-4" /> : <PanelRightClose className="size-4" />}
-      </Button>
+      {run.kind === 'signin' && flow?.kind === 'signin' ? (
+        <SignInClose flow={flow} className={iconBtn} />
+      ) : (
+        <Button type="button" variant="ghost" size="icon-sm" className={iconBtn} aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+          {frees ? <X className="size-4" /> : <PanelRightClose className="size-4" />}
+        </Button>
+      )}
     </div>
     </div>
   )
@@ -338,6 +354,7 @@ export function BrowserPane({ width, wide, animating = false }: { width: number;
   const run = useBrowserStore((s) => s.run)
   const storeFlow = useBrowserStore((s) => s.flow)
   const setFolded = useBrowserStore((s) => s.setFolded)
+  const signIn = useBrowserStore((s) => s.owner === '/my-applications')
   const setWide = useBrowserStore((s) => s.setWide)
   const region = useRef<HTMLDivElement>(null)
   const tab = activeTab(run)
@@ -413,8 +430,9 @@ export function BrowserPane({ width, wide, animating = false }: { width: number;
           wide={wide}
           flow={flow}
           myRun={myRun && run.kind === 'test'}
+          signIn={signIn && run.kind === 'test'}
           onToggleWide={() => setWide(!wide)}
-          onClose={() => (run.kind === 'test' && run.finished && !(myRun) ? void window.conxa.panel.closeRun({ runId: run.runId }) : setFolded(true))}
+          onClose={() => ((run.kind === 'test' && signIn) || (run.kind === 'test' && run.finished && !(myRun)) ? void window.conxa.panel.closeRun({ runId: run.runId }) : setFolded(true))}
         />
         <Toolbar run={run} tab={tab} dlOpen={dlOpen} onToggleDownloads={() => (dlOpen ? closeDownloads() : void openDownloads())} />
 

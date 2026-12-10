@@ -87,7 +87,7 @@ class GroupSignInMixin:
         group, ws, skill = self._group_of_skill(payload)
         app_id = _safe_id(payload["app_id"], "app_id") if payload.get("app_id") else ""
         if not _LOCK.acquire(blocking=False):
-            return {"signed_in": False, "message": "Conxa is busy with another run. Try again in a moment.", "apps": []}
+            return {"signed_in": False, "message": "Conxa is running a workflow or another sign-in. Finish or close it, then try again.", "apps": []}
         try:
             conxa_dir, data_dir = cr.prepare()
             result = cr.call_tool(conxa_dir, data_dir)("authenticate", {"skill": skill, "workspace_id": ws, "wait_seconds": 600,
@@ -101,9 +101,13 @@ class GroupSignInMixin:
         done = status.get("status") == "signed_in"
         if done and not app_id:
             group_sign_ins.mark_seen(group)
+        apps = status.get("apps") or []
+        message = str(status.get("message") or "")
+        if not done and apps and all(a.get("status") == "closed" for a in apps):
+            message = "Sign-in cancelled. Nothing was changed."
         # confirmed: the engine already tried the new sign-in on the real site and it held, so the page needs no second check.
         return {"signed_in": done, "confirmed": done and not status.get("login_warnings"),
-                "message": str(status.get("message") or ""), "apps": status.get("apps") or []}
+                "message": message, "apps": apps}
 
     def _card_sign_in_check(self, thread_id: str, card: dict[str, Any], action: str,
                             body: dict[str, Any], rid: str, sink: Any) -> dict[str, Any]:

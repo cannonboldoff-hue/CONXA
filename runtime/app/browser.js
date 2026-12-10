@@ -181,6 +181,16 @@ function _domainBelongsToHost(domain, host) {
   return !!d && !!h && (d === h || h.endsWith("." + d) || d.endsWith("." + h));
 }
 
+// A storageState without the cookies and origins that belong to `hosts` (a forced sign-in starts that app signed out).
+function _withoutHosts(stored, hosts) {
+  const on = (domain) => hosts.some((h) => _domainBelongsToHost(domain, h));
+  return {
+    ...stored,
+    cookies: (stored.cookies || []).filter((c) => !on(c.domain)),
+    origins: (stored.origins || []).filter((o) => !on(_hostOf(o.origin))),
+  };
+}
+
 // Slice ONE app's storageState out of a shared-context snapshot. Logins land in the same context
 // the workflow runs in, so it holds every app's cookies at once; writing it whole into each app's
 // file would let a stale sibling copy shadow a fresh login on the next merge (mergeStorageStates
@@ -403,8 +413,11 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
     }
     // A person who pressed Sign in on My applications gets the window even when the saved sign-in still works,
     // and it starts signed out (the old cookies stay on disk until the new sign-in replaces them).
+    // Only this app's own cookies are dropped: Google and every other app stay in the seed, so "Sign in with
+    // Google" is one click. shortcut: an app whose sign-in cookies sit on a host that is neither its login nor
+    // its success host may open still signed in; the judge then sees signed in and saves, which does no harm.
     if (opts.force) {
-      results.push({ app, stored: null, valid: false });
+      results.push({ app, stored: _withoutHosts(stored, [_hostOf(app.login_url), _hostOf(app.success_url)]), valid: false });
       return;
     }
     const key = _appKey(workspace_id, app, bucket);
@@ -1731,7 +1744,8 @@ async function beginInteractiveAuth(workspace_id, targetUrl, opts = {}) {
         // signed in (capturing or saving it): a fresh sign-in tab would just ask them again for
         // something they already did — the AUTH-20 "signed in, then asked to sign in again" loop.
         if (e.loginTimedOut || e.captureFailed) break;
-        if (attempt === 0) {
+        // In the app a closed panel is always the person's choice: it ends the sign-in, no second window.
+        if (attempt === 0 && !(currentlyOpen.hostOwned || (session && session.hostOwned))) {
           try {
             currentlyOpen = await _openInteractiveAuthWindow(workspace_id, targetUrl, { storedState, runId, logFn, label, session });
           } catch (e2) {
@@ -1952,6 +1966,7 @@ module.exports = {
   _pendingAuth,
   gracefulShutdown,
   mergeStorageStates,
+  _withoutHosts,
   refreshAppState,
   _rejectReasonForProtectedUrl,
   _loginEntryUrl,
