@@ -65,3 +65,7 @@ In Chat, under "My workflows", there is now a "My applications" button. It lists
 **You can sign in during a test, then it carries on — 2026-12-10**
 While a test ran, the built-in browser was locked, so when a sign-in page appeared (at the start or because a session ran out halfway) you could not click anything and the test just ended. The sign-in page is now unlocked for you, the test waits while you sign in, then locks the page again and continues from where it stopped. If you do not sign in within ten minutes, the test stops with the usual "sign in, then run again" message.
 — 2026-12-10
+
+**An update now brings the new engine in on the same restart — 2026-12-10**
+After Conxa updated itself, it opened with the old engine and only picked up the new one downloaded in the background, so you had to restart a second time. The big part of the engine now comes inside Conxa itself, so it updates together with Conxa and nothing large is downloaded at start-up. The small remaining part is fetched before Conxa opens, so one restart is enough. If you are offline, it opens as before.
+— 2026-12-10

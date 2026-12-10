@@ -153,6 +153,10 @@ jobs:
         working-directory: conxa-builder/electron
         run: npm run build:renderer
 
+      - name: Fetch the runtime host that ships inside Conxa
+        working-directory: conxa-builder/electron
+        run: node scripts/fetch-host.js win
+
       - name: Build Studio installer (electron-builder)
         working-directory: conxa-builder/electron
         run: npx electron-builder --config electron-builder.yml --win --publish never
@@ -292,6 +296,10 @@ jobs:
       - name: Build renderer
         working-directory: conxa-builder/electron
         run: npm run build:renderer
+
+      - name: Fetch the runtime host that ships inside Conxa
+        working-directory: conxa-builder/electron
+        run: node scripts/fetch-host.js mac-${{ matrix.arch }}
 
       - name: Build Studio for Mac (electron-builder)
         # Signs and notarizes only when the Apple secrets exist; otherwise the build is unsigned and opens

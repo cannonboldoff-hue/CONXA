@@ -201,6 +201,9 @@ function startBackend() {
       // CONXA_ENV=dev (from the launcher) selects the isolated dev lane. Any single
       // value can still be overridden by setting its env var in the shell.
       ...conxaEnv.backendEnv(),
+      // The runtime host travels inside Conxa (electron-builder extraResources, scripts/fetch-host.js): a new host
+      // arrives only with a new Conxa. Unset in dev, where the host comes from scripts/build-runtime-local.ps1.
+      ...(IS_DEV ? {} : { CONXA_BUNDLED_HOST_DIR: path.join(process.resourcesPath, "host") }),
       ...accountMod.accountEnv(studioHome, backendAccountKey),
       // CONXA_CLERK_CLIENT_SECRET is optional: auth_service uses PKCE (public client)
       // so the secret is not required for the token exchange. If Clerk is configured

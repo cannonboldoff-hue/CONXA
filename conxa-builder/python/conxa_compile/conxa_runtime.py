@@ -57,6 +57,18 @@ def _pick_build(dirs) -> Path | None:
     return max(builds, key=_release_sort_key, default=None)
 
 
+def bundled_runtime_dir() -> Path | None:
+    """The runtime host that ships inside an installed Conxa (resources/host/<host version>/), or None in dev.
+
+    ``CONXA_BUNDLED_HOST_DIR`` is set by the Electron shell only when packaged. The folder name is the host version,
+    so the sandbox re-stages its engine exactly when a new Conxa brings a new host.
+    """
+    root = os.environ.get("CONXA_BUNDLED_HOST_DIR", "").strip()
+    if not root or not Path(root).is_dir():
+        return None
+    return _pick_build(d for d in Path(root).iterdir() if d.is_dir() and _runtime_exe(d) is not None)
+
+
 def _bootstrap_runtime_dir() -> Path | None:
     """Locate the Studio deps-managed runtime (~/.conxa/deps/runtime/<version>/).
 
@@ -430,8 +442,14 @@ def resolve_runtime_dir() -> Path | None:
          pointing at separate trees (~/.conxa-dev vs
          ~/.conxa), not from any branching here.
 
+    A host bundled inside an installed Conxa beats all of the above: it is the one this Conxa was built and
+    tested with, and no download may replace it.
+
     Returns None if no valid runtime is found.
     """
+    bundled = bundled_runtime_dir()
+    if bundled:
+        return bundled
     picked = _bootstrap_runtime_dir()
     if picked and "-local." in picked.name:
         return picked

@@ -138,5 +138,30 @@ class HostDepsTests(unittest.TestCase):
                 self.assertTrue(os.access(exe, os.X_OK))
 
 
+class BundledHostTests(unittest.TestCase):
+    """A host that ships inside Conxa is never downloaded, and always wins over a downloaded one."""
+
+    def _bundle(self, tmpdir: str, version: str = "host-v2.0.0") -> Path:
+        root = Path(tmpdir) / "host"
+        (root / version).mkdir(parents=True)
+        (root / version / bootstrap._runtime_file_name()).write_bytes(b"x")
+        return root
+
+    def test_no_host_download_when_bundled(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir, patch.dict(os.environ, {"CONXA_BUNDLED_HOST_DIR": str(self._bundle(tmpdir))}):
+            deps = bootstrap._host_deps(_MANIFEST)
+            self.assertNotIn("conxa-runtime", deps)
+            self.assertIn("conxa-app", deps)
+            self.assertTrue(bootstrap.check_status()["runtime"])
+
+    def test_bundled_host_beats_a_downloaded_one(self) -> None:
+        from conxa_compile import conxa_runtime
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = self._bundle(tmpdir)
+            with patch.dict(os.environ, {"CONXA_BUNDLED_HOST_DIR": str(root), "CONXA_RUNTIME_LOCAL_DIR": str(Path(tmpdir) / "old")}):
+                self.assertEqual(conxa_runtime.resolve_runtime_dir(), root / "host-v2.0.0")
+
+
 if __name__ == "__main__":
     unittest.main()

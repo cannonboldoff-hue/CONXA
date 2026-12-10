@@ -73,11 +73,23 @@ def _local_dep_name(manifest_name: str) -> str | None:
     return None if is_mac_entry else manifest_name
 
 
+def _bundled_host_dir() -> Path | None:
+    """The runtime host that ships inside an installed Conxa (set by the Electron shell), or None."""
+    root = os.environ.get("CONXA_BUNDLED_HOST_DIR", "").strip()
+    return Path(root) if root and Path(root).is_dir() else None
+
+
 def _host_deps(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """The manifest's deps that apply to this computer, keyed by their local folder name."""
+    """The manifest's deps that apply to this computer, keyed by their local folder name.
+
+    With the host bundled inside Conxa there is no separate host download: a new host comes with a new Conxa.
+    """
     out: dict[str, dict[str, Any]] = {}
+    bundled = _bundled_host_dir() is not None
     for name, spec in (manifest.get("deps") or {}).items():
         local = _local_dep_name(name)
+        if local == "conxa-runtime" and bundled:
+            continue
         if local is not None:
             out[local] = spec
     return out
@@ -470,9 +482,9 @@ def check_status() -> dict[str, Any]:
         and any(d.is_dir() and d.name.startswith("chromium-") for d in chromium_dir_.iterdir())
     ) if chromium_dir_.is_dir() else False
 
-    runtime_ready = False
+    runtime_ready = _bundled_host_dir() is not None
     runtime_dir = deps / "conxa-runtime"
-    if runtime_dir.is_dir():
+    if not runtime_ready and runtime_dir.is_dir():
         for ver_dir in runtime_dir.iterdir():
             if (ver_dir / _runtime_file_name()).is_file():
                 runtime_ready = True

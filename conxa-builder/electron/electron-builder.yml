@@ -20,6 +20,12 @@ extraResources:
     to: "backend"
     filter:
       - "**/*"
+  # Runtime host (conxa-runtime + keytar.node) in resources/host/<host version>/ — fetched by scripts/fetch-host.js
+  # before the build, so the host updates only when Conxa does.
+  - from: "../dist/host"
+    to: "host"
+    filter:
+      - "**/*"
 
 directories:
   buildResources: build
