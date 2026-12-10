@@ -89,7 +89,7 @@ once without stepping on each other:
 |---|---|---|
 | Runtime files | `~/.conxa-dev` | `~/.conxa` |
 | Runtime data/logs | `Conxa-Dev` (in AppData) | `Conxa` |
-| Build Studio state | `~/.conxa-build-studio-dev` | `~/.conxa-build-studio` |
+| Build Studio state | `~/.conxa-dev` | `~/.conxa` |
 
 **How to ship it.** Automatic once the switch is set — the launcher and installers put files
 in the right place. Nothing extra to deploy.

@@ -6,7 +6,7 @@
   Exports CONXA_ENV plus the isolated path roots for the chosen lane, then
   launches the target. Dev and Prod use completely separate trees
   ($HOME\.conxa-dev vs $HOME\.conxa, %APPDATA%\Conxa-Dev vs %APPDATA%\Conxa,
-  .conxa-build-studio-dev vs .conxa-build-studio) so they coexist on one machine
+  .conxa-dev vs .conxa) so they coexist on one machine
   with zero interference. Endpoints/keys come from the matching .env.<env> file,
   loaded automatically by CONXA_ENV.
 
@@ -51,7 +51,7 @@ if ($Env -eq "dev") {
   if (-not $env:CONXA_DIR)            { $env:CONXA_DIR            = "$HOME\.conxa-dev" }
   if (-not $env:CONXA_DATA_DIR)       { $env:CONXA_DATA_DIR       = "$env:APPDATA\Conxa-Dev" }
   if (-not $env:CONXA_APP_DIR)        { $env:CONXA_APP_DIR        = "$env:CONXA_DIR\conxa-app" }
-  if (-not $env:CONXA_STUDIO_HOME)    { $env:CONXA_STUDIO_HOME    = "$HOME\.conxa-build-studio-dev" }
+  if (-not $env:CONXA_STUDIO_HOME)    { $env:CONXA_STUDIO_HOME    = "$HOME\.conxa-dev" }
   if (-not $env:CONXA_UPDATE_CHANNEL) { $env:CONXA_UPDATE_CHANNEL = "dev" }
   # Skip Clerk login in Build Studio — dev lane only.
   if (-not $env:CONXA_DEV_SKIP_AUTH) { $env:CONXA_DEV_SKIP_AUTH = "1" }
@@ -82,7 +82,7 @@ if ($Env -eq "dev") {
   if (-not $env:CONXA_DIR)            { $env:CONXA_DIR            = "$HOME\.conxa" }
   if (-not $env:CONXA_DATA_DIR)       { $env:CONXA_DATA_DIR       = "$env:APPDATA\Conxa" }
   if (-not $env:CONXA_APP_DIR)        { $env:CONXA_APP_DIR        = "$env:CONXA_DIR\conxa-app" }
-  if (-not $env:CONXA_STUDIO_HOME)    { $env:CONXA_STUDIO_HOME    = "$HOME\.conxa-build-studio" }
+  if (-not $env:CONXA_STUDIO_HOME)    { $env:CONXA_STUDIO_HOME    = "$HOME\.conxa" }
   if (-not $env:CONXA_UPDATE_CHANNEL) { $env:CONXA_UPDATE_CHANNEL = "stable" }
 }
 

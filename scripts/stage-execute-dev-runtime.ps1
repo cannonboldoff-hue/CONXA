@@ -23,7 +23,7 @@ param()
 
 $ErrorActionPreference = "Stop"
 
-$StudioHome = if ($env:CONXA_STUDIO_HOME) { $env:CONXA_STUDIO_HOME } else { "$HOME\.conxa-build-studio-dev" }
+$StudioHome = if ($env:CONXA_STUDIO_HOME) { $env:CONXA_STUDIO_HOME } else { "$HOME\.conxa-dev" }
 $ConxaDir   = if ($env:CONXA_DIR) { $env:CONXA_DIR } else { "$HOME\.conxa-dev" }
 
 function Set-Junction($Link, $Target) {

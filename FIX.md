@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Sign in on My applications now opens the window for every application — 2026-12-10**
+Pressing Sign in next to an application (for example GitHub) did nothing when the first workflow of that group did not use that application. It then reported "Could not confirm the sign-in" a few seconds later. Now the window always opens for the application you picked, whichever workflow the group lists first.
+— 2026-12-10
+
+**Conxa's folder on your computer is now called ".conxa" — 2026-12-10**
+Conxa kept your accounts, saved sign-ins and downloads in a folder named after its old working name. The folder is now simply ".conxa". The first time Conxa starts, it moves everything over and keeps your saved sign-ins working. If anything cannot be moved, it keeps using the old folder and tries again next time.
+— 2026-12-10
+
 **Lists now tidy untidy data and match oddly named columns — 2026-12-10**
 When you run a workflow from a spreadsheet, Conxa now tidies extra spaces, small letters in tax numbers and a stray ".0" that Excel adds, before using each value. It finds the right column even when the name is only close, like "Name of Assessee", and it shows any row with a wrong value so you can type the right one or leave that row out. A column Conxa only guessed must be confirmed by you before anything runs, and the AI is asked only about what Conxa could not work out itself.
 — 2026-12-10

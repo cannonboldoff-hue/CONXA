@@ -58,7 +58,7 @@ def _pick_build(dirs) -> Path | None:
 
 
 def _bootstrap_runtime_dir() -> Path | None:
-    """Locate the Studio deps-managed runtime (~/.conxa-build-studio/deps/runtime/<version>/).
+    """Locate the Studio deps-managed runtime (~/.conxa/deps/runtime/<version>/).
 
     Mirrors services.bootstrap._deps_dir(); kept inline so this module stays
     dependency-free. Picks by _pick_build() among the dirs that hold a packed exe.
@@ -70,7 +70,7 @@ def _bootstrap_runtime_dir() -> Path | None:
 
 
 def _bootstrap_app_dir() -> Path | None:
-    """Locate the Studio deps-managed app layer (~/.conxa-build-studio/deps/conxa-app/<version>/).
+    """Locate the Studio deps-managed app layer (~/.conxa/deps/conxa-app/<version>/).
 
     Mirrors _bootstrap_runtime_dir(). A local dev build (build-app-local.ps1, named
     "app-v0.0.0-local.<timestamp>") always wins over a downloaded release — otherwise
@@ -95,17 +95,17 @@ def _bootstrap_app_dir() -> Path | None:
 
 
 def _studio_base() -> Path:
-    """Root of all Build Studio user state (~/.conxa-build-studio by default).
+    """Root of all Build Studio user state (~/.conxa by default).
 
     ``CONXA_STUDIO_HOME`` takes priority — the dev/prod launcher sets it so the
-    two lanes (``~/.conxa-build-studio-dev`` vs ``~/.conxa-build-studio``) keep
+    two lanes (``~/.conxa-dev`` vs ``~/.conxa``) keep
     fully separate deps caches, sandboxes, and generated bundles on one machine.
     Mirrors conxa_core.config.state_base_dir()'s precedence.
     """
     base = (
         os.environ.get("CONXA_STUDIO_HOME")
         or os.environ.get("SKILL_DATA_DIR")
-        or "~/.conxa-build-studio"
+        or "~/.conxa"
     )
     return Path(os.path.expanduser(base))
 
@@ -321,7 +321,7 @@ def ensure_test_sandbox(
 ) -> tuple[Path, Path]:
     """Assemble or refresh the test sandbox — identical code path for Dev and
     Production, deliberately: Dev isolation comes from CONXA_STUDIO_HOME pointing
-    at a separate tree (~/.conxa-build-studio-dev), not from branching this
+    at a separate tree (~/.conxa-dev), not from branching this
     function. The only difference between the two is WHERE runtime_dir/app_dir's
     content came from — a download (Production) or scripts/build-runtime-local.ps1
     + build-app-local.ps1 writing into deps/ instead of a download landing there
@@ -427,8 +427,8 @@ def resolve_runtime_dir() -> Path | None:
          by a real download; in Dev, scripts/build-runtime-local.ps1 writes
          straight into this same location instead — same shape, same lookup, same
          code path. Dev/Production isolation comes entirely from CONXA_STUDIO_HOME
-         pointing at separate trees (~/.conxa-build-studio-dev vs
-         ~/.conxa-build-studio), not from any branching here.
+         pointing at separate trees (~/.conxa-dev vs
+         ~/.conxa), not from any branching here.
 
     Returns None if no valid runtime is found.
     """

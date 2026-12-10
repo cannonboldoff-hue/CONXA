@@ -68,19 +68,19 @@ def state_base_dir() -> Path:
 
     Frozen builds are installed under a read-only location (e.g. ``Program Files``
     on Windows), so state cannot live next to the bundled package. Redirect it to
-    ``~/.conxa-build-studio``, keeping all Build Studio state under one root alongside
+    ``~/.conxa``, keeping all Build Studio state under one root alongside
     the deps cache. Development keeps the in-repo source default so ``pip install -e``
     and ``python backend.py`` workflows are unchanged.
 
     ``CONXA_STUDIO_HOME`` overrides the root entirely. The dev/prod launcher sets it
-    (``~/.conxa-build-studio-dev`` vs ``~/.conxa-build-studio``) so the two lanes
+    (``~/.conxa-dev`` vs ``~/.conxa``) so the two lanes
     keep fully separate deps caches, sandboxes, and generated bundles on one machine.
     """
     override = os.environ.get("CONXA_STUDIO_HOME", "").strip()
     if override:
         return Path(os.path.expanduser(override))
     if getattr(sys, "frozen", False):
-        return Path(os.path.expanduser("~/.conxa-build-studio"))
+        return Path(os.path.expanduser("~/.conxa"))
     return Path(__file__).resolve().parent.parent
 
 

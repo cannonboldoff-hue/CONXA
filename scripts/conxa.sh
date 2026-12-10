@@ -7,7 +7,7 @@
 #
 # Exports CONXA_ENV plus the isolated path roots for the chosen lane, then
 # launches the target. Dev and Prod use completely separate trees
-# (~/.conxa-dev vs ~/.conxa, ~/.conxa-build-studio-dev vs ~/.conxa-build-studio)
+# (~/.conxa-dev vs ~/.conxa, ~/.conxa-dev vs ~/.conxa)
 # so they coexist on one machine with zero interference. Endpoints/keys come
 # from the matching .env.<env> file, loaded automatically by CONXA_ENV.
 #
@@ -35,7 +35,7 @@ if [ "$ENV" = "dev" ]; then
   export CONXA_DIR="${CONXA_DIR:-$HOME/.conxa-dev}"
   export CONXA_DATA_DIR="${CONXA_DATA_DIR:-$CONXA_DIR/data}"
   export CONXA_APP_DIR="${CONXA_APP_DIR:-$CONXA_DIR/conxa-app}"
-  export CONXA_STUDIO_HOME="${CONXA_STUDIO_HOME:-$HOME/.conxa-build-studio-dev}"
+  export CONXA_STUDIO_HOME="${CONXA_STUDIO_HOME:-$HOME/.conxa-dev}"
   export CONXA_UPDATE_CHANNEL="${CONXA_UPDATE_CHANNEL:-dev}"
   # The sync address the backend hands out to computers: the local one in dev, never the production address from .env.
   export SKILL_API_BASE_URL="${SKILL_API_BASE_URL:-http://127.0.0.1:${PORT:-8000}}"
@@ -43,7 +43,7 @@ else
   export CONXA_DIR="${CONXA_DIR:-$HOME/.conxa}"
   export CONXA_DATA_DIR="${CONXA_DATA_DIR:-$CONXA_DIR/data}"
   export CONXA_APP_DIR="${CONXA_APP_DIR:-$CONXA_DIR/conxa-app}"
-  export CONXA_STUDIO_HOME="${CONXA_STUDIO_HOME:-$HOME/.conxa-build-studio}"
+  export CONXA_STUDIO_HOME="${CONXA_STUDIO_HOME:-$HOME/.conxa}"
   export CONXA_UPDATE_CHANNEL="${CONXA_UPDATE_CHANNEL:-stable}"
 fi
 

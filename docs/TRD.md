@@ -2569,7 +2569,7 @@ One switch, **`CONXA_ENV`** (`dev` | `prod`), selects two fully isolated stacks 
 |---|---|---|---|
 | Env file | `.env.dev` | `.env.prod` | `CONXA_ENV` |
 | Runtime install/data | `~/.conxa-dev` / `Conxa-Dev` | `~/.conxa` / `Conxa` | `CONXA_DIR`, `CONXA_DATA_DIR` |
-| Studio state | `~/.conxa-build-studio-dev` | `~/.conxa-build-studio` | `CONXA_STUDIO_HOME` |
+| Studio state | `~/.conxa-dev` | `~/.conxa` | `CONXA_STUDIO_HOME` |
 | Cloud API | `127.0.0.1:8000` | `apis.conxa.in` | `CONXA_CLOUD_API`, `CONXA_API_URL` |
 | Update channel | `dev` | `stable` | `CONXA_UPDATE_CHANNEL` → `?channel=` |
 | MCP entry key | `conxa-dev` | `conxa` | `env.js` dev flag (§4.3) |

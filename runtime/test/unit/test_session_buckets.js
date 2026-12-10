@@ -76,6 +76,13 @@ const put = (file, state, ageSec = 0) => {
     assert.deepStrictEqual(names(unlisted), ["AppA", "AppB"]);
   });
 
+  await check("Sign in on My applications reaches an app the workflow does not visit", async () => {
+    const B = { id: "app_b", name: "AppB", login_url: "https://b.example.test/login" };
+    const forced = await browser.getGroupAuthContext("w6", { id: "g", name: "G", apps: [B] }, null,
+      { headless: true, noPrompt: true, authOnly: true, force: true, visitedAppIds: ["app_a"] });
+    assert.deepStrictEqual(forced.expiredApps, ["AppB"]);
+  });
+
   console.log(`\n${pass} passed`);
   process.exit(process.exitCode || 0); // the attended check may leave a browser or timer behind
 })();

@@ -136,7 +136,7 @@ stacks so Development and Production coexist on one machine with zero interferen
 |---|---|---|
 | Env file | `.env.dev` (copy from `.env.dev.example`) | `.env.prod` |
 | Runtime tree | `~/.conxa-dev` | `~/.conxa` |
-| Studio state | `~/.conxa-build-studio-dev` | `~/.conxa-build-studio` |
+| Studio state | `~/.conxa-dev` | `~/.conxa` |
 | Cloud | `127.0.0.1:8000` (or `dev-apis.conxa.in`) | `apis.conxa.in` |
 | Update channel | `dev` (prerelease tags) | `stable` (promoted) |
 | Billing | Cashfree `TEST` | Cashfree `PROD` |
@@ -178,7 +178,7 @@ Both scripts write straight into `<CONXA_STUDIO_HOME>\deps\conxa-runtime\<versio
 `...\deps\conxa-app\<version>\` — the identical location and shape a real download lands in. Test
 Skill then stages that into `sandbox\.conxa\` exactly as it would for a customer, same code,
 same `current` junction. Dev/Prod isolation comes entirely from `CONXA_STUDIO_HOME` pointing at
-separate trees (`~/.conxa-build-studio-dev` vs `~/.conxa-build-studio`), not from any special-casing.
+separate trees (`~/.conxa-dev` vs `~/.conxa`), not from any special-casing.
 Each build script deletes any other version already in its `deps/` folder first, so there's always
 exactly one — deterministic, and it won't quietly compete with a real download that also lands
 there (e.g. from clicking "Build Installer" in the same session).

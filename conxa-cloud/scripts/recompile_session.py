@@ -7,7 +7,7 @@ workflow's name, task description and pre-build answers when the session belongs
 and writes compile_report.json / compiled_package.json to DIR (default: a folder under the system temp directory),
 never into the skill store or the recording's own folder.
 
-Studio's recordings live under its home: set CONXA_STUDIO_HOME (e.g. ~/.conxa-build-studio-dev) to read them. Point it
+Studio's recordings live under its home: set CONXA_STUDIO_HOME (e.g. ~/.conxa-dev) to read them. Point it
 at a copy when you change files such as the session's pinned second_opinion.json. A Studio left running across a code
 change compiles with the old code until restarted, so compare against a recompile, not an old Studio package.
 

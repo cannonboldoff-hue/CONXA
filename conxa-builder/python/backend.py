@@ -40,7 +40,7 @@ if _PY_DIR not in sys.path:
 from services import bootstrap as _bootstrap_pkg  # noqa: E402
 
 # Point Playwright at the managed Chromium build before the recorder is imported
-# or used. In frozen builds the browser lives in ~/.conxa-build-studio/deps/chromium;
+# or used. In frozen builds the browser lives in ~/.conxa/deps/chromium;
 # without this, launches on a non-bootstrap startup fail with "Executable doesn't exist".
 _bootstrap_pkg.configure_playwright_browsers_path()
 

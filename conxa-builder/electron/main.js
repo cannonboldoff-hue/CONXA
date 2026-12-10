@@ -17,6 +17,7 @@ const readline = require("readline");
 const { pathToFileURL } = require("url");
 const { Bridge } = require("./bridge");
 const conxaEnv = require("./env");
+const { moveOldHome } = require("./home_move");
 const accountMod = require("./account");
 const nodeNet = require("net");
 const browserPanel = require("./browser_panel");
@@ -568,6 +569,9 @@ function createWindow() {
 // ─── App lifecycle ──────────────────────────────────────────────────────────
 
 app.whenReady().then(async () => {
+  // One-time move from the old folder name; if it cannot finish, this launch keeps using the old folder whole.
+  const homeInUse = moveOldHome(conxaEnv.resolve().studioHome);
+  if (homeInUse !== conxaEnv.resolve().studioHome) process.env.CONXA_STUDIO_HOME = homeInUse;
   // Windows has its own title bar and no menu. macOS needs the standard menu or Cmd+C/V/X/Z/A/Q/W/H/M do nothing.
   Menu.setApplicationMenu(
     process.platform === "darwin"

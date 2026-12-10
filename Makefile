@@ -3,7 +3,7 @@
 # "Dev/Prod Environment Isolation".
 #
 # Examples:
-#   make dev-studio      # Build Studio, dev lane (~/.conxa-build-studio-dev, dev cloud)
+#   make dev-studio      # Build Studio, dev lane (~/.conxa-dev, dev cloud)
 #   make dev-backend     # Cloud backend, dev lane (filesystem store, auth off)
 #   make prod-backend    # Cloud backend, prod lane (needs .env.prod fully set)
 #   make dev-env         # Print the resolved dev environment and exit

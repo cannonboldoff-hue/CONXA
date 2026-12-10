@@ -18,7 +18,7 @@ Get-CimInstance Win32_Process | Where-Object {
 Start-Sleep -Seconds 2
 
 # 2. rebuild test runtime (dev studio home)
-$env:CONXA_STUDIO_HOME = "$env:USERPROFILE\.conxa-build-studio-dev"
+$env:CONXA_STUDIO_HOME = "$env:USERPROFILE\.conxa-dev"
 if (-not $SkipRuntimeBuild) { & "$Root\scripts\build-app-local.ps1" *> "$Log\runtime-build.log"; if ($LASTEXITCODE) { throw "runtime build failed, see $Log\runtime-build.log" } }
 
 # 3. cloud backend (no --reload)

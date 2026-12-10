@@ -40,7 +40,7 @@ def _deps_dir() -> Path:
     base = (
         os.environ.get("CONXA_STUDIO_HOME")
         or os.environ.get("SKILL_DATA_DIR")
-        or "~/.conxa-build-studio"
+        or "~/.conxa"
     )
     d = Path(os.path.expanduser(base)) / "deps"
     d.mkdir(parents=True, exist_ok=True)
@@ -286,7 +286,7 @@ def rollback_dep(dep_name: str) -> bool:
 
 
 def chromium_dir() -> Path:
-    """Managed Playwright browsers directory for frozen builds (~/.conxa-build-studio/deps/chromium)."""
+    """Managed Playwright browsers directory for frozen builds (~/.conxa/deps/chromium)."""
     return _deps_dir() / "chromium"
 
 

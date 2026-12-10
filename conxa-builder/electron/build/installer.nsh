@@ -18,7 +18,7 @@
   DeleteRegKey HKCR "conxa-studio"
 
   ; --- Data removal ---
-  ; Always keep user data (~\.conxa-build-studio\) so that recorded sessions,
+  ; Always keep user data (~\.conxa\) so that recorded sessions,
   ; compiled skills, and cached packages survive a reinstall or upgrade.
   ; No prompt is shown — uninstall never deletes this directory.
 !macroend

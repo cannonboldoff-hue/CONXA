@@ -384,7 +384,8 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
   // Every run, watched or scheduled, checks and asks for only the apps its workflow visits (owner, 2026-12-10: a
   // euro-rate run opened Google and GitHub sign-ins it never needed). Missing apps open one tab each, all at once.
   // A pack that does not list its visited apps falls back to the whole group.
-  const needed = (app) => !Array.isArray(opts.visitedAppIds) || opts.visitedAppIds.includes(app.id);
+  // A person pressing Sign in on My applications (opts.force) named this app: the workflow's visited list never hides it.
+  const needed = (app) => opts.force || !Array.isArray(opts.visitedAppIds) || opts.visitedAppIds.includes(app.id);
   group.apps.forEach((app, i) => {
     const { stored, sessionPath } = loaded[i];
     // An app this workflow never visits is not checked and never asked for; its saved session still comes along.

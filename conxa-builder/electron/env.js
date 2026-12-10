@@ -4,11 +4,11 @@
  *
  * Returns the CONXA_* config injected into the spawned Python backend so the two
  * lanes stay isolated: dev points at the local/dev cloud + dev Clerk and keeps its
- * state under ~/.conxa-build-studio-dev; prod points at the live cloud.
+ * state under ~/.conxa-dev; prod points at the live cloud.
  *
  * SAFETY DEFAULT = prod. The Build Studio is distributed to SaaS companies who
  * publish to the production cloud, so an unconfigured install must behave exactly
- * as it does today (apis.conxa.in / clerk.conxa.in / ~/.conxa-build-studio). Dev is
+ * as it does today (apis.conxa.in / clerk.conxa.in / ~/.conxa). Dev is
  * opt-in for Conxa's own developers via an explicit CONXA_ENV=dev (set by the
  * dev/prod launcher). Every value still honors an explicit env override.
  */
@@ -38,7 +38,7 @@ function resolve() {
     clerkDomain: process.env.CONXA_CLERK_DOMAIN || "https://clerk.conxa.in",
     clerkClientId: process.env.CONXA_CLERK_CLIENT_ID || "Z7O8UdIVowd3Aegx",
     // Studio state root — isolates deps cache, sandbox, and generated bundles per lane.
-    studioHome: process.env.CONXA_STUDIO_HOME || path.join(home, dev ? ".conxa-build-studio-dev" : ".conxa-build-studio"),
+    studioHome: process.env.CONXA_STUDIO_HOME || path.join(home, dev ? ".conxa-dev" : ".conxa"),
     updateChannel: String(process.env.CONXA_UPDATE_CHANNEL || (dev ? "dev" : "stable")).trim().toLowerCase(),
   };
 }
