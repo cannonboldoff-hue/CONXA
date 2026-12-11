@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The latest round of testing found problems, and most are fixed — 2026-12-11**
+A task that waited for a sign-in and then stopped at a question could block every later task until you restarted Conxa. It now frees itself. A heading with the right words is no longer called "only the heading", a date that changes each time now becomes a box you fill in, and a list keeps going when you leave its page. An approved task now stays approved after a later test fails, and the website says "No runs yet" instead of "Healthy" for a task that has not run. The release box now shows what changed, the audit page loads faster, and a confirm question warns that a site may change a typed name.
+— 2026-12-11
+
+**The tester now sets up the three changed tasks — 2026-12-11**
+Three saved tasks need to be taught again before the latest fixes can be tried. The testing checklist now has the tester do this first, so you do not have to.
+— 2026-12-11
+
+**A new checklist for the next round of testing — 2026-12-11**
+The testing checklist now covers the latest fixes, so each one gets tried for real before customers rely on it. It starts with the problems that matter most, like wrong results and schedules that did not run.
+— 2026-12-11
+
+**Conxa could get stuck on "Setting up" after an update — 2026-12-11**
+After an update, Conxa could stay on the setup screen at 67% and never open. Closing it and opening it again gets you in. The cause is fixed and will arrive with the next app download.
+— 2026-12-11
+
 **The latest fixes are being sent out as a new version — 2026-12-11**
 The fixes below have been sent out for release. Most of them reach your computer by themselves, and the rest arrive with the new app download once it is switched on.
 — 2026-12-11
@@ -117,3 +133,15 @@ The retest plan only checked easy, one-page tasks. It now also tests medium ones
 **The live test plan is rewritten for the third round — 2026-12-11**
 The last test round found five new serious problems and ran out of time before it could test most of the medium-level tasks. The plan now starts with those problems, quickly re-checks what was already fixed, and tests the "right button on the wrong row" cases early so time cannot run out before them. It also says that a medium level with most checks never run counts as not ready.
 — 2026-12-11
+
+**Buttons no longer jump while a list runs — 2026-12-12**
+When you ran a list of names, the page next to the browser window kept getting wider and narrower after every row, and the Stop button moved around. Now the browser window stays open for the whole list, so the page changes size once at the start and once at the end. That makes it safe to press Stop in the middle of a list.
+— 2026-12-12
+
+**Recording window opens in seconds, not minutes — 2026-12-12**
+When you pressed record, the browser first visited every site you had signed in to, one after another, before showing your start page. With several sites saved that took a minute or more and flashed pages like your Google account. Now your saved sign-ins are applied without visiting those sites, and the start page showed up in about 2 seconds in our check.
+— 2026-12-12
+
+**You are told when a workflow does not read its result — 2026-12-12**
+A workflow that creates something, like a ticket, could say "finished" without ever showing the ticket number. Now, when you start testing such a workflow, Conxa tells you plainly that the result is not read and how to add it. It is only a note: it never stops you from testing or approving.
+— 2026-12-12
