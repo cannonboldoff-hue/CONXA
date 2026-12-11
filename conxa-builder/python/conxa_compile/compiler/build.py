@@ -1523,6 +1523,8 @@ def _build_step(
     pipeline_candidate = str(semantic.get("llm_intent") or "").strip()
     if pipeline_candidate and pipeline_candidate != intent:
         semantic["intent_candidate"] = pipeline_candidate
+    if str((ev.get("extras") or {}).get("form_method") or "") == "get":
+        semantic["get_form_submit"] = True   # a GET form only changes the address, so it can be undone (owner, 2026-12-11)
     semantic["final_intent"] = intent
     semantic["llm_intent"] = intent
     semantic["intent_specificity_score"] = intent_specificity_score(intent, policy)
@@ -2826,12 +2828,16 @@ def _extract_label(ev: dict[str, Any], target: dict[str, Any]) -> str:
     for field in ("aria_label", "label_text", "placeholder", "name"):
         if str(target.get(field) or "").strip():
             return str(target[field])
+    column = str((ev.get("extras") or {}).get("column_header") or "").strip()
+    if column:
+        return column   # a table cell is named for its column ("Email"), its own text is the data, never page furniture (BUG-19)
     own = str(target.get("inner_text") or "").strip()
     if own and not re.search(r"\d", own):
         return own
     for anchor in ev.get("anchors") or []:
         text = str((anchor or {}).get("element") or "").strip() if isinstance(anchor, dict) else ""
-        if text and not re.search(r"\d", text):
+        # A landmark's whole text (a menu bar read as one line) names nothing: only a short label may name the value.
+        if text and not re.search(r"\d", text) and len(text.split()) <= 3:
             return text
     return str(((ev.get("extras") or {}).get("section_heading")) or "").strip()
 
@@ -2874,6 +2880,10 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
             name = f"{base}_{n}"
             n += 1
         taken.add(name)
+        column = str(extras.get("column_header") or "").strip()
+        eb = step.entity_binding
+        if column and not rows and eb is not None and eb.identifier and eb.container_selector:
+            spec["column"] = column[:60]   # the row is found by its words; the cell is the one under this column header (BUG-20)
         if not rows and spec["source"] != "attribute" and _looks_numeric(str(target.get("inner_text") or "")):
             spec["expect"] = "number"   # checked at run time: a different line of words is never returned (BUG-014)
         own = str(target.get("inner_text") or "").strip()
@@ -2883,6 +2893,9 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         elif heading or (0 < len(own) < 12 and not re.search(r"\d", own)):
             # Only a heading or a word or two was read: ask whether the table or list under it was meant (BUG-03).
             step.signals["extract_hint"] = {"short": True}
+        elif step.entity_binding is not None and step.entity_binding.container_selector:
+            # One item out of a repeated list (a search result): ask whether the whole list was meant (BUG-04).
+            step.signals["extract_hint"] = {"list_item": True}
         step.value = name
         step.input_binding = None
         step.extract = spec

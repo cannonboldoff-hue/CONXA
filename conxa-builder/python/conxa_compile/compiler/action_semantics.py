@@ -115,11 +115,15 @@ def judged_irreversible(step: Step) -> bool | None:
     unasked is the costly mistake, wrongly asking about a harmless one is not."""
     semantic = step.get("semantic") if isinstance(step.get("semantic"), dict) else {}
     judgement = semantic.get("effect_judgement")
-    if not isinstance(judgement, dict):
-        return None
-    person = judgement.get("person")
+    person = judgement.get("person") if isinstance(judgement, dict) else None
     if person in ("irreversible", "reversible"):
         return person == "irreversible"
+    # A submit button of a GET form (a search box) only changes the address: it can be undone, whatever the model
+    # thought of its name (owner, 2026-12-11). The person's own answer above still beats it; a POST never gets here.
+    if semantic.get("get_form_submit") is True:
+        return False
+    if not isinstance(judgement, dict):
+        return None
     try:
         confidence = float(judgement.get("confidence"))
     except (TypeError, ValueError):

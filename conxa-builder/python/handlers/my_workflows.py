@@ -14,9 +14,19 @@ from handlers.protocol import _CommandError, _emit_event, _safe_id
 
 # The runtime has one browser; a second download or run at the same time would trip over the first.
 _LOCK = threading.Lock()
+# Set while a sign-in window holds the lock, so a busy answer says what to finish (BUG-23).
+_SIGN_IN_OPEN = threading.Event()
+
+
+def _busy(default: str) -> str:
+    return ("Conxa is waiting for you to sign in. Finish it or close the sign-in window, then try again."
+            if _SIGN_IN_OPEN.is_set() else default)
+
+
 _ARRIVAL_CRON = "*/5 * * * *"
 # log_id -> the engine's run id and a way to stop it, for the run this computer is showing now.
 _ACTIVE: dict[str, dict[str, Any]] = {}
+_ASKED_POPUPS: dict[tuple[str, str, int], dict[str, Any]] = {}  # the popup a waiting run asked about
 
 
 def _log_sink(log_id: str, rid: str, active: dict[str, Any]):
@@ -95,9 +105,11 @@ class MyWorkflowsMixin:
             if not (isinstance(raw, dict) and isinstance(raw.get("step_index"), int) and isinstance(raw.get("choice"), str)):
                 raise _CommandError("bad_answer", "Pick one of the choices shown.")
             answer = (raw["step_index"], raw["choice"])
+        typed = raw.get("fills") if isinstance(raw, dict) and isinstance(raw.get("fills"), dict) else None
+        fills = {str(k): str(v)[:500] for k, v in typed.items()} if typed else None
         log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
         if not _LOCK.acquire(blocking=False):
-            raise _CommandError("busy", "Another workflow is running. Wait for it to finish.")
+            raise _CommandError("busy", _busy("Another workflow is running. Wait for it to finish."))
         sink = None
         try:
             conxa_dir, data_dir = cr.prepare()
@@ -115,6 +127,7 @@ class MyWorkflowsMixin:
                 sink = _log_sink(log_id, rid, active)
             try:
                 result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir, sink), workspace_id, skill, inputs, answer=answer,
+                                         **({"fills": fills} if fills else {}),
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 if result.get("ok"):
                     result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
@@ -134,6 +147,12 @@ class MyWorkflowsMixin:
                 }, steps=cr.step_count(conxa_dir, found))
             self._end_log(sink, log_id, rid, result)
             self._notify_run(found["name"], workspace_id, skill, log_id, result)
+            asked = _ASKED_POPUPS.pop((workspace_id, skill, answer[0]), None) if answer else None
+            if (result.get("ask") or {}).get("signature"):
+                _ASKED_POPUPS[(workspace_id, skill, result["ask"]["step_index"])] = result["ask"]["signature"]
+            # Sent only when the run got past the popup: it finished, or went on to ask something else.
+            if asked and (result.get("ok") or "ask" in result) and self._send_popup_answer(skill, asked, answer[1], fills):
+                result = {**result, "popup_sent": True}
             return result
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
             self._end_log(sink, log_id, rid, {"ok": False})
@@ -143,6 +162,20 @@ class MyWorkflowsMixin:
         finally:
             _ACTIVE.pop(log_id, None)
             _LOCK.release()
+
+    def _send_popup_answer(self, skill: str, signature: dict[str, Any], choice: str, fills: dict[str, str] | None) -> bool:
+        """Send a popup answer to the admin as a waiting version; true when it is now waiting. Best effort: the answer
+        already works on this computer."""
+        from conxa_core.popup_answers import may_replay
+
+        if not may_replay(signature, choice):
+            return False
+        try:
+            reply = self._cloud_json("/api/v1/workflows/v2/popup-answers", method="POST",
+                                     body={"skill_slug": skill, "signature": signature, "choice": choice, "fills": fills or {}})
+        except Exception:  # noqa: BLE001 -- shortcut: not retried when offline, queue it like submit_pending if that bites
+            return False
+        return reply.get("status") == "waiting_for_admin"
 
     @staticmethod
     def _wait_note(active: dict[str, Any], log_id: str, rid: str):
@@ -282,6 +315,8 @@ class MyWorkflowsMixin:
             self._save_run_turn(payload.get("chat_id"), message, None, said)
             raise _CommandError("ai_unavailable", said) from exc
         reply = run_chat.read(answer, flows)
+        if reply["tool"] == "help" and (said := run_chat.match_name(message, flows)) is not None:
+            reply = run_chat.read({"tool": "run", "workflow": said + 1}, flows)   # an exact name is never "I did not catch" (BUG-22)
         files = _attached(payload.get("files"))
         if reply["tool"] in ("run", "schedule"):
             flow = next(f for f in flows if f["workspace_id"] == reply["workspace_id"] and f["skill"] == reply["skill"])
@@ -405,7 +440,7 @@ class MyWorkflowsMixin:
         workspace_id, skill = str(payload.get("workspace_id") or ""), str(payload.get("skill") or "")
         inputs = payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {}
         if not _LOCK.acquire(blocking=False):
-            raise _CommandError("busy", "A workflow is running. Wait for it to finish.")
+            raise _CommandError("busy", _busy("A workflow is running. Wait for it to finish."))
         try:
             conxa_dir, data_dir = cr.prepare()
             if not any(w["skill"] == skill and w["workspace_id"] == workspace_id for w in cr.installed_workflows(conxa_dir)):
@@ -495,7 +530,7 @@ class MyWorkflowsMixin:
         from conxa_compile.runtime_tool import RuntimeToolError
 
         if not _LOCK.acquire(timeout=30):
-            raise _CommandError("busy", "A workflow is running. Wait for it to finish.")
+            raise _CommandError("busy", _busy("A workflow is running. Wait for it to finish."))
         try:
             conxa_dir, data_dir = cr.prepare()
             reply = cr.call_tool(conxa_dir, data_dir)(tool, args)
@@ -697,7 +732,7 @@ class MyWorkflowsMixin:
 
         log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
         if not _LOCK.acquire(blocking=False):
-            raise _CommandError("busy", "Another workflow is running. Wait for it to finish.")
+            raise _CommandError("busy", _busy("Another workflow is running. Wait for it to finish."))
         try:
             batch = run_list.Batch.load(cr.home() / "lists", str(payload.get("batch_id") or ""))
             conxa_dir, data_dir = cr.prepare()

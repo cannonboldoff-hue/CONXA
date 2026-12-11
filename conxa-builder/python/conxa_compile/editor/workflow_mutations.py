@@ -30,6 +30,7 @@ from conxa_compile.editor.placeholder_grammar import FULL_PLACEHOLDER_RE, PLACEH
 from conxa_compile.editor.step_path import walk_steps
 from conxa_compile.editor.workflow_dto import _build_reference_for_audit, collect_suggestions
 from conxa_compile.policy.bundle import get_policy_bundle
+from conxa_core.popup_answers import with_answer
 from pydantic import ValidationError as PydanticValidationError
 
 
@@ -298,11 +299,15 @@ def add_typed_proof(document: dict[str, Any], step_index: int, words: list[str])
 AUTHOR_UNTICKED = "author_unticked"
 
 
-def widen_read_to_rows(document: dict[str, Any], step_index: int) -> dict[str, Any]:
+def widen_read_to_rows(document: dict[str, Any], step_index: int, *, whole_list: bool = False) -> dict[str, Any]:
     """The author said the heading a read step captured was only the title of a table or list ("the table under it").
     The step keeps its target and output name and now reads every row of the nearest table or list after that heading
     (``extract.below_heading``, read by ``page_scripts.readRows``). Code only; asked from the person's answer in Clarify,
-    never from a model. Only a text read of a heading or a word or two may be widened."""
+    never from a model. Only a text read of a heading or a word or two may be widened.
+
+    ``whole_list``: the read was one item of a repeated list (one search result) and the person meant the whole list
+    (BUG-04). The runtime then finds the list by its rows' own selector (``extract.rows_selector``, the recorded row
+    binding's container) and never looks for the one recorded item, which is not there on the next search."""
     doc = dict(document)
     skills = list(doc.get("skills") or [])
     if not skills:
@@ -317,7 +322,13 @@ def widen_read_to_rows(document: dict[str, Any], step_index: int) -> dict[str, A
     extract = step.get("extract") if isinstance(step.get("extract"), dict) else None
     if name != "extract" or extract is None or extract.get("shape") == "rows" or str(extract.get("source") or "text") != "text":
         raise ValueError("step_is_not_a_text_read")
-    step["extract"] = {"source": "text", "shape": "rows", "max_rows": 50, "below_heading": True}
+    if whole_list:
+        rows_selector = str((step.get("entity_binding") or {}).get("container_selector") or "")
+        if not rows_selector:
+            raise ValueError("no_list_found")
+        step["extract"] = {"source": "text", "shape": "rows", "max_rows": 50, "whole_list": True, "rows_selector": rows_selector}
+    else:
+        step["extract"] = {"source": "text", "shape": "rows", "max_rows": 50, "below_heading": True}
     signals = dict(step.get("signals") or {})
     signals["extract_hint"] = {"rows": True, "label": str((signals.get("extract_hint") or {}).get("label") or "")[:60]}
     step["signals"] = signals
@@ -2141,3 +2152,20 @@ def make_table_loop(document: dict[str, Any], from_key: str, to_key: str, column
             if isinstance(i, dict) and i.get("id") == input_name:
                 i.pop("default", None)
     return doc
+
+
+def add_popup_answer(
+    document: dict[str, Any], signature: dict[str, Any], choice: str, fills: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """A person's answer to a popup nobody recorded, kept in the workflow so every computer repeats it
+    (runtime/app/popup_memory.js reads ``popup_answers`` from the manifest). One answer per popup, newest wins.
+    A choice that deletes, replaces, pays or sends is refused: that popup is asked about every time."""
+    return {**document, "popup_answers": with_answer(document.get("popup_answers"), signature, choice, fills)}
+
+
+def remove_popup_answer(document: dict[str, Any], index: int) -> dict[str, Any]:
+    answers = list(document.get("popup_answers") or [])
+    if index < 0 or index >= len(answers):
+        raise ValueError("popup_answer_not_found")
+    del answers[index]
+    return {**document, "popup_answers": answers}

@@ -3,7 +3,7 @@ import { runBlock } from '@/api/myWorkflowsApi'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
-import { RunQuestion } from '@/components/myWorkflows/RunQuestion'
+import { RunQuestion, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
 import { Button } from '@/components/ui/button'
 import type { StatusKind } from '@/lib/status'
 import { useRunStore } from '@/store/runStore'
@@ -62,7 +62,7 @@ export function RunLog({ onDone, onRunAgain, progress }: {
         <RunQuestion
           ask={ask}
           disabled={false}
-          onChoose={(choice) => void answer({ step_index: ask.step_index, choice })}
+          onChoose={(choice, fills) => void answer({ step_index: ask.step_index, choice, fills })}
           onStop={abandon}
         />
       )}
@@ -75,6 +75,7 @@ export function RunLog({ onDone, onRunAgain, progress }: {
           {result && <RunOutputs message={result.message} />}
           {files.map((f) => <SavedFile key={f} path={f} />)}
           {warnings.map((w) => <p key={w} className="text-xs text-status-warn">▲ {w}</p>)}
+          {run.popupSent && <p role="status" className="text-xs text-[var(--text-secondary)]">{SENT_NOTE}</p>}
         </div>
       )}
 

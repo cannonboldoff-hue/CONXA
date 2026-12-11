@@ -139,12 +139,12 @@ test("a recorded popup (a state the fork lists) is not put to the caller", async
 
 // ─── entry (b): a plain step blocked by a question popup ───────────────────────────────────
 
-test("a failed step with a question popup in the way asks the caller, and remembers the step had acted", async () => {
+test("a failed step with a question popup in the way asks the caller; the step is done again after the answer", async () => {
   const page = mockPage(QUESTION);
   const ctx = { answerPopups: true, tracker: { emit: () => {} }, slug: "s" };
   await assert.rejects(
     askAboutBlockingPopup(ctx, { warnings: [] }, { type: "click", intent: "click_save" }, page, 3, { verifyFail: true }),
-    (err) => err.forkPause === true && err.stepIndex === 3 && err.info.acted === true && err.info.stepIntent === "click_save",
+    (err) => err.forkPause === true && err.stepIndex === 3 && err.info.acted === false && err.info.stepIntent === "click_save",
   );
 });
 

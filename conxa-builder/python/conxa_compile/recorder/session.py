@@ -2597,6 +2597,10 @@ class RecordingSession:
             extras["shadow_path"] = [h for h in payload["shadow_path"] if isinstance(h, dict)][:10]
         if payload.get("section_heading"):
             extras["section_heading"] = str(payload["section_heading"])[:80]
+        if payload.get("form_method") in ("get", "post"):
+            extras["form_method"] = payload["form_method"]  # a submit control's form: a GET search only changes the address
+        if payload.get("column_header"):
+            extras["column_header"] = str(payload["column_header"])[:60]  # the table column a cell is in (names a value read from it)
         if payload.get("uid"):
             extras["uid"] = str(payload["uid"])
             extras["bridge"] = str(payload.get("bridge") or "")

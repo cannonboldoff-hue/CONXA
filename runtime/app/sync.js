@@ -7,6 +7,7 @@ const artifactStore = require("./artifact_store");
 const { ARTIFACT_INDEX_FILE } = artifactStore;
 const { noteAccess } = require("./access_refused");
 const agentSignin = require("./agent_signin");
+const popupMemory = require("./popup_memory");
 const { loadInstallId } = require("./install_identity");
 
 // Prefer the host-bridged instance (bootstrap.js sets this) so every layer shares one
@@ -144,6 +145,17 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
   // scanning the directory tree itself — a freshly signed-in computer starts with pack.skills
   // empty, so without this, no skill would ever become visible.
   const serverSkillNames = (delta.skills || []).map((s) => s.name).filter(Boolean);
+
+  // Popup answers the admin rejected or rolled back: this computer stops using its own copy too.
+  for (const s of delta.skills) {
+    if (!process.env.CONXA_DATA_DIR || !s || !s.name || !s.forget_popups) continue;
+    try {
+      const n = popupMemory.drop(process.env.CONXA_DATA_DIR, workspace_id, s.name, s.forget_popups);
+      if (n) log(`[sync:status] ${workspace_id}/${s.name}: forgot ${n} popup answer(s) the admin turned down`);
+    } catch (e) {
+      log(`[sync:warn] ${workspace_id}/${s.name}: could not forget a popup answer — ${e.message}`);
+    }
+  }
   const changed = (delta.skills || []).filter((s) => s.action === "update");
 
   // {skill_slug: {code, at}} — reported to the cloud via server.js's phone-home

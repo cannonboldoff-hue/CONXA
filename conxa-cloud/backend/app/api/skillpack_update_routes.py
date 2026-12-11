@@ -25,7 +25,7 @@ from conxa_core.config import settings
 from conxa_core.db import db_get, db_set, db_list, db_list_kv, using_database
 from app.api.group_apps_routes import apps_by_group
 from app.api.product_ownership import validate_installer_version
-from app.api.skillpack_storage import list_known_skills, skill_packs_dir, skillpack_files_ns
+from app.api.skillpack_storage import forgotten_popup_answers, list_known_skills, skill_packs_dir, skillpack_files_ns
 from app.services import access, agent_auth
 from app.services.saas import principal_from_request, ensure_principal
 from app.services.rbac import require_admin
@@ -273,6 +273,9 @@ def _build_delta(workspace_id: str, since_map: dict[str, str], allowed: set[str]
             update["artifacts"] = artifacts
         skills_out.append(update)
 
+    for entry in skills_out:   # sent even when nothing else changed: a rejected version never changes what is live
+        if gone := forgotten_popup_answers(workspace_id, entry["name"]):
+            entry["forget_popups"] = gone
     return {"skills": skills_out}
 
 

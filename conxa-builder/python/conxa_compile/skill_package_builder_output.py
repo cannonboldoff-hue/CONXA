@@ -119,6 +119,7 @@ def _write_skill_packs_format(
     skill_group_ids: dict[str, str] | None = None,
     skill_names: dict[str, str] | None = None,
     skill_visited_apps: dict[str, list[str]] | None = None,
+    skill_popup_answers: dict[str, list[dict]] | None = None,
     skill_unclaimed_hosts: dict[str, list[str]] | None = None,
     groups: list[dict[str, Any]] | None = None,
     conxa_api_url: str = "",
@@ -332,6 +333,9 @@ def _write_skill_packs_format(
             manifest["unclaimed_hosts"] = _unclaimed
         if slug in (skill_visited_apps or {}):
             manifest["visited_apps"] = skill_visited_apps[slug]
+        # How a person answered popups nobody recorded; the runtime repeats them. Omitted when there are none.
+        if slug in (skill_popup_answers or {}):
+            manifest["popup_answers"] = skill_popup_answers[slug]
         # PROD-3 "Strict Mode": a per-skill recovery-tier ceiling, honoured by the runtime as
         # min(host ceiling, this value) — never looser than the host (runtime/app/server.js::
         # _effectiveRecoveryTier). No Studio UI sets this yet (tracked as a follow-up); until

@@ -1656,7 +1656,7 @@ class CompileFlowMixin:
                 doc = read_skill(skill_id) or {}
                 self._push_undo(skill_id, copy.deepcopy(doc))
                 try:
-                    write_skill(skill_id, widen_read_to_rows(doc, index_of(op["step_key"])))
+                    write_skill(skill_id, widen_read_to_rows(doc, index_of(op["step_key"]), whole_list=op.get("whole_list") is True))
                 except ValueError as exc:
                     raise _CommandError(str(exc), "The step changed since this was asked, so it could not read the table.") from exc
                 self._log_edit("widen_read_to_rows", skill_id, before, source="clarify", proposal_id=None)

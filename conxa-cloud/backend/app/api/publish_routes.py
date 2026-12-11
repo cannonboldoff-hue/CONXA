@@ -487,9 +487,9 @@ def _skill_pack_versions_impl(slug: str, skill_slug: str, request: Request) -> d
         if isinstance(row, dict) and row.get("workspace_id") == principal.workspace_id
     ]
     versions.sort(key=lambda item: float(item.get("published_at") or 0), reverse=True)
-    for v in versions:   # the Versions tab tells a recorded version from an AI fix
+    for v in versions:   # the Versions tab tells a recorded version from an AI fix or a popup answer
         by = v.get("published_by") or {}
-        v["origin"] = "ai_fix" if v.get("origin") == "ai_fix" else "recorded"
+        v["origin"] = v.get("origin") if v.get("origin") in ("ai_fix", "popup_answer") else "recorded"
         v["made_by"] = {"email": by.get("email") or "", "name": by.get("name") or ""} if by else None
         v["fix_id"] = f"{skill_slug}@{v.get('version')}" if v["origin"] == "ai_fix" else None
 

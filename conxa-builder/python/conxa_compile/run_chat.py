@@ -106,6 +106,26 @@ def valid_cron(cron: Any) -> bool:
     return True
 
 
+_SCHEDULE_WORDS = re.compile(r"\b(schedule|every|daily|weekly|monthly|nightly|hourly|each day|tomorrow)\b")
+
+
+def _words(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", str(text).lower()))
+
+
+def match_name(message: str, workflows: list[dict[str, Any]]) -> int | None:
+    """The one workflow whose whole name is in the message (its place in the list), for the turn the model gave no
+    usable answer to. Code only: a name said exactly is not left to the model's mood (BUG-22). A message about a
+    schedule is never read as a run, and a name that sits inside a longer name that is also said does not count."""
+    said = f" {_words(message)} "
+    if _SCHEDULE_WORDS.search(said):
+        return None
+    names = [_words(w.get("name") or "") for w in workflows]
+    hits = [i for i, n in enumerate(names) if n and f" {n} " in said]
+    hits = [i for i in hits if not any(j != i and names[i] in names[j] for j in hits)]
+    return hits[0] if len(hits) == 1 else None
+
+
 def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:
     """The model's pick, or ``{"tool": "help"}`` for anything that is not exactly on the menu."""
     help_ = {"tool": "help"}

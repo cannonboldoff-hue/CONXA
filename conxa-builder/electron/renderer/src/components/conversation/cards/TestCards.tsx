@@ -22,6 +22,8 @@ import { cn } from '@/lib/utils'
 import { tourActive, useTourStore } from '@/store/tourStore'
 import { useBrowserStore } from '@/store/browserStore'
 import { OutputsView } from '@/components/myWorkflows/RunOutputs'
+import { PopupFields } from '@/components/myWorkflows/RunQuestion'
+import type { PopupField } from '@/api/myWorkflowsApi'
 
 const workflowIdOf = (threadId: string) => threadId.replace(/^wf:/, '')
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -223,6 +225,7 @@ const ROW_GLYPH: Record<Row['status'], StatusKind> = { running: 'run', done: 'ok
 
 /** One test attempt, from start to result. Pauses, failures and passes are all states of this one card. */
 export function TestRunCard({ threadId, item }: CardProps) {
+  const [popupText, setPopupText] = useState<Record<string, string>>({})
   const wf = workflowIdOf(threadId)
   const { busy, run } = useAction(threadId)
   const [ticked, setTicked] = useState<string[]>([])
@@ -290,7 +293,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
   if (state === 'waiting_fork') {
     // A popup the workflow can't decide for itself (an unreviewed Replace/Delete, "ask me", or one it
     // was never taught). Only a person answers this; the choices are exactly what the page offered.
-    const fork = (item.fork ?? {}) as { title?: string; message?: string; suggested?: string | null; native?: boolean; choices?: { id: string; label: string; role?: string }[] }
+    const fork = (item.fork ?? {}) as { title?: string; message?: string; suggested?: string | null; native?: boolean; unknown?: boolean; fields?: PopupField[]; choices?: { id: string; label: string; role?: string }[] }
     const choices = (fork.choices ?? []).filter((c) => c.id !== '__stop__')
     // The page's own OK/Cancel box has no title of its own ("confirm"): say what it is, and show its words below.
     return (
@@ -308,6 +311,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
           </>
         }
       >
+        {fork.fields?.length ? <div className="mb-3"><PopupFields fields={fork.fields} values={popupText} onChange={setPopupText} /></div> : null}
         <ul className="space-y-1.5" role="radiogroup" aria-label={fork.title || 'Choose'}>
           {choices.map((c) => (
             <li key={c.id}>
@@ -318,7 +322,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
                   className="mt-1 accent-white"
                   checked={false}
                   disabled={busy}
-                  onChange={() => run(() => flowTestDecision(wf, `fork:${c.id}`))}
+                  onChange={() => run(() => flowTestDecision(wf, `fork:${c.id}`, fork.fields?.length ? popupText : undefined))}
                 />
                 <span className="min-w-0">
                   <span className="block text-[var(--text-primary)]">{c.label}</span>
@@ -329,6 +333,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
             </li>
           ))}
         </ul>
+        {fork.unknown && !fork.native && <p className="mt-2 text-xs text-[var(--text-meta)]">Your answer is added to the workflow, so this popup is answered the same way next time.</p>}
         <div className="mt-3">{rowList}</div>
       </CardShell>
     )
@@ -440,7 +445,10 @@ export function TestRunCard({ threadId, item }: CardProps) {
             {!allTicked && <p className="mt-2 text-xs text-[var(--text-meta)]">Tick each one, then press “I checked — it worked”.</p>}
           </div>
         )}
-        {notes.length > 0 && (
+        {approved && careful && notes.length > 0 && (
+          <p className="mt-1 text-xs text-[var(--text-meta)]">You looked at the result yourself and said it worked, so the “couldn’t confirm” notes no longer apply.</p>
+        )}
+        {!(approved && careful) && notes.length > 0 && (
           <ul className="mt-1 space-y-1">
             {notes.map((n) => (
               <li key={n} className="flex items-start gap-2"><StatusGlyph kind="warn" /><span className="text-[var(--text-secondary)]">{n}</span></li>

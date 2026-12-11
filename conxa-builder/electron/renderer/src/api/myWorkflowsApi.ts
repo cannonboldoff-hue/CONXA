@@ -13,12 +13,14 @@ export type MyWorkflows = { workflows: MyWorkflow[]; problem: string }
 export const myWorkflows = (refresh: boolean) => cmd<MyWorkflows>('my_workflows', { refresh })
 
 export type RunChoice = { id: string; label: string; role?: string }
-export type RunAsk = { step_index: number; title: string; message: string; choices: RunChoice[] }
-export type RunAnswer = { step_index: number; choice: string }
+export type PopupField = { label: string; kind: string }
+/** `fields` and `signature` come with a popup nobody recorded: its text boxes, and which popup it is. */
+export type RunAsk = { step_index: number; title: string; message: string; choices: RunChoice[]; fields?: PopupField[]; signature?: Record<string, unknown> }
+export type RunAnswer = { step_index: number; choice: string; fills?: Record<string, string> }
 
 /** `ask` means the run is paused on a popup until the person picks one of its choices. */
 export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer, logId?: string) =>
-  cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId })
+  cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId })
 
 /** Event `{phase:'run_log', log_id, line}`: one plain line per step. Event `{phase:'run_detail', log_id, entry}`: step codes only. */
 export type PlainLogLine = { step: number; text: string; state: 'running' | 'done' | 'failed' | 'needs_you'; ts: number }

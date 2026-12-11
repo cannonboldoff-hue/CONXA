@@ -47,7 +47,7 @@ export function ReleaseItem({ item, groupName }: { item: AttentionItem; groupNam
   return (
     <Row text={`${who} approved ${wf.name} v${item.version}. It is waiting for you to release it.`}>
       <Button variant="outline" size="sm" className="min-h-11 sm:min-h-7" onClick={() => setOpen(true)}>Release…</Button>
-      <ReleaseSheet open={open} onOpenChange={setOpen} skillSlug={wf.skill_slug} workflowName={wf.name} version={item.version} groupName={groupName} />
+      <ReleaseSheet open={open} onOpenChange={setOpen} skillSlug={wf.skill_slug} workflowName={wf.name} version={item.version} groupName={groupName} people={item.people} />
     </Row>
   )
 }

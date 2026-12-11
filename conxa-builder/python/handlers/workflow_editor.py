@@ -430,6 +430,26 @@ class WorkflowEditorMixin:
         result.update(self._history_flags(skill_id))
         return result
 
+    def cmd_remove_popup_answer(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """Forget one popup answer kept in the workflow: that popup is asked about again."""
+        import copy
+        from conxa_core.storage.json_store import read_skill, write_skill
+        from conxa_compile.editor.workflow_mutations import remove_popup_answer
+
+        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
+        doc = read_skill(skill_id)
+        if doc is None:
+            raise _CommandError("skill_not_found", f"No skill {skill_id}")
+        self._push_undo(skill_id, copy.deepcopy(doc))
+        try:
+            doc = remove_popup_answer(doc, int(payload.get("index") or 0))
+        except ValueError as exc:
+            raise _CommandError(str(exc), "That popup answer is no longer there.") from exc
+        write_skill(skill_id, doc)
+        result = _skill_response(skill_id, doc)
+        result.update(self._history_flags(skill_id))
+        return result
+
     def cmd_flatten_fork(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The popup shows up every time and the recorded choice is the answer: replace the fork with the
         ordinary recorded steps (see workflow_mutations.flatten_fork_to_recorded_option)."""

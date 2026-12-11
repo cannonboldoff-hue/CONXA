@@ -2,6 +2,58 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Today's improvements are on their way to your computer — 2026-12-11**
+The popup improvements below, along with the other fixes made today, have been sent out as a new version. Conxa picks up most of it by itself; the app itself updates once the new download is switched on.
+— 2026-12-11
+
+**A popup answer your admin says no to is now forgotten — 2026-12-11**
+Before, if the admin rejected or undid a popup answer, the computer that gave it kept using it anyway. Now that computer forgets it the next time it syncs, and asks again if the popup shows up.
+— 2026-12-11
+
+**A popup answer from an everyday run can now go to everyone — 2026-12-11**
+Before, when you answered a surprise popup while doing your normal work, only your computer remembered it. Now it is also sent to your admin, who sees which button will be pressed and what will be typed. If the admin approves, it becomes a new version that everyone gets, and it can be rolled back like any other.
+— 2026-12-11
+
+**A popup answer given while testing now reaches the new version — 2026-12-11**
+If you answered a popup during a test and then pressed Approve, the new version could be sent without your answer, so other people would be asked again. The workflow is now prepared again right after your answer, so what you approve is what they get.
+— 2026-12-11
+
+**Conxa remembers how you answered a surprise popup — 2026-12-11**
+A popup that shows up only sometimes used to stop a run or ask the same question every time. Now you answer once, including typing into the popup if it asks, and Conxa does the same next time and then carries on with the step. It never repeats anything that deletes, pays or sends.
+— 2026-12-11
+
+**Run starts at once, and runs say what they used — 2026-12-11**
+Pressing Run on a workflow in My workflows used to open a chat and wait for one more press even when "Auto approve" was on and nothing was missing. It now starts by itself in that case. The card that asks "should it go ahead?" and the finished message now list what the run used, such as the repository name, and a run stops before that question when the page already says the name is taken.
+— 2026-12-11
+
+**Failure messages are plainer, and your admin's release shows in the bell — 2026-12-11**
+A paused test card could show a long raw error cut in the middle of a word. It now shows one plain sentence that ends at a whole word. A new recording no longer says it started on Google before you opened your own page, and when your admin releases something you approved, the bell tells you.
+— 2026-12-11
+
+**Closing a sign-in window no longer locks the app — 2026-12-11**
+After opening a sign-in window from My applications and closing it, every run said "Another workflow is running" for many minutes until Conxa was restarted. Closing the window now ends the wait at once, and if something is still waiting for a sign-in, the message says so in plain words.
+— 2026-12-11
+
+**A table cell is read by its column, and the row can follow a name you type — 2026-12-11**
+When you read one cell of a table, Conxa named it after something unrelated on the page and remembered only its place, so a re-sorted table gave the wrong person's value. It now names the value after its column, finds the row by another cell in it, and asks whether it should always be that row or the row for a name you type each time. If no row, or more than one row, shows the name, it stops instead of guessing.
+— 2026-12-11
+
+**Reading a list gives the whole list — 2026-12-11**
+Reading one search result (such as the first repository) returned only that single item, even though you wanted the top results. Conxa now asks "I meant the whole list" and, when you say yes, reads every item of the list whatever you search for.
+— 2026-12-11
+
+**"Approved" no longer says "waiting for release" when your admin never got it — 2026-12-11**
+A workflow could show "Approved · waiting for release" even though it had never reached the admin, so the admin saw nothing to release. After a sync, Conxa now says it is not with your admin yet and tells you to test it again and approve to send it.
+— 2026-12-11
+
+**Chat finds a workflow by its exact name, and a search box no longer asks for approval — 2026-12-11**
+Typing a workflow's exact name sometimes got "I did not catch which workflow you mean", especially with a spreadsheet attached. Conxa now matches an exact name itself. A Search button on a search box is no longer treated as a step that cannot be undone, so it stops asking "Should someone approve it before it happens?". The Run now button also says which box to fill in when one is empty.
+— 2026-12-11
+
+**Smaller fixes on the dashboard and in the app — 2026-12-11**
+A workflow where nothing ever worked no longer shows as "Healthy". The release box on the admin home now says how many people get the workflow, the old /dashboard/people and /dashboard/audit addresses now open the right pages, the audit percentage reads more clearly, and after you approve a result you checked by hand the "couldn't confirm" note no longer sits beside "Approved". A result that repeats its own name shows once, and Conxa comes back to the front after you pick a file.
+— 2026-12-11
+
 **A run that does not finish now says why — 2026-12-11**
 When a run could not start or stopped early, the card said only "Didn't finish" with nothing to read, and the admin's audit showed no line for it. The card now always gives a reason and what to try next, and a run that never started still leaves a line in the audit. A run that has finished no longer blocks the next one, and a "Starting…" note shows while Run again gets going.
 — 2026-12-11
@@ -36,4 +88,12 @@ A workflow with two runs and none that worked was still shown as "Healthy", the 
 
 **Names, sync and applications are steadier — 2026-12-11**
 Your name differed between the sidebar and Settings; both now show the name your company holds. "Sync now" no longer needs two presses to bring in a new workflow, and it says so if Conxa is busy with a run. My applications now remembers the last answer after a restart instead of showing "Not checked", and a workflow your admin archived now says so rather than "waiting for release". The About text now states what Conxa does.
+— 2026-12-11
+
+**The live test plan now covers medium-level tasks too — 2026-12-11**
+The retest plan only checked easy, one-page tasks. It now also tests medium ones: several pages or tabs, finding the right person in a table, calendars and lists, and running one task for every row of a spreadsheet. It checks above all that Conxa never reads or changes the wrong row, and that no spreadsheet row ever runs twice. The plan ends with a separate yes or no on whether the medium level is ready for the first paying customers.
+— 2026-12-11
+
+**The live test plan is rewritten for the third round — 2026-12-11**
+The last test round found five new serious problems and ran out of time before it could test most of the medium-level tasks. The plan now starts with those problems, quickly re-checks what was already fixed, and tests the "right button on the wrong row" cases early so time cannot run out before them. It also says that a medium level with most checks never run counts as not ready.
 — 2026-12-11

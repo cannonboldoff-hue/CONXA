@@ -8,19 +8,19 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 
 | Tier | When | Open items |
 |---|---|---|
-| PILOT — P0 · Must fix | Before pilot | 6 |
+| PILOT — P0 · Must fix | Before pilot | 7 |
 | PILOT — P1 · Should fix | Before pilot | 20 |
 | PILOT — P2 · Verify live & polish | Before pilot | 13 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 9 |
 | LATER | After the plan works | 20 |
-| **Total** | | **86** |
+| **Total** | | **87** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
 ---
 
-## PILOT — P0: Must fix before any pilot customer touches it (6 items)
+## PILOT — P0: Must fix before any pilot customer touches it (7 items)
 
 Wrong or false results that nobody is told about, releases that never arrive, and plan items the pilot cannot run without. Ranked: do the top one first.
 
@@ -36,6 +36,8 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Plan] LF-7 Chat.** M. A new engine host release (it must bundle the MCP client or scheduled runs fail; also UPD-GATE-1: the scheduler daemon spawns its own exe, so scheduled runs never pick up a staged host update and need their own respawn path). Try with a real model including a small local one. Force the reply shape with a schema where the model server supports it. Rename the old Execute chat meter. **Done when:** chat never receives run results and a small model can only produce a valid tool call (checked live).
 
+- **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
+
 ## PILOT — P1: Should fix before the pilot (20 items)
 
 Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day plan the pilot needs, and the signing and legal items.
@@ -48,6 +50,7 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Plan] LF-6 Ask during a run, and the failure choice (also EXEC-21 leftovers, EXEC-50/51/52, BUILD-125, CLOUD-23).** XL. Left:
   - Ask on a failed step (a tied or renamed element is built; see Done.md LF-6, 2026-12-06).
+  - Saved popup answers (built 2026-12-11, never seen in the real app): record a workflow on a page whose popup shows only sometimes, answer it in a test, run it again watched and scheduled, release the waiting version on the website and check a second computer gets it. Not built: sending the answer again if the computer was offline; an author's next Approve does not include answers the admin released from runs (nor do AI fixes carry a waiting answer forward); removing or adding an answer from chat; a button to forget this computer's own answers (`popup_memory.forget` is not wired); popups with a dropdown; the page's own OK/Cancel box; a rebuild of the workflow drops its `popup_answers`.
   - Send the failed run's code, step, run id, time and trigger with the AI fix (`failure`, Cloud dashboard redesign T3); nothing calls `cmd_ai_fix_submit` yet.
   - The engine path that lets the AI drive the parked failed run, the in-app consent card and the failed-step card (Positioning §11: which AI, what it sees, a wrong click is possible; irreversible clicks need the person's yes).
   - "Record again" from a failed run and "Tell the owner"; the builders' "Changed by an AI fix" label.
@@ -57,6 +60,8 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
   - Verify a Resend sending domain and set `SKILL_BUG_REPORT_FROM_EMAIL` (CLOUD-23, S, also needed for stopped-run emails); try the Mac notification on a Mac.
   - Ask-below-90 follow-ups (`docs/testing/12-ASK-BELOW-90-PLAN.md`): (1) a way to forget a saved choice for a workflow ("Forget my choices" in My workflows, through the engine; `pick_memory.forget` is not wired) (S); (2) in string mode (`recoverWithSelector`: transient, re-hover, dialog scope) read a single match's name for a step with a recorded name and treat a different one as a miss, so no retry acts on a different-named element (S); (3) a probe (`if_present`, `wait_for_one_of`) of a renamed element reads as absent, so a renamed cookie button is no longer pressed by its branch (S); (4) the compiler marks a trailing count or date it proved volatile on the saved page (`identity_bundle.py:166-175` already judges it) and the runtime compares names without it, so a live count that is not an input stops asking every run (M, owner OD-3); (5) a checkbox group picked below 0.90 stops the run: one question per box is not built (S).
   - **Done when:** a watched run asks, an unattended run stops and alerts, and an AI fix reaches others only through the admin.
+
+- **[Build] Checks learned from a passing test may not reach the published version.** S. Found 2026-12-11 by reading code, not reproduced: `test_flow.py::_tf_calibrate` saves the skill after the test package was built, and Approve uploads that package. Saved popup answers had the same gap and now rebuild (`_tf_keep_popup_answers`). **Done when:** the published package matches the approved skill after a calibrating test.
 
 - **[Run] EXEC-29a Hover-reveal steps fail at live replay.** The recorder and handlers exist (`handlers.js` `hover`, `locators.js::walkHoverChain`, `cascade.js` re-hover) but a hover-then-click on `the-internet.herokuapp.com/hovers` did not replay. First step: record and replay `/hovers` alone with `events.jsonl` and `recovery.log` attached. **Done when:** `/hovers` replays clean at zero model tokens alone and inside a long take. (Also measure slow re-tries before skipping any Tier A stage: BUILD-106 (3) = BUILD-112 (3).)
 

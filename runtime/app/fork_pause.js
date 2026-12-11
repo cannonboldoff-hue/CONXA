@@ -35,7 +35,8 @@ function clearReviewRetry(slug, stepIndex) {
 }
 
 // Accept either {choice: "<id>"} or the bare id string -- an MCP agent will do both.
-function validateForkAnswer(answer, validIds) {
+// `fields` are the popup's offered text boxes: `fills` may only hold text for those.
+function validateForkAnswer(answer, validIds, fields = []) {
   const raw = (answer && typeof answer === "object") ? answer.choice : answer;
   if (typeof raw !== "string" || !raw.trim()) {
     return { valid: false, choice: null, errors: ['answer must be {"choice": "<one of the listed choices>"}'] };
@@ -44,7 +45,12 @@ function validateForkAnswer(answer, validIds) {
   if (!validIds.includes(choice)) {
     return { valid: false, choice: null, errors: [`"${choice}" is not one of the listed choices: ${validIds.join(", ")}`] };
   }
-  return { valid: true, choice, errors: [] };
+  const fills = {};
+  for (const f of fields || []) {
+    const typed = answer && answer.fills && answer.fills[f.label];
+    if (typeof typed === "string" && typed) fills[f.label] = typed.slice(0, 500);
+  }
+  return { valid: true, choice, errors: [], fills: Object.keys(fills).length ? fills : null };
 }
 
 function describeRole(role) {
@@ -146,6 +152,9 @@ async function buildAgentRequest(page, stepIndex, info, opts, { url, choices, li
     `Decide using what the user is trying to get done. If you are not sure which button is right, ` +
     `ASK THE USER in the chat before answering -- it is their data. Pick only a button from this list:\n` +
     `${lines.join("\n")}\n\n` +
+    ((info.fields || []).length
+      ? `It has these text boxes: ${info.fields.map((f) => `"${f.label}"`).join(", ")}. To type in them add "fills": { "<box>": "<text>" } to your answer.\n\n`
+      : "") +
     `Then resume by calling execute_skill again with:\n` +
     `  resume_from: ${stepIndex}\n` +
     `  review_results: { "${stepIndex}": { "choice": "<id from the list above>" } }${retryNote}`;
@@ -171,6 +180,9 @@ async function buildAgentRequest(page, stepIndex, info, opts, { url, choices, li
         unknown: true,
         suggested: null,
         choices: choices.map((c) => ({ id: c.id, label: c.label, role: c.role })),
+        ...((info.fields || []).length ? { fields: info.fields.map((f) => ({ label: f.label, kind: f.kind })) } : {}),
+        // What a "keep this answer" needs: which popup it was.
+        ...(info.signature ? { signature: info.signature } : {}),
         requires_human: false,
         agent: true,
       },

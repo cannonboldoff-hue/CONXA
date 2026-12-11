@@ -179,7 +179,7 @@ def _own_texts(ev: Step) -> set[str]:
 
 
 def _pick_identifier(row: dict[str, Any], *, own: frozenset[str] | set[str] = frozenset(),
-                     siblings: list[set[str]] | None = None, complete: bool = False) -> str:
+                     siblings: list[set[str]] | None = None, complete: bool = False, names_first: bool = False) -> str:
     """The text that picks THIS row out. It must not be the control's own label, and when the other rows are known it
     must appear in no other row (two products can cost the same; two rows can share a status word). Words win over bare
     numbers and prices; a code that mixes both (an invoice or order number) is the best of all."""
@@ -208,6 +208,9 @@ def _pick_identifier(row: dict[str, Any], *, own: frozenset[str] | set[str] = fr
             candidates = unique
         elif complete:
             return ""  # every candidate repeats in another row: nothing here can name this row
+    if names_first:
+        # A name beats an address or an e-mail: whoever runs it types the name, and it reads as the row's name.
+        candidates = [c for c in candidates if not re.search(r"://|@", c)] or candidates
     def score(c: str) -> tuple[int, int, int]:
         has_letters = bool(re.search(r"[^\W\d_]", c))
         return (1 if has_letters else 0, 0 if _PRICE_OR_NUMBER.match(c) else 1, len(c))
@@ -522,6 +525,15 @@ def _position_binding(ev: Step, dom_html: str | None) -> EntityBinding | None:
     return None
 
 
+def _is_table_cell_read(ev: Step) -> bool:
+    """A value read from a cell of a table (the recorder names the cell's column): the cell's own text is the data, so it
+    never picks the row, and the row's other words do (BUG-20). A read from a list of results is not this: its row's
+    words change with the search, and ``_position_binding`` handles it."""
+    extras = ev.get("extras") if isinstance(ev.get("extras"), dict) else {}
+    return (str((ev.get("action") or {}).get("action") or "").lower() == "extract"
+            and bool(str(extras.get("column_header") or "").strip()))
+
+
 def _row_binding(
     ev: Step, *, dom_html: str | None = None, destructive: bool = False, address_unique: bool = False,
     typed_before: list[str] | None = None, edited: set[str] | frozenset[str] = frozenset(),
@@ -565,7 +577,7 @@ def _row_binding(
         # The control's own words appear in this row only (an account number link): its own address already picks the
         # row, and a binding on other row text (a balance that changes after a transfer) only adds a way to fail.
         # Holds on a cut list too: a step that cannot do harm without a binding still never acts on a look-alike guess.
-        if not destructive and own and len(rows_html) >= _MIN_SIBLINGS:
+        if not destructive and own and len(rows_html) >= _MIN_SIBLINGS and not _is_table_cell_read(ev):
             others = _row_segment_sets(rows_html)
             mine = {seg.lower() for seg in _row_text_segments(str(row.get("outer_html") or ""))}
             same = _same_row(others, mine, own)
@@ -574,7 +586,7 @@ def _row_binding(
             if any(t in mine and not any(t in sset for sset in others) for t in own):
                 return None
         not_identity = own | set(edited)
-        identifier = _pick_identifier(row, own=not_identity,
+        identifier = _pick_identifier(row, own=not_identity, names_first=_is_table_cell_read(ev),
                                       siblings=_row_segment_sets(rows_html) if rows_html else None, complete=complete)
         if not identifier and destructive:
             identifier = _pick_identifier(row, own=not_identity)  # best guess, left unconfirmed for a person to check

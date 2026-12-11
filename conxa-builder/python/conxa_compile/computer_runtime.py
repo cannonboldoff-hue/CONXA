@@ -371,11 +371,12 @@ def _confirm_only(span: dict[str, Any]) -> bool:
 
 def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
-    *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True,
+    *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True, fills: dict[str, str] | None = None,
     on_wait: Callable[[str, list[str], str], None] | None = None,
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
-    sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked. ``attended=False``
+    sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked; ``fills`` is what
+    the person typed into the popup's text boxes. ``attended=False``
     is a scheduled run: no window, no question to ask. ``ask=False`` is a person's run that must not stop to ask
     (a list row): it still opens windows and sign-in. ``on_wait(run_id, app names, state)`` hears the sign-in wait
     begin (``"waiting"``) and end (the run's state then), so the screen can say what the run is waiting for."""
@@ -404,7 +405,8 @@ def run_workflow(
                 args["span_actions"] = {str(step): {"kind": "done", "answer": {"confirmed": True}}}
         else:
             # The person clicked this answer in the app: the run log says so (BUG-13), as a test's answer does.
-            args.update(resume_from=step, review_results={str(step): {"choice": choice, "by": "person"}})
+            args.update(resume_from=step, review_results={str(step): {"choice": choice, "by": "person",
+                                                                       **({"fills": fills} if fills else {})}})
     result = call("execute_skill", args)
     guard = (result.get("_meta") or {}).get(_GUARD_META)
     if guard:
@@ -434,7 +436,9 @@ def run_workflow(
     fork = (result.get("_meta") or {}).get(_FORK_META)
     if fork:
         return {"ok": False, "message": "This run is waiting for your decision.",
-                "ask": {k: fork.get(k) for k in ("step_index", "title", "message", "choices")}}
+                "ask": {**{k: fork.get(k) for k in ("step_index", "title", "message", "choices")},
+                        # An unrecorded popup also carries its text boxes and which popup it is.
+                        **{k: fork[k] for k in ("fields", "signature") if fork.get(k)}}}
     if "conxa/session_expired" in (result.get("_meta") or {}):
         return {"ok": False, "message": _text(result), "signed_out": True,
                 "reason": "You were signed out of the site. Sign in again from My applications, then run it again."}

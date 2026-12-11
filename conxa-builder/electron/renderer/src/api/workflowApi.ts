@@ -187,6 +187,11 @@ export function deleteStep(skillId: string, stepIndex: number): Promise<Workflow
   return cmd('delete_step', { skill_id: skillId, step_index: stepIndex })
 }
 
+/** Forget one popup answer kept in the workflow: that popup is asked about again. */
+export function removePopupAnswer(skillId: string, index: number): Promise<unknown> {
+  return cmd('remove_popup_answer', { skill_id: skillId, index })
+}
+
 /** Structural mutations scoped to an if_present step's nested body
  * (`steps[stepIndex]["branch"]["steps"]`) — mirror postInsertStep/deleteStep/postReorder but
  * addressed by the parent step's index. See BranchBodyEditor.tsx. */

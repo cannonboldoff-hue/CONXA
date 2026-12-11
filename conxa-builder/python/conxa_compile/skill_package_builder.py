@@ -295,9 +295,13 @@ def build_skill_package(
     # disagree with it.
     skill_unclaimed_hosts: dict[str, list[str]] = {}
     skill_visited_apps: dict[str, list[str]] = {}
+    skill_popup_answers: dict[str, list[dict]] = {}
     for wf in workflows:
         if wf.slug not in skill_slugs:
             continue
+        answers = (read_skill(wf.skill_id) or {}).get("popup_answers") if wf.skill_id else None
+        if answers:
+            skill_popup_answers[wf.slug] = answers
         group = group_models.get(wf.group_id)
         if not group:
             continue
@@ -326,6 +330,7 @@ def build_skill_package(
         skill_names={wf.slug: wf.name for wf in workflows},
         skill_unclaimed_hosts=skill_unclaimed_hosts,
         skill_visited_apps=skill_visited_apps,
+        skill_popup_answers=skill_popup_answers,
         groups=groups_payload,
         version=version,
     )

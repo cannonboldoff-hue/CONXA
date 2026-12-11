@@ -394,7 +394,8 @@ class WorkflowFlowMixin:
         runtime_state.set_flags(workflow_id, recording=True, recording_paused=False, signing_in=False,
                                 recording_discarded=False)
         host = (workflow.target_url or "").split("//")[-1].split("/")[0]
-        harness.log_event(_thread(workflow_id), "Recording started", glyph="run", sink=sink, subject=host or None)
+        # No site is named: the start page is only a default (Google) until the person opens their own (BUG-16).
+        harness.log_event(_thread(workflow_id), "Recording started", glyph="run", sink=sink)
         embedded = bool(started.get("embedded"))
         where = "the browser on the right" if embedded else "the browser window"
         if segment_from:

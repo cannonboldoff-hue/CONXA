@@ -555,7 +555,9 @@ export type SkillPackVersion = {
   status?: ReleaseStatus
   is_latest: boolean
   /** C-9 */
-  origin?: 'recorded' | 'edited' | 'ai_fix'
+  origin?: 'recorded' | 'edited' | 'ai_fix' | 'popup_answer'
+  /** Popup answers people gave during runs that this version adds, one plain sentence each. */
+  popup_notes?: string[]
   made_by?: { email: string; name: string } | null
   fix_id?: string | null
 }

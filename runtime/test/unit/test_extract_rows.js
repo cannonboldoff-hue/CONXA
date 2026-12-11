@@ -72,3 +72,61 @@ test("a read pointed at a heading (below_heading) takes the nearest table or lis
   alone.nextElementSibling = null; alone.parentElement = null;
   await assert.rejects(() => readExtractRows(loc(alone), { below_heading: true }), (e) => e.emptyValue === true);
 });
+
+test("a read of one item of a repeated list (whole_list) reads the whole list from that item (BUG-04)", async () => {
+  const item = (name, stars) => el("DIV", [el("DIV", [cell("A", name), cell("SPAN", stars)])], "result");
+  const rows = [item("markdown-it/markdown-it", "18k"), item("commonmark/cmark", "1.6k"), item("a/b", "9")];
+  const list = el("DIV", rows);
+  list.parentElement = null;
+  for (const r of rows) { r.parentElement = list; r.children[0].parentElement = r; r.children[0].children.forEach((c) => { c.parentElement = r.children[0]; }); }
+  const link = rows[0].children[0].children[0];
+  const got = await readExtractRows(loc(link), { whole_list: true });
+  assert.strictEqual(got.length, 3);
+  assert.deepStrictEqual(got[1], { "Column 1": "commonmark/cmark", "Column 2": "1.6k" });
+  // Fewer than three look-alikes is not a list: the clear failure, never one stray row.
+  const two = el("DIV", rows.slice(0, 2)); two.parentElement = null;
+  for (const r of rows.slice(0, 2)) r.parentElement = two;
+  await assert.rejects(() => readExtractRows(loc(link), { whole_list: true }), (e) => e.emptyValue === true);
+});
+
+// BUG-20: a cell is read by its column header inside the one row that shows the typed name
+const cellEl = (text) => ({ innerText: text, children: [] });
+const rowEl = (...cells) => ({ children: cells.map(cellEl) });
+const head = { children: ["Last Name", "First Name", "Email"].map(cellEl) };
+const sortedTable = (rows) => {
+  const t = { querySelector: (q) => (q === "thead tr" ? head : null) };
+  rows.forEach((r) => { r.closest = () => t; });
+  return rows;
+};
+// A page whose row list answers "which rows hold this whole value" by comparing each row's first cell.
+const tablePage = (rows) => {
+  const all = {
+    count: async () => rows.length,
+    evaluateAll: async (_fn, wanted) => rows.map((r, i) => (r.children.some((c) => c.innerText === wanted) ? i : -1)).filter((i) => i >= 0),
+    nth: (i) => ({ evaluate: async (fn, arg) => fn(rows[i], arg) }),
+  };
+  return { locator: () => all };
+};
+const readStep = (name, column) => ({
+  type: "extract", output_name: "email", extract: { source: "text", column },
+  entity_binding: { container_selector: "tbody tr", identifier: "{{row_name}}", source: "input" },
+  identity_bundle: { frame_chain: [] },
+});
+
+test("a cell is read by its column header in the row that shows the name, even when the table is re-sorted", async () => {
+  const { cellByColumn } = require("../../app/page_scripts");
+  const { HANDLERS } = require("../../app/handlers");
+  const [smith, bach] = sortedTable([rowEl("Smith", "John", "jsmith@x.com"), rowEl("Bach", "Frank", "fbach@yahoo.com")]);
+  assert.strictEqual(cellByColumn(bach, "email"), "fbach@yahoo.com");
+  assert.strictEqual(cellByColumn(bach, "Phone"), null);   // no such column: nothing is guessed
+  for (const order of [[smith, bach], [bach, smith]]) {
+    const inputs = { row_name: "Bach" };
+    await HANDLERS.extract(tablePage(order), readStep("email", "Email"), inputs);
+    assert.strictEqual(inputs.email, "fbach@yahoo.com");
+  }
+  // No row shows the name, or two do: the run stops instead of reading someone else's cell.
+  await assert.rejects(() => HANDLERS.extract(tablePage([smith, bach]), readStep("email", "Email"), { row_name: "Nobody" }), /No row shows "Nobody"/);
+  const twin = sortedTable([rowEl("Bach", "A", "a@x.com"), rowEl("Bach", "B", "b@x.com")]);
+  await assert.rejects(() => HANDLERS.extract(tablePage(twin), readStep("email", "Email"), { row_name: "Bach" }), /More than one row/);
+  await assert.rejects(() => HANDLERS.extract(tablePage([smith, bach]), readStep("phone", "Phone"), { row_name: "Bach" }), /cell is missing/);
+});

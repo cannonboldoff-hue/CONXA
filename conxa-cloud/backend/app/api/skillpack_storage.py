@@ -14,7 +14,9 @@ is the only reader of one that isn't also the writer.
 from __future__ import annotations
 
 import base64
+import json
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +32,31 @@ def skill_packs_dir(slug: str) -> Path:
 def skillpack_files_ns(slug: str) -> str:
     """KV namespace holding the durable (Postgres) copy of a pack's files."""
     return f"skillpack_files__{slug}"
+
+
+_POPUP_FORGOTTEN_NS = "skillpack_popup_forgotten"
+
+
+def _popup_answers_in(slug: str, skill_slug: str, version: str) -> list[dict[str, Any]]:
+    files = read_release_snapshot(slug, skill_slug, version) if version else {}
+    raw = next((data for path, data in files.items() if path.endswith("manifest.json")), b"{}")
+    try:
+        return json.loads(raw).get("popup_answers") or []
+    except (ValueError, AttributeError):
+        return []
+
+
+def forget_popup_answers(slug: str, skill_slug: str, dropped_version: str, live_version: str) -> None:
+    """The admin rejected or rolled back ``dropped_version``. List the popup answers it had and the live one has not,
+    so each computer deletes its own copy at its next sync (runtime/app/popup_memory.js::drop)."""
+    live = _popup_answers_in(slug, skill_slug, live_version)
+    gone = [{**a, "id": uuid.uuid4().hex} for a in _popup_answers_in(slug, skill_slug, dropped_version) if a not in live]
+    if gone:
+        db_set(_POPUP_FORGOTTEN_NS, f"{slug}:{skill_slug}", [*gone, *forgotten_popup_answers(slug, skill_slug)][:50])
+
+
+def forgotten_popup_answers(slug: str, skill_slug: str) -> list[dict[str, Any]]:
+    return db_get(_POPUP_FORGOTTEN_NS, f"{slug}:{skill_slug}") or []
 
 
 def skillpack_versions_ns(slug: str, skill_slug: str) -> str:

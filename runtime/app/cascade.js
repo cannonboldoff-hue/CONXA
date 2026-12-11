@@ -31,7 +31,7 @@ const { evalOn, countOn } = require("./page_eval");
 const { capture } = require("./page_geometry");
 const pageScripts = require("./page_scripts");
 const { recordOverlayObservation } = require("./overlay_capture");
-const { isDecisionDialog } = require("./fork");
+const { isAskablePopup } = require("./fork");
 
 const INTERACTIVE_STEP_TYPES = new Set([
   "click", "dblclick", "right_click", "repeat_click",
@@ -301,7 +301,7 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
       // are not decision dialogs and keep the zero-token known-pattern dismissal below.
       try {
         const live = await evalOn(page, pageScripts.dialogProbe);
-        if (live && isDecisionDialog(live)) {
+        if (live && isAskablePopup(live)) {
           if (primaryErr) {
             primaryErr.unknownOverlay = true;
             primaryErr.decisionDialog = { title: live.title, buttons: (live.controls || []).map((c) => c.name || c.text).filter(Boolean) };

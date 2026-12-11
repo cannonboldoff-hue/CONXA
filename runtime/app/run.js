@@ -31,6 +31,7 @@ const { followStartOrigin } = require("./start_origin");
 const { MAX_CALL_DEPTH } = require("./call_workflow");
 const fork = require("./fork");
 const pickMemory = require("./pick_memory");
+const popupMemory = require("./popup_memory");
 const { fingerprintName } = require("./accessible_name");
 const { bundleFingerprint } = require("./resolve_adapter");
 const { normLabel } = require("./choice");
@@ -860,7 +861,8 @@ async function popupLeftBehind(ctx, state, step, i, page, preShot) {
   }
   blocking = after;
   try {
-    await askAboutBlockingPopup(ctx, state, step, page, i, { verifyFail: true });
+    if (await applySavedPopup(ctx, state, step, i, page)) return;
+    await askAboutBlockingPopup(ctx, state, step, page, i, { leftBehind: true });
   } catch (e) {
     if (e && typeof e === "object") e.completionGate = true; // the action already ran: never recover into a re-run
     throw e;
@@ -1178,6 +1180,9 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     if (await answerBlockingPopup(ctx, state, step, page, i)) return;
   }
 
+  // A popup the person answered before can show at any time: answer it the same way before this step.
+  if (!POPUP_OWNERS.has(step.type)) await applySavedPopup(ctx, state, step, i, page);
+
   // EXEC-21 (hand-over shape): a step the recording deliberately left for a PERSON, not the
   // agent — 2FA, a CAPTCHA, an e-signature. Like agent_span, this is a planned pause: no
   // selector, no identity_bundle, never reaches executeStep/HANDLERS or the recovery cascade.
@@ -1277,6 +1282,18 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       refuse("agent_span_limit",
         `This workflow uses the AI agent more than ${MAX_AGENT_SPANS_PER_RUN} times in one run. Conxa stopped here so it doesn't run away. ` +
         "Remove or merge some of the parts the AI agent does on its own.");
+    }
+    // The page already says no (an "already exists" under the name just typed): asking "should it go ahead?" for
+    // something that cannot succeed is a trap, so the run ends here with the app's own reason (UX-17).
+    if (isConfirmOnlySpan(step)) {
+      const probe = await evalOn(page, pageScripts.faultProbe).catch(() => null);
+      const p = probe && probe !== EVAL_TIMED_OUT ? probe : {};
+      const fault = classifyFault({ alerts: [...(p.alerts || []), ...(p.invalid || [])], mayHaveActed: true });
+      if (fault && fault.source === "text" && (fault.kind === "duplicate" || fault.kind === "validation")) {
+        ctx.tracker.emit("step_fail", { si: i, fc: `fault_${fault.kind}` });
+        appendRecoveryEvent({ event: "fault_detected", slug: ctx.slug, step_index: i, kind: fault.kind, source: "before_confirm" });
+        throw stepFailure(step, i, Object.assign(new Error(faultMessage(fault)), { fault: true, faultKind: fault.kind }), null, state.warnings);
+      }
     }
     const brief = (s) => String((s && (s.intent || s.description || s.type)) || "").slice(0, 80);
     const span = await agentSpan.begin(page, step, state.inputs, {
@@ -1731,6 +1748,11 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     }
     if (primaryErr.decisionDialog) {
       emitAppObs(ctx.tracker, i, safePageUrl(page), primaryErr.decisionDialog.title, primaryErr.decisionDialog.buttons, false);
+      // The popup showed after this step began: answer it as saved, then do the step again, once.
+      if (!frame.popupRetried && step.destructive !== true && await applySavedPopup(ctx, state, step, i, page)) {
+        frame.popupRetried = true;
+        return runStepFrame(ctx, state, steps, i, frame);
+      }
       await askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, stateBaseline);
     }
     ctx.tracker.emit("step_fail", { si: i, fc: mapErrorToCode(primaryErr) });
@@ -2166,7 +2188,7 @@ async function checkTypedBoxes(ctx, state, step, i, page, resolve = resolveStep)
 // match, so a same-named button elsewhere on the page can never be hit. The label came from the
 // live dialog inventory and was picked by a human, never by a model.
 async function clickDialogButtonByLabel(page, label) {
-  const dialogs = page.locator('dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]');
+  const dialogs = page.locator(DIALOG_SELECTOR);
   const button = dialogs.last().getByRole("button", { name: label, exact: true });
   await button.first().click({ timeout: 5000 });
 }
@@ -2319,6 +2341,8 @@ function agentPopupPause(ctx, state, step, page, i, probe, { acted = false, know
       acted: !!acted,
       ...(probe && probe.native ? { native: true } : {}), // the page's own OK/Cancel box: answered by run.js, not clicked
       ...(probe && probe.shim ? { shim: true } : {}), // refused in the page (armBoxShim): OK runs the step again with OK armed
+      // The popup's text boxes the person may type into, and what identifies it, so the answer can be kept.
+      ...(probe && !probe.native ? { fields: asArray(probe.fields), signature: popupMemory.signatureOf(probe) } : {}),
       stepIntent: step.intent || step.type || "",
       choices,
     },
@@ -2410,9 +2434,51 @@ Your answer is kept for this workflow and used next time.`,
 async function askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, baseline = null) {
   if (!ctx.answerPopups || step.destructive === true) return;
   const blocking = await observeDialog(page, ctx);
-  if (blocking && fork.isDecisionDialog(blocking)) {
-    agentPopupPause(ctx, state, step, page, i, blocking, { acted: !!(primaryErr.verifyFail || primaryErr.mayHaveActed), baseline });
+  if (blocking && fork.isAskablePopup(blocking)) {
+    // A step the popup made fail is done again after the answer. Only a popup left open by a step that already
+    // passed (`leftBehind`) is re-checked without repeating it.
+    agentPopupPause(ctx, state, step, page, i, blocking, { acted: !!primaryErr.leftBehind, baseline });
   }
+}
+
+const DIALOG_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+
+// Type what the person typed into the popup's own boxes, found by the words on them, inside that popup only.
+async function fillPopupFields(page, probe, fills) {
+  for (const f of asArray(probe && probe.fields)) {
+    const text = fills && fills[f.label];
+    if (typeof text !== "string") continue;
+    const dialog = page.locator(DIALOG_SELECTOR).last();
+    const box = f.by === "placeholder" ? dialog.getByPlaceholder(f.label, { exact: true }) : dialog.getByLabel(f.label, { exact: true });
+    await box.first().fill(text, { timeout: 5000 });
+  }
+}
+
+// A popup the person answered on an earlier run (popup_memory.js, or the workflow's own popup_answers): type what they
+// typed and press what they pressed. Needs nobody watching. Returns true when the popup was answered.
+async function applySavedPopup(ctx, state, step, i, page) {
+  if (!ctx.popupAnswers || !ctx.popupAnswers.length) return false;
+  const probe = await observeDialog(page, ctx);
+  const saved = popupMemory.match(ctx.popupAnswers, probe);
+  if (!saved) return false;
+  const title = probe.title || "a popup";
+  if (ctx.dryRun) {
+    state.warnings.push(`Dry run: did not click "${saved.choice}" in the "${title}" popup.`);
+    return false;
+  }
+  countSurface(ctx, state, step, i, `saved:${i}`, title);
+  ctx.tracker.emit("fork_decided", { si: i, st: "unknown", mode: "run", src: "saved" });
+  appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, state: "unknown", option: saved.choice, mode: "run", source: "saved", title });
+  try {
+    await fillPopupFields(page, probe, saved.fills);
+    await clickDialogButtonByLabel(page, saved.choice);
+  } catch (e) {
+    ctx.tracker.emit("step_fail", { si: i, fc: "fork_click_failed" });
+    throw stepFailure(step, i, e, null, state.warnings);
+  }
+  await confirmForkDialogClosed(ctx, state, step, page, i, fork.surfaceSignature(probe), title, saved.choice);
+  state.warnings.push(`The "${title}" popup was answered with "${saved.choice}", as chosen before.`);
+  return true;
 }
 
 // Resume of an agent pause on a step that is NOT a fork: answer the popup with the chosen button, then
@@ -2427,7 +2493,8 @@ async function answerBlockingPopup(ctx, state, step, page, i) {
   const byPerson = state.inputs[`__fork_person_${i}`] === 1;
   const baseline = state.inputs[`__fork_baseline_${i}`] || null; // the page before the step's own action (server.js)
   const shim = state.inputs[`__fork_shim_${i}`] === 1; // the box was refused in the page, none is open (armBoxShim)
-  for (const k of ["choice", "acted", "agent", "person", "baseline", "shim"]) delete state.inputs[`__fork_${k}_${i}`];
+  const fills = state.inputs[`__fork_fills_${i}`] || null;
+  for (const k of ["choice", "acted", "agent", "person", "baseline", "shim", "fills"]) delete state.inputs[`__fork_${k}_${i}`];
   const fail = (code, message, extra = {}) => {
     dismissNativeQuestions(ctx.dialogQueue); // the run ends here: an OK/Cancel box left open would hang its evidence
     ctx.tracker.emit("step_fail", { si: i, fc: code });
@@ -2483,6 +2550,7 @@ async function answerBlockingPopup(ctx, state, step, page, i) {
           if (fork.norm(choice) === "ok") await d.accept(typeof d.defaultValue === "function" ? d.defaultValue() : undefined);
           else await d.dismiss();
         } else {
+          await fillPopupFields(page, probe, fills);
           await clickDialogButtonByLabel(page, choice);
         }
       } catch (e) {
@@ -2496,8 +2564,8 @@ async function answerBlockingPopup(ctx, state, step, page, i) {
       : `The "${title}" popup was answered with "${choice}" ${byWhom}.`);
   }
 
-  if (!acted) return false; // the step's own action never ran: let it run now that the way is clear
-  // The action already ran and the popup was only in the way of seeing its result: check it, never redo it.
+  if (!acted) return false; // the way is clear: do the step (again), then its own check
+  // The step had already passed and left this popup behind: check its result, never redo it.
   const verdict = await verifyStep(page, step, state.inputs, baseline, ctx.dialogQueue).catch(() => null);
   if (verdict && verdict.pass) {
     emitVerifyResult(ctx, i, verdict);
@@ -2718,8 +2786,9 @@ async function runForkStep(ctx, state, step, page, i) {
 
   // EXEC-49 P5: a popup this fork never heard of, on a run whose caller can reason: ask it (the
   // popup's own visible buttons only; irreversible-looking ones and loops stop instead).
-  if (seen.kind !== "state" && decision.do === "continue" && ctx.answerPopups && fork.isDecisionDialog(probe)) {
-    return agentPopupPause(ctx, state, step, page, i, probe, { known: !!known });
+  if (seen.kind !== "state" && decision.do === "continue") {
+    if (await applySavedPopup(ctx, state, step, i, page)) return;
+    if (ctx.answerPopups && fork.isAskablePopup(probe)) return agentPopupPause(ctx, state, step, page, i, probe, { known: !!known });
   }
   return actOnForkDecision(ctx, state, step, page, i, decision, { stateId, title, probe, seen, known });
 }
@@ -2776,6 +2845,7 @@ async function runForkAnswer(ctx, state, step, page, i, states, choice) {
     return;
   }
   try {
+    await fillPopupFields(page, probe, state.inputs[`__fork_fills_${i}`]);
     await clickDialogButtonByLabel(page, choice);
   } catch (e) {
     ctx.tracker.emit("step_fail", { si: i, fc: "fork_click_failed" });
@@ -2784,7 +2854,7 @@ async function runForkAnswer(ctx, state, step, page, i, states, choice) {
   await confirmForkDialogClosed(ctx, state, step, page, i, fork.surfaceSignature(probe), title, choice);
 }
 
-async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans, savedPicks } = {}) {
+async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans, savedPicks, popupAnswers } = {}) {
   // BUILD-26 stage (f): threaded into recoverStep -> cascade.js's dismiss-overlay remedy, which
   // is the one place the runtime captures an unexpected overlay's identity even on a run that
   // ultimately passes. Optional — omitted (e.g. a Studio caller that predates this) simply
@@ -2928,6 +2998,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     callees: callees || null, // call_workflow: the workflows this one calls, loaded and checked at run start
     callStack: [slug],
     savedPicks: savedPicks || null, // pick_memory.js: options a person chose on earlier runs
+    popupAnswers: popupAnswers || null, // popup_memory.js: how a person answered popups nobody recorded
     answerPopups: answerPopups === true, // EXEC-49: an MCP client may be asked about an unrecorded question popup
     // BUILD-110 (1): the boxes a later send re-reads.
     typedRechecks: typedRecheckKeys([steps, Object.values(asObject(callees)).map((c) => c && c.steps)]),

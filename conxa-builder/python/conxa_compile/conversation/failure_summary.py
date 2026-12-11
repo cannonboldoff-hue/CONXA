@@ -130,7 +130,10 @@ _GENERIC = "Something went wrong at this step."
 def _after_failed_prefix(text: str) -> str:
     """The sentence after "Step N (type) failed: ", cut before a technical bracket."""
     m = re.search(r"\bfailed:\s*(.+?)(?:\s*\(|\n|$)", text)
-    return m.group(1).strip()[:300] if m else ""
+    if not m:
+        return ""
+    said = m.group(1).strip()
+    return said if len(said) <= 300 else said[:300].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"   # cut at a word, never mid-word (UX-04)
 
 
 def _which_ones(candidates: list[str] | None) -> str:

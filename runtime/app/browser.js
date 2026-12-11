@@ -1337,6 +1337,12 @@ function _loginDecider({ key, beforeSnapshot, ticketBaseline, authDefinition, co
 }
 
 // Poll + hard deadline + the "taking unusually long" diagnostic; the returned function stops all three.
+// A closed login tab ends the wait when nothing learned says otherwise; in the app (host-owned) it always does: the
+// person closing the window is a choice, never a reason to hold the run lock for the whole wait (BUG-23).
+function _closedEndsWait({ authDefinition, hostOwned }) {
+  return !authDefinition || !!hostOwned;
+}
+
 function _loginTimers({ key, logFn, waitMs, onTick, onTimeout }) {
   const humanPrompt = setTimeout(() => {
     if (logFn) logFn("info", "login_signal_inconclusive", { key, waitedMs: LOGIN_HUMAN_PROMPT_MS });
@@ -1570,7 +1576,8 @@ async function _waitForSessionLogin(key, opened, opts = {}) {
           // the timeout. Otherwise: the login tab is closed and nothing else got there — but a page
           // that closes itself right after a redirect can beat the poll, so give a success elsewhere
           // a moment to show up.
-          if (!authDefinition && isClosed(loginPage)) {
+          // The decide() above already ran once more this tick, so a sign-in that landed counts.
+          if (_closedEndsWait({ authDefinition, hostOwned: session.hostOwned }) && isClosed(loginPage)) {
             if (!closedAt) closedAt = Date.now();
             else if (Date.now() - closedAt >= LOGIN_CLOSE_GRACE_MS) finish("closed");
           }
@@ -1950,6 +1957,7 @@ async function gracefulShutdown() {
 }
 
 module.exports = {
+  _closedEndsWait,
   getCachedBrowser,
   releaseCachedBrowser,
   teardownExecBrowser,

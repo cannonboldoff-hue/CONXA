@@ -223,6 +223,26 @@ function isDecisionDialog(probe) {
   return !labels.every((l) => PURE_DISMISS.has(norm(l)));
 }
 
+/** A popup the run may put to a person: a decision popup, or a blocking one that asks for a little typing (one to
+ * three named text boxes, no password, nothing else to fill) and has a button. */
+function isAskablePopup(probe) {
+  if (isDecisionDialog(probe)) return true;
+  if (!probe || probe.native || !probe.hasFields || probe.hasPassword || probe.otherFields) return false;
+  const boxes = asArray(probe.fields).length;
+  const labels = probeLabelsRaw(probe);
+  if (boxes < 1 || boxes > 3 || !labels.length || !blocksPage(probe)) return false;
+  return !CONSENT_RE.test([probe.title, probe.text, ...labels].join(" "));
+}
+
+/** May a person's answer be repeated with nobody watching? Never on a popup with a button that can't be undone, never a
+ * choice that changes or removes data. A popup whose own words talk about that is repeated only for a "close this". */
+function mayReplay(signature, choice) {
+  const risky = (s) => isIrreversibleLabel(s) || CONSEQUENTIAL_RE.test(String(s));
+  const sig = signature || {};
+  if (asArray(sig.button_labels).some(isIrreversibleLabel) || risky(choice)) return false;
+  return PURE_DISMISS.has(norm(choice)) || !risky([sig.title, ...asArray(sig.message_tokens)].join(" "));
+}
+
 /** Does the surface stop the page from being used? Only a measured `blocks: false` (page_scripts.js::dialogProbe)
  * says no. true, null (could not tell) and a probe without the field (an old recording) all count as blocking, so
  * a missing fact can only make the run more careful. Words never decide this. */
@@ -323,6 +343,8 @@ function pauseChoices(state, probe) {
 
 module.exports = {
   isDecisionDialog,
+  isAskablePopup,
+  mayReplay,
   isProgressSurface,
   blocksPage,
   isBlockingDecision,

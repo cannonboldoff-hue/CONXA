@@ -265,6 +265,20 @@ Each skill's own `manifest.json` also carries `"unclaimed_hosts": [hostname, ...
 hostnames the recording visited that no `GroupApp` of its group covers (`group_store.unclaimed_hosts`,
 AUTH-1; see `docs/TRD.md` §5.3 "Unclaimed hosts"). Advisory only: the runtime warns, it never gates on it.
 
+It also carries `"popup_answers"` **only when non-empty**: how a person answered popups nobody recorded, newest first,
+`[{"signature": {"title", "button_labels": [], "field_labels": [], "message_tokens": []}, "choice": "<button label>",
+"fills": {"<box label>": "<text>"}}]`. The saved skill document holds the same list under `popup_answers`.
+
+`POST /api/v1/workflows/{gen}/popup-answers` `{skill_slug, signature, choice, fills}` (anyone who may run the workflow)
+answers `{version, status}`, `status` being `waiting_for_admin`, `already_waiting` or `already_live`. Errors: `404
+skill_not_found`, `403 not_allowed_to_run_workflow`, `409 popup_answer_not_released`, `422 popup_choice_not_on_popup` /
+`popup_choice_cannot_be_repeated` / `popup_signature_required`. The new version row has `status: "ready"` and `popup_notes`
+(one sentence per answer); `origin` is `popup_answer`, or the waiting version's own when the answer was added to one. Audit
+event `popup_answer_submitted`.
+
+Each skill entry of the sync delta carries `forget_popups` **only when non-empty**: `[{id, signature, choice, fills}]`,
+answers the admin rejected or rolled back (KV `skillpack_popup_forgotten`, key `{slug}:{skill_slug}`, newest 50).
+
 A skill's `manifest.json` carries no per-skill app list. The runtime's group-auth gate
 (`runtime/app/browser.js::getGroupAuthContext`) requires **every** `GroupApp` of the skill's
 group (from `pack.json`'s `groups`) to be signed in before running it, and seeds the merged

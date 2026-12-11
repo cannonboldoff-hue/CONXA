@@ -25,3 +25,11 @@ test("forced Google sign-in seeds no Google cookies", () => {
   assert.deepStrictEqual(s.cookies.map((c) => c.name), ["cloud.session", "jira"]);
   assert.deepStrictEqual(s.origins.map((o) => o.origin), ["https://team.atlassian.net"]);
 });
+
+const { _closedEndsWait } = require("../../app/browser");
+
+test("a closed sign-in window ends the wait in the app even with a learned sign-in check (BUG-23)", () => {
+  assert.strictEqual(_closedEndsWait({ authDefinition: { x: 1 }, hostOwned: true }), true);
+  assert.strictEqual(_closedEndsWait({ authDefinition: null, hostOwned: false }), true);
+  assert.strictEqual(_closedEndsWait({ authDefinition: { x: 1 }, hostOwned: false }), false);
+});

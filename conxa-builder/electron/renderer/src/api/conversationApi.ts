@@ -134,8 +134,8 @@ export const flowRerecordFrom = (skillId: string, stepIndex: number, mode: 'repl
 export const flowTestPrepare = (workflowId: string) => cmd<{ ok: boolean; card_id?: string }>('flow_test_prepare', { workflow_id: workflowId })
 export const flowTestRun = (workflowId: string, cardId: string, inputs: Record<string, string>, guard: boolean, showBrowser: boolean, useAi: boolean) =>
   cmd<{ ok: boolean }>('flow_test_run', { workflow_id: workflowId, card_id: cardId, inputs, guard, show_browser: showBrowser, use_ai: useAi })
-export const flowTestDecision = (workflowId: string, decision: 'run_rest' | 'yes' | 'end_here' | `fork:${string}`) =>
-  cmd<{ ok: boolean }>('flow_test_decision', { workflow_id: workflowId, decision })
+export const flowTestDecision = (workflowId: string, decision: 'run_rest' | 'yes' | 'end_here' | `fork:${string}`, fills?: Record<string, string>) =>
+  cmd<{ ok: boolean }>('flow_test_decision', { workflow_id: workflowId, decision, ...(fills ? { fills } : {}) })
 export const flowTestStop = (workflowId: string) => cmd<{ ok: boolean }>('flow_test_stop', { workflow_id: workflowId })
 export const flowApprove = (workflowId: string, cardId: string, checked = false) =>
   cmd<{ ok: boolean; approved: boolean; built: boolean; submitted?: boolean; version?: string; submit_error?: string }>('flow_approve', { workflow_id: workflowId, card_id: cardId, ...(checked ? { checked: true } : {}) })

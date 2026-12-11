@@ -24,10 +24,12 @@ export function OutputsView({ outputs }: { outputs: { name: string; value: unkno
       {outputs.map(({ name, value }) => {
         const rows = outputRows(value)
         if (!rows) {
+          const shown = plainValue(value)
+          const same = String(shown).trim().toLowerCase() === outputLabel(name).trim().toLowerCase()   // "Forecast for: Forecast for" reads once
           return (
             <p key={name} className="break-words text-sm text-[var(--text-primary)]">
-              <span className="text-[var(--text-secondary)]">{outputLabel(name)}: </span>
-              {plainValue(value)}
+              {!same && <span className="text-[var(--text-secondary)]">{outputLabel(name)}: </span>}
+              {shown}
             </p>
           )
         }

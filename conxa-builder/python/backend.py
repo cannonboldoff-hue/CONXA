@@ -859,6 +859,7 @@ class Backend(
         # the accept/undo/edit-log machinery above; logged with its own honestly-labeled source
         # below rather than "copilot" since no model produced this finding.
         "accept_for_each_suggestion",
+        "remove_popup_answer",
     })
 
     def dispatch(self, msg: dict[str, Any]) -> None:

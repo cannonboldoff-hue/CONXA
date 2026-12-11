@@ -28,6 +28,7 @@ from app.api.product_ownership import (
 )
 from app.api.publish_routes import PublishFile, _validate_rel_path, _validate_slug, _SEMVER_RE
 from app.api.skillpack_storage import (
+    forget_popup_answers,
     get_known_group,
     group_status,
     list_known_groups,
@@ -351,6 +352,7 @@ def rollback_version(principal: Any, slug: str, skill_slug: str, version: str, r
     )
 
     _set_released_group(slug, skill_slug, str(target_row.get("group_id") or ""))
+    forget_popup_answers(slug, skill_slug, current_stable_version or "", version)
 
     # 2. Restore the mutable "currently live" mirror from the immutable snapshot —
     #    no artifact is copied into a new location or rebuilt, just re-served.
@@ -595,6 +597,7 @@ def reject_version(principal: Any, slug: str, skill_slug: str, version: str, rea
     row = _close_submission(
         slug, skill_slug, version, "rejected", reason=reason, reviewed_by=principal.user_id, reviewed_at=time.time(),
     )
+    forget_popup_answers(slug, skill_slug, version, release_channel.get_stable_version(slug, skill_slug) or "")
     add_audit_event(
         principal, "release_reject", resource_type="skill_pack", resource_id=slug,
         metadata={"skill_slug": skill_slug, "version": version},

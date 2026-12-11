@@ -64,7 +64,7 @@ export function ChatPage() {
   const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
   const chat = chatsQ.data?.chats.find((c) => c.id === chatId)
   const title = chat?.title ?? 'Chat'
-  const first = (location.state as { first?: string; files?: string[] } | null)
+  const first = (location.state as { first?: string; files?: string[]; opened?: boolean } | null)
   const [auto, setAutoState] = useState(loadAutoApprove)
   const setAuto = (on: boolean) => {
     setAutoState(on)
@@ -112,6 +112,17 @@ export function ChatPage() {
       await approve(reply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
     }
   }, [threadId, chatId, qc, approve])
+
+  // Run pressed in My workflows opened this chat with the workflow's card: "Auto approve" presses Run now for it once, when
+  // nothing is missing and nothing can't-be-undone is asked first (approve() checks both) (UX-01).
+  const opened = useRef(first?.opened === true)
+  useEffect(() => {
+    if (!opened.current || !threadId || !loaded || !loadAutoApprove()) return
+    opened.current = false
+    navigate(location.pathname, { replace: true, state: null })   // going back here later never starts it again
+    const card = selectThread(threadId)(useThreadStore.getState()).items.filter((i) => i.reply).pop()
+    if (card?.reply) void approve(card.reply as ChatReply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
+  }, [threadId, loaded, approve, navigate, location.pathname])
 
   // A new chat is created on its first message, which is then sent once its thread is open.
   const pending = useRef<string | null>(first?.first ?? null)

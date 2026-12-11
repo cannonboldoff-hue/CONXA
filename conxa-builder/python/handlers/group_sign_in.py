@@ -103,17 +103,19 @@ class GroupSignInMixin:
         tab when its check passes). ``signed_in`` is true only when every app is done."""
         from conxa_compile import computer_runtime as cr
         from conxa_compile import group_sign_ins
-        from handlers.my_workflows import _LOCK
+        from handlers.my_workflows import _LOCK, _SIGN_IN_OPEN, _busy
 
         group, ws, skill = self._group_of_skill(payload)
         app_id = _safe_id(payload["app_id"], "app_id") if payload.get("app_id") else ""
         if not _LOCK.acquire(blocking=False):
-            return {"signed_in": False, "message": "Conxa is running a workflow or another sign-in. Finish or close it, then try again.", "apps": []}
+            return {"signed_in": False, "message": _busy("Conxa is running a workflow or another sign-in. Finish or close it, then try again."), "apps": []}
+        _SIGN_IN_OPEN.set()
         try:
             conxa_dir, data_dir = cr.prepare()
             result = cr.call_tool(conxa_dir, data_dir)("authenticate", {"skill": skill, "workspace_id": ws, "wait_seconds": 600,
                                                                       **({"app_id": app_id, "force": True} if app_id else {})})
         finally:
+            _SIGN_IN_OPEN.clear()
             _LOCK.release()
         try:
             status = json.loads(cr._text(result))

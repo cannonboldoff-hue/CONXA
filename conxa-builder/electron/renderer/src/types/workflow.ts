@@ -155,7 +155,7 @@ export type StepEditorDTO = {
    * `extract` step reads. Empty or null when the step has none. */
   run_if?: { input?: string; op?: string; value?: string }
   on_missing?: string | null
-  extract?: { source?: string; attribute?: string; pattern?: string; shape?: string; max_rows?: number; below_heading?: boolean }
+  extract?: { source?: string; attribute?: string; pattern?: string; shape?: string; max_rows?: number; below_heading?: boolean; whole_list?: boolean; rows_selector?: string; column?: string }
   entity_binding?: Record<string, unknown>
   /** Read-only visibility additions — the 2026-07-10 Human Edit vs. Skill Package redesign.
    * None of these accept edits; patch_gate.py (conxa_compile/editor) is the sole write path. */
@@ -261,6 +261,7 @@ export type WorkflowResponse = {
   asset_base_url: string
   intent_graph: IntentGraph | Record<string, never>
   compile_health: CompileHealth | Record<string, never>
+  popup_answers?: { signature: { title?: string }; choice: string; fills?: Record<string, string> }[]
 }
 
 /** Common shape returned by workflow-editor mutation endpoints (`patch_step`,

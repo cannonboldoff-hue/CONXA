@@ -726,6 +726,7 @@ async function _buildFailureResponse(page, errObj, resolvedEntry, runTracker, st
 // Outcome-fork pause/resume: a popup decision only a person can make. A planned pause, never
 // recovery -- and a human (not a model) answers it; see fork_pause.js's header.
 const pickMemory = require("./pick_memory");
+const popupMemory = require("./popup_memory");
 const { validateForkAnswer, buildForkRequest, checkReviewRetry, clearReviewRetry, REVIEW_RETRY_MAX } = require("./fork_pause");
 const appKnowledgeFile = require("./app_knowledge");
 const proofMod = require("./proof");
@@ -1697,7 +1698,7 @@ async function _handleToolCall(name, args, extra) {
     }
     if (_resumeForkStep) {
       const forkPark = _peekForkPark;
-      const validation = validateForkAnswer(primary.reviewResults[_forkAnswerKey], forkPark.forkChoices || []);
+      const validation = validateForkAnswer(primary.reviewResults[_forkAnswerKey], forkPark.forkChoices || [], (forkPark.forkInfo || {}).fields);
       if (!validation.valid) {
         if (!checkReviewRetry(primary.entry.slug, primary.resumeFrom)) {
           clearReviewRetry(primary.entry.slug, primary.resumeFrom);
@@ -1747,6 +1748,15 @@ async function _handleToolCall(name, args, extra) {
         if (forkPark.forkInfo.acted && forkPark.stateBaseline) primary.inputs[`__fork_baseline_${primary.resumeFrom}`] = forkPark.stateBaseline;
         // Studio's test put the popup to the person (BUILD-117 (4)): wording only, the agent's rules still apply.
         if ((primary.reviewResults[_forkAnswerKey] || {}).by === "person") primary.inputs[`__fork_person_${primary.resumeFrom}`] = 1;
+        if (validation.choice !== "__stop__") {
+          if (validation.fills) primary.inputs[`__fork_fills_${primary.resumeFrom}`] = validation.fills;
+          // Only a person's answer is kept for later runs, never a model's.
+          if ((primary.reviewResults[_forkAnswerKey] || {}).by === "person" && _fi.signature) {
+            try {
+              popupMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, { signature: _fi.signature, choice: validation.choice, fills: validation.fills });
+            } catch (_) { /* not remembered: the next run asks again */ }
+          }
+        }
       }
       appendRecoveryEvent({ event: "fork_answered", slug: primary.entry.slug, step_index: primary.resumeFrom, choice: validation.choice });
       _runTracker.emit("fork_answered", { si: primary.resumeFrom });
@@ -2264,6 +2274,8 @@ async function _handleToolCall(name, args, extra) {
             environmentFingerprint: entry.manifest && entry.manifest.environment,
             appKnowledge: appKnowledgeFile.load(entry.skillDir),
             savedPicks: pickMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug),
+            // This computer's own answers first, then the ones published with the workflow.
+            popupAnswers: [...popupMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug), ...((entry.manifest || {}).popup_answers || [])],
             watch,
             runId: _runId,
             hostOwned: _hostOwned,

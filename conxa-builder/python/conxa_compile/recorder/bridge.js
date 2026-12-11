@@ -266,6 +266,37 @@
     return String(near).replace(/\s+/g, " ").trim().slice(0, 80);
   }
 
+  // How the form a submit control belongs to sends its data ("get" or "post"); "" for anything that is not a submit
+  // control. A form with no method attribute is a GET form, as in the browser.
+  function formMethod(el) {
+    try {
+      const tag = (el.tagName || "").toLowerCase();
+      const type = (el.getAttribute("type") || "").toLowerCase();
+      const submits = (tag === "button" && (type === "" || type === "submit")) || (tag === "input" && (type === "submit" || type === "image"));
+      const form = submits && (el.form || el.closest("form"));
+      if (!form) return "";
+      return (form.getAttribute("method") || "get").toLowerCase() === "post" ? "post" : "get";
+    } catch (_e) {
+      return "";
+    }
+  }
+
+  // The header of the table column a cell sits in ("Email"): a value read from a cell is named for its column.
+  // shortcut: a header that spans columns is matched by cell index, so it can be off by one; the person can rename it.
+  function columnHeader(el) {
+    try {
+      const cell = el.closest && el.closest("td,th");
+      const table = cell && cell.closest("table");
+      if (!cell || !table) return "";
+      const row = table.querySelector("thead tr") || table.querySelector("tr");
+      const head = row && row.cells && row.cells[cell.cellIndex];
+      if (!head || head === cell) return "";
+      return String(head.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    } catch (_e) {
+      return "";
+    }
+  }
+
   function nodeAsElement(node) {
     if (!node) return null;
     if (node.nodeType === 1) return node;
@@ -1790,6 +1821,8 @@
       anchors,
       shadow_path: shadowPath,
       section_heading: sectionHeading(el),
+      column_header: columnHeader(el),
+      form_method: formMethod(el),
       doc_id: DOC_ID,
       visual_placeholder: {
         bbox,

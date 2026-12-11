@@ -393,6 +393,8 @@ ipcMain.handle("dialog:pick-file", async (event, opts) => {
     return canceled ? null : filePaths;
   } finally {
     win?.setAlwaysOnTop(false);
+    // The system picker can leave File Explorer in front when it closes; Conxa comes back to the front (UX-20).
+    if (win && !win.isDestroyed()) { win.show(); win.focus(); }
   }
 });
 

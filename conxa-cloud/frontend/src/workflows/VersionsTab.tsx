@@ -24,6 +24,7 @@ function originWords(v: SkillPackVersion, fix?: Fix): string {
   const who = v.made_by?.name ?? 'someone'
   if (v.origin === 'ai_fix') return `Fixed by an AI for ${fix?.allowed_by.name ?? who}, with their OK`
   if (v.origin === 'edited') return `Edited by ${who}`
+  if (v.origin === 'popup_answer') return `Popup answer from ${who}`
   return v.made_by ? `Recorded by ${who}` : 'Recorded'
 }
 
@@ -70,6 +71,7 @@ function Item({ v, row, live, previousStable, openFix, groupName }: { v: SkillPa
           ))}
         </dl>
       )}
+      {v.popup_notes?.map((note) => <p key={note} className="text-sm text-zinc-200">{note}</p>)}
       <div className="flex flex-wrap gap-2">
         {ready && !isLive && <Button variant="outline" size="sm" className="min-h-11 sm:min-h-7" onClick={() => setAct('release')}>Release…</Button>}
         {fixWaiting && <Button variant="outline" size="sm" className="min-h-11 sm:min-h-7" onClick={() => setAct('deploy')}>Deploy fix</Button>}

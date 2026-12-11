@@ -590,7 +590,8 @@ function buildStepPatch(step: StepEditorDTO, values: FormValues): Record<string,
       extract: {
         source: values.extract_source,
         // A table or list read keeps its shape: this form edits one value's source and pattern only.
-        ...(step.extract?.shape === 'rows' ? { shape: 'rows', max_rows: step.extract.max_rows ?? 50, ...(step.extract.below_heading ? { below_heading: true } : {}) } : {}),
+        ...(step.extract?.shape === 'rows' ? { shape: 'rows', max_rows: step.extract.max_rows ?? 50, ...(step.extract.below_heading ? { below_heading: true } : {}), ...(step.extract.whole_list ? { whole_list: true, rows_selector: step.extract.rows_selector } : {}) } : {}),
+        ...(step.extract?.column ? { column: step.extract.column } : {}),
         ...(values.extract_source === 'attribute' ? { attribute: values.extract_attribute.trim() } : {}),
         ...(values.extract_pattern.trim() ? { pattern: values.extract_pattern.trim() } : {}),
       },

@@ -23,6 +23,7 @@ const {
   resolveStep,
   rootCandidates,
   gateLocator,
+  entityRoots,
 } = require("./resolution");
 const {
   parseDateInput,
@@ -569,6 +570,20 @@ const HANDLERS = {
     const name = String(step.output_name || "").trim();
     if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(name)) {
       throw Object.assign(new Error(`This extract step has no valid output name ("${name}").`), { badInput: true });
+    }
+    const spec = asObject(step.extract);
+    // "The whole list" (BUG-04): the one item recorded is not looked for, its list is, by the rows' own selector. Only on
+    // the page itself; a list inside a frame keeps the ordinary path.
+    if (spec.shape === "rows" && spec.whole_list === true && spec.rows_selector && !asArray(asObject(step.identity_bundle).frame_chain).length) {
+      inputs[name] = await readExtractRows(page.locator(String(spec.rows_selector)).first(), spec);
+      return;
+    }
+    // "This column of the row that shows the typed name" (BUG-20): the row is found by its words, exactly one, and the
+    // cell is the one under the column's header, so a re-sorted table still gives the right cell. Page only: a table
+    // inside a frame keeps the ordinary path.
+    if (spec.column && asObject(step.entity_binding).identifier && !asArray(asObject(step.identity_bundle).frame_chain).length) {
+      inputs[name] = await readRowCell(page, step, inputs, String(spec.column));
+      return;
     }
     try {
       await runLocatorStep(page, step, inputs, async locator => {
@@ -1304,13 +1319,29 @@ function looksNumeric(value) {
 // No rows at all is the same clear failure as an empty value, never an empty output.
 async function readExtractRows(loc, spec) {
   const max = Math.min(Math.max(parseInt(spec.max_rows, 10) || 50, 1), 500);
-  const got = await evalOn(loc, pageScripts.readRows, spec.below_heading === true ? { max, after: true } : max, SECONDARY_ACTION_TIMEOUT_MS);
+  const arg = spec.below_heading === true ? { max, after: true } : spec.whole_list === true ? { max, container: true } : max;
+  const got = await evalOn(loc, pageScripts.readRows, arg, SECONDARY_ACTION_TIMEOUT_MS);
   if (got === EVAL_TIMED_OUT || !got || !Array.isArray(got.rows) || !got.rows.length) {
     throw Object.assign(new Error("The table or list was found but it holds no rows to extract."), { badInput: true, emptyValue: true });
   }
   const width = Math.max(...got.rows.map((r) => r.length));
   const names = Array.from({ length: width }, (_, i) => (got.header && got.header[i]) || (width === 1 ? "Item" : `Column ${i + 1}`));
   return got.rows.map((r) => Object.fromEntries(names.map((n, i) => [n, r[i] === undefined ? "" : r[i]])));
+}
+
+async function readRowCell(page, step, inputs, column) {
+  const roots = await entityRoots([page], step, inputs);
+  if (roots.length !== 1) {
+    const wanted = interpolate(String(asObject(step.entity_binding).identifier), inputs).trim();
+    throw Object.assign(new Error(roots.several
+      ? `More than one row shows "${wanted}", so it is not clear which one to read.`
+      : `No row shows "${wanted}" on the page.`), { badInput: true, emptyValue: !roots.several });
+  }
+  const got = await evalOn(roots[0], pageScripts.cellByColumn, column, SECONDARY_ACTION_TIMEOUT_MS);
+  if (got === EVAL_TIMED_OUT || got == null || got === "") {
+    throw Object.assign(new Error(`The row was found but its "${column}" cell is missing or empty.`), { badInput: true, emptyValue: true });
+  }
+  return got;
 }
 
 const readExtract = (loc, spec, inputs) => (spec.shape === "rows" ? readExtractRows(loc, spec) : readExtractValue(loc, spec, inputs));

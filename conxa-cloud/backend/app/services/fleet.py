@@ -202,6 +202,8 @@ def _waiting(principal: Principal, slug: str) -> tuple[list[dict[str, Any]], dic
                 "since": int(float(row.get("published_at") or now) * 1000), "version": version}
         if is_fix:
             item["fix_id"] = fixes.fix_id(skill, version)
+        elif grp:
+            item["people"] = _group_people(principal.workspace_id, grp["group_id"])   # the release box says how many get it (UX-09)
         items.append(item)
     return items, n
 
@@ -322,8 +324,8 @@ def workflow_rows(principal: Principal, group: str, range_value: str) -> dict[st
         recs = by_skill.get(skill, [])
         c = counts(recs)
         word = workflow_word(recs, now)
-        if word == "healthy" and c["runs"] >= 2 and c["worked"] == 0 and c["failed"] >= 1:
-            word = "failing"   # two runs and none worked is not "Healthy", though too few runs to judge the fleet (BUG-08)
+        if word == "healthy" and c["worked"] == 0 and c["failed"] >= 1:
+            word = "failing"   # a row where nothing worked is never "Healthy", though too few runs to judge the fleet (BUG-08)
         rows.append({
             "skill_slug": skill, "name": known.get("workflow_name") or skill, "group_id": gid, "company": slug,
             "word": word, "runs": c["runs"], "worked": c["worked"], "needed_person": c["needed_person"],

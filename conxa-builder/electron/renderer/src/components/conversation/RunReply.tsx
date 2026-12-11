@@ -9,6 +9,7 @@ import { CardShell } from '@/components/conversation/parts'
 import { runBlock } from '@/api/myWorkflowsApi'
 import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
+import { PopupFields, REMEMBER_NOTE, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { startChatRun } from '@/lib/chatRun'
 import { useRunStore } from '@/store/runStore'
@@ -73,7 +74,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const here = active?.chat?.itemId === itemId
   // Only a run still going (or waiting for an answer) blocks another; a finished one is replaced (BUG-02).
   const blocked = Boolean(active && (active.status === 'running' || active.result?.ask))
-  const missing = found.inputs.some((i) => !i.optional && !values[i.name]?.trim())
+  const empty = found.inputs.filter((i) => !i.optional && !values[i.name]?.trim())
+  const missing = empty.length > 0
   const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill })
   const files = reply.files
   const read = async () => {
@@ -152,6 +154,9 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
         )}
         {blocked && active && <p role="status" className="text-xs text-[#8e8e8e]">{active.workflow.name} is still running. Press Stop on its card, or wait for it to finish.</p>}
         {starting && <p role="status" className="text-xs text-[#8e8e8e]">Starting…</p>}
+        {missing && !blocked && !starting && (
+          <p role="status" className="text-xs text-[#8e8e8e]">Fill in {empty.map((i) => i.label || i.name.replace(/_/g, ' ')).join(', ')} to run it.</p>
+        )}
         <div className="flex gap-2">
           <Button
             variant="brand"
@@ -183,7 +188,12 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
   const answer = useRunStore((s) => s.answer)
   const stop = useRunStore((s) => s.stop)
   const abandon = useRunStore((s) => s.abandon)
+  const [fills, setFills] = useState<Record<string, string>>({})
   if (!run) return null
+  // What this run was given, in the person's own words: a password never shows, a long value is cut (UX-19).
+  const given = run.workflow.inputs
+    .filter((i) => !i.sensitive && run.inputs[i.name]?.trim())
+    .map((i) => `${i.label || i.name.replace(/_/g, ' ')}: ${run.inputs[i.name].trim().slice(0, 80)}`)
   const finished = run.status === 'finished'
   const result = run.result
   const ask = result?.ask
@@ -209,13 +219,17 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
         meta="Paused"
         footer={<Button variant="ghost" size="sm" onClick={abandon}>Stop this run</Button>}
       >
+        {ask.fields?.length ? <div className="mb-3"><PopupFields fields={ask.fields} values={fills} onChange={setFills} /></div> : null}
         <ul className="space-y-1.5" role="radiogroup" aria-label={ask.title || 'Choose'}>
           {ask.choices.map((c) => (
             <li key={c.id}>
               {/* A button, not a never-checked radio: a click while the card redraws was dropped (BUG-18). */}
               <button type="button" role="radio" aria-checked={false}
                 className="flex w-full cursor-pointer items-start gap-2.5 rounded-[8px] border border-[var(--border-default)] px-3 py-2 text-left hover:bg-white/[0.04]"
-                onClick={() => void answer({ step_index: ask.step_index, choice: c.id })}>
+                onClick={() => {
+                  void answer({ step_index: ask.step_index, choice: c.id, fills: ask.fields?.length ? fills : undefined })
+                  setFills({})
+                }}>
                 <span aria-hidden className="mt-1 size-3 shrink-0 rounded-full border border-white/60" />
                 <span className="min-w-0">
                   <span className="block text-[var(--text-primary)]">{c.label}</span>
@@ -225,6 +239,8 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
             </li>
           ))}
         </ul>
+        {ask.signature && <p className="mt-2 text-xs text-[var(--text-meta)]">{REMEMBER_NOTE}</p>}
+        {given.length > 0 && <p className="mb-2 break-words text-xs text-[var(--text-secondary)]">This run uses — {given.join(' · ')}</p>}
         <div className="mt-3">{steps}</div>
       </CardShell>
     )
@@ -245,9 +261,11 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
       {steps}
       {run.stopState === 'failed' && !finished && <p role="status" className="mt-2 text-xs text-status-warn">Stop did not reach the run yet. Press Stop again in a moment.</p>}
       {finished && result && !result.ok && (result.reason || result.message) && <p role="status" className="mt-2 text-[var(--text-primary)]">{result.reason || result.message}</p>}
+      {finished && result?.ok && given.length > 0 && <p className="mt-2 break-words text-xs text-[var(--text-secondary)]">Used — {given.join(' · ')}</p>}
       {result && <RunOutputs message={result.message} />}
       {files.map((f) => <div key={f} className="mt-2"><SavedFile path={f} /></div>)}
       {warnings.map((w) => <p key={w} className="mt-1 text-xs text-status-warn">▲ {w}</p>)}
+      {finished && run.popupSent && <p role="status" className="mt-2 text-xs text-[var(--text-secondary)]">{SENT_NOTE}</p>}
     </CardShell>
   )
 }

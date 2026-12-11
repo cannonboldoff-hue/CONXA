@@ -51,6 +51,7 @@ export type AttentionItem = {
   count?: number
   fix_id?: string
   version?: string
+  people?: number
   run_id?: string
   app_name?: string
 }

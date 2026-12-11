@@ -546,14 +546,19 @@ class TestFlowMixin:
                          "step_key": key})
             push(step_total=entry.get("step_total"))
 
+        typed: dict[str, str] = {}  # what the person typed into a popup's boxes, from the last answer
+        taught: list[dict[str, Any]] = []  # popup answers given during this test; kept in the workflow when it ends
+
         def wait_decision(kind: str) -> str:
             ev = threading.Event()
             with _waiters_lock:
                 _waiters[workflow_id] = {"event": ev, "decision": None, "kind": kind}
             ev.wait(_DECISION_TIMEOUT_S)
             with _waiters_lock:
-                decision = (_waiters.pop(workflow_id, {}) or {}).get("decision")
-            return decision or "end_here"
+                waiter = _waiters.pop(workflow_id, {}) or {}
+            typed.clear()
+            typed.update(waiter.get("fills") or {})
+            return waiter.get("decision") or "end_here"
 
         def settle() -> None:
             """A step is only known to have finished when the next one starts or the run pauses."""
@@ -598,14 +603,19 @@ class TestFlowMixin:
             push(state="waiting_fork", fork={"title": fork.get("title"), "message": fork.get("message"),
                                              "choices": fork.get("choices"), "suggested": fork.get("suggested"),
                                              "unknown": fork.get("unknown"), "step_index": fork.get("step_index"),
-                                             "reason": fork.get("reason"), "native": bool(fork.get("native"))},
+                                             "reason": fork.get("reason"), "native": bool(fork.get("native")),
+                                             "fields": fork.get("fields") or []},
                  actions=["fork_choose", "end_here"])
             harness.log_event(thread, "Paused — a popup needs your decision", glyph="warn", sink=sink,
                               subject=str(fork.get("title") or "a popup"))
             decision = wait_decision("fork")
             if decision.startswith("fork:"):
                 push(state="running", fork=None, actions=["stop"])
-                return decision[len("fork:"):]
+                choice = decision[len("fork:"):]
+                if fork.get("signature") and choice != "__stop__":
+                    fork["fills"] = dict(typed)
+                    taught.append({"signature": fork["signature"], "choice": choice, "fills": fork["fills"]})
+                return choice
             return "__stop__"
 
         try:
@@ -630,6 +640,10 @@ class TestFlowMixin:
         finally:
             runtime_state.set_flags(workflow_id, testing=False)
 
+        kept = self._tf_keep_popup_answers(workflow, taught, rid) if taught and workflow is not None and workflow.skill_id else 0
+        if kept:
+            harness.log_event(thread, "I’ll answer that popup the same way next time", glyph="none", sink=sink)
+
         status = result.get("status")
         for r in rows:
             if r["status"] == "running":
@@ -638,8 +652,9 @@ class TestFlowMixin:
         if status == "passed":
             ran_destructive = any(r.get("destructive") and r["status"] == "done" for r in rows)
             outcome = result.get("outcome") or "done"
-            if outcome == "done" and workflow is not None and workflow.skill_id:
-                if self._tf_calibrate(workflow.skill_id, result.get("proof_steps") or []):
+            if workflow is not None and workflow.skill_id:
+                calibrated = outcome == "done" and self._tf_calibrate(workflow.skill_id, result.get("proof_steps") or [])
+                if calibrated or kept:
                     # Calibrating rewrote the skill after the test was reported with the old hash; report the pass again
                     # for the final one, or the cloud refuses the approval with "test_required".
                     from conxa_core.storage.workflow_store import get_workflow as _fresh_workflow
@@ -684,9 +699,11 @@ class TestFlowMixin:
                 paused.last_test_inputs = dict(inputs)
                 save_workflow(paused)
                 self._tf_mark_session_expired(paused, result.get("expired_apps"))
+            from conxa_compile.conversation.failure_summary import summarize
+
             names = ", ".join(str(a.get("name")) for a in result.get("expired_apps") or [] if a.get("name"))
             push(state="needs_sign_in", steps_ran=len(rows), seconds=elapsed,
-                 detail=f"Your saved sign-in to {names} has expired." if names else str(result.get("message") or "")[:300],
+                 detail=f"Your saved sign-in to {names} has expired." if names else summarize(str(result.get("message") or "")),   # plain, never the raw runtime text (UX-04)
                  actions=["test_again"])
             harness.log_event(thread, "Test paused — sign-in expired", glyph="warn", sink=sink,
                               subject="Nothing failed in the workflow")
@@ -869,6 +886,30 @@ class TestFlowMixin:
         except Exception:  # noqa: BLE001
             return False
 
+    def _tf_keep_popup_answers(self, workflow: Any, taught: list[dict[str, Any]], rid: str) -> int:
+        """Put the popup answers a person gave during a test into the workflow. One that changes or sends something is
+        left out, so that popup is asked about every time. Returns how many were kept."""
+        from conxa_compile.editor.workflow_mutations import add_popup_answer
+        from conxa_core.storage.json_store import read_skill, write_skill
+        from conxa_core.storage.workflow_store import invalidate_workflow_test_by_skill
+
+        doc = read_skill(workflow.skill_id)
+        kept = 0
+        for answer in taught if doc else []:
+            try:
+                doc = add_popup_answer(doc, answer["signature"], answer["choice"], answer.get("fills"))
+                kept += 1
+            except ValueError:
+                continue
+        if kept:
+            write_skill(workflow.skill_id, doc, keep_test=True)   # the answer was given in this very test: it still stands
+            try:
+                # Approve uploads the package already built, so build it again or the new version lacks the answer.
+                self.cmd_build_skill_package({"skill_slug": workflow.slug, "for_test": True}, rid)
+            except Exception:  # noqa: BLE001
+                invalidate_workflow_test_by_skill(workflow.skill_id)   # test again, which builds it
+        return kept
+
     @staticmethod
     def _tf_calibrate(skill_id: str, proof_steps: list[dict[str, Any]]) -> int:
         """Proof of Done: a clean test run shows which of each step's completion checks really fire on this site.
@@ -979,6 +1020,8 @@ class TestFlowMixin:
             if w is None:
                 raise _CommandError("not_waiting", "This test isn’t waiting for you any more.")
             w["decision"] = decision
+            fills = payload.get("fills")
+            w["fills"] = {str(k): str(v)[:500] for k, v in fills.items()} if isinstance(fills, dict) else {}
             w["event"].set()
         return {"ok": True}
 
@@ -1140,6 +1183,7 @@ class TestFlowMixin:
         from conxa_compile import release_state
 
         release_state.discard(workflow.id)  # a new version is with the admin; it is "waiting" again until released
+        release_state.note_sent(workflow.id)
         return {"submitted": True, "version": version}
 
     # ── settings ────────────────────────────────────────────────────────────────────────────

@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ChevronRight, Copy } from 'lucide-react'
 import type { StepEditorDTO, WorkflowResponse } from '@/types/workflow'
+import { errorMessage, removePopupAnswer } from '@/api/workflowApi'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SECTION_LABEL } from '@/lib/fieldStyles'
@@ -40,6 +42,36 @@ function statusClass(status: string | undefined) {
   return undefined
 }
 
+/** The popups this workflow answers by itself, because a person answered them once. Removing one makes it ask again. */
+function PopupAnswers({ answers, skillId }: { answers: NonNullable<WorkflowResponse['popup_answers']>; skillId: string }) {
+  const qc = useQueryClient()
+  return (
+    <section>
+      <p className={cn(SECTION_LABEL, 'pb-1.5')}>Popups this workflow answers</p>
+      {answers.map((a, index) => (
+        <div key={index} className="flex items-center justify-between gap-3 border-b border-white/8 py-[11px] text-sm">
+          <span className="min-w-0 text-zinc-200">
+            “{a.signature.title || 'A popup'}”: presses “{a.choice}”
+            {Object.entries(a.fills ?? {}).map(([box, text]) => <span key={box} className="block text-xs text-zinc-500">{box}: {text}</span>)}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              removePopupAnswer(skillId, index)
+                .then(() => qc.invalidateQueries({ queryKey: ['workflow', skillId] }))
+                .catch((e) => toast.error(errorMessage(e, 'It could not be removed.')))
+            }
+          >
+            Remove
+          </Button>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 /**
  * Support/Conxa-engineer tier — integrity hashes, compile telemetry, and policy versioning that
  * are correctly kept out of an approver's way but shouldn't be entirely invisible either. Fed
@@ -57,6 +89,8 @@ export function DiagnosticsPanel({ workflow, currentStep, skillId, version }: Pr
 
   return (
     <div className="space-y-6">
+      {skillId && workflow.popup_answers?.length ? <PopupAnswers answers={workflow.popup_answers} skillId={skillId} /> : null}
+
       <section>
         <p className={cn(SECTION_LABEL, 'pb-1.5')}>Compile report</p>
         <Row label="Status" value={<span className={statusClass(health.status)}>{health.status || '—'}</span>} />

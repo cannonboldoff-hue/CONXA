@@ -90,3 +90,9 @@ def test_versions_list_marks_ai_fixes():
     by = {r["version"]: r for r in rows}
     assert by["1.0.0"]["origin"] == "recorded" and by["1.0.0"]["fix_id"] is None
     assert by["1.0.1"]["origin"] == "ai_fix" and by["1.0.1"]["fix_id"] == "pay@1.0.1"
+
+
+def test_a_row_where_nothing_worked_is_never_healthy():
+    _live()
+    _run(ok=False, ago_s=2 * 86400)   # one old failure: too few runs to judge the fleet, yet not "Healthy" (BUG-08)
+    assert _get(f"/workflows/summary?group={SALES}")["rows"][0]["word"] == "failing"

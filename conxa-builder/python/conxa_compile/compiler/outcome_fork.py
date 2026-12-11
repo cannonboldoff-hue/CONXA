@@ -30,6 +30,9 @@ from typing import Any
 from conxa_compile.compiler.action_policy import no_recovery_block
 from conxa_compile.editor.overlay_identity import bundle_from_descriptor
 from conxa_core.models.skill_spec import IdentitySignal, SkillStep
+from conxa_core.popup_answers import CONSEQUENTIAL_RE as _CONSEQUENTIAL_RE
+from conxa_core.popup_answers import PURE_DISMISS as _PURE_DISMISS
+from conxa_core.popup_answers import is_irreversible_label, may_replay  # noqa: F401 -- used by callers of this module
 
 FORK_INTENT = "handle_popup_decision"
 DEFAULT_TIMEOUT_MS = 4000
@@ -37,21 +40,10 @@ DEFAULT_TIMEOUT_MS = 4000
 # Fork-local on purpose. Widening compiler/destructive_semantics' global token list would make
 # "Replace" in a find-and-replace screen look destructive everywhere; here the word only matters
 # because it is a button inside a popup that is asking the person to choose.
-_CONSEQUENTIAL_RE = re.compile(
-    r"\b(replace|overwrite|discard|delete|remove|erase|override|permanently|"
-    r"don'?t save|do not save|revoke|reset|clear all)\b",
-    re.IGNORECASE,
-)
 _CONSENT_RE = re.compile(
     r"\b(cookie|cookies|consent|gdpr|privacy|accept all|reject all|manage preferences|onetrust)\b",
     re.IGNORECASE,
 )
-# Buttons that only ever mean "go away". A dialog made of nothing but these is dismissable, not a
-# decision.
-_PURE_DISMISS = frozenset({
-    "close", "cancel", "dismiss", "no thanks", "not now", "skip", "later", "maybe later", "x", "×",
-})
-
 # A tray showing work in flight (Drive's "Uploading 1 item" with Minimize / Close / Cancel all) has
 # several buttons but none of them answers a question. Mirrors runtime/app/fork.js::isProgressSurface,
 # pinned by decision_surface_cases.json.
@@ -147,21 +139,6 @@ def classify_dialog(ctx: Any) -> str:
     if is_progress_surface(ctx):
         return DISMISSABLE
     return DECISION
-
-
-# A button that, once pressed, cannot be taken back or that spends / sends / publishes. A popup with
-# any of these is NEVER answered by an agent (EXEC-49 P5): the run stops instead. Mirrors
-# runtime/app/fork.js::isIrreversibleLabel, pinned by decision_surface_cases.json. Wrongly matching
-# only ever stops a run, so the list errs wide ("Order by" counts).
-_IRREVERSIBLE_RE = re.compile(
-    r"\b(delete|remove|erase|permanently|pay|buy|purchase|order|checkout|send|submit|publish|"
-    r"transfer|revoke)\b",
-    re.IGNORECASE,
-)
-
-
-def is_irreversible_label(label: Any) -> bool:
-    return bool(_IRREVERSIBLE_RE.search(str(label or "")))
 
 
 # Surface classes (docs/Popup-and-State-Handling.md §3). Least to most cautious: when a surface fits

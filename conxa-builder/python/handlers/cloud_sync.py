@@ -246,9 +246,20 @@ class CloudSyncMixin:
             reply = self.cmd_my_submissions({}, "")
         except Exception:  # noqa: BLE001 -- a release lookup must never fail a sync; the last known state stays
             return
-        local = [(wf.id, getattr(wf, "slug", "") or "") for wf in list_workflows()]
-        release_state.replace(release_state.from_submissions(reply, local))
+        workflows = list_workflows()
+        local = [(wf.id, getattr(wf, "slug", "") or "") for wf in workflows]
+        before = release_state._read() if release_state._path().exists() else None   # the first look only remembers
+        now = release_state.from_submissions(reply, local)
+        release_state.replace(now)
+        if before is not None and getattr(self, "_notify", None):
+            for wf in workflows:
+                if wf.id in now and wf.id not in before:   # the admin released what this person approved (UX-03)
+                    self._notify("workflow_released", f"{getattr(wf, 'name', '') or 'Your workflow'} is released to its group.",
+                                 "/my-workflows", f"released_by_admin:{wf.id}")
         release_state.replace_archived(release_state.archived_from_submissions(reply, local))
+        sent = release_state.sent_from_submissions(reply, local)
+        if sent is not None:
+            release_state.replace_sent(sent)
 
     def cmd_sync_resolve(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         bundle_id = str(payload.get("bundle_id") or "")

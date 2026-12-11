@@ -996,6 +996,28 @@ def generate_questions(
             step_keys_=[keys[i]], step_name=name, position=place,
         ))
 
+    # 2e ─ a cell read from a table, in the row picked by its words: always that row, or the row for a name given each
+    #      run (BUG-20)? The row is bound by code and active; only the person's answer turns its text into an input.
+    for i, s in enumerate(steps):
+        eb = s.get("entity_binding")
+        ex = s.get("extract") if isinstance(s.get("extract"), dict) else {}
+        ident = str(eb.get("identifier") or "").strip() if isinstance(eb, dict) else ""
+        if (_action_name(s) != "extract" or not ex.get("column") or not ident or "{{" in ident
+                or not eb.get("container_selector") or eb.get("confirmed")):
+            continue
+        name, column = step_name(s), str(ex["column"])
+        out.append(_question(
+            "pick_match", f"pick_match:{keys[i]}", f"Should it always read the row with “{ident[:60]}”?",
+            f"While recording, “{name}” read the {column} of the row that shows “{ident[:60]}”. If it should always be that "
+            f"row, say yes. If it should read the row for a name that is given each time, choose the second answer: whoever "
+            f"runs it types the name. If no row shows it, or more than one does, it stops instead of guessing.{_twin_rows_sentence(eb, doc)}",
+            [
+                {"id": "yes", "label": "Yes, always that row", "detail": f"Reads the {column} of the row with “{ident[:60]}”."},
+                {"id": "input", "label": "No, the row for a name I type each time", "detail": f"Whoever runs it types the name; it reads the {column} of that row."},
+            ],
+            step_keys_=[keys[i]], step_name=name, read_row=True, row_text=ident,
+        ))
+
     # 3 ─ typed values: fixed, or an input the person running it fills in?
     candidates: list[dict[str, Any]] = []
     for i, s in enumerate(steps):
@@ -1073,6 +1095,10 @@ def generate_questions(
             why += " It only read a short heading or a word or two. If you meant the table or list under it, choose the table below."
             choices.insert(1, {"id": "table", "label": "I meant the table or list under it",
                                "detail": "It will read every row of the table or list just below that heading."})
+        if hint.get("list_item"):
+            why += " It read one item out of a list. If you meant every item of the list, choose the list below."
+            choices.insert(1, {"id": "list", "label": "I meant the whole list",
+                               "detail": "It will read every item of that list, whatever you search for."})
         out.append(_question(
             "output", f"output:{keys[i]}", f"Show the {what} \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?" if what
             else f"Show \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?",
@@ -1822,6 +1848,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         if answer.get("choice") == "table":
             ops.append({"op": "widen_read_to_rows", "step_key": keys[0]})
             return ops, f"Reads the table or list under \u201c{question.get('output_name') or 'the heading'}\u201d"
+        if answer.get("choice") == "list":
+            ops.append({"op": "widen_read_to_rows", "step_key": keys[0], "whole_list": True})
+            return ops, "Reads the whole list, not one item of it"
         return ops, f"Shown to the user as \u201c{question.get('output_name') or 'the result'}\u201d"
 
     if kind == "confirm":
@@ -1844,6 +1873,12 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         return ops, "Needs the right row chosen in the editor"
 
     if kind == "pick_match":
+        if question.get("read_row"):
+            if answer.get("choice") == "input":
+                ops.append({"op": "parameterize", "literal": question["row_text"], "name": "row_name", "default": question["row_text"]})
+                return ops, "Reads the row for the name it is given each time"
+            ops.append({"op": "patch", "step_key": keys[0], "patch": {"entity_binding": {"confirmed": True}}})
+            return ops, f"Always reads the row with \u201c{str(question.get('row_text') or '')[:60]}\u201d"
         nth = _ORDINALS[question["position"] - 1] if question.get("position") else ""
         if answer.get("choice") == "yes":
             ops.append({"op": "patch", "step_key": keys[0], "patch": {"entity_binding": {"confirmed": True}}})

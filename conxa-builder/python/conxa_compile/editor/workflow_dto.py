@@ -812,6 +812,7 @@ def build_workflow_response(skill_id: str, document: dict[str, Any], *, asset_ba
         asset_base_url=asset_base_url,
         intent_graph=intent_graph,
         compile_health=_compile_health(document, meta, skill_id),
+        popup_answers=list(document.get("popup_answers") or []),
     )
 
 

@@ -23,7 +23,7 @@ export function useRunInChat() {
     mutationFn: openRunChat,
     onSuccess: ({ chat_id }) => {
       void qc.invalidateQueries({ queryKey: ['chats'] })
-      navigate(`/chat/${chat_id}`)
+      navigate(`/chat/${chat_id}`, { state: { opened: true } })   // Run pressed: auto approve may start it at once (UX-01)
     },
     onError: (e) => toast.error(errorMessage(e, 'The chat could not be opened.')),
   })

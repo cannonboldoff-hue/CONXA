@@ -4,7 +4,7 @@ import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
 import { settleLines, upsertLine, type RunLine } from '@/lib/runLog'
 import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
 
-export type RunResult = { ok: boolean; message: string; reason?: string; ask?: RunAsk }
+export type RunResult = { ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean }
 
 /** The one run the person started from My workflows or Chat on this computer, until they press Done. */
 type ChatCard = { itemId: string; onSuccess: (result: RunResult) => void }
@@ -23,6 +23,8 @@ export type ActiveRun = {
   stopState?: 'stopping' | 'failed'
   chat?: ChatCard
   result?: RunResult
+  /** A popup answer from this run is now waiting for the admin. */
+  popupSent?: boolean
 }
 
 export const workflowKey = (w: { workspace_id: string; skill: string }) => `${w.workspace_id}\u0000${w.skill}`
@@ -43,7 +45,7 @@ async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkf
   try {
     const result = await runMyWorkflow(w, inputs, answer, logId)
     set((s) => (s.active?.logId !== logId ? {} : {
-      active: { ...s.active, status: 'finished', result, lines: settleLines(s.active.lines, result.ask ? 'needs_you' : result.ok ? 'done' : 'failed') },
+      active: { ...s.active, status: 'finished', result, popupSent: s.active.popupSent || result.popup_sent, lines: settleLines(s.active.lines, result.ask ? 'needs_you' : result.ok ? 'done' : 'failed') },
     }))
     const now = useRunStore.getState().active
     if (result.ok && !result.ask && now?.logId === logId) now.chat?.onSuccess(result)

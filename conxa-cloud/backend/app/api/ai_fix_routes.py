@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from conxa_core.db import db_get, db_list_kv, db_set
+from conxa_core.popup_answers import with_answer
 from conxa_core.workspace import workspace_dir_slug
 
 from app.api.deps import current_principal
@@ -65,8 +66,88 @@ def _next_version(slug: str, skill_slug: str, base: str) -> str:
             return f"{major}.{minor}.{patch}"
 
 
+def _require_may_run(principal: Any, group_id: str) -> None:
+    """Anyone who may run this workflow may send a fix or a popup answer for it; being allowed to build is not required."""
+    if not access.may_run(principal, principal.workspace_id) or not (access.is_admin(principal) or "run" in access.group_perms(principal, group_id)):
+        raise HTTPException(status_code=403, detail="not_allowed_to_run_workflow")
+
+
 def _exec_path(files: dict[str, bytes]) -> str:
     return next((p for p in files if p.endswith("/execution.json") or p == "execution.json"), "")
+
+
+class PopupAnswerBody(BaseModel):
+    skill_slug: str = Field(..., min_length=1, max_length=64)
+    signature: dict[str, Any]
+    choice: str = Field(..., min_length=1, max_length=120)
+    fills: dict[str, str] = Field(default_factory=dict)
+
+
+def _popup_note(answer: dict[str, Any]) -> str:
+    typed = "".join(f', and type "{text[:80]}" in "{box}"' for box, text in answer["fills"].items())
+    return f'On the popup "{answer["signature"]["title"] or "with no title"}" press "{answer["choice"]}"{typed}'
+
+
+@router.post("/{installer_version}/popup-answers")
+def post_popup_answer(installer_version: str, body: PopupAnswerBody, request: Request) -> dict[str, Any]:
+    """Someone answered a popup nobody recorded during a run. It becomes a new version that waits for the admin; the
+    only thing it adds is that answer. A version already waiting is kept: the answer is added on top of it."""
+    validate_installer_version(installer_version)
+    principal = current_principal(request)
+    slug = workspace_dir_slug(principal.workspace_id)
+    skill_slug = body.skill_slug.strip()
+    row = _known_skill_row(slug, skill_slug)
+    if row is None:
+        raise HTTPException(status_code=404, detail="skill_not_found")
+    group_id = _skill_group_id(slug, skill_slug) or access.DEFAULT_GROUP_ID
+    _require_may_run(principal, group_id)
+    stable = release_channel.get_stable_version(slug, skill_slug)
+    if not stable:
+        raise HTTPException(status_code=409, detail="popup_answer_not_released")
+
+    ns = skillpack_versions_ns(slug, skill_slug)
+    waiting = next((r for _k, r in db_list_kv(ns) if isinstance(r, dict) and r.get("status") == "ready"), None)
+    base = str(waiting["version"]) if waiting else stable
+    base_files = read_release_snapshot(slug, skill_slug, base)
+    path = next((p for p in base_files if p.endswith("/manifest.json") or p == "manifest.json"), "")
+    if not path:
+        raise HTTPException(status_code=409, detail="release_snapshot_unavailable")
+    manifest = json.loads(base_files[path].decode("utf-8"))
+    try:
+        answers = with_answer(manifest.get("popup_answers"), body.signature, body.choice, body.fills)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except TypeError:
+        raise HTTPException(status_code=422, detail="popup_signature_required") from None
+    if answers[0] in (manifest.get("popup_answers") or []):   # another computer already sent the same answer
+        return {"version": base, "status": "already_waiting" if waiting else "already_live"}
+
+    version = _next_version(slug, skill_slug, base)
+    manifest = {**manifest, "popup_answers": answers, **({"version": version} if "version" in manifest else {})}
+    files = {**base_files, path: json.dumps(manifest, ensure_ascii=False).encode("utf-8")}
+    note = _popup_note(answers[0])
+    who = {"user_id": principal.user_id, "email": principal.email, "name": principal.name}
+    kept = waiting or {
+        "slug": slug, "skill_slug": skill_slug, "release_notes": "", "group_id": group_id,
+        "workflow_id": row.get("workflow_id", ""), "tests_passed": False, "workspace_id": principal.workspace_id,
+        "owner_user_id": principal.user_id, "published_by": who, "origin": "popup_answer",
+    }
+    write_release_snapshot(slug, skill_slug, version, files)
+    db_set(ns, version, {
+        **kept, "version": version, "published_at": time.time(), "status": "ready", "is_latest": False,
+        "release_notes": " · ".join(n for n in (kept.get("release_notes"), note) if n),
+        "popup_notes": [*(kept.get("popup_notes") or []), f"{note} (answered by {principal.name or principal.email or 'someone'})"],
+        "file_count": len(files), "size_bytes": sum(len(v) for v in files.values()),
+        "artifact_sha256": hashlib.sha256(b"".join(k.encode() + v for k, v in sorted(files.items()))).hexdigest(),
+    })
+    if waiting:
+        db_set(ns, base, {**waiting, "status": "superseded"})
+    add_audit_event(principal, "popup_answer_submitted", resource_type="skill_pack", resource_id=slug,
+                    metadata={"skill_slug": skill_slug, "version": version, "from": base})
+    notices.add(principal.workspace_id, "workflow_waiting",
+                f"A popup answer for {row.get('workflow_name') or 'a workflow'} is waiting for your release.",
+                f"/workflows/{group_id}/{skill_slug}?tab=versions", f"popup:{slug}:{skill_slug}:{version}")
+    return {"version": version, "status": "waiting_for_admin"}
 
 
 @router.post("/{installer_version}/ai-fixes")
@@ -79,9 +160,7 @@ def post_ai_fix(installer_version: str, body: AiFixBody, request: Request) -> di
     if row is None:
         raise HTTPException(status_code=404, detail="skill_not_found")
     group_id = _skill_group_id(slug, skill_slug) or access.DEFAULT_GROUP_ID
-    # Anyone who may run this workflow may send a fix for it; being allowed to build is not required.
-    if not access.may_run(principal, principal.workspace_id) or not (access.is_admin(principal) or "run" in access.group_perms(principal, group_id)):
-        raise HTTPException(status_code=403, detail="not_allowed_to_run_workflow")
+    _require_may_run(principal, group_id)
 
     stable = release_channel.get_stable_version(slug, skill_slug)
     if not stable or stable != body.base_version:

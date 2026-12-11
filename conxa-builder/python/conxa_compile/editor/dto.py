@@ -258,6 +258,8 @@ class WorkflowResponse(BaseModel):
     # required_runtime, compiler_policy_version, structural_fingerprint_present} — a
     # workflow-level compile-health summary derived from document["compile_report"] + meta.
     compile_health: dict[str, Any] = Field(default_factory=dict)
+    # How a person answered popups nobody recorded: {signature, choice, fills}. Changed only by removing one.
+    popup_answers: list[dict[str, Any]] = Field(default_factory=list)
 
 
 # StepEditorDTO.branch_steps is a self-reference; resolve the forward ref now that the class

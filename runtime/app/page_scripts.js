@@ -358,7 +358,16 @@ function readRows(start, limit) {
   const after = typeof limit === "object" && limit && limit.after === true;
   const listIn = (n) => (n.tagName === "TABLE" || n.tagName === "UL" || n.tagName === "OL" ? n
     : n.querySelector ? n.querySelector("table") || n.querySelector("ul") || n.querySelector("ol") : null);
+  const container = typeof limit === "object" && limit && limit.container === true;
   let el = start;
+  if (container) {
+    // A read pointed at one item of a repeated list (one search result): the list is the nearest ancestor whose parent
+    // holds three or more look-alike items of that kind. shortcut: fewer than three results reads nothing; widen when seen.
+    const sig = (c) => c.tagName + "." + (typeof c.className === "string" ? c.className : "");
+    for (let n = start; n && n.parentElement; n = n.parentElement) {
+      if (Array.from(n.parentElement.children).filter((c) => sig(c) === sig(n)).length >= 3) { el = n.parentElement; break; }
+    }
+  }
   if (after) {
     search: for (let n = start, depth = 0; n && depth < 4; n = n.parentElement, depth++) {
       for (let sib = n.nextElementSibling; sib; sib = sib.nextElementSibling) {
@@ -398,6 +407,19 @@ function readRows(start, limit) {
   }
   rows = rows.filter((r) => r.some(Boolean));
   return { header, rows: rows.slice(0, maxRows), total: rows.length };
+}
+
+// The text of one row's cell under a named column header ("Email"), for a read that is "this column of the row that
+// shows the typed name" (BUG-20). null when the row is not in a table or no header carries the name. Runs in the page.
+function cellByColumn(row, column) {
+  const norm = (t) => String(t == null ? "" : t).replace(/\s+/g, " ").trim().toLowerCase();
+  const text = (n) => (n.innerText != null ? n.innerText : n.textContent);
+  const table = row.closest ? row.closest("table") : null;
+  const head = table && (table.querySelector("thead tr") || table.querySelector("tr"));
+  if (!head) return null;
+  const at = Array.from(head.children).findIndex((c) => norm(text(c)) === norm(column));
+  const cell = at >= 0 ? row.children[at] : null;
+  return cell ? String(text(cell)).replace(/\s+/g, " ").trim() : null;
 }
 
 // Cheap, deterministic snapshot of page shape used only to answer "did anything happen" for the
@@ -564,9 +586,24 @@ function dialogProbe() {
         id: el.id || "",
       };
     });
-  const hasFields = !!dlg.querySelector(
-    'input:not([type="button"]):not([type="submit"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable="true"]'
-  );
+  const FIELD_SEL = 'input:not([type="button"]):not([type="submit"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable="true"]';
+  const hasFields = !!dlg.querySelector(FIELD_SEL);
+  // The popup's text boxes, by the words a person sees on them. What is in them is never read.
+  const fields = [];
+  let hasPassword = false;
+  let otherFields = false;
+  for (const el of Array.from(dlg.querySelectorAll(FIELD_SEL)).filter(visible)) {
+    const tag = el.tagName.toLowerCase();
+    const kind = tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : tag;
+    if (kind === "password") { hasPassword = true; continue; }
+    const named = clean((el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute("aria-label"));
+    const label = named || clean(el.getAttribute("placeholder"));
+    if (!["text", "email", "number", "tel", "url", "search", "textarea"].includes(kind) || !label || label.length > 120) {
+      otherFields = true;
+      continue;
+    }
+    fields.push({ label, kind, by: named ? "label" : "placeholder" });
+  }
   // Facts about what kind of surface this is. They never decide anything on their own; they let a
   // failure say "a progress panel was on screen" instead of "a popup", and keep the picture honest.
   const modal = isModal(dlg);
@@ -605,7 +642,7 @@ function dialogProbe() {
   const blocks_reason = measured.why;
   const live =!!dlg.closest('[aria-live]:not([aria-live="off"]),[role="status"],[role="alert"],[role="log"]');
   const progress = !!dlg.querySelector('[role="progressbar"],progress,[aria-busy="true"]');
-  return { title: title.slice(0, 120), text: clean(dlg.innerText).slice(0, 300), controls, hasFields, modal, blocks, blocks_reason, live, progress };
+  return { title: title.slice(0, 120), text: clean(dlg.innerText).slice(0, 300), controls, hasFields, fields, hasPassword, otherFields, modal, blocks, blocks_reason, live, progress };
 }
 
 // A spot where a resting pointer cannot open anything: a point that reaches the page itself (or inert text), outside any
@@ -1346,6 +1383,7 @@ module.exports = {
   getScrollY,
   readFieldValue,
   readRows,
+  cellByColumn,
   revealHoverPoints,
   armClickWitness,
   readClickWitness,

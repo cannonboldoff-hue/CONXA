@@ -197,6 +197,9 @@ def _extract_fork_pause(result: dict[str, Any]) -> dict[str, Any] | None:
             # (here: Studio's own model, with "let AI answer" on). Absent on older engines = human-only.
             "agent": bool(fork.get("agent")) and fork.get("requires_human") is False,
             "native": bool(fork.get("native")),  # the page's own OK/Cancel box, still open on the parked run
+            # An unrecorded popup's text boxes, and which popup it is (kept with the person's answer).
+            "fields": [f for f in fork.get("fields") or [] if isinstance(f, dict) and f.get("label")],
+            "signature": fork.get("signature") if isinstance(fork.get("signature"), dict) else None,
             "choices": [{"id": str(c["id"]), "label": str(c.get("label") or c["id"]), "role": str(c.get("role") or "")} for c in choices],
         }
     return None
@@ -519,7 +522,8 @@ def _drive_runtime_pauses(
                 return result, {"step_index": fork["step_index"], "step_intent": fork["title"],
                                 "remaining": 0, "run_id": "", "declined": True}
             run_args = {**run_args, "resume_from": fork["step_index"],
-                        "review_results": {str(fork["step_index"]): {"choice": choice, **({"by": "person"} if by_person else {})}}}
+                        "review_results": {str(fork["step_index"]): {"choice": choice, **({"by": "person"} if by_person else {}),
+                                                                     **({"fills": fork["fills"]} if fork.get("fills") else {})}}}
             result = call(run_args)
             continue
         return result, None
