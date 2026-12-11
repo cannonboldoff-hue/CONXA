@@ -11,7 +11,6 @@ import {
   overviewSentence,
   runTitle,
   versionAnswer,
-  workflowStatus,
 } from "../src/dashboard/narrative.ts";
 
 test("failureLabel maps runtime codes and never hides unknown ones", () => {
@@ -19,13 +18,6 @@ test("failureLabel maps runtime codes and never hides unknown ones", () => {
   assert.equal(failureLabel(null), "Unknown reason");
   assert.equal(failureLabel("unknown"), "Unknown reason");
   assert.equal(failureLabel("review_resume_refused"), "Review resume refused");
-});
-
-test("workflowStatus: failing beats slipping, a new workflow is not slipping", () => {
-  assert.equal(workflowStatus({ success_rate: 72, success_rate_delta: 5 }), "failing");
-  assert.equal(workflowStatus({ success_rate: 94, success_rate_delta: -3 }), "slipping");
-  assert.equal(workflowStatus({ success_rate: 94, success_rate_delta: -2.9 }), "healthy");
-  assert.equal(workflowStatus({ success_rate: 99, success_rate_delta: null }), "healthy");
 });
 
 test("kpiMeaning reads direction per metric", () => {

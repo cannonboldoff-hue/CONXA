@@ -62,7 +62,7 @@ export function UsageSection() {
             <tbody>
               {breakdownQ.data.rows.map((row) => (
                 <tr key={row.key} className="border-b border-white/8">
-                  <td className="py-2">{by === 'channel' ? (CHANNELS[row.key] ?? row.key) : row.key}</td>
+                  <td className="py-2">{by === 'channel' ? (CHANNELS[row.key] ?? row.key) : by === 'user' && row.name ? `${row.name} · ${row.key}` : row.key}</td>
                   <td className="py-2 text-right tabular-nums">{millions(row.tokens)}</td>
                 </tr>
               ))}

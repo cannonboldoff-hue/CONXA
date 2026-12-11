@@ -75,6 +75,8 @@ export type SubscriptionResponse = {
 
 export type AuditEvent = {
   actor?: string
+  /** The person's name, when the company's list of people has one (BUG-09). */
+  actor_name?: string
   id: string
   workspace_id: string
   user_id: string

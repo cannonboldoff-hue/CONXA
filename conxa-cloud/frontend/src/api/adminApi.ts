@@ -4,13 +4,13 @@ import type { EntitlementMeter } from '@/api/productApi'
 // Contracts C-1..C-22 of docs/Cloud-Dashboard-UIUX-Plan.md section 3. Field names are the contract.
 
 export type Range = '7d' | '30d' | '90d'
-export type HealthWord = 'healthy' | 'slipping' | 'failing'
+export type HealthWord = 'healthy' | 'slipping' | 'failing' | 'no_runs'
 export type GroupWord = 'healthy' | 'needs_you' | 'failing'
 export type Trigger = 'manual' | 'chat' | 'scheduled' | 'list'
 export type FailureType =
   | 'element_moved' | 'popup' | 'sign_in' | 'wrong_tab' | 'slow_or_unreachable' | 'layout' | 'unconfirmed'
   | 'input' | 'ambiguous' | 'not_found' | 'file_not_downloaded' | 'unanswered' | 'human_check'
-  | 'stopped_by_person' | 'website_fault' | 'unknown'
+  | 'stopped_by_person' | 'stopped_safely' | 'website_fault' | 'unknown'
 
 const send = <T>(path: string, method: string, body?: unknown): Promise<T> =>
   apiFetch(path, {
@@ -244,7 +244,9 @@ export type Impact = {
     hours: number
     value: number
   }[]
-  excluded: { skill_slug: string; group_id: string; name: string }[]
+  excluded: { skill_slug: string; group_id: string; name: string; runs_worked?: number }[]
+  /** Runs that worked but had no by-hand time set, so they add no hours (UX-32). */
+  runs_uncounted?: number
 }
 export const fetchImpact = (range: Range) => get<Impact>(`/impact${qs({ range })}`)
 

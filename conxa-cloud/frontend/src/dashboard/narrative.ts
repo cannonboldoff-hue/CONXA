@@ -55,14 +55,6 @@ export function failureLabel(code: string | null | undefined): string {
 export const FAILING_BELOW = 80
 export const SLIPPING_DROP = 3
 
-export type WorkflowStatus = 'failing' | 'slipping' | 'healthy'
-
-export function workflowStatus(row: Pick<TrackingWorkflowRow, 'success_rate' | 'success_rate_delta'>): WorkflowStatus {
-  if (row.success_rate < FAILING_BELOW) return 'failing'
-  if (row.success_rate_delta !== null && row.success_rate_delta <= -SLIPPING_DROP) return 'slipping'
-  return 'healthy'
-}
-
 // ── KPI meaning ──────────────────────────────────────────────────────────────────────────
 
 const KPI_WORDS: Record<string, [rising: string, falling: string]> = {
@@ -139,17 +131,6 @@ export function healingSummary(cascade: Pick<TrackingCascade, 'entered_recovery'
 }
 
 // ── Workflows ────────────────────────────────────────────────────────────────────────────
-
-export function workflowsSummary(rows: Array<Pick<TrackingWorkflowRow, 'success_rate' | 'success_rate_delta'>>): Phrase {
-  if (!rows.length) return ['No workflows ran in this period.']
-  const count = { healthy: 0, slipping: 0, failing: 0 }
-  for (const row of rows) count[workflowStatus(row)] += 1
-  return [
-    `${plural(rows.length, 'workflow')} ran. `,
-    { strong: `${num(count.healthy)} healthy` },
-    `, ${num(count.slipping)} slipping, and ${num(count.failing)} failing.`,
-  ]
-}
 
 export function workflowsAnswer(rows: Array<Pick<TrackingWorkflowRow, 'workflow' | 'success_rate_delta'>>): string {
   const worst = rows

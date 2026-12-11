@@ -77,7 +77,7 @@ export function ImpactPage() {
         ) : q.isError || !d ? (
           <ErrorBlock title="We could not load your impact." error={q.error} onRetry={() => q.refetch()} />
         ) : d.runs_worked === 0 ? (
-          <p className="text-sm text-zinc-300">No finished runs yet. Once your team runs a workflow, the hours saved appear here.</p>
+          <p className="text-sm text-zinc-300">{d.runs_uncounted ? `${d.runs_uncounted.toLocaleString('en-IN')} runs worked, but no workflow has its by-hand time set yet. Set it to see hours saved.` : 'No finished runs yet. Once your team runs a workflow, the hours saved appear here.'}</p>
         ) : (
           <>
             <section aria-label="Saved" className="space-y-6">
@@ -86,7 +86,7 @@ export function ImpactPage() {
                 <div><p className="text-5xl font-semibold tabular-nums text-zinc-50">{hours(d.hours_saved)} hours</p><p className="mt-1 text-sm text-zinc-400">of work done</p></div>
                 <div><p className="text-5xl font-semibold tabular-nums text-zinc-50">{money(d.value_amount, d.currency)}</p><p className="mt-1 text-sm text-zinc-400">at {money(d.hourly_rate, d.currency)} an hour</p></div>
               </div>
-              <p className="text-sm text-zinc-400">{d.runs_worked.toLocaleString('en-IN')} runs worked · {hours(d.hours_per_day)} hours a day on average</p>
+              <p className="text-sm text-zinc-400">{d.runs_worked.toLocaleString('en-IN')} runs counted{d.runs_uncounted ? ` (${d.runs_uncounted.toLocaleString('en-IN')} more worked but have no by-hand time set)` : ''} · {hours(d.hours_per_day)} hours a day on average</p>
               <div className="flex items-center gap-4"><Sparkline values={d.monthly.map((m) => m.hours)} width={320} height={40} color="currentColor" className="text-zinc-400" /><p className="text-sm text-zinc-300">Saved per month</p></div>
             </section>
 

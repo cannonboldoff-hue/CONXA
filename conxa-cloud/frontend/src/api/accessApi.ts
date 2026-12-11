@@ -77,7 +77,7 @@ export const restoreGroup = (groupId: string) => send(`/groups/${e(groupId)}/res
 export const rejectVersion = (skillSlug: string, version: string, reason: string) =>
   send(`/workflows/v2/releases/${e(version)}/reject?skill_slug=${e(skillSlug)}`, 'POST', { reason })
 
-export type Breakdown = { period: string; by: string; rows: { key: string; tokens: number }[] }
+export type Breakdown = { period: string; by: string; rows: { key: string; tokens: number; name?: string }[] }
 export const fetchBreakdown = (by: 'user' | 'group' | 'workflow' | 'channel') =>
   get<Breakdown>(`/usage/breakdown?by=${by}`)
 

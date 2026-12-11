@@ -184,12 +184,13 @@ const RUN_WHY: Record<string, string> = {
   unconfirmed: 'it could not confirm the work finished',
   input: 'an input was missing or wrong',
   stopped_by_person: 'it was stopped',
+  stopped_safely: 'it stopped itself to stay safe',
 }
 
 /** One plain sentence for a run event, or null for any other event (which keeps its badge and details). */
 export function runSentence(event: AuditEvent): string | null {
   const meta = (event.metadata ?? {}) as Record<string, unknown>
-  const who = event.actor ?? 'Someone'
+  const who = event.actor_name ?? event.actor ?? 'Someone'
   const flow = `“${String(meta.skill ?? event.resource_id ?? 'a workflow')}”`
   const code = String(meta.kind || meta.reason || '')
   const why = RUN_WHY[code] ? `: ${RUN_WHY[code]}` : ''
@@ -207,6 +208,11 @@ export function runSentence(event: AuditEvent): string | null {
       return `${who}’s run of ${flow} did not finish${why}${test}.`
     case 'run_finished':
       return meta.result === 'failed' ? `${who}’s run of ${flow} did not finish${why}.` : `${who}’s run of ${flow} finished.`
+    case 'ai_job': {
+      const job = ({ chat: 'a chat message', compile: 'building a workflow', edit: 'an edit', list_match: 'matching list columns', ai_fix: 'a fix' } as Record<string, string>)[String(meta.job)] ?? 'a job'
+      const at = Number(meta.started_at) > 0 ? ` at ${formatEpochDateTime(Number(meta.started_at))}` : ''
+      return `${who} used the ${String(meta.source) === 'company' ? 'company’s own' : String(meta.source) === 'local' ? 'on-computer' : 'Conxa'} AI for ${job}${at}. This is not a run.`
+    }
     default:
       return null
   }
@@ -271,6 +277,7 @@ function AuditTable({ rows }: { rows: AuditEvent[] }) {
                     {event.resource_id ? <p className="mt-0.5 max-w-56 truncate font-mono text-xs text-zinc-600">{event.resource_id}</p> : null}
                   </td>
                   <td className="px-4 py-3 align-top">
+                    {event.actor_name ? <p className="max-w-44 truncate text-sm text-zinc-200">{event.actor_name}</p> : null}
                     <p className="max-w-44 truncate font-mono text-xs text-zinc-400">{event.actor ?? event.user_id}</p>
                   </td>
                   <td className="px-4 py-3 align-top">

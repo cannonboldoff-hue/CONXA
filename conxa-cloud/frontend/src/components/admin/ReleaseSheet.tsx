@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ConfirmSheet } from '@/components/admin/ConfirmSheet'
-import { fetchGroups, releaseVersion } from '@/api/workflowsApi'
+import { fetchGroups, fetchReleaseDiff, releaseVersion } from '@/api/workflowsApi'
+import { diffHeadline } from '@/lib/releaseState'
 import { errorMessage } from '@/lib/apiBase'
 import { queryKeys } from '@/lib/queryKeys'
 
@@ -28,6 +29,9 @@ export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, vers
   const groups = useQuery({ queryKey: queryKeys.groups, queryFn: fetchGroups, enabled: open && !groupName })
   const choices = (groups.data?.groups ?? []).filter((g) => g.status !== 'deleted' && g.status !== 'rejected' && g.status !== 'pending')
   const [error, setError] = useState<string | null>(null)
+  // What changed against the version people have now, so the admin does not release blind (UX-09).
+  const diff = useQuery({ queryKey: ['release-diff', skillSlug, version], queryFn: () => fetchReleaseDiff(skillSlug, version), enabled: open, retry: false })
+  const changed = diff.data && diff.data.available ? diffHeadline(diff.data, diff.data.from_version) : null
   const release = useMutation({
     mutationFn: () => releaseVersion(skillSlug, version, groupName ? undefined : pick),
     onSuccess: () => {
@@ -54,6 +58,7 @@ export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, vers
               ? `${people} ${people === 1 ? 'person gets' : 'people get'} it on their computers at the next sync.`
               : 'Every computer in the group gets it at its next sync.'}
           </p>
+          {changed && <p className="text-sm text-zinc-400">What changed: {changed}. See the details in Versions.</p>}
           {!groupName && (
             <div>
               <label htmlFor="release-group" className="mb-1 block text-xs text-zinc-400">Which group gets it?</label>

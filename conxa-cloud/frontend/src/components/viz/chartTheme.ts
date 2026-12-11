@@ -47,13 +47,6 @@ export const RECOVERY_COLORS = {
   failed: STATUS_COLORS.error,
 } as const
 
-/** Keyed by `narrative.ts::workflowStatus`. */
-export const WORKFLOW_STATUS = {
-  failing: { color: STATUS_COLORS.error, text: 'text-red-300', label: 'Failing' },
-  slipping: { color: STATUS_COLORS.warn, text: 'text-amber-300', label: 'Slipping' },
-  healthy: { color: INK.mid, text: 'text-zinc-400', label: 'Healthy' },
-} as const
-
 /** Recessive chrome — grid and axis lines must never compete with the data. */
 export const GRID_LINE = 'rgba(255,255,255,0.055)'
 /** 11px matches the dashboard's meta-text size; 10px numerals in zinc-500 on a

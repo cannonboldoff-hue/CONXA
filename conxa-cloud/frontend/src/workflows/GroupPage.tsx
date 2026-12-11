@@ -22,7 +22,7 @@ import { ago } from '@/lib/ago'
 import { GroupAccessSidebar } from '@/workflows/GroupAccessSidebar'
 
 type SortKey = 'name' | 'word' | 'runs' | 'worked' | 'needed_person' | 'failed' | 'last_run_at'
-const WORD_RANK = { failing: 0, slipping: 1, healthy: 2 } as const
+const WORD_RANK = { failing: 0, slipping: 1, healthy: 2, no_runs: 3 } as const
 const SELECT = 'h-11 rounded-lg border border-white/10 bg-white/[0.03] px-3 text-sm text-zinc-100 md:h-9'
 
 export function GroupPage({ groupId }: { groupId: string }) {
@@ -100,6 +100,7 @@ export function GroupPage({ groupId }: { groupId: string }) {
             <select aria-label="Status" className={SELECT} value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">All statuses</option>
               <option value="healthy">Healthy</option>
+              <option value="no_runs">No runs yet</option>
               <option value="slipping">Slipping</option>
               <option value="failing">Failing</option>
               <option value="waiting">Waiting for release</option>

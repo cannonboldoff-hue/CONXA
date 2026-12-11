@@ -2,10 +2,11 @@ import { AlertCircle, CheckCircle2, Circle, XCircle } from 'lucide-react'
 import { toneStyle, type Tone } from '@/lib/tone'
 import { cn } from '@/lib/utils'
 
-export type Word = 'healthy' | 'slipping' | 'failing' | 'needs_you' | 'all_good' | 'trouble'
+export type Word = 'healthy' | 'slipping' | 'failing' | 'needs_you' | 'all_good' | 'trouble' | 'no_runs'
 
 const MAP: Record<Word, { label: string; tone: Tone }> = {
   healthy: { label: 'Healthy', tone: 'good' },
+  no_runs: { label: 'No runs yet', tone: 'neutral' },
   all_good: { label: 'All good', tone: 'good' },
   slipping: { label: 'Slipping', tone: 'warn' },
   needs_you: { label: 'Needs you', tone: 'warn' },
