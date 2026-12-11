@@ -147,5 +147,6 @@ def test_finished_ai_calls_become_one_audit_line_per_job_with_names_and_counts_o
         me._note_ai_job("chat", {"status": "ok", "source": "company", "model": "acme-1; drop"}, "wf 1/../x")
     me._note_ai_job("chat", {"status": "error"}, "")
     me._report_ai_jobs()
+    assert sent and sent[0].pop("started_at") > 0   # when the AI was first asked (BUG-13)
     assert sent == [{"path": "/api/v1/audit/ai-jobs", "job": "chat", "source": "company",
                      "model": "acme-1 drop", "calls": 3, "workflow_id": ""}]

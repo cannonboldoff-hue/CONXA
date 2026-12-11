@@ -132,7 +132,9 @@ def list_audit_events(
         ensure_ops_tier(principal, "basic")
     except Exception as exc:  # noqa: BLE001
         raise entitlement_http_error(exc) from exc
-    names = {p["user_id"]: p["email"] for p in access.list_people(principal.workspace_id) if p.get("user_id")}
+    people = [p for p in access.list_people(principal.workspace_id) if p.get("user_id")]
+    names = {p["user_id"]: p["email"] for p in people}
+    full_names = {p["user_id"]: str(p.get("name") or "").strip() for p in people}   # shown beside the email (BUG-09)
     wanted_action = {"ok": "run_ok", "failed": "run_failed"}.get(outcome)
     # A run's one end line is either the runtime's (run_ok / run_failed) or the computer's (run_finished with a result).
     wanted_result = {"ok": "ok", "failed": "failed"}.get(outcome)
@@ -159,7 +161,8 @@ def list_audit_events(
     current = month or time.strftime("%Y-%m", time.gmtime())
     found: list[dict[str, Any]] = []
     while True:
-        found += [e for e in ({**e, "actor": e.get("actor") or names.get(e.get("user_id")) or e.get("user_id")}
+        found += [e for e in ({**e, "actor": e.get("actor") or names.get(e.get("user_id")) or e.get("user_id"),
+                               **({"actor_name": full_names[e.get("user_id")]} if full_names.get(e.get("user_id")) else {})}
                               for e in audit_month(principal.workspace_id, current)) if matches(e)]
         older = older_audit_month(principal.workspace_id, current)
         if month or older is None or len(found) >= cap:

@@ -12,7 +12,11 @@ _KINDS = {
     "wrong_tab": ("tab_not_found",),
     "slow_or_unreachable": ("timeout", "navigation_failed"),
     "layout": ("url_mismatch", "fault_page_size"),
-    "unconfirmed": ("couldnt_confirm", "proof_failed", "sent_no_result", "verify_fail"),
+    "unconfirmed": ("couldnt_confirm", "proof_failed", "sent_no_result", "verify_fail", "completion_failed",
+                    "completion_timeout"),
+    "stopped_safely": ("guard_inside_loop", "guard_resume_refused", "handover_resume_refused",
+                       "recovery_resume_missing_override", "recovery_resume_refused",
+                       "agent_span_before_irreversible"),
     "input": ("bad_input", "branch_no_match"),
     "ambiguous": ("pick_ambiguous",),
     "not_found": ("not_found", "frame_not_found"),
@@ -25,4 +29,6 @@ _BY_CODE = {code: kind for kind, codes in _KINDS.items() for code in codes}
 
 
 def kind_of(code: str) -> str:
+    if code.startswith("agent_verdict_"):
+        return "unconfirmed"
     return _BY_CODE.get(code) or ("website_fault" if code.startswith("fault_") else "unknown")

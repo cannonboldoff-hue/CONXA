@@ -328,6 +328,8 @@ def workflow_rows(principal: Principal, group: str, range_value: str) -> dict[st
         word = workflow_word(recs, now)
         if word == "healthy" and c["worked"] == 0 and c["failed"] >= 1:
             word = "failing"   # a row where nothing worked is never "Healthy", though too few runs to judge the fleet (BUG-08)
+        elif word == "healthy" and c["runs"] == 0:
+            word = "no_runs"   # nothing ran in this range: nothing to call healthy (BUG-08)
         rows.append({
             "skill_slug": skill, "name": known.get("workflow_name") or skill, "group_id": gid, "company": slug,
             "word": word, "runs": c["runs"], "worked": c["worked"], "needed_person": c["needed_person"],

@@ -113,6 +113,14 @@ def breakdown(workspace_id: str, by: str, period: str | None = None) -> dict[str
             for key, tokens in (row.get({"channel": "by_channel", "group": "by_group"}.get(by, "by_workflow")) or {}).items():
                 _add(totals, key, tokens)
     rows = [{"key": k, "tokens": v} for k, v in sorted(totals.items(), key=lambda kv: -kv[1])]
+    if by == "user":   # the person's name beside the address, when the company's list has one (BUG-09)
+        from app.services import access
+
+        named = {str(p.get("email")): str(p.get("name") or "").strip() for p in access.list_people(workspace_id)}
+        named.update({str(p.get("user_id")): str(p.get("name") or "").strip() for p in access.list_people(workspace_id) if p.get("user_id")})
+        for r in rows:
+            if named.get(r["key"]):
+                r["name"] = named[r["key"]]
     return {"period": period, "by": by, "rows": rows}
 
 

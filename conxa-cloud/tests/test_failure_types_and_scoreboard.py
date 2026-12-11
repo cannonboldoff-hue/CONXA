@@ -77,3 +77,11 @@ def test_the_nightly_scoreboard_runs_unwatched_so_a_question_is_a_stop(monkeypat
     cases.write_text('[{"rung": "easy", "workspace_id": "w", "skill": "a"}]', encoding="utf-8")
     scoreboard.main([str(cases), str(tmp_path / "s.jsonl")])
     assert sent[0]["answer_popups"] is False and sent[0]["_trigger"] == "scheduled"
+
+
+def test_runtime_codes_all_have_a_kind():
+    import re, pathlib
+    from app.services.failure_types import kind_of
+    root = pathlib.Path(__file__).resolve().parents[2] / "runtime" / "app"
+    codes = {m for f in root.glob("*.js") for m in re.findall(r'fc: ?"([a-z_]+)"', f.read_text(encoding="utf-8"))}
+    assert codes and [c for c in codes if kind_of(c) == "unknown"] == []

@@ -151,6 +151,7 @@ class AiJobBody(BaseModel):
     model: str = Field(default="", max_length=128, pattern=r"^[A-Za-z0-9._:/ -]*$")
     calls: int = Field(default=1, ge=0, le=100000)
     workflow_id: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9_-]*$")
+    started_at: int = Field(default=0, ge=0)   # when the AI was first asked; the line itself is written later (BUG-13)
 
 
 @audit_router.post("/ai-jobs")
@@ -162,6 +163,6 @@ def record_ai_job(body: AiJobBody, request: Request) -> dict[str, Any]:
     add_audit_event(
         principal, "ai_job", resource_type="workflow" if body.workflow_id else "workspace",
         resource_id=body.workflow_id or principal.workspace_id,
-        metadata={k: v for k, v in body.model_dump().items() if v not in ("", None)},
+        metadata={k: v for k, v in body.model_dump().items() if v not in ("", None) and not (k == "started_at" and not v)},
     )
     return {"ok": True}

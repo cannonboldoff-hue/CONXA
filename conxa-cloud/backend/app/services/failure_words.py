@@ -25,6 +25,7 @@ WORDS: dict[str, tuple[str, str]] = {
     "file_not_downloaded": ("The file did not download.", "The website did not send the file as it did before."),
     "unanswered": ("A question was not answered in time.", "The run waited for a person and nobody answered."),
     "human_check": ("The website asked to prove a person is there.", "Websites sometimes ask this. A person has to do it."),
+    "stopped_safely": ("Conxa stopped the run to stay safe.", "A safety rule ended the run instead of guessing."),
     "stopped_by_person": ("Someone stopped the run.", "A person chose to stop it."),
     "website_fault": ("The website showed an error.", "The website had a problem on its side."),
     "unknown": ("The step could not finish.", "Conxa could not tell why."),

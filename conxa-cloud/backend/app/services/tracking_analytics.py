@@ -1154,7 +1154,7 @@ def impact(principal: Principal, range_value: str) -> dict[str, Any]:
         name = row.get("workflow_name") or skill
         minutes = minutes_for(skill)
         if minutes <= 0:
-            excluded.append({"skill_slug": skill, "group_id": gid, "name": name})
+            excluded.append({"skill_slug": skill, "group_id": gid, "name": name, "runs_worked": runs})
             continue
         h = round(hours(runs, minutes), 2)
         rows.append({"skill_slug": skill, "group_id": gid, "name": name, "minutes_by_hand": minutes, "runs_worked": runs,
@@ -1177,7 +1177,7 @@ def impact(principal: Principal, range_value: str) -> dict[str, Any]:
     return {"currency": settings["currency"], "hourly_rate": rate, "hours_saved": total, "value_amount": sum(r["value"] for r in rows),
             "runs_worked": sum(r["runs_worked"] for r in rows), "hours_per_day": round(total / spec["days"], 2), "monthly": monthly,
             "by_group": sorted(groups.values(), key=lambda g: -g["hours"]), "by_workflow": sorted(rows, key=lambda r: -r["hours"]),
-            "excluded": excluded}
+            "excluded": excluded, "runs_uncounted": sum(e["runs_worked"] for e in excluded)}
 
 
 def _stale_runtime_count(registrations: list[dict[str, Any]], now_ms: int) -> int:

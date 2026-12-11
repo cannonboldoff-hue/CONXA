@@ -542,11 +542,17 @@ def audit_month(workspace_id: str, month: str) -> list[dict[str, Any]]:
 
 def older_audit_month(workspace_id: str, month: str, *, probe: int = 36) -> str | None:
     """The newest month before ``month`` that has entries. shortcut: looks back three years, then says none."""
+    months = []
     for _ in range(probe):
         month = _month_before(month)
-        if db_get(_audit_ns(workspace_id), month):
-            return month
-    return None
+        months.append(month)
+    # The months are asked together, not one after another: on a remote store each ask is a round trip, and 36 in a
+    # row made the first load of the audit page take about a minute (UX-35).
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        has = list(pool.map(lambda m: bool(db_get(_audit_ns(workspace_id), m)), months))
+    return next((m for m, h in zip(months, has) if h), None)
 
 
 def billing_for(principal: Principal) -> dict[str, Any]:
