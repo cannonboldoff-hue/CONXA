@@ -76,3 +76,29 @@ test("a paused run is found by the run id its caller was told", () => {
   assert.strictEqual(park.keyForRun("r9"), null);
   park.setParked("w:s", null);
 });
+
+test("a heading the person kept as the value is a result, even with the recorded words (BUG-31)", () => {
+  const step = { extract: { source: "text", heading_ok: true }, identity_bundle: { fingerprint: { tag: "h3", inner_text: "New Window" } } };
+  assert.ok(!readOnlyTitle(step, "new_window", "New Window"));
+});
+
+test("a bare heading page is an answer, a heading with a table after it is not (BUG-31)", async () => {
+  const page = await browser.newPage();
+  try {
+    await page.setContent("<main><div class=example><h3 id=a>New Window</h3></div></main><footer>Powered by</footer>");
+    assert.strictEqual(await page.locator("#a").evaluate(require("../../app/page_scripts").hasContentUnder), false);
+    await page.setContent("<div><b id=b>Extended Forecast for</b></div><table><tr><td>Today High: 51</td></tr></table>");
+    assert.strictEqual(await page.locator("#b").evaluate(require("../../app/page_scripts").hasContentUnder), true);
+  } finally { await page.close(); }
+});
+
+test("a run that paused after its sign-in wait says what it is waiting on (BUG-29)", () => {
+  const registry = require("../../app/run_registry");
+  registry._resetAuth();
+  const guard = { step_index: 7, step_intent: "Click Create", run_id: "r_p" };
+  registry.recordCallResult("r_p", "s", { content: [{ type: "text", text: "Paused before (run_id: r_p)" }], _meta: { "conxa/guard": guard } }, { continuation: true });
+  const got = registry.status("r_p");
+  assert.strictEqual(got.state, "paused");
+  assert.deepStrictEqual(got.pause, { "conxa/guard": guard });
+  registry._resetAuth();
+});

@@ -489,6 +489,7 @@ async function pickSuggestion(page, step, inputs, name) {
 
 // True when a read returned exactly the words of the heading it was recorded on, and is named after them.
 function readOnlyTitle(step, name, value) {
+  if (asObject(step.extract).heading_ok === true) return false; // the person said the heading is the value they want (BUG-31)
   const fp = asObject(asObject(step.identity_bundle).fingerprint);
   const got = String(value);
   const slug = got.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40).replace(/_+$/, "");
@@ -594,9 +595,11 @@ const HANDLERS = {
       inputs[name] = await readRowCell(page, step, inputs, String(spec.column));
       return;
     }
+    let readFrom = null;
     try {
       await runLocatorStep(page, step, inputs, async locator => {
-        inputs[name] = await readExtract(locator.first(), asObject(step.extract), inputs);
+        readFrom = locator.first();
+        inputs[name] = await readExtract(readFrom, asObject(step.extract), inputs);
       });
     } catch (err) {
       // An empty element has no size, so it never counts as visible and the wait ran out ("didn't respond in time").
@@ -613,7 +616,9 @@ const HANDLERS = {
       throw err;
     }
     // A run that gets the title's own words back read nothing under it, and must not say "finished" (BUG-03).
-    if (readOnlyTitle(step, name, inputs[name])) {
+    // A heading with nothing under it (a page that has only the heading) is the whole answer, so it is a result (BUG-31).
+    if (readOnlyTitle(step, name, inputs[name])
+      && !(readFrom && await evalOn(readFrom, pageScripts.hasContentUnder, undefined, 800).then((under) => under === false, () => false))) {
       const title = String(inputs[name]);
       delete inputs[name];
       throw Object.assign(new Error(`This step only read the title "${title}", not what is under it.`), { badInput: true });

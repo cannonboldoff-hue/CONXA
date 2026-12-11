@@ -1084,7 +1084,7 @@ function takePromptAnswered() {
 function countTextOccurrences(needle) {
   // Inside the function: it runs in the page on its own, so nothing outside it exists there.
   var _TEXT_BOX_TYPES = { "": 1, text: 1, search: 1, email: 1, url: 1, tel: 1, number: 1, date: 1, "datetime-local": 1, month: 1, week: 1, time: 1, textarea: 1 };
-  var n = String(needle || "").toLowerCase();
+  var n = String(needle || "").replace(/\s+/g, " ").trim().toLowerCase();
   if (!n) return 0;
   var parts = [String((document.body && document.body.innerText) || "")];
   var fields = typeof document.querySelectorAll === "function" ? document.querySelectorAll("input, textarea") : [];
@@ -1096,7 +1096,7 @@ function countTextOccurrences(needle) {
   }
   var count = 0;
   for (var p = 0; p < parts.length; p++) {
-    var hay = parts[p].toLowerCase();
+    var hay = parts[p].replace(/\s+/g, " ").toLowerCase(); // a line break between two boxes reads as a space, as the recording's text does (BUG-30)
     for (var at = hay.indexOf(n); at !== -1; at = hay.indexOf(n, at + n.length)) count++;
   }
   return count;
@@ -1193,9 +1193,9 @@ function countTextEnding(needle) {
 // form's box holds the value before Save and the new row holds it after, so counting boxes made a saved row look like
 // no change (WF-3 A, demoqa Web Tables).
 function countPageText(needle) {
-  var n = String(needle || "").toLowerCase();
+  var n = String(needle || "").replace(/\s+/g, " ").trim().toLowerCase();
   if (!n) return 0;
-  var hay = String((document.body && document.body.innerText) || "").toLowerCase();
+  var hay = String((document.body && document.body.innerText) || "").replace(/\s+/g, " ").toLowerCase();
   var count = 0;
   for (var at = hay.indexOf(n); at !== -1; at = hay.indexOf(n, at + n.length)) count++;
   return count;
@@ -1314,6 +1314,19 @@ function elementText(el) {
   return (el.innerText || el.textContent || "").trim();
 }
 
+// Whether any words sit under a heading: in a visible element after it, or after the element that holds it. One level up
+// only, so a footer far away never counts. A heading with nothing under it is the whole answer (BUG-31).
+function hasContentUnder(el) {
+  const shown = (n) => {
+    const r = n.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && (n.innerText || "").trim().length > 0;
+  };
+  for (let node = el, hops = 0; node && hops < 2; node = node.parentElement, hops++) {
+    for (let s = node.nextElementSibling; s; s = s.nextElementSibling) if (shown(s)) return true;
+  }
+  return false;
+}
+
 function clipboardWrite(text) {
   return navigator.clipboard.writeText(text);
 }
@@ -1363,6 +1376,7 @@ function typedBoxHolds(el, typed) {
 }
 
 module.exports = {
+  hasContentUnder,
   rowsHoldingWholeValue,
   rowsContainingValue,
   rowListCount,
