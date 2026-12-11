@@ -929,7 +929,9 @@ class CompileFlowMixin:
                 return
             clarify_store.mutate(workflow_id, lambda d: d.__setitem__("notes_routed", True))
             message = ("In your answers you asked me to keep in mind: " + " | ".join(f"“{n}”" for n in notes) +
-                       ". Propose the change to the workflow if one applies, or tell me it needs none. The person cannot see "
+                       ". Propose the change to the workflow if one applies, or tell me it needs none. Every step already waits "
+                       "for what it needs, then stops and reports if it never appears, so a note asking for that needs no change: "
+                       "say that, and do not send the person to Human Edit for it. The person cannot see "
                        "this message, so name the note you are answering, without saying that you are answering it.")
             threading.Thread(target=lambda: self.cmd_thread_turn({"thread_id": _thread(workflow_id), "message": message, "hidden": True},
                                                                  f"notes_{uuid.uuid4().hex[:10]}"), daemon=True).start()

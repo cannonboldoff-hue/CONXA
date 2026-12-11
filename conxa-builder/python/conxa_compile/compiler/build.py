@@ -2887,7 +2887,9 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         if not rows and spec["source"] != "attribute" and _looks_numeric(str(target.get("inner_text") or "")):
             spec["expect"] = "number"   # checked at run time: a different line of words is never returned (BUG-014)
         own = str(target.get("inner_text") or "").strip()
-        heading = str(target.get("tag") or "").lower() in ("h1", "h2", "h3", "h4", "h5", "h6") or str(target.get("role") or "").lower() == "heading"
+        # A bold line or a column title is a heading too, whatever its tag (the forecast page's is a <b>, BUG-03).
+        title_tags = ("h1", "h2", "h3", "h4", "h5", "h6", "b", "strong", "th", "caption", "legend", "dt")
+        heading = str(target.get("tag") or "").lower() in title_tags or str(target.get("role") or "").lower() == "heading"
         if rows:
             step.signals["extract_hint"] = {"rows": True, "label": str(raw.get("label") or "")[:60]}
         elif heading or (0 < len(own) < 12 and not re.search(r"\d", own)):

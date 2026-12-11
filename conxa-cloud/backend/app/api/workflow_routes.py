@@ -155,7 +155,7 @@ def get_workflows_summary(request: Request, group: str = "", range: str = "7d") 
 @router.get("/{skill_slug}/runs")
 def get_workflow_runs(skill_slug: str, request: Request, range: str = "7d", result: str = "", person: str = "",  # noqa: A002
                       trigger: str = "", cursor: str = "") -> dict[str, Any]:
-    """The runs of one workflow. ``trigger`` is accepted and ignored until runs carry it."""
+    """The runs of one workflow."""
     from app.services import fleet
 
     principal = current_principal(request)

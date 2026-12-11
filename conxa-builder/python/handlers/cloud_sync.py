@@ -162,12 +162,19 @@ class CloudSyncMixin:
         known = sync._state().get(bundle)
         mine = local_bundles(sync.user_id).get(bundle)
         saved = bool(known and mine and {p: _sha(r) for p, r in mine["files"].items()} == known.get("local"))
-        out: dict[str, Any] = {"saved": saved, "tracked": mine is not None, "versions": []}
+        from conxa_compile.conversation import runtime_state
+
+        # A build rewrites these files for minutes: "Saving…" the whole time says nothing, so no status until it ends.
+        flags = runtime_state.get_flags(bundle.split(":", 1)[1])
+        busy = not saved and any(flags.get(k) for k in ("compiling", "understanding", "watching"))
+        out: dict[str, Any] = {"saved": saved, "tracked": mine is not None and not busy, "versions": []}
         try:
             reply = self._cloud_json(f"/api/v1/studio-sync/bundles/{quote(bundle, safe='')}/revisions")
         except _CommandError as exc:
             if exc.code in ("cloud_unreachable", "cloud_auth_required", "sync_disabled", "sync_local_only", "bundle_not_found"):
-                return {**out, "offline": exc.code in ("cloud_unreachable", "cloud_auth_required")}
+                off = exc.code in ("sync_disabled", "sync_local_only")   # nothing will ever be saved: show nothing
+                return {**out, "tracked": out["tracked"] and not off,
+                        "offline": exc.code in ("cloud_unreachable", "cloud_auth_required")}
             raise
         out["versions"] = [{"rev": reply.get("rev"), "at": reply.get("updated_at")}, *reply.get("history", [])]
         return out

@@ -100,6 +100,7 @@ def test_a_person_can_see_and_remove_what_they_scheduled(monkeypatch, tmp_path):
     from handlers.my_workflows import MyWorkflowsMixin
 
     rows = [{"id": "sch_1", "slug": "pay", "workspace_id": "w", "cron": "0 6 * * *", "enabled": True,
+             "inputs": {"invoice": "1", "gone_field": "secret"},
              "next_run_at": "2026-12-06T00:30:00.000Z", "last_run": {"status": "failed", "message": "x"}}]
     made = []
 
@@ -117,9 +118,12 @@ def test_a_person_can_see_and_remove_what_they_scheduled(monkeypatch, tmp_path):
     assert app.cmd_my_schedules({}, "1") == {"schedules": []}   # nothing was ever scheduled: the engine is not started
     assert made == []
     (tmp_path / "data" / "scheduler").mkdir(parents=True)
-    assert app.cmd_my_schedules({}, "2") == {"schedules": [
-        {"id": "sch_1", "name": "Pay invoice", "when": "every day at 06:00",
-         "next_run_at": "2026-12-06T00:30:00.000Z", "last": "failed", "enabled": True, "waiting_since": None}]}
+    (row,) = app.cmd_my_schedules({}, "2")["schedules"]
+    uses, reason = row.pop("uses"), row.pop("reason")
+    assert row == {"id": "sch_1", "name": "Pay invoice", "when": "every day at 06:00",
+                   "next_run_at": "2026-12-06T00:30:00.000Z", "last": "failed", "enabled": True, "waiting_since": None}
+    assert uses[0].endswith(": 1") and uses[1].endswith("••••")   # a value with no known box is never shown
+    assert reason   # a schedule that did not finish says why
     app.cmd_my_schedule_delete({"id": "sch_1"}, "3")
     assert made[-1] == ("delete_schedule", {"id": "sch_1"})
     assert app.cmd_my_schedule_pause({"id": "sch_1", "enabled": False}, "4") == {"enabled": False}

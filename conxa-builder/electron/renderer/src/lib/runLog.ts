@@ -60,12 +60,23 @@ export function outputLines(outputs: { name: string; value: unknown }[]): string
   })
 }
 
+/** What a run was given, in the person's own words: a password never shows, a long value is cut (UX-19). */
+export function givenInputs(
+  fields: { name: string; label?: string; sensitive?: boolean }[],
+  values: Record<string, string>,
+): string[] {
+  return fields
+    .filter((i) => !i.sensitive && values[i.name]?.trim())
+    .map((i) => `${i.label || i.name.replace(/_/g, ' ')}: ${values[i.name].trim().slice(0, 80)}`)
+}
+
 /** What the chat keeps after a run that worked. Built from the run's own reply, never by a model. */
 export function runSummary(
   name: string,
   files: string[],
   warnings: string[],
   outputs: { name: string; value: unknown }[] = [],
+  used: string[] = [],
 ): string {
-  return [`${name} finished.`, ...outputLines(outputs), ...files.map((f) => `Saved file: ${f}`), ...warnings.map((w) => `Note: ${w}`)].join('\n')
+  return [`${name} finished.`, ...(used.length ? [`Used — ${used.join(' · ')}`] : []), ...outputLines(outputs), ...files.map((f) => `Saved file: ${f}`), ...warnings.map((w) => `Note: ${w}`)].join('\n')
 }

@@ -276,6 +276,8 @@ def _build_delta(workspace_id: str, since_map: dict[str, str], allowed: set[str]
     for entry in skills_out:   # sent even when nothing else changed: a rejected version never changes what is live
         if gone := forgotten_popup_answers(workspace_id, entry["name"]):
             entry["forget_popups"] = gone
+        if gone := forgotten_popup_answers(workspace_id, entry["name"], "skippable_steps"):
+            entry["forget_skips"] = gone
     return {"skills": skills_out}
 
 

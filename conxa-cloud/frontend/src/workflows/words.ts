@@ -13,8 +13,9 @@ export function resultWord(r: Pick<RunRow, 'result' | 'stopped_at_step'>): strin
   const s = r.stopped_at_step
   if (r.result === 'worked') return 'Worked'
   if (r.result === 'running') return 'Running'
+  if (r.result === 'no_finish') return 'No word from the computer'
   if (r.result === 'needed_person') return 'Waited for a person'
-  return s ? `Stopped at step ${s.index}, “${s.name}”` : 'Failed'
+  return s ? `Stopped at step ${s.index + 1}, “${s.name}”` : 'Failed'
 }
 
 export const RESULT_FILTER: { v: '' | RunResult; l: string }[] = [

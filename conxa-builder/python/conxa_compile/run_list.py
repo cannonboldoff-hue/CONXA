@@ -377,7 +377,7 @@ class Batch:
         result = run(values(rows[number - 1], self.data["match"], self.data.get("readings"), self.data.get("fields"),
                          self.data.get("overrides", {}).get(str(number))))
         ok = bool(result.get("ok"))
-        said = str(result.get("message") or "").strip().split("\n", 1)[0][:500]
+        said = _details(result)
         needs_choice = result.get("kind") in ("ambiguous", "element_changed")
         if "ask" in result:
             said = "A website asked a question. Run this one by itself to answer it."
@@ -423,6 +423,21 @@ class Batch:
                 continue   # the folder is read-only, or the old results are open in Excel
             self.data["results_path"] = str(target)
             return
+
+
+def _details(result: dict[str, Any]) -> str:
+    """What the results file says about one row: the values it read, or in plain words why it did not finish."""
+    from conxa_compile.computer_runtime import outputs_from_message
+
+    message = str(result.get("message") or "")
+    if result.get("ok"):
+        got = [f"{name.replace('_', ' ')}: {value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)}"
+               for name, value in outputs_from_message(message).items() if not name.startswith("confirmed")]
+        if got:
+            return "; ".join(got)[:2000]
+    elif result.get("reason"):
+        return str(result["reason"])[:500]
+    return message.strip().split("\n", 1)[0][:500]
 
 
 def _sha(path: Path) -> str:

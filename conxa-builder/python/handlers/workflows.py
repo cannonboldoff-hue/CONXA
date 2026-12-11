@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import quote
 
 from services import bootstrap as _bootstrap_pkg
+from conxa_compile.computer_runtime import outputs_from_message
 from conxa_compile.recorder.session import registry as _recorder_registry
 from conxa_core.workspace import LOCAL_WORKSPACE_ID
 from handlers.protocol import (
@@ -266,29 +267,6 @@ def _app_layer_supports(conxa_dir: Path, capability: str) -> bool:
         return False
     caps = meta.get("capabilities") if isinstance(meta, dict) else None
     return isinstance(caps, list) and capability in caps
-
-
-def outputs_from_message(message: str) -> dict[str, Any]:
-    """The values a run read off the page, from the runtime's success text ("Outputs:" followed by
-    indented ``name: value`` lines). A table or list arrives as JSON text and is returned as rows.
-    Empty when the run extracted nothing."""
-    out: dict[str, Any] = {}
-    lines = str(message or "").splitlines()
-    for i, line in enumerate(lines):
-        if line.strip() == "Outputs:":
-            for row in lines[i + 1:]:
-                if not row.startswith("  ") or ":" not in row:
-                    break
-                name, _, value = row.strip().partition(":")
-                value = value.strip()
-                if value[:1] in "[{":
-                    try:
-                        value = json.loads(value)
-                    except ValueError:
-                        pass
-                out[name.strip()] = value
-            break
-    return out
 
 
 _RUNTIME_OUTCOME_LEADS = (

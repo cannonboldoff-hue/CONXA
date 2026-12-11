@@ -32,6 +32,7 @@ const { MAX_CALL_DEPTH } = require("./call_workflow");
 const fork = require("./fork");
 const pickMemory = require("./pick_memory");
 const popupMemory = require("./popup_memory");
+const stepSkipMemory = require("./step_skip_memory");
 const { fingerprintName } = require("./accessible_name");
 const { bundleFingerprint } = require("./resolve_adapter");
 const { normLabel } = require("./choice");
@@ -1037,6 +1038,19 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   if (ctx.onStep) ctx.onStep(i, { path: state.stepPath.slice(), step });
   markPick(steps, i, state);
   // The person said which of the tied options they meant: the pick is made again with exactly that label.
+  const skipKey = `__skip_choice_${i}`;
+  if (Object.prototype.hasOwnProperty.call(state.inputs, skipKey)) {
+    const said = String(state.inputs[skipKey]);
+    delete state.inputs[skipKey];
+    if (said === fork.STOP_CHOICE) {
+      ctx.tracker.emit("fork_decided", { si: i, st: "skip", mode: "stop", src: "human" });
+      ctx.tracker.emit("step_fail", { si: i, fc: "fork_stopped_by_user" });
+      throw stepFailure(step, i, Object.assign(new Error("Stopped at the question, as you chose."), { forkDecisionNeeded: true }), null, state.warnings);
+    }
+    ctx.tracker.emit("fork_decided", { si: i, st: "skip", mode: "run", src: "human" });
+    skipMissingStep(ctx, state, step, i);
+    return;
+  }
   const pickKey = `__pick_choice_${i}`;
   if (Object.prototype.hasOwnProperty.call(state.inputs, pickKey)) {
     const said = String(state.inputs[pickKey]);
@@ -1746,6 +1760,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       ctx.tracker.emit("step_fail", { si: i, fc: "element_changed" });
       throw stepFailure(step, i, primaryErr, preShot, state.warnings);
     }
+    if (primaryErr.resolveMiss && !guard.acted && !mayHaveActed && !primaryErr.decisionDialog
+        && await missingStepSkipped(ctx, state, step, page, i, nextStep)) return;
     if (primaryErr.decisionDialog) {
       emitAppObs(ctx.tracker, i, safePageUrl(page), primaryErr.decisionDialog.title, primaryErr.decisionDialog.buttons, false);
       // The popup showed after this step began: answer it as saved, then do the step again, once.
@@ -2390,6 +2406,54 @@ Your answer is kept for this workflow and used next time.`,
   });
 }
 
+function skipMissingStep(ctx, state, step, i) {
+  state.skippedByInput.push({ index: i, intent: step.intent || "", input: "not on the page" });
+  state.warnings.push(`Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} was skipped: it isn't on the page.`);
+  if (ctx.onPhase) ctx.onPhase(`step_${i}_skipped_missing`, { step: i });
+}
+
+// A click whose button is not there (a banner that does not always show), when the next step's own element is on the
+// page. A step a person already said to skip is skipped, a scheduled run too; otherwise a watched run asks, and every
+// other run fails as before. Never a step that cannot be undone, never in a loop or a dry run (owner, 2026-12-11).
+// Returns true when the step was skipped; throws the pause when it asks.
+async function missingStepSkipped(ctx, state, step, page, i, next) {
+  if (step.type !== "click" || step.destructive === true || ctx.dryRun || state.loopDepth > 0 || state.forkDepth > 0) return false;
+  // The recorded name as recorded, never with a typed value filled in: it is kept, and sent to the admin.
+  const entry = { step_key: String(step.source_step_key || i), name: String(fingerprintName(asObject(asObject(step.identity_bundle).fingerprint)) || "").slice(0, 200) };
+  if (!entry.name || !next || !next.identity_bundle || (next.tab && next.tab.id) !== (step.tab && step.tab.id)) return false;
+  const nextIsThere = await resolveStep(page, next, state.inputs)
+    .then(async (found) => !!found && await found.first().isVisible())
+    .catch(() => false);
+  if (!nextIsThere) return false;
+  if (stepSkipMemory.has(ctx.stepSkips, entry)) {
+    skipMissingStep(ctx, state, step, i);
+    return true;
+  }
+  if (!mayAskPerson(ctx, state, step)) return false;
+  ctx.tracker.emit("fork_paused", { si: i, st: "skip", src: "missing" });
+  appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: "step_missing", source: "missing" });
+  throw Object.assign(new Error("fork_pause"), {
+    forkPause: true,
+    stepIndex: i,
+    step,
+    page,
+    stateBaseline: null,
+    info: {
+      title: "This isn't on the page",
+      text: `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} uses "${entry.name}", which isn't on the page. The next step can go ahead without it.
+
+Your answer is kept for this workflow and used next time.`,
+      reason: "step_missing",
+      suggested: null,
+      unknown: false,
+      skipStep: entry,
+      stepIntent: step.intent || step.type || "",
+      choices: [{ id: "skip", label: "Skip it and go on", role: "normal" },
+        { id: fork.STOP_CHOICE, label: "Stop the run", role: "stop" }],
+    },
+  });
+}
+
 // What the run says when it stops at a changed element (nothing was clicked).
 function elementChangedMessage(i, doubt) {
   const shown = doubt.candidates.map((c) => `"${c.name}"`).join(" and ");
@@ -2854,7 +2918,7 @@ async function runForkAnswer(ctx, state, step, page, i, states, choice) {
   await confirmForkDialogClosed(ctx, state, step, page, i, fork.surfaceSignature(probe), title, choice);
 }
 
-async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans, savedPicks, popupAnswers } = {}) {
+async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans, savedPicks, popupAnswers, stepSkips } = {}) {
   // BUILD-26 stage (f): threaded into recoverStep -> cascade.js's dismiss-overlay remedy, which
   // is the one place the runtime captures an unexpected overlay's identity even on a run that
   // ultimately passes. Optional — omitted (e.g. a Studio caller that predates this) simply
@@ -2999,6 +3063,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     callStack: [slug],
     savedPicks: savedPicks || null, // pick_memory.js: options a person chose on earlier runs
     popupAnswers: popupAnswers || null, // popup_memory.js: how a person answered popups nobody recorded
+    stepSkips: stepSkips || null, // step_skip_memory.js: steps a person said to skip when they are not on the page
     answerPopups: answerPopups === true, // EXEC-49: an MCP client may be asked about an unrecorded question popup
     // BUILD-110 (1): the boxes a later send re-reads.
     typedRechecks: typedRecheckKeys([steps, Object.values(asObject(callees)).map((c) => c && c.steps)]),
@@ -3252,6 +3317,7 @@ module.exports = {
   mayAskPerson,
   askWhichOption,
   askWhichElement,
+  missingStepSkipped,
   takePickNote,
   elementChangedMessage,
   uploadFileName,

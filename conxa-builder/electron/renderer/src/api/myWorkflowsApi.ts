@@ -32,7 +32,7 @@ export const runScheduleNow = (id: string) => cmd<{ started: boolean }>('my_sche
 export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number; waiting?: boolean; kind?: string }
 
 /** Files attached in chat: what code offers to do with them. */
-export type ChatFiles = { paths: string[]; list?: string; read?: boolean; upload?: boolean; goes_to?: string }
+export type ChatFiles = { paths: string[]; list?: string; rows?: number; read?: boolean; upload?: boolean; goes_to?: string }
 type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; files?: ChatFiles }
 
 export type ChatReply =
@@ -65,7 +65,7 @@ export const saveAutoApprove = (on: boolean) => localStorage.setItem(AUTO_KEY, o
 export const scheduleMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, cron: string) =>
   cmd<{ when: string; problem?: string }>('my_workflow_schedule', { workspace_id: w.workspace_id, skill: w.skill, inputs, cron })
 
-export type MySchedule = { id: string; name: string; when: string; next_run_at: string | null; last: string | null; enabled: boolean; waiting_since?: string | null }
+export type MySchedule = { id: string; name: string; when: string; next_run_at: string | null; last: string | null; enabled: boolean; waiting_since?: string | null; uses?: string[]; reason?: string | null }
 
 export const mySchedules = () => cmd<{ schedules: MySchedule[] }>('my_schedules')
 

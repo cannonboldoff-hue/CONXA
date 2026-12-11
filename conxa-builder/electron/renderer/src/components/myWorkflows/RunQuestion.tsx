@@ -23,7 +23,7 @@ export function PopupFields({ fields, values, onChange }: {
 }
 
 export const REMEMBER_NOTE = 'Conxa remembers your answer, and sends it with anything you type here to your admin, who can give it to everyone. It never remembers an answer that deletes or pays for something.'
-export const SENT_NOTE = 'Your popup answer was sent to your admin. If they approve it, everyone gets it.'
+export const SENT_NOTE = 'Your answer was sent to your admin. If they approve it, everyone gets it.'
 
 /** A popup nobody may answer for the person. The page stays open while they decide.
  * Every choice is an outline button: a coloured one would read as a pre-selected answer. */

@@ -1174,7 +1174,7 @@ def impact(principal: Principal, range_value: str) -> dict[str, Any]:
         h = round(sum(hours(n, minutes_for(sk)) for sk, n in month_runs.items() if minutes_for(sk) > 0), 2)
         monthly.append({"month": key, "hours": h, "value": round(h * rate)})
     total = round(sum(r["hours"] for r in rows), 2)
-    return {"currency": settings["currency"], "hourly_rate": rate, "hours_saved": total, "value_amount": round(total * rate),
+    return {"currency": settings["currency"], "hourly_rate": rate, "hours_saved": total, "value_amount": sum(r["value"] for r in rows),
             "runs_worked": sum(r["runs_worked"] for r in rows), "hours_per_day": round(total / spec["days"], 2), "monthly": monthly,
             "by_group": sorted(groups.values(), key=lambda g: -g["hours"]), "by_workflow": sorted(rows, key=lambda r: -r["hours"]),
             "excluded": excluded}

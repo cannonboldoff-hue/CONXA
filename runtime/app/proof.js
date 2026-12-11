@@ -123,6 +123,9 @@ function safeToRepeat(step) {
  * the action ran.
  */
 function requiredRungFor(step, { full = false, hasRequiredAssertion = false } = {}) {
+  // A read changes nothing and fails by itself when it gets no value, so the value is its proof. A page-text check that
+  // was already true before the step can only answer "can't tell", which failed every scheduled read (BUG-28).
+  if (step && step.type === "extract") return "performed";
   const declared = step && step.validation && step.validation.effect && step.validation.effect.required_rung;
   if (RUNGS.includes(declared)) return declared;
   if (full) return "completed";

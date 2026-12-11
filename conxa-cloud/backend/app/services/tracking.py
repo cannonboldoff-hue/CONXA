@@ -288,9 +288,11 @@ def _run_summary(run_id: str, batches: list[dict]) -> dict:
     failure_code = None
     started_at = 0
     outcome = None  # Proof of Done: done | done_please_check | submitted | partly_done | couldnt_confirm
+    trigger = None  # how the run was started; a runtime that predates this says it only for a failed scheduled run
 
     for evt in events:
         code = evt.get("e", "")
+        trigger = evt.get("trig") or trigger
         if code == "wf_start":
             started_at = evt.get("ts", 0)
         elif code == "wf_ok":
@@ -320,6 +322,7 @@ def _run_summary(run_id: str, batches: list[dict]) -> dict:
         "failed_step_id": failed_step_id,
         "failure_code":   failure_code,
         "outcome":        outcome,
+        "trigger":        "scheduled" if trigger == "sched" else trigger,
         "started_at":     started_at,
         "server_ts":      meta.get("server_ts", 0),
         "chain":          _chain_state(batches),

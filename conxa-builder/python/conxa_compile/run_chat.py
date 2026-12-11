@@ -106,7 +106,9 @@ def valid_cron(cron: Any) -> bool:
     return True
 
 
-_SCHEDULE_WORDS = re.compile(r"\b(schedule|every|daily|weekly|monthly|nightly|hourly|each day|tomorrow)\b")
+# "every name in this file" is a list, not a timetable.
+_SCHEDULE_WORDS = re.compile(
+    r"\b(schedule|every(?! (?:row|name|line|entry|item|record|person|one)\b)|daily|weekly|monthly|nightly|hourly|each day|tomorrow)\b")
 
 
 def _words(text: str) -> str:

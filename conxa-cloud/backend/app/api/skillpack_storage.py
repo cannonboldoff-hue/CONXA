@@ -34,29 +34,31 @@ def skillpack_files_ns(slug: str) -> str:
     return f"skillpack_files__{slug}"
 
 
-_POPUP_FORGOTTEN_NS = "skillpack_popup_forgotten"
+# What a run can add to a manifest, and where the ones the admin turned down are listed.
+_FORGOTTEN_NS = {"popup_answers": "skillpack_popup_forgotten", "skippable_steps": "skillpack_skip_forgotten"}
 
 
-def _popup_answers_in(slug: str, skill_slug: str, version: str) -> list[dict[str, Any]]:
+def _from_runs_in(slug: str, skill_slug: str, version: str, key: str) -> list[dict[str, Any]]:
     files = read_release_snapshot(slug, skill_slug, version) if version else {}
     raw = next((data for path, data in files.items() if path.endswith("manifest.json")), b"{}")
     try:
-        return json.loads(raw).get("popup_answers") or []
+        return json.loads(raw).get(key) or []
     except (ValueError, AttributeError):
         return []
 
 
 def forget_popup_answers(slug: str, skill_slug: str, dropped_version: str, live_version: str) -> None:
-    """The admin rejected or rolled back ``dropped_version``. List the popup answers it had and the live one has not,
-    so each computer deletes its own copy at its next sync (runtime/app/popup_memory.js::drop)."""
-    live = _popup_answers_in(slug, skill_slug, live_version)
-    gone = [{**a, "id": uuid.uuid4().hex} for a in _popup_answers_in(slug, skill_slug, dropped_version) if a not in live]
-    if gone:
-        db_set(_POPUP_FORGOTTEN_NS, f"{slug}:{skill_slug}", [*gone, *forgotten_popup_answers(slug, skill_slug)][:50])
+    """The admin rejected or rolled back ``dropped_version``. List the popup answers and skipped steps it had and the
+    live one has not, so each computer deletes its own copy at its next sync (popup_memory.js / step_skip_memory.js)."""
+    for key, ns in _FORGOTTEN_NS.items():
+        live = _from_runs_in(slug, skill_slug, live_version, key)
+        gone = [{**a, "id": uuid.uuid4().hex} for a in _from_runs_in(slug, skill_slug, dropped_version, key) if a not in live]
+        if gone:
+            db_set(ns, f"{slug}:{skill_slug}", [*gone, *forgotten_popup_answers(slug, skill_slug, key)][:50])
 
 
-def forgotten_popup_answers(slug: str, skill_slug: str) -> list[dict[str, Any]]:
-    return db_get(_POPUP_FORGOTTEN_NS, f"{slug}:{skill_slug}") or []
+def forgotten_popup_answers(slug: str, skill_slug: str, key: str = "popup_answers") -> list[dict[str, Any]]:
+    return db_get(_FORGOTTEN_NS[key], f"{slug}:{skill_slug}") or []
 
 
 def skillpack_versions_ns(slug: str, skill_slug: str) -> str:

@@ -487,6 +487,15 @@ async function pickSuggestion(page, step, inputs, name) {
   await runLocatorStep(page, stepWithSelector(step, options), inputs, (first) => clickWithWitness(first));
 }
 
+// True when a read returned exactly the words of the heading it was recorded on, and is named after them.
+function readOnlyTitle(step, name, value) {
+  const fp = asObject(asObject(step.identity_bundle).fingerprint);
+  const got = String(value);
+  const slug = got.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40).replace(/_+$/, "");
+  return /^(h[1-6]|b|strong|th|caption|legend|dt)$/i.test(fp.tag || "") && got.includes(" ")
+    && got === fp.inner_text && slug === name.replace(/_\d+$/, "");
+}
+
 const HANDLERS = {
   wait: async (page, step) => {
     await page.waitForTimeout(Math.min(Number(step.ms) || 250, 1000));
@@ -602,6 +611,12 @@ const HANDLERS = {
         }
       }
       throw err;
+    }
+    // A run that gets the title's own words back read nothing under it, and must not say "finished" (BUG-03).
+    if (readOnlyTitle(step, name, inputs[name])) {
+      const title = String(inputs[name]);
+      delete inputs[name];
+      throw Object.assign(new Error(`This step only read the title "${title}", not what is under it.`), { badInput: true });
     }
   },
 
@@ -1528,4 +1543,5 @@ module.exports = {
   _dateValueMatches,
   _ensureChoiceMenuOpen, liveOptionIndex, _resolveChoiceOption,
   readExtractValue,
+  readOnlyTitle,
 };

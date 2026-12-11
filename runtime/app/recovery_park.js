@@ -32,6 +32,12 @@ function getParked(key) {
   return _parks.get(key) || null;
 }
 
+/** The key of the park a run paused into, by the run id the caller was told (or the browser's original one). */
+function keyForRun(runId) {
+  for (const [key, park] of _parks) if (park.pauseRunId === runId || park.runId === runId) return key;
+  return null;
+}
+
 function setParked(key, park) {
   if (park) _parks.set(key, park);
   else _parks.delete(key);
@@ -80,6 +86,7 @@ module.exports = {
   PARK_DIVERGENCE_TOLERANCE,
   parkKey,
   getParked,
+  keyForRun,
   setParked,
   capturePageFingerprint,
   discardPark,

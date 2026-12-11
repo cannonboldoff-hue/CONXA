@@ -28,7 +28,10 @@ export function SchedulePage() {
   const [removing, setRemoving] = useState<MySchedule | null>(null)
   const remove = useMutation({
     mutationFn: deleteMySchedule,
-    onSuccess: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
+    onSuccess: () => {
+      runNow.reset() // an old "Run now" error must not outlive the schedule it was about
+      return qc.invalidateQueries({ queryKey: SCHEDULES_KEY })
+    },
     onSettled: () => setRemoving(null),
   })
   const pause = useMutation({
@@ -58,7 +61,9 @@ export function SchedulePage() {
               <span className="min-w-0">
                 <span className="block truncate text-[#e8e6e3]">{s.name}</span>
                 <span className="block text-xs text-[#8e8e8e]">{s.when}{s.enabled ? '' : ' · Paused'}</span>
+                {!!s.uses?.length && <span className="block truncate text-xs text-[#8e8e8e]">{s.uses.join(' · ')}</span>}
                 <span className={`block text-xs ${r.tone}`}><span aria-hidden>{r.glyph}</span> {r.text}</span>
+                {s.reason && <span className="block text-xs text-[#8e8e8e]">{s.reason}</span>}
               </span>
               <span className="flex shrink-0 items-center gap-1">
                 <Button size="sm" variant="ghost" disabled={runNow.isPending || !s.enabled} onClick={() => runNow.mutate(s.id)}>Run now</Button>

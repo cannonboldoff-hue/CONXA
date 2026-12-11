@@ -7,7 +7,7 @@ import hashlib
 import json
 import re
 import time
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -92,10 +92,37 @@ def _popup_note(answer: dict[str, Any]) -> str:
 def post_popup_answer(installer_version: str, body: PopupAnswerBody, request: Request) -> dict[str, Any]:
     """Someone answered a popup nobody recorded during a run. It becomes a new version that waits for the admin; the
     only thing it adds is that answer. A version already waiting is kept: the answer is added on top of it."""
+    return _add_from_run(
+        installer_version, body.skill_slug, request, "popup_answers",
+        lambda have: with_answer(have, body.signature, body.choice, body.fills),
+        _popup_note, audit="popup_answer_submitted", what="A popup answer")
+
+
+class SkippedStepBody(BaseModel):
+    skill_slug: str = Field(..., min_length=1, max_length=64)
+    step_key: str = Field(..., min_length=1, max_length=120)
+    name: str = Field(..., min_length=1, max_length=200)
+
+
+@router.post("/{installer_version}/skippable-steps")
+def post_skippable_step(installer_version: str, body: SkippedStepBody, request: Request) -> dict[str, Any]:
+    """Someone said "skip it" about a step whose button was not on the page. Same path as a popup answer; the computer
+    never skips a step that cannot be undone, whatever the manifest says."""
+    entry = {"step_key": body.step_key, "name": body.name}
+    return _add_from_run(
+        installer_version, body.skill_slug, request, "skippable_steps",
+        lambda have: [entry, *(e for e in have or [] if e.get("step_key") != body.step_key)][:50],
+        lambda e: f'Skip "{e["name"]}" when it is not on the page', audit="skipped_step_submitted", what="A step to skip")
+
+
+def _add_from_run(installer_version: str, skill_slug: str, request: Request, key: str,
+                  add: Callable[[Any], list[dict[str, Any]]], describe: Callable[[dict[str, Any]], str],
+                  *, audit: str, what: str) -> dict[str, Any]:
+    """Make a waiting version that adds one item (first in ``add``'s result) to the manifest's ``key`` list."""
     validate_installer_version(installer_version)
     principal = current_principal(request)
     slug = workspace_dir_slug(principal.workspace_id)
-    skill_slug = body.skill_slug.strip()
+    skill_slug = skill_slug.strip()
     row = _known_skill_row(slug, skill_slug)
     if row is None:
         raise HTTPException(status_code=404, detail="skill_not_found")
@@ -114,18 +141,18 @@ def post_popup_answer(installer_version: str, body: PopupAnswerBody, request: Re
         raise HTTPException(status_code=409, detail="release_snapshot_unavailable")
     manifest = json.loads(base_files[path].decode("utf-8"))
     try:
-        answers = with_answer(manifest.get("popup_answers"), body.signature, body.choice, body.fills)
+        answers = add(manifest.get(key))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except TypeError:
         raise HTTPException(status_code=422, detail="popup_signature_required") from None
-    if answers[0] in (manifest.get("popup_answers") or []):   # another computer already sent the same answer
+    if answers[0] in (manifest.get(key) or []):   # another computer already sent the same answer
         return {"version": base, "status": "already_waiting" if waiting else "already_live"}
 
     version = _next_version(slug, skill_slug, base)
-    manifest = {**manifest, "popup_answers": answers, **({"version": version} if "version" in manifest else {})}
+    manifest = {**manifest, key: answers, **({"version": version} if "version" in manifest else {})}
     files = {**base_files, path: json.dumps(manifest, ensure_ascii=False).encode("utf-8")}
-    note = _popup_note(answers[0])
+    note = describe(answers[0])
     who = {"user_id": principal.user_id, "email": principal.email, "name": principal.name}
     kept = waiting or {
         "slug": slug, "skill_slug": skill_slug, "release_notes": "", "group_id": group_id,
@@ -142,10 +169,10 @@ def post_popup_answer(installer_version: str, body: PopupAnswerBody, request: Re
     })
     if waiting:
         db_set(ns, base, {**waiting, "status": "superseded"})
-    add_audit_event(principal, "popup_answer_submitted", resource_type="skill_pack", resource_id=slug,
+    add_audit_event(principal, audit, resource_type="skill_pack", resource_id=slug,
                     metadata={"skill_slug": skill_slug, "version": version, "from": base})
     notices.add(principal.workspace_id, "workflow_waiting",
-                f"A popup answer for {row.get('workflow_name') or 'a workflow'} is waiting for your release.",
+                f"{what} for {row.get('workflow_name') or 'a workflow'} is waiting for your release.",
                 f"/workflows/{group_id}/{skill_slug}?tab=versions", f"popup:{slug}:{skill_slug}:{version}")
     return {"version": version, "status": "waiting_for_admin"}
 

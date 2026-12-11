@@ -58,7 +58,7 @@ _BY_KIND = {
     "decision_needed": "A popup showed up that asks a question this workflow has no answer for, so the test stopped instead of guessing.",
     "left_open_unclassified": "A panel was still open at the end and the test couldn’t tell whether it is just news or a question.",
     "couldnt_confirm": "The step ran, but nothing on the page confirmed it finished, so the test stopped instead of reporting success. Check it before running it again.",
-    "bad_input": "One of the values given for this test isn’t one this step can use.",
+    "bad_input": "One of the values given isn’t one this step can use.",
     "tab_not_found": "The browser tab this step needs wasn’t open.",
     # The test never started: Studio could not get the workflow ready to test. Not a result about the workflow.
     "package_build": "Studio couldn’t get this workflow ready to test, so nothing was run. Choose “Build again”, then test it.",
@@ -84,6 +84,9 @@ _EMPTY_VALUE_SENTENCE = "The value this step reads was empty on the page, so the
 # of the one "one of the values" sentence (RT-19 (2)). First match wins; {0} is the pattern's first group.
 _SETUP = "This step is set up wrongly. Open it in Human Edit, or choose “Build again”."
 _BAD_VALUES: list[tuple[re.Pattern[str], str]] = [(re.compile(p, re.I), s) for p, s in (
+    (r'No row shows "(.+?)" on the page', "No row on the page shows “{0}”. Check the spelling, then run it again."),
+    (r'More than one row shows "(.+?)"', "More than one row shows “{0}”, so nothing was read. Use a value that matches only one row."),
+    (r'only read the title "(.+?)"', "This workflow only read the heading “{0}”, not what is under it. It needs to be recorded again."),
     (r"isn't a valid choice for", "The value that answers a popup isn’t one of its buttons."),
     (r"is not one of the choices for", "The answer given for a popup isn’t one of its buttons."),
     (r"The popup changed", "The popup’s buttons have changed since you recorded it, so the chosen answer is no longer there."),

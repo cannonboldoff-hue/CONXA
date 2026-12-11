@@ -24,9 +24,6 @@ jobs:
   build-conxa-runtime:
     if: ${{ inputs.only_mac != true }}
     runs-on: windows-latest
-    permissions:
-      contents: write  # needed to create GitHub Releases
-
     env:
       HOST_VERSION: ${{ inputs.tag || github.ref_name }}
       # Exact Node @yao-pkg/pkg embeds for the node24 target. Keep in lockstep with
@@ -40,17 +37,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Resolve prerelease flag
-        # Prerelease tags (host-v1.2.0-dev.1 / -beta.N / -rc.N) mark the GitHub
-        # Release as a prerelease. There is no hosted dev cloud/channel to publish
-        # to (removed in 91eebe8) — every build now publishes straight to stable.
-        shell: pwsh
-        run: |
-          $v = "$env:HOST_VERSION"
-          $pre = if ($v -match '-(dev|beta|rc|alpha)') { "true" } else { "false" }
-          Write-Output "IS_PRERELEASE=$pre" | Out-File -Append $env:GITHUB_ENV
-          Write-Output "prerelease=$pre"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -149,7 +135,8 @@ jobs:
         working-directory: runtime
         run: node test/e2e/golden_path.js
 
-      - name: Stage keytar.node for release
+      - name: Stage release files
+        # One flat folder: upload-artifact would otherwise keep the dist/ subfolder.
         working-directory: runtime
         run: |
           $src = "node_modules\keytar\build\Release\keytar.node"
@@ -157,82 +144,16 @@ jobs:
             Write-Error "keytar.node not found at $src — native build may have failed"
             exit 1
           }
-          Copy-Item $src -Destination "keytar.node"
-          Write-Output "Staged keytar.node ($((Get-Item keytar.node).Length) bytes)"
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item $src, dist\conxa-runtime.exe -Destination release
         shell: pwsh
 
-      - name: Compute SHA-256 checksums
-        working-directory: runtime
-        run: |
-          $winHash    = (Get-FileHash dist/conxa-runtime.exe -Algorithm SHA256).Hash.ToLower()
-          $keytarHash = (Get-FileHash keytar.node               -Algorithm SHA256).Hash.ToLower()
-          Write-Output "HOST_WIN_SHA256=$winHash"   | Out-File -Append $env:GITHUB_ENV
-          Write-Output "KEYTAR_SHA256=$keytarHash"  | Out-File -Append $env:GITHUB_ENV
-          Write-Output "conxa-runtime.exe: $winHash"
-          Write-Output "keytar.node:          $keytarHash"
-        shell: pwsh
-
-      - name: Create GitHub Release
-        # gh release create/upload directly, with a manual retry around the asset
-        # upload — softprops/action-gh-release@v2 retries the "release not yet
-        # discoverable by tag" lookup but not the upload call itself, so a transient
-        # backend lag there fails the whole step with "Error saving asset". Same
-        # fix already applied to build-execute.yml (commit 7f8cbd1); mirrored here.
-        shell: pwsh
-        run: |
-          $tag = "$env:HOST_VERSION"
-          $notes = @"
-          ## Runtime Host $tag
-
-          Large host binary (~85 MB). Ships quarterly or when Node/npm deps change.
-
-          SHA-256 checksums:
-          conxa-runtime.exe  $env:HOST_WIN_SHA256
-          keytar.node           $env:KEYTAR_SHA256
-          "@
-
-          gh release view $tag *>$null
-          if ($LASTEXITCODE -ne 0) {
-            $createArgs = @($tag, "--title", "Runtime Host $tag", "--notes", $notes)
-            if ($env:IS_PRERELEASE -eq "true") { $createArgs += "--prerelease" }
-            gh release create @createArgs
-            if ($LASTEXITCODE -ne 0) { Write-Error "gh release create failed"; exit 1 }
-          }
-
-          $uploaded = $false
-          for ($i = 1; $i -le 3; $i++) {
-            gh release upload $tag runtime/dist/conxa-runtime.exe runtime/keytar.node --clobber
-            if ($LASTEXITCODE -eq 0) { $uploaded = $true; break }
-            Write-Warning "gh release upload attempt $i failed, retrying in 10s..."
-            Start-Sleep -Seconds 10
-          }
-          if (-not $uploaded) { Write-Error "gh release upload failed after 3 attempts"; exit 1 }
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish conxa_runtime version to the unified signed manifest
-        # Writes into the channel's component_versions KV store; the cloud endpoint
-        # recomposes and re-signs that channel's manifest.json immediately after. No
-        # private signing key material touches this runner — signing happens cloud-side
-        # with CONXA_MANIFEST_SIGNING_KEY, which CI never sees.
-        run: |
-          if (-not "$env:CLOUD_API_URL") { Write-Output "CLOUD_API_URL not configured — skipping publish"; exit 0 }
-          $body = @{
-            version      = "$env:HOST_VERSION"
-            released_at  = (Get-Date -Format "yyyy-MM-ddTHH:mm:ssZ")
-            files        = @(
-              @{ filename = "conxa-runtime.exe"; url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:HOST_VERSION/conxa-runtime.exe"; sha256 = "$env:HOST_WIN_SHA256" }
-              @{ filename = "keytar.node";       url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:HOST_VERSION/keytar.node";       sha256 = "$env:KEYTAR_SHA256" }
-            )
-          } | ConvertTo-Json -Depth 5
-          Invoke-RestMethod -Uri "$env:CLOUD_API_URL/api/v1/admin/component-versions/conxa_runtime" `
-            -Method POST -Body $body -ContentType "application/json" `
-            -Headers @{ Authorization = "Bearer $env:CLOUD_ADMIN_TOKEN" }
-          Write-Output "Manifest posted to stable: $env:HOST_VERSION"
-        shell: pwsh
-        env:
-          CLOUD_API_URL:     ${{ vars.CLOUD_API_URL }}
-          CLOUD_ADMIN_TOKEN: ${{ secrets.CLOUD_ADMIN_TOKEN }}
+      - name: Hand the files to the release job
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-windows
+          path: runtime/release/
+          if-no-files-found: error
 
   # ── macOS host layer ─────────────────────────────────────────────────────────
   # One binary + keytar.node per chip, built on a runner of that chip (keytar is a native addon).
@@ -244,9 +165,6 @@ jobs:
   # Silicon refuses an unsigned binary outright). Programmatic downloads by Studio and the runtime's own
   # updater carry no quarantine flag, so an ad-hoc signed host runs fine for testing.
   build-conxa-runtime-macos:
-    needs: build-conxa-runtime   # the Windows job creates the GitHub Release this one uploads into
-    # Also runs when the Windows job was skipped on purpose (only_mac: the release already exists).
-    if: ${{ !cancelled() && (needs.build-conxa-runtime.result == 'success' || needs.build-conxa-runtime.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -256,8 +174,6 @@ jobs:
           - arch: x64
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
-    permissions:
-      contents: write
     env:
       HOST_VERSION: ${{ inputs.tag || github.ref_name }}
       NODE_VERSION: "24.15.0"
@@ -363,42 +279,81 @@ jobs:
         working-directory: runtime
         run: node test/e2e/golden_path.js
 
-      - name: Compute SHA-256 checksums
-        working-directory: runtime
-        run: |
-          echo "HOST_SHA256=$(shasum -a 256 "conxa-runtime-darwin-${ARCH}" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-          echo "KEYTAR_SHA256=$(shasum -a 256 "keytar-darwin-${ARCH}.node" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+      - name: Hand the files to the release job
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-mac-${{ matrix.arch }}
+          path: |
+            runtime/conxa-runtime-darwin-${{ matrix.arch }}
+            runtime/keytar-darwin-${{ matrix.arch }}.node
+          if-no-files-found: error
 
-      - name: Upload to the GitHub Release
-        working-directory: runtime
+  # ── Release ──────────────────────────────────────────────────────────────────
+  # Nothing is released or published until every build that ran has passed.
+  release:
+    needs: [build-conxa-runtime, build-conxa-runtime-macos]
+    # The Windows job is skipped on purpose with only_mac (the release already has the Windows host).
+    if: ${{ !cancelled() && needs.build-conxa-runtime-macos.result == 'success' && (needs.build-conxa-runtime.result == 'success' || needs.build-conxa-runtime.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # needed to create GitHub Releases
+    env:
+      HOST_VERSION: ${{ inputs.tag || github.ref_name }}
+      GH_REPO: ${{ github.repository }}  # no checkout in this job
+    steps:
+      - name: Download every built host
+        uses: actions/download-artifact@v4
+        with:
+          pattern: host-*
+          merge-multiple: true
+          path: out
+
+      - name: Create GitHub Release and upload
+        # Prerelease tags (host-v1.2.0-dev.1 / -beta.N / -rc.N) mark the GitHub Release as a
+        # prerelease. There is no hosted dev channel: every build publishes straight to stable.
+        # The upload is retried because GitHub sometimes fails with "Error saving asset".
+        working-directory: out
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if ! gh release view "$HOST_VERSION" >/dev/null 2>&1; then
+            PRE=()
+            if [[ "$HOST_VERSION" =~ -(dev|beta|rc|alpha) ]]; then PRE=(--prerelease); fi
+            printf '## Runtime Host %s\n\nLarge host binary (~85 MB). Ships quarterly or when Node/npm deps change.\n\nSHA-256 checksums:\n\n```\n%s\n```\n' \
+              "$HOST_VERSION" "$(sha256sum *)" > "$RUNNER_TEMP/notes.md"
+            gh release create "$HOST_VERSION" --title "Runtime Host $HOST_VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${PRE[@]}"
+          fi
           for i in 1 2 3; do
-            if gh release upload "$HOST_VERSION" "conxa-runtime-darwin-${ARCH}" "keytar-darwin-${ARCH}.node" --clobber; then exit 0; fi
+            if gh release upload "$HOST_VERSION" * --clobber; then exit 0; fi
             echo "upload attempt $i failed, retrying in 10s..."; sleep 10
           done
           echo "gh release upload failed after 3 attempts"; exit 1
 
-      - name: Publish this chip's host to the signed manifest
-        # Its own component, so Windows runtimes never see it. Signing happens cloud-side.
+      - name: Publish each host to the signed manifest
+        # Writes into the channel's component_versions KV store; the cloud re-signs manifest.json
+        # (the private key never reaches CI). Each Mac chip has its OWN component, so Windows
+        # runtimes never see a Mac binary.
+        working-directory: out
         env:
           CLOUD_API_URL: ${{ vars.CLOUD_API_URL }}
           CLOUD_ADMIN_TOKEN: ${{ secrets.CLOUD_ADMIN_TOKEN }}
         run: |
           if [ -z "$CLOUD_API_URL" ]; then echo "CLOUD_API_URL not configured — skipping publish"; exit 0; fi
           BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${HOST_VERSION}"
-          BODY=$(node -e '
-            const e = process.env;
-            console.log(JSON.stringify({
-              version: e.HOST_VERSION,
-              released_at: new Date().toISOString(),
-              files: [
-                { filename: "conxa-runtime", url: `${process.argv[1]}/conxa-runtime-darwin-${e.ARCH}`, sha256: e.HOST_SHA256 },
-                { filename: "keytar.node", url: `${process.argv[1]}/keytar-darwin-${e.ARCH}.node`, sha256: e.KEYTAR_SHA256 },
-              ],
-            }));
-          ' "$BASE")
-          curl -fsS -X POST "$CLOUD_API_URL/api/v1/admin/component-versions/conxa_runtime_mac_${ARCH}" \
-            -H "Authorization: Bearer $CLOUD_ADMIN_TOKEN" -H "Content-Type: application/json" -d "$BODY"
-          echo "Manifest posted: conxa_runtime_mac_${ARCH} $HOST_VERSION"
+          sha() { sha256sum "$1" | cut -d' ' -f1; }
+          # publish <component> <host asset> <installed host name> <keytar asset>
+          publish() {
+            BODY=$(jq -n --arg version "$HOST_VERSION" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              --arg name "$3" --arg url "$BASE/$2" --arg sum "$(sha "$2")" \
+              --arg kurl "$BASE/$4" --arg ksum "$(sha "$4")" \
+              '{version: $version, released_at: $at, files: [
+                 {filename: $name, url: $url, sha256: $sum},
+                 {filename: "keytar.node", url: $kurl, sha256: $ksum}]}')
+            curl -fsS -X POST "$CLOUD_API_URL/api/v1/admin/component-versions/$1" \
+              -H "Authorization: Bearer $CLOUD_ADMIN_TOKEN" -H "Content-Type: application/json" -d "$BODY"
+            echo "Manifest posted: $1 $HOST_VERSION"
+          }
+          if [ -f conxa-runtime.exe ]; then publish conxa_runtime conxa-runtime.exe conxa-runtime.exe keytar.node; fi
+          for arch in arm64 x64; do
+            publish "conxa_runtime_mac_$arch" "conxa-runtime-darwin-$arch" conxa-runtime "keytar-darwin-$arch.node"
+          done

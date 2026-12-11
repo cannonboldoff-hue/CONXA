@@ -279,6 +279,11 @@ event `popup_answer_submitted`.
 Each skill entry of the sync delta carries `forget_popups` **only when non-empty**: `[{id, signature, choice, fills}]`,
 answers the admin rejected or rolled back (KV `skillpack_popup_forgotten`, key `{slug}:{skill_slug}`, newest 50).
 
+`manifest.json` also carries `"skippable_steps"` **only when non-empty**: `[{"step_key", "name"}]`, steps a person said to
+skip when their button is not on the page. `POST /api/v1/workflows/{gen}/skippable-steps` `{skill_slug, step_key, name}`
+works like `popup-answers` (same statuses and errors, audit event `skipped_step_submitted`). The sync delta carries
+`forget_skips` `[{id, step_key, name}]` for rejected or rolled-back ones (KV `skillpack_skip_forgotten`).
+
 A skill's `manifest.json` carries no per-skill app list. The runtime's group-auth gate
 (`runtime/app/browser.js::getGroupAuthContext`) requires **every** `GroupApp` of the skill's
 group (from `pack.json`'s `groups`) to be signed in before running it, and seeds the merged
@@ -1661,7 +1666,7 @@ says whether an accepted proposal actually worked, not just that a reviewer like
 
 | Code | Meaning | Extra fields |
 |---|---|---|
-| `wf_start` | Workflow execution begins | `tot` (total steps) |
+| `wf_start` | Workflow execution begins | `tot` (total steps), `trig` (`chat`, `manual`, `list`, `scheduled`) |
 | `step_ok` | Step succeeded | `si` (step index), `tier` (1–4 wire code; 1–2 = Tier A, 3–4 = Tier B) |
 | `step_fail` | Step failed | `si`, `code` (error code) |
 | `recovery_tier{N}` | Recovery rung N attempted (legacy numbers; 1–2 = A, 3–4 = B) | `si` |

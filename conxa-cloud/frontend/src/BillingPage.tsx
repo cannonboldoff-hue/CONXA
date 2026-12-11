@@ -144,7 +144,8 @@ export function BillingSection() {
   // a paying customer whose fetch failed would see their own plan grid
   // highlight Free as current, with an Upgrade button on the tier they
   // already have. `null` here means "we don't know", not "they're on Free".
-  const rawPlan = subscription?.plan ?? entitlements?.plan
+  // Entitlements first: the top of the Usage page reads it, and the two boxes must never name different plans.
+  const rawPlan = entitlements?.plan ?? subscription?.plan
   const currentPlan = rawPlan != null ? normalizePlan(rawPlan) : subscriptionQuery.isError || entitlementsQuery.isError ? null : normalizePlan('free')
 
   async function refreshBilling() {

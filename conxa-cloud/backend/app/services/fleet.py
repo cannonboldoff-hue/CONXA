@@ -23,6 +23,7 @@ NEEDS_PERSON = {"popup", "sign_in", "unanswered", "human_check", "ambiguous", "s
 FAILING_FAILS_24H = 3
 RUN_WAITING_MAX_H = 12                                 # the scheduled wait cap (TRD 16.x)
 _DAY_MS = 86_400_000
+_SILENT_MS = 30 * 60_000   # a run waiting for a person can pass this; its real end replaces the word when it arrives
 _SEVERITY = {"ai_fix_waiting": 1, "workflow_failing": 2, "run_waiting": 3, "release_waiting": 4,
              "sign_in_expired": 5, "success_below_target": 5}
 _RANGES = ("7d", "30d", "90d")
@@ -54,7 +55,8 @@ def classify(record: dict[str, Any]) -> str | None:
     """worked | needed_person | failed; None while running or abandoned (not counted)."""
     summary = record.get("summary") or {}
     if summary.get("status") == "ok":
-        return "worked"
+        # "Couldn't confirm" is not a success: the audit trail already calls it failed.
+        return "failed" if summary.get("outcome") == "couldnt_confirm" else "worked"
     if summary.get("status") == "fail":
         return "needed_person" if failure_types.kind_of(str(summary.get("failure_code") or "")) in NEEDS_PERSON else "failed"
     return None
@@ -397,7 +399,9 @@ def honest_numbers(principal: Principal, skill_slug: str, current: list[dict[str
     for r in done:
         if classify(r) == "worked":
             for e in r.get("events") or []:
-                if tracking.event_recovery_tier(e, tracking.event_recovery_type(e)) == "Tier A":
+                # Every ordinary step reports a tier too; only a real recovery has a recovery type.
+                rtype = tracking.event_recovery_type(e)
+                if rtype and tracking.event_recovery_tier(e, rtype) == "Tier A":
                     rules += 1
     if rules:
         by_kind.setdefault("element_moved", {"rules": 0, "ai": 0, "person": 0})["rules"] = rules
@@ -428,19 +432,21 @@ def workflow_runs(principal: Principal, skill_slug: str, *, range_value: str = "
     rows = []
     for r in recs:
         s = r["summary"]
-        res = classify(r) or "running"
+        at = tracking._record_time_ms(r)
+        # A run whose computer closed never says how it ended: after a while, stop calling it "Running".
+        res = classify(r) or ("no_finish" if _now_ms() - at > _SILENT_MS else "running")
         who = None
         tok = agent_auth.find_install(ws, str(s.get("uid") or "")) if s.get("uid") else None
         if tok:
             who = _person(ws, str(tok.get("email") or ""))
-        at = tracking._record_time_ms(r)
-        if (result and res != result) or (person and (who or {}).get("email") != person) or (cursor and at >= int(cursor)):
+        if ((result and res != result) or (trigger and s.get("trigger") != trigger)
+                or (person and (who or {}).get("email") != person) or (cursor and at >= int(cursor))):
             continue
         idx = s.get("failed_step_id")
         rows.append({
             "run_id": s.get("run_id"), "at": at, "person": who,
             "computer": (regs.get(s.get("uid")) or {}).get("hostname") or (tok or {}).get("device_name") or None,
-            "trigger": None, "result": res,
+            "trigger": s.get("trigger"), "result": res,
             "stopped_at_step": {"index": int(idx), "name": failure_words.step_name(slug, skill_slug, str(s.get("workflow_ver") or ""), int(idx))}
             if res in ("failed", "needed_person") and isinstance(idx, int) else None,
             "failure_type": failure_types.kind_of(str(s.get("failure_code"))) if s.get("failure_code") else None,

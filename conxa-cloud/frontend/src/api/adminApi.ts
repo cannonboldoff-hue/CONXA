@@ -146,7 +146,7 @@ export type HonestNumbers = {
 }
 
 // ---- C-8 runs
-export type RunResult = 'worked' | 'needed_person' | 'failed' | 'running'
+export type RunResult = 'worked' | 'needed_person' | 'failed' | 'running' | 'no_finish'
 export type RunRow = {
   run_id: string
   at: number

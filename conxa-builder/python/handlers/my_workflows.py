@@ -27,6 +27,7 @@ _ARRIVAL_CRON = "*/5 * * * *"
 # log_id -> the engine's run id and a way to stop it, for the run this computer is showing now.
 _ACTIVE: dict[str, dict[str, Any]] = {}
 _ASKED_POPUPS: dict[tuple[str, str, int], dict[str, Any]] = {}  # the popup a waiting run asked about
+_ASKED_SKIPS: dict[tuple[str, str, int], dict[str, Any]] = {}  # the missing step a waiting run asked about
 
 
 def _log_sink(log_id: str, rid: str, active: dict[str, Any]):
@@ -127,7 +128,7 @@ class MyWorkflowsMixin:
                 sink = _log_sink(log_id, rid, active)
             try:
                 result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir, sink), workspace_id, skill, inputs, answer=answer,
-                                         **({"fills": fills} if fills else {}),
+                                         **({"fills": fills} if fills else {}), **({} if log_id else {"trigger": "manual"}),
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 if result.get("ok"):
                     result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
@@ -150,6 +151,11 @@ class MyWorkflowsMixin:
             asked = _ASKED_POPUPS.pop((workspace_id, skill, answer[0]), None) if answer else None
             if (result.get("ask") or {}).get("signature"):
                 _ASKED_POPUPS[(workspace_id, skill, result["ask"]["step_index"])] = result["ask"]["signature"]
+            skip = _ASKED_SKIPS.pop((workspace_id, skill, answer[0]), None) if answer else None
+            if (result.get("ask") or {}).get("skip_step"):
+                _ASKED_SKIPS[(workspace_id, skill, result["ask"]["step_index"])] = result["ask"]["skip_step"]
+            if skip and answer[1] == "skip" and (result.get("ok") or "ask" in result) and self._send_skipped_step(skill, skip):
+                result = {**result, "popup_sent": True}
             # Sent only when the run got past the popup: it finished, or went on to ask something else.
             if asked and (result.get("ok") or "ask" in result) and self._send_popup_answer(skill, asked, answer[1], fills):
                 result = {**result, "popup_sent": True}
@@ -174,6 +180,15 @@ class MyWorkflowsMixin:
             reply = self._cloud_json("/api/v1/workflows/v2/popup-answers", method="POST",
                                      body={"skill_slug": skill, "signature": signature, "choice": choice, "fills": fills or {}})
         except Exception:  # noqa: BLE001 -- shortcut: not retried when offline, queue it like submit_pending if that bites
+            return False
+        return reply.get("status") == "waiting_for_admin"
+
+    def _send_skipped_step(self, skill: str, step: dict[str, Any]) -> bool:
+        """Send "skip this step when it isn't there" to the admin as a waiting version. Best effort, like a popup answer."""
+        try:
+            reply = self._cloud_json("/api/v1/workflows/v2/skippable-steps", method="POST",
+                                     body={"skill_slug": skill, "step_key": step.get("step_key"), "name": step.get("name")})
+        except Exception:  # noqa: BLE001 -- shortcut: not retried when offline, as for popup answers
             return False
         return reply.get("status") == "waiting_for_admin"
 
@@ -462,17 +477,33 @@ class MyWorkflowsMixin:
         return out
 
     def cmd_my_schedules(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """What runs by itself on this computer. Typed values stay in the engine's store."""
+        """What runs by itself on this computer, with the values it will type (passwords hidden)."""
         from conxa_compile import computer_runtime as cr
         from conxa_compile import run_chat
+        from conxa_compile.conversation.failure_summary import summarize
 
         # The home folder holds the schedules, so none there means there is no reason to start the engine.
         if not (cr.home() / "data" / "scheduler").is_dir():
             return {"schedules": []}
-        rows = self._schedule_call("list_schedules", {}).get("schedules") or []
-        names = {(w["workspace_id"], w["skill"]): w["name"] for w in cr.installed_workflows(cr.home() / ".conxa")}
+        rows = self._schedule_call("list_schedules", {"_with_inputs": True}).get("schedules") or []
+        flows = {(w["workspace_id"], w["skill"]): w for w in cr.installed_workflows(cr.home() / ".conxa")}
+
+        def uses(r: dict[str, Any]) -> list[str]:
+            fields = {i.get("name"): i for i in (flows.get((r.get("workspace_id"), r.get("slug"))) or {}).get("inputs") or []}
+            return [f"{(fields.get(k) or {}).get('label') or str(k).replace('_', ' ').capitalize()}: "
+                    # A value whose box is unknown is hidden too: it may be a password.
+                    f"{'••••' if k not in fields or fields[k].get('sensitive') else str(v)[:60]}"
+                    for k, v in (r.get("inputs") or {}).items()]
+
+        def why(r: dict[str, Any]) -> str | None:
+            last = r.get("last_run") or {}
+            if last.get("status") in (None, "completed", "waiting") or not last.get("message"):
+                return None
+            return summarize(str(last["message"]))
+
         out = [
-            {"id": r["id"], "name": names.get((r.get("workspace_id"), r.get("slug")), r.get("slug")),
+            {"id": r["id"], "name": (flows.get((r.get("workspace_id"), r.get("slug"))) or {}).get("name") or r.get("slug"),
+             "uses": uses(r), "reason": why(r),
              "when": run_chat.when(str(r.get("cron") or "")), "next_run_at": r.get("next_run_at"),
              "last": (r.get("last_run") or {}).get("status"), "enabled": r.get("enabled") is not False,
              "waiting_since": (r.get("last_run") or {}).get("waiting_since") if (r.get("last_run") or {}).get("status") == "waiting" else None}
@@ -737,14 +768,30 @@ class MyWorkflowsMixin:
             batch = run_list.Batch.load(cr.home() / "lists", str(payload.get("batch_id") or ""))
             conxa_dir, data_dir = cr.prepare()
             workspace_id, skill = batch.data["workspace_id"], batch.data["skill"]
-            if not any(w["skill"] == skill and w["workspace_id"] == workspace_id for w in cr.installed_workflows(conxa_dir)):
+            found = next((w for w in cr.installed_workflows(conxa_dir)
+                          if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
+            if found is None:
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
             sink = None
             if log_id:
                 active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
                 sink = _log_sink(log_id, rid, active)
             call = cr.call_tool(conxa_dir, data_dir, sink)
-            out = batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values, ask=False))
+
+            def one_row(values: dict[str, str]) -> dict[str, Any]:
+                # A row is a run like any other: the admin sees it start, and it shows under Recent runs.
+                self._audit_run("run_started", skill=skill, trigger="list")
+                started = time.time()
+                result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list")
+                cr.record_run(cr.home(), {
+                    "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
+                    "ok": bool(result.get("ok")), "message": str(result.get("message") or "")[:2000],
+                    "duration_ms": int((time.time() - started) * 1000),
+                    **({"kind": result["kind"]} if result.get("kind") else {}),
+                }, steps=cr.step_count(conxa_dir, found))
+                return result
+
+            out = batch.step(one_row)
             self._end_log(sink, log_id, rid, out)
             return out
         except (run_list.ListError, cr.ComputerRuntimeError, RuntimeToolError, OSError) as exc:

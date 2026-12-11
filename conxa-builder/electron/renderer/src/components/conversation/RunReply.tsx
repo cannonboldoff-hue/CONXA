@@ -12,6 +12,7 @@ import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { PopupFields, REMEMBER_NOTE, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { startChatRun } from '@/lib/chatRun'
+import { givenInputs } from '@/lib/runLog'
 import { useRunStore } from '@/store/runStore'
 import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
@@ -47,6 +48,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const [starting, setStarting] = useState(false)
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState('')
+  const [pressedEmpty, setPressedEmpty] = useState(false)
 
   if (reply.tool === 'list') {
     return <AssistantMessage ts={ts} text={workflows.length ? `Your workflows:\n${workflows.map((w) => w.name).join('\n')}` : 'Nothing has been shared with you yet.'} />
@@ -63,6 +65,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
     )
   }
   const found = reply.tool !== 'help' && workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
+  // Until the list is read, "I did not catch it" would be a guess, and the card would then jump under the pointer.
+  if (reply.tool !== 'help' && flows.isPending) return <AssistantMessage ts={ts} text="Getting it ready…" />
   if (reply.tool === 'help' || !found) {
     return <AssistantMessage ts={ts} text={workflows.length
       ? 'I did not catch which workflow you mean. Try its name, for example "Run Download GST returns for April". I can also list your workflows, tell you how recent runs went, or schedule one.'
@@ -108,7 +112,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
             </p>
             {files.list && (
               <Button variant="outline" size="sm" onClick={() => navigate(path(found), { state: { listPath: files.list } })}>
-                Run for every row
+                {files.rows ? `Run for all ${files.rows} rows` : 'Run for every row'}
               </Button>
             )}
             {files.read && (
@@ -155,14 +159,16 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
         {blocked && active && <p role="status" className="text-xs text-[#8e8e8e]">{active.workflow.name} is still running. Press Stop on its card, or wait for it to finish.</p>}
         {starting && <p role="status" className="text-xs text-[#8e8e8e]">Starting…</p>}
         {missing && !blocked && !starting && (
-          <p role="status" className="text-xs text-[#8e8e8e]">Fill in {empty.map((i) => i.label || i.name.replace(/_/g, ' ')).join(', ')} to run it.</p>
+          <p role={pressedEmpty ? 'alert' : 'status'} className={`text-xs ${pressedEmpty ? 'text-amber-400' : 'text-[#8e8e8e]'}`}>
+            Fill in {empty.map((i) => i.label || i.name.replace(/_/g, ' ')).join(', ')} to run it.
+          </p>
         )}
         <div className="flex gap-2">
           <Button
             variant="brand"
             size="sm"
-            disabled={missing || blocked || starting}
-            onClick={() => run(values)}
+            disabled={blocked || starting}
+            onClick={() => (missing ? setPressedEmpty(true) : run(values))}
           >
             {starting ? 'Starting…' : 'Run now'}
           </Button>
@@ -190,10 +196,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
   const abandon = useRunStore((s) => s.abandon)
   const [fills, setFills] = useState<Record<string, string>>({})
   if (!run) return null
-  // What this run was given, in the person's own words: a password never shows, a long value is cut (UX-19).
-  const given = run.workflow.inputs
-    .filter((i) => !i.sensitive && run.inputs[i.name]?.trim())
-    .map((i) => `${i.label || i.name.replace(/_/g, ' ')}: ${run.inputs[i.name].trim().slice(0, 80)}`)
+  const given = givenInputs(run.workflow.inputs, run.inputs)
   const finished = run.status === 'finished'
   const result = run.result
   const ask = result?.ask

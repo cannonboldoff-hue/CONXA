@@ -51,7 +51,8 @@ def _page_name(url: str) -> str:
         return url
     path = [p for p in u.path.split("/") if p]
     if path:
-        return _clip(path[-1].replace("-", " ").replace("_", " "))
+        last = path[-2:] if path[-1].isdigit() and len(path) > 1 else path[-1:]   # "dynamic loading 2", never just "2"
+        return _clip(" ".join(last).replace("-", " ").replace("_", " "))
     return u.netloc or url
 
 

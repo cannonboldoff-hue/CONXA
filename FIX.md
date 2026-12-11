@@ -2,6 +2,26 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The latest fixes are being sent out as a new version — 2026-12-11**
+The fixes below have been sent out for release. Most of them reach your computer by themselves, and the rest arrive with the new app download once it is switched on.
+— 2026-12-11
+
+**A missing banner no longer has to stop your whole task — 2026-12-11**
+If something Conxa expected to close is not on the page, it now asks whether to skip it and carry on. It remembers your yes, and your admin can share it with everyone.
+— 2026-12-11
+
+**Conxa no longer says "finished" when it got nothing, or gets stuck — 2026-12-11**
+A task that only read a heading now says so, schedules run again and say why when they don't, and saying "No, stop here" no longer blocks your next task.
+— 2026-12-11
+
+**Lists give you back the answers — 2026-12-11**
+The results file from a list now shows what was found for each row, or says in plain words why a row did not work. The admin's website also counts and names runs more accurately.
+— 2026-12-11
+
+**New versions for Windows and Mac are now prepared at the same time — 2026-12-11**
+Before, the Mac version waited for the Windows one to finish, so a new release took longer. Now both are built side by side and go out together, only when both pass their checks.
+— 2026-12-11
+
 **Today's improvements are on their way to your computer — 2026-12-11**
 The popup improvements below, along with the other fixes made today, have been sent out as a new version. Conxa picks up most of it by itself; the app itself updates once the new download is switched on.
 — 2026-12-11

@@ -998,6 +998,8 @@ def generate_questions(
 
     # 2e ─ a cell read from a table, in the row picked by its words: always that row, or the row for a name given each
     #      run (BUG-20)? The row is bound by code and active; only the person's answer turns its text into an input.
+    #      Asked once per row: two values read from one row are one choice, and the answer covers both (BUG-27).
+    read_rows: dict[tuple[str, str], list[int]] = {}
     for i, s in enumerate(steps):
         eb = s.get("entity_binding")
         ex = s.get("extract") if isinstance(s.get("extract"), dict) else {}
@@ -1005,7 +1007,14 @@ def generate_questions(
         if (_action_name(s) != "extract" or not ex.get("column") or not ident or "{{" in ident
                 or not eb.get("container_selector") or eb.get("confirmed")):
             continue
-        name, column = step_name(s), str(ex["column"])
+        read_rows.setdefault((str(eb["container_selector"]), ident), []).append(i)
+    taken = {str(v.get("id")) for v in doc.get("inputs") or [] if isinstance(v, dict)}
+    free = (n for n in ("row_name", *(f"row_name_{k}" for k in range(2, 50))) if n not in taken)
+    for (_, ident), row_steps in read_rows.items():
+        i = row_steps[0]
+        eb = steps[i]["entity_binding"]
+        name = step_name(steps[i])
+        column = " and the ".join(dict.fromkeys(str(steps[j]["extract"]["column"]) for j in row_steps))
         out.append(_question(
             "pick_match", f"pick_match:{keys[i]}", f"Should it always read the row with “{ident[:60]}”?",
             f"While recording, “{name}” read the {column} of the row that shows “{ident[:60]}”. If it should always be that "
@@ -1015,7 +1024,7 @@ def generate_questions(
                 {"id": "yes", "label": "Yes, always that row", "detail": f"Reads the {column} of the row with “{ident[:60]}”."},
                 {"id": "input", "label": "No, the row for a name I type each time", "detail": f"Whoever runs it types the name; it reads the {column} of that row."},
             ],
-            step_keys_=[keys[i]], step_name=name, read_row=True, row_text=ident,
+            step_keys_=[keys[j] for j in row_steps], step_name=name, read_row=True, row_text=ident, input_name=next(free),
         ))
 
     # 3 ─ typed values: fixed, or an input the person running it fills in?
@@ -1875,9 +1884,10 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
     if kind == "pick_match":
         if question.get("read_row"):
             if answer.get("choice") == "input":
-                ops.append({"op": "parameterize", "literal": question["row_text"], "name": "row_name", "default": question["row_text"]})
+                ops.append({"op": "parameterize", "literal": question["row_text"],
+                            "name": question.get("input_name") or "row_name", "default": question["row_text"]})
                 return ops, "Reads the row for the name it is given each time"
-            ops.append({"op": "patch", "step_key": keys[0], "patch": {"entity_binding": {"confirmed": True}}})
+            ops.extend({"op": "patch", "step_key": k, "patch": {"entity_binding": {"confirmed": True}}} for k in keys)
             return ops, f"Always reads the row with \u201c{str(question.get('row_text') or '')[:60]}\u201d"
         nth = _ORDINALS[question["position"] - 1] if question.get("position") else ""
         if answer.get("choice") == "yes":

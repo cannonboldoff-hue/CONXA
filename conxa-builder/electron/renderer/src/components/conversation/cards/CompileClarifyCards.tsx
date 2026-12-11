@@ -245,11 +245,11 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
   // Every question reads the same: what Conxa noticed, where this sits in the run of questions, then the question.
   const body = typeof item.body === 'string' ? item.body : ''
   const index = Number(item.index) || 0
-  const total = Number(item.total) || 0
   const lead = body || index ? (
     <>
       {body}
-      {index > 0 && total > 0 && <span className={cn('block text-xs text-[var(--text-meta)]', body && 'mt-1')}>Question {index} of {total}</span>}
+      {/* No "of N": an answer can add a follow-up question, and a total that grows reads as broken (BUG-27). */}
+      {index > 0 && <span className={cn('block text-xs text-[var(--text-meta)]', body && 'mt-1')}>Question {index}</span>}
     </>
   ) : undefined
 

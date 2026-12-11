@@ -130,6 +130,8 @@
       "_note": "run.js and server.js require it directly: options a person chose when a pick fitted several." },
     { "name": "popup_memory.js",      "profile": "default",
       "_note": "run.js and server.js require it directly: how a person answered a popup nobody recorded." },
+    { "name": "step_skip_memory.js",  "profile": "default",
+      "_note": "run.js, server.js and sync.js require it directly: steps a person said to skip when they are not on the page." },
     { "name": "run_slot.js",          "profile": "default",
       "_note": "server.js and scheduler_daemon.js require it directly: one run at a time across the app and the scheduler." },
     { "name": "site_rules.js",        "profile": "default",

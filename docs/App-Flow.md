@@ -1078,6 +1078,7 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 3. They fill in the values and press **Run**. The run happens on their computer. If a website asks them to sign in, the run waits and starts by itself afterwards.
 4. If the admin takes access away, the workflows leave the computer at the next refresh.
    If a popup nobody recorded appears, the run asks: the person picks one of its buttons and fills any text box it has. Conxa remembers that on this computer and does the same next time, in scheduled runs too (never for anything that deletes, pays or sends). When the run gets past the popup, the answer is also sent to the admin, and the run says so. On the website it shows as a new version waiting, with what will be pressed and typed; if the admin releases it, everyone gets it. If the admin rejects it, or rolls it back later, every computer forgets it at its next sync and asks again.
+   If something a step clicks is not on the page (a banner that does not always show) and the next step can go ahead, a watched run asks "Skip it and go on?". A yes is remembered and sent to the admin the same way as a popup answer.
 5. **Recent runs** on the same page shows the last 50 runs. They are kept only on this computer (`computer/run-history.json` in the account folder), without the values typed into the form.
 
 ## 19. Shell redesign flows (2026-12-06)

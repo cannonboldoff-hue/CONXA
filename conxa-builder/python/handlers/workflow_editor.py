@@ -681,7 +681,9 @@ class WorkflowEditorMixin:
                 doc, str(payload.get("literal") or ""), str(payload.get("name") or ""),
                 default=str(payload.get("default") or ""))
         except ValueError as exc:
-            raise _CommandError(str(exc), f"Could not make that value an input: {exc}") from exc
+            why = ("It is already filled in each time, or it is no longer in the workflow."
+                   if str(exc) == "literal_not_found" else str(exc))
+            raise _CommandError(str(exc), f"Could not make that value an input. {why}") from exc
         self._push_undo(skill_id, snapshot)
         write_skill(skill_id, doc)
         result = _skill_response(skill_id, doc)

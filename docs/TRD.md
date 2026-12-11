@@ -2365,6 +2365,16 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
   it on the website, and can roll it back like any version. On reject or rollback the cloud lists the answers that went
   (`forget_popup_answers`) and sends them in the sync delta as `forget_popups`; each computer deletes its matching local copy
   once per listed id (`popup_memory.js::drop`), so a person who answers that popup again later is remembered and sent again.
+- **Skipping a step that is not there (owner, 2026-12-11).** A `click` that finds nothing (`resolveMiss`), did not act, is
+  not `destructive`, is not in a loop or dry run, and whose next step's element is on the same tab: a watched run asks
+  "Skip it and go on" / "Stop the run" (`run.js::missingStepSkipped`). A person's yes is kept as `{step_key, name}`
+  (`step_skip_memory.js`, plus the manifest's `skippable_steps`); later runs, scheduled ones too, skip it with a warning
+  under the same conditions. Without a remembered yes, an unwatched run fails as before. The app sends the yes with
+  `POST /workflows/{gen}/skippable-steps`; it waits for the admin like a popup answer, and a reject or rollback reaches
+  computers as `forget_skips`.
+- **Reads (2026-12-11).** An `extract` needs only the `performed` rung: its value is the proof. A read that returns exactly
+  the words of the heading it was recorded on, and is named after them, fails (`handlers.js::readOnlyTitle`).
+- **Parked runs.** `cancel_execution` with a paused run's id discards its park, which frees the run slot.
 
 ### 13.12 Chat for people who run (2026-12-05)
 

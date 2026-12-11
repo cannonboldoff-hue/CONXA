@@ -277,6 +277,29 @@ def download(conxa_dir: Path, data_dir: Path) -> None:
     (data_dir / "cache" / "manifests.json").unlink(missing_ok=True)
 
 
+def outputs_from_message(message: str) -> dict[str, Any]:
+    """The values a run read off the page, from the runtime's success text ("Outputs:" followed by
+    indented ``name: value`` lines). A table or list arrives as JSON text and is returned as rows.
+    Empty when the run extracted nothing."""
+    out: dict[str, Any] = {}
+    lines = str(message or "").splitlines()
+    for i, line in enumerate(lines):
+        if line.strip() == "Outputs:":
+            for row in lines[i + 1:]:
+                if not row.startswith("  ") or ":" not in row:
+                    break
+                name, _, value = row.strip().partition(":")
+                value = value.strip()
+                if value[:1] in "[{":
+                    try:
+                        value = json.loads(value)
+                    except ValueError:
+                        pass
+                out[name.strip()] = value
+            break
+    return out
+
+
 def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
     """Only what each pack lists: files left on disk after access was taken away are not runnable."""
     out: list[dict[str, Any]] = []
@@ -372,7 +395,7 @@ def _confirm_only(span: dict[str, Any]) -> bool:
 def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
     *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True, fills: dict[str, str] | None = None,
-    on_wait: Callable[[str, list[str], str], None] | None = None,
+    on_wait: Callable[[str, list[str], str], None] | None = None, trigger: str = "",
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
     sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked; ``fills`` is what
@@ -385,6 +408,8 @@ def run_workflow(
                             "answer_popups": attended and ask}
     if not attended:
         args["_trigger"] = "scheduled"   # nobody is there: a question stops the run cleanly and a window never opens
+    elif trigger:
+        args["_trigger"] = trigger       # "manual" or "list": only what the report calls this run
     key = (workspace_id, skill)
     if attended and ask:
         # Before a step that cannot be undone, a person who is watching is asked, as a test asks (UX-19). An engine that
@@ -437,8 +462,8 @@ def run_workflow(
     if fork:
         return {"ok": False, "message": "This run is waiting for your decision.",
                 "ask": {**{k: fork.get(k) for k in ("step_index", "title", "message", "choices")},
-                        # An unrecorded popup also carries its text boxes and which popup it is.
-                        **{k: fork[k] for k in ("fields", "signature") if fork.get(k)}}}
+                        # An unrecorded popup also carries its text boxes and which popup it is; a missing step, which one.
+                        **{k: fork[k] for k in ("fields", "signature", "skip_step") if fork.get(k)}}}
     if "conxa/session_expired" in (result.get("_meta") or {}):
         return {"ok": False, "message": _text(result), "signed_out": True,
                 "reason": "You were signed out of the site. Sign in again from My applications, then run it again."}

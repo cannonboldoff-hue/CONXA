@@ -32,6 +32,12 @@ def plan(paths: list[str], flow: dict[str, Any], values: dict[str, str]) -> tupl
     out: dict[str, Any] = {"paths": paths}
     if len(paths) == 1 and suffixes[0] in _LISTS and fields:
         out["list"] = paths[0]
+        try:
+            from conxa_compile import run_list
+
+            out["rows"] = len(run_list.read_table(Path(paths[0]))[1])
+        except Exception:  # noqa: BLE001 -- the count is only for the button; the list screen reports a bad file
+            pass
     elif (len(paths) <= MAX_READ and all(s in _IMAGES | _TEXTS | {".pdf"} for s in suffixes)
           and any(_wanted(f, uploads, values) for f in fields)):
         out["read"] = True

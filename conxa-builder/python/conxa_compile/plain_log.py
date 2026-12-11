@@ -15,12 +15,14 @@ def _step_label(entry: dict[str, Any]) -> str:
     text = str(entry.get("label") or "").strip()
     if not text or _UNSAFE.search(text):
         return ""
-    return text if len(text) <= 60 else text[:60].rsplit(" ", 1)[0]
+    return text if len(text) <= 60 else text[:60].rsplit(" ", 1)[0] + "…"
 
 
 def line_for(entry: dict[str, Any]) -> dict[str, Any] | None:
     """A ``{step, text, state:'running'}`` row for a ``step_<i>_<kind>_start`` marker, else None."""
     phase = str(entry.get("phase") or "")
+    if phase == "waiting_for_turn":
+        return {"step": -1, "text": "Waiting for another run to finish", "state": "running"}
     if entry.get("step") is None or not phase.endswith("_start") or phase.startswith("inner_"):
         return None
     parts = phase.split("_")

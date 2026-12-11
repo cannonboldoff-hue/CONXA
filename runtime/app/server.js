@@ -727,6 +727,7 @@ async function _buildFailureResponse(page, errObj, resolvedEntry, runTracker, st
 // recovery -- and a human (not a model) answers it; see fork_pause.js's header.
 const pickMemory = require("./pick_memory");
 const popupMemory = require("./popup_memory");
+const stepSkipMemory = require("./step_skip_memory");
 const { validateForkAnswer, buildForkRequest, checkReviewRetry, clearReviewRetry, REVIEW_RETRY_MAX } = require("./fork_pause");
 const appKnowledgeFile = require("./app_knowledge");
 const proofMod = require("./proof");
@@ -893,7 +894,10 @@ async function _handleToolCall(name, args, extra) {
     const active = runRegistry.list();
 
     if (requestedId) {
-      const ok = runRegistry.requestCancel(requestedId);
+      let ok = runRegistry.requestCancel(requestedId);
+      // A run paused for a person's yes is no longer active but still holds the run slot: let it go now.
+      const parkedKey = ok ? null : require("./recovery_park").keyForRun(requestedId);
+      if (parkedKey) { await _discardPark(parkedKey, "cancelled"); ok = true; }
       return text(JSON.stringify(ok
         ? { cancelled: true, run_id: requestedId }
         : { cancelled: false, reason: "no active run with that run_id", run_id: requestedId, active_runs: active }));
@@ -1095,8 +1099,12 @@ async function _handleToolCall(name, args, extra) {
 
   // ── list_schedules (PROD-5) — metadata only; input VALUES never leave the machine's store ──
   if (name === "list_schedules") {
+    // `_with_inputs` is the app's own Schedule screen asking what each one will type; the tool list never offers it.
+    const schedules = args._with_inputs === true
+      ? (await _schedulerStore().list()).map(({ inputs_enc, inputs_decrypt_failed, ...rest }) => rest)
+      : _schedulerStore().listMeta();
     return text(JSON.stringify({
-      schedules: _schedulerStore().listMeta(),
+      schedules,
       hint: "Pass one of these ids to delete_schedule. Use execute_skill to run a skill right now.",
     }, null, 2));
   }
@@ -1114,7 +1122,7 @@ async function _handleToolCall(name, args, extra) {
   // ── run_schedule_now: ask the scheduler's own process to run it (one at a time, same lock as any run) ──
   if (name === "run_schedule_now") {
     const id = String(args.id || "");
-    if (!_schedulerStore().listSync().some((s) => s.id === id)) return err(`No such schedule: ${id}`);
+    if (!_schedulerStore().listMeta().some((s) => s.id === id)) return err(`No such schedule: ${id}`);
     const sent = await require("./scheduler_cli")._sendCommand(CONXA_DATA_DIR, { type: "run_now", schedule_id: id });
     return text(JSON.stringify({ started: sent, id, ...(sent ? {} : { reason: "The part of Conxa that runs schedules is not running." }) }));
   }
@@ -1134,7 +1142,8 @@ async function _handleToolCall(name, args, extra) {
     let watch = args.watch !== false;
     // PROD-5: distinguish scheduled runs from chat-driven ones in logs/telemetry.
     // Only the scheduler daemon sends _trigger; anything else is chat-driven.
-    const trigger = args._trigger === "scheduled" ? "scheduled" : "chat";
+    // The app says "manual" (a button) or "list" (one row of a list); it only changes what the report calls it.
+    const trigger = ["scheduled", "manual", "list"].includes(args._trigger) ? args._trigger : "chat";
     const runs = name === "execute_sequence"
       ? (Array.isArray(args.skills) ? args.skills : [])
       : [{ skill: args.skill, workspace_id: args.workspace_id, inputs: args.inputs, resume_from: args.resume_from, step_overrides: args.step_overrides, review_results: args.review_results, span_actions: args.span_actions, dry_run: args.dry_run }];
@@ -1433,7 +1442,9 @@ async function _handleToolCall(name, args, extra) {
       runtime_version: RUNTIME_VERSION,
       workflow_id:      primary.entry.slug,
       // the published version the admin sees in Fleet; the manifest keeps its draft default (0.1.0) after publishing
-      workflow_version: primary.entry.pack?.skill_pack_version || primary.entry.manifest?.version || "0",
+      // The version sync installed (version.json) is the one the cloud knows the step names for; the others default to 0.1.0.
+      workflow_version: require("./installed_versions").installedSkillVersions({ run: primary.entry })[primary.entry.workspace_id]?.[primary.entry.slug]
+        || primary.entry.pack?.skill_pack_version || primary.entry.manifest?.version || "0",
       company_id:      primary.entry.workspace_id,
       log,
     });
@@ -1466,7 +1477,7 @@ async function _handleToolCall(name, args, extra) {
       const hasOverride = _effAgentEnabled && primary.steps[primary.resumeFrom] && primary.steps[primary.resumeFrom]._agent_override;
       _runTracker.emit("rec_start", { si: primary.resumeFrom, l: hasOverride ? 3 : 5, sc: hasOverride ? "agent_override" : "llm_intent" });
     }
-    _runTracker.emit("wf_start", {});
+    _runTracker.emit("wf_start", { trig: trigger });
     // PROD-18 evidence receipt: fire the flush now so the start batch is off the wing and
     // in flight before any browser work, but don't await it here — the four early-return
     // refusal paths below (recovery/review resume refused) already hand-flush the tracker
@@ -1739,7 +1750,13 @@ async function _handleToolCall(name, args, extra) {
         } catch (_) { /* not remembered: the next run asks again */ }
       }
       const _fi = forkPark.forkInfo || {};
-      primary.inputs[`${_fi.element ? "__element_choice_" : _fi.pickTie ? "__pick_choice_" : "__fork_choice_"}${primary.resumeFrom}`] = validation.choice;
+      primary.inputs[`${_fi.skipStep ? "__skip_choice_" : _fi.element ? "__element_choice_" : _fi.pickTie ? "__pick_choice_" : "__fork_choice_"}${primary.resumeFrom}`] = validation.choice;
+      // Only a person's "skip it" is kept for later runs.
+      if (_fi.skipStep && validation.choice !== "__stop__" && (primary.reviewResults[_forkAnswerKey] || {}).by === "person") {
+        try {
+          stepSkipMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, _fi.skipStep);
+        } catch (_) { /* not remembered: the next run asks again */ }
+      }
       if (forkPark.forkInfo && forkPark.forkInfo.agent) {
         primary.inputs[`__fork_agent_${primary.resumeFrom}`] = 1;
         if (forkPark.forkInfo.acted) primary.inputs[`__fork_acted_${primary.resumeFrom}`] = 1;
@@ -1890,7 +1907,8 @@ async function _handleToolCall(name, args, extra) {
       exec.waitingForSlot = true;
       const slot = await runSlot.acquire(CONXA_DATA_DIR, `${_runId}:${primary.entry.slug}`, {
         isDone: _execCancelled,
-        onWait: () => log("info", "run_waiting_for_turn", { run_id: _runId, skill: primary.entry.slug }),
+        // The phase gives Stop its run id before any step has started, and tells the run screen why it waits.
+        onWait: () => { log("info", "run_waiting_for_turn", { run_id: _runId, skill: primary.entry.slug }); _phase("waiting_for_turn"); },
       });
       exec.waitingForSlot = false;
       return slot;
@@ -2276,6 +2294,7 @@ async function _handleToolCall(name, args, extra) {
             savedPicks: pickMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug),
             // This computer's own answers first, then the ones published with the workflow.
             popupAnswers: [...popupMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug), ...((entry.manifest || {}).popup_answers || [])],
+            stepSkips: [...stepSkipMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug), ...((entry.manifest || {}).skippable_steps || [])],
             watch,
             runId: _runId,
             hostOwned: _hostOwned,
@@ -2693,7 +2712,7 @@ async function _handleToolCall(name, args, extra) {
         const timer = setTimeout(() => { _discardPark(_parkKey, "ttl"); }, PARK_TTL_MS);
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
-          page: _spanPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch, spanStepIndex: runErr.stepIndex, spanState: runErr.span, timer, producedInputs: _producedInputs(primary),
+          page: _spanPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, pauseRunId: _runId, watch, spanStepIndex: runErr.stepIndex, spanState: runErr.span, timer, producedInputs: _producedInputs(primary),
           pageFingerprint: await capturePageFingerprint(_spanPage),
           leaseKey: _leaseKey, hostRelease: _hostRelease,
           attachPageListeners: _attachPageListeners, trackOpenedTab: _trackOpenedTab });
@@ -2756,7 +2775,7 @@ async function _handleToolCall(name, args, extra) {
         }, PARK_TTL_MS);
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
-          page: _forkPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch, forkStepIndex: runErr.stepIndex, timer, producedInputs: _producedInputs(primary),
+          page: _forkPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, pauseRunId: _runId, watch, forkStepIndex: runErr.stepIndex, timer, producedInputs: _producedInputs(primary),
           forkChoices: (runErr.info.choices || []).map((c) => c.id), forkInfo: runErr.info, stateBaseline: runErr.stateBaseline || null,
           ...(_nativeBox ? { dialogQueue: _dialogQueue } : {}),
           // A page behind an open OK/Cancel box cannot answer: nothing is read off it (the fork resume never compares it).
@@ -2786,7 +2805,7 @@ async function _handleToolCall(name, args, extra) {
         const timer = setTimeout(() => { _discardPark(_parkKey, "ttl"); }, PARK_TTL_MS);
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
-          page: _guardPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch, guardStepIndex: runErr.stepIndex, timer, producedInputs: _producedInputs(primary), loopCursor: runErr.loop || null,
+          page: _guardPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, pauseRunId: _runId, watch, guardStepIndex: runErr.stepIndex, timer, producedInputs: _producedInputs(primary), loopCursor: runErr.loop || null,
           pageFingerprint: await capturePageFingerprint(_guardPage),
           leaseKey: _leaseKey, hostRelease: _hostRelease,
           attachPageListeners: _attachPageListeners, trackOpenedTab: _trackOpenedTab });

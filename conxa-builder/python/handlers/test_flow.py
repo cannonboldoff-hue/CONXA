@@ -1116,6 +1116,8 @@ class TestFlowMixin:
                 else f"Approved. It couldn’t be sent to your admin just now ({sent.get('submit_error') or 'unknown reason'}), so it will be sent the next time Conxa syncs.")
         if mine:
             text += " You can run it from your own chat now."
+        if unconfirmed:   # the earlier "I couldn't confirm" message is still above: say it is settled (UX-15)
+            text = "You checked it and it worked. " + text
         harness.emit_item(sink, _thread(workflow.id), ts.append(_thread(workflow.id), "assistant_message", text=text))
         return {"ok": True, "approved": True, "built": bool(result.get("built")), **sent}
 

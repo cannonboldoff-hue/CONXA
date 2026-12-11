@@ -87,9 +87,10 @@ async function buildForkRequest(page, stepIndex, info, opts = {}) {
   const header =
     `Execution paused at step ${stepIndex + 1}: ${info.element ? "the element this step uses has changed on the page"
       : info.pickNear ? "the list has no exact match for what was asked"
+      : info.skipStep ? "what this step clicks is not on the page"
       : info.pickTie ? "more than one option fits what was asked" : "a popup needs a decision from the person running this"}.\n` +
     `Page URL: ${url}\n` +
-    (info.pickTie
+    (info.pickTie || info.skipStep
       ? `${info.text}\n\n`
       : `Popup: ${info.title || "(untitled)"}${info.text ? `\n${info.text}` : ""}\n\n` +
         `Why it stopped: ${why}.\n\n`) +
@@ -120,6 +121,8 @@ async function buildForkRequest(page, stepIndex, info, opts = {}) {
         suggested: info.suggested || null,
         choices: choices.map((c) => ({ id: c.id, label: c.label, role: c.role })),
         requires_human: true,
+        // Which step is being skipped, so the app can send a yes to the admin.
+        ...(info.skipStep ? { skip_step: info.skipStep } : {}),
       },
     },
   };

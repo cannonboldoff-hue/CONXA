@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { runBlock, runChatNote, runOutputs, type MyWorkflow } from '@/api/myWorkflowsApi'
-import { runSummary } from '@/lib/runLog'
+import { givenInputs, runSummary } from '@/lib/runLog'
 import { finishRun } from '@/pages/MyWorkflowRunPage'
 import { useRunStore } from '@/store/runStore'
 import { useThreadStore } from '@/store/threadStore'
@@ -9,7 +9,7 @@ import { useThreadStore } from '@/store/threadStore'
 export function startChatRun(qc: QueryClient, chatId: string, itemId: string, workflow: MyWorkflow, inputs: Record<string, string>) {
   const onSuccess = async ({ message }: { message: string }) => {
     await finishRun()
-    await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message)), itemId)
+    await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message), givenInputs(workflow.inputs, inputs)), itemId)
     await useThreadStore.getState().load(`chat:${chatId}`)
   }
   void useRunStore
