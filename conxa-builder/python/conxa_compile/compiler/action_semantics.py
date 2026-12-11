@@ -118,6 +118,16 @@ def judged_irreversible(step: Step) -> bool | None:
     person = judgement.get("person") if isinstance(judgement, dict) else None
     if person in ("irreversible", "reversible"):
         return person == "irreversible"
+    # A click or double-click that only lands in a text box (to put the cursor there or select what is in it) changes
+    # nothing: it can be undone, whatever the model thought of the step (owner, 2026-12-11, UX-14). The person's own
+    # answer above still beats it.
+    target = step.get("target") or {}
+    kind = str((step.get("semantic") or {}).get("input_type") or target.get("type") or "").lower()
+    role = str(target.get("role") or (step.get("semantic") or {}).get("role") or "").lower()
+    if action_name(step).lower() in ("click", "dblclick", "focus") and is_editable_target(step) \
+            and str(target.get("tag") or "").lower() in ("input", "textarea") and role not in ("button", "link") \
+            and kind in ("", "text", "search", "email", "tel", "url", "number", "password", "textarea"):
+        return False
     # A submit button of a GET form (a search box) only changes the address: it can be undone, whatever the model
     # thought of its name (owner, 2026-12-11). The person's own answer above still beats it; a POST never gets here.
     if semantic.get("get_form_submit") is True:

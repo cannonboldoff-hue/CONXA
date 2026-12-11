@@ -165,7 +165,7 @@ def test_a_list_is_scheduled_from_the_app_with_its_columns_and_readings(monkeypa
 
     got = app.cmd_list_schedule({**who, "cron": "30 8 * * 1-5"}, "1")
     assert got["running"] is True
-    tool, args = sent[0]
+    tool, args = next(t for t in sent if t[0] == "create_schedule")
     assert tool == "create_schedule" and args["cron"] == "30 8 * * 1-5" and args["slug"] == "pay"
     assert args["list"] == {"folder": str(inbox), "headers": ["Bill", "Due"], "match": who["match"], "readings": who["readings"]}
 
@@ -228,3 +228,35 @@ def test_the_same_list_dropped_again_is_not_run_and_is_not_called_finished(setup
     assert not (folder / "x.csv").exists(), "the duplicate is put away, not met again next time"
     (folder / "x.csv").write_text("Bill,Due\nC,07/01/2026\n")
     assert scheduled_list.run(job(), call=_call(["Done. c"])) == 0, "a different list still runs"
+
+
+def test_choosing_the_same_folder_again_replaces_its_schedule(monkeypatch, tmp_path):
+    # BUG-35: a second schedule for one folder would run its list twice.
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    sent: list = []
+
+    def call(tool, args):
+        sent.append(tool)
+        if tool == "list_schedules":
+            text = json.dumps({"schedules": [
+                {"id": "old", "slug": "pay", "workspace_id": "w", "list": {"folder": str(inbox)}},
+                {"id": "other", "slug": "pay", "workspace_id": "w", "list": {"folder": str(tmp_path / "else")}}]})
+            return {"content": [{"type": "text", "text": text}]}
+        return {"content": []}
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "home")
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOW)
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: True)
+    monkeypatch.setattr(cr, "call_tool", lambda *a: call)
+    sample = tmp_path / "sample.csv"
+    sample.write_text("Bill,Due\nINV-1,31/12/2026\n", encoding="utf-8")
+    deleted: list = []
+    inner = call
+    monkeypatch.setattr(cr, "call_tool", lambda *a: lambda tool, args: (deleted.append(args["id"]) if tool == "delete_schedule" else None) or inner(tool, args))
+    MyWorkflowsMixin().cmd_list_schedule({"path": str(sample), "workspace_id": "w", "skill": "pay", "folder": str(inbox),
+                                          "match": {"invoice": "Bill", "due": "Due"}, "readings": {}, "cron": "0 8 * * *"}, "1")
+    assert deleted == ["old"] and sent[-1] == "create_schedule"

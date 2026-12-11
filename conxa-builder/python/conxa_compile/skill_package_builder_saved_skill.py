@@ -633,6 +633,8 @@ def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None
         for key in ("attribute", "pattern", "column"):
             if spec.get(key):
                 read[key] = str(spec[key])
+        if spec.get("heading_ok") is True:
+            read["heading_ok"] = True   # the person kept a bare heading as the value: a page with only it is an answer (BUG-31)
         if spec.get("shape") == "rows":
             read["shape"] = "rows"
             read["max_rows"] = int(spec.get("max_rows") or 50)

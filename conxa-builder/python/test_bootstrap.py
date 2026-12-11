@@ -154,6 +154,16 @@ class BundledHostTests(unittest.TestCase):
             self.assertIn("conxa-app", deps)
             self.assertTrue(bootstrap.check_status()["runtime"])
 
+    def test_setup_reports_the_bundled_host_as_ready(self) -> None:
+        """The setup screen waits for all three parts; a bundled host that says nothing leaves it stuck at 67%."""
+        events: list[dict] = []
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env = {"CONXA_BUNDLED_HOST_DIR": str(self._bundle(tmpdir)), "CONXA_STUDIO_HOME": tmpdir}
+            with patch.dict(os.environ, env), patch.object(bootstrap, "ensure_chromium"), \
+                    patch.object(bootstrap, "load_manifest_cache", return_value={}):
+                bootstrap.ensure_all("https://x.test", events.append)
+        self.assertIn(("conxa-runtime", "ready"), [(e.get("dep"), e.get("status")) for e in events])
+
     def test_bundled_host_beats_a_downloaded_one(self) -> None:
         from conxa_compile import conxa_runtime
 

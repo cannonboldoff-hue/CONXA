@@ -432,7 +432,14 @@ def run_workflow(
             # The person clicked this answer in the app: the run log says so (BUG-13), as a test's answer does.
             args.update(resume_from=step, review_results={str(step): {"choice": choice, "by": "person",
                                                                        **({"fills": fills} if fills else {})}})
-    result = call("execute_skill", args)
+    return _outcome(call, key, call("execute_skill", args), attended=attended, ask=ask, on_wait=on_wait, inputs=inputs)
+
+
+def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[str, str], result: dict[str, Any],
+             *, attended: bool, ask: bool, on_wait: Callable[[str, list[str], str], None] | None,
+             inputs: dict[str, Any] | None = None) -> dict[str, Any]:
+    """What a call of the engine came to, for ``run_workflow``. A run that was followed to the end after a sign-in comes
+    back here too with what it stopped on, so a question it reached is asked instead of left parked (BUG-29)."""
     guard = (result.get("_meta") or {}).get(_GUARD_META)
     if guard:
         from conxa_compile.plain_log import humanize
@@ -453,6 +460,11 @@ def run_workflow(
         goal = str(span.get("goal") or "").strip()
         # The goal can already end in a question ("Should it go ahead?"): ask it once (BUG-18).
         ask_text = goal if goal.endswith("?") else f"{goal.rstrip('.! ') or 'The next step needs your go-ahead'}. Go ahead?"
+        # A site often changes a typed name (spaces to dashes, quotes dropped). The words shown here are what was typed,
+        # not necessarily what the site will keep (UX-19).
+        changed = [v for v in (inputs or {}).values() if isinstance(v, str) and v and re.search(r"[^A-Za-z0-9._-]", v) and v in goal]
+        if changed:
+            ask_text += " The site may change spaces or special characters in what you typed."
         return {"ok": False, "message": "This run is waiting for your go-ahead.",
                 "ask": {"step_index": span["step_index"], "title": "Please confirm",
                         "message": ask_text,
@@ -476,6 +488,8 @@ def run_workflow(
             from conxa_compile.conversation.failure_summary import summarize
 
             out["reason"] = summarize(message, str(kind) if kind else None)   # one plain sentence; the raw text stays in Details
+            if message.startswith("Execution cancelled"):   # a real run, not a test (UX-24)
+                out["reason"], kind = "You stopped this run before it finished.", "stopped_by_person"
         return {**out, "kind": str(kind)} if kind and not out["ok"] else out
     if on_wait:
         on_wait(str(waiting["run_id"]), [str(n) for n in waiting.get("apps") or []], "waiting")
@@ -489,6 +503,18 @@ def run_workflow(
             if on_wait:
                 on_wait(str(waiting["run_id"]), [], str(state or "failed"))
             message = str(status.get("summary") or "The run could not be followed.")
+            if state == "paused":
+                # The run got past the sign-in and then stopped to ask. Put its question to the person like any other;
+                # one that cannot be asked is closed, so its parked page never keeps the next run waiting (BUG-29).
+                pause = status.get("pause") if isinstance(status.get("pause"), dict) else {}
+                text = message if "run_id:" in message else f"{message} (run_id: {waiting['run_id']})"
+                if pause and attended and ask:
+                    return _outcome(call, key, {"content": [{"type": "text", "text": text}], "_meta": pause},
+                                    attended=attended, ask=ask, on_wait=on_wait, inputs=inputs)
+                try:
+                    call("cancel_execution", {"run_id": waiting["run_id"]})
+                except Exception:  # noqa: BLE001 — the parked page also closes by itself after its wait
+                    pass
             out: dict[str, Any] = {"ok": state == "completed", "message": message}
             if state == "cancelled":   # the person pressed Stop while the run waited for a sign-in
                 out.update(kind="stopped_by_person", reason="You stopped this run before it started.")

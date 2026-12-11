@@ -393,3 +393,49 @@ def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answ
         widen_read_to_rows({"skills": [{"steps": [widened]}]}, 0)
     with pytest.raises(ValueError, match="step_is_not_a_text_read"):
         widen_read_to_rows({"skills": [{"steps": [{"action": {"action": "click"}}]}]}, 0)
+
+
+def test_keeping_a_short_heading_read_lets_a_page_with_only_that_heading_be_the_answer():
+    # BUG-31: "New Window" has nothing under it; the read must not be called "only the title".
+    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.editor.workflow_mutations import keep_heading_read
+
+    step = {"action": {"action": "extract"}, "intent": "read", "value": "new_window", "extract": {"source": "text"},
+            "signals": {"extract_hint": {"short": True}}, "semantic_description": "New Window",
+            "validation": {"assertions": []}, "identity_bundle": {"stable_hash": "c"}}
+    doc = {"meta": {"version": 1}, "inputs": [], "skills": [{"steps": [step]}]}
+    question = next(q for q in generate_questions(doc) if q["kind"] == "output")
+    ops, _ = plan_answer(question, {"choice": "keep"}, doc)
+    assert ops == [{"op": "keep_heading_read", "step_key": question["step_keys"][0]}]
+    kept = keep_heading_read(doc, 0)["skills"][0]["steps"][0]
+    assert kept["extract"] == {"source": "text", "heading_ok": True}
+    exported = _saved_step_to_execution_step({**kept, "target": {"primary_selector": "h3"}, "value": "new_window"})
+    assert exported and exported["extract"]["heading_ok"] is True
+    with pytest.raises(ValueError, match="step_is_not_a_text_read"):
+        keep_heading_read({"skills": [{"steps": [{"action": {"action": "click"}}]}]}, 0)
+
+
+def test_a_value_read_back_never_takes_the_name_of_an_input_on_the_same_page():
+    # BUG-32: reading the Date field back as "date" made {{date}} look "produced by the run", so no input was declared.
+    from types import SimpleNamespace
+    from conxa_compile.compiler.build import _finish_extract_steps
+
+    date_step = SimpleNamespace(action="date_pick", input_binding="date")
+    read = SimpleNamespace(action="extract", input_binding=None, signals={}, entity_binding=None, value=None, extract={},
+                           validation=None)
+    ev = {"action": {"value": "date"}, "target": {"inner_text": "11/17/2026", "tag": "input"}, "extras": {"extract": {"source": "value"}}}
+    _finish_extract_steps([date_step, read], [{}, ev])
+    assert read.value == "date_2"
+
+
+def test_words_joined_only_by_reading_across_boxes_are_not_pre_ticked_as_a_check(monkeypatch):
+    # BUG-30: "Today High" read across two boxes was ticked for the person and could never be found on the real page.
+    import conxa_core.storage.snapshots as snapshots
+    from conxa_compile.conversation.clarify import words_in_one_run
+
+    monkeypatch.setattr(snapshots, "read_dom_snapshot", lambda session, h: "<div><p>Today</p><p>High: 51 F</p><b>Done</b>!</div>")
+    doc = {"meta": {"source_session_id": "s"}}
+    memo = {"events": [{"snapshot": {"dom_hash": "h1"}}]}
+    assert words_in_one_run(doc, "Today High", memo) is False
+    assert words_in_one_run(doc, "High: 51 F", memo) is True
+    assert words_in_one_run(doc, "Today High", {}) is True   # no recording to read keeps the old offer

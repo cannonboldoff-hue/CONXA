@@ -563,6 +563,10 @@ def ensure_all(cloud_api: str, on_event: EventSink | None = None) -> dict[str, A
                   message=f"Manifest fetch failed: {exc}. Using installed deps.")
             manifest = {}
 
+        # Nothing to download for a bundled host, but the setup screen waits to hear about every part.
+        if _bundled_host_dir() is not None:
+            _emit(on_event, dep="conxa-runtime", status="ready")
+
         installed = load_installed()
         for dep_name, dep_spec in _host_deps(manifest).items():
             if dep_spec.get("managed_by"):

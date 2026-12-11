@@ -2821,6 +2821,11 @@ def _sibling_bindings(visited_hosts: list[str], exclude_skill_id: str) -> dict[s
     return {host: sorted(names) for host, names in out.items()}
 
 
+# Words that name a part of a page, never what was read from it.
+_STRUCTURAL_NAMES = frozenset({"header", "footer", "section", "main", "content", "container", "panel", "region", "div", "body",
+                               "nav", "article", "aside", "wrapper", "page", "table", "list", "row", "cell", "column"})
+
+
 def _extract_label(ev: dict[str, Any], target: dict[str, Any]) -> str:
     """What a captured value is called: the element's label, then the nearest words ("Total"), then the heading of its
     section as a last resort (a heading names the page, not the value: BUILD-117 (11)). Its own text is the value
@@ -2850,7 +2855,10 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
     never from a model: the output name (the recorder's suggestion, made unique), what to read
     (``extras.extract``: text, an input's value, or an attribute) and no assertions, since the
     step has no effect on the page to verify."""
-    taken: set[str] = set()
+    # A run's input and a value it reads back must never share a name: the read would count as "produced by the run" and
+    # the input would never be declared (BUG-32: a date field read back as "date" left a date step with no input).
+    taken: set[str] = {str(s.input_binding) for s in steps
+                       if s.input_binding and (s.action if isinstance(s.action, str) else str((s.action or {}).get("action") or "")) != "extract"}
     for step, ev in zip(steps, events):
         act = step.action if isinstance(step.action, str) else str((step.action or {}).get("action") or "")
         if act != "extract":
@@ -2869,6 +2877,9 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
         wanted = str((ev.get("action") or {}).get("value") or "") or (
             str(raw.get("label") or "").strip() or "table" if rows else _extract_label(ev, target))
+        if wanted.strip().lower() in _STRUCTURAL_NAMES:
+            # "Header" names a part of the page, not the value (UX-23): the section's own heading does, else a plain word.
+            wanted = str(extras.get("section_heading") or "").strip() or ("table" if rows else "value")
         base = re.sub(r"[^a-z0-9]+", "_", wanted.lower()).strip("_")[:40].strip("_")
         base = re.sub(r"^[0-9_]+", "", base) or "extracted_value"
         words = [w for w in base.split("_") if w]

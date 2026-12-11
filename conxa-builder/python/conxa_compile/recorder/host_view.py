@@ -184,27 +184,31 @@ def set_page_cookies(context: Any, page: Any, cookies: list[dict[str, Any]]) -> 
 
 def seed_storage_state(context: Any, page: Any, state: dict[str, Any] | None) -> None:
     """The two halves of new_context(storage_state=...): cookies through the page's own CDP
-    session, then each origin's localStorage set from a page on that origin (there is no CDP
-    call for it — Playwright does the same visit when it owns the context). One origin failing
-    to seed loses only that origin's localStorage, never the run."""
+    session, then each origin's localStorage. localStorage has no CDP setter, so it is written by
+    a script that runs in every new document of this page and fills in the keys that origin does
+    not have yet. Visiting each saved site first cost 15 s a site (UX-36: 60-90 s before the
+    recording window showed anything, and it passed through Google's account page).
+    Limit: a popup or new tab opens without it (cookies still apply); upgrade to a per-context
+    script if a recorded site keeps its sign-in only in a popup's localStorage."""
     if not state:
         return
     cookies = state.get("cookies") or []
     if cookies:
         set_page_cookies(context, page, cookies)
-    for origin in state.get("origins") or []:
-        entries = origin.get("localStorage") or []
-        if not entries:
-            continue
-        try:
-            page.goto(origin["origin"], wait_until="domcontentloaded", timeout=15000)
-            page.evaluate(
-                "(entries) => { for (const { name, value } of entries) {"
-                " try { window.localStorage.setItem(name, value); } catch (_) {} } }",
-                entries,
-            )
-        except Exception:  # noqa: BLE001
-            continue
+    by_origin = {
+        o["origin"]: o["localStorage"] for o in state.get("origins") or [] if o.get("origin") and o.get("localStorage")
+    }
+    if not by_origin:
+        return
+    script = (
+        "(() => { const all = " + json.dumps(by_origin) + "; const items = all[location.origin]; if (!items) return;"
+        " for (const { name, value } of items) { try { if (localStorage.getItem(name) === null) localStorage.setItem(name, value); }"
+        " catch (_) {} } })();"
+    )
+    try:
+        page.add_init_script(script)
+    except Exception:  # noqa: BLE001 - losing localStorage seeding must never stop the recording
+        pass
 
 
 def capture_state(context: Any, pages: list[Any], previous: dict[str, Any] | None = None) -> dict[str, Any]:

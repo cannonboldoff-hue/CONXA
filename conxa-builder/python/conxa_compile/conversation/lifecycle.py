@@ -164,6 +164,12 @@ def derive_lifecycle(
                 stage, substate, glyph, note, actions = "approve", "approved", OK, "Approved", ["test", "edit"]
             else:
                 stage, substate, glyph, note, actions = "approve", "ready", WARN, "Test passed — not yet approved", ["approve", "test", "edit"]
+        elif last_test == "failed" and signed_off:
+            # The approved version has not changed: a later test that failed (a name that is not in the table, on purpose)
+            # does not undo the person's approval. It stays approved, with the failed test said beside it (UX-25).
+            stage, substate, glyph, actions = "approve", "approved", WARN, ["investigate", "test", "edit"]
+            note = ("Approved · sending to your admin" if rt.get("submit_pending")
+                    else "Approved · released" if rt.get("released") else "Approved") + " · latest test didn’t finish"
         elif last_test == "failed":
             stage, glyph = "test", FAIL
             substate, note, actions = "failed", "Latest test failed", ["investigate", "edit", "test"]

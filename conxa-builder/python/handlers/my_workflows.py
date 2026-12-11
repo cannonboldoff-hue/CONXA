@@ -333,6 +333,8 @@ class MyWorkflowsMixin:
         if reply["tool"] == "help" and (said := run_chat.match_name(message, flows)) is not None:
             reply = run_chat.read({"tool": "run", "workflow": said + 1}, flows)   # an exact name is never "I did not catch" (BUG-22)
         files = _attached(payload.get("files"))
+        if reply["tool"] == "help" and files:
+            reply["attached"] = [Path(f).name for f in files]   # the reply says what it did with the file: nothing yet (UX-31)
         if reply["tool"] in ("run", "schedule"):
             flow = next(f for f in flows if f["workspace_id"] == reply["workspace_id"] and f["skill"] == reply["skill"])
             reply["ask_first"] = flow.get("ask_first", True)
@@ -499,6 +501,8 @@ class MyWorkflowsMixin:
             last = r.get("last_run") or {}
             if last.get("status") in (None, "completed", "waiting") or not last.get("message"):
                 return None
+            if r.get("list"):
+                return str(last["message"])   # written in plain words by the list run itself, never a page's text (BUG-37)
             return summarize(str(last["message"]))
 
         out = [
@@ -624,7 +628,8 @@ class MyWorkflowsMixin:
                 # Dates and numbers the code is sure about, unless the person already confirmed them for this file.
                 "readings": {**run_list.guess_readings(rows, match), **readings},
                 # What was tidied (spaces, letter case of codes), so the person can see it was only that.
-                "tidied": run_list.tidied(rows, match, flow["inputs"])}
+                "tidied": run_list.tidied(rows, match, flow["inputs"]),
+                "notes": run_list.heads_up(Path(str(payload.get("path") or "")), rows, match)}
 
     def cmd_list_suggest(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The person asked the Running AI which column is which. It is asked only about the fields code could not
@@ -705,7 +710,16 @@ class MyWorkflowsMixin:
         readings = run_list.read_readings(payload.get("readings"), flow["inputs"])
         try:
             conxa_dir, data_dir = cr.prepare()
-            reply = cr.call_tool(conxa_dir, data_dir)("create_schedule", {
+            call = cr.call_tool(conxa_dir, data_dir)
+            # Choosing the same folder again with another time replaces its schedule: two for one folder would run it twice (BUG-35).
+            try:
+                for old in json.loads(cr._text(call("list_schedules", {}))).get("schedules") or []:
+                    if (old.get("slug") == flow["skill"] and old.get("workspace_id") == flow["workspace_id"]
+                            and isinstance(old.get("list"), dict) and old["list"].get("folder") == str(folder)):
+                        call("delete_schedule", {"id": str(old["id"])})
+            except (ValueError, KeyError, TypeError):
+                pass   # a schedule list that cannot be read is no reason to refuse the new one
+            reply = call("create_schedule", {
                 "slug": flow["skill"], "workspace_id": flow["workspace_id"], "cron": cron,
                 "name": f"{flow.get('name') or flow['skill']} – list from {folder.name}",
                 "list": {"folder": str(folder), "headers": headers, "match": match, "readings": readings}})

@@ -93,6 +93,26 @@ def read_table(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     return headers, [{names[i]: (r[i] if i < len(r) else "") for i in keep} for r in body]
 
 
+def heads_up(path: Path, rows: list[dict[str, str]], match: dict[str, str]) -> list[str]:
+    """What the file holds that the person might not expect, in plain words: empty lines that were left out, and rows
+    that say the same thing (each still runs; nothing is dropped without being said, UX-33)."""
+    notes: list[str] = []
+    try:
+        blank = sum(1 for r in _raw_rows(Path(path))[1:] if not any(r))
+    except Exception:  # noqa: BLE001 -- the notes are a courtesy; the list screen reports a bad file
+        blank = 0
+    if blank:
+        notes.append(f"{blank} empty {'line was' if blank == 1 else 'lines were'} left out.")
+    columns = [c for c in dict.fromkeys(match.values()) if c]
+    seen: dict[tuple[str, ...], list[int]] = {}
+    for n, row in enumerate(rows, 1):
+        seen.setdefault(tuple(row.get(c, "").strip().lower() for c in columns), []).append(n)
+    for group in (g for g in seen.values() if len(g) > 1 and columns):
+        notes.append(f"Rows {', '.join(map(str, group[:-1]))} and {group[-1]} say the same thing. Each one will run. "
+                     "Leave one out if that is not what you want.")
+    return notes[:5]
+
+
 def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 

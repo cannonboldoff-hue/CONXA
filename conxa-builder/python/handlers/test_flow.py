@@ -220,6 +220,23 @@ def _file_inputs(steps: Any) -> set[str]:
     return found
 
 
+def _result_notice(steps: list[Any], irreversible: list[str]) -> str:
+    """UX-29: a step that cannot be undone (create a ticket) with no read step after it leaves the finished line without the
+    result (the ticket number). Says so once, never blocks. Empty when something is read afterwards or nothing is irreversible."""
+    from conxa_compile.conversation import clarify
+
+    if not irreversible:
+        return ""
+    last = max((i for i, s in enumerate(steps) if isinstance(s, dict) and (
+        s.get("consequence") == "irreversible"
+        or (isinstance(s.get("identity_bundle"), dict) and s["identity_bundle"].get("destructive")))), default=-1)
+    if any(isinstance(s, dict) and clarify._action_name(s) == "extract" for s in steps[last + 1:]):
+        return ""
+    return ("This workflow does something that cannot be undone, but it does not read the result afterwards "
+            "(for example a ticket number), so the finished message will not show it. To show it, record again and "
+            "press “Capture a value” on that number.")
+
+
 def _agent_span_notice(steps: list[Any]) -> str:
     """What the person must know before a test about the parts the AI agent does (WF-13): an unfinished one is left
     out (the build only logged it), and a run stops before the free one over the limit. Empty when nothing to say."""
@@ -358,6 +375,9 @@ class TestFlowMixin:
             harness.emit_item(sink, _thread(workflow_id), ts.append(
                 _thread(workflow_id), "assistant_message",
                 text="Nothing has changed since the last failed test. With the same values it will most likely fail the same way."))
+        read_notice = _result_notice(steps, irreversible)
+        if read_notice:
+            harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=read_notice))
         notice = _agent_span_notice(steps)
         if notice:
             harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=notice))
@@ -1097,6 +1117,10 @@ class TestFlowMixin:
             version = int(((read_skill(workflow.skill_id) or {}).get("meta") or {}).get("version") or 0) or None
         except Exception:  # noqa: BLE001
             pass
+        # From here to the answer from the admin's side the status says "sending", never "not with your admin yet" (UX-27).
+        from conxa_compile import submit_pending as _sending
+
+        _sending.mark(workflow.id, True)
         harness.update_card(_thread(workflow.id), card_id, sink=sink, approved=True, approved_version=version,
                             actions=["test_again"], build_error=result.get("build_error"))
         from conxa_compile.conversation import thread_store as ts
@@ -1321,7 +1345,12 @@ class TestFlowMixin:
         # one plain message, and the route comes from the kind, not from model text.
         facts = self._tf_run_facts(workflow_id)
         if _is_deliberate_stop(facts["kind"]):
-            harness.post_card(thread, "autofix", "needs_answer", sink=sink, reason=_deliberate_stop_message(facts), actions=[])
+            reason = _deliberate_stop_message(facts)
+            # The same answer is already the last thing on the thread: say nothing twice (BUG-31, BUG-32).
+            last = ts.fold(ts.read_raw(thread))[-1:]
+            if last and last[0].get("card_type") == "autofix" and last[0].get("state") == "needs_answer" and last[0].get("reason") == reason:
+                return
+            harness.post_card(thread, "autofix", "needs_answer", sink=sink, reason=reason, actions=[])
             return
 
         if self._tf_offer_address(workflow_id, facts, sink):

@@ -407,6 +407,7 @@ class Backend(
         with self._ai_jobs_lock:
             first = not self._ai_jobs
             self._ai_jobs[key] = self._ai_jobs.get(key, 0) + 1
+            self.__dict__.setdefault("_ai_job_started", {}).setdefault(key, int(time.time()))   # the line says when the AI was asked, not when it was reported (BUG-13)
         if first:
             timer = threading.Timer(_AI_JOB_REPORT_S, self._report_ai_jobs)
             timer.daemon = True
@@ -415,10 +416,12 @@ class Backend(
     def _report_ai_jobs(self) -> None:
         with self._ai_jobs_lock:
             done, self._ai_jobs = self._ai_jobs, {}
+            started = self.__dict__.pop("_ai_job_started", {})
         for (job, source, model, workflow_id), calls in done.items():
             try:
                 self._cloud_json("/api/v1/audit/ai-jobs", method="POST", body={
-                    "job": job, "source": source, "model": model, "calls": calls, "workflow_id": workflow_id})
+                    "job": job, "source": source, "model": model, "calls": calls, "workflow_id": workflow_id,
+                    "started_at": started.get((job, source, model, workflow_id), 0)})
             except Exception:  # noqa: BLE001 - the trail is a record, never a reason for a job to fail
                 pass
 

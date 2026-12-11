@@ -339,6 +339,32 @@ def widen_read_to_rows(document: dict[str, Any], step_index: int, *, whole_list:
     return doc
 
 
+def keep_heading_read(document: dict[str, Any], step_index: int) -> dict[str, Any]:
+    """The author said the heading a read step captured is the value they want ("Yes, show it", BUG-31): a page that has
+    only that heading (a "New Window" page) is a real answer, so the runtime must not call it "only the title". Code only,
+    from the person's answer in Clarify. Only a text read may carry it."""
+    doc = dict(document)
+    skills = list(doc.get("skills") or [])
+    if not skills:
+        raise ValueError("no_skills_block")
+    block = dict(skills[0])
+    steps = list(block.get("steps") or [])
+    if step_index < 0 or step_index >= len(steps):
+        raise ValueError("step_index_out_of_range")
+    step = dict(steps[step_index])
+    action = step.get("action")
+    name = str(action if isinstance(action, str) else (action or {}).get("action") or "")
+    extract = step.get("extract") if isinstance(step.get("extract"), dict) else None
+    if name != "extract" or extract is None or extract.get("shape") == "rows":
+        raise ValueError("step_is_not_a_text_read")
+    step["extract"] = {**extract, "heading_ok": True}
+    steps[step_index] = step
+    block["steps"] = steps
+    skills[0] = block
+    doc["skills"] = skills
+    return doc
+
+
 def retire_effect(document: dict[str, Any], step_index: int) -> dict[str, Any]:
     """The author unticked a step's completion checks in "How can we tell it worked?" (BUILD-103 (2)): they no longer
     count. Written as the dead mark every reader already honours (``effects._dead``, the runtime's ``effect_probes`` /

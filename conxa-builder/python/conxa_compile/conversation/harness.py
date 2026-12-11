@@ -414,7 +414,9 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
         offered = "\n".join(f"- {proposal_summary(p)}" for p in proposals)
         if editor_hints:
             offered += ("\n" if offered else "") + "- (a button under your reply that opens the step in Human Edit; it is a button, not a card)"
-        offered = offered or "(none could be prepared)"
+        offered = offered or ("(none could be prepared. Do not offer, promise or describe any change. Say plainly that no change "
+                              "could be prepared for this, and that the person can open the step in Human Edit, "
+                              "the “Edit the steps myself” button.)")
         heading = "Changes you are offering" + (" — each takes effect only when the person presses Apply" if proposals else "")
         extra.append((heading, offered))
         pack = make_pack()

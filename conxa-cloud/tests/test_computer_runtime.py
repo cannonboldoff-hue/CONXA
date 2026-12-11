@@ -348,3 +348,40 @@ def test_saved_files_are_copied_to_a_downloads_folder_named_after_the_workflow(t
     cr.copy_saved_files(message, "Save: report?", downloads)
     assert (downloads / "Conxa" / "Save report" / "a (2).txt").exists()
     assert cr.copy_saved_files("Done.", "x", downloads) == "Done."
+
+
+def test_a_run_that_stops_to_ask_after_the_sign_in_is_asked_not_left_parked():
+    # BUG-29: the follow-up of a sign-in wait ended on "paused" and was reported as failed; the parked page then held the
+    # run slot and every later run waited for it.
+    guard = {"step_index": 7, "step_intent": "Click Create repository", "run_id": "r_1"}
+    replies = [
+        _text("Authentication required", _meta={"conxa/awaiting_auth": {"run_id": "r_1", "apps": ["GitHub"]}}),
+        _text(json.dumps({"state": "paused", "run_id": "r_1", "summary": "Paused before ... (run_id: r_1)",
+                          "pause": {"conxa/guard": guard}})),
+    ]
+    calls = []
+
+    def call(tool, args):
+        calls.append(tool)
+        return replies.pop(0)
+
+    out = cr.run_workflow(call, "w", "s", {})
+    assert out["ok"] is False and out["ask"]["step_index"] == 7 and out["ask"]["title"] == "This can't be undone"
+    assert "cancel_execution" not in calls   # it is waiting for the person, not abandoned
+
+
+def test_a_paused_run_nobody_can_ask_is_closed_so_it_never_holds_the_next_run_up():
+    replies = [
+        _text("Authentication required", _meta={"conxa/awaiting_auth": {"run_id": "r_1", "apps": ["GitHub"]}}),
+        _text(json.dumps({"state": "paused", "run_id": "r_1", "summary": "Paused ..."})),
+        _text(json.dumps({"cancelled": True})),
+    ]
+    calls = []
+
+    def call(tool, args):
+        calls.append((tool, args.get("run_id")))
+        return replies.pop(0)
+
+    out = cr.run_workflow(call, "w", "s", {}, attended=False)
+    assert out["ok"] is False
+    assert calls[-1] == ("cancel_execution", "r_1")

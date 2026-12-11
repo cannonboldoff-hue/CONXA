@@ -1662,6 +1662,19 @@ class CompileFlowMixin:
                 except ValueError as exc:
                     raise _CommandError(str(exc), "The step changed since this was asked, so it could not read the table.") from exc
                 self._log_edit("widen_read_to_rows", skill_id, before, source="clarify", proposal_id=None)
+            elif kind == "keep_heading_read":
+                # No command door of its own: only the person's "Yes, show it" on a short heading read gets here (BUG-31).
+                import copy
+
+                from conxa_compile.editor.workflow_mutations import keep_heading_read
+
+                doc = read_skill(skill_id) or {}
+                self._push_undo(skill_id, copy.deepcopy(doc))
+                try:
+                    write_skill(skill_id, keep_heading_read(doc, index_of(op["step_key"])))
+                except ValueError as exc:
+                    raise _CommandError(str(exc), "The step changed since this was asked, so the answer could not be kept.") from exc
+                self._log_edit("keep_heading_read", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "confirm_optional":
                 self.cmd_confirm_optional_interstitial(
                     {"skill_id": skill_id, "step_index": index_of(op["step_key"]), "keep_as_step": bool(op.get("keep_as_step"))}, rid)

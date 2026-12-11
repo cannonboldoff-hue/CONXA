@@ -160,7 +160,7 @@ def summarize(message: str, failure_kind: str | None = None, candidates: list[st
         sentence = next((s for p, s in _DOWNLOAD_REASONS if p.search(text)), _DOWNLOAD_OTHER)
     elif _EMPTY_VALUE.search(text):
         sentence = _EMPTY_VALUE_SENTENCE
-    elif failure_kind == "bad_input" and _bad_value(text):
+    elif failure_kind in (None, "", "bad_input") and _bad_value(text):   # a scheduled run keeps no kind, only the words (BUG-28)
         sentence = _bad_value(text)
     elif failure_kind in _KIND_FIRST:
         sentence = _BY_KIND[failure_kind]

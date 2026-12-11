@@ -568,9 +568,13 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
             return f"The web address looks like {shown[:60]}" if shown else "The web address at the top of the browser changes"
         return "The screen changes"
 
+    def _one_run(a: dict[str, Any]) -> bool:
+        words = str(a.get("target") or a.get("text") or a.get("value") or "")
+        return not words or "{{" in words or words_in_one_run(doc, words, memo)
+
     choices = [{"id": c["id"], "label": describe(c["assertion"]), "detail": "",
                 "selected": c["assertion"].get("type") == "text_present" and not c["landed"]
-                            and c["assertion"].get("source") != "control"} for c in checks]
+                            and c["assertion"].get("source") != "control" and _one_run(c["assertion"])} for c in checks]
     effect_choices, effect_keys = _effect_choices(doc)
     # Offered only beside a real check, so an input-only workflow isn't pestered. A step's completion checks are one:
     # on an app that answers in the page alone (no request to watch), "what I typed shows up" is the proof left.
@@ -842,7 +846,10 @@ def generate_questions(
     # 0c ─ a value read back from a place on the page rather than from anything that names it: on another record the
     #      same place can hold another line (BUG-014). Keeping it is the person's call.
     for i, s in enumerate(steps):
-        if _action_name(s) == "extract" and _found_by_position(s):
+        # A cell read from the row that shows a given name, under its column, is found by that name and column, never by
+        # its place: the question would be a lie (BUG-27).
+        by_row = bool((s.get("extract") or {}).get("column")) and bool((s.get("entity_binding") or {}).get("identifier"))
+        if _action_name(s) == "extract" and _found_by_position(s) and not by_row:
             name = _humanize(str(s.get("value") or "value")).lower()
             out.append(_question(
                 "position_capture", f"position_capture:{keys[i]}",
@@ -1113,7 +1120,7 @@ def generate_questions(
             else f"Show \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?",
             why,
             choices,
-            step_keys_=[keys[i]], output_name=str(s["value"]),
+            step_keys_=[keys[i]], output_name=str(s["value"]), **({"short": True} if hint.get("short") else {}),
         ))
 
     # 3b2 ─ a picked date that may only ever have meant "N days from today". Needs today's date (passed in,
@@ -1392,8 +1399,9 @@ def _shown_after(events: list[dict[str, Any]], i: int, needle: str) -> bool:
     return bool(rd.get("next_page")) or not _left_the_page(events[i])
 
 
-def _visible_text(html: str) -> str:
-    """The words on a saved page, as a person saw them."""
+def _visible_text(html: str, sep: str = " ") -> str:
+    """The words on a saved page, as a person saw them. ``sep`` goes between one piece of text and the next: "" reads it as
+    a page shows it (words beside each other in one run), " " as if every element boundary were a space."""
     from conxa_compile.compiler.selector_filters import _parse_soup
 
     soup = _parse_soup(html)
@@ -1406,7 +1414,32 @@ def _visible_text(html: str) -> str:
             r"display\s*:\s*none|visibility\s*:\s*hidden", str(t.get("style") or ""), re.I)):
         if not tag.decomposed:
             tag.decompose()
-    return _words_in(soup.get_text(" "))
+    return _words_in(soup.get_text(sep))
+
+
+def words_in_one_run(doc: dict[str, Any], words: str, memo: dict[str, Any]) -> bool:
+    """Whether ``words`` sit together in one run of text on a saved page, with no element between them. The runtime reads
+    the page as it shows it, so words only joined by reading across elements ("Today" and "High: 51" in two boxes) are
+    never found there: a check on them is offered but not ticked for the person (BUG-30). True when there is no recording
+    to read, which keeps the old offer."""
+    from conxa_core.storage.snapshots import read_dom_snapshot
+
+    session = str((doc.get("meta") or {}).get("source_session_id") or "")
+    needle = _words_in(words)
+    events = memo.get("events")
+    if not session or not needle or not events:
+        return True
+    flat: dict[str, str] = memo.setdefault("flat", {})
+    for e in events:
+        h = str((e.get("snapshot") or {}).get("dom_hash") or "")
+        if not h:
+            continue
+        if h not in flat:
+            html = read_dom_snapshot(session, h) or ""
+            flat[h] = _visible_text(html, "") if html else ""
+        if needle in flat[h]:
+            return True
+    return False
 
 
 def words_on_final_page(doc: dict[str, Any], words: str) -> bool:
@@ -1860,6 +1893,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         if answer.get("choice") == "list":
             ops.append({"op": "widen_read_to_rows", "step_key": keys[0], "whole_list": True})
             return ops, "Reads the whole list, not one item of it"
+        if question.get("short"):
+            # The person kept a short heading as the value: a page with only that heading is a real answer (BUG-31).
+            ops.append({"op": "keep_heading_read", "step_key": keys[0]})
         return ops, f"Shown to the user as \u201c{question.get('output_name') or 'the result'}\u201d"
 
     if kind == "confirm":
