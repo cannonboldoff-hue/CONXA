@@ -22,7 +22,7 @@ export function AssistantMessage({ text, ts, streaming }: { text: string; ts?: s
           {streaming ? ' · replying…' : ''}
         </p>
         <p className="mt-0.5 whitespace-pre-wrap text-[0.9375rem] leading-[1.65] text-[var(--text-secondary)]">
-          {text || (streaming ? <StillWorking /> : '…')}
+          {text ? text.replace(/\{"confirmed":\s*true\}/g, 'Yes, go ahead') : streaming ? <StillWorking /> : '…'}
         </p>
       </div>
     </div>

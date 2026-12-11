@@ -61,6 +61,9 @@ type Store = {
    *  rail) for this run. Never touches their own navigation setting, so it returns when the browser goes. */
   navShown: boolean
   flow: FlowControls | null
+  /** A list is running: the pane stays open between its rows, so the page beside it does not jump (UX-28). */
+  hold: boolean
+  setHold: (hold: boolean) => void
   /** Runs the person finished (Finish and save, Discard). The recorder keeps their views alive a few
    *  seconds to flush the last events, but the pane is gone at once; late updates for them are
    *  ignored until the panel reports the run closed. */
@@ -91,10 +94,13 @@ export const useBrowserStore = create<Store>((set) => ({
   wide: false,
   navShown: false,
   flow: null,
+  hold: false,
+  setHold: (hold) => set((s) => (!hold && s.run && s.run.tabs.length === 0 ? { hold, run: null, folded: false, owner: null, wide: false, navShown: false } : { hold })),
   released: [],
   setAvailable: (available) => set({ available }),
   onTabs: ({ runId, tabs, finished, closed, kind, downloads }) =>
     set((s) => {
+      if ((closed || tabs.length === 0) && s.hold && s.run?.runId === runId) return { run: { ...s.run, tabs: [], finished: true } }
       if (closed || tabs.length === 0) {
         const released = closed ? s.released.filter((id) => id !== runId) : s.released
         return s.run?.runId === runId ? { run: null, released, folded: false, owner: null, wide: false, navShown: false } : { released }

@@ -69,7 +69,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   if (reply.tool !== 'help' && flows.isPending) return <AssistantMessage ts={ts} text="Getting it ready…" />
   if (reply.tool === 'help' || !found) {
     return <AssistantMessage ts={ts} text={workflows.length
-      ? 'I did not catch which workflow you mean. Try its name, for example "Run Download GST returns for April". I can also list your workflows, tell you how recent runs went, or schedule one.'
+      ? `I did not catch which workflow you mean. Try its name, for example "Run Download GST returns for April". I can also list your workflows, tell you how recent runs went, or schedule one.${
+          reply.tool === 'help' && reply.attached?.length ? ` I see you attached ${reply.attached.length === 1 ? reply.attached[0] : `${reply.attached.length} files`}. Nothing was run. Say which workflow to run it with.` : ''}`
       : 'Nothing has been shared with you yet, so there is nothing to run. Ask your admin to release a workflow to your group.'} />
   }
   const run = (inputs: Record<string, string>) => {
@@ -158,11 +159,14 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
         )}
         {blocked && active && <p role="status" className="text-xs text-[#8e8e8e]">{active.workflow.name} is still running. Press Stop on its card, or wait for it to finish.</p>}
         {starting && <p role="status" className="text-xs text-[#8e8e8e]">Starting…</p>}
-        {missing && !blocked && !starting && (
-          <p role={pressedEmpty ? 'alert' : 'status'} className={`text-xs ${pressedEmpty ? 'text-amber-400' : 'text-[#8e8e8e]'}`}>
-            Fill in {empty.map((i) => i.label || i.name.replace(/_/g, ' ')).join(', ')} to run it.
-          </p>
-        )}
+        {/* Its place stays when the last box is filled in: the button must not move up under the pointer (UX-34). */}
+        <div className="min-h-4">
+          {missing && !blocked && !starting && (
+            <p role={pressedEmpty ? 'alert' : 'status'} className={`text-xs ${pressedEmpty ? 'text-amber-400' : 'text-[#8e8e8e]'}`}>
+              Fill in {empty.map((i) => i.label || i.name.replace(/_/g, ' ')).join(', ')} to run it.
+            </p>
+          )}
+        </div>
         <div className="flex gap-2">
           <Button
             variant="brand"

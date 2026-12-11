@@ -24,7 +24,12 @@ function lastResult(last: string | null) {
 export function SchedulePage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: SCHEDULES_KEY, queryFn: mySchedules, retry: false })
+  // A run started from here answers later: say it started, and keep looking until the row changes or ten minutes pass (BUG-36).
+  const [started, setStarted] = useState<{ id: string; at: number } | null>(null)
+  const q = useQuery({
+    queryKey: SCHEDULES_KEY, queryFn: mySchedules, retry: false,
+    refetchInterval: started && Date.now() - started.at < 10 * 60_000 ? 5_000 : false,
+  })
   const [removing, setRemoving] = useState<MySchedule | null>(null)
   const remove = useMutation({
     mutationFn: deleteMySchedule,
@@ -38,7 +43,13 @@ export function SchedulePage() {
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) => pauseSchedule(id, enabled),
     onSuccess: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }),
   })
-  const runNow = useMutation({ mutationFn: runScheduleNow, onSuccess: () => qc.invalidateQueries({ queryKey: SCHEDULES_KEY }) })
+  const runNow = useMutation({
+    mutationFn: runScheduleNow,
+    onSuccess: (_d, id) => {
+      setStarted({ id, at: Date.now() })
+      return qc.invalidateQueries({ queryKey: SCHEDULES_KEY })
+    },
+  })
   const rows = q.data?.schedules ?? []
   const problem = q.error ?? remove.error ?? pause.error ?? runNow.error
 
@@ -64,6 +75,9 @@ export function SchedulePage() {
                 {!!s.uses?.length && <span className="block truncate text-xs text-[#8e8e8e]">{s.uses.join(' · ')}</span>}
                 <span className={`block text-xs ${r.tone}`}><span aria-hidden>{r.glyph}</span> {r.text}</span>
                 {s.reason && <span className="block text-xs text-[#8e8e8e]">{s.reason}</span>}
+                {started?.id === s.id && Date.now() - started.at < 10 * 60_000 && (
+                  <span className="block text-xs text-[#8e8e8e]">Started. The result shows here when it ends.</span>
+                )}
               </span>
               <span className="flex shrink-0 items-center gap-1">
                 <Button size="sm" variant="ghost" disabled={runNow.isPending || !s.enabled} onClick={() => runNow.mutate(s.id)}>Run now</Button>

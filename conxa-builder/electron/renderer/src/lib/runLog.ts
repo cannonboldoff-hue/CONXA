@@ -2,6 +2,12 @@
 export type RunLineState = 'running' | 'done' | 'failed' | 'needs_you'
 export type RunLine = { key: string; text: string; state: RunLineState }
 
+/** Steps that only hold the place of a tab or window change ("The click opens a new tab", "Popup"): not shown in the simple
+ *  run list unless they fail. The run's details still list every step (UX-26). */
+export function isStructuralLine(text: string, state: RunLineState): boolean {
+  return state !== 'failed' && state !== 'needs_you' && /^(the click opens a new tab|open a new tab|popup|switch (to )?(the )?(other |new |first )?tab)\.?$/i.test(text.trim())
+}
+
 /** One line per step: a later event for the same step replaces its text and state in place. */
 export function upsertLine(lines: RunLine[], segment: number, step: number, text: string, state: RunLineState): RunLine[] {
   const key = `${segment}:${step}`
@@ -51,7 +57,11 @@ export function plainValue(value: unknown): string {
 export function outputLines(outputs: { name: string; value: unknown }[]): string[] {
   return outputs.flatMap(({ name, value }) => {
     const rows = outputRows(value)
-    if (!rows) return [`${outputLabel(name)}: ${plainValue(value)}`]
+    if (!rows) {
+      const said = plainValue(value)
+      // A value that is only its own name ("Displays an ad on page load: Displays an ad on page load") reads once (UX-26).
+      return [said.trim().toLowerCase() === outputLabel(name).toLowerCase() ? said : `${outputLabel(name)}: ${said}`]
+    }
     return [
       `${outputLabel(name)} (${rows.length} row${rows.length === 1 ? '' : 's'}):`,
       ...rows.slice(0, 10).map((r) => `  - ${Object.values(r).join(' | ')}`),

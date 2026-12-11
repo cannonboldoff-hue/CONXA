@@ -18,6 +18,8 @@ export type ListFile = {
   readings: Readings
   /** What tidying changed (extra spaces, capital letters in codes), with a few examples. */
   tidied: { cells: number; examples: { row: number; label: string; from: string; to: string }[] }
+  /** Empty lines left out and rows that say the same thing, in plain words (UX-33). */
+  notes?: string[]
 }
 export type ListProgress = {
   batch_id: string

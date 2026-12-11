@@ -1,10 +1,13 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { workflowVersions } from '@/api/workflowsApi'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-const GIVE_UP_MS = 3 * 60 * 1000
+const GIVE_UP_MS = 90 * 1000
+// Since when each workflow has had unsaved work, kept outside the component so leaving and returning to the page does
+// not start the count again (UX-13: "this can take a minute" stayed for eight).
+const unsavedSince = new Map<string, number>()
 
 function when(at: number | null): string {
   return at ? new Date(at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''
@@ -14,14 +17,15 @@ function when(at: number | null): string {
  * Nobody has to touch it. Saving itself is automatic (the sync in the sidebar footer). */
 export function SavedStatus({ workflowId }: { workflowId: string }) {
   const q = useQuery({ queryKey: ['workflow-versions', workflowId], queryFn: () => workflowVersions(workflowId), refetchInterval: 10_000, retry: false })
-  const unsavedSince = useRef<number | null>(null)
   const data = q.data
   useEffect(() => {
-    unsavedSince.current = !data || data.saved || !data.tracked ? null : (unsavedSince.current ?? Date.now())
-  }, [data])
+    if (!data || data.saved || !data.tracked) unsavedSince.delete(workflowId)
+    else if (!unsavedSince.has(workflowId)) unsavedSince.set(workflowId, Date.now())
+  }, [data, workflowId])
   if (!data || !data.tracked) return null
 
-  const stuck = unsavedSince.current !== null && Date.now() - unsavedSince.current > GIVE_UP_MS
+  const since = unsavedSince.get(workflowId)
+  const stuck = since !== undefined && Date.now() - since > GIVE_UP_MS
   const text = data.saved
     ? 'Saved'
     : data.offline

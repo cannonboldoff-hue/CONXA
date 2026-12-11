@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upsertLine, settleLines, runSummary, outputCsv, plainValue } from '../renderer/src/lib/runLog.ts'
+import { upsertLine, settleLines, runSummary, outputCsv, plainValue, isStructuralLine, outputLines } from '../renderer/src/lib/runLog.ts'
 
 test('a later event for the same step replaces it in place', () => {
   let l = upsertLine([], 0, 1, 'Opening the page', 'running')
@@ -39,4 +39,15 @@ test('an object result reads as words, never raw braces', () => {
 
 test('a table becomes spreadsheet text, quoting cells that hold commas or quotes', () => {
   assert.equal(outputCsv([{ Name: 'a, b', Stars: '9' }, { Name: 'say "hi"', Stars: '' }]), 'Name,Stars\r\n"a, b",9\r\n"say ""hi""",')
+})
+
+test('isStructuralLine hides tab and popup placeholders unless they fail', () => {
+  assert.equal(isStructuralLine('The click opens a new tab', 'done'), true)
+  assert.equal(isStructuralLine('Popup', 'running'), true)
+  assert.equal(isStructuralLine('Popup', 'failed'), false)
+  assert.equal(isStructuralLine('Click Save', 'done'), false)
+})
+
+test('outputLines shows a value that equals its own name once', () => {
+  assert.deepEqual(outputLines([{ name: 'displays_an_ad_on_page_load', value: 'Displays an ad on page load' }]), ['Displays an ad on page load'])
 })

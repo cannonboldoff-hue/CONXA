@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { BackendEvent } from '@/lib/ipc'
 import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
-import { settleLines, upsertLine, type RunLine } from '@/lib/runLog'
+import { isStructuralLine, settleLines, upsertLine, type RunLine } from '@/lib/runLog'
 import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
 
 export type RunResult = { ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean }
@@ -89,6 +89,7 @@ export const useRunStore = create<Store>((set, get) => ({
     if (!a || ev.log_id !== a.logId) return
     if (ev.phase === 'run_log') {
       const line = ev.line as { step: number; text: string; state: RunLine['state'] }
+      if (isStructuralLine(line.text, line.state)) return
       set({ active: { ...a, lines: upsertLine(a.lines, a.segment, line.step, line.text, line.state) } })
     } else if (ev.phase === 'run_detail') {
       const d = ev.entry as { phase: string; ms: number }

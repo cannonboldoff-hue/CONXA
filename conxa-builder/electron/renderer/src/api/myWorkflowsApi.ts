@@ -38,7 +38,7 @@ type Picked = { workspace_id: string; skill: string; inputs: Record<string, stri
 export type ChatReply =
   | { tool: 'list' }
   | { tool: 'status' }
-  | { tool: 'help' }
+  | { tool: 'help'; attached?: string[] }
   | ({ tool: 'run' } & Picked)
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
