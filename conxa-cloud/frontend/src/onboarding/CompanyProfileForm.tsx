@@ -50,9 +50,14 @@ export function CompanyProfileForm() {
   useEffect(() => {
     // A finished profile goes straight on; an employee email leaves; anything else shows the form.
     fetchMe()
-      .then((me) => { if (me.profile_complete || !me.auth_required) router.replace('/dashboard') })
+      .then((me) => {
+        if (!me.profile_complete && me.auth_required) return
+        // An admin made by another admin has a company but no active one yet: open it, or the page bounces back here.
+        if (!orgId && me.workspace.id.startsWith('org_')) void setActive({ organization: me.workspace.id }).then(() => window.location.assign('/dashboard'))
+        else router.replace('/dashboard')
+      })
       .catch((e) => { if (e instanceof ApiError && e.code === 'employee_email') router.replace('/employee-email') })
-  }, [router])
+  }, [router, orgId, setActive])
 
   useEffect(() => {
     if (!key || loaded) return

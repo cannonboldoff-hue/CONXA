@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A newly added admin is no longer sent back to the company form — 2026-12-12**
+Even after the last fix, a person who had just been made an admin still ended up on the "set up your company" page, because the website sent them there before asking the company's records. Now their first sign-in also joins them to the company, and that page opens the company for them instead of showing the form.
+— 2026-12-12
+
 **A newly added admin now sees the same company as the first admin — 2026-12-12**
 Someone who was made an admin and then signed in was sent to the "set up your company" form, as if they had no company at all. Now, as soon as they sign in with the email that was made an admin, they land on the same company, the same details and the same pages as the first admin, with no form to fill in.
 — 2026-12-12

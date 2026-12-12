@@ -10,7 +10,7 @@ from fastapi import HTTPException, Request
 
 from conxa_core.workspace import workspace_dir_slug
 
-from app.services import access
+from app.services import access, clerk_api
 from app.services.entitlements import EntitlementError
 from app.services.saas import Principal, ensure_principal, principal_from_request
 
@@ -36,6 +36,10 @@ def current_principal(request: Request) -> Principal:
             home = access.home_workspace(email)
             if home and home[1]:
                 principal = access.with_home_workspace(principal)
+                row = access.get_person(principal.workspace_id, email)
+                if row and row.get("status") == "invited":
+                    # Join the Clerk company now: the page can only open a company the person belongs to.
+                    clerk_api.set_org_role(principal.workspace_id, principal.user_id, "org:admin")
                 access.person_for(principal)   # first sign-in binds the invited row
         if access.is_admin(principal) and principal.workspace_id.startswith("org_"):
             if email:
