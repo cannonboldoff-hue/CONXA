@@ -100,6 +100,19 @@ def org_members(org_id: str) -> list[dict[str, str]] | None:
             return out
 
 
+def admin_org_ids(email: str) -> set[str] | None:
+    """Organizations where this email is an admin in Clerk. Empty when the email has no Clerk account; None when Clerk could not answer."""
+    data = _request("GET", "/users?" + urlencode({"email_address": email}))
+    if not isinstance(data, list):
+        return None
+    if not data:
+        return set()
+    rows = user_memberships(str(data[0].get("id") or ""))
+    if rows is None:
+        return None
+    return {str((m.get("organization") or {}).get("id") or "") for m in rows if m.get("role") == "org:admin"}
+
+
 def primary_email(user_id: str) -> str | None:
     if not user_id:
         return None
