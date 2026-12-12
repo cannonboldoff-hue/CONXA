@@ -30,6 +30,13 @@ def current_principal(request: Request) -> Principal:
         principal = access.with_home_workspace(principal)   # unchanged when the email is on no roster
     if principal.auth_provider == "clerk" and principal.client == "dashboard":
         email = access.email_for(principal)
+        if principal.workspace_id.startswith("personal_") and email:
+            # An email the admin made admin is that company's admin even when the sign-in has not joined its Clerk
+            # organisation yet (a pending invitation): same company, same profile, never the onboarding form.
+            home = access.home_workspace(email)
+            if home and home[1]:
+                principal = access.with_home_workspace(principal)
+                access.person_for(principal)   # first sign-in binds the invited row
         if access.is_admin(principal) and principal.workspace_id.startswith("org_"):
             if email:
                 access.note_admin(principal)   # admin wins over any roster row elsewhere

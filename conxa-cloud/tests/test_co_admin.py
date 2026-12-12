@@ -175,3 +175,12 @@ def test_demoting_an_admin_who_never_joined_sends_a_member_invitation(seen):
     assert res.status_code == 200
     assert ("revoke_invite", "inv_1") in seen["calls"]
     assert seen["sent"][-1] == (CO_EMAIL, "org:member")
+
+
+def test_an_invited_admin_who_has_not_joined_the_clerk_company_still_lands_in_it(monkeypatch):
+    _invite()
+    monkeypatch.setattr("app.api.security.verify_clerk_jwt",
+                        lambda token: {"sub": "u_co", "email": CO_EMAIL})   # signed in, no company selected
+    me = client.get("/api/v1/me", headers=CO).json()
+    assert me["is_admin"] is True and me["workspace_id"] == ORG
+    assert access.get_person(ORG, CO_EMAIL)["status"] == "active"

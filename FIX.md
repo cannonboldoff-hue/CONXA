@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A newly added admin now sees the same company as the first admin — 2026-12-12**
+Someone who was made an admin and then signed in was sent to the "set up your company" form, as if they had no company at all. Now, as soon as they sign in with the email that was made an admin, they land on the same company, the same details and the same pages as the first admin, with no form to fill in.
+— 2026-12-12
+
 **A company can now have more than one admin — 2026-12-12**
 Until now only the person who set up the company could approve and release workflows, and nobody else could be given that power. Now, when you add a person on the Approvals page, a switch makes them an admin straight away, and anyone already on the list can be made an admin from their menu. Any admin can take admin rights away from another admin, but never their own and never the last one, so the company is never left without an admin.
 — 2026-12-12
