@@ -35,6 +35,13 @@ class PersonBody(BaseModel):
     run_groups: list[str] = Field(default_factory=list, max_length=200)
     build_groups: list[str] = Field(default_factory=list, max_length=200)
     confirm_text: str = Field(default="", max_length=500)
+    admin: bool = False   # a co-admin: no groups, they hold every group
+
+
+class RemoveAdminBody(BaseModel):
+    run_groups: list[str] = Field(default_factory=list, max_length=200)
+    build_groups: list[str] = Field(default_factory=list, max_length=200)
+    confirm_text: str = Field(default="", max_length=500)
 
 
 class PersonPatch(BaseModel):
@@ -101,7 +108,17 @@ def get_people(request: Request, status: Literal["invited", "active"] | None = N
 def post_person(body: PersonBody, request: Request) -> dict[str, Any]:
     principal = _admin(request)
     return _run(access.invite, principal, body.email, first_name=body.first_name.strip(), last_name=body.last_name.strip(),
-                run_groups=body.run_groups, build_groups=body.build_groups, reason=body.confirm_text)
+                run_groups=body.run_groups, build_groups=body.build_groups, reason=body.confirm_text, admin=body.admin)
+
+
+@router.post("/people/{email}/make-admin")
+def post_make_admin(email: str, request: Request, body: RevokeBody | None = None) -> dict[str, Any]:
+    return _run(access.make_admin, _admin(request), email, body.confirm_text if body else "")
+
+
+@router.post("/people/{email}/remove-admin")
+def post_remove_admin(email: str, body: RemoveAdminBody, request: Request) -> dict[str, Any]:
+    return _run(access.remove_admin, _admin(request), email, body.run_groups, body.build_groups, body.confirm_text)
 
 
 @router.patch("/people/{email}")

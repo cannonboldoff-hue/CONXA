@@ -94,7 +94,11 @@ def record(
         ns = _ns(_ROLLUP, workspace_id)
         row = store.get(ns, _rollup_key(period, who))
         row = row if isinstance(row, dict) else {"period": period, "who": who}
+        # What a compile used is its own record ("What each compile used") and is not part of the AI allowance: the
+        # person, workflow and group views count the allowance only, so they agree with the meter (UX-41).
         for bucket, key in (("by_channel", channel), ("by_workflow", workflow_id), ("by_group", group_id)):
+            if bucket != "by_channel" and channel == "compile":
+                continue
             row.setdefault(bucket, {})
             _add(row[bucket], key, tokens)
         store.set(ns, _rollup_key(period, who), row)
@@ -108,11 +112,11 @@ def breakdown(workspace_id: str, by: str, period: str | None = None) -> dict[str
             continue
         channels = row.get("by_channel") or {}
         if by == "user":
-            _add(totals, str(row.get("who") or "unknown"), sum(channels.values()))
+            _add(totals, str(row.get("who") or "unknown"), sum(v for k, v in channels.items() if k != "compile"))
         else:
             for key, tokens in (row.get({"channel": "by_channel", "group": "by_group"}.get(by, "by_workflow")) or {}).items():
                 _add(totals, key, tokens)
-    rows = [{"key": k, "tokens": v} for k, v in sorted(totals.items(), key=lambda kv: -kv[1])]
+    rows = [{"key": k, "tokens": v} for k, v in sorted(totals.items(), key=lambda kv: -kv[1]) if v > 0]
     if by == "user":   # the person's name beside the address, when the company's list has one (BUG-09)
         from app.services import access
 

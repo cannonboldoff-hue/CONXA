@@ -121,15 +121,30 @@ def find_user_id(email: str) -> str | None:
     return None
 
 
-def invite_org_member(org_id: str, email: str, inviter_user_id: str, redirect_url: str) -> str | None:
-    """Organization invitation (Builders). Returns the invitation id when Clerk sent the email."""
+def invite_org_member(org_id: str, email: str, inviter_user_id: str, redirect_url: str, role: str = "org:member") -> str | None:
+    """Organization invitation (Builders, or a co-admin with ``org:admin``). Returns the invitation id when Clerk sent the email."""
     data = _request(
         "POST",
         f"/organizations/{quote(org_id, safe='')}/invitations",
-        {"email_address": email, "inviter_user_id": inviter_user_id, "role": "org:member",
+        {"email_address": email, "inviter_user_id": inviter_user_id, "role": role,
          "redirect_url": redirect_url},
     )
     return str(data.get("id") or "") or None if isinstance(data, dict) else None
+
+
+def revoke_org_invitation(org_id: str, invitation_id: str) -> bool:
+    """Cancel a pending organization invitation, so it can no longer be accepted."""
+    return _request(
+        "POST", f"/organizations/{quote(org_id, safe='')}/invitations/{quote(invitation_id, safe='')}/revoke", {}
+    ) is not None
+
+
+def set_org_role(org_id: str, user_id: str, role: str) -> bool:
+    """Make a person ``org:admin`` or ``org:member``. A run-only person has no membership yet, so it is created."""
+    base = f"/organizations/{quote(org_id, safe='')}/memberships"
+    if _request("PATCH", f"{base}/{quote(user_id, safe='')}", {"role": role}) is not None:
+        return True
+    return _request("POST", base, {"user_id": user_id, "role": role}) is not None
 
 
 def invite_instance_user(email: str, redirect_url: str) -> str | None:

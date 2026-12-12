@@ -122,3 +122,16 @@ def test_my_usage_counts_only_my_builds_and_ai_credits():
         usage_reports.finish_compile("wrk_local", cid, "commit")
     mine = client.get("/api/v1/usage/me", headers=STUDIO).json()
     assert mine["builds_used"] == 1 and mine["ai_credits_used"] == 1300
+
+
+def test_person_workflow_and_group_views_count_the_allowance_only_so_they_agree_with_the_meter():
+    """UX-41: "By person" showed 0.9M while the allowance meter said 0.5M: compiling was added to the people only."""
+    headers = {"X-Conxa-Compile": "cmp_1", "X-Conxa-Workflow": "wf_9", "X-Conxa-Group": "grp"}
+    assert _call().status_code == 200
+    assert _call("text", "compile", headers).status_code == 200
+    used = current_entitlements(ADMIN)["meters"]["ai_usage_credits"]["used"]
+    people = usage_reports.breakdown("wrk_local", "user")["rows"]
+    assert sum(r["tokens"] for r in people) == used == 1300
+    assert usage_reports.breakdown("wrk_local", "workflow")["rows"] == []
+    assert usage_reports.breakdown("wrk_local", "group")["rows"] == []
+    assert {r["key"] for r in usage_reports.breakdown("wrk_local", "channel")["rows"]} == {"studio", "compile"}

@@ -250,7 +250,8 @@ def _all_items(principal: Principal, range_value: str) -> tuple[list[dict[str, A
     in_range = _in_range(records, spec)
     for skill, recs in _by_skill(in_range).items():
         if skill and skill not in waiting_fix_skills and workflow_word(recs, now) == "failing":
-            fails = sum(1 for r in recs if classify(r) == "failed" and tracking._record_time_ms(r) >= now - _DAY_MS)
+            # The page says "failed N times this week": count the week it is looking at, not only the last day (UX-45).
+            fails = sum(1 for r in recs if classify(r) == "failed")
             wf, grp = _ref(slug, skill)
             items.append({"id": f"workflow_failing:{skill}", "kind": "workflow_failing", "severity": _SEVERITY["workflow_failing"],
                           "workflow": wf, "group": grp, "person": None,

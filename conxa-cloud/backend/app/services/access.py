@@ -517,7 +517,8 @@ def _send_invite(principal: Principal, row: dict[str, Any]) -> bool:
     if row["roles"].get("builder") and principal.workspace_id.startswith("org_"):
         if row.get("user_id") and row.get("status") == "active":
             return False  # already a member
-        invitation = clerk_api.invite_org_member(principal.workspace_id, row["email"], principal.user_id, redirect)
+        invitation = clerk_api.invite_org_member(
+            principal.workspace_id, row["email"], principal.user_id, redirect, "org:admin" if row.get("org_admin") else "org:member")
     else:
         if clerk_api.find_user_id(row["email"]):
             return False  # has a login already
@@ -603,9 +604,11 @@ def person_view(workspace_id: str, row: dict[str, Any]) -> dict[str, Any]:
 
 def invite(
     principal: Principal, email: str, *, first_name: str, last_name: str, run_groups: list[str], build_groups: list[str],
-    reason: str = "",
+    reason: str = "", admin: bool = False,
 ) -> dict[str, Any]:
-    """Add a person with a name and the groups they run or build in. A revoked person is re-opened."""
+    """Add a person with a name and the groups they run or build in. A revoked person is re-opened.
+
+    ``admin`` invites a co-admin instead: no groups (an admin holds every group), and Clerk gets ``org:admin``."""
     ensure_migrated(principal.workspace_id, principal)
     email = normalize_email(email)
     if "@" not in email:
@@ -615,24 +618,30 @@ def invite(
     if not is_local(principal) and principal.workspace_id.startswith("personal_"):
         raise EntitlementError("organization_required", 409)
     run_groups = sorted(set(run_groups) | set(build_groups))
-    if not run_groups:
-        raise EntitlementError("role_required", 400)
-    check_groups(principal.workspace_id, run_groups)
+    if not admin:
+        if not run_groups:
+            raise EntitlementError("role_required", 400)
+        check_groups(principal.workspace_id, run_groups)
     with _locked_store(f"access-people:{principal.workspace_id}") as _store:
         existing = get_person(principal.workspace_id, email)
         if existing is not None and existing.get("status") != "revoked":
             raise EntitlementError("email_exists", 409)
+        if admin and is_employee_email(email):
+            raise EntitlementError("email_is_employee", 409)
         row = existing or _new_person(email, invited_by=principal.user_id)
-        row.update(first_name=first_name, last_name=last_name, name=f"{first_name} {last_name}".strip())
+        row.update(first_name=first_name, last_name=last_name, name=f"{first_name} {last_name}".strip(), org_admin=admin)
+        if admin:
+            row["roles"] = {"builder": True, "runner": True}
         if existing is not None:
             row.update(status="invited", invited_at=_now(), user_id="")
         _save_person(principal.workspace_id, row)
-    set_person_groups(principal, email, run_groups, build_groups)
+    if not admin:
+        set_person_groups(principal, email, run_groups, build_groups)
     row = get_person(principal.workspace_id, email) or row
     sent = _send_invite(principal, row)
     _save_person(principal.workspace_id, row)
     add_audit_event(principal, "person_invite", resource_type="person", resource_id=email,
-                    metadata={"run_groups": run_groups, "build_groups": sorted(build_groups), "reason": reason})
+                    metadata={"run_groups": run_groups, "build_groups": sorted(build_groups), "reason": reason, "admin": admin})
     return {**person_view(principal.workspace_id, row), "invite_sent": sent}
 
 
@@ -666,14 +675,78 @@ def update_person(principal: Principal, email: str, patch: dict[str, Any]) -> di
     return person_view(principal.workspace_id, row)
 
 
+def _require_not_last_admin(workspace_id: str, row: dict[str, Any]) -> None:
+    """A company always keeps one admin who has joined."""
+    if row.get("status") == "active" and sum(
+        1 for r in list_people(workspace_id) if r.get("org_admin") and r.get("status") == "active"
+    ) <= 1:
+        raise EntitlementError("last_admin", 409)
+
+
+def make_admin(principal: Principal, email: str, reason: str = "") -> dict[str, Any]:
+    """Promote a person who has joined to admin: Clerk first (the real gate), then the roster."""
+    ws = principal.workspace_id
+    row = _require_person(principal, email)
+    if row.get("org_admin"):
+        raise EntitlementError("already_admin", 409)
+    if not ws.startswith("org_"):
+        raise EntitlementError("organization_required", 409)
+    if row.get("status") != "active" or not row.get("user_id"):
+        raise EntitlementError("person_not_joined", 409)
+    if memberships(row["email"]) > 1:
+        raise EntitlementError("in_other_company", 409)   # admin wins over any roster row elsewhere, which would cut them off there
+    if not clerk_api.set_org_role(ws, row["user_id"], "org:admin"):
+        raise EntitlementError("clerk_unavailable", 503)
+    row.update(org_admin=True, roles={"builder": True, "runner": True})
+    _save_person(ws, row)
+    add_audit_event(principal, "person_make_admin", resource_type="person", resource_id=row["email"], metadata={"reason": reason})
+    return person_view(ws, row)
+
+
+def remove_admin(
+    principal: Principal, email: str, run_groups: list[str], build_groups: list[str], reason: str = ""
+) -> dict[str, Any]:
+    """Turn an admin back into an employee with the groups given. Their sign-ins end now, not when the token expires."""
+    ws = principal.workspace_id
+    row = _require_person(principal, email)
+    if not row.get("org_admin"):
+        raise EntitlementError("not_admin", 409)
+    if row.get("user_id") == principal.user_id or row["email"] == email_for(principal):
+        raise EntitlementError("cannot_demote_self", 409)
+    _require_not_last_admin(ws, row)
+    run_groups = sorted(set(run_groups) | set(build_groups))
+    if not run_groups:
+        raise EntitlementError("role_required", 400)
+    check_groups(ws, run_groups)
+    user_id = row.get("user_id") or ""
+    if user_id:
+        if not clerk_api.set_org_role(ws, user_id, "org:member"):
+            raise EntitlementError("clerk_unavailable", 503)
+        clerk_api.revoke_sessions(user_id)
+    elif row.get("clerk_invitation_id"):
+        clerk_api.revoke_org_invitation(ws, row["clerk_invitation_id"])   # it would still make them an admin
+    row["org_admin"] = False
+    _save_person(ws, row)
+    set_person_groups(principal, row["email"], run_groups, build_groups)
+    row = get_person(ws, row["email"]) or row
+    if not user_id:
+        _send_invite(principal, row)   # a fresh invitation, as a member
+        _save_person(ws, row)
+    add_audit_event(principal, "person_remove_admin", resource_type="person", resource_id=row["email"],
+                    metadata={"run_groups": run_groups, "build_groups": sorted(build_groups), "reason": reason})
+    return person_view(ws, row)
+
+
 def revoke(principal: Principal, email: str, reason: str = "") -> dict[str, Any]:
     """Set the status first (the real gate, checked on every request), then tell Clerk."""
     row = _require_person(principal, email)
     if row.get("user_id") == principal.user_id or row["email"] == email_for(principal):
         raise EntitlementError("cannot_revoke_self", 409)
     if row.get("org_admin"):
-        raise EntitlementError("cannot_revoke_admin", 409)
-    row.update(status="revoked", revoked_at=_now())
+        _require_not_last_admin(principal.workspace_id, row)
+        if not row.get("user_id") and row.get("clerk_invitation_id"):
+            clerk_api.revoke_org_invitation(principal.workspace_id, row["clerk_invitation_id"])   # or they could still join as admin
+    row.update(status="revoked", revoked_at=_now(), org_admin=False)
     _save_person(principal.workspace_id, row)
     user_id = row.get("user_id") or clerk_api.find_user_id(row["email"]) or ""
     if user_id:
