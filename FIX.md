@@ -65,7 +65,3 @@ When you pressed record, the browser first visited every site you had signed in 
 **You are told when a workflow does not read its result — 2026-12-12**
 A workflow that creates something, like a ticket, could say "finished" without ever showing the ticket number. Now, when you start testing such a workflow, Conxa tells you plainly that the result is not read and how to add it. It is only a note: it never stops you from testing or approving.
 — 2026-12-12
-
-**One old email record is cleared when the service restarts — 2026-12-12**
-An old saved note about one email address was stopping it from being added as an admin, and there was no way to remove it by hand. The service now clears that one note the next time it starts, and only once. After that, the email can be added as an admin.
-— 2026-12-12
