@@ -137,10 +137,25 @@ async def _gc_loop(interval_secs: int) -> None:
         await asyncio.sleep(interval_secs)
 
 
+def _one_time_forget_email(email: str) -> None:
+    """TEMPORARY (2026-12-12): clear one stale email record, once. Delete this function and its call after the deploy ran."""
+    from conxa_core.db import db_delete, db_get, db_set
+
+    try:
+        if db_get("one_time_fixes", f"forget:{email}"):
+            return
+        db_delete("person_email_index", email)
+        db_set("one_time_fixes", f"forget:{email}", {"done": True})
+        _logger.warning("one-time fix: forgot stored email record for %s", email)
+    except Exception:  # noqa: BLE001
+        _logger.exception("one-time email fix failed")
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
     _validate_production_config()
     init_db()
+    _one_time_forget_email("kirannandi2412@gmail.com")
     gc_task: asyncio.Task | None = None
     interval = int(settings.gc_interval_secs)
     if interval > 0:

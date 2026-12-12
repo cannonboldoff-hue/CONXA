@@ -137,19 +137,6 @@ def is_admin_email(email: str) -> bool:
     return any(m.get("admin") and m.get("live") for m in _memberships(email).values())
 
 
-def drop_stale_admin(email: str) -> None:
-    """Clerk is the truth for admins: forget a company this email no longer administers there (deleted user or organization)."""
-    stale = [ws for ws, m in _memberships(email).items() if m.get("admin") and m.get("live") and ws.startswith("org_")]
-    if not stale or not clerk_api.configured():
-        return
-    still = clerk_api.admin_org_ids(email)
-    if still is None:   # Clerk down: keep the block rather than guess
-        return
-    for ws in stale:
-        if ws not in still:
-            _index(ws, email, admin=False, live=False)
-
-
 def is_employee_email(email: str) -> bool:
     """A live, non-admin person on some company's roster, and nobody's admin."""
     if not email:
@@ -626,7 +613,6 @@ def invite(
     email = normalize_email(email)
     if "@" not in email:
         raise EntitlementError("invalid_email", 400)
-    drop_stale_admin(email)
     if is_admin_email(email) or email == email_for(principal):
         raise EntitlementError("email_is_admin", 409)
     if not is_local(principal) and principal.workspace_id.startswith("personal_"):

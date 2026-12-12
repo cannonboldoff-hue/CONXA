@@ -62,6 +62,6 @@ When you pressed record, the browser first visited every site you had signed in 
 A workflow that creates something, like a ticket, could say "finished" without ever showing the ticket number. Now, when you start testing such a workflow, Conxa tells you plainly that the result is not read and how to add it. It is only a note: it never stops you from testing or approving.
 — 2026-12-12
 
-**An email you deleted can be made an admin again — 2026-12-12**
-Adding someone as an admin said "This email already runs its own Conxa company" even after you had deleted that person and their company from the sign-in service. Conxa had kept its own note that the email was an admin. Now, before refusing, it checks the sign-in service and forgets the note if the email is no longer an admin there. If the sign-in service cannot be reached, it still refuses, to be safe.
+**One old email record is cleared when the service restarts — 2026-12-12**
+An old saved note about one email address was stopping it from being added as an admin, and there was no way to remove it by hand. The service now clears that one note the next time it starts, and only once. After that, the email can be added as an admin.
 — 2026-12-12

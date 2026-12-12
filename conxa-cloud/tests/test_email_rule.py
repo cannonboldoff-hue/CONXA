@@ -94,16 +94,3 @@ def test_the_index_is_built_once_from_existing_rosters():
     db_set(f"org_people__org_old", "old@x.test", {**access._new_person("old@x.test", roles={"runner": True}, status="active"), "workspace_id": "org_old"})
     db_delete("person_email_index", "_built")
     assert access.is_employee_email("old@x.test")
-
-
-def test_an_admin_entry_clerk_no_longer_backs_does_not_block_an_invite(monkeypatch):
-    _roster("gone.boss@elsewhere.test", admin=True, org="org_gone")
-    monkeypatch.setattr(settings, "clerk_secret_key", "sk_test")
-    monkeypatch.setattr("app.services.clerk_api.admin_org_ids", lambda email: set())
-    body = {"email": "gone.boss@elsewhere.test", "first_name": "G", "last_name": "B", "run_groups": [], "build_groups": [], "admin": True}
-    res = client.post("/api/v1/people", json=body, headers=ADMIN)
-    assert res.json().get("detail") != "email_is_admin"
-    monkeypatch.setattr("app.services.clerk_api.admin_org_ids", lambda email: None)
-    _roster("still.boss@elsewhere.test", admin=True, org="org_still")
-    res = client.post("/api/v1/people", json={**body, "email": "still.boss@elsewhere.test"}, headers=ADMIN)
-    assert (res.status_code, res.json()["detail"]) == (409, "email_is_admin")
