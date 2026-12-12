@@ -16,10 +16,11 @@ const set = (next: ListRun | null) => {
   listeners.forEach((l) => l())
 }
 
-export function startListRun(key: string, name: string, batchId: string, afterRow?: () => void): void {
+/** `progress` is what the page showed when the person pressed Run, so it does not flash "0 of 4 finished" until a row ends (UX-44). */
+export function startListRun(key: string, name: string, batchId: string, afterRow?: () => void, progress?: ListProgress): void {
   if (current?.running) return
   stopAfterRow = false
-  set({ key, name, batchId, running: true })
+  set({ key, name, batchId, running: true, progress })
   useBrowserStore.getState().setHold(true)
   void (async () => {
     try {
@@ -36,6 +37,11 @@ export function startListRun(key: string, name: string, batchId: string, afterRo
       useBrowserStore.getState().setHold(false)
     }
   })()
+}
+
+/** A finished list's numbers stay on the page only until the person picks another file (UX-48). A running list is never cleared. */
+export function clearFinishedListRun(): void {
+  if (current && !current.running) set(null)
 }
 
 export const stopListRun = () => {

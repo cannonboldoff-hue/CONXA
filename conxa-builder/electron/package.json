@@ -17,7 +17,7 @@
     "test:bridge": "node test/bridge.test.js && node --test test/account.test.js test/home_move.test.js",
     "test:panel": "node --test test/browser_panel.test.js",
     "test:release-state": "node --experimental-strip-types --test test/releaseState.test.mjs",
-    "test:shell": "node --experimental-strip-types --test test/panels.test.mjs test/status.test.mjs test/thread.test.mjs test/shellMode.test.mjs test/browserOwner.test.mjs test/runLog.test.mjs",
+    "test:shell": "node --experimental-strip-types --test test/panels.test.mjs test/status.test.mjs test/thread.test.mjs test/shellMode.test.mjs test/browserOwner.test.mjs test/runLog.test.mjs test/runQueue.test.mjs",
     "test:app-map": "node --experimental-strip-types --test test/appMapLayout.test.mjs",
     "test:tour": "node --experimental-strip-types --test test/tour.test.mjs",
     "test:step-patch": "node --experimental-strip-types --test test/stepPatch.test.mjs",

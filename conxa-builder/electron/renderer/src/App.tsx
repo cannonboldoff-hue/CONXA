@@ -261,14 +261,9 @@ export function App() {
       return
     }
     cmd<{ all_ready: boolean }>('deps_status')
-      .then(async (r) => {
-        if (!r.all_ready) return setDepsState('needed')
-        // The app layer may be one release behind (it is small). Wait for it here, so this launch already runs the
-        // new one instead of the next. The host needs no wait: it ships inside Conxa. Fail-open offline.
-        const { outdated } = await cmd<{ outdated: { dep: string }[] }>('deps_check', { force: true })
-          .catch(() => ({ outdated: [] }))
-        setDepsState(outdated.some((d) => d.dep === 'conxa-app') ? 'needed' : 'ready')
-      })
+      // Never block launch for a newer app layer: it downloads in the background (effect below) and the
+      // person gets it with the "Restart and update" banner. Only a first install shows the setup screen.
+      .then((r) => setDepsState(r.all_ready ? 'ready' : 'needed'))
       .catch(() => setDepsState('needed'))
   }, [])
 

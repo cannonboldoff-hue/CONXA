@@ -83,8 +83,9 @@ type Store = {
 /** The page the person is on (the app routes by hash). */
 const currentPath = (): string | null => (typeof window === 'undefined' ? null : window.location.hash.replace(/^#/, '').split('?')[0] || null)
 
-/** Pages whose browser sits beside the full sidebar, narrower, instead of folding the sidebar to its rail. */
-const KEEP_NAV_OWNERS = ['/my-applications']
+/** Pages whose browser sits beside the full sidebar, narrower, instead of folding the sidebar to its rail: where installed
+ *  workflows run (a chat, My workflows), so the layout does not jump when a run opens its page (UX-28). */
+const KEEP_NAV_OWNERS = ['/my-applications', '/chat', '/my-workflows']
 
 export const useBrowserStore = create<Store>((set) => ({
   available: false,
@@ -136,5 +137,6 @@ export const browserOpen = (s: Pick<Store, 'run' | 'flow' | 'folded'>): boolean 
 export const browserOnPage = (s: Pick<Store, 'run' | 'flow' | 'folded' | 'owner'>, path: string): boolean =>
   browserOpen(s) && (!s.owner || s.owner === path)
 
-/** The browser of My applications leaves the sidebar as it is. */
-export const keepsNav = (owner: string | null): boolean => owner !== null && KEEP_NAV_OWNERS.includes(owner)
+/** The browser of My applications, a chat and a run of an installed workflow leaves the sidebar as it is. */
+export const keepsNav = (owner: string | null): boolean =>
+  owner !== null && KEEP_NAV_OWNERS.some((page) => owner === page || owner.startsWith(`${page}/`))

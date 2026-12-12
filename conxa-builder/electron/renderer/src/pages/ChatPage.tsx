@@ -9,6 +9,8 @@ import { workflowPath } from '@/pages/MyWorkflowsPage'
 import { CmdError } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
 import { startChatRun } from '@/lib/chatRun'
+import { useRunStore } from '@/store/runStore'
+import { useRunQueue } from '@/store/runQueue'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
@@ -74,7 +76,7 @@ export function ChatPage() {
 
   // "Auto approve": what the person's presses would have done. Anything doubtful stays as a card to press.
   const approve = useCallback(async (reply: ChatReply, itemId: string) => {
-    if (reply.tool !== 'run' || reply.ask_first !== false) return
+    if (reply.tool !== 'run' || reply.ask_first !== false || reply.check?.length) return
     const files = reply.files
     if (files && !(files.list || files.read || files.upload)) return
     if (files?.list) {
@@ -88,7 +90,11 @@ export function ChatPage() {
     if (!chatId || !reply.missing.every((n) => values[n])) return
     const flows = await qc.fetchQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false) })
     const flow = flows.workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
-    if (flow) startChatRun(qc, chatId, itemId, flow, values)
+    if (!flow) return
+    // Another run is going: this one waits its turn and says so, instead of staying a card that did nothing (BUG-39).
+    const a = useRunStore.getState().active
+    if (a && (a.status === 'running' || a.result?.ask)) useRunQueue.getState().begin(itemId, chatId, [{ workflow: flow, inputs: values, askFirst: false }])
+    else startChatRun(qc, chatId, itemId, flow, values)
   }, [navigate, qc, chatId])
 
   const sendRun = useCallback(async (text: string, files?: string[]) => {

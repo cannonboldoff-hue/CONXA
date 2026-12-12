@@ -29,6 +29,13 @@ export function outputLabel(name: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
+/** A value that only says its own label again ("Your response has been recorded: Your response has been recorded."): ends, case and
+ * punctuation do not make it new words (UX-26, UX-38, UX-51). */
+export function repeatsLabel(value: unknown, name: string): boolean {
+  const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return plain(String(value ?? '')) === plain(outputLabel(name))
+}
+
 /** A table or list the run read: rows of objects, or a plain list. Anything else is not one. */
 export function outputRows(value: unknown): Record<string, unknown>[] | null {
   if (!Array.isArray(value) || !value.length) return null
@@ -60,7 +67,7 @@ export function outputLines(outputs: { name: string; value: unknown }[]): string
     if (!rows) {
       const said = plainValue(value)
       // A value that is only its own name ("Displays an ad on page load: Displays an ad on page load") reads once (UX-26).
-      return [said.trim().toLowerCase() === outputLabel(name).toLowerCase() ? said : `${outputLabel(name)}: ${said}`]
+      return [repeatsLabel(said, name) ? said : `${outputLabel(name)}: ${said}`]
     }
     return [
       `${outputLabel(name)} (${rows.length} row${rows.length === 1 ? '' : 's'}):`,

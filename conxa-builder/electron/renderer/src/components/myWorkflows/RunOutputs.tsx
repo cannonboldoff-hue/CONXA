@@ -1,6 +1,6 @@
 import { runOutputs } from '@/api/myWorkflowsApi'
 import { Button } from '@/components/ui/button'
-import { outputCsv, outputLabel, outputRows, plainValue } from '@/lib/runLog'
+import { outputCsv, outputLabel, outputRows, plainValue, repeatsLabel } from '@/lib/runLog'
 
 /** Hands the table to the person as a file their spreadsheet opens (the browser's own save, no path to find). */
 function saveCsv(name: string, rows: Record<string, unknown>[]) {
@@ -25,7 +25,7 @@ export function OutputsView({ outputs }: { outputs: { name: string; value: unkno
         const rows = outputRows(value)
         if (!rows) {
           const shown = plainValue(value)
-          const same = String(shown).trim().toLowerCase() === outputLabel(name).trim().toLowerCase()   // "Forecast for: Forecast for" reads once
+          const same = repeatsLabel(shown, name)   // "Forecast for: Forecast for" reads once
           return (
             <p key={name} className="break-words text-sm text-[var(--text-primary)]">
               {!same && <span className="text-[var(--text-secondary)]">{outputLabel(name)}: </span>}

@@ -4,7 +4,7 @@ import { Loader2 } from 'lucide-react'
 import type { MyWorkflow } from '@/api/myWorkflowsApi'
 import { openList, scheduleList, startList, suggestColumns, type ListChoices, type ListFile, type ListProgress, type ListStart, type Reading, type Readings } from '@/api/runListApi'
 import { errorMessage } from '@/api/workflowApi'
-import { startListRun, stopListRun, useListRun } from '@/lib/listRun'
+import { clearFinishedListRun, startListRun, stopListRun, useListRun } from '@/lib/listRun'
 import { Button } from '@/components/ui/button'
 
 const muted = 'text-sm text-[#a3a3a3]'
@@ -74,6 +74,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
   }
 
   const load = async (from: string) => {
+    clearFinishedListRun()
     const opened = await openList(workflow, from)
     setPath(from)
     setFile(opened)
@@ -129,7 +130,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
     })
 
   const run = async (batchId: string) => {
-    startListRun(key, workflow.name, batchId, () => void qc.invalidateQueries({ queryKey: ['my-workflow-history'] }))
+    startListRun(key, workflow.name, batchId, () => void qc.invalidateQueries({ queryKey: ['my-workflow-history'] }), state)
   }
 
   // A list attached in chat opens here. With "auto approve" it also matches, checks and runs, and stops at
@@ -163,7 +164,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
   // A column Conxa only guessed is never used until the person has looked at it.
   const unsure = workflow.inputs.some((i) => guessed[i.name] && match[i.name])
 
-  const state = (mine ? live?.progress : undefined) ?? progress ?? (checked?.problems.length ? undefined : (checked as ListProgress | undefined))
+  // What was just checked ("Start this list over") beats the numbers of a run that has finished; a run in progress beats both (BUG-45).
+  const state = (mineRunning ? live?.progress : undefined) ?? progress ?? (checked?.problems.length ? undefined : (checked as ListProgress | undefined)) ?? (mine ? live?.progress : undefined)
 
   return (
     <div className="space-y-2">

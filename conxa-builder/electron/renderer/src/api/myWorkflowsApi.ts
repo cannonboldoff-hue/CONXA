@@ -33,13 +33,17 @@ export type MyRun = { at: number; workspace_id: string; skill: string; name: str
 
 /** Files attached in chat: what code offers to do with them. */
 export type ChatFiles = { paths: string[]; list?: string; rows?: number; read?: boolean; upload?: boolean; goes_to?: string }
-type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; files?: ChatFiles }
+type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; /** Inputs whose value may have been cut short: the person looks first (BUG-48). */ check?: string[]; files?: ChatFiles }
+
+/** One step of "run A, then B": the same fields as a single run, plus its name. */
+export type QueuedPick = Picked & { name: string }
 
 export type ChatReply =
   | { tool: 'list' }
   | { tool: 'status' }
   | { tool: 'help'; attached?: string[] }
   | ({ tool: 'run' } & Picked)
+  | { tool: 'run_many'; runs: QueuedPick[]; attached?: string[] }
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
 export const runChatNote = (chatId: string, text: string, forItem: string) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem })

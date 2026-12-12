@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, runChatNote, type ChatReply } from '@/api/myWorkflowsApi'
+import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, runChatNote, type ChatReply, type MyWorkflow } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { workflowPath as path } from '@/pages/MyWorkflowsPage'
 import { finishRun } from '@/pages/MyWorkflowRunPage'
@@ -14,6 +14,7 @@ import { selectThread, useThreadStore } from '@/store/threadStore'
 import { startChatRun } from '@/lib/chatRun'
 import { givenInputs } from '@/lib/runLog'
 import { useRunStore } from '@/store/runStore'
+import { useRunQueue, type Queue } from '@/store/runQueue'
 import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const newest = useThreadStore((s) => {
     const asks = selectThread(`chat:${chatId}`)(s).items.filter((i) => {
       const r = i.reply as ChatReply | undefined
-      return r && (r.tool === 'run' || r.tool === 'schedule')
+      return r && (r.tool === 'run' || r.tool === 'run_many' || r.tool === 'schedule')
     })
     return asks[asks.length - 1]?.id === itemId
   })
@@ -45,6 +46,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
     reply.tool === 'run' || reply.tool === 'schedule' ? reply.inputs : {},
   )
 
+  const queue = useRunQueue((s) => s.queues[itemId])
   const [starting, setStarting] = useState(false)
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState('')
@@ -54,15 +56,21 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
     return <AssistantMessage ts={ts} text={workflows.length ? `Your workflows:\n${workflows.map((w) => w.name).join('\n')}` : 'Nothing has been shared with you yet.'} />
   }
   if (reply.tool === 'status') {
-    const runs = history.data?.runs.slice(0, 5) ?? []
+    const all = history.data?.runs ?? []
+    const runs = all.slice(0, 5)
     return (
       <AssistantMessage
         ts={ts}
         text={runs.length
-          ? runs.map((r) => `${r.name}: ${r.ok ? 'finished' : 'did not finish'}, ${new Date(r.at * 1000).toLocaleString()}`).join('\n')
+          ? [...runs.map((r) => `${r.name}: ${r.ok ? 'finished' : 'did not finish'}, ${new Date(r.at * 1000).toLocaleString()}`),
+             ...(all.length > runs.length ? [`…and ${all.length - runs.length} earlier. Open My workflows, Recent runs, to see them.`] : [])].join('\n')
           : 'Nothing has been run on this computer yet.'}
       />
     )
+  }
+  if (reply.tool === 'run_many') {
+    if (flows.isPending) return <AssistantMessage ts={ts} text="Getting it ready…" />
+    return <LineCard reply={reply} itemId={itemId} ts={ts} workflows={workflows} chatId={chatId} ran={ran} stale={stale} />
   }
   const found = reply.tool !== 'help' && workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
   // Until the list is read, "I did not catch it" would be a guess, and the card would then jump under the pointer.
@@ -73,6 +81,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
           reply.tool === 'help' && reply.attached?.length ? ` I see you attached ${reply.attached.length === 1 ? reply.attached[0] : `${reply.attached.length} files`}. Nothing was run. Say which workflow to run it with.` : ''}`
       : 'Nothing has been shared with you yet, so there is nothing to run. Ask your admin to release a workflow to your group.'} />
   }
+  if (queue && !ran) return <QueueProgress queue={queue} itemId={itemId} ts={ts} />
   const run = (inputs: Record<string, string>) => {
     if (chatId) startChatRun(qc, chatId, itemId, found, inputs)
   }
@@ -152,6 +161,11 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
           />
         ) : (<>
         <WorkflowForm workflow={found} values={values} onChange={setValues} />
+        {reply.tool === 'run' && reply.check?.length ? (
+          <p role="status" className="text-xs text-amber-400">
+            Check {reply.check.map((n) => found.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')} before you run: your message went on after it, and the AI may have kept only the first part.
+          </p>
+        ) : null}
         {reply.tool === 'run' && reply.ask_first && (
           <p className="text-xs text-[#8e8e8e]">
             This one can do something that cannot be undone{loadAutoApprove() ? ', so press Run now yourself' : ''}. It will ask you once more just before that step.
@@ -191,6 +205,121 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
 }
 
 const GLYPH = { running: 'run', done: 'ok', failed: 'fail', needs_you: 'warn' } as const
+
+const ITEM_GLYPH = { waiting: 'none', running: 'run', done: 'ok', failed: 'fail', skipped: 'none' } as const
+
+/** "Run A, then B, then C": the line as one card, with a form for whatever each run still needs. Nothing starts until the person presses. */
+function LineCard({ reply, itemId, ts, workflows, chatId, ran, stale }: {
+  reply: Extract<ChatReply, { tool: 'run_many' }>
+  itemId: string
+  ts?: string
+  workflows: MyWorkflow[]
+  chatId?: string
+  ran: boolean
+  stale: boolean
+}) {
+  const queue = useRunQueue((s) => s.queues[itemId])
+  const [values, setValues] = useState<Record<string, string>[]>(() => reply.runs.map((r) => r.inputs))
+  const [pressedEmpty, setPressedEmpty] = useState(false)
+  const steps = reply.runs.map((r, i) => ({ pick: r, flow: workflows.find((w) => w.skill === r.skill && w.workspace_id === r.workspace_id), values: values[i] ?? {} }))
+  const lost = steps.find((x) => !x.flow)
+  const empty = (x: (typeof steps)[number]) => (x.flow?.inputs ?? []).filter((f) => !f.optional && !x.values[f.name]?.trim())
+  const anyEmpty = steps.some((x) => empty(x).length > 0)
+  if (ran) return null
+  if (queue) return <QueueProgress queue={queue} itemId={itemId} ts={ts} />
+  const intro = `I can run these ${reply.runs.length} one after another, in the order you asked.`
+  if (lost || stale) {
+    return <AssistantMessage ts={ts} text={lost ? `${lost.pick.name} is no longer shared with you, so I did not start the line.` : 'This request is old. Ask again so you know what it will do.'} />
+  }
+  return (
+    <div className="space-y-2">
+      <AssistantMessage ts={ts} text={intro} />
+      <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
+        <ol className="space-y-3">
+          {steps.map((x, i) => (
+            <li key={i} className="space-y-2">
+              <p className="text-[var(--text-primary)]">{i + 1}. {x.pick.name}</p>
+              {x.flow && x.flow.inputs.length > 0 && (
+                <WorkflowForm workflow={x.flow} values={x.values} onChange={(v) => setValues((all) => all.map((one, j) => (j === i ? v : one)))} />
+              )}
+              {x.pick.check?.length ? <p role="status" className="text-xs text-amber-400">Check {x.pick.check.map((n) => x.flow?.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')}: your message went on after it, and the AI may have kept only the first part.</p> : null}
+              {x.pick.ask_first && <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so it waits for your own press when its turn comes.</p>}
+            </li>
+          ))}
+        </ol>
+        {reply.attached?.length ? <p className="text-xs text-[#8e8e8e]">The attached file was not used. Files go with one workflow at a time.</p> : null}
+        <p className="text-xs text-[#8e8e8e]">Each one starts after the one before it has finished well. If one does not finish, I stop and ask you. “Auto approve” does not start a line.</p>
+        {pressedEmpty && anyEmpty && <p role="alert" className="text-xs text-amber-400">Fill in the empty boxes to run them.</p>}
+        <Button
+          variant="brand"
+          size="sm"
+          onClick={() => {
+            if (anyEmpty) return setPressedEmpty(true)
+            if (chatId) useRunQueue.getState().begin(itemId, chatId, steps.map((x) => ({ workflow: x.flow as MyWorkflow, inputs: x.values, askFirst: Boolean(x.pick.ask_first) })))
+          }}
+        >
+          Run in this order
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** A line of runs under way: each step's place, the one running now, and the question after one that did not finish. */
+function QueueProgress({ queue, itemId, ts }: { queue: Queue; itemId: string; ts?: string }) {
+  const active = useRunStore((s) => s.active)
+  const { press, carryOn, retry, stopHere } = useRunQueue.getState()
+  const here = active?.chat?.itemId === itemId
+  const next = queue.items.findIndex((i) => i.state === 'waiting')
+  const failed = queue.items.findIndex((i) => i.state === 'failed')
+  const single = queue.items.length === 1
+  return (
+    <div className="space-y-2">
+      <AssistantMessage ts={ts} text={single ? `Waiting for its turn: ${queue.items[0].workflow.name}.` : 'Running them in the order you asked.'} />
+      <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
+        {!single && (
+          <ol className="space-y-1.5">
+            {queue.items.map((it, i) => (
+              <li key={i} className="flex items-start gap-2.5">
+                <span className="mt-[3px]"><StatusGlyph kind={ITEM_GLYPH[it.state]} /></span>
+                <span className={it.state === 'failed' ? 'text-status-error' : 'text-[var(--text-primary)]'}>
+                  {i + 1}. {it.workflow.name}{it.state === 'skipped' ? ' (not run)' : ''}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {queue.waitingFor && next >= 0 && queue.items.every((i) => i.state !== 'running') && (
+          <p role="status" className="text-xs text-[#8e8e8e]">{single ? 'It' : queue.items[next].workflow.name} starts by itself when {queue.waitingFor} has finished. Computers run one workflow at a time.</p>
+        )}
+        {next >= 0 && queue.items[next].askFirst && !queue.items[next].pressed && !queue.asking && (
+          <div className="space-y-2">
+            <p className="text-xs text-[#8e8e8e]">{queue.items[next].workflow.name} can do something that cannot be undone, so it waits for your press. It will ask you once more just before that step.</p>
+            <Button variant="brand" size="sm" onClick={() => press(itemId, next)}>Run {queue.items[next].workflow.name}</Button>
+          </div>
+        )}
+        {here && (
+          <ChatRun
+            onDone={() => void stopHere(itemId)}
+            onRunAgain={() => void retry(itemId)}
+          />
+        )}
+        {queue.asking && failed >= 0 && !single && (
+          <div className="space-y-2">
+            <p role="status" className="text-[var(--text-primary)]">
+              {queue.items[failed].workflow.name} did not finish.
+              {next >= 0 ? ` I did not start ${queue.items[next].workflow.name}. Carry on with it?` : ''}
+            </p>
+            <div className="flex gap-2">
+              {next >= 0 && <Button variant="brand" size="sm" onClick={() => void carryOn(itemId)}>Carry on with the next one</Button>}
+              <Button variant="outline" size="sm" onClick={() => void stopHere(itemId)}>Stop here</Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 /** A run started from chat, laid out like a test in the builder: every step as it happens, a question as a card to pick from. */
 function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () => void }) {

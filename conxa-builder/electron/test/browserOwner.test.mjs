@@ -16,8 +16,12 @@ test('a folded browser stays folded on its own page; a browser with no owner sho
   assert.equal(browserOnPage({ run, flow: null, folded: false, owner: null }, '/anywhere'), true)
 })
 
-test('only My applications keeps the sidebar open', () => {
+test('the pages where installed workflows run keep the sidebar open; building does not', () => {
   assert.equal(keepsNav('/my-applications'), true)
-  assert.equal(keepsNav('/chat/1'), false)
+  assert.equal(keepsNav('/chat/1'), true)
+  assert.equal(keepsNav('/chat'), true)
+  assert.equal(keepsNav('/my-workflows/wrk/skill'), true)
+  assert.equal(keepsNav('/w/123'), false)
+  assert.equal(keepsNav('/chatter'), false)
   assert.equal(keepsNav(null), false)
 })

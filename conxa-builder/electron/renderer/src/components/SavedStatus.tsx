@@ -31,7 +31,7 @@ export function SavedStatus({ workflowId }: { workflowId: string }) {
     : data.offline
       ? 'Will save when back online'
       : stuck
-        ? "Still saving to the cloud. Your work is safe on this computer; we'll keep trying."
+        ? "Saved on this computer. Not in the cloud yet; we'll keep trying."
         : 'Saving… this can take a minute'
   const versions = data.versions.filter((v) => v.rev)
 

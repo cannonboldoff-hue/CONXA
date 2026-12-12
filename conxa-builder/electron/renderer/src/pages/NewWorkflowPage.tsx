@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { accessMe } from '@/api/accessApi'
 import { cmd } from '@/lib/ipc'
@@ -137,7 +137,8 @@ export function NewWorkflowPage() {
   const draft = useShellStore((s) => s.newWorkflowDraft)
   const touring = useTourStore((s) => tourActive(s))
   const [full, setFull] = useState(false)
-  return draft || touring || full ? <NewWorkflowForm /> : <NewWorkflowChat onMore={() => setFull(true)} />
+  const { key } = useLocation()   // pressing New workflow again starts with an empty name, not the last one typed (UX-50)
+  return draft || touring || full ? <NewWorkflowForm key={key} /> : <NewWorkflowChat key={key} onMore={() => setFull(true)} />
 }
 
 /**

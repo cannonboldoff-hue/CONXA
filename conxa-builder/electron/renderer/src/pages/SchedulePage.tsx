@@ -76,7 +76,7 @@ export function SchedulePage() {
                 <span className={`block text-xs ${r.tone}`}><span aria-hidden>{r.glyph}</span> {r.text}</span>
                 {s.reason && <span className="block text-xs text-[#8e8e8e]">{s.reason}</span>}
                 {started?.id === s.id && Date.now() - started.at < 10 * 60_000 && (
-                  <span className="block text-xs text-[#8e8e8e]">Started. The result shows here when it ends.</span>
+                  <span className="block text-xs text-[#8e8e8e]">Started. When it ends, what it read or saved is under My workflows, Recent runs.</span>
                 )}
               </span>
               <span className="flex shrink-0 items-center gap-1">

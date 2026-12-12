@@ -92,7 +92,13 @@ export function openCards(items: ThreadItem[]): ThreadItem[] {
  */
 export function visibleItems(items: ThreadItem[]): ThreadItem[] {
   // `hidden`: an instruction Conxa gave itself in the person's voice; they never typed it, so it is not shown.
-  return items.filter((i) => i.kind !== 'summary' && i.kind !== 'import_marker' && !i.hidden)
+  const shown = items.filter((i) => i.kind !== 'summary' && i.kind !== 'import_marker' && !i.hidden)
+  // The same "this needs your answer" card twice in a row (older threads saved it twice) reads as once (UX-39).
+  return shown.filter((i, n) => {
+    const before = shown[n - 1]
+    return !(i.kind === 'card' && i.card_type === 'autofix' && i.state === 'needs_answer' && before?.kind === 'card'
+      && before.card_type === 'autofix' && before.state === 'needs_answer' && before.reason === i.reason)
+  })
 }
 
 /**

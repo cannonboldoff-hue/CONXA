@@ -58,6 +58,12 @@ test("summaries and import markers never render", () => {
   assert.equal(visibleItems(items).length, 1);
 });
 
+test("the same needs-your-answer card twice in a row reads as one", () => {
+  const ask = (id, reason) => ({ id, ts: "", kind: "card", card_id: id, card_type: "autofix", state: "needs_answer", reason });
+  assert.equal(visibleItems([ask("a", "No row shows Zed."), ask("b", "No row shows Zed.")]).length, 1);
+  assert.equal(visibleItems([ask("a", "No row shows Zed."), ask("b", "A date could not be read.")]).length, 2);
+});
+
 test("the earlier row names what is folded inside it in plain words", () => {
   const ev = (id, text) => ({ id, ts: "", kind: "event", text });
   assert.equal(earlierLabel([ev("1", "Workflow created"), ev("2", "Signed in to Billing Portal"), ev("3", "Recording saved")]),
