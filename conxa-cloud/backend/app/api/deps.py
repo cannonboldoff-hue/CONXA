@@ -36,10 +36,9 @@ def current_principal(request: Request) -> Principal:
             home = access.home_workspace(email)
             if home and home[1]:
                 principal = access.with_home_workspace(principal)
-                row = access.get_person(principal.workspace_id, email)
-                if row and row.get("status") == "invited":
-                    # Join the Clerk company now: the page can only open a company the person belongs to.
-                    clerk_api.set_org_role(principal.workspace_id, principal.user_id, "org:admin")
+                # Join the Clerk company: the page can only open a company the person belongs to. Not tied to the
+                # row's status: an earlier sign-in may have made the row active without joining.
+                clerk_api.set_org_role(principal.workspace_id, principal.user_id, "org:admin")
                 access.person_for(principal)   # first sign-in binds the invited row
         if access.is_admin(principal) and principal.workspace_id.startswith("org_"):
             if email:

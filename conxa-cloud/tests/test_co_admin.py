@@ -184,3 +184,11 @@ def test_an_invited_admin_who_has_not_joined_the_clerk_company_still_lands_in_it
     me = client.get("/api/v1/me", headers=CO).json()
     assert me["is_admin"] is True and me["workspace_id"] == ORG
     assert access.get_person(ORG, CO_EMAIL)["status"] == "active"
+
+
+def test_an_admin_marked_joined_but_missing_from_clerk_is_still_added(seen, monkeypatch):
+    _invite()
+    _join(CO_EMAIL)
+    monkeypatch.setattr("app.api.security.verify_clerk_jwt", lambda token: {"sub": "u_co", "email": CO_EMAIL})
+    assert client.get("/api/v1/me", headers=CO).json()["workspace"]["id"] == ORG
+    assert (ORG, "u_co", "org:admin") in seen["calls"]

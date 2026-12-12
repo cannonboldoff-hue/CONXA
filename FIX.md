@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**An admin who had already tried to sign in is now let in too — 2026-12-12**
+If a new admin had signed in once before today's earlier fix was finished, they were marked as joined without really being joined to the company, so they kept seeing the "set up your company" page. Every such sign-in now joins them properly.
+— 2026-12-12
+
 **A newly added admin is no longer sent back to the company form — 2026-12-12**
 Even after the last fix, a person who had just been made an admin still ended up on the "set up your company" page, because the website sent them there before asking the company's records. Now their first sign-in also joins them to the company, and that page opens the company for them instead of showing the form.
 — 2026-12-12
