@@ -461,7 +461,7 @@ Owner decision 2026-12-06: whatever is built or run is written to the audit log.
 - `GET /api/v1/notifications` (admin only, from `services/access.py`; a token with a `client_id` is never admin), `POST /api/v1/notifications/read`.
 - **`run_waiting` rule:** the computer posts `POST /api/v1/events` with kind `run_waiting` when a parked run reaches **60 minutes**. Payload: `run_id`, `workflow_id`, `group_id`, `trigger`, `reason_code` (`sign_in` | `decision` | `tie` | `confirm`), `minutes`. **No question text, no app page text, no values.** The server turns it into one admin line (dedupe `run_waiting:<run_id>`) and updates it on `run_stopped` with `no_answer_12h`.
 - **Offline:** the 1-hour post is queued with the audit queue (B.15) and sent at reconnect; the server uses the event's own time for "waiting since".
-- **Who counts as admin:** the company's one admin (the dashboard). Group owners and email are not part of this version.
+- **Who counts as admin:** the company's admins (the dashboard; more than one is allowed since 2026-12-12). Group owners and email are not part of this version.
 - The dashboard bell reuses the Audit page's filters on click (jump to that run's timeline).
 
 **Tests:** a parked run raises the person's line at once and the admin's at 60 minutes, once; answering clears nothing silently but marks the line "answered"; the 12-hour stop edits the admin line; a repeated post makes no duplicate; no payload contains question text; the popover hides the browser view and restores it.

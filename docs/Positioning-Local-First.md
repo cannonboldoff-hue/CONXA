@@ -117,7 +117,7 @@ The two settings are independent. A common choice: a strong cloud model for buil
 
 ## 5. How a workflow moves through the company
 
-**Decided.** Each company has one admin, who gives permissions, decides who gets which workflows, and sees the audit trail: who built what, who ran what, when, and whether it worked.
+**Decided.** Each company has at least one admin (an admin can invite or promote more, owner 2026-12-12; any admin may remove another, never the last), who gives permissions, decides who gets which workflows, and sees the audit trail: who built what, who ran what, when, and whether it worked.
 
 1. An employee builds a workflow. It is saved in their own space in the cloud. Only they can see it.
 2. They submit it to the admin's company space.

@@ -26,7 +26,7 @@ One app, called Conxa, for everyone (Windows; Mac built, never tested on a real 
 
 ## Who we build for
 
-Three roles use Conxa inside a company: the **admin** (one per company: access, approval, AI choice, audit trail), **authors** (teach and test workflows) and **staff** (run them). Conxa is built first for non-technical people, and lets technical people go deeper and take more control. Apply this to every user-facing change:
+Three roles use Conxa inside a company: the **admin** (usually one; an admin can make more: access, approval, AI choice, audit trail), **authors** (teach and test workflows) and **staff** (run them). Conxa is built first for non-technical people, and lets technical people go deeper and take more control. Apply this to every user-facing change:
 
 - **The default path needs no technical knowledge.** Record, answer questions, test, publish and install must all be finishable without reading a selector, a log or a config file.
 - **Default wording is plain.** Screens, chat messages, questions and errors use everyday words. No selectors, step IDs, stack traces or internal names unless the person opens a detail view.
