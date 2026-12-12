@@ -868,6 +868,7 @@ class TestFlowMixin:
         """True when the failed test is put to the person as "is this value right?" instead of going
         to Auto-fix. Never raises: a failed check must not hide the failure or stop Auto-fix."""
         try:
+            from conxa_compile.compiler.step_key import step_keys
             from conxa_compile.conversation import clarify, clarify_store
             from conxa_compile.editor.evidence import build_evidence_bundle
             from conxa_compile.editor.input_suspects import find_input_suspects
@@ -890,8 +891,13 @@ class TestFlowMixin:
                     for d in doc.get("inputs") or [] if isinstance(d, dict)]
             evidence = build_evidence_bundle(workflow.skill_id, run_id=workflow.last_test_run_id, detail="digest")
             suspects = find_input_suspects(evidence.get("runtime_evidence"), inputs, defs)
+            # A step that only READS a value was the one that failed: the typed words are not the likely cause (UX-52).
+            steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+            failed = next((s for s, k in zip(steps, step_keys(steps)) if k == evidence.get("failed_step_key")), {})
+            act = failed.get("action")
+            read_failed = str((act.get("action") if isinstance(act, dict) else act) or "").lower() == "extract"
             q = clarify.input_check_question(suspects, defs, inputs, workflow.last_test_run_id,
-                                             (evidence.get("runtime_evidence") or {}).get("failure_kind"))
+                                             (evidence.get("runtime_evidence") or {}).get("failure_kind"), read_failed)
             if q is None or any(x.get("id") == q["id"] for x in data.get("questions") or []):
                 return False
             q["tested"] = {i: str(inputs.get(i) or "") for i in q["input_ids"] if not is_secret_input(i)}

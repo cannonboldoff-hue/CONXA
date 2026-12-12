@@ -470,6 +470,9 @@
       return true;
     }
     if (tag === "label" && n.htmlFor) return true;
+    // A column title of a table: a script (tablesorter, a grid library) sorts on it, leaving no attribute, no pointing hand
+    // and no tab stop to tell it by, so the sort click was never recorded (BUG-44).
+    if ((tag === "th" && (n.closest("thead") || n.getAttribute("scope") === "col")) || r === "columnheader") return true;
     if (isEditableNode(n)) return true;
     if (n.hasAttribute && (n.hasAttribute("onclick") || n.hasAttribute("aria-haspopup") || n.hasAttribute("aria-expanded") || n.hasAttribute("aria-controls"))) {
       return true;

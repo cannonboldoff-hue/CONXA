@@ -2334,6 +2334,7 @@ def compile_skill_package(
 
     _deduplicate_input_bindings(steps, cleaned_events)
     apply_bindings_to_compiled_steps(steps, cleaned_events)
+    _keep_read_names_off_inputs(steps)
     # PROD-3: a literal entity-binding identifier detected per-step (build.py's per-step loop
     # above) can now be upgraded to a run-input reference — this needs the full, deduplicated
     # set of declared inputs across the workflow, which only exists after the two calls above.
@@ -2844,6 +2845,9 @@ def _extract_label(ev: dict[str, Any], target: dict[str, Any]) -> str:
         # A landmark's whole text (a menu bar read as one line) names nothing: only a short label may name the value.
         if text and not re.search(r"\d", text) and len(text.split()) <= 3:
             return text
+    # A whole paragraph or forecast read under a heading is not "the heading": it named a 7-day forecast "Washington dc" (UX-37).
+    if len(own) > 60:
+        return "text"
     return str(((ev.get("extras") or {}).get("section_heading")) or "").strip()
 
 
@@ -2915,6 +2919,22 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         if spec["source"] == "text":
             strip_value_from_identity(step, target)   # the words are the data, never the way to find the element
         step.validation = ValidationBlock()
+
+
+def _keep_read_names_off_inputs(steps: list[SkillStep]) -> None:
+    """A value a step reads back never takes the name of an input. ``_finish_extract_steps`` checks this before the date
+    picker and the typed boxes are bound, so a date field read back as "date" was named like the date that was picked, the
+    run counted the input as made by the run, and no date was ever asked for (BUG-32)."""
+    inputs = {str(s.input_binding) for s in steps if s.input_binding and _step_action_name(s) != "extract"}
+    taken = inputs | {str(s.value) for s in steps if _step_action_name(s) == "extract"}
+    for step in steps:
+        if _step_action_name(step) != "extract" or str(step.value) not in inputs:
+            continue
+        base, n = str(step.value), 2
+        while f"{base}_{n}" in taken:
+            n += 1
+        step.value = f"{base}_{n}"
+        taken.add(step.value)
 
 
 def _looks_numeric(text: str) -> bool:

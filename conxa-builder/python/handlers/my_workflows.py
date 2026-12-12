@@ -123,6 +123,7 @@ class MyWorkflowsMixin:
             if answer is None:  # an answer to a question continues a run that already started
                 self._audit_run("run_started", skill=skill, trigger="chat" if log_id else "manual")
             result = {"ok": False, "message": "This run could not be followed to its end."}
+            cr.mark_started(cr.home(), {"at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"]})
             if log_id:
                 active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
                 sink = _log_sink(log_id, rid, active)
@@ -146,6 +147,7 @@ class MyWorkflowsMixin:
                     **({"waiting": True} if asking else {}),
                     **({"kind": result["kind"]} if result.get("kind") else {}),
                 }, steps=cr.step_count(conxa_dir, found))
+            cr.mark_ended(cr.home())
             self._end_log(sink, log_id, rid, result)
             self._notify_run(found["name"], workspace_id, skill, log_id, result)
             asked = _ASKED_POPUPS.pop((workspace_id, skill, answer[0]), None) if answer else None
@@ -332,7 +334,22 @@ class MyWorkflowsMixin:
         reply = run_chat.read(answer, flows)
         if reply["tool"] == "help" and (said := run_chat.match_name(message, flows)) is not None:
             reply = run_chat.read({"tool": "run", "workflow": said + 1}, flows)   # an exact name is never "I did not catch" (BUG-22)
+        line = run_chat.sequence(message, flows)   # "run A, then B": code sees every named step, whatever the model kept (BUG-46)
+        if line and not (reply["tool"] == "run_many" and len(reply["runs"]) == len(line)) and reply["tool"] in ("help", "run", "run_many"):
+            first = reply if reply["tool"] == "run" else {}
+            reply = run_chat.read({"tool": "run_many", "runs": [
+                {"workflow": i + 1, "inputs": first.get("inputs") if (first.get("skill"), first.get("workspace_id")) == (flows[i]["skill"], flows[i]["workspace_id"]) and n == line.index(i) else {}}
+                for n, i in enumerate(line)]}, flows)
         files = _attached(payload.get("files"))
+        for one in (reply["runs"] if reply["tool"] == "run_many" else [reply] if reply["tool"] == "run" else []):
+            if cut := run_chat.cut_values(message, one.get("inputs") or {}):
+                one["check"] = cut   # the card says which value to look at, and Auto approve leaves it for the person (BUG-48)
+        if reply["tool"] == "run_many":
+            by_key = {(f["workspace_id"], f["skill"]): f for f in flows}
+            for one in reply["runs"]:
+                one["ask_first"] = by_key[(one["workspace_id"], one["skill"])].get("ask_first", True)
+            if files:
+                reply["attached"] = [Path(f).name for f in files]   # files go with one workflow at a time: say so
         if reply["tool"] == "help" and files:
             reply["attached"] = [Path(f).name for f in files]   # the reply says what it did with the file: nothing yet (UX-31)
         if reply["tool"] in ("run", "schedule"):

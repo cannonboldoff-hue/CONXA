@@ -1315,13 +1315,14 @@ def reconcile_inputs_with_step_values(document: dict[str, Any]) -> tuple[dict[st
     silently drop a variable the user may still be wiring up; the drawer flags those as unused.
     Returns (possibly-mutated document, whether anything was added).
     """
+    document, unpinned = _unpin_reads_for_inputs(document)
     steps = ((document.get("skills") or [{}])[0] or {}).get("steps") or []
     spotted: set[str] = set()
     for step in steps:
         if isinstance(step, dict):
             _scan_placeholder_ids(step, spotted)
     if not spotted:
-        return document, False
+        return document, unpinned
     date_defaults = _date_pick_defaults(steps)
     choice_specs = _choice_specs(steps)
     # Two families of {{placeholder}} are populated automatically at replay time and must never
@@ -1354,7 +1355,7 @@ def reconcile_inputs_with_step_values(document: dict[str, Any]) -> tuple[dict[st
             declared.add(sid.lower())
             added = True
     if not added:
-        return document, False
+        return document, unpinned
     doc = dict(document)
     doc["inputs"] = inputs
     return doc, True
@@ -1620,6 +1621,68 @@ def _scrub_recorded_echoes(doc: dict[str, Any], literal: str, token: str) -> Non
         for i, anchor in kept.items():
             if anchor is not None and i < len(doc["intent_graph"].get("steps") or []):
                 doc["intent_graph"]["steps"][i]["verification_anchor"] = anchor
+    _unpin_reads(top_steps, literal)
+
+
+def _unpin_reads(steps: list[Any], literal: str) -> bool:
+    """A step that reads text the run's input now picks (the heading of the guide that was clicked, the title of the
+    searched book) must not be found by the recorded words: on another run those words belong to another page, or to
+    a menu link that holds them on every page (BUG-42, BUG-43). The words come out of its identity; where it sits and
+    what is around it find it. Never leaves a step with no way to be found: when every address names the words they stay."""
+    want = _words(literal).lower()
+    changed = False
+    if len(want) < 3:
+        return changed
+    for step in walk_steps(steps):
+        bundle = step.get("identity_bundle")
+        spec = step.get("extract")
+        if (_action_of(step) != "extract" or not isinstance(bundle, dict)
+                or str((spec if isinstance(spec, dict) else {}).get("source") or "text") != "text"):
+            continue
+        fp = bundle.get("fingerprint") if isinstance(bundle.get("fingerprint"), dict) else {}
+        # The section the read sat in, and the words around it, hold the recorded search word too ("Dune"): another
+        # search is never in that section (BUG-43: "First published in 1965" read tied to the Dune result).
+        said = lambda text: len(text) >= 3 and want in text  # noqa: E731
+        heading = _words(fp.get("section_heading")).lower()
+        if said(heading):
+            fp["section_heading"] = ""
+            changed = True
+        anchors = fp.get("anchor_phrases")
+        if isinstance(anchors, list) and any(said(_words(a).lower()) for a in anchors):
+            fp["anchor_phrases"] = [a for a in anchors if not said(_words(a).lower())]
+            changed = True
+        read = _words(fp.get("inner_text")).lower()
+        if len(read) < 3 or not (read == want or want in read or read in want):
+            continue
+        signals = [s for s in bundle.get("signals") or [] if isinstance(s, dict)]
+        kept = [s for s in signals if read not in str(s.get("selector") or "").lower()]
+        if not kept or len(kept) == len(signals):
+            continue
+        changed = True
+        bundle["signals"] = kept
+        bundle["stable_hash"] = ""   # it named the recorded words; the runtime then skips its hash tie-break
+        for field in _FINGERPRINT_TEXT_FIELDS:
+            if read in _words(fp.get(field)).lower():
+                fp[field] = ""
+        step["compiled_selectors"] = [c for c in step.get("compiled_selectors") or [] if read not in str(c).lower()]
+        target = step.get("target")
+        if isinstance(target, dict) and read in str(target.get("primary_selector") or "").lower():
+            target["primary_selector"] = str(kept[0].get("selector") or "").replace("internal:", "", 1)
+    return changed
+
+
+def _unpin_reads_for_inputs(document: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+    """``_unpin_reads`` for every declared input whose recorded value a text read repeats: a typed search whose result is
+    read back (BUG-43). Works on a copy; the caller's document is left alone when nothing changes."""
+    steps = ((document.get("skills") or [{}])[0] or {}).get("steps") or []
+    defaults = [str(i.get("default") or "") for i in document.get("inputs") or [] if isinstance(i, dict)]
+    if not any(len(_words(d)) >= 3 for d in defaults) or not any(
+            isinstance(s, dict) and _action_of(s) == "extract" for s in walk_steps(steps)):
+        return document, False
+    doc = copy.deepcopy(document)
+    copied = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    changed = any([_unpin_reads(copied, d) for d in defaults])
+    return (doc, True) if changed else (document, False)
 
 
 _CLICK_TEXT_ENGINES = frozenset({"role", "text_based", "text", "aria"})

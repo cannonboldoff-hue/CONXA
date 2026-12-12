@@ -12,13 +12,15 @@ import time
 from typing import Any
 
 _MAX_MESSAGE = 1000
+MAX_QUEUE = 5   # "run A, then B, then C": more than this in one message is a list, not a line of work
 _DAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 # The reply's exact shape, for a model that passed the schema test. read() still checks every field.
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "tool": {"type": "string", "enum": ["list", "status", "run", "schedule", "help"]},
+        "tool": {"type": "string", "enum": ["list", "status", "run", "run_many", "schedule", "help"]},
+        "runs": {"type": "array", "items": {"type": "object"}},
         "workflow": {"type": "integer"},
         "inputs": {"type": "object"},
         "cron": {"type": "string"},
@@ -128,6 +130,62 @@ def match_name(message: str, workflows: list[dict[str, Any]]) -> int | None:
     return hits[0] if len(hits) == 1 else None
 
 
+def _pick(entry: Any, workflows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """One workflow the model named, as the form shows it, or None when it is not exactly on the menu."""
+    if not isinstance(entry, dict):
+        return None
+    number = entry.get("workflow")
+    if type(number) is not int or not 1 <= number <= len(workflows):
+        return None
+    flow = workflows[number - 1]
+    given = entry.get("inputs") if isinstance(entry.get("inputs"), dict) else {}
+    fields = flow.get("inputs") or []
+    # A password never comes from chat: it would have been sent to the model. The form asks for it.
+    values = {
+        i["name"]: str(given[i["name"]])
+        for i in fields
+        if not i.get("sensitive") and isinstance(given.get(i["name"]), (str, int, float)) and str(given[i["name"]]).strip()
+    }
+    return {
+        "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],
+        "inputs": values, "missing": [i["name"] for i in fields if not i.get("optional") and i["name"] not in values],
+    }
+
+
+# "run A, then B": the words that put one request after another. A comma or "and" alone does not (a list of names).
+_SEQUENCE_SPLIT = re.compile(r"\b(?:and then|then|after that|afterwards|next)\b|[;\n]|,\s*(?=run\b)", re.IGNORECASE)
+
+
+def sequence(message: str, workflows: list[dict[str, Any]]) -> list[int]:
+    """The workflows (their place in the list) a message asks for one after another, in the order said, when at least two
+    parts of it each name one whole workflow: the same workflow twice is two runs (BUG-46). Code only, so a weak model
+    that kept only the first is not trusted; an empty list when the message is not a line of work."""
+    if _SCHEDULE_WORDS.search(f" {_words(message)} "):
+        return []
+    found = [i for part in _SEQUENCE_SPLIT.split(message) if part and part.strip()
+             if (i := match_name(part, workflows)) is not None]
+    return found[:MAX_QUEUE] if len(found) >= 2 else []
+
+
+# A value the model took that the person's own words go on after: `name X, "more" words`. Chat never runs that by itself.
+_VALUE_CONTINUES = re.compile(
+    r"^\s*[,;]\s*(?!(?:and then|then|after that|afterwards|next|run|please|thanks|thank you)\b)[\"\u201c'\u2018]?\w", re.IGNORECASE)
+
+
+def cut_values(message: str, inputs: dict[str, str]) -> list[str]:
+    """The inputs whose value is followed, in the person's message, by a comma and more words that do not start another
+    request: the model may have kept only the front of what was meant (BUG-48). Names only; the person looks at the value."""
+    text = str(message or "")
+    low = text.lower()
+    out = []
+    for name, value in inputs.items():
+        v = str(value).strip().lower()
+        at = low.find(v) if len(v) >= 2 else -1
+        if at >= 0 and _VALUE_CONTINUES.match(text[at + len(v):]):
+            out.append(name)
+    return out
+
+
 def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:
     """The model's pick, or ``{"tool": "help"}`` for anything that is not exactly on the menu."""
     help_ = {"tool": "help"}
@@ -136,24 +194,18 @@ def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:
     tool = reply.get("tool")
     if tool in ("list", "status"):
         return {"tool": tool}
+    if tool == "run_many":
+        entries = reply.get("runs")
+        picks = [_pick(e, workflows) for e in entries[:MAX_QUEUE]] if isinstance(entries, list) else []
+        if not picks or any(p is None for p in picks):
+            return help_
+        return {"tool": "run_many", "runs": picks} if len(picks) > 1 else {"tool": "run", **picks[0]}
     if tool not in ("run", "schedule"):
         return help_
-    number = reply.get("workflow")
-    if type(number) is not int or not 1 <= number <= len(workflows):
+    picked = _pick(reply, workflows)
+    if picked is None:
         return help_
-    flow = workflows[number - 1]
-    given = reply.get("inputs") if isinstance(reply.get("inputs"), dict) else {}
-    fields = flow.get("inputs") or []
-    # A password never comes from chat: it would have been sent to the model. The form asks for it.
-    values = {
-        i["name"]: str(given[i["name"]])
-        for i in fields
-        if not i.get("sensitive") and isinstance(given.get(i["name"]), (str, int, float)) and str(given[i["name"]]).strip()
-    }
-    picked = {
-        "tool": tool, "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],
-        "inputs": values, "missing": [i["name"] for i in fields if not i.get("optional") and i["name"] not in values],
-    }
+    picked = {"tool": tool, **picked}
     if tool == "schedule":
         cron = reply.get("cron")
         if not valid_cron(cron):

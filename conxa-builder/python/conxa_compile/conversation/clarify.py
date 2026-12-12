@@ -400,7 +400,7 @@ _INPUT_CHECK_WHY = {
 
 def input_check_question(suspects: list[dict[str, Any]], input_defs: list[dict[str, Any]],
                          tested_inputs: dict[str, Any], run_id: str,
-                         failure_kind: str | None = None) -> dict[str, Any] | None:
+                         failure_kind: str | None = None, read_failed: bool = False) -> dict[str, Any] | None:
     """After a test that could not find an element: the value typed for an input the failing step
     reads looks wrong (``editor/input_suspects.py``). Asks before Auto-fix rewrites the steps. None
     when nothing is suspect. Pure; the values shown are never a sensitive input's (those are only
@@ -419,12 +419,15 @@ def input_check_question(suspects: list[dict[str, Any]], input_defs: list[dict[s
     names = ", ".join(_humanize(i).lower() for i in ids)
     return _question(
         "input_check", f"input_check:{run_id}",
-        (f"The try-out found more than one {names} on the page and couldn\u2019t tell which to use. "
+        (f"The try-out couldn\u2019t read the value it was sent for on the page. The step that reads it may have kept words from "
+         f"the recording, so it may not fit the {names} you typed. Did you type the right thing?") if read_failed
+        else (f"The try-out found more than one {names} on the page and couldn\u2019t tell which to use. "
          "Did you type the right thing?") if failure_kind == "ambiguous"
         else (f"The try-out couldn\u2019t pick out exactly one {names}: none or more than one matched. "
               "Did you type the right thing?") if failure_kind == "entity_not_found"
         else f"The try-out couldn\u2019t find the {names} on the page. Did you type the right thing?",
-        " ".join(sentences) + " The workflow itself may be fine.",
+        " ".join(sentences) + (" If you are sure it is right, answer yes and I will look at the step that reads the page."
+                               if read_failed else " The workflow itself may be fine."),
         [
             {"id": "wrong", "label": "No, I typed it wrong. Let me try again", "detail": "I\u2019ll reopen the try-out and point to the box to fix."},
             {"id": "right", "label": "Yes, it was right. Fix the workflow instead", "detail": "I\u2019ll look for the problem in the steps."},
@@ -559,7 +562,12 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
     def describe(a: dict[str, Any]) -> str:
         t = a.get("type")
         if t == "text_present":
-            return f"You see the words {_quoted(str(a.get('target') or a.get('text') or a.get('value') or ''))} on the screen"
+            words = str(a.get("target") or a.get("text") or a.get("value") or "")
+            # The words are an input's name, not words a page shows: say what it checks (BUG-30).
+            named = re.fullmatch(r"\s*\{\{(\w+)\}\}\s*", words)
+            if named:
+                return f"You see the {_humanize(named.group(1)).lower()} you gave on the screen"
+            return f"You see the words {_quoted(words)} on the screen"
         if t == "url_changed":
             return "The web address at the top of the browser changes"
         if t == "url_pattern":

@@ -2379,3 +2379,21 @@ def test_nearby_label_is_not_borrowed_by_text_and_is_only_a_guess_for_a_field(pa
     if "intro" in by_id:
         assert "Maharashtra" not in str(by_id["intro"]["target"].get("label_text") or "")
     assert by_id["subject"]["target"].get("label_nearby") is True
+
+
+def test_a_click_on_a_table_column_title_is_recorded_even_with_nothing_to_mark_it_clickable(page: Page) -> None:
+    """BUG-44: tablesorter sorts on a script handler; the header has no onclick, pointing hand or tab stop."""
+    _install_bridge(
+        page,
+        """
+        <table><thead><tr><th id="last"><span id="s">Last Name</span></th></tr></thead>
+        <tbody><tr><th id="row" scope="row">Smith</th></tr></tbody></table>
+        """,
+    )
+
+    page.click("#s")
+    page.click("#row")      # a row title is not a sort handle
+    page.wait_for_timeout(30)
+
+    clicks = _action_events(page, "click")
+    assert [c["target"]["tag"] for c in clicks] == ["th"]

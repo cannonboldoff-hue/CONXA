@@ -117,10 +117,56 @@ def _settled(run: dict[str, Any], now: float) -> dict[str, Any]:
     return run
 
 
+def _scheduled_history(root: Path) -> list[dict[str, Any]]:
+    """What the scheduler on this computer wrote for each run it made by itself (runtime/app/scheduler_daemon.js), named
+    by the workflow's installed name. A row for a workflow no longer installed keeps its slug (BUG-36)."""
+    try:
+        rows = json.loads((root / "data" / "scheduler" / "history.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    names = {(w["workspace_id"], w["skill"]): w["name"] for w in installed_workflows(root / ".conxa")}
+    return [{**r, "name": names.get((r.get("workspace_id"), r.get("skill"))) or str(r.get("skill") or "")}
+            for r in rows if isinstance(r, dict) and r.get("skill")]
+
+
+_ACTIVE_FILE = "active-run.json"
+
+
+def mark_started(root: Path, entry: dict[str, Any]) -> None:
+    """A run began in this process. If Conxa is closed before it ends, the next start finds this and says so (UX-40)."""
+    try:
+        _write_json(root / _ACTIVE_FILE, {"pid": os.getpid(), "entry": entry})
+    except OSError:
+        pass
+
+
+def mark_ended(root: Path) -> None:
+    try:
+        (root / _ACTIVE_FILE).unlink()
+    except OSError:
+        pass
+
+
+def settle_interrupted(root: Path) -> None:
+    """A run an earlier Conxa process began and never ended was cut short (the app was closed in the middle). It is written
+    to the history as one that did not finish, so it is not invisible; nothing is run again."""
+    left = _read_json(root / _ACTIVE_FILE)
+    if not left or left.get("pid") == os.getpid():
+        return
+    entry = left.get("entry") if isinstance(left.get("entry"), dict) else {}
+    mark_ended(root)
+    if entry.get("skill"):
+        record_run(root, {**entry, "ok": False, "kind": "interrupted", "duration_ms": 0,
+                          "message": "This run was cut short when Conxa was closed. Nothing more was done."})
+
+
 def waiting_history(root: Path) -> list[dict[str, Any]]:
-    """The history as the person sees it: waiting questions that ran out of time are marked as unanswered."""
+    """The history as the person sees it: waiting questions that ran out of time are marked as unanswered, and the runs the
+    scheduler made by itself are in it, newest first."""
+    settle_interrupted(root)
     now = time.time()
-    return [_settled(r, now) for r in run_history(root)]
+    mine = [_settled(r, now) for r in run_history(root)]
+    return sorted([*mine, *_scheduled_history(root)], key=lambda r: -float(r.get("at") or 0))
 
 
 def recently_failing(root: Path, skill: str, n: int = 3) -> bool:

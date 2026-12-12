@@ -46,6 +46,17 @@ def strip_value_from_identity(step: Any, target: dict[str, Any]) -> bool:
     if kept and len(kept) != len(bundle.signals):
         bundle.signals = kept
         changed = True
+    # The step's own recorded address and fallbacks name the words too: "First published in 1965" kept in the primary
+    # address made every other search fail to find the read (BUG-43).
+    step_target = getattr(step, "target", None)
+    if kept and isinstance(step_target, dict):
+        if words in _norm(step_target.get("primary_selector")):
+            step_target["primary_selector"] = kept[0].selector.replace("internal:", "", 1)
+            changed = True
+        fallbacks = step_target.get("fallback_selectors")
+        if isinstance(fallbacks, list) and any(words in _norm(f) for f in fallbacks):
+            step_target["fallback_selectors"] = [f for f in fallbacks if words not in _norm(f)]
+            changed = True
     if changed:
         # The same input the recorder's hash had, minus the words (compiler/build.py::_build_identity_bundle).
         bundle.stable_hash = compute_stable_hash({

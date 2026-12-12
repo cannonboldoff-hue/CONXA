@@ -59,6 +59,7 @@ def _problem(message: str, facts: dict[str, Any]) -> str:
     return f"it must include exactly: {', '.join(missing)}" if missing else ""
 
 
+_SNAKE = re.compile(r"\b[a-z]+_[a-z0-9_]+\b")
 _UNREACHABLE = re.compile(r"cloud_unreachable|urlerror|connection|timed? ?out|getaddrinfo|unreachable", re.IGNORECASE)
 
 
@@ -93,6 +94,9 @@ def write_recap(facts: dict[str, Any], *, error_detail: list[str] | None = None)
                 error_detail.append(f"{type(exc).__name__}: {exc}")
             continue
         message = " ".join(str(raw.get("message") or "").split()) if isinstance(raw, dict) else ""
+        # An input name copied from the facts ("search_term") is only said with its underscores: wording, so code fixes it
+        # (UX-43: three answers in a row were turned down for it and no summary was shown).
+        message = _SNAKE.sub(lambda m: m.group(0).replace("_", " "), message)
         problem = _problem(message, facts)
         if not problem:
             write_cached(_NAMESPACE, key, {"message": message}, _CACHE_VERSION)
