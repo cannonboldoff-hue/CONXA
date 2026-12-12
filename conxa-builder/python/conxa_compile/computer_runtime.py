@@ -31,6 +31,7 @@ _FINISHED = ("Done.", "Done, please check.", "Submitted.")
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
 _HISTORY_FILE = "run-history.json"
 _HISTORY_MAX = 50
+MESSAGE_MAX = 20_000   # a run's own words kept in the history: a table it read must stay readable as a table (UX-62)
 _IMPACT_FILE = "impact.json"
 # A person doing one step by hand (find it, click or type, wait for the page): an estimate, said so on screen.
 _MANUAL_SECONDS_PER_STEP = 8
@@ -147,17 +148,19 @@ def mark_ended(root: Path) -> None:
         pass
 
 
-def settle_interrupted(root: Path) -> None:
+def settle_interrupted(root: Path) -> dict[str, Any] | None:
     """A run an earlier Conxa process began and never ended was cut short (the app was closed in the middle). It is written
     to the history as one that did not finish, so it is not invisible; nothing is run again."""
     left = _read_json(root / _ACTIVE_FILE)
     if not left or left.get("pid") == os.getpid():
-        return
+        return None
     entry = left.get("entry") if isinstance(left.get("entry"), dict) else {}
     mark_ended(root)
     if entry.get("skill"):
         record_run(root, {**entry, "ok": False, "kind": "interrupted", "duration_ms": 0,
                           "message": "This run was cut short when Conxa was closed. Nothing more was done."})
+        return entry
+    return None
 
 
 def waiting_history(root: Path) -> list[dict[str, Any]]:
@@ -368,6 +371,9 @@ def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
                 "inputs": _read_json(current / "inputs.json").get("inputs") or [],
                 **_step_facts(current / "execution.json"),
             })
+            orders = out[-1].pop("date_orders", {})
+            out[-1]["inputs"] = [{**i, "date_order": orders[i.get("name")]} if i.get("name") in orders else i
+                                 for i in out[-1]["inputs"]]
     return out
 
 
@@ -379,6 +385,7 @@ def _step_facts(path: Path) -> dict[str, Any]:
     except (OSError, ValueError):
         return {"file_inputs": [], "ask_first": True}
     uploads: set[str] = set()
+    orders: dict[str, str] = {}
     ask_first = False
     todo = [steps]
     while todo:
@@ -391,7 +398,13 @@ def _step_facts(path: Path) -> dict[str, Any]:
                 ask_first = True
             if node.get("type") == "upload":
                 uploads.update(re.findall(r"\{\{\s*(\w+)\s*\}\}", str(node.get("value") or "")))
-    return {"file_inputs": sorted(uploads), "ask_first": ask_first}
+            if node.get("type") == "date_pick":
+                # The day/month/year order the date box showed when it was recorded: how an unclear date in a list is read.
+                shown = str(((node.get("handler_hints") or {}).get("date_picker") or {}).get("display_format") or "")
+                if all(letter in shown for letter in "DMY"):
+                    for name in re.findall(r"\{\{\s*(\w+)\s*\}\}", str(node.get("value") or "")):
+                        orders[name] = "".join(sorted("DMY", key=shown.index))
+    return {"file_inputs": sorted(uploads), "ask_first": ask_first, "date_orders": orders}
 
 
 def copy_saved_files(message: str, workflow_name: str, downloads: Path | None = None) -> str:

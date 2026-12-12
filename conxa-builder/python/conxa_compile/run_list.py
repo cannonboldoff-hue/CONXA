@@ -313,11 +313,17 @@ def read_readings(reply: Any, inputs: list[dict[str, Any]]) -> dict[str, dict[st
     return out
 
 
-def guess_readings(rows: list[dict[str, str]], match: dict[str, str]) -> dict[str, dict[str, str]]:
-    """The readings code can be certain of, with no model."""
+def guess_readings(rows: list[dict[str, str]], match: dict[str, str],
+                   inputs: list[dict[str, Any]] | None = None) -> dict[str, dict[str, str]]:
+    """The readings code can be certain of, with no model. A date column that could be read both ways is read in the
+    order the workflow was recorded in (``date_order`` on the input), never in an earlier file's (owner, 2026-12-13)."""
+    recorded = {f["name"]: f["date_order"] for f in inputs or [] if f.get("date_order")}
     out = {}
     for field, column in match.items():
-        found = infer_reading([r.get(column, "") for r in rows])
+        cells = [r.get(column, "") for r in rows]
+        found = infer_reading(cells)
+        if not found and field in recorded and any(cells) and all(_DATE.match(c) for c in cells if c.strip()):
+            found = {"kind": "date", "order": recorded[field]}
         if found:
             out[field] = found
     return out

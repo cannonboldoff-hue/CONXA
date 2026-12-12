@@ -89,6 +89,20 @@ test("a read of one item of a repeated list (whole_list) reads the whole list fr
   await assert.rejects(() => readExtractRows(loc(link), { whole_list: true }), (e) => e.emptyValue === true);
 });
 
+// BUG-49: a site that highlights the searched word inside a name must not lose the rest of the name
+test("a highlighted name is read whole, and buttons are not columns (BUG-49)", async () => {
+  const text = (t) => ({ nodeType: 3, textContent: t });
+  const mixed = (tag, nodes) => ({ tagName: tag, className: "", children: nodes.filter((x) => x.nodeType === 1), nodeType: 1, childNodes: nodes,
+    innerText: nodes.map((x) => (x.nodeType === 3 ? x.textContent : x.innerText)).join(""), querySelector: () => null, querySelectorAll: () => [] });
+  const item = (word, tail, stars) => el("LI", [el("H3", [el("DIV", [mixed("A", [el("EM", word), text(tail), el("EM", word)])])]),
+    el("SPAN", stars), el("BUTTON", [cell("SPAN", "Star")])]);
+  const ul = el("UL", [item("markdown", "-it/", "18k"), item("python", "/", "62k")]);
+  assert.deepStrictEqual(await readExtractRows(loc(ul), {}), [
+    { "Column 1": "markdown-it/markdown", "Column 2": "18k" },
+    { "Column 1": "python/python", "Column 2": "62k" },
+  ]);
+});
+
 // BUG-20: a cell is read by its column header inside the one row that shows the typed name
 const cellEl = (text) => ({ innerText: text, children: [] });
 const rowEl = (...cells) => ({ children: cells.map(cellEl) });

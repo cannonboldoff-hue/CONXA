@@ -24,6 +24,7 @@ def _busy(default: str) -> str:
 
 
 _ARRIVAL_CRON = "*/5 * * * *"
+_ROW_WAIT_S = 600
 # log_id -> the engine's run id and a way to stop it, for the run this computer is showing now.
 _ACTIVE: dict[str, dict[str, Any]] = {}
 _ASKED_POPUPS: dict[tuple[str, str, int], dict[str, Any]] = {}  # the popup a waiting run asked about
@@ -142,7 +143,7 @@ class MyWorkflowsMixin:
                     "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
                     "ok": False if asking else result["ok"],
                     "message": (f"Waiting for your answer: {result['ask'].get('title') or 'a question'}" if asking
-                                else result["message"][:2000]),
+                                else result["message"][:cr.MESSAGE_MAX]),
                     "duration_ms": int((time.time() - started) * 1000),
                     **({"waiting": True} if asking else {}),
                     **({"kind": result["kind"]} if result.get("kind") else {}),
@@ -270,9 +271,15 @@ class MyWorkflowsMixin:
         return cr.impact(cr.home())
 
     def cmd_my_workflow_history(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        return {"runs": self._run_history()}
+
+    def _run_history(self) -> list[dict[str, Any]]:
         from conxa_compile import computer_runtime as cr
 
-        return {"runs": cr.waiting_history(cr.home())}
+        cut = cr.settle_interrupted(cr.home())
+        if cut:   # the audit trail has its start line; this is its end (PA-13)
+            self._audit_run("run_finished", skill=cut["skill"], result="failed", reason="interrupted", kind="interrupted")
+        return cr.waiting_history(cr.home())
 
     # ── chat on the Running AI (conxa_compile/run_chat.py) ───────────────
 
@@ -322,7 +329,7 @@ class MyWorkflowsMixin:
             self._save_run_turn(payload.get("chat_id"), message, {"tool": "list"})
             return {"reply": {"tool": "list"}, "goes_to": goes_to}
         try:
-            answer = self._ask_running_ai(run_chat.payload(message, flows, cr.waiting_history(cr.home())))
+            answer = self._ask_running_ai(run_chat.payload(message, flows, self._run_history()))
         except CloudUnreachable as exc:
             said = plain_ai_error(exc)
             self._save_run_turn(payload.get("chat_id"), message, None, said)  # the thread says it too, not only a pop-up
@@ -508,6 +515,8 @@ class MyWorkflowsMixin:
         flows = {(w["workspace_id"], w["skill"]): w for w in cr.installed_workflows(cr.home() / ".conxa")}
 
         def uses(r: dict[str, Any]) -> list[str]:
+            if r.get("list"):
+                return [f"Runs the newest list in {r['list'].get('folder')}"]   # UX-68
             fields = {i.get("name"): i for i in (flows.get((r.get("workspace_id"), r.get("slug"))) or {}).get("inputs") or []}
             return [f"{(fields.get(k) or {}).get('label') or str(k).replace('_', ' ').capitalize()}: "
                     # A value whose box is unknown is hidden too: it may be a password.
@@ -516,10 +525,12 @@ class MyWorkflowsMixin:
 
         def why(r: dict[str, Any]) -> str | None:
             last = r.get("last_run") or {}
+            if r.get("list"):
+                # Written in plain words by the list run itself, never a page's text (BUG-37). Said after a good run too:
+                # "Run now" with no new list otherwise read "Finished" and nothing more (UX-70).
+                return str(last["message"]) if last.get("message") else None
             if last.get("status") in (None, "completed", "waiting") or not last.get("message"):
                 return None
-            if r.get("list"):
-                return str(last["message"])   # written in plain words by the list run itself, never a page's text (BUG-37)
             return summarize(str(last["message"]))
 
         out = [
@@ -635,7 +646,8 @@ class MyWorkflowsMixin:
         flow, headers, rows = self._list_target(payload)
         saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
         match, how, known = list_match.code_match(headers, rows, flow["inputs"], saved)
-        saved_readings = saved.get("readings") or {}
+        # How a file writes its dates is decided from that file and the recording, never from an earlier file (BUG-53).
+        saved_readings = {f: r for f, r in (saved.get("readings") or {}).items() if r.get("kind") != "date"}
         readings = saved_readings if known else {f: r for f, r in saved_readings.items() if f in match and saved.get("match", {}).get(f) == match[f]}
         return {"headers": headers, "rows": len(rows), "sample": rows[:3], "match": match,
                 "matched_by": "saved" if known else "names",
@@ -643,7 +655,7 @@ class MyWorkflowsMixin:
                 "how": how,
                 "warnings": list_match.warnings(rows, match, flow["inputs"]),
                 # Dates and numbers the code is sure about, unless the person already confirmed them for this file.
-                "readings": {**run_list.guess_readings(rows, match), **readings},
+                "readings": {**run_list.guess_readings(rows, match, flow["inputs"]), **readings},
                 # What was tidied (spaces, letter case of codes), so the person can see it was only that.
                 "tidied": run_list.tidied(rows, match, flow["inputs"]),
                 "notes": run_list.heads_up(Path(str(payload.get("path") or "")), rows, match)}
@@ -674,7 +686,7 @@ class MyWorkflowsMixin:
                 for other in [f for f, c in match.items() if c == column and f != name and f not in sure]:
                     del match[other], how[other]   # code's weaker guess for the same column gives way
                 match[name], how[name] = column, "ai"
-        readings = run_list.guess_readings(rows, match)
+        readings = run_list.guess_readings(rows, match, flow["inputs"])
         ask = run_list.readings_payload(headers, rows, match, flow["inputs"], skip=set(readings))
         if ask is not None and not note:
             try:
@@ -793,7 +805,9 @@ class MyWorkflowsMixin:
         from conxa_compile.runtime_tool import RuntimeToolError
 
         log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
-        if not _LOCK.acquire(blocking=False):
+        # A row waits its turn: opening or running a schedule holds the lock for a moment, and refusing there stopped
+        # the whole list (BUG-56). Nothing has run for this row yet, so waiting never runs one twice.
+        if not _LOCK.acquire(timeout=_ROW_WAIT_S):
             raise _CommandError("busy", _busy("Another workflow is running. Wait for it to finish."))
         try:
             batch = run_list.Batch.load(cr.home() / "lists", str(payload.get("batch_id") or ""))
@@ -816,7 +830,7 @@ class MyWorkflowsMixin:
                 result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list")
                 cr.record_run(cr.home(), {
                     "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
-                    "ok": bool(result.get("ok")), "message": str(result.get("message") or "")[:2000],
+                    "ok": bool(result.get("ok")), "message": str(result.get("message") or "")[:cr.MESSAGE_MAX],
                     "duration_ms": int((time.time() - started) * 1000),
                     **({"kind": result["kind"]} if result.get("kind") else {}),
                 }, steps=cr.step_count(conxa_dir, found))

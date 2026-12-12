@@ -566,7 +566,7 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
             # The words are an input's name, not words a page shows: say what it checks (BUG-30).
             named = re.fullmatch(r"\s*\{\{(\w+)\}\}\s*", words)
             if named:
-                return f"You see the {_humanize(named.group(1)).lower()} you gave on the screen"
+                return f"The screen shows what you typed for “{_humanize(named.group(1))}”"
             return f"You see the words {_quoted(words)} on the screen"
         if t == "url_changed":
             return "The web address at the top of the browser changes"
@@ -600,7 +600,7 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
                 where = step_where_words_appear(doc, words, memo=memo) if words else None
                 if where == "" or where == ALREADY_SHOWN:
                     continue
-                choices.append({"id": f"input:{iid}", "label": f"You see the {_humanize(iid).lower()} on the screen",
+                choices.append({"id": f"input:{iid}", "label": f"The screen shows what you typed for “{_humanize(iid)}”",
                                 "detail": "Makes sure what was typed in appears on the screen at the end.", "selected": False})
     return effect_choices + choices, sorted({c["step_key"] for c in checks} | set(effect_keys))
 

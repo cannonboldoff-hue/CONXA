@@ -218,10 +218,12 @@ async function runListJob(schedule, { dataDir, env, spawnFn }) {
     child.on("error", () => resolve(-1));
     child.on("exit", (c) => resolve(c === null ? -1 : c));
   });
-  let said = "";
-  try { said = String(JSON.parse(fs.readFileSync(statusFile, "utf8")).message || ""); } catch (_) {}
+  let status = {};
+  try { status = JSON.parse(fs.readFileSync(statusFile, "utf8")) || {}; } catch (_) {}
   try { fs.unlinkSync(jobFile); } catch (_) {}
-  return { code, message: said || (code === 0 ? "The list finished." : "The list did not finish.") };
+  const said = String(status.message || "");
+  // `nothing`: there was no new list to run, which is not a run and needs no notice.
+  return { code, ...(status.nothing === true ? { nothing: true } : {}), message: said || (code === 0 ? "The list finished." : "The list did not finish.") };
 }
 
 /** The "id|slot" entries a stopped daemon left waiting. A missing or broken file means none. */
@@ -411,7 +413,16 @@ function start(opts = {}) {
           patch.next_run_at = next ? next.toISOString() : null;
         }
         await store.update(id, patch);
-        if (status === "failed") notify(scheduledFailureNote(schedule), log);
+        if (!done.nothing) {
+          // A list that ran, or could not, is a run: it shows under Recent runs (BUG-36) and says so on screen (UX-69).
+          try {
+            appendRunHistory(historyFile, {
+              at: Date.parse(startedAt) / 1000, workspace_id: schedule.workspace_id || "", skill: schedule.slug,
+              ok: status === "completed", message: done.message, duration_ms: Date.now() - Date.parse(startedAt), scheduled: true,
+            });
+          } catch (e) { log("warn", "history_write_failed", { error: e.message }); }
+          notify({ title: "Conxa", body: `${schedule.name || schedule.slug}: ${done.message}` }, log);
+        }
         return;
       }
       const baseArgs = {
@@ -492,7 +503,8 @@ function start(opts = {}) {
         try {
           appendRunHistory(historyFile, {
             at: Date.parse(startedAt) / 1000, workspace_id: schedule.workspace_id || "", skill: schedule.slug,
-            ok: status === "completed", message: String(text).trim().slice(0, 2000), run_id: runId || "", scheduled: true,
+            ok: status === "completed", message: String(text).trim().slice(0, 20000), run_id: runId || "", scheduled: true,
+            duration_ms: Date.now() - Date.parse(startedAt),
           });
         } catch (e) { log("warn", "history_write_failed", { error: e.message }); }
       }

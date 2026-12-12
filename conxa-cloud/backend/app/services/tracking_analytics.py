@@ -12,6 +12,7 @@ existing recovery-usage panels can never disagree about what counts as a recover
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -1151,7 +1152,8 @@ def impact(principal: Principal, range_value: str) -> dict[str, Any]:
     for skill, runs in sorted(per_skill(in_range).items()):
         row = known.get(skill) or {}
         gid = str(row.get("released_group_id") or row.get("group_id") or "")
-        name = row.get("workflow_name") or skill
+        # A workflow that is gone keeps its runs: show its words, never its internal id (UX-60).
+        name = row.get("workflow_name") or re.sub(r"-[0-9a-f]{8}$", "", skill).replace("-", " ").replace("_", " ").capitalize()
         minutes = minutes_for(skill)
         if minutes <= 0:
             excluded.append({"skill_slug": skill, "group_id": gid, "name": name, "runs_worked": runs})

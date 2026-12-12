@@ -202,6 +202,8 @@ def _waiting(principal: Principal, slug: str) -> tuple[list[dict[str, Any]], dic
                 "workflow": wf, "group": grp, "person": _person(principal.workspace_id, str(by.get("email") or ""), str(by.get("user_id") or ""),
                                   str(by.get("name") or "")),
                 "since": int(float(row.get("published_at") or now) * 1000), "version": version}
+        if row.get("origin") == "popup_answer":
+            item["origin"] = "popup_answer"   # nobody pressed Approve: it came from an answer given during a run (BUG-52)
         if is_fix:
             item["fix_id"] = fixes.fix_id(skill, version)
         elif grp:
@@ -250,12 +252,13 @@ def _all_items(principal: Principal, range_value: str) -> tuple[list[dict[str, A
     in_range = _in_range(records, spec)
     for skill, recs in _by_skill(in_range).items():
         if skill and skill not in waiting_fix_skills and workflow_word(recs, now) == "failing":
-            # The page says "failed N times this week": count the week it is looking at, not only the last day (UX-45).
-            fails = sum(1 for r in recs if classify(r) == "failed")
+            # The page says "did not finish N times this week": count the week it is looking at, not only the last day, and
+            # every run that did not finish, also one that stopped for a person (UX-45: it read "failed 0 times").
+            fails = sum(1 for r in recs if classify(r) not in (None, "worked"))
             wf, grp = _ref(slug, skill)
             items.append({"id": f"workflow_failing:{skill}", "kind": "workflow_failing", "severity": _SEVERITY["workflow_failing"],
                           "workflow": wf, "group": grp, "person": None,
-                          "since": min((tracking._record_time_ms(r) for r in recs if classify(r) == "failed"), default=now), "count": fails})
+                          "since": min((tracking._record_time_ms(r) for r in recs if classify(r) not in (None, "worked")), default=now), "count": fails})
     items += _run_waiting_items(principal, slug)
     for skill, recs in by_skill.items():
         done = sorted((r for r in recs if classify(r)), key=tracking._record_time_ms)

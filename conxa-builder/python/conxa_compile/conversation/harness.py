@@ -440,6 +440,8 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
     except TurnCancelled:
         return {"turn_id": turn_id, "status": "cancelled", "reply": "", "items": new_items}
     reply = "".join(parts).strip() or _reply_text(result)
+    if new_items:   # "Nothing else needs changing" beside a card that shows a change reads as if nothing was done (UX-58)
+        reply = re.sub(r"\s*\bNothing else (needs|has|had) (changing|to change|to be changed)\.?", "", reply, flags=re.I).strip()
     if reply and hidden:
         # The person never sent the message this answers, so the reply says it starts on its own (BUILD-98 (3)).
         reply = FOLLOW_UP_LEAD + reply

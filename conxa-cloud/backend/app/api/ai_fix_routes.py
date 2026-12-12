@@ -95,7 +95,7 @@ def post_popup_answer(installer_version: str, body: PopupAnswerBody, request: Re
     return _add_from_run(
         installer_version, body.skill_slug, request, "popup_answers",
         lambda have: with_answer(have, body.signature, body.choice, body.fills),
-        _popup_note, audit="popup_answer_submitted", what="A popup answer")
+        lambda answer, _files: _popup_note(answer), audit="popup_answer_submitted", what="A popup answer")
 
 
 class SkippedStepBody(BaseModel):
@@ -112,11 +112,22 @@ def post_skippable_step(installer_version: str, body: SkippedStepBody, request: 
     return _add_from_run(
         installer_version, body.skill_slug, request, "skippable_steps",
         lambda have: [entry, *(e for e in have or [] if e.get("step_key") != body.step_key)][:50],
-        lambda e: f'Skip "{e["name"]}" when it is not on the page', audit="skipped_step_submitted", what="A step to skip")
+        _skip_note, audit="skipped_step_submitted", what="A step to skip")
+
+
+def _skip_note(entry: dict[str, Any], files: dict[str, bytes]) -> str:
+    """Said on the release box: the admin must see that a step will now be skipped, and which (BUG-52)."""
+    try:
+        doc = json.loads(files[_exec_path(files)])
+        steps = doc if isinstance(doc, list) else doc.get("steps") or []
+        number = next((i for i, s in enumerate(steps, 1) if str(s.get("source_step_key") or i - 1) == entry["step_key"]), None)
+    except (KeyError, ValueError, AttributeError):
+        number = None
+    return f'Skips {f"step {number} " if number else ""}"{entry["name"]}" when it is not on the page'
 
 
 def _add_from_run(installer_version: str, skill_slug: str, request: Request, key: str,
-                  add: Callable[[Any], list[dict[str, Any]]], describe: Callable[[dict[str, Any]], str],
+                  add: Callable[[Any], list[dict[str, Any]]], describe: Callable[[dict[str, Any], dict[str, bytes]], str],
                   *, audit: str, what: str) -> dict[str, Any]:
     """Make a waiting version that adds one item (first in ``add``'s result) to the manifest's ``key`` list."""
     validate_installer_version(installer_version)
@@ -152,7 +163,7 @@ def _add_from_run(installer_version: str, skill_slug: str, request: Request, key
     version = _next_version(slug, skill_slug, base)
     manifest = {**manifest, key: answers, **({"version": version} if "version" in manifest else {})}
     files = {**base_files, path: json.dumps(manifest, ensure_ascii=False).encode("utf-8")}
-    note = describe(answers[0])
+    note = describe(answers[0], base_files)
     who = {"user_id": principal.user_id, "email": principal.email, "name": principal.name}
     kept = waiting or {
         "slug": slug, "skill_slug": skill_slug, "release_notes": "", "group_id": group_id,

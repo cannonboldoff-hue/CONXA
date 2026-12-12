@@ -35,7 +35,7 @@ def test_a_run_may_start_by_itself_only_when_every_step_is_known_to_be_undoable(
     path = tmp_path / "execution.json"
     assert cr._step_facts(path)["ask_first"]   # cannot be read: ask
     path.write_text(json.dumps([{"type": "click"}, {"type": "upload", "value": "{{returns}}"}]), encoding="utf-8")
-    assert cr._step_facts(path) == {"file_inputs": ["returns"], "ask_first": False}
+    assert cr._step_facts(path) == {"file_inputs": ["returns"], "ask_first": False, "date_orders": {}}
     for step in ({"type": "if", "then": [{"type": "click", "destructive": True}]}, {"type": "agent_span"}, {"type": "call_workflow"}):
         path.write_text(json.dumps([step]), encoding="utf-8")
         assert cr._step_facts(path)["ask_first"], step

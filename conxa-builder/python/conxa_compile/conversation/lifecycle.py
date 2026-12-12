@@ -175,7 +175,7 @@ def derive_lifecycle(
             substate, note, actions = "failed", "Latest test failed", ["investigate", "edit", "test"]
         elif isinstance(_g(wf, "last_test_outcome"), dict) and _g(wf, "last_test_outcome").get("outcome") in ("submitted", "done_please_check"):
             # It ran to the end but not every step's result was proven. Only the person can say it is right, on the test
-            # card's "I checked" button, so no Approve is offered here and it is not a pass.
+            # card's "It worked" button, so no Approve is offered here and it is not a pass.
             stage, substate, glyph, note, actions = "test", "passed_unproven", WARN, "Test ran — your check is needed before approving", ["test", "edit"]
         elif isinstance(_g(wf, "last_test_outcome"), dict) and _g(wf, "last_test_outcome").get("outcome") in ("couldnt_confirm", "partly_done"):
             # The run could not be judged: not a pass, and not "failed" either, because the work may have happened.

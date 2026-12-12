@@ -7,6 +7,7 @@ const httpClient = require("./http_client");
 const hostBridge = require("./host_bridge");
 const semver = require("./host_bridge").hostRequire("semver");
 const { loadInstallId } = require("./install_identity");
+const { fingerprintName } = require("./accessible_name");
 const { installedSkillVersions } = require("./installed_versions");
 const { collectSyncErrors } = require("./sync_errors");
 const accessRefused = require("./access_refused");
@@ -2279,7 +2280,7 @@ async function _handleToolCall(name, args, extra) {
               const top = path[0];
               const s = inner ? (info && info.step) : steps[top];
               exec.step = top;
-              _phase(`${inner ? "inner" : "step"}_${top}_${s?.type || "?"}_start`, { step: top, path, step_total: steps.length, intent: s?.intent || null, label: s?.label || null, destructive: s?.destructive === true, source_step_key: s?.source_step_key || null });
+              _phase(`${inner ? "inner" : "step"}_${top}_${s?.type || "?"}_start`, { step: top, path, step_total: steps.length, intent: s?.intent || null, label: s?.label || null, field: fingerprintName(s?.identity_bundle?.fingerprint || {}) || null, destructive: s?.destructive === true, source_step_key: s?.source_step_key || null });
             },
             onPhase:       _phase,
             cancelCheck:   _execCancelled,

@@ -348,3 +348,24 @@ def test_a_saved_match_still_holds_for_columns_that_are_still_there(monkeypatch,
     opened = app.cmd_list_open({**who, "path": str(second)}, "2")
     assert opened["match"] == {"invoice_number": "Bill", "amount": "Grand Total"}
     assert opened["how"] == {"invoice_number": "saved", "amount": "name"} and opened["matched_by"] == "names"
+
+
+def test_a_date_that_reads_both_ways_is_read_in_the_order_the_workflow_was_recorded_in(tmp_path):
+    """BUG-53: never from an earlier file's answer. What this file itself proves still wins."""
+    from conxa_compile import computer_runtime as cr
+
+    current = tmp_path / "skill-packs" / "w" / "_default" / "s" / "current"
+    current.mkdir(parents=True)
+    (current.parents[2] / "pack.json").write_text(json.dumps({"skills": ["s"]}), encoding="utf-8")
+    (current / "manifest.json").write_text(json.dumps({"name": "Dates"}), encoding="utf-8")
+    (current / "inputs.json").write_text(json.dumps({"inputs": [{"name": "date", "format": "date"}]}), encoding="utf-8")
+    (current / "execution.json").write_text(json.dumps([
+        {"type": "date_pick", "value": "{{date}}", "handler_hints": {"date_picker": {"display_format": "MM/DD/YYYY"}}},
+    ]), encoding="utf-8")
+    inputs = cr.installed_workflows(tmp_path)[0]["inputs"]
+    assert inputs[0]["date_order"] == "MDY"
+
+    both_ways = [{"d": "03/04/2026"}, {"d": "07/08/2025"}]
+    assert run_list.guess_readings(both_ways, {"date": "d"}, inputs) == {"date": {"kind": "date", "order": "MDY"}}
+    assert run_list.guess_readings([{"d": "25/12/2024"}], {"date": "d"}, inputs)["date"]["order"] == "DMY"
+    assert run_list.guess_readings(both_ways, {"date": "d"}, [{"name": "date"}]) == {}   # nothing recorded: nothing guessed

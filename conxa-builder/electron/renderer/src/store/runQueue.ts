@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { runBlock, runChatNote, runOutputs, type MyWorkflow } from '@/api/myWorkflowsApi'
-import { nextStep } from '@/lib/runQueue'
+import { holdsTurn, nextStep } from '@/lib/runQueue'
+import { markRun } from '@/lib/runMarks'
 import { givenInputs, runSummary } from '@/lib/runLog'
 import { useRunStore } from '@/store/runStore'
 import { useThreadStore } from '@/store/threadStore'
@@ -37,10 +38,7 @@ type Store = {
   stopHere: (itemId: string) => Promise<void>
 }
 
-const busy = () => {
-  const a = useRunStore.getState().active
-  return Boolean(a && (a.status === 'running' || a.result?.ask))
-}
+const busy = () => holdsTurn(useRunStore.getState().active)
 
 const patch = (itemId: string, fn: (q: Queue) => Queue) =>
   useRunQueue.setState((s) => (s.queues[itemId] ? { queues: { ...s.queues, [itemId]: fn(s.queues[itemId]) } } : {}))
@@ -55,7 +53,9 @@ async function say(chatId: string, text: string, forItem: string) {
   await useThreadStore.getState().load(`chat:${chatId}`)
 }
 
-async function closeRun() {
+/** Puts away this line's own run, never one another chat started meanwhile. */
+async function closeRun(itemId: string) {
+  if (useRunStore.getState().active?.chat?.itemId !== itemId) return
   const { finishRun } = await import('@/pages/MyWorkflowRunPage')
   await finishRun()
 }
@@ -68,6 +68,8 @@ function pump(itemId: string) {
   const q = useRunQueue.getState().queues[itemId]
   if (!q) return
   const next = nextStep(q, busy())
+  // Items still to come are remembered, so a chat can say they were not run if Conxa is closed first (BUG-55).
+  if (next.do === 'wait' || next.do === 'press') markRun(itemId, 'queued')
   if (next.do === 'finish') void finish(itemId)
   if (next.do === 'wait') {
     const a = useRunStore.getState().active
@@ -78,7 +80,7 @@ function pump(itemId: string) {
   const item = q.items[index]
   patch(itemId, (x) => ({ ...mark(x, index, { state: 'running' }), waitingFor: undefined }))
   const onSuccess = async ({ message }: { message: string }) => {
-    await closeRun()
+    await closeRun(itemId)
     // Its own line, linked to the step: the card stays until the whole line is done.
     await say(q.chatId, runSummary(item.workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message), givenInputs(item.workflow.inputs, item.inputs)), noteFor(itemId, q, index))
     patch(itemId, (x) => mark(x, index, { state: 'done' }))
@@ -116,19 +118,19 @@ export const useRunQueue = create<Store>(() => ({
   carryOn: async (itemId) => {
     const q = useRunQueue.getState().queues[itemId]
     if (!q) return
-    await closeRun()
+    await closeRun(itemId)
     patch(itemId, (x) => ({ ...x, asking: false }))
     pump(itemId)
   },
   retry: async (itemId) => {
-    await closeRun()
+    await closeRun(itemId)
     patch(itemId, (x) => ({ ...x, asking: false, items: x.items.map((i) => (i.state === 'failed' ? { ...i, state: 'waiting' as const, reason: undefined } : i)) }))
     pump(itemId)
   },
   stopHere: async (itemId) => {
     const q = useRunQueue.getState().queues[itemId]
     if (!q) return
-    await closeRun()
+    await closeRun(itemId)
     patch(itemId, (x) => ({ ...x, asking: false, items: x.items.map((i) => (i.state === 'waiting' ? { ...i, state: 'skipped' as const } : i)) }))
     await finish(itemId)
   },
@@ -146,7 +148,6 @@ useRunStore.subscribe((state) => {
       // A line of one keeps its failed card on screen until Done; its note is written then (finish).
       if (q.items.length > 1) void say(q.chatId, `${q.items[index].workflow.name} didn’t finish.${a.result.reason ? ` ${a.result.reason}` : ''}`, noteFor(a.chat.itemId, q, index))
     }
-    return
   }
   if (!busy()) Object.keys(queues).forEach(pump)
 })

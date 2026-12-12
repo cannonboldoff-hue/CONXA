@@ -2429,14 +2429,17 @@ values than there are column names is refused, never cut; UTF-16 with a byte-ord
   count ("anything it sends or saves happens N times").
 - **Running.** One row per request (`cmd_list_step`), so it can stop between any two. A row is written to the journal
   before it runs, so a closed or crashed app never repeats it; such a row is reported as "check by hand". The list stops on an
-  expired sign-in, a popup question, or three failures in a row. Reopening the same file, workflow and match continues;
+  expired sign-in, a popup question, or three failures in a row. A row that finds another run or a schedule call holding
+  this computer waits for it (up to 10 minutes) instead of failing the list (2026-12-13). Reopening the same file, workflow and match continues;
   a changed file is a new list.
 - **Results.** `<name> - results.csv` beside the file (else in the app's folder): the rows, a result and the first line of
   the reply. Cells from the list and from the website are formula-proofed (a plain signed number is left alone).
 - **Dates and numbers (2026-12-06).** A per-field reading (date order DMY/MDY/YMD; number decimal and thousands mark) is guessed by
   code, else proposed by the Running AI on the person's click (task `run_list_readings`, same data as the match), confirmed by the
   person, saved with the match, and applied by `run_list.normalize` when each row is read. A row whose value cannot be read
-  that way is a problem row before anything runs. A number reading drops a leading or trailing currency mark (Rs, INR, ₹, $, €, £)
+  that way is a problem row before anything runs. A date order the file itself does not prove is the one the recorded date
+  box used (`date_pick` `display_format`, on the input as `date_order`), never one remembered from an earlier file; a date is
+  converted to the box's format when typed (2026-12-13). A number reading drops a leading or trailing currency mark (Rs, INR, ₹, $, €, £)
   and accepts a thousands mark only where a group of digits ends (1,234,567 or the Indian 12,34,567).
 - **Stop at once.** A row failing with an app fault or a signed-out kind (`_meta["conxa/failure"]`) stops the list on that row;
   other failures still stop after three in a row.
@@ -2446,7 +2449,9 @@ values than there are column names is refused, never cut; UTF-16 with a byte-ord
   journal and batch as an app run, `attended=False`, no question asked. A column the list was set up with that is gone (extra or moved columns are fine, a column is never guessed), a row needing a look (the reason is in the notice, never the value), a website question
   or an outage stop it with the reason (exit 3; some rows failed, or a row was started and never finished: 1, naming it). The same
   list dropped again (every row already in its journal) runs nothing, is put in `done/` and ends exit 3 with "every row had already
-  run"; the person starts it over from the app (owner decision 2026-12-06). A
+  run"; the person starts it over from the app (owner decision 2026-12-06). Every
+  run of a folder list, finished or not, is written to the scheduler's history and said in a notice; "no new list" is
+  neither (2026-12-13). A
   finished file and its results move to `done/` with an atomic rename (a file another program holds open stays, exit 3). A file
   written less than 60 s ago is waited for, and left for next time if it changed meanwhile (exit 3). The daemon
   records the backend's own message as `last_run` and shows a desktop notice on a non-zero exit. Without `CONXA_LIST_BACKEND`

@@ -698,11 +698,11 @@ class TestFlowMixin:
                  unproven_steps=unproven_steps(proof_steps, notes) if outcome in ("submitted", "done_please_check") else [])
             if outcome == "done_please_check":
                 text = ("It ran to the end, but I couldn’t confirm everything" + (": " + " ".join(notes) if notes else ".")
-                        + " Look at the result in the app. If it’s right, press “I checked — it worked” on the test card; "
+                        + " Look at the result in the app. If it’s right, press “It worked — approve and send to admin” on the test card; "
                         "otherwise test it again. Approving sends it to your admin, who decides when it goes live.")
             elif outcome == "submitted":
                 text = ("It ran and the app took the work, but I couldn’t confirm that it finished. Look at the result in the "
-                        "app. If it’s there, press “I checked — it worked” on the test card; otherwise test it again. "
+                        "app. If it’s there, press “It worked — approve and send to admin” on the test card; otherwise test it again. "
                         "Approving sends it to your admin, who decides when it goes live.")
             else:
                 text = ("It works. Approve it when you’re happy. "
@@ -1091,7 +1091,7 @@ class TestFlowMixin:
         stored = (workflow.last_test_outcome or {}).get("outcome")
         unconfirmed = card.get("outcome") in ("submitted", "done_please_check") and stored == card.get("outcome")
         if unconfirmed and payload.get("checked") is not True:
-            raise _CommandError("check_required", "Look at the result in the app first, then press “I checked — it worked”.")
+            raise _CommandError("check_required", "Look at the result in the app first, then press “It worked — approve and send to admin”.")
         if unconfirmed and workflow.last_test_status == "never":
             # The run ended without proving every step (the app took the work, or a step's result could not be confirmed).
             # The person looked and says it is right: their word is the proof, and only this button gives it (never a

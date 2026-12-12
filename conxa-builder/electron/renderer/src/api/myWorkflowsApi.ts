@@ -1,6 +1,6 @@
 import { cmd } from '@/lib/ipc'
 
-export type MyWorkflowInput = { name: string; label?: string; optional?: boolean; sensitive?: boolean }
+export type MyWorkflowInput = { name: string; label?: string; optional?: boolean; sensitive?: boolean; date_order?: 'DMY' | 'MDY' | 'YMD' }
 export type MyWorkflow = {
   workspace_id: string
   skill: string

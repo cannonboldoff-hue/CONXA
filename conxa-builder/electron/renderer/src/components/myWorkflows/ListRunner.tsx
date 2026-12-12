@@ -4,6 +4,8 @@ import { Loader2 } from 'lucide-react'
 import type { MyWorkflow } from '@/api/myWorkflowsApi'
 import { openList, scheduleList, startList, suggestColumns, type ListChoices, type ListFile, type ListProgress, type ListStart, type Reading, type Readings } from '@/api/runListApi'
 import { errorMessage } from '@/api/workflowApi'
+import { runChatNote } from '@/api/myWorkflowsApi'
+import { useThreadStore } from '@/store/threadStore'
 import { clearFinishedListRun, startListRun, stopListRun, useListRun } from '@/lib/listRun'
 import { Button } from '@/components/ui/button'
 
@@ -30,12 +32,19 @@ const READING_LABELS: Record<string, string> = {
 const readingKey = (r: Reading) =>
   r.kind === 'date' ? r.order : r.decimal === '.' ? 'dot,' : r.thousands === '.' ? 'comma.' : r.thousands === ' ' ? 'comma ' : 'comma-'
 
+async function postListEnd(chatId: string, name: string, end: ListProgress) {
+  const said = `${name}, from your list: ${end.done} of ${end.total} finished${end.failed ? `, ${end.failed} did not` : ''}.`
+    + (end.stopped ? ` ${end.stopped}` : '') + (end.results_path ? `\nResults: ${end.results_path}` : '')
+  await runChatNote(chatId, said, '').catch(() => undefined)
+  await useThreadStore.getState().load(`chat:${chatId}`)
+}
+
 /** Fields whose column was only guessed, and how, until the person looks at them. */
 const WHY: Record<string, string> = { similar: 'from a similar name', values: 'from what is in the column', ai: 'with the AI' }
 const guessesIn = (how: Record<string, string>) => Object.fromEntries(Object.entries(how).filter(([, h]) => h in WHY).map(([f, h]) => [f, WHY[h]]))
 
 /** One workflow, once per row of a spreadsheet: match the columns, check every row, confirm, then run. */
-export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkflow; initialPath?: string; auto?: boolean }) {
+export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: MyWorkflow; initialPath?: string; auto?: boolean; chatId?: string }) {
   const [path, setPath] = useState('')
   const [file, setFile] = useState<ListFile>()
   const [match, setMatch] = useState<Record<string, string>>({})
@@ -56,7 +65,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
   // A list keeps running when the person goes to another page (BUG-33): it lives in lib/listRun, not here.
   const live = useListRun()
   const key = `${workflow.workspace_id}:${workflow.skill}`
-  const mine = live?.key === key
+  // A second file of the same workflow never shows the first file's progress as its own (UX-64).
+  const mine = live?.key === key && (!file || live.file === path)
   const running = !!live?.running
   const mineRunning = running && mine
   const blocked = busy !== '' || running
@@ -129,8 +139,14 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
       setChecked(await startList(workflow, path, match, readings, restart, choices(leaveOut)))
     })
 
-  const run = async (batchId: string) => {
-    startListRun(key, workflow.name, batchId, () => void qc.invalidateQueries({ queryKey: ['my-workflow-history'] }), state)
+  // `from` and `file` are passed by the auto path, which runs before its own state has settled.
+  const run = async (batchId: string, from = state, listFile = path) => {
+    startListRun(key, workflow.name, batchId, () => void qc.invalidateQueries({ queryKey: ['my-workflow-history'] }), from, {
+      file: listFile,
+      // A list started from a chat reports back there (UX-56).
+      onEnd: chatId ? (end) => void postListEnd(chatId, workflow.name, end) : undefined,
+    })
+    setChecked(undefined)   // the running numbers are the truth from here on, also once it has finished (BUG-57)
   }
 
   // A list attached in chat opens here. With "auto approve" it also matches, checks and runs, and stops at
@@ -156,7 +172,7 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
       if (gap()) return
       const ready = await startList(workflow, initialPath, columns, how, false)
       setChecked(ready)
-      if (!ready.problems.length && ready.batch_id && ready.remaining) await run(ready.batch_id)
+      if (!ready.problems.length && ready.batch_id && ready.remaining) await run(ready.batch_id, ready as ListProgress, initialPath)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPath])
@@ -239,7 +255,10 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
           ))}
           {workflow.inputs.filter((i) => readings[i.name]).map((i) => (
             <label key={`reading-${i.name}`} className="flex items-center justify-between gap-3 text-sm text-[#a3a3a3]">
-              <span>{i.label || i.name.replace(/_/g, ' ')} is written</span>
+              <span>
+                {i.label || i.name.replace(/_/g, ' ')} is written
+                {Object.entries(readings[i.name]).some(([k, v]) => k === 'order' && v === i.date_order) && ' (read the way this workflow was recorded)'}
+              </span>
               <select
                 className="rounded-md border border-white/10 bg-[#111] px-2 py-1 text-[#e8e6e3]"
                 value={readingKey(readings[i.name])}
@@ -371,6 +390,8 @@ export function ListRunner({ workflow, initialPath, auto }: { workflow: MyWorkfl
               )}
               {state.stopped && <p className="text-amber-400">{state.stopped}</p>}
               {state.results_path && <p className="break-all text-xs text-[#a3a3a3]">Results: {state.results_path}</p>}
+              {/* Only just checked, with nothing left: the numbers are an earlier run's (UX-71). */}
+              {checked && state.remaining === 0 && <p className={muted}>These rows were already run, so nothing more will run. Start this list over to run them again.</p>}
               {state.remaining > 0 && !mineRunning && (
                 <>
                   <p className={muted}>

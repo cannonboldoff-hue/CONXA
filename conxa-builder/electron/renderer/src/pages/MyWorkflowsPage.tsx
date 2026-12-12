@@ -44,7 +44,7 @@ export function MyWorkflowsPage() {
     : workflows
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 overflow-y-auto p-6">
+    <div className="mx-auto h-full w-full max-w-2xl space-y-4 overflow-y-auto p-6">
       <PageHeader title="My workflows" />
       {(problem || listQ.data?.problem) && (
         <p role="alert" className="text-sm text-amber-400">
@@ -96,7 +96,7 @@ function RecentRuns() {
       <ul className="divide-y divide-white/[0.06]">
         {runs.map((r) => (
           <li key={`${r.at}:${r.skill}`} className="py-2">
-            <RunOutcome run={r} label={`${r.name} · ${new Date(r.at * 1000).toLocaleString()} · ${duration(r)}`} />
+            <RunOutcome run={r} label={[r.name, new Date(r.at * 1000).toLocaleString(), duration(r)].filter(Boolean).join(' · ')} />
           </li>
         ))}
       </ul>
@@ -105,6 +105,7 @@ function RecentRuns() {
 }
 
 const duration = (r: MyRun) => {
+  if (!Number.isFinite(r.duration_ms)) return ''   // an older scheduled run kept no time (UX-67)
   const s = Math.round(r.duration_ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }

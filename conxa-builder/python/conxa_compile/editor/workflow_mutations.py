@@ -329,6 +329,8 @@ def widen_read_to_rows(document: dict[str, Any], step_index: int, *, whole_list:
         step["extract"] = {"source": "text", "shape": "rows", "max_rows": 50, "whole_list": True, "rows_selector": rows_selector}
     else:
         step["extract"] = {"source": "text", "shape": "rows", "max_rows": 50, "below_heading": True}
+    # The step's name says what it now does, not "Read one result" (UX-58).
+    step["semantic_description"] = "Read the whole list" if whole_list else "Read the table or list"
     signals = dict(step.get("signals") or {})
     signals["extract_hint"] = {"rows": True, "label": str((signals.get("extract_hint") or {}).get("label") or "")[:60]}
     step["signals"] = signals

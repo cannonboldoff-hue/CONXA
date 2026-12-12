@@ -12,8 +12,12 @@ export function startChatRun(qc: QueryClient, chatId: string, itemId: string, wo
     await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message), givenInputs(workflow.inputs, inputs)), itemId)
     await useThreadStore.getState().load(`chat:${chatId}`)
   }
+  const onReplaced = async ({ reason, message }: { reason?: string; message: string }) => {
+    await runChatNote(chatId, `${workflow.name} didn’t finish. ${reason || message}`, itemId)
+    await useThreadStore.getState().load(`chat:${chatId}`)
+  }
   void useRunStore
     .getState()
-    .start(workflow, inputs, { itemId, onSuccess: (r) => void onSuccess(r) })
+    .start(workflow, inputs, { itemId, path: `/chat/${chatId}`, onSuccess: (r) => void onSuccess(r), onReplaced: (r) => void onReplaced(r) })
     .finally(() => qc.invalidateQueries({ queryKey: ['my-workflow-history'] }))
 }

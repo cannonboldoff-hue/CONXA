@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { CalendarClock, CircleHelp, ListChecks, Play } from 'lucide-react'
@@ -61,6 +62,10 @@ export function ChatPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const location = useLocation()
+  const elsewhere = useRunStore(useShallow((s) => {
+    const a = s.active
+    return a?.status === 'running' && a.chat?.path && a.chat.path !== location.pathname ? { name: a.workflow.name, path: a.chat.path } : null
+  }))
   const threadId = chatId ? `chat:${chatId}` : null
   const loaded = useThreadStore((s) => selectThread(threadId)(s).loaded)
   const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
@@ -81,7 +86,7 @@ export function ChatPage() {
     if (files && !(files.list || files.read || files.upload)) return
     if (files?.list) {
       // A spreadsheet that could also be the file to upload is the person's call.
-      if (!files.upload) navigate(workflowPath(reply), { state: { listPath: files.list, listAuto: true } })
+      if (!files.upload) navigate(workflowPath(reply), { state: { listPath: files.list, listAuto: true, chatId } })
       return
     }
     if (files?.read && !choseAutoApprove()) return
@@ -149,6 +154,12 @@ export function ChatPage() {
   return (
     <>
       {chatId ? <PageHeader title={title} /> : null}
+      {elsewhere && (
+        <p role="status" className="px-6 py-2 text-center text-xs text-[var(--text-meta)]">
+          {elsewhere.name} is running in another chat.{' '}
+          <button type="button" className="underline hover:text-[var(--text-primary)]" onClick={() => navigate(elsewhere.path)}>Open</button>
+        </p>
+      )}
       <div className="h-full">
         {plan ? (
           <Conversation

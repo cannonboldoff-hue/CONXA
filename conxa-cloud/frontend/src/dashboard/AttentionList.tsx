@@ -45,7 +45,9 @@ export function ReleaseItem({ item, groupName }: { item: AttentionItem; groupNam
   if (!wf || !item.version) return null
   const who = item.person?.name || item.person?.email || 'Someone'
   return (
-    <Row text={`${who} approved ${wf.name} v${item.version}. It is waiting for you to release it.`}>
+    <Row text={item.origin === 'popup_answer'
+      ? `An answer ${who} gave during a run changes ${wf.name}. v${item.version} is waiting for you to release it.`
+      : `${who} approved ${wf.name} v${item.version}. It is waiting for you to release it.`}>
       <Button variant="outline" size="sm" className="min-h-11 sm:min-h-7" onClick={() => setOpen(true)}>Release…</Button>
       <ReleaseSheet open={open} onOpenChange={setOpen} skillSlug={wf.skill_slug} workflowName={wf.name} version={item.version} groupName={groupName} people={item.people} />
     </Row>
@@ -90,7 +92,7 @@ export function AttentionList() {
                 )
               case 'workflow_failing':
                 return (
-                  <Row key={it.id} text={`${wf?.name ?? 'A workflow'} failed ${it.count ?? 1} times ${rangeWord(range)}. Nobody has fixed it yet.`}>
+                  <Row key={it.id} text={`${wf?.name ?? 'A workflow'} did not finish ${it.count ?? 1} times ${rangeWord(range)}. Nobody has fixed it yet.`}>
                     <LinkButton href={`${base}?tab=runs&result=failed`}>See what happened</LinkButton>
                   </Row>
                 )

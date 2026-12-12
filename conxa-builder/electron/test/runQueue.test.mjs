@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nextStep } from '../renderer/src/lib/runQueue.ts'
+import { holdsTurn, nextStep } from '../renderer/src/lib/runQueue.ts'
 
 const item = (state = 'waiting', over = {}) => ({ state, askFirst: false, pressed: true, ...over })
 const line = (items, over = {}) => ({ finished: false, asking: false, items, ...over })
@@ -35,4 +35,14 @@ test('another run in the way makes the line wait, and it never starts over it', 
   assert.deepEqual(nextStep(line([item()]), true), { do: 'wait' })
   // the press comes before the wait: the card shows its button even while another run goes
   assert.deepEqual(nextStep(line([item('waiting', { askFirst: true, pressed: false })]), true), { do: 'press' })
+})
+
+test('a run still keeps its turn until its own chat has its result (BUG-54)', () => {
+  const run = (over) => ({ status: 'finished', chat: { itemId: 'a' }, result: { ok: true }, ...over })
+  assert.equal(holdsTurn(null), false)
+  assert.equal(holdsTurn({ status: 'running' }), true)
+  assert.equal(holdsTurn(run({ result: { ok: false, ask: {} } })), true)
+  assert.equal(holdsTurn(run({})), true) // worked: its note and browser are not yet put away
+  assert.equal(holdsTurn(run({ chat: undefined })), false) // no chat waits for it
+  assert.equal(holdsTurn(run({ result: { ok: false } })), false) // failed or stopped: the next may start (BUG-29)
 })

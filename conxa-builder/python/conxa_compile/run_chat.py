@@ -108,9 +108,9 @@ def valid_cron(cron: Any) -> bool:
     return True
 
 
-# "every name in this file" is a list, not a timetable.
+# "every name in this file" and "every date in the sheet" are lists, not timetables (UX-65).
 _SCHEDULE_WORDS = re.compile(
-    r"\b(schedule|every(?! (?:row|name|line|entry|item|record|person|one)\b)|daily|weekly|monthly|nightly|hourly|each day|tomorrow)\b")
+    r"\b(schedule|every(?! (?:row|name|line|entry|item|record|person|one)\b)(?! \w+ (?:in|from) (?:this|the|that|my|these) (?:file|list|sheet|spreadsheet|csv)\b)|daily|weekly|monthly|nightly|hourly|each day|tomorrow)\b")
 
 
 def _words(text: str) -> str:

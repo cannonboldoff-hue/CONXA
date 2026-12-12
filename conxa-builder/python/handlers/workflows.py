@@ -248,7 +248,7 @@ def _extract_couldnt_run(result: dict[str, Any]) -> dict[str, Any] | None:
 def unproven_steps(proof_steps: list[dict[str, Any]], notes: list[str] | None = None) -> list[str]:
     """Plain names of the steps whose result the run did not prove, for the tick list a person confirms before Approve.
     When the run said "I couldn't confirm that X finished" but no step carries an unproven verdict, those words are the
-    list, so "I checked, it worked" always has something to tick."""
+    list, so "It worked" always has something to tick."""
     named = [str(s.get("intent") or "").strip() or f"Step {int(s.get('index') or 0) + 1}"
              for s in proof_steps if str(s.get("verdict") or "") not in ("proven", "")][:20]
     if named:
@@ -1251,6 +1251,12 @@ class WorkflowsMixin:
             _mark("Preparing test sandbox…")
             app_dir = _bootstrap_app_dir()
             conxa_dir, test_data_dir = ensure_test_sandbox(runtime_dir, app_dir)
+            # A test run reports as this computer. With an id of its own the sandbox was a computer nobody had signed
+            # in on, and the audit page named nobody (BUG-58).
+            from conxa_compile import computer_runtime as _cr
+
+            (test_data_dir / "identity").mkdir(parents=True, exist_ok=True)
+            (test_data_dir / "identity" / "install_id").write_text(_cr.install_id(_cr.home() / "data"), encoding="utf-8")
             # One env for every call about this run: runtime_tool keeps one process per env.
             run_env = {"CONXA_DATA_DIR": str(test_data_dir), **_TEST_RUN_ENV}
             stale = stale_app_layer_files(conxa_dir)

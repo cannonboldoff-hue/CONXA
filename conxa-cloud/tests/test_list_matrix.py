@@ -105,3 +105,16 @@ def test_leaving_a_bad_row_out_runs_the_rest_and_says_so(app, tmp_path):
     while (last := app.cmd_list_step({"batch_id": batch["batch_id"]}, "2"))["remaining"] > 0:
         pass
     assert [s["client_name"] for s in app.sent] == ["Sita & Co"] and last["skipped"] == 1 and last["done"] == 1
+
+
+def test_a_list_row_waits_for_a_short_hold_on_the_computer_instead_of_stopping_the_list():
+    """BUG-56: looking at or running a schedule holds the computer's run lock for a moment; a row waits for it."""
+    import threading
+
+    from handlers import my_workflows as mw
+
+    mw._LOCK.acquire()
+    threading.Timer(0.3, mw._LOCK.release).start()
+    with pytest.raises(mw._CommandError) as said:
+        mw.MyWorkflowsMixin().cmd_list_step({"batch_id": "nothing"}, "1")
+    assert said.value.code != "busy"

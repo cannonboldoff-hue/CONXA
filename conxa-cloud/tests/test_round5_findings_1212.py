@@ -109,7 +109,7 @@ def test_a_read_named_like_the_date_that_was_picked_is_renamed_after_the_date_is
     read = SimpleNamespace(action="extract", input_binding=None, value="date")
     other = SimpleNamespace(action="extract", input_binding=None, value="date_2")
     _keep_read_names_off_inputs([picked, read, other])
-    assert read.value == "date_3" and other.value == "date_2" and picked.input_binding == "date"
+    assert read.value == "date_shown" and other.value == "date_2" and picked.input_binding == "date"
 
 
 def test_a_run_the_scheduler_made_by_itself_is_in_the_runs_a_person_sees(tmp_path):

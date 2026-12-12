@@ -9,6 +9,14 @@ export type Next =
   | { do: 'wait' }                    // another run is in the way: start when it is free
   | { do: 'start'; index: number }
 
+/** Whether the run on this computer is still in the way of the next one. A run that worked stays in the way until its chat
+ *  has its result and its browser is closed: a next run started earlier took its place, and the chat was never told
+ *  (BUG-54). A failed or stopped one is not in the way (BUG-29). */
+export function holdsTurn(a: { status: string; result?: { ok?: boolean; ask?: unknown }; chat?: unknown } | null | undefined): boolean {
+  if (!a) return false
+  return a.status === 'running' || Boolean(a.result?.ask) || Boolean(a.result?.ok && a.chat)
+}
+
 export function nextStep(line: Line, busy: boolean): Next {
   if (line.finished || line.asking || line.items.some((i) => i.state === 'running')) return { do: 'idle' }
   const index = line.items.findIndex((i) => i.state === 'waiting')

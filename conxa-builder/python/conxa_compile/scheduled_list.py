@@ -87,11 +87,13 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
                        if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
         if inputs is None:
             return finish(3, "This workflow is no longer shared with you. Nothing was run.")
-        problems = run_list.check(rows, spec["match"], inputs, spec.get("readings"))
+        # Each new file is read for itself: what it proves, else the recorded order, else what was set up (BUG-53).
+        readings = {**(spec.get("readings") or {}), **run_list.guess_readings(rows, spec["match"], inputs)}
+        problems = run_list.check(rows, spec["match"], inputs, readings)
         if problems:
             return finish(3, f"{len(problems)} rows in “{file.name}” need a look ({_why(problems[0])}). Nothing was run. "
                              "Open the list in Conxa to fix them or leave them out.")
-        batch = run_list.open_batch(cr.home() / "lists", file, workspace_id, skill, spec["match"], readings=spec.get("readings"),
+        batch = run_list.open_batch(cr.home() / "lists", file, workspace_id, skill, spec["match"], readings=readings,
                                     inputs=inputs)
         if call is None:
             conxa_dir, data_dir = cr.prepare()

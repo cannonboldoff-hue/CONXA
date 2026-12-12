@@ -81,6 +81,10 @@ type Store = {
 }
 
 /** The page the person is on (the app routes by hash). */
+/** The page of the chat whose run is going now, if a chat started one. Set by the run store, which this file does not import. */
+let runOrigin = (): string | null => null
+export const setRunOrigin = (find: () => string | null) => { runOrigin = find }
+
 const currentPath = (): string | null => (typeof window === 'undefined' ? null : window.location.hash.replace(/^#/, '').split('?')[0] || null)
 
 /** Pages whose browser sits beside the full sidebar, narrower, instead of folding the sidebar to its rail: where installed
@@ -109,7 +113,7 @@ export const useBrowserStore = create<Store>((set) => ({
       if (s.released.includes(runId)) return s
       // A new run replaces a finished one, and shows itself even if the last one was folded.
       const isNewRun = s.run?.runId !== runId
-      return { run: { runId, tabs, finished: Boolean(finished), kind: kind ?? 'test', downloads: downloads ?? [] }, owner: isNewRun ? currentPath() : s.owner, folded: isNewRun ? false : s.folded, wide: isNewRun ? false : s.wide, navShown: isNewRun ? false : s.navShown }
+      return { run: { runId, tabs, finished: Boolean(finished), kind: kind ?? 'test', downloads: downloads ?? [] }, owner: isNewRun ? runOrigin() ?? currentPath() : s.owner, folded: isNewRun ? false : s.folded, wide: isNewRun ? false : s.wide, navShown: isNewRun ? false : s.navShown }
     }),
   setFolded: (folded) => set(folded ? { folded, wide: false, navShown: false } : { folded }),
   setWide: (wide) => set({ wide }),

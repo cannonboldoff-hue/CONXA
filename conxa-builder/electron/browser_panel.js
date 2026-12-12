@@ -306,14 +306,21 @@ function _dropShield(run) {
 // A sign-in tab (and a popup it opens) is the person's to use: the shield never covers it.
 const _shieldCovers = (run, tab) => !!(run.shield && !run.finished && !run.handedOver && tab && tab.openedBy !== "person" && tab.openedBy !== "sign_in");
 
-// Sized to the page it covers, raised above every tab (adding a child again moves it to the top), and given the
-// keyboard focus so typing does not reach the page either.
+// A page the run is driving never keeps the keyboard: the run's own clicks can hand it focus, and what the person
+// is typing in Conxa would then land in that page (BUG-50). It goes back to Conxa's window, only while that window is
+// the one in use.
+function _keysBack(run, tab) {
+  if (!_win || !_shieldCovers(run, tab) || tab.view.webContents.isDestroyed() || !tab.view.webContents.isFocused()) return;
+  if (_win.isFocused()) _win.webContents.focus();
+}
+
+// Sized to the page it covers and raised above every tab (adding a child again moves it to the top).
 function _layoutShield(run, tab, shown) {
   if (!run.shield) return;
   if (!_shieldCovers(run, tab) || !shown) { run.shield.setBounds(_HIDDEN); return; }
   run.shield.setBounds(shown);
   try { if (_win) _win.contentView.addChildView(run.shield); } catch (_) { /* best effort */ }
-  try { if (!run.shield.webContents.isDestroyed()) run.shield.webContents.focus(); } catch (_) { /* best effort */ }
+  _keysBack(run, tab);
 }
 
 // Wires a view (ours, or one Chromium created for a popup) into the run as a tab.
@@ -362,6 +369,8 @@ function _addTab(run, runId, view, { label, background = false, marker = true, o
     if (_shortcut(runId, tabId, input)) e.preventDefault();
   });
   view.webContents.on("context-menu", (_e, params) => _contextMenu(runId, tabId, params));
+  // Deferred: Chromium is still moving the focus while this event runs.
+  view.webContents.on("focus", () => setImmediate(() => _keysBack(run, tab)));
   // The page closed itself (window.close() — a sign-in popup finishing): drop its tab.
   view.webContents.once("destroyed", () => _forgetTab(runId, tabId));
   view.setBounds(_HIDDEN); // parked until the renderer reports a rect

@@ -409,7 +409,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
               <Button variant="brand" size="sm" data-tour="approve" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId))}>Approve</Button>
             )}
             {!approved && careful && (
-              <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true))}>I checked — it worked</Button>
+              <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true))}>It worked — approve and send to admin</Button>
             )}
             <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestPrepare(wf))}>Test with other inputs</Button>
           </>
@@ -419,7 +419,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
           <p className="flex items-start gap-2 text-status-warn"><StatusGlyph kind="warn" /><span className="text-[var(--text-secondary)]">Because you let the last steps run, this test did the real thing. Remove it in the app if it was test data.</span></p>
         )}
         {outcome === 'submitted' && (
-          <p className="text-[var(--text-secondary)]">The app took the work, but nothing on screen showed that it finished. Look at the result in the app. If it’s there, press “I checked — it worked”; if not, test it again.</p>
+          <p className="text-[var(--text-secondary)]">The app took the work, but nothing on screen showed that it finished. Look at the result in the app. If it’s there, press “It worked — approve and send to admin”; if not, test it again.</p>
         )}
         {!approved && careful && unproven.length > 0 && (
           <div className="mt-2">
@@ -442,7 +442,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
                 </li>
               ))}
             </ul>
-            {!allTicked && <p className="mt-2 text-xs text-[var(--text-meta)]">Tick each one, then press “I checked — it worked”.</p>}
+            {!allTicked && <p className="mt-2 text-xs text-[var(--text-meta)]">Tick each one, then press “It worked — approve and send to admin”.</p>}
           </div>
         )}
         {approved && careful && notes.length > 0 && (
@@ -623,6 +623,6 @@ export function AutofixCard({ threadId, item }: CardProps) {
 function ShowTestPage() {
   const open = useBrowserStore((b) => b.run?.kind === 'test')
   const setFolded = useBrowserStore((b) => b.setFolded)
-  if (!open) return <span className="text-xs text-[var(--text-meta)]">The test browser has closed. Test again with “Show the browser” on to look at the page.</span>
+  if (!open) return <span className="text-xs text-[var(--text-meta)]">The test browser has closed. Test again to look at the page.</span>
   return <Button type="button" variant="outline" size="sm" onClick={() => setFolded(false)}>Show me the page</Button>
 }

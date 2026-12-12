@@ -399,9 +399,28 @@ function readRows(start, limit) {
       const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
       items = items.filter((c) => sig(c) === best);
     }
+    // One cell is one value as a person reads it: a link or title is one value even when the site highlights part of
+    // the name inside it (GitHub search: <a><em>markdown</em>-it/...</a>, BUG-49). Buttons and menus are not values.
+    const skip = (n) => /^(BUTTON|SVG|SUMMARY|SCRIPT|STYLE|TEMPLATE)$/i.test(n.tagName)
+      || !!(n.getAttribute && (/^(button|menu)$/.test(n.getAttribute("role") || "") || n.getAttribute("aria-hidden") === "true"));
+    const whole = (n) => {
+      const kids = Array.from(n.children);
+      if (!kids.length) return true;
+      if (/^(A|H[1-6])$/.test(n.tagName) && !n.querySelector("div,p,ul,ol,li,table")) return true;
+      const own = Array.from(n.childNodes || []).filter((c) => c.nodeType === 3).map((c) => c.textContent.trim()).join("");
+      return /[\p{L}\p{N}]/u.test(own) || (!!own && kids.every((c) => /^(EM|STRONG|B|I|MARK|WBR)$/.test(c.tagName)));
+    };
     for (const item of items) {
-      const leaves = Array.from(item.querySelectorAll("*")).filter((n) => !n.children.length && clean(n));
-      const parts = leaves.map(clean).filter((t, i, all) => all.indexOf(t) === i);
+      const found = [];
+      const walk = (n) => {
+        for (const c of Array.from(n.children)) {
+          if (skip(c)) continue;
+          if (whole(c)) found.push(clean(c));
+          else walk(c);
+        }
+      };
+      walk(item);
+      const parts = found.filter((t, i, all) => t && all.indexOf(t) === i);
       rows.push(parts.length ? parts : [clean(item)]);
     }
   }

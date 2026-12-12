@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { markRun } from '@/lib/runMarks'
+import { setRunOrigin } from '@/store/browserStore'
 import type { BackendEvent } from '@/lib/ipc'
 import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
 import { isStructuralLine, settleLines, upsertLine, type RunLine } from '@/lib/runLog'
@@ -7,7 +9,9 @@ import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
 export type RunResult = { ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean }
 
 /** The one run the person started from My workflows or Chat on this computer, until they press Done. */
-type ChatCard = { itemId: string; onSuccess: (result: RunResult) => void }
+/** ``onReplaced``: a run that did not work is about to leave the screen for another one, so its chat keeps a line about it. */
+/** ``path``: the page the card is on; the run's browser belongs there, wherever the person is when it opens (UX-57). */
+type ChatCard = { itemId: string; path?: string; onSuccess: (result: RunResult) => void; onReplaced?: (result: RunResult) => void }
 
 export type ActiveRun = {
   logId: string
@@ -48,6 +52,7 @@ async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkf
       active: { ...s.active, status: 'finished', result, popupSent: s.active.popupSent || result.popup_sent, lines: settleLines(s.active.lines, result.ask ? 'needs_you' : result.ok ? 'done' : 'failed') },
     }))
     const now = useRunStore.getState().active
+    if (!result.ask && now?.logId === logId && now.chat) markRun(now.chat.itemId, null)
     if (result.ok && !result.ask && now?.logId === logId) now.chat?.onSuccess(result)
   } catch (e) {
     const message = e instanceof Error ? e.message : 'This run could not start.'
@@ -62,8 +67,10 @@ export const useRunStore = create<Store>((set, get) => ({
   start: async (workflow, inputs, chat) => {
     const now = get().active
     if (now && (now.status === 'running' || now.result?.ask)) return   // a finished run is replaced, not a lock (BUG-02)
+    if (now?.result && !now.result.ok) now.chat?.onReplaced?.(now.result)
     const logId = crypto.randomUUID()
     set({ active: { logId, workflow, inputs, lines: [], details: [], segment: 0, status: 'running', chat } })
+    if (chat) markRun(chat.itemId, 'started')
     await drive(set, workflow, inputs, logId)
   },
   answer: async (answer) => {
@@ -97,3 +104,8 @@ export const useRunStore = create<Store>((set, get) => ({
     }
   },
 }))
+
+setRunOrigin(() => {
+  const a = useRunStore.getState().active
+  return a?.status === 'running' ? a.chat?.path ?? null : null
+})

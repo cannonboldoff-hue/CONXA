@@ -425,7 +425,7 @@ def test_a_value_read_back_never_takes_the_name_of_an_input_on_the_same_page():
                            validation=None)
     ev = {"action": {"value": "date"}, "target": {"inner_text": "11/17/2026", "tag": "input"}, "extras": {"extract": {"source": "value"}}}
     _finish_extract_steps([date_step, read], [{}, ev])
-    assert read.value == "date_2"
+    assert read.value == "date_shown"
 
 
 def test_words_joined_only_by_reading_across_boxes_are_not_pre_ticked_as_a_check(monkeypatch):
@@ -439,3 +439,20 @@ def test_words_joined_only_by_reading_across_boxes_are_not_pre_ticked_as_a_check
     assert words_in_one_run(doc, "Today High", memo) is False
     assert words_in_one_run(doc, "High: 51 F", memo) is True
     assert words_in_one_run(doc, "Today High", {}) is True   # no recording to read keeps the old offer
+
+
+def test_a_search_result_read_on_a_new_build_is_not_tied_to_the_recorded_result():
+    # BUG-43 / UX-37: the repository that was read is data, not the way to find it, and not the value's name.
+    from conxa_compile.compiler.build import _unpin_searched_reads
+    from conxa_core.models.skill_spec import SkillStep
+
+    step = SkillStep.model_validate({
+        "action": {"action": "extract"}, "value": "result", "extract": {"source": "text"},
+        "target": {"primary_selector": 'a[href="/younghz/Markdown"]'},
+        "identity_bundle": {"signals": [{"engine": "attr", "selector": 'a[href="/younghz/Markdown"]', "durability": 0.9, "orthogonality_class": "named-attr"},
+                                        {"engine": "xpath", "selector": "//div[4]/h3[1]/a[1]", "durability": 0.01, "orthogonality_class": "structural"}],
+                            "fingerprint": {"tag": "a", "inner_text": "younghz/Markdown"}}})
+    steps = [step]
+    _unpin_searched_reads(steps, ["markdown"])
+    assert [s.selector for s in steps[0].identity_bundle.signals] == ["//div[4]/h3[1]/a[1]"]
+    assert steps[0].target["primary_selector"] == "//div[4]/h3[1]/a[1]"

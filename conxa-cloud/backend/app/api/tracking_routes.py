@@ -51,13 +51,22 @@ def _audit_runs(report: dict[str, Any]) -> None:
     The report comes from the computer, so it is as trustworthy as that computer; only codes and
     numbers are taken from it."""
     ends = [e for e in report["events"] if isinstance(e, dict) and e.get("e") in ("wf_ok", "wf_fail")]
-    if not ends:
+    # A scheduled run has no app open to say it started, so its own report does (PA-13).
+    started = any(isinstance(e, dict) and e.get("e") == "wf_start" and e.get("trig") == "scheduled" for e in report["events"])
+    if not ends and not started:
         return
     workspace_id = str(report.get("workspace_id") or "")
     who = agent_auth.find_install(workspace_id, str(report.get("uid") or "")) or {}
 
     def code(value: Any) -> str:
         return str(value or "")[:64]
+
+    actor = str(who.get("email") or "A computer with no one signed in")
+    if started and saas.claim_run_end(workspace_id, f"start-{code(report.get('run_id'))}"):
+        record_audit(workspace_id, "run_started", resource_type="workflow", user_id=code(who.get("user_id")), actor=actor,
+                     resource_id=code(report.get("workflow_id")),
+                     metadata={k: v for k, v in (("run_id", code(report.get("run_id"))), ("computer", code(who.get("device_name"))),
+                                                 ("trigger", "scheduled")) if v})
 
     for end in ends:
         if not saas.claim_run_end(workspace_id, code(report.get("run_id"))):
@@ -80,7 +89,7 @@ def _audit_runs(report: dict[str, Any]) -> None:
                                          details["kind"])
         record_audit(
             workspace_id, "run_failed" if failed else "run_ok", resource_type="workflow",
-            user_id=code(who.get("user_id")), actor=str(who.get("email") or "A computer with no one signed in"),
+            user_id=code(who.get("user_id")), actor=actor,
             resource_id=code(report.get("workflow_id")),
             metadata={k: v for k, v in details.items() if v not in (None, "")},
         )

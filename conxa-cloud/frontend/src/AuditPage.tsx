@@ -4,8 +4,9 @@ import { formatEpochDateTime, titleCase } from '@/lib/format'
 import { queryKeys } from '@/lib/queryKeys'
 
 import { useMemo, useState, type ComponentType } from 'react'
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
+import { fetchFleetHealth } from '@/api/adminApi'
 import { fetchAuditEvents, type AuditEvent, type AuditFilters } from '@/api/productApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/product/ProductPrimitives'
@@ -338,6 +339,11 @@ export function AuditPage() {
     })
   }, [action, events, search])
 
+  // The week's count of every run that did not finish, from the same numbers as the Dashboard (UX-61): the latest 200
+  // records, which this page holds, can miss most of them.
+  const weekQ = useQuery({ queryKey: ['fleet', '7d'], queryFn: () => fetchFleetHealth('7d'), retry: false })
+  const unfinished = weekQ.data ? weekQ.data.failed + weekQ.data.needed_person : null
+
   const summary = useMemo(() => {
     const uniqueUsers = new Set(events.map((event) => event.actor || event.user_id).filter(Boolean))
     const resources = new Set(events.map((event) => event.resource_type).filter(Boolean))
@@ -420,12 +426,12 @@ export function AuditPage() {
               <SummaryMetric label="Events loaded" value={String(summary.total)} detail="Latest 200 records" icon={Activity} />
               <SummaryMetric label="Actors" value={String(summary.users)} detail="People and computers" icon={UserRound} />
               <SummaryMetric
-                label="Runs that did not finish"
-                value={summary.failures === 0 ? 'None' : `${summary.failures} run${summary.failures === 1 ? '' : 's'}`}
+                label="Runs that did not finish this week"
+                value={unfinished === null ? '–' : unfinished === 0 ? 'None' : `${unfinished} run${unfinished === 1 ? '' : 's'}`}
                 detail={
                   summary.failures >= 5 && summary.knownShare !== null
                     ? `The cause is known for ${summary.knownShare}% of the failed runs. Share by week, this week first: ${summary.trend.join(' · ')}`
-                    : 'Among the latest records loaded.'
+                    : weekQ.data ? `${weekQ.data.failed} failed, ${weekQ.data.needed_person} needed a person. Same count as the Dashboard.` : ''
                 }
                 icon={Database}
               />

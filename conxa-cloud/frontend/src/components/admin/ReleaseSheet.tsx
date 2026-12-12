@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ConfirmSheet } from '@/components/admin/ConfirmSheet'
-import { fetchGroups, fetchReleaseDiff, releaseVersion } from '@/api/workflowsApi'
+import { fetchGroups, fetchReleaseDiff, fetchSkillPackVersions, releaseVersion } from '@/api/workflowsApi'
 import { diffHeadline } from '@/lib/releaseState'
 import { errorMessage } from '@/lib/apiBase'
 import { queryKeys } from '@/lib/queryKeys'
@@ -32,6 +32,9 @@ export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, vers
   // What changed against the version people have now, so the admin does not release blind (UX-09).
   const diff = useQuery({ queryKey: ['release-diff', skillSlug, version], queryFn: () => fetchReleaseDiff(skillSlug, version), enabled: open, retry: false })
   const changed = diff.data && diff.data.available ? diffHeadline(diff.data, diff.data.from_version) : null
+  // What people's own answers during a run add to it: a step to skip, a popup to answer (BUG-52).
+  const versions = useQuery({ queryKey: queryKeys.skillPackVersions(skillSlug), queryFn: () => fetchSkillPackVersions(skillSlug), enabled: open, retry: false })
+  const notes = versions.data?.versions.find((v) => v.version === version)?.popup_notes ?? []
   const release = useMutation({
     mutationFn: () => releaseVersion(skillSlug, version, groupName ? undefined : pick),
     onSuccess: () => {
@@ -60,7 +63,8 @@ export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, vers
           </p>
           {changed && <p className="text-sm text-zinc-400">What changed: {changed}. See the details in Versions.</p>}
           {/* A version nobody has released has no earlier copy to compare with yet; say so, not nothing (UX-09). */}
-          {!changed && diff.isFetched && <p className="text-sm text-zinc-400">What changed: nothing to compare yet. Its steps are in Versions.</p>}
+          {notes.map((n) => <p key={n} className="text-sm text-zinc-200">{n}</p>)}
+          {!changed && !notes.length && diff.isFetched && <p className="text-sm text-zinc-400">What changed: nothing to compare yet. Its steps are in Versions.</p>}
           {!groupName && (
             <div>
               <label htmlFor="release-group" className="mb-1 block text-xs text-zinc-400">Which group gets it?</label>

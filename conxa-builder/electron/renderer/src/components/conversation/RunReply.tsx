@@ -15,6 +15,7 @@ import { startChatRun } from '@/lib/chatRun'
 import { givenInputs } from '@/lib/runLog'
 import { useRunStore } from '@/store/runStore'
 import { useRunQueue, type Queue } from '@/store/runQueue'
+import { cutShort } from '@/lib/runMarks'
 import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
 import { Button } from '@/components/ui/button'
@@ -108,6 +109,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   return (
     <div className="space-y-2">
       <AssistantMessage ts={ts} text={`I can ${reply.tool === 'run' ? 'run' : 'schedule'} ${found.name} for you.${reply.tool === 'schedule' ? ` It would run ${reply.when}.` : ''}`} />
+      {!ran && !here && cutShort(itemId) && <p role="status" className="ml-9 text-xs text-[#8e8e8e]">{cutShort(itemId)}</p>}
       {!ran && stale && !here && (
         <div className="ml-9 flex items-center gap-3 text-xs text-[#8e8e8e]">
           <span>This request is old. Start a new run so you know what it will do.</span>
@@ -121,7 +123,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
               {files.paths.length > 3 ? `${files.paths.length} files attached.` : files.paths.map((p) => p.split(/[\\/]/).pop()).join(', ')}
             </p>
             {files.list && (
-              <Button variant="outline" size="sm" onClick={() => navigate(path(found), { state: { listPath: files.list } })}>
+              <Button variant="outline" size="sm" onClick={() => navigate(path(found), { state: { listPath: files.list, chatId } })}>
                 {files.rows ? `Run for all ${files.rows} rows` : 'Run for every row'}
               </Button>
             )}
@@ -159,7 +161,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
               void finishRun().then(() => run(inputs)).finally(() => setStarting(false))
             }}
           />
-        ) : (<>
+        ) : files?.list ? null : (<>
+        {/* With a list attached the list button is the only way on: no one-row form beside it (UX-55). */}
         <WorkflowForm workflow={found} values={values} onChange={setValues} />
         {reply.tool === 'run' && reply.check?.length ? (
           <p role="status" className="text-xs text-amber-400">
@@ -234,6 +237,7 @@ function LineCard({ reply, itemId, ts, workflows, chatId, ran, stale }: {
   return (
     <div className="space-y-2">
       <AssistantMessage ts={ts} text={intro} />
+      {cutShort(itemId) && <p role="status" className="ml-9 text-xs text-[#8e8e8e]">{cutShort(itemId)}</p>}
       <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
         <ol className="space-y-3">
           {steps.map((x, i) => (
@@ -275,7 +279,7 @@ function QueueProgress({ queue, itemId, ts }: { queue: Queue; itemId: string; ts
   const single = queue.items.length === 1
   return (
     <div className="space-y-2">
-      <AssistantMessage ts={ts} text={single ? `Waiting for its turn: ${queue.items[0].workflow.name}.` : 'Running them in the order you asked.'} />
+      <AssistantMessage ts={ts} text={single ? `${failed >= 0 ? 'Did not finish' : 'Waiting for its turn'}: ${queue.items[0].workflow.name}.` : 'Running them in the order you asked.'} />
       <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
         {!single && (
           <ol className="space-y-1.5">
@@ -290,7 +294,10 @@ function QueueProgress({ queue, itemId, ts }: { queue: Queue; itemId: string; ts
           </ol>
         )}
         {queue.waitingFor && next >= 0 && queue.items.every((i) => i.state !== 'running') && (
-          <p role="status" className="text-xs text-[#8e8e8e]">{single ? 'It' : queue.items[next].workflow.name} starts by itself when {queue.waitingFor} has finished. Computers run one workflow at a time.</p>
+          <p role="status" className="text-xs text-[#8e8e8e]">{single ? 'It' : queue.items[next].workflow.name} starts by itself when {queue.waitingFor} has finished. Computers run one workflow at a time.
+            {/* What holds it up, when that is a sign-in in another chat (BUG-29). */}
+            {active?.lines.filter((l) => l.state === 'needs_you').slice(-1).map((l) => <span key={l.key} className="block">{queue.waitingFor}: {l.text}</span>)}
+          </p>
         )}
         {next >= 0 && queue.items[next].askFirst && !queue.items[next].pressed && !queue.asking && (
           <div className="space-y-2">
@@ -304,13 +311,23 @@ function QueueProgress({ queue, itemId, ts }: { queue: Queue; itemId: string; ts
             onRunAgain={() => void retry(itemId)}
           />
         )}
+        {/* A line of one whose failed run another chat's run has since taken the place of. */}
+        {queue.asking && failed >= 0 && single && !here && (
+          <div className="space-y-2">
+            <p role="status" className="text-[var(--text-primary)]">{queue.items[failed].reason ?? 'It did not finish.'}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="brand" size="sm" onClick={() => void stopHere(itemId)}>Done</Button>
+              <Button variant="outline" size="sm" onClick={() => void retry(itemId)}>Run again</Button>
+            </div>
+          </div>
+        )}
         {queue.asking && failed >= 0 && !single && (
           <div className="space-y-2">
             <p role="status" className="text-[var(--text-primary)]">
               {queue.items[failed].workflow.name} did not finish.
               {next >= 0 ? ` I did not start ${queue.items[next].workflow.name}. Carry on with it?` : ''}
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {next >= 0 && <Button variant="brand" size="sm" onClick={() => void carryOn(itemId)}>Carry on with the next one</Button>}
               <Button variant="outline" size="sm" onClick={() => void stopHere(itemId)}>Stop here</Button>
             </div>

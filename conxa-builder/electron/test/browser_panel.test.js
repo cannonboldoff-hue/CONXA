@@ -41,6 +41,7 @@ class FakeWebContents {
   once(ev, fn) { this.handlers[ev] = fn; }
   loadURL(u) { this.url = u; return Promise.resolve(); }
   focus() { this.focused = true; }
+  isFocused() { return !!this.focused; }
   reload() { this.reloaded = "soft"; }
   reloadIgnoringCache() { this.reloaded = "hard"; }
   getURL() { return this.url; }
@@ -77,7 +78,8 @@ const panel = require("../browser_panel");
 Module._load = realLoad;
 
 const added = [];
-const win = { contentView: { addChildView: (v) => added.push(v), removeChildView: () => {} } };
+const ui = { focused: 0, focus() { this.focused += 1; } };
+const win = { contentView: { addChildView: (v) => added.push(v), removeChildView: () => {} }, webContents: ui, active: true, isFocused() { return this.active; } };
 let last = null;
 const shortcuts = [];
 panel.init(win, {
@@ -472,7 +474,32 @@ test("a test run covers its page with a transparent shield the same size as the 
   assert.deepStrictEqual(shield.bounds, RECT);
   assert.deepStrictEqual(tabView.bounds, RECT);
   assert.strictEqual(added[added.length - 1], shield, "re-added last = top-most");
-  assert.strictEqual(shield.webContents.focused, true, "keyboard focus goes to the shield, not the page");
+  assert.ok(!shield.webContents.focused, "laying the page out takes the keyboard from nobody (BUG-50)");
+});
+
+test("a page the run is driving gives the keyboard straight back to Conxa's window", async () => {
+  const { tabId } = panel.newView("sh-keys");
+  const tabView = lastPage();
+  panel.setActiveBounds("sh-keys", tabId, RECT);
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  let before = ui.focused;
+  tabView.webContents.focus(); // the run's own click hands the page the keyboard
+  tabView.webContents.handlers.focus();
+  await tick();
+  assert.strictEqual(ui.focused, before + 1);
+
+  before = ui.focused;
+  win.active = false; // the person is in another program: nothing is pulled forward
+  tabView.webContents.handlers.focus();
+  await tick();
+  win.active = true;
+  assert.strictEqual(ui.focused, before);
+
+  before = ui.focused;
+  panel.setInputOpen("sh-keys", true); // a hand-over: the person types in the page
+  tabView.webContents.handlers.focus();
+  await tick();
+  assert.strictEqual(ui.focused, before);
 });
 
 test("record and sign-in runs never get a shield: the person drives them", () => {

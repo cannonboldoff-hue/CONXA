@@ -2335,6 +2335,7 @@ def compile_skill_package(
     _deduplicate_input_bindings(steps, cleaned_events)
     apply_bindings_to_compiled_steps(steps, cleaned_events)
     _keep_read_names_off_inputs(steps)
+    _unpin_searched_reads(steps, collect_input_literal_values(cleaned_events, pol).values())
     # PROD-3: a literal entity-binding identifier detected per-step (build.py's per-step loop
     # above) can now be upgraded to a run-input reference — this needs the full, deduplicated
     # set of declared inputs across the workflow, which only exists after the two calls above.
@@ -2843,7 +2844,7 @@ def _extract_label(ev: dict[str, Any], target: dict[str, Any]) -> str:
     for anchor in ev.get("anchors") or []:
         text = str((anchor or {}).get("element") or "").strip() if isinstance(anchor, dict) else ""
         # A landmark's whole text (a menu bar read as one line) names nothing: only a short label may name the value.
-        if text and not re.search(r"\d", text) and len(text.split()) <= 3:
+        if text and not re.search(r"\d", text) and len(text.split()) <= 3 and "navigation" not in text.lower():
             return text
     # A whole paragraph or forecast read under a heading is not "the heading": it named a 7-day forecast "Washington dc" (UX-37).
     if len(own) > 60:
@@ -2861,8 +2862,11 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
     step has no effect on the page to verify."""
     # A run's input and a value it reads back must never share a name: the read would count as "produced by the run" and
     # the input would never be declared (BUG-32: a date field read back as "date" left a date step with no input).
-    taken: set[str] = {str(s.input_binding) for s in steps
-                       if s.input_binding and (s.action if isinstance(s.action, str) else str((s.action or {}).get("action") or "")) != "extract"}
+    inputs: set[str] = {str(s.input_binding) for s in steps
+                        if s.input_binding and (s.action if isinstance(s.action, str) else str((s.action or {}).get("action") or "")) != "extract"}
+    taken = set(inputs)
+    typed = [t for e in events if str((e.get("action") or {}).get("action") or "") == "type"
+             if len(t := " ".join(str((e.get("action") or {}).get("value") or "").lower().split())) >= 3]
     for step, ev in zip(steps, events):
         act = step.action if isinstance(step.action, str) else str((step.action or {}).get("action") or "")
         if act != "extract":
@@ -2881,6 +2885,9 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
         wanted = str((ev.get("action") or {}).get("value") or "") or (
             str(raw.get("label") or "").strip() or "table" if rows else _extract_label(ev, target))
+        read_words = " ".join(str(target.get("inner_text") or "").lower().split())
+        if not rows and any(t in read_words for t in typed) and not (target.get("aria_label") or extras.get("column_header")):
+            wanted = "result"   # the words read are what was searched for: the data, never the value's name (UX-37)
         if wanted.strip().lower() in _STRUCTURAL_NAMES:
             # "Header" names a part of the page, not the value (UX-23): the section's own heading does, else a plain word.
             wanted = str(extras.get("section_heading") or "").strip() or ("table" if rows else "value")
@@ -2890,6 +2897,8 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         half = len(words) // 2
         if half and len(words) == half * 2 and words[:half] == words[half:]:
             base = "_".join(words[:half])   # a name that is its owner and itself ("markdown_it_markdown_it") reads once (BUG-04)
+        if base in inputs:
+            base = f"{base}_shown"   # "date_shown" reads as what it is; "date_2" read as a second date (UX-58)
         name, n = base, 2
         while name in taken:
             name = f"{base}_{n}"
@@ -2930,11 +2939,25 @@ def _keep_read_names_off_inputs(steps: list[SkillStep]) -> None:
     for step in steps:
         if _step_action_name(step) != "extract" or str(step.value) not in inputs:
             continue
-        base, n = str(step.value), 2
-        while f"{base}_{n}" in taken:
-            n += 1
-        step.value = f"{base}_{n}"
+        base = f"{step.value}_shown"   # "date_shown" reads as what it is; "date_2" read as a second date (UX-58)
+        step.value, n = base, 2
+        while step.value in taken:
+            step.value, n = f"{base}_{n}", n + 1
         taken.add(step.value)
+
+
+def _unpin_searched_reads(steps: list[SkillStep], literals: Any) -> None:
+    """A result read after a search is never found by the recorded result's words (BUG-43). A new build keeps no input
+    default, so the editor's own unpinning, which works from defaults, never ran on it: here the typed words are known."""
+    from conxa_compile.editor.workflow_mutations import _unpin_reads
+
+    literals = list(literals)
+    for i, step in enumerate(steps):
+        if _step_action_name(step) != "extract":
+            continue
+        doc = step.model_dump()
+        if any([_unpin_reads([doc], literal) for literal in literals]):
+            steps[i] = SkillStep.model_validate(doc)
 
 
 def _looks_numeric(text: str) -> bool:

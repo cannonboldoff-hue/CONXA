@@ -995,9 +995,16 @@ at a time with a Stop button. A results file appears next to their list.
 
 **List dates and numbers; lists by themselves** (2026-12-06): when a column holds dates or numbers the person confirms how the file writes them (day/month/year and so on) before anything runs; Conxa guesses first and the AI suggestion fills the rest on request. Under the same list the person can pick a time and a folder: at that time Conxa runs the newest list there, even with Conxa closed, moves the finished list to a "done" folder, and stops with a plain reason and a notice if the columns changed or a row needs a look. It also says so plainly when the file was still being saved at that time (nothing runs; it is picked up next time), when a row was started but never finished because Conxa closed (named, to check by hand, never run again), and when a finished file cannot be moved because another program has it open.
 
+**Which way round a date is** (2026-12-13): when the file itself does not show it, a date is read the way the recorded
+date box takes it, and the list card says so. An earlier file's answer is never reused.
+
 **Untidy lists and odd column names** (2026-12-10): when a list is opened Conxa matches the columns itself, in this order: what the person chose last time (for every column still in the file), the same name, a known synonym ("Name of Assessee" for a client name), a close spelling, and what is inside the column (a column full of PANs is the PAN column). A guess that is not sure is marked "please check" and nothing runs, and nothing is scheduled, until the person says "Looks right" or picks a column. The AI button is asked only about fields Conxa could not match for sure; if it cannot be reached, Conxa's own guesses stay. Before each row runs, Conxa tidies the cells (extra and invisible spaces, capital letters in PAN and GSTIN, separators in phone numbers, the ".0" Excel adds to IDs) and says how many it changed; a password column is never touched. A row whose value still does not fit (a PAN with nine characters) is listed with the reason; the person types the right value or leaves the row out ("Leave all N rows out" too), and the results file marks left-out rows. A list that runs by itself never guesses and never skips: a missing column or an unfixed row stops it with the reason (extra or moved columns are fine).
 
 **Chat** (2026-12-05): on My workflows a person can type what they want. The app shows what their workflows are, how recent
+
+**Closing Conxa with runs waiting** (2026-12-13): on reopening, the chat card says the run was not started, or was cut
+short, and offers Run again; nothing starts by itself. A run's browser shows only in the chat that started it, and other
+chats offer "Open".
 
 **A line of runs in chat** (2026-12-12). A message that names two or more workflows one after another ("run A, then B, then C", at most 5; the same workflow may repeat with another value) becomes one card listing them, with a form for what each still needs and one "Run in this order" button. They run one at a time on this computer (`store/runQueue.ts`): the next starts only after the one before it finished well. A failure or Stop ends the line and asks "Carry on with the next one?"; nothing carries on by itself. A workflow that cannot be undone waits for the person's own press. "Auto approve" never starts a line. A single run started while another is going also waits its turn and says so.
 runs went, or the filled-in form to run or schedule one; their button does it. A line under the box says whose AI gets the
@@ -1088,5 +1095,5 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 - **Approve.** Test the workflow, then Approve. The cloud refuses if the newest test did not pass on this exact build.
 - **Sign-in.** Each group lists Google first, then its apps. Google is signed in once per computer and shared by all groups. A new computer starts with the company's app list.
 - **Sign-in runs out mid-run (watched).** Restart if nothing changed anything; otherwise sign in on the open page, press Done, and the run carries on; otherwise stop with words.
-- **Schedules.** Run now, Pause/Resume, and run when a new list arrives in a folder. A missing folder stops the run with a notice.
+- **Schedules.** Run now, Pause/Resume, and run when a new list arrives in a folder. A missing folder stops the run with a notice. A folder list that ran, or could not, is listed under Recent runs and said in a notice (2026-12-13).
 - **Updates.** A quiet "Restart and update" banner; never during a run, recording or test.

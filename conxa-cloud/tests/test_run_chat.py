@@ -182,3 +182,9 @@ def test_chat_when_the_ai_is_down_says_so_in_plain_words(monkeypatch, tmp_path):
         App().cmd_run_chat({"message": "pay INV-7"}, "1")
     assert err.value.code == "ai_unavailable" and err.value.message.startswith("The AI is not answering right now.")
     assert "proxy" not in err.value.message and "LLM" not in err.value.message
+
+
+def test_every_date_in_a_file_is_a_list_not_a_timetable():
+    flows = [{"name": "QA r6 Date"}]
+    assert run_chat.match_name("Run QA r6 Date for every date in this file", flows) == 0
+    assert run_chat.match_name("Run QA r6 Date every Monday", flows) is None

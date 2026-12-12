@@ -25,7 +25,7 @@ export function MyWorkflowRunPage() {
   const listQ = useQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false), staleTime: 5 * 60_000, retry: false })
   const workflow = listQ.data?.workflows.find((w) => w.workspace_id === workspaceId && w.skill === skill)
   const key = workflowKey({ workspace_id: workspaceId, skill })
-  const carried = useLocation().state as { listPath?: string; listAuto?: boolean } | null
+  const carried = useLocation().state as { listPath?: string; listAuto?: boolean; chatId?: string } | null
   const active = useRunStore((s) => s.active)
   const start = useRunStore((s) => s.start)
   const runInChat = useRunInChat()
@@ -51,10 +51,11 @@ export function MyWorkflowRunPage() {
   }
 
   const here = active && workflowKey(active.workflow) === key
-  const other = active && !here ? active : null
+  // Only a run that is still going holds the list back: a finished one waiting for "Done" is not a lock (BUG-02).
+  const other = active && !here && (active.status === 'running' || active.result?.ask) ? active : null
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 overflow-y-auto p-6">
+    <div className="mx-auto h-full w-full max-w-2xl space-y-4 overflow-y-auto p-6">
       <PageHeader title={workflow.name} onBack={() => navigate('/my-workflows')} />
       {workflow.description && <p className="text-sm text-[#a3a3a3]">{workflow.description}</p>}
       {here ? (
@@ -83,7 +84,8 @@ export function MyWorkflowRunPage() {
               Schedule
             </Button>
           </div>
-          {list && !other && <ListRunner workflow={workflow} initialPath={carried?.listPath} auto={carried?.listAuto} />}
+          {list && other && <p role="status" className="text-sm text-[#a3a3a3]">{other.workflow.name} is running. The list can start when it has finished.</p>}
+          {list && !other && <ListRunner workflow={workflow} initialPath={carried?.listPath} auto={carried?.listAuto} chatId={carried?.chatId} />}
         </>
       )}
     </div>

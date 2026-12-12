@@ -83,10 +83,10 @@ export function ImpactPage() {
             <section aria-label="Saved" className="space-y-6">
               <p className="text-xl text-zinc-400">In the last {SPAN[range]} Conxa saved your team</p>
               <div className="grid gap-8 sm:grid-cols-2">
-                <div><p className="text-5xl font-semibold tabular-nums text-zinc-50">{hours(d.hours_saved)} hours</p><p className="mt-1 text-sm text-zinc-400">of work done</p></div>
+                <div><p className="text-5xl font-semibold tabular-nums text-zinc-50">{hours(d.hours_saved)} {hours(d.hours_saved) === '1' ? 'hour' : 'hours'}</p><p className="mt-1 text-sm text-zinc-400">of work done</p></div>
                 <div><p className="text-5xl font-semibold tabular-nums text-zinc-50">{money(d.value_amount, d.currency)}</p><p className="mt-1 text-sm text-zinc-400">at {money(d.hourly_rate, d.currency)} an hour</p></div>
               </div>
-              <p className="text-sm text-zinc-400">{d.runs_worked.toLocaleString('en-IN')} runs counted{d.runs_uncounted ? ` (${d.runs_uncounted.toLocaleString('en-IN')} more worked but have no by-hand time set)` : ''} · {hours(d.hours_per_day)} hours a day on average</p>
+              <p className="text-sm text-zinc-400">{d.runs_worked.toLocaleString('en-IN')} runs counted{d.runs_uncounted ? ` (${d.runs_uncounted.toLocaleString('en-IN')} more worked but have no by-hand time set)` : ''} · {hours(d.hours_per_day)} {hours(d.hours_per_day) === '1' ? 'hour' : 'hours'} a day on average</p>
               <div className="flex items-center gap-4"><Sparkline values={d.monthly.map((m) => m.hours)} width={320} height={40} color="currentColor" className="text-zinc-400" /><p className="text-sm text-zinc-300">Saved per month</p></div>
             </section>
 

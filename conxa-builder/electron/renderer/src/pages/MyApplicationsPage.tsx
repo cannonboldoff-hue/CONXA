@@ -30,7 +30,7 @@ export function MyApplicationsPage() {
   const groups = q.data?.groups ?? []
   const signing = (row: Row, app: App) => signIn.isPending && signIn.variables?.app.id === app.id && signIn.variables.row === row
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 overflow-y-auto p-6">
+    <div className="mx-auto h-full w-full max-w-2xl space-y-4 overflow-y-auto p-6">
       <PageHeader title="My applications" />
       {signIn.data && !signIn.data.signed_in && signIn.data.message && (
         <p className="text-sm text-[#8e8e8e]">{signIn.data.message}</p>
