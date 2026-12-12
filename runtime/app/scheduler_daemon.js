@@ -236,6 +236,19 @@ function _dataDir() {
   return process.env.CONXA_DATA_DIR || require("./host_bridge").env().dataDir;
 }
 
+const HISTORY_MAX = 200;
+// What each finished scheduled run said, kept on this computer so the app's Recent runs can show it (BUG-36). The same
+// fields the app writes for a run started by hand; the newest first, the oldest dropped past HISTORY_MAX.
+function appendRunHistory(file, entry, max = HISTORY_MAX) {
+  let rows = [];
+  try { const read = JSON.parse(fs.readFileSync(file, "utf8")); if (Array.isArray(read)) rows = read; } catch (_) {}
+  rows = [entry, ...rows.filter((r) => !(entry.run_id && r.run_id === entry.run_id))].slice(0, max);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(rows));
+  fs.renameSync(tmp, file);
+}
+
 function start(opts = {}) {
   const dataDir = opts.dataDir || _dataDir();
   const baseDir = path.join(dataDir, "scheduler");
@@ -243,6 +256,7 @@ function start(opts = {}) {
   const commandsDir = path.join(baseDir, "commands");
   const stateFile = path.join(baseDir, "state.json");
   const queueFile = path.join(baseDir, "queue.json");
+  const historyFile = path.join(baseDir, "history.json");
   const daemonLockFile = path.join(baseDir, "daemon.lock");
   const locksDir = path.join(dataDir, "locks");
 
@@ -474,6 +488,14 @@ function start(opts = {}) {
         patch.next_run_at = next ? next.toISOString() : null;
       }
       await store.update(id, patch);
+      if (status === "completed" || status === "failed") {
+        try {
+          appendRunHistory(historyFile, {
+            at: Date.parse(startedAt) / 1000, workspace_id: schedule.workspace_id || "", skill: schedule.slug,
+            ok: status === "completed", message: String(text).trim().slice(0, 2000), run_id: runId || "", scheduled: true,
+          });
+        } catch (e) { log("warn", "history_write_failed", { error: e.message }); }
+      }
       if (status === "failed") notify(scheduledFailureNote(schedule), log);
     } catch (e) {
       log("error", "scheduled_run_error", { schedule_id: id, slug: schedule.slug, error: e.message });
@@ -667,4 +689,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, waitingDecision, parkedRunId, submittedResume, start, fileLock };
+module.exports = { appendRunHistory, computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, waitingDecision, parkedRunId, submittedResume, start, fileLock };

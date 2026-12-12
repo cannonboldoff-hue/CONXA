@@ -217,6 +217,8 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
         "You pick one tool for a person who runs saved workflows. Reply with one JSON object and nothing else. "
         'Tools: {"tool":"list"} to show their workflows; {"tool":"status"} to show how recent runs went; '
         '{"tool":"run","workflow":<number>,"inputs":{<input name>:<value from the message>}}; '
+        '{"tool":"run_many","runs":[{"workflow":<number>,"inputs":{...}}, ...]} when the person asks for two or more runs one after another, '
+        'in the order said (the same workflow may come again with another value; at most 5); '
         '{"tool":"schedule","workflow":<number>,"inputs":{...},"cron":"<minute hour day month weekday>"}; '
         '{"tool":"help"} for anything else. '
         "Use only workflow numbers and input names from the list. Never invent a value the person did not give."
