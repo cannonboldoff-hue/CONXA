@@ -11,6 +11,8 @@ import { Stepper } from '@/components/admin/Stepper'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { useMe } from '@/settings/useMe'
 import { ApiError, errorMessage } from '@/lib/apiBase'
 import { queryKeys } from '@/lib/queryKeys'
 import { canSubmit, confirmSentence, withBuildInRun } from '@/approvals/accessRules'
@@ -26,6 +28,7 @@ type State = {
   email: string
   run: string[]
   build: string[]
+  admin: boolean
   errors: Record<string, string>
   result?: PersonV2 & { invite_sent: boolean }
 }
@@ -33,7 +36,7 @@ type Action =
   | { type: 'set'; patch: Partial<State> }
   | { type: 'reset' }
 
-const empty: State = { step: 1, first: '', last: '', email: '', run: [], build: [], errors: {} }
+const empty: State = { step: 1, first: '', last: '', email: '', run: [], build: [], admin: false, errors: {} }
 const reducer = (s: State, a: Action): State => (a.type === 'reset' ? empty : { ...s, ...a.patch })
 
 function loadDraft(): State {
@@ -47,6 +50,7 @@ function loadDraft(): State {
 
 export function AddPersonForm() {
   const qc = useQueryClient()
+  const { me } = useMe()
   const [s, dispatch] = useReducer(reducer, empty)
   const [ready, setReady] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
@@ -77,7 +81,9 @@ export function AddPersonForm() {
   const names = Object.fromEntries(groups.map((g) => [g.group_id, g.name]))
   const existing = people.data?.people.find((p) => p.email.toLowerCase() === s.email.trim().toLowerCase())
 
-  const sentence = confirmSentence({ first: s.first.trim(), last: s.last.trim(), email: s.email.trim(), run: s.run, build: s.build, names })
+  const sentence = s.admin
+    ? `Invite ${s.first.trim()} ${s.last.trim()} (${s.email.trim()}) as an admin of ${me?.workspace.name ?? 'your company'}. They can do everything you can: release workflows, add and remove people, choose the AI and manage billing. This is recorded in the audit log.`
+    : confirmSentence({ first: s.first.trim(), last: s.last.trim(), email: s.email.trim(), run: s.run, build: s.build, names })
 
   const add = useMutation({
     mutationFn: () =>
@@ -85,9 +91,10 @@ export function AddPersonForm() {
         email: s.email.trim(),
         first_name: s.first.trim(),
         last_name: s.last.trim(),
-        run_groups: withBuildInRun(s.run, s.build),
-        build_groups: s.build,
+        run_groups: s.admin ? [] : withBuildInRun(s.run, s.build),
+        build_groups: s.admin ? [] : s.build,
         confirm_text: sentence,
+        admin: s.admin,
       }),
     onSuccess: (r) => {
       sessionStorage.removeItem(DRAFT)
@@ -100,6 +107,7 @@ export function AddPersonForm() {
       if (code === 'email_is_admin')
         set({ step: 1, errors: { email: 'This email already runs its own Conxa company. Ask them to use a different email, or invite another address.' } })
       else if (code === 'email_exists') set({ step: 1, errors: { email: 'This person already has access. Find them in the list on the right.' } })
+      else if (code === 'email_is_employee') set({ step: 1, errors: { email: 'This email already works for another company on Conxa, so it cannot be an admin here. Use a different email.' } })
       else if (code === 'group_not_found') {
         set({ step: 2, errors: { groups: 'A group you picked no longer exists. Pick again.' } })
         groupsQ.refetch()
@@ -118,7 +126,7 @@ export function AddPersonForm() {
     if (!s.email.trim()) errors.email = 'Please add their email.'
     else if (!EMAIL.test(s.email.trim())) errors.email = 'That does not look like an email address.'
     if (Object.keys(errors).length || existing) return set({ errors })
-    set({ errors: {}, step: 2 })
+    set({ errors: {}, step: s.admin ? 3 : 2 })   // an admin holds every group: nothing to pick
     headRef.current?.focus()
   }
 
@@ -193,6 +201,13 @@ export function AddPersonForm() {
               {existing.first_name || existing.email} already has access. Change their access in the list on the right.
             </p>
           )}
+          <div className="flex items-start gap-3">
+            <Switch id="add-admin" checked={s.admin} onCheckedChange={(admin) => set({ admin })} className="mt-0.5" />
+            <div className="space-y-0.5">
+              <Label htmlFor="add-admin">Make this person an admin</Label>
+              <p className="text-xs text-zinc-400">They can do everything you can: release workflows, add and remove people, choose the AI and manage billing.</p>
+            </div>
+          </div>
           <Button type="submit" disabled={!!existing} className="min-h-11 bg-cyan-400 text-black hover:bg-cyan-300 sm:min-h-8">Next</Button>
         </form>
       )}
@@ -233,7 +248,7 @@ export function AddPersonForm() {
             <p role="alert" className="text-sm text-red-300">{serverError}</p>
           )}
           <div className="flex gap-2">
-            <Button variant="ghost" className="min-h-11 sm:min-h-8" onClick={() => set({ step: 2 })}>Back</Button>
+            <Button variant="ghost" className="min-h-11 sm:min-h-8" onClick={() => set({ step: s.admin ? 1 : 2 })}>Back</Button>
             <Button disabled={add.isPending} className="min-h-11 bg-cyan-400 text-black hover:bg-cyan-300 sm:min-h-8" onClick={() => add.mutate()}>
               {add.isPending ? 'Sending…' : serverError ? 'Try again' : 'Confirm and send invitation'}
             </Button>

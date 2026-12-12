@@ -59,6 +59,8 @@ export function ReleaseSheet({ open, onOpenChange, skillSlug, workflowName, vers
               : 'Every computer in the group gets it at its next sync.'}
           </p>
           {changed && <p className="text-sm text-zinc-400">What changed: {changed}. See the details in Versions.</p>}
+          {/* A version nobody has released has no earlier copy to compare with yet; say so, not nothing (UX-09). */}
+          {!changed && diff.isFetched && <p className="text-sm text-zinc-400">What changed: nothing to compare yet. Its steps are in Versions.</p>}
           {!groupName && (
             <div>
               <label htmlFor="release-group" className="mb-1 block text-xs text-zinc-400">Which group gets it?</label>

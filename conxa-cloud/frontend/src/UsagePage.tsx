@@ -14,7 +14,7 @@ const VIEWS = [
   { key: 'channel', label: 'By app' },
 ] as const
 
-const CHANNELS: Record<string, string> = { studio: 'Building', chat: 'Chat and lists', compile: 'Compiling' }
+const CHANNELS: Record<string, string> = { studio: 'Building', chat: 'Chat and lists', compile: 'Compiling (not counted in your allowance)' }
 
 const millions = (tokens: number) =>
   tokens >= 100_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : tokens.toLocaleString()

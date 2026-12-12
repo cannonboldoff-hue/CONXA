@@ -191,9 +191,16 @@ export type AddPersonBody = {
   run_groups: string[]
   build_groups: string[]
   confirm_text: string
+  admin?: boolean
 }
 export const addPerson = (body: AddPersonBody) =>
   send<PersonV2 & { invite_sent: boolean }>('/people', 'POST', body)
+export const makeAdmin = (email: string, confirm_text: string) =>
+  send<PersonV2>(`/people/${e(email)}/make-admin`, 'POST', { confirm_text })
+export const removeAdmin = (
+  email: string,
+  body: { run_groups: string[]; build_groups: string[]; confirm_text: string },
+) => send<PersonV2>(`/people/${e(email)}/remove-admin`, 'POST', body)
 export const changePersonAccess = (
   email: string,
   body: { run_groups: string[]; build_groups: string[]; confirm_text: string },

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
-import { fetchPeopleV2, removePerson, resendInvitation, type PersonV2 } from '@/api/adminApi'
+import { fetchPeopleV2, makeAdmin, removePerson, resendInvitation, type PersonV2 } from '@/api/adminApi'
 import { fetchGroups } from '@/api/workflowsApi'
 import { ConfirmSheet } from '@/components/admin/ConfirmSheet'
 import { ErrorBlock } from '@/components/admin/ErrorBlock'
@@ -31,6 +31,7 @@ export function PeopleList() {
   const [waiting, setWaiting] = useState(false)
   const [edit, setEdit] = useState<PersonV2 | null>(null)
   const [remove, setRemove] = useState<{ p: PersonV2; invited: boolean } | null>(null)
+  const [promote, setPromote] = useState<PersonV2 | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const groups = useMemo(
@@ -60,7 +61,17 @@ export function PeopleList() {
     onError: (e) => setError(errorMessage(e)),
   })
 
+  const doPromote = useMutation({
+    mutationFn: ({ p, text }: { p: PersonV2; text: string }) => makeAdmin(p.email, text),
+    onSuccess: () => { setPromote(null); qc.invalidateQueries({ queryKey: ['people'] }) },
+    onError: (e) => setError(errorMessage(e)),
+  })
+
   const company = me?.workspace.name ?? 'your company'
+  const myEmail = me?.user.email?.toLowerCase()
+  const promoteText = promote
+    ? `Make ${fullName(promote)} an admin of ${company}? They will be able to do everything you can: release workflows, add and remove people, choose the AI and manage billing. This is recorded in the audit log.`
+    : ''
   const removeText = remove
     ? remove.invited
       ? `Cancel ${remove.p.first_name || remove.p.email}’s invitation? The link in their email stops working.`
@@ -111,7 +122,7 @@ export function PeopleList() {
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="flex flex-wrap items-center gap-2 text-sm text-zinc-100">
                   {fullName(p)}
-                  {p.is_admin && <span className="rounded bg-white/[0.06] px-1.5 text-[11px] text-zinc-300">You · Admin</span>}
+                  {p.is_admin && <span className="rounded bg-white/[0.06] px-1.5 text-[11px] text-zinc-300">{p.email.toLowerCase() === myEmail ? 'You · Admin' : 'Admin'}</span>}
                   {p.status === 'invited' && <span className="rounded bg-white/[0.06] px-1.5 text-[11px] text-zinc-300">Waiting to join</span>}
                 </p>
                 <p className="truncate text-xs text-zinc-400">{p.email}</p>
@@ -125,7 +136,7 @@ export function PeopleList() {
                   {p.status === 'invited' ? `Invited ${p.invited_at ? ago(p.invited_at) : ''}` : p.last_seen ? `Last seen ${ago(p.last_seen)}` : ''}
                 </p>
               </div>
-              {!p.is_admin && (
+              {p.email.toLowerCase() !== myEmail && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="size-11 md:size-8" aria-label={`Actions for ${fullName(p)}`}><MoreHorizontal aria-hidden /></Button>
@@ -133,7 +144,14 @@ export function PeopleList() {
                   <DropdownMenuContent>
                     {p.status === 'active' ? (
                       <>
-                        <DropdownMenuItem onSelect={() => setEdit(p)}>Change access…</DropdownMenuItem>
+                        {p.is_admin ? (
+                          <DropdownMenuItem onSelect={() => setEdit(p)}>Remove admin rights…</DropdownMenuItem>
+                        ) : (
+                          <>
+                            <DropdownMenuItem onSelect={() => setEdit(p)}>Change access…</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => { setError(null); setPromote(p) }}>Make admin…</DropdownMenuItem>
+                          </>
+                        )}
                         <DropdownMenuItem destructive onSelect={() => { setError(null); setRemove({ p, invited: false }) }}>Remove from company…</DropdownMenuItem>
                       </>
                     ) : (
@@ -151,6 +169,16 @@ export function PeopleList() {
       )}
 
       <EditAccessDialog person={edit} groups={groups} onClose={() => setEdit(null)} />
+      <ConfirmSheet
+        open={!!promote}
+        onOpenChange={(o) => { if (!o) setPromote(null) }}
+        title="Make this person an admin?"
+        sentence={promoteText}
+        confirmLabel="Make admin"
+        pending={doPromote.isPending}
+        error={error}
+        onConfirm={() => promote && doPromote.mutate({ p: promote, text: promoteText })}
+      />
       <ConfirmSheet
         open={!!remove}
         onOpenChange={(o) => { if (!o) setRemove(null) }}
