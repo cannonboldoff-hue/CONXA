@@ -203,9 +203,12 @@ class CloudSyncMixin:
                     raise
                 done = {"state": "done", "downloaded": 0, "last_at": int(time.time() * 1000)}
             # One line per sync in the local log: counts and time only, never a name or a value.
-            logger.info("sync done uploaded=%s downloaded=%s failed=%s conflicts=%s ms=%d", done.get("uploaded"),
-                        done.get("downloaded"), len(done.get("failed") or []), len(done.get("conflicts") or []),
-                        int((time.time() - started) * 1000))
+            took = time.time() - started
+            # A slow one is a warning so it shows in "Copy diagnostics": info lines are not kept (UX-13).
+            logger.log(logging.WARNING if took > 60 else logging.INFO,
+                       "sync done uploaded=%s downloaded=%s failed=%s conflicts=%s requests=%s ms=%d", done.get("uploaded"),
+                       done.get("downloaded"), len(done.get("failed") or []), len(done.get("conflicts") or []),
+                       done.get("requests"), int(took * 1000))
             try:  # the company's app lists: take what is missing here, send what is new here
                 from conxa_compile import shared_google
 

@@ -175,3 +175,18 @@ def test_run_chat_note_is_kept_in_the_chat(monkeypatch):
     app.cmd_run_chat_note({"chat_id": chat["id"], "text": "Raise issue finished."}, "1")
     items = ts.read_raw(f"chat:{chat['id']}")
     assert [(i["kind"], i["text"]) for i in items] == [("assistant_message", "Raise issue finished.")]
+
+
+def test_a_message_is_kept_when_conxa_closes_before_the_ai_answers(monkeypatch):
+    """BUG-55: the chat came back empty, because nothing was written until the answer arrived."""
+    app = _app(monkeypatch, [])
+
+    def closed(*_a, **_k):
+        raise SystemExit
+
+    app._ask_running_ai = closed
+    chat = ts.create_chat("New chat", "run")
+    with pytest.raises(SystemExit):
+        app.cmd_run_chat({"message": "pay INV-7", "chat_id": chat["id"]}, "1")
+    assert [(i["kind"], i["text"]) for i in ts.read_raw(f"chat:{chat['id']}")] == [("user_message", "pay INV-7")]
+    assert next(c for c in ts.list_chats() if c["id"] == chat["id"])["title"] != "New chat"

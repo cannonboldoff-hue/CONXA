@@ -6,6 +6,7 @@ import json
 import re
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -323,20 +324,22 @@ class MyWorkflowsMixin:
         message = str(payload.get("message") or "").strip()
         if not message:
             raise _CommandError("empty", "Type what you want to do.")
+        # Written before anything is asked: Conxa closed while the AI thinks must not lose what was typed (BUG-55).
+        answered = self._save_run_turn(payload.get("chat_id"), message)
         goes_to = self._chat_goes_to()
         flows = cr.installed_workflows(cr.home() / ".conxa")
         if not flows:
-            self._save_run_turn(payload.get("chat_id"), message, {"tool": "list"})
+            answered({"tool": "list"})
             return {"reply": {"tool": "list"}, "goes_to": goes_to}
         try:
             answer = self._ask_running_ai(run_chat.payload(message, flows, self._run_history()))
         except CloudUnreachable as exc:
             said = plain_ai_error(exc)
-            self._save_run_turn(payload.get("chat_id"), message, None, said)  # the thread says it too, not only a pop-up
+            answered(None, said)  # the thread says it too, not only a pop-up
             raise _CommandError("ai_unavailable", said) from exc
         except RuntimeError as exc:   # out of allowance, or the plan does not include it
             said = "The AI could not be used just now. The forms below still work."
-            self._save_run_turn(payload.get("chat_id"), message, None, said)
+            answered(None, said)
             raise _CommandError("ai_unavailable", said) from exc
         reply = run_chat.read(answer, flows)
         if reply["tool"] == "help" and (said := run_chat.match_name(message, flows)) is not None:
@@ -367,7 +370,7 @@ class MyWorkflowsMixin:
                 reply["missing"] = [n for n in reply["missing"] if n not in reply["inputs"]]
                 if reply["files"].get("read"):
                     reply["files"]["goes_to"] = "your company's AI" if self._running_ai() is not None else "Conxa's AI"
-        self._save_run_turn(payload.get("chat_id"), message, reply)
+        answered(reply)
         return {"reply": reply, "goes_to": goes_to}
 
     def cmd_run_chat_note(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
@@ -432,27 +435,39 @@ class MyWorkflowsMixin:
             raise _CommandError("ai_unavailable", "The AI could not be used just now. Fill the fields yourself.") from exc
         return {"values": run_files.merge(replies, fields)}
 
-    def _save_run_turn(self, chat_id: Any, message: str, reply: dict[str, Any] | None, text: str = "") -> None:
-        """Keep both turns of a Chat-tab chat on this computer (never synced), and name the chat after its first
-        message. The model is sent exactly what it was sent before: history is for the person, not the AI."""
+    def _save_run_turn(self, chat_id: Any, message: str) -> Callable[..., None]:
+        """Keep a Chat-tab turn on this computer (never synced): the person's words now, and Conxa's answer through the
+        function returned. The chat is named after its first message. The model is sent exactly what it was sent
+        before: history is for the person, not the AI."""
         from conxa_compile.conversation import thread_store as ts
 
+        def unsaved(reply: dict[str, Any] | None = None, text: str = "") -> None:
+            return None
+
         if not chat_id:
-            return
+            return unsaved
         try:
             thread = f"chat:{chat_id}"
             ts.parse_thread_id(thread)
             chat = next((c for c in ts.list_chats() if c.get("id") == chat_id), None)
             if chat is None:
-                return
+                return unsaved
             first = not any(i.get("kind") == "user_message" for i in ts.read_raw(thread))
             ts.append(thread, "user_message", text=message)
-            ts.append(thread, "assistant_message", text=text, **({"reply": reply} if reply is not None else {}))
             ts.touch_chat(chat_id, title=ts.title_from(message) if chat.get("title") == "New chat" else None)
-            if first and chat.get("mode") == "run" and not chat.get("title_locked"):
-                threading.Thread(target=self._auto_title, args=(chat_id, message), daemon=True).start()
         except (ValueError, OSError):
-            pass  # history is a convenience; the reply still goes back
+            return unsaved  # history is a convenience; the reply still goes back
+
+        def answered(reply: dict[str, Any] | None = None, text: str = "") -> None:
+            try:
+                ts.append(thread, "assistant_message", text=text, **({"reply": reply} if reply is not None else {}))
+                ts.touch_chat(chat_id)
+                if first and chat.get("mode") == "run" and not chat.get("title_locked"):
+                    threading.Thread(target=self._auto_title, args=(chat_id, message), daemon=True).start()
+            except (ValueError, OSError):
+                pass
+
+        return answered
 
     def _auto_title(self, chat_id: str, message: str) -> None:
         """A 3 to 6 word name for a chat from its first message. Any failure keeps the cut-off first words.

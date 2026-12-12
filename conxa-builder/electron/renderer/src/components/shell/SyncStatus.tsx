@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { myWorkflows } from '@/api/myWorkflowsApi'
@@ -30,7 +30,15 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
   const [pulling, setPulling] = useState(false)
   const [problem, setProblem] = useState('')
 
-  const run = useCallback(async () => {
+  const going = useRef(false)
+  const again = useRef(false)
+  const run = useCallback(async function sync() {
+    // Asked while one is going: what changed may already be behind it, so one more follows (UX-13).
+    if (going.current) {
+      again.current = true
+      return
+    }
+    going.current = true
     setProgress({ done: 0, total: 0 })
     try {
       const next = await syncNow()
@@ -47,7 +55,12 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
     } catch {
       setResult({ state: 'offline' })
     } finally {
+      going.current = false
       setProgress(null)
+      if (again.current) {
+        again.current = false
+        void sync()
+      }
     }
   }, [queryClient])
 

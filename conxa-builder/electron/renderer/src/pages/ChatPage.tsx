@@ -12,6 +12,7 @@ import { errorMessage } from '@/api/workflowApi'
 import { startChatRun } from '@/lib/chatRun'
 import { useRunStore } from '@/store/runStore'
 import { useRunQueue } from '@/store/runQueue'
+import { holdsTurn } from '@/lib/runQueue'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
@@ -25,6 +26,9 @@ const RUN_STARTERS = [
 ]
 
 type Starter = { title: string; body: string; text: string; Icon: typeof Play }
+
+/** Chats whose message is being answered right now. Outside the page, so leaving and coming back does not lose it. */
+const asking = new Set<string>()
 
 function Starters({ items, heading, fill }: { items: Starter[]; heading: string; fill: (t: string) => void }) {
   return (
@@ -68,6 +72,7 @@ export function ChatPage() {
   }))
   const threadId = chatId ? `chat:${chatId}` : null
   const loaded = useThreadStore((s) => selectThread(threadId)(s).loaded)
+  const lastKind = useThreadStore((s) => { const all = selectThread(threadId)(s).items; return all[all.length - 1]?.kind })
   const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
   const chat = chatsQ.data?.chats.find((c) => c.id === chatId)
   const title = chat?.title ?? 'Chat'
@@ -97,8 +102,7 @@ export function ChatPage() {
     const flow = flows.workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
     if (!flow) return
     // Another run is going: this one waits its turn and says so, instead of staying a card that did nothing (BUG-39).
-    const a = useRunStore.getState().active
-    if (a && (a.status === 'running' || a.result?.ask)) useRunQueue.getState().begin(itemId, chatId, [{ workflow: flow, inputs: values, askFirst: false }])
+    if (holdsTurn(useRunStore.getState().active)) useRunQueue.getState().begin(itemId, chatId, [{ workflow: flow, inputs: values, askFirst: false }])
     else startChatRun(qc, chatId, itemId, flow, values)
   }, [navigate, qc, chatId])
 
@@ -106,6 +110,7 @@ export function ChatPage() {
     if (!threadId || !chatId) return
     const t = useThreadStore.getState()
     const local = `local-${Date.now()}`
+    asking.add(chatId)
     t.onItem(threadId, { id: local, ts: new Date().toISOString(), kind: 'user_message', text })
     let reply: ChatReply | undefined
     try {
@@ -116,6 +121,7 @@ export function ChatPage() {
     } finally {
       t.onItem(threadId, { id: `retract-${local}`, ts: '', kind: 'retract', ids: [local] })
       await t.load(threadId)
+      asking.delete(chatId)
       void qc.invalidateQueries({ queryKey: ['chats'] })
     }
     const card = selectThread(threadId)(useThreadStore.getState()).items.filter((i) => i.reply).pop()
@@ -176,6 +182,9 @@ export function ChatPage() {
             onSend={threadId ? sendRun : startChat}
             noEdit
             approval={{ auto, setAuto }}
+            tail={chatId && lastKind === 'user_message' && !asking.has(chatId)
+              ? <p role="status" className="text-xs text-[var(--text-meta)]">This message got no answer. Nothing was run. Send it again.</p>
+              : null}
             centerWhenEmpty
             placeholder="What do you need done?"
             empty={

@@ -343,3 +343,40 @@ def test_a_draft_stays_with_its_author_until_it_is_approved(world):
     revisions = client.get("/api/v1/studio-sync/bundles/workflow:" + wid + "/revisions",
                            headers={"Authorization": "Bearer sam@x.test|member|studio"}).json()
     assert revisions["rev"] >= 3 and [h["rev"] for h in revisions["history"]] == sorted((h["rev"] for h in revisions["history"]), reverse=True)
+
+
+def _counting(world: World, machine: str, calls: list, fail_after_manifest: bool = False) -> StudioSync:
+    world.on(machine)
+    real = world.api("sam@x.test", machine)
+
+    def call(path: str, **kwargs):
+        calls.append(path)
+        if fail_after_manifest and not path.endswith("/manifest"):
+            raise _CommandError("cloud_unreachable", "timed out")
+        return real(path, **kwargs)
+
+    return StudioSync(call, "u_sam")
+
+
+def test_a_file_the_cloud_already_holds_is_not_offered_again(world):
+    """UX-13: saving one small change asked the cloud about every file of the workflow."""
+    _make_workflow(world)
+    world.sync("a")
+    (settings.data_dir / "sessions" / "sess_1" / "events.jsonl").write_text('{"n":2}\n', encoding="utf-8")
+    calls: list = []
+    result = _counting(world, "a", calls).run()
+    assert result["uploaded"] == 1 and not result["failed"]
+    assert sum(c.endswith("/files/target") for c in calls) == 1 and result["requests"] == len(calls)
+
+
+def test_sync_stops_when_the_cloud_keeps_not_answering(world):
+    """UX-13: each of about fifty items waited out its own timeout."""
+    _make_workflow(world)
+    for name in ("One", "Two", "Three", "Four"):
+        world.on("a")
+        create_group(name)
+    calls: list = []
+    with pytest.raises(_CommandError) as refused:
+        _counting(world, "a", calls, fail_after_manifest=True).run()
+    assert refused.value.code == "cloud_unreachable"
+    assert len(calls) == 4  # the list, then three tries

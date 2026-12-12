@@ -91,6 +91,7 @@ panel.init(win, {
 // view added" is not always the page.
 const lastPage = () => added.filter((v) => !String(v.webContents.url).startsWith("about:blank?conxa_shield")).pop();
 const lastMetrics = (wc) => wc.commands.filter((c) => c.method === "Emulation.setDeviceMetricsOverride").pop();
+const lastZoom = (wc) => wc.zooms[wc.zooms.length - 1];
 
 test("a test run is unchanged: no emulation, the view fills the panel's rect", () => {
   const { tabId } = panel.newView("t1");
@@ -101,11 +102,12 @@ test("a test run is unchanged: no emulation, the view fills the panel's rect", (
   assert.strictEqual(view.webContents.commands.length, 0);
 });
 
-test("a fixed-viewport run emulates 1280x720 at DPR 1 from its first tab", () => {
+test("a fixed-viewport run is zoomed, never overridden, from its first tab", () => {
   panel.newView("rec", { kind: "record", viewport: { width: 1280, height: 720 } });
   const wc = added[added.length - 1].webContents;
   assert.strictEqual(last.meta.kind, "record");
-  assert.deepStrictEqual(lastMetrics(wc).params, { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false, scale: 1 });
+  assert.strictEqual(lastZoom(wc), 1);
+  assert.strictEqual(lastMetrics(wc), undefined);
   assert.deepStrictEqual(panel.scaleOf("rec"), { scale: 1, width: 1280, height: 720 });
 });
 
@@ -115,7 +117,9 @@ test("a narrow panel letterboxes the view, centres it and shrinks the page by th
   panel.setActiveBounds("rec", tabId, { x: 100, y: 50, width: 640, height: 600 });
   // s = min(640/1280, 600/720, 1) = 0.5 -> 640x360, centred vertically in the 600px rect.
   assert.deepStrictEqual(view.bounds, { x: 100, y: 170, width: 640, height: 360 });
-  assert.strictEqual(lastMetrics(view.webContents).params.scale, 0.5);
+  assert.strictEqual(lastZoom(view.webContents), 0.5);
+  // BUG-21: an override's `scale` is not applied to the person's clicks inside a cross-site frame.
+  assert.strictEqual(lastMetrics(view.webContents), undefined);
   assert.deepStrictEqual(panel.scaleOf("rec"), { scale: 0.5, width: 1280, height: 720 });
   // A panel larger than the page never enlarges it.
   panel.setActiveBounds("rec", tabId, { x: 0, y: 0, width: 2000, height: 1200 });
@@ -139,7 +143,7 @@ test("a site-opened popup is adopted as a tab with its opener, at the run's size
   assert.strictEqual(chromiumMade.attached, false, "no debugger before the popup's first page");
   chromiumMade.handlers["did-navigate"]();
   await new Promise((r) => setImmediate(r));
-  assert.strictEqual(lastMetrics(chromiumMade).params.scale, 0.75);
+  assert.strictEqual(lastZoom(chromiumMade), 0.75);
   assert.strictEqual(chromiumMade.url, "", "a popup is not sent to a marker — Chromium navigates it itself");
   assert.strictEqual(opener.visible, false, "the opener is hidden");
   assert.deepStrictEqual(opener.bounds, added[added.length - 1].bounds, "and keeps the size it had, so its page does not change");
@@ -286,7 +290,8 @@ test("adopting a parked test run makes it a record run: kept views, target ids, 
   assert.strictEqual(got.targetId, wc.targetId);
   assert.strictEqual(last.meta.kind, "record");
   assert.strictEqual(last.meta.finished, false);
-  assert.deepStrictEqual(lastMetrics(wc).params.width, 1280);
+  assert.strictEqual(panel.scaleOf("adopt1").width, 1280);
+  assert.strictEqual(lastZoom(wc), 1);
   assert.deepStrictEqual((await panel.targetsOf("adopt1")).targets.map((t) => t.targetId), [wc.targetId]);
   panel.newView("adopt2");                                             // a newer run must not drop the adopted one
   await new Promise((r) => setTimeout(r, 10));
@@ -384,15 +389,13 @@ test("a fit-to-width run fills the rect: the page stays 1280 wide and its height
   const rect = { x: 30, y: 40, width: 920, height: 800 };
   panel.setActiveBounds("fit1", tabId, rect);
   assert.deepStrictEqual(view.bounds, rect, "no bars: the view is the whole rect");
-  const m = lastMetrics(view.webContents).params;
-  assert.strictEqual(m.width, 1280);
-  assert.strictEqual(m.height, 1113); // 800 / (920 / 1280)
-  assert.ok(Math.abs(m.scale - 0.71875) < 1e-9);
-  assert.deepStrictEqual(panel.scaleOf("fit1"), { scale: m.scale, width: 1280, height: 1113 });
+  const zoom = lastZoom(view.webContents);
+  assert.ok(Math.abs(zoom - 0.71875) < 1e-9);
+  assert.deepStrictEqual(panel.scaleOf("fit1"), { scale: zoom, width: 1280, height: 1113 }); // 800 / (920 / 1280)
   // The pane is dragged wider: the same page, drawn larger, a little shorter. Above 1 is allowed.
   panel.setActiveBounds("fit1", tabId, { x: 0, y: 0, width: 1600, height: 900 });
-  assert.strictEqual(lastMetrics(view.webContents).params.height, 720);
-  assert.strictEqual(lastMetrics(view.webContents).params.scale, 1.25);
+  assert.strictEqual(panel.scaleOf("fit1").height, 720);
+  assert.strictEqual(lastZoom(view.webContents), 1.25);
 });
 
 test("a fit-to-width run keeps its page between 480 and 1440 tall", () => {
@@ -400,12 +403,12 @@ test("a fit-to-width run keeps its page between 480 and 1440 tall", () => {
   const view = added[added.length - 1];
   // Short and wide: height pinned to 480, the page shrinks to fit and is centred sideways.
   panel.setActiveBounds("fit2", tabId, { x: 0, y: 0, width: 1280, height: 240 });
-  assert.strictEqual(lastMetrics(view.webContents).params.height, 480);
-  assert.strictEqual(lastMetrics(view.webContents).params.scale, 0.5);
+  assert.strictEqual(panel.scaleOf("fit2").height, 480);
+  assert.strictEqual(lastZoom(view.webContents), 0.5);
   assert.deepStrictEqual(view.bounds, { x: 320, y: 0, width: 640, height: 240 });
   // Tall and narrow: height capped at 1440, page top-anchored, a bar only at the bottom.
   panel.setActiveBounds("fit2", tabId, { x: 0, y: 0, width: 400, height: 1200 });
-  assert.strictEqual(lastMetrics(view.webContents).params.height, 1440);
+  assert.strictEqual(panel.scaleOf("fit2").height, 1440);
   assert.deepStrictEqual(view.bounds, { x: 0, y: 0, width: 400, height: Math.round(1440 * (400 / 1280)) });
 });
 
@@ -433,8 +436,8 @@ test("adopting a parked run into a fit-to-width viewport lays its page out from 
   assert.deepStrictEqual(view.bounds, { x: 0, y: 0, width: 640, height: 600 });
   await panel.adoptRun("fit5", { kind: "record", viewport: FIT });
   assert.deepStrictEqual(view.bounds, { x: 0, y: 0, width: 640, height: 600 });
-  assert.strictEqual(lastMetrics(view.webContents).params.height, 1200); // 600 / 0.5
-  assert.strictEqual(lastMetrics(view.webContents).params.scale, 0.5);
+  assert.strictEqual(panel.scaleOf("fit5").height, 1200); // 600 / 0.5
+  assert.strictEqual(lastZoom(view.webContents), 0.5);
 });
 
 test("ensure_geometry compares against the run's live height, not the base one", async () => {

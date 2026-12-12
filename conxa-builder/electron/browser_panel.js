@@ -12,7 +12,7 @@
  *  - A run has a `kind`: "test" (the runtime's test run), "record" or "signin" (the recorder, which
  *    builds its own per-tab video from a CDP screencast and its own storage state — see
  *    docs/archive/spikes/in-app-recording-2026-10.md). A run created with a fixed `viewport` keeps
- *    the page at exactly that size at DPR 1 whatever the panel's size, scaled down to fit; the
+ *    that page width whatever the panel's size, by zooming to fit; the
  *    recorder asks `scale` to read its video frames.
  *  - A test run that ENDS does not close its view. The mockup keeps the final page on screen so the
  *    person can check the result themselves ("Stays on the final page so you can check the result");
@@ -143,9 +143,9 @@ function _emit(runId, meta) {
   });
 }
 
-// Fixed-viewport runs: the page always sees viewport.width x height at DPR 1, drawn at `scale`.
-// This is the same CDP call Playwright makes for its own fixed viewport, issued through Electron's
-// debugger so it survives navigation (webContents.enableDeviceEmulation was lost on the first one).
+// Fixed-viewport runs: the page always sees viewport.width wide, drawn at `scale`.
+// The metrics override used while minimized is the same CDP call Playwright makes for its own fixed viewport,
+// issued through Electron's debugger so it survives navigation (webContents.enableDeviceEmulation was lost on the first one).
 // Playwright attaching over CDP alongside this debugger session was verified in the spike.
 function _debugger(tab) {
   if (tab.view.webContents.isDestroyed()) return null;
@@ -159,13 +159,13 @@ function _debugger(tab) {
   }
 }
 
-// How a run's page is shrunk to fit the pane. A record run is driven by the person's own mouse, which
-// Chromium maps through the override's `scale`. Every other run is driven by Playwright over CDP, and
-// CDP Input events are NOT mapped through `scale` (a click lands at 1/scale of where it was aimed), while
-// a device scale factor shrinks the render but not the layout (the page stays full size and is clipped).
-// So those runs use the view's zoom factor: the page lays out at pane/zoom = viewport.width CSS pixels,
-// is painted shrunk, and CDP input lands exactly (spike, Electron 42). The pane's size is the only
-// input: no metrics override is set at all, so `innerHeight` follows the pane by itself.
+// How a run's page is shrunk to fit the pane: by the view's zoom factor, for every kind of run. The page
+// lays out at pane/zoom = viewport.width CSS pixels and is painted shrunk, so input lands exactly, in the
+// page and in the frames of other sites inside it. An override with a `scale` does not do that: CDP input
+// ignores it, and the person's own mouse is corrected for it in the page only, so while recording, every
+// click inside a cross-site frame (a donation banner, a payment box) landed somewhere else (BUG-21). A
+// device scale factor shrinks the render but not the layout. The pane's size is the only input: no metrics
+// override is set at all, so `innerHeight` follows the pane by itself.
 function _setZoom(tab, z) {
   try { if (!tab.view.webContents.isDestroyed()) tab.view.webContents.setZoomFactor(z); } catch (err) {
     console.error("browser_panel: setZoomFactor failed", err);
@@ -174,24 +174,22 @@ function _setZoom(tab, z) {
 
 function _emulate(run, tab) {
   if (!run.viewport) return;
-  const zoomed = run.kind !== "record";
-  if (zoomed && !_minimized) { _setZoom(tab, run.scale); return; }
-  _setZoom(tab, 1); // a test handed to the recorder (adoptRun) must not shrink twice; an override is not zoomed
+  if (!_minimized) { _setZoom(tab, run.scale); return; }
+  _setZoom(tab, 1); // minimized: the override below holds the size, and it is not zoomed as well
   const dbg = _debugger(tab);
   if (!dbg) return;
   return dbg.sendCommand("Emulation.setDeviceMetricsOverride", {
-    width: run.viewport.width, height: run.height, deviceScaleFactor: 1, mobile: false, scale: zoomed ? 1 : run.scale,
+    width: run.viewport.width, height: run.height, deviceScaleFactor: 1, mobile: false, scale: 1,
   }).catch((err) => console.error("browser_panel: setDeviceMetricsOverride failed", err));
 }
 
-// main.js reports the window's minimize / restore. Only zoomed runs change: a record run's override holds its
-// size already. At restore the override is cleared before the zoom comes back, and the shown run is laid out
-// again, since bounds set while minimized only take effect once the window has a size.
+// main.js reports the window's minimize / restore. At restore the override is cleared before the zoom comes
+// back, and the shown run is laid out again, since bounds set while minimized only take effect once the window has a size.
 async function setMinimized(on) {
   if (_minimized === !!on) return;
   _minimized = !!on;
   for (const run of _runs.values()) {
-    if (!run.viewport || run.kind === "record") continue;
+    if (!run.viewport) continue;
     for (const t of run.tabs) {
       if (t.view.webContents.isDestroyed() || !t.view.webContents.getURL()) continue; // no debugger before a first page
       if (!_minimized) {
@@ -220,11 +218,9 @@ async function _ensureGeometry(run, tab) {
       return Array.isArray(v) ? v : null;
     } catch (_) { return null; }
   };
-  // A record page is at exact size and DPR 1. A zoomed (test) page's DPR is the screen's DPR times the zoom,
-  // and its layout size is the pane divided by the zoom, so it is off by a pixel from rounding.
-  const fits = (v) => !!v && (run.kind === "record"
-    ? v[0] === run.viewport.width && v[1] === run.height && Math.abs(v[2] - 1) < 0.01
-    : Math.abs(v[0] - run.viewport.width) <= 1 && Math.abs(v[1] - run.height) <= 2);
+  // A page's DPR is the screen's DPR times the zoom, and its layout size is the pane divided by the zoom,
+  // so it is off by a pixel from rounding.
+  const fits = (v) => !!v && Math.abs(v[0] - run.viewport.width) <= 1 && Math.abs(v[1] - run.height) <= 2;
   let live = await read();
   if (fits(live)) return { ok: true, live };
   try { await dbg.sendCommand("Emulation.clearDeviceMetricsOverride"); } catch (_) { /* the set below still runs */ }

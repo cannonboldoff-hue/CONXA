@@ -35,6 +35,8 @@ from conxa_core.studio_sync_files import (
 
 logger = logging.getLogger(__name__)
 
+MAX_UNREACHABLE = 3
+
 THREAD = "dir/thread.jsonl"
 # Fields of a group's apps that describe a sign-in on one computer. Never uploaded, and never
 # overwritten by what comes down.
@@ -280,7 +282,16 @@ class StudioSync:
     """``api(path, method=..., body=...)`` is the signed-in cloud call (backend._cloud_json)."""
 
     def __init__(self, api: Callable[..., dict[str, Any]], user_id: str) -> None:
-        self.api = api
+        self.requests = 0
+        self._down = 0   # calls in a row that could not reach the cloud
+
+        def counted(path: str, **kwargs: Any) -> dict[str, Any]:
+            self.requests += 1
+            reply = api(path, **kwargs)
+            self._down = 0
+            return reply
+
+        self.api = counted
         self.user_id = user_id
 
     # -- state --------------------------------------------------------------
@@ -377,8 +388,9 @@ class StudioSync:
         return sha
 
     def _push(self, bundle_id: str, group_id: str, files: dict[str, bytes], base_rev: int,
-              *, deleted: bool = False) -> int:
-        listing = {path: self._upload(raw) for path, raw in files.items()}
+              *, deleted: bool = False, held: dict[str, str] | None = None) -> int:
+        stored = set((held or {}).values())   # what the cloud's copy already lists is there: don't ask file by file (UX-13)
+        listing = {path: sha if (sha := _sha(raw)) in stored else self._upload(raw) for path, raw in files.items()}
         name, signed_off = "", False
         if "workflow.json" in files:  # the cloud keeps one live name per company, and shows a draft only to its author
             try:
@@ -429,6 +441,10 @@ class StudioSync:
             except Exception as exc:  # noqa: BLE001 — one bad bundle never stops the rest
                 logger.warning("studio_sync_bundle_failed bundle=%s error=%s", bundle_id, exc)
                 code = getattr(exc, "code", type(exc).__name__)
+                if code == "cloud_unreachable":
+                    self._down += 1
+                    if self._down >= MAX_UNREACHABLE:   # each one waits out its own timeout: the next sync carries on
+                        raise
                 result["failed"].append({"bundle_id": bundle_id, "error": code})
                 if code == "name_taken":  # the person must rename one; plain sync can't fix it
                     result.setdefault("name_clash", []).append(bundle_id)
@@ -438,6 +454,7 @@ class StudioSync:
         if not result["failed"]:
             shutil.rmtree(_sync_dir() / "staging", ignore_errors=True)
         result["conflicts"] = self.conflicts()
+        result["requests"] = self.requests
         return result
 
     def _one(self, bundle_id: str, theirs: dict[str, Any] | None, mine: dict[str, Any] | None,
@@ -475,7 +492,7 @@ class StudioSync:
         if known is not None and known.get("rev") == rev and mine is not None:
             # A workflow the cloud holds without a name key is saved once more so name checks can see it.
             if dirty or (bundle_id.startswith("workflow:") and not theirs.get("name_key")):
-                new_rev = self._push(bundle_id, mine["group_id"], mine["files"], rev)
+                new_rev = self._push(bundle_id, mine["group_id"], mine["files"], rev, held=theirs.get("files"))
                 state[bundle_id] = {"rev": new_rev, "local": mine_hashes}
                 result["uploaded"] += 1
             return
@@ -496,6 +513,6 @@ class StudioSync:
         after_files = after["files"] if after else files
         state[bundle_id] = {"rev": rev, "local": {p: _sha(r) for p, r in after_files.items()}}
         if merged_only and after and after_files.get(THREAD) != files.get(THREAD):
-            new_rev = self._push(bundle_id, after["group_id"], after_files, rev)
+            new_rev = self._push(bundle_id, after["group_id"], after_files, rev, held=theirs.get("files"))
             state[bundle_id]["rev"] = new_rev
             result["uploaded"] += 1

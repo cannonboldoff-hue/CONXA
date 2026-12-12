@@ -12,9 +12,11 @@ import { useRunStore, workflowKey } from '@/store/runStore'
 
 /** Done: the run's browser goes only now, and only because the person pressed it. */
 export async function finishRun() {
+  const mine = useRunStore.getState().active?.logId
   const browserRun = useBrowserStore.getState().run
   if (browserRun) await window.conxa.panel.closeRun({ runId: browserRun.runId }).catch(() => undefined)
-  useRunStore.getState().clear()
+  // Closing takes a moment: a run that started meanwhile is not this one's to put away (BUG-39).
+  if (useRunStore.getState().active?.logId === mine) useRunStore.getState().clear()
 }
 
 /** One workflow: Run (in a chat), Run from a list and Schedule. */

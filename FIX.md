@@ -2,6 +2,19 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The newest fixes are being sent out — 2026-12-13**
+The fixes for the donation banner, lost tasks and slow saving are being released as an update to the app and its engine. The update arrives by itself once it has been built and checked.
+— 2026-12-13
+
+**The donation banner can now be closed while recording — 2026-12-13**
+While recording, a click inside a banner or box that comes from another website landed in the wrong place, and a later run could leave the banner open while saying it passed.
+Both are fixed: the click is recorded, and the run closes the banner when it is there. The run part reaches the app with its next engine update.
+— 2026-12-13
+
+**A started task and a typed message are no longer lost — 2026-12-13**
+A task started just as another one finished could disappear and leave only the "Run now" button, and a message typed just before closing the app vanished. Both are now kept. On the real screens the lost task and lost message are fixed; saving took 34 and 48 seconds, but about 7 minutes when the internet link to the company copy dropped.
+— 2026-12-13
+
 **Today’s fixes are on their way to your computers — 2026-12-13**
 The fixes for waiting tasks, lists, searches and screens are being released as an update to the app and its engine. The update arrives by itself once it has been built and checked.
 — 2026-12-13

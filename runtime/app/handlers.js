@@ -994,7 +994,8 @@ const HANDLERS = {
     for (const selector of candidates) {
       if (!selector) continue;
       try {
-        const probeSpec = { selector };
+        // Looked for where it was recorded: a banner's close button is often inside the banner's own frame.
+        const probeSpec = { selector, identity_bundle: { frame_chain: asObject(step.identity_bundle).frame_chain } };
         if (!(await probePresent(page, probeSpec, inputs, timeout))) continue;
         const locator = (await locatorCandidates(page, probeSpec, inputs, selector))[0];
         if (!locator) continue;

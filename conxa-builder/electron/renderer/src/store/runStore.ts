@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { markRun } from '@/lib/runMarks'
+import { holdsTurn } from '@/lib/runQueue'
 import { setRunOrigin } from '@/store/browserStore'
 import type { BackendEvent } from '@/lib/ipc'
 import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
@@ -66,7 +67,7 @@ export const useRunStore = create<Store>((set, get) => ({
   active: null,
   start: async (workflow, inputs, chat) => {
     const now = get().active
-    if (now && (now.status === 'running' || now.result?.ask)) return   // a finished run is replaced, not a lock (BUG-02)
+    if (holdsTurn(now)) return   // any other finished run is replaced, not a lock (BUG-02)
     if (now?.result && !now.result.ok) now.chat?.onReplaced?.(now.result)
     const logId = crypto.randomUUID()
     set({ active: { logId, workflow, inputs, lines: [], details: [], segment: 0, status: 'running', chat } })

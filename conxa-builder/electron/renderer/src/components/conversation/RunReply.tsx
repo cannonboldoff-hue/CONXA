@@ -15,6 +15,7 @@ import { startChatRun } from '@/lib/chatRun'
 import { givenInputs } from '@/lib/runLog'
 import { useRunStore } from '@/store/runStore'
 import { useRunQueue, type Queue } from '@/store/runQueue'
+import { holdsTurn } from '@/lib/runQueue'
 import { cutShort } from '@/lib/runMarks'
 import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
@@ -87,8 +88,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
     if (chatId) startChatRun(qc, chatId, itemId, found, inputs)
   }
   const here = active?.chat?.itemId === itemId
-  // Only a run still going (or waiting for an answer) blocks another; a finished one is replaced (BUG-02).
-  const blocked = Boolean(active && (active.status === 'running' || active.result?.ask))
+  // Only a run still going, waiting for an answer or not yet summed up blocks another; any other is replaced (BUG-02).
+  const blocked = holdsTurn(active)
   const empty = found.inputs.filter((i) => !i.optional && !values[i.name]?.trim())
   const missing = empty.length > 0
   const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill })

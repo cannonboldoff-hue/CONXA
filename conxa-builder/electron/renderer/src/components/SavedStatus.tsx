@@ -20,7 +20,11 @@ export function SavedStatus({ workflowId }: { workflowId: string }) {
   const data = q.data
   useEffect(() => {
     if (!data || data.saved || !data.tracked) unsavedSince.delete(workflowId)
-    else if (!unsavedSince.has(workflowId)) unsavedSince.set(workflowId, Date.now())
+    else if (!unsavedSince.has(workflowId)) {
+      unsavedSince.set(workflowId, Date.now())
+      // Not every change asks for a save: without this it waits for the five-minute one (UX-13).
+      if (!data.offline) window.dispatchEvent(new Event('conxa:sync-now'))
+    }
   }, [data, workflowId])
   if (!data || !data.tracked) return null
 
