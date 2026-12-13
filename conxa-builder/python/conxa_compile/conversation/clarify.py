@@ -149,6 +149,20 @@ def is_dismiss_click(step: dict[str, Any]) -> bool:
     return bool(match and _DISMISS_CLICK.match(match.group(1).strip()))
 
 
+_FINISHES_A_PANEL = re.compile(r"^(done|ok|apply|save|create|confirm|select|set)\b", re.I)
+
+
+def is_own_panel(steps: list[dict[str, Any]], i: int) -> bool:
+    """Step ``i`` finishes a panel the person's own earlier click opened (a date picker's Done, a form's Create): it is
+    not a popup that may or may not show up (T-UX-29, T-UX-37). Only for buttons that finish something: a "No thanks"
+    on a banner that happened to appear after a click is still asked about."""
+    match = re.match(r"^Click “(.+)”", _action_title(steps[i]))
+    if not (match and _FINISHES_A_PANEL.match(match.group(1).strip())):
+        return False
+    return any(str((s.get("signals") or {}).get("post_condition_effect") or "") == "dialog_opened"
+               for s in steps[max(0, i - 8):i])
+
+
 def _quoted(text: str) -> str:
     """``“text”`` for a person, without doubling the quotes when ``readable`` already added them
     (a target that is only a ``{{token}}`` comes back already quoted)."""
@@ -470,6 +484,22 @@ def irreversible_without_proof(doc: dict[str, Any]) -> list[str]:
             if _is_irreversible(s) and not has_real_proof((s.get("validation") or {}).get("effect"), strict=True)]
 
 
+def proof_question(doc: dict[str, Any]) -> dict[str, Any] | None:
+    """The "How can we tell it worked?" question for the first step that cannot be undone and has no agreed check, asked
+    when Approve is refused for that reason (T-BUG-01: it was refused and the question was never asked)."""
+    unproven = irreversible_without_proof(doc)
+    if not unproven:
+        return None
+    steps = _steps(doc)
+    name = step_name(steps[step_keys(steps).index(unproven[0])])
+    return _question(
+        "done_when", "done_when", "How can we tell it worked?",
+        f"\u201c{name}\u201d can\u2019t be undone, and nothing yet shows that it worked. Type a few words you see on the "
+        "screen once it has, like a heading or a message.",
+        [], multi=True, step_keys_=[unproven[0]], needs_proof=True,
+    )
+
+
 def _effect_choices(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     """One tickable "this is how I know it worked" per step that starts work, from the completion checks the
     compiler built out of the recording (Proof of Done). Ticking agrees to them; it never writes one."""
@@ -530,9 +560,17 @@ def _offerable(doc: dict[str, Any], step: dict[str, Any], a: dict[str, Any], mem
         before, after = (str(((step.get("state") or {}).get(k) or {}).get("url") or "").split("#", 1)[0] for k in ("before", "after"))
         if before and after and before == after:
             return False
+        # The blank "new item" form's address: after a save the app is somewhere else (T-BUG-21).
+        if re.search(r"/(new|create|add)/?(\?|$)", after):
+            return False
     if a.get("type") == "text_present":
         words = str(a.get("target") or a.get("text") or a.get("value") or "")
         if words and "{{" not in words and step_where_words_appear(doc, words, memo=memo) in ("", ALREADY_SHOWN):
+            return False
+        # Words the person typed earlier are their data: another run shows other words (T-BUG-21).
+        typed = " ".join(str(s.get("value")) for s in _steps(doc)
+                         if _action_name(s) in ("fill", "type") and "{{" not in str(s.get("value") or "{{")).lower()
+        if words and "{{" not in words and re.search(rf"(?<!\w){re.escape(words.lower())}(?!\w)", typed):
             return False
     return True
 
@@ -601,7 +639,7 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
                 if where == "" or where == ALREADY_SHOWN:
                     continue
                 choices.append({"id": f"input:{iid}", "label": f"The screen shows what you typed for “{_humanize(iid)}”",
-                                "detail": "Makes sure what was typed in appears on the screen at the end.", "selected": False})
+                                "detail": "Tick this only if the last screen shows it. A form that only says it was received will not.", "selected": False})
     return effect_choices + choices, sorted({c["step_key"] for c in checks} | set(effect_keys))
 
 
@@ -909,7 +947,7 @@ def generate_questions(
                 "It can’t stop between rows.",
                 [
                     {"id": "yes", "label": "Yes, ask for approval first", "detail": "One yes or no question before the list starts."},
-                    {"id": "no", "label": "No, just do it", "detail": "It goes ahead without asking."},
+                    {"id": "no", "label": "No, just do it", "detail": "Lists and schedules go ahead. A person watching a run is still asked."},
                 ],
                 step_keys_=[keys[i]], step_name=name, cannot_undo=True,
                 prompt=f"About to go through every row of the list, each ending with “{name}”, which can’t be undone. "
@@ -921,7 +959,7 @@ def generate_questions(
             f"It will stop just before “{name}”, show what is about to happen, and wait for a yes or no from whoever is using it.",
             [
                 {"id": "yes", "label": "Yes, ask for approval first", "detail": f"A yes or no question appears before “{name}”."},
-                {"id": "no", "label": "No, just do it", "detail": "It goes ahead without asking."},
+                {"id": "no", "label": "No, just do it", "detail": "Lists and schedules go ahead. A person watching a run is still asked."},
             ],
             step_keys_=[keys[i]], step_name=name, cannot_undo=True,
         ))
@@ -1260,7 +1298,7 @@ def generate_questions(
     # 4 ─ pop-ups the recorder saw but only a person can classify.
     for i, s in enumerate(steps):
         seen = isinstance(s.get("optional_hint"), dict) and s["optional_hint"]
-        if seen or is_dismiss_click(s):
+        if (seen or is_dismiss_click(s)) and not is_own_panel(steps, i):
             name = step_name(s)
             out.append(_question(
                 "popup", f"popup:{keys[i]}",

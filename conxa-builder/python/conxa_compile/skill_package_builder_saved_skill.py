@@ -327,6 +327,8 @@ def _copy_saved_common(step: dict[str, Any], out: dict[str, Any]) -> dict[str, A
     eb = step.get("entity_binding")
     if isinstance(eb, dict) and eb.get("container_selector") and (eb.get("identifier") or eb.get("position")):
         out["entity_binding"] = eb
+    if step.get("name_pattern"):
+        out["name_pattern"] = step["name_pattern"]
     # run_if: runtime/app/run.js::runIfDecision reads it off the execution step.
     run_if = step.get("run_if")
     if isinstance(run_if, dict) and run_if.get("input"):

@@ -343,7 +343,9 @@ class TestFlowMixin:
             if str(row["id"]).lower() in produced:
                 continue
             rid_ = str(row["id"])
-            value = last.get(rid_, recorded.get(rid_, row.get("default") or from_recording.get(rid_, "")))
+            # A stored value that is itself a placeholder is nothing typed: show the recorded words instead (T-UX-46).
+            value = next((v for v in (last.get(rid_), recorded.get(rid_), row.get("default"), from_recording.get(rid_))
+                          if v not in (None, "") and "{{" not in str(v)), "")
             columns = [str(c) for c in row.get("columns") or []] if row.get("type") == "rows" else []
             if columns:
                 value = rows_to_text(value, columns)
@@ -591,8 +593,13 @@ class TestFlowMixin:
             pause.clear()
             pause.update(kind="guard")
             ran = sum(1 for r in rows if r["status"] == "done")
+            # What is about to be saved, and whether the run before used the very same values (T-UX-31). Never a secret.
+            values = [{"label": _humanize(k), "value": str(v)[:120]} for k, v in inputs.items()
+                      if v not in (None, "") and not is_secret_input(k)][:12]
+            before = workflow.last_test_inputs or {} if workflow else {}
+            same = bool(values) and all(str(before.get(k)) == str(v) for k, v in inputs.items() if not is_secret_input(k))
             push(state="waiting_guard", paused_before=name_at(info.get("step_index"), info.get("step_intent")), remaining=info.get("remaining"),
-                 ran=ran, actions=["run_rest", "end_here"])
+                 ran=ran, about_to_send=values, same_as_last=same, actions=["run_rest", "end_here"])
             harness.log_event(thread, "Paused before a step that can’t be undone", glyph="warn", sink=sink,
                               subject=_humanize(info.get("step_intent")))
             decision = wait_decision("guard")
@@ -693,7 +700,7 @@ class TestFlowMixin:
             from handlers.workflows import unproven_steps
 
             push(state="passed", seconds=elapsed, steps_ran=len(rows), irreversible_ran=ran_destructive,
-                 outputs=outputs, actions=["approve", "test_again"],
+                 outputs=outputs, saved_files=result.get("saved_files") or [], actions=["approve", "test_again"],
                  outcome=outcome, notes=notes, proof_steps=proof_steps,
                  unproven_steps=unproven_steps(proof_steps, notes) if outcome in ("submitted", "done_please_check") else [])
             if outcome == "done_please_check":
@@ -841,6 +848,25 @@ class TestFlowMixin:
             return f"conxa-asset://local/sandbox-evidence/{parts[i - 1]}/_evidence/{parts[-1]}" if i >= 1 else None
         except Exception:  # noqa: BLE001 -- a picture is a bonus; a failed test must still report
             return None
+
+    def _tf_ask_for_proof(self, workflow: Any, sink: Any) -> None:
+        """Put the proof question in the chat. Never raises: the refusal already says what is wrong."""
+        try:
+            from conxa_compile.conversation import clarify, clarify_store
+            from conxa_core.storage.json_store import read_skill
+
+            q = clarify.proof_question(read_skill(workflow.skill_id) or {})
+            if q is None:
+                return
+            data = clarify_store.load(workflow.id) or {"skill_id": workflow.skill_id, "questions": []}
+            if any(x.get("id") == q["id"] and x.get("status") == "open" for x in data.get("questions") or []):
+                return
+            data["questions"] = [*(x for x in data.get("questions") or [] if x.get("id") != q["id"]), q]
+            clarify_store.save(workflow.id, data)
+            clarify_store.ledger_drop(workflow.id, {q["id"]})
+            self._flow_post_next_question(workflow.id, sink)
+        except Exception:  # noqa: BLE001
+            pass
 
     def _tf_followup(self, workflow_id: str, step_key: str, inputs: dict[str, Any], sink: Any) -> None:
         """A failed test where the person's test value differs from the recorded one becomes a
@@ -1105,14 +1131,24 @@ class TestFlowMixin:
             audit_wf(self, "test_finished", workflow, outcome="passed", skill_sha=studio_sync.skill_sha(workflow))
         if workflow.last_test_status != "passed":
             raise _CommandError("test_required", "The workflow changed since that test. Test it again, then approve.")
+        from conxa_compile.conversation import thread_store as ts
+
+        waiting = [c for c in ts.fold(ts.read_raw(_thread(workflow.id)))
+                   if c.get("card_type") == "pending_change" and c.get("state") == "open"]
+        if waiting:   # Approve used to do nothing while an old proposed change sat above it (T-BUG-36)
+            if payload.get("dismiss_changes") is not True:
+                raise _CommandError("change_waiting", "Not approved yet. A proposed change is waiting above: apply it, or dismiss it and approve.")
+            for c in waiting:
+                self._card_pending_change(_thread(workflow.id), c, "dismiss", {}, rid, sink)
         self._require_allowed(workflow.id, "approve")   # an unanswered question blocks approval
         try:   # the admin could never receive it otherwise: say so now, not after "Approved" (BUG-15)
             self._require_proof_for_irreversible(workflow.skill_id, workflow.slug)
         except _CommandError as exc:
             if exc.code != "irreversible_step_requires_proof":
                 raise
+            self._tf_ask_for_proof(workflow, sink)
             raise _CommandError(exc.code, "Not approved yet. A step that can’t be undone has no way to tell it worked. "
-                                "Answer “How can we tell it worked?” with words you see on the screen when it works, then test again.") from exc
+                                "Answer “How can we tell it worked?” below with words you see on the screen when it works, then test again.") from exc
         result = self.cmd_sign_off_workflow({"skill_id": workflow.skill_id}, rid)
         if not result.get("signed_off"):
             raise _CommandError("approve_failed", "Couldn’t approve this workflow.")
@@ -1222,10 +1258,15 @@ class TestFlowMixin:
 
     def cmd_get_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import studio_settings
+        from conxa_compile.conxa_runtime import _bootstrap_app_dir
         from conxa_compile.saved_session import unsealed_sessions
         from conxa_core.config import settings
 
+        # The engine that runs the steps, shown in About so support can be told (T-UX-11).
+        app_dir = _bootstrap_app_dir()
+        engine = re.search(r"\d+\.\d+\.\d+", app_dir.name) if app_dir else None
         return {"settings": studio_settings.load(), "stale_code": stale_studio_code(),
+                "engine_version": engine.group(0) if engine else "",
                 "unlocked_sign_ins": len(unsealed_sessions(settings.data_dir))}
 
     def cmd_set_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
@@ -1304,7 +1345,9 @@ class TestFlowMixin:
         known = (f" The runtime recorded the kind of failure as \"{facts['kind']}\"." if facts["kind"] else "") + (
             " The failing step's action may already have taken effect, so it must not be repeated." if facts["took_effect"] else "")
         message = ("The last test failed. In plain, everyday words for a non-technical person, say what went wrong "
-                   "(the root cause, from the evidence) and what you would change to fix it. Then propose at most ONE "
+                   "(the root cause, from the evidence) and what you would change to fix it. At most three short "
+                   "sentences, cause first. Which page the run was on comes from the screenshot and the last address in "
+                   "the evidence, not from what the step expected. Then propose at most ONE "
                    "change that is within the allowed change types and that you are confident fixes it. If you are "
                    "unsure, propose nothing: say what you saw and ask how the person would like it fixed. "
                    "State only causes the evidence shows; do not guess at causes it does not. Never write element addresses, "
@@ -1328,9 +1371,11 @@ class TestFlowMixin:
                 from conxa_compile.conversation import harness
 
                 harness.post_editor_hint_card(_thread(workflow_id), sink, hints[0], digest)
-        from conxa_compile.conversation.harness import plain_reply
+        from conxa_compile.conversation.harness import honest_reply, plain_reply
 
-        return plain_reply(result.get("reply")), proposals[:1], post_hint
+        # No open question here: a test only ran once every one was answered.
+        reply = honest_reply(plain_reply(result.get("reply")), has_change=bool(proposals or hints), has_question=False)
+        return reply, proposals[:1], post_hint
 
     def _tf_investigate(self, workflow_id: str) -> None:
         """Find why the latest test failed and put a fix to the person. Changes nothing itself: the fix is an
@@ -1355,6 +1400,8 @@ class TestFlowMixin:
             # The same answer is already the last thing on the thread: say nothing twice (BUG-31, BUG-32).
             last = ts.fold(ts.read_raw(thread))[-1:]
             if last and last[0].get("card_type") == "autofix" and last[0].get("state") == "needs_answer" and last[0].get("reason") == reason:
+                # Pressing again must never look like nothing happened (T-BUG-31).
+                say("That is still the answer just above: " + reason)
                 return
             harness.post_card(thread, "autofix", "needs_answer", sink=sink, reason=reason, actions=[])
             return
@@ -1437,6 +1484,15 @@ class TestFlowMixin:
         try:
             self._require_allowed(workflow_id, "test")  # an open question holds it back
         except _CommandError:
+            return False
+        from conxa_core.storage.json_store import read_skill
+
+        doc = read_skill(workflow.skill_id) or {}
+        steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+        if any(isinstance(s, dict) and s.get("consequence") == "irreversible" for s in steps):
+            # A new test would save or send again with the same values (T-BUG-22): the person presses Test, not us.
+            harness.log_event(_thread(workflow_id), "Your change is saved. Testing again will save or send again, so "
+                              "change the test values first if you need to, then press Test.", glyph="warn", sink=sink)
             return False
         harness.log_event(_thread(workflow_id), "Testing again with your change", glyph="none", sink=sink)
         threading.Thread(target=self._tf_background, args=(workflow_id, last_test_inputs(workflow), True, True), daemon=True).start()

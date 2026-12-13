@@ -215,7 +215,7 @@ def candidates_from_timeline(merged: list[dict[str, Any]], cuts: dict[str, int] 
                 continue      # a click's page load is folded into that click: nothing to ask, the click is asked
             found = _url_literal(_nav_url(row))
             kind, recorded, literal = ("url", found[0], found[1]) if found else (None, "", "")
-        elif action in ("click", "dblclick") and len(row.get("target") or "") >= 2 and not row.get("date_cell"):
+        elif action in ("click", "dblclick", "right_click") and len(row.get("target") or "") >= 2 and not row.get("date_cell"):
             kind, recorded, literal = "click", row["target"], row["target"]
         elif action in ("type", "fill") and str(row.get("value") or "").strip() not in ("", "{{REDACTED}}"):
             kind, recorded, literal = "typed", str(row["value"]), str(row["value"]).strip()
@@ -518,11 +518,19 @@ _VERSION_LABEL = re.compile(r"^v?\d+(?:\.\d+){1,3}$", re.IGNORECASE)
 def _value_question(cand: dict[str, Any], row: dict[str, Any], guess: str) -> dict[str, Any]:
     label = _short_label(cand)
     prompt = _VALUE_PROMPT.get(cand["kind"], _VALUE_PROMPT["click"]).format(label=label)
+    choices = _choices_for("value", None)
     if cand["kind"] == "url" and _VERSION_LABEL.match(label):  # "always this page" can mean this version or the newest
         prompt = f"You opened the page for version {label}. Next time, always that exact version, or the newest one each time?"
+        choices, guess = _version_choices(), ""
     return {"kind": "value", "row": row["row_ref"], "event_id": row.get("event_id"), "ref": cand["ref"],
             "prompt": prompt, "why": "",
-            "choices": _choices_for("value", None), "best_guess": guess, "cost_rank": 3}
+            "choices": choices, "best_guess": guess, "cost_rank": 3}
+
+
+def _version_choices() -> list[dict[str, Any]]:
+    """The newest one needs nothing typed: code finds it by the shape of the recorded name (owner, 2026-12-13)."""
+    return [{"id": "newest", "label": "The newest one each time", "detail": "It finds the newest one by itself. Nothing to type."},
+            {"id": "fixed", "label": "That exact version", "detail": "It stays exactly as you recorded it."}]
 
 
 _QUOTED = re.compile(r"“([^”]{2,80})”|\"([^\"]{2,80})\"")
@@ -819,6 +827,10 @@ def validate(raw: Any, merged: list[dict[str, Any]], candidates: list[dict[str, 
         if not v.get("name"):                  # a "fixed" control is asked, and a question is keyed by the input's name
             v["name"] = _unique_name("", taken, _FALLBACK_NAME[cand["kind"]])
         questions.append(_value_question(cand, rows[cand["row_refs"][0]], v["verdict"] if v["verdict"] in ("varies", "fixed") else ""))
+    for q in questions:  # a model-written question about a version page offers the same two answers
+        cand = by_ref.get(q.get("ref"))
+        if q.get("kind") == "value" and cand and cand["kind"] == "url" and _VERSION_LABEL.match(_short_label(cand)):
+            q["choices"], q["best_guess"] = _version_choices(), ""
     questions = _dedupe(questions, rows, report)
     questions.sort(key=lambda q: (q["cost_rank"], order[q["row"]]))
 

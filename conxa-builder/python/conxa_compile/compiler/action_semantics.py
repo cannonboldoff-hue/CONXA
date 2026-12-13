@@ -130,7 +130,7 @@ def judged_irreversible(step: Step) -> bool | None:
         return False
     # A submit button of a GET form (a search box) only changes the address: it can be undone, whatever the model
     # thought of its name (owner, 2026-12-11). The person's own answer above still beats it; a POST never gets here.
-    if semantic.get("get_form_submit") is True:
+    if semantic.get("get_form_submit") is True or semantic.get("undoable_effect") is True:
         return False
     if not isinstance(judgement, dict):
         return None

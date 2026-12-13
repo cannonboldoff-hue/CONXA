@@ -152,11 +152,15 @@ def derive_lifecycle(
             if signed_off:
                 note = ("Approved · sending to your admin" if rt.get("submit_pending")
                         else "Approved · your admin archived it (it won’t be released)" if rt.get("archived_by_admin")
+                        else ("Your admin sent this back" + (f": {rt['rejected_reason']}" if rt["rejected_reason"] else "")
+                              + " · change it, then test and approve again") if rt.get("rejected_reason") is not None
                         else "Approved · not with your admin yet. Test it again, then approve to send it" if rt.get("unsent")
                         else "Released · recent runs failing" if rt.get("released") and rt.get("released_failing")
                         else "Approved · released" if rt.get("released") else "Approved · waiting for release")
                 stage, substate, glyph, actions = "approve", "approved", OK, ["test", "edit"]
                 if rt.get("released") and rt.get("released_failing") and not rt.get("submit_pending"):
+                    glyph = WARN
+                if rt.get("rejected_reason") is not None and not rt.get("submit_pending"):
                     glyph = WARN
                 if rt.get("unsent") and not rt.get("submit_pending") and not rt.get("archived_by_admin"):
                     glyph = WARN   # approved here, but nothing is with the admin: not a "done" (BUG-15)
@@ -367,6 +371,7 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
              "released": released, "released_failing": released and _released_runs_failing(workflow),
              "archived_by_admin": (not released) and release_state.is_archived(workflow.id)}
     flags["unsent"] = (not released) and (not flags["archived_by_admin"]) and release_state.is_unsent(workflow.id)
+    flags["rejected_reason"] = None if released else release_state.rejected_reason(workflow.id)
     lc = derive_lifecycle(
         workflow,
         auth_missing=auth_missing,

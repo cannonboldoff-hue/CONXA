@@ -39,9 +39,18 @@ def _cut(text: str, limit: int) -> str:
     return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
+# A spinner's words are not a name: a box named "Loading" was asked about as "a different loading" (T-UX-28).
+_LOADING = re.compile(r"^\s*(loading|please wait|processing|spinner)(\s+(data|content|page|results))?[\s.…]*$", re.I)
+
+
 def clean_name(text: object) -> str:
     """A recorded name without the page's extras (type suffix, keyboard-shortcut hint), whitespace collapsed."""
     out = collapse(text)
+    if _LOADING.match(out):
+        return ""
+    # Two elements' words run together ("…marketsDraft") in one long label: the last one is what was chosen (T-UX-33).
+    if len(out) > 40:
+        out = re.split(r"(?<=[a-z]{3})(?=[A-Z][a-z]+$)", out)[-1]
     out = _KIND_SUFFIX.sub("", out).strip() or out
     out = _MAC_SHORTCUT_TAIL.sub("", strip_keyboard_shortcut_tail(out)).strip() or out
     return out

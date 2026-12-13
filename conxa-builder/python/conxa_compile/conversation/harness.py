@@ -451,6 +451,9 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
     if cancel.is_set():
         return {"turn_id": turn_id, "status": "cancelled", "reply": "", "items": new_items}
 
+    if reply and kind == "wf":
+        reply = honest_reply(reply, has_change=bool(proposals or editor_hints),
+                             has_question="answer_clarify" in ((lifecycle or {}).get("allowed_actions") or []))
     # 4 ─ append. Only now: nothing half-finished is ever written. The reply goes first, so no
     # optional call after it can take away a reply the person has already read.
     if reply:
@@ -512,6 +515,18 @@ _TECHNICAL = re.compile(
 def is_technical(text: str) -> bool:
     """Words only a developer reads: element addresses, attributes, internal ids (BUG-009)."""
     return bool(_TECHNICAL.search(str(text or "")))
+
+
+_CLAIMS_CHANGE = re.compile(r"\bI(?:[’']?ve| have)? (?:just )?(?:proposed|prepared|suggested)\b|\bI propose\b", re.I)
+_CLAIMS_QUESTION = re.compile(r"\b(?:one|a|another)(?: more)? (?:quick )?question\b|\bquestions? for you\b", re.I)
+
+
+def honest_reply(text: str, *, has_change: bool, has_question: bool) -> str:
+    """The reply without sentences that are not so: a change "proposed" when no card carries one, a question "for you"
+    when none is open (T-BUG-04). The model writes the words; code knows what is there."""
+    drop = [p for p, there in ((_CLAIMS_CHANGE, has_change), (_CLAIMS_QUESTION, has_question)) if not there]
+    kept = [s for s in re.split(r"(?<=[.!?])\s+", str(text or "").strip()) if s and not any(p.search(s) for p in drop)]
+    return " ".join(kept)
 
 
 def plain_reply(text: str) -> str:

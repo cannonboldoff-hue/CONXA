@@ -714,6 +714,7 @@ class RecordingSession:
     # Navigation transition types that mean the person reached the page through the browser's own UI.
     _BROWSER_UI_TRANSITIONS = frozenset({"typed", "address_bar", "auto_bookmark", "generated", "keyword", "keyword_generated"})
     _NAV_INTERACTION_WINDOW_S = 5.0
+    _NAV_SCRIPT_HISTORY_S = 1.5
     # Where each page's last emitted manual_navigate landed and when it committed. A browser-made
     # navigation that starts there, on the same site, with nothing done since, is the site moving
     # on by itself (cause="redirect"), not an address the person typed.
@@ -1618,8 +1619,15 @@ class RecordingSession:
                 self._enqueue_synthetic("manual_navigate", json.dumps(payload), src_page=page)
                 continue
             self._nav_pending_renderer_initiated.pop(key, None)
-            self._nav_committed_at.pop(key, None)
+            committed_at = self._nav_committed_at.pop(key, None) or time.monotonic()
+            same_document = key in self._nav_same_document
             self._nav_same_document.discard(key)
+            # A page's own script going back and forward as it closes a notice or a panel (T-BUG-29): the same
+            # document, right after the person's click. A step comes only from what the person did.
+            # shortcut: a Back pressed within 1.5 s of a click inside one single-page app is dropped too.
+            interacted_at = self._last_interaction_at.get(key)
+            if same_document and interacted_at is not None and -1.0 <= committed_at - interacted_at <= self._NAV_SCRIPT_HISTORY_S:
+                continue
             self._enqueue_synthetic(
                 kind,
                 json.dumps({"from_url": from_url, "to_url": to_url}),
@@ -2599,6 +2607,11 @@ class RecordingSession:
             extras["section_heading"] = str(payload["section_heading"])[:80]
         if payload.get("form_method") in ("get", "post"):
             extras["form_method"] = payload["form_method"]  # a submit control's form: a GET search only changes the address
+        for key in ("link_get", "opens_popup"):
+            if payload.get(key) is True:
+                extras[key] = True
+        if payload.get("capture_preview"):
+            extras["capture_preview"] = str(payload["capture_preview"])[:100]  # for the live list only
         if payload.get("column_header"):
             extras["column_header"] = str(payload["column_header"])[:60]  # the table column a cell is in (names a value read from it)
         if payload.get("uid"):

@@ -503,9 +503,14 @@ def _check_words(a: dict[str, Any]) -> str:
         return f"the page no longer shows {_said(a.get('target') or a.get('expected'))}"
     if kind == "value_equals":
         return f"the box holds {_said(a.get('expected'))}"
-    if kind in ("url_changed", "url_pattern"):
-        where = a.get("expected") or a.get("target")
-        return f"the page address matches {_said(where)}" if where else "the page address changes"
+    if kind == "url_pattern":
+        # The address the way a person reads it; the pattern itself stays behind "Show exact change" (T-UX-32).
+        from conxa_compile.conversation.clarify import _address_from_pattern
+
+        shown = _address_from_pattern(str(a.get("expected") or a.get("target") or ""))
+        return f"the right page opens ({shown[:60]})" if shown else "the right page opens"
+    if kind == "url_changed":
+        return "a different page opens"
     return "the step's result can be seen"
 
 

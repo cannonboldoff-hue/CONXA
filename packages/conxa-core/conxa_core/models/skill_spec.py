@@ -381,6 +381,9 @@ class SkillStep(BaseModel):
     # an earlier step (an upload of a file that step downloaded). Filled by compiler/upload_binding.py.
     produces: list[str] = Field(default_factory=list)
     consumes: list[str] = Field(default_factory=list)
+    # [contract] "The newest one each time" (owner, 2026-12-13): the recorded name with its version as a pattern. The
+    # runtime acts on the one element whose name matches; none or several fail.
+    name_pattern: str = ""
     # [contract] `extract` steps only: what to read off the matched element -- {source: text | value |
     # attribute, attribute?, pattern?}. The step's `value` is the output name the run reports back.
     extract: dict[str, Any] = Field(default_factory=dict)

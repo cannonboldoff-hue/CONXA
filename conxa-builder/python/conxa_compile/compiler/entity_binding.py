@@ -36,7 +36,7 @@ _MAX_IDENTIFIER_LEN = 80
 # like a login page's `<body> > div.row` (one row is #flash-messages, the other is the whole
 # page content) as a 2-row "list", then pick a fragment of the page's own help text as the
 # record identifier — corrupting an ordinary Login button into a phantom record lookup.
-_MAX_ROW_SEARCH_DEPTH = 3
+_MAX_ROW_SEARCH_DEPTH = 8   # a component library nests a row's menu button six boxes deep (T-BUG-54)
 
 # Text that repeats identically on every row (button/control labels) and therefore identifies
 # nothing. Merged with the destructive-intent vocabulary so a Delete button's own label is never

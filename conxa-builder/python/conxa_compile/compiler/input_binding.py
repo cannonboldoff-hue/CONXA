@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import re
+
+from conxa_compile.display_text import clean_name
 from typing import Any
 
 _EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
@@ -162,6 +164,8 @@ def derive_input_binding(
     candidates = (target.get("placeholder"), target.get("aria_label"), target.get("label_text")) if own_first else (
         target.get("label_text"), target.get("placeholder"), target.get("aria_label"))
     for raw in candidates:
+        if raw and not clean_name(raw):
+            continue   # a spinner's "Loading" names nothing (T-UX-28)
         # A grey hint is an instruction ("Type your description here"); the input is named by what goes in the box.
         words = re.sub(r"^(?:add|type|enter|write) (?:a|an|your|the) |[\s.…]*\bhere\b[\s.…]*$", "",
                        str(raw or "").strip(), flags=re.IGNORECASE)

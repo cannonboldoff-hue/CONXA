@@ -152,6 +152,9 @@ def _own_data_words(ev: dict[str, Any]) -> set[str]:
     pick = extras.get("file_pick") if isinstance(extras.get("file_pick"), dict) else {}
     parts += [str(n) for n in (pick.get("names") or [])]
     parts.append(str(pick.get("download_filename") or ""))
+    # What was typed earlier in the recording comes back on the result page ("Added QA13 shirt"): next run's words differ
+    # (T-BUG-21). A word that says the work finished stays, whatever was typed.
+    parts.append(" ".join(w for w in str(extras.get("typed_words") or "").split() if w.lower() not in _DONE_WORDS))
     return {w for w in re.findall(r"[a-z]+", " ".join(parts).lower()) if len(w) >= 3}
 
 

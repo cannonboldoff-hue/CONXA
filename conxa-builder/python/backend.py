@@ -503,6 +503,17 @@ class Backend(
         machine_hash = get_machine_id_hash()
         if machine_hash:
             req.add_header("X-Conxa-Machine", machine_hash)
+        # Which computer this is and which Conxa it runs, so the dashboard shows it online while the app is in use and
+        # names the version the person sees in About (T-BUG-23, T-UX-34).
+        try:
+            from conxa_compile import computer_runtime as cr
+
+            install = (cr.home() / "data" / "identity" / "install_id").read_text(encoding="utf-8").strip()
+            req.add_header("X-Conxa-Install", install)
+        except OSError:
+            pass
+        if app_version := os.environ.get("CONXA_APP_VERSION", "").strip():
+            req.add_header("X-Conxa-App-Version", app_version)
         try:
             with urllib.request.urlopen(req, timeout=45) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))

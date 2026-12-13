@@ -56,6 +56,15 @@ def _page_name(url: str) -> str:
     return u.netloc or url
 
 
+def _page_words(page: dict[str, Any], url: str) -> str:
+    """The page's own title, as the person saw it in the tab; a file name like "index.en.html" says nothing (T-UX-05)."""
+    title = _clip(str(page.get("title") or "").strip(), 40)
+    if title:
+        return f"“{title}”"
+    name = _page_name(url)
+    return urlparse(url).netloc or name if "." in name else name
+
+
 def describe_event(event: dict[str, Any]) -> dict[str, Any]:
     """``event`` is ``RecordedEvent.model_dump(mode="json")``."""
     action = event.get("action") or {}
@@ -70,7 +79,7 @@ def describe_event(event: dict[str, Any]) -> dict[str, Any]:
 
     if kind_raw in ("navigate", "manual_navigate", "browser_back", "browser_forward"):
         kind = "navigate"
-        text = {"browser_back": "Went back", "browser_forward": "Went forward"}.get(kind_raw) or f"Opened the {_page_name(str(page.get('url') or value or ''))} page"
+        text = {"browser_back": "Went back", "browser_forward": "Went forward"}.get(kind_raw) or f"Opened the {_page_words(page, str(page.get('url') or value or ''))} page"
     elif kind_raw in ("click", "double_click", "right_click", "dblclick"):
         kind, text = "click", f"Clicked “{name}”"
     elif kind_raw in ("type", "fill", "input"):
@@ -97,6 +106,8 @@ def describe_event(event: dict[str, Any]) -> dict[str, Any]:
         kind, text = "click", f"{'Ticked' if kind_raw == 'check' else 'Unticked'} “{name}”"
     elif kind_raw == "extract":
         kind, text = "other", f"Will read “{name}” back to whoever runs this"
+        if preview := (event.get("extras") or {}).get("capture_preview"):
+            text = f"Will read a list back: {_clip(str(preview), 80)}"
     elif kind_raw in ("scroll",):
         kind, text = "scroll", "Scrolled"
     elif kind_raw in ("hover", "mouseover"):

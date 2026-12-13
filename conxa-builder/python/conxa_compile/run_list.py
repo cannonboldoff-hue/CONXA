@@ -69,6 +69,11 @@ def _raw_rows(path: Path) -> list[list[str]]:
     return [[_cell(v) for v in row] for row in csv.reader(text.splitlines(keepends=True), delimiter=delimiter)]
 
 
+def line_numbers(path: Path) -> list[int]:
+    """The spreadsheet's own row number of each data row (empty lines are skipped but still counted, T-UX-15)."""
+    return [n for n, r in enumerate(_raw_rows(Path(path)), 1) if any(r)][1:]
+
+
 def read_table(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     try:
         raw = _raw_rows(Path(path))
@@ -105,7 +110,8 @@ def heads_up(path: Path, rows: list[dict[str, str]], match: dict[str, str]) -> l
         notes.append(f"{blank} empty {'line was' if blank == 1 else 'lines were'} left out.")
     columns = [c for c in dict.fromkeys(match.values()) if c]
     seen: dict[tuple[str, ...], list[int]] = {}
-    for n, row in enumerate(rows, 1):
+    lines = line_numbers(path) if blank else range(2, len(rows) + 2)
+    for n, row in zip(lines, rows):
         seen.setdefault(tuple(row.get(c, "").strip().lower() for c in columns), []).append(n)
     for group in (g for g in seen.values() if len(g) > 1 and columns):
         notes.append(f"Rows {', '.join(map(str, group[:-1]))} and {group[-1]} say the same thing. Each one will run. "
@@ -176,7 +182,7 @@ def check(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[s
     """Every row that cannot run as it is, with why: a needed value is missing, or one does not fit its field
     (``invalid``), or a date or number cannot be read (``unreadable``). Rows the person left out are not checked."""
     needed = [f for f in inputs if not f.get("optional")]
-    labels = {f["name"]: f.get("label") or f["name"] for f in inputs}
+    labels = {f["name"]: str(f.get("label") or f["name"]).replace("_", " ") for f in inputs}   # plain words (T-UX-53)
     fields = field_defs(inputs)
     problems = []
     for n, row in enumerate(rows, 1):
@@ -387,9 +393,14 @@ class Batch:
             "batch_id": self.id, "total": self.data["total"], "done": states.count("done"),
             "failed": states.count("failed"), "skipped": states.count("skipped"), "remaining": self.data["total"] - len(rows),
             # Started and never finished: Conxa closed under it. It may or may not have happened.
-            "unknown": sorted(int(n) for n, r in rows.items() if r["state"] == "started"),
+            "unknown": sorted(self._line(int(n)) for n, r in rows.items() if r["state"] == "started"),
             "results_path": self.data.get("results_path", ""),
         }
+
+    def _line(self, number: int) -> int:
+        """The row number a person sees in their spreadsheet."""
+        lines = self.data.get("lines") or []
+        return lines[number - 1] if 0 < number <= len(lines) else number + 1
 
     def step(self, run: Callable[[dict[str, str]], dict[str, Any]]) -> dict[str, Any]:
         """Run the next row. ``stopped`` says why the list should not go on, or is None."""
@@ -413,13 +424,13 @@ class Batch:
         self.data["failures_in_a_row"] = 0 if ok else self.data.get("failures_in_a_row", 0) + 1
         stopped = None
         if result.get("signed_out"):
-            stopped = f"Stopped at row {number}: the website sign-in ran out. Sign in, then continue."
+            stopped = f"Stopped at row {self._line(number)}: the website sign-in ran out. Sign in, then continue."
         elif "ask" in result:
-            stopped = f"Stopped at row {number}: the website asked a question. Run that row by itself, then continue."
+            stopped = f"Stopped at row {self._line(number)}: the website asked a question. Run that row by itself, then continue."
         elif needs_choice:
-            stopped = f"Stopped at row {number}: it needs your choice. Run that row by itself, then continue."
+            stopped = f"Stopped at row {self._line(number)}: it needs your choice. Run that row by itself, then continue."
         elif not ok and result.get("kind") in _WHOLE_LIST_FAULTS:
-            stopped = (f"Stopped at row {number}: the website is not answering or not letting this through. "
+            stopped = (f"Stopped at row {self._line(number)}: the website is not answering or not letting this through. "
                        "Check it, then continue; the rows already done will not run again.")
         elif self.data["failures_in_a_row"] >= _FAILURES_IN_A_ROW:
             stopped = f"Stopped: {_FAILURES_IN_A_ROW} rows in a row did not finish. Something may be wrong for all of them."
@@ -473,6 +484,26 @@ def _sha(path: Path) -> str:
         raise ListError("The file is no longer there.") from exc
 
 
+def cut_off(root: Path) -> list[str]:
+    """One line for each list Conxa was closed in the middle of, said once (T-BUG-51, T-UX-14): what finished and which
+    row to check by hand. Call only when no list can be running (at start)."""
+    lines = []
+    for journal in sorted(root.glob("*.json")) if root.is_dir() else []:
+        try:
+            batch = Batch.load(root, journal.stem)
+            summary = batch.summary()
+        except (ListError, OSError, ValueError, KeyError, TypeError):
+            continue
+        if not summary["unknown"] or batch.data.get("told_cut_off") == summary["unknown"]:
+            continue
+        batch.data["told_cut_off"] = summary["unknown"]
+        batch._save()
+        done = sum(1 for row in batch.data["rows"].values() if row.get("state") == "done")
+        rows = ", ".join(map(str, summary["unknown"]))
+        lines.append(f"A list was cut off when Conxa closed. {done} finished. Check row {rows} in the app by hand: it may or may not have run.")
+    return lines
+
+
 def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dict[str, str], *,
                restart: bool = False, readings: dict[str, dict[str, str]] | None = None,
                inputs: list[dict[str, Any]] | None = None, skip: Any = (),
@@ -491,7 +522,7 @@ def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dic
     else:
         _headers, rows = read_table(path)
         batch = Batch(journal, {"path": str(path), "file_sha": sha, "workspace_id": workspace_id, "skill": skill,
-                                "match": match, "readings": readings, "fields": field_defs(inputs),
+                                "match": match, "readings": readings, "fields": field_defs(inputs), "lines": line_numbers(path),
                                 "total": len(rows), "rows": {}})
     batch.set_choices(set(skip), overrides)
     batch._save()

@@ -136,3 +136,39 @@ def sent_from_submissions(reply: dict, local: list[tuple[str, str]]) -> set[str]
         return None
     return {wf_id for wf_id, slug in local
             if isinstance(row := rows.get(wf_id) or rows.get(slug), dict) and row.get("latest_version")}
+
+
+def _rejected_path():
+    return settings.data_dir / "shell" / "rejected_by_admin.json"
+
+
+def rejected_from_submissions(reply: dict, local: list[tuple[str, str]]) -> dict[str, str]:
+    """``{workflow_id: the admin's reason}`` for every workflow whose latest sent version the admin sent back."""
+    rows = reply.get("workflows") if isinstance(reply, dict) else None
+    return {wf_id: str(row.get("reason") or "") for wf_id, slug in local
+            if isinstance(row := (rows or {}).get(wf_id) or (rows or {}).get(slug), dict) and row.get("latest_status") == "rejected"}
+
+
+def _read_rejected() -> dict[str, str]:
+    try:
+        rows = json.loads(_rejected_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): str(v) for k, v in rows.items()} if isinstance(rows, dict) else {}
+
+
+def replace_rejected(rows: dict[str, str]) -> set[str]:
+    """Keep the cloud's answer; returns the workflows newly sent back since the last one."""
+    with _lock:
+        before = _read_rejected()
+        if rows != before:
+            path = _rejected_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(rows), encoding="utf-8")
+        return set(rows) - set(before)
+
+
+def rejected_reason(workflow_id: str) -> str | None:
+    """None when the admin has not sent it back."""
+    with _lock:
+        return _read_rejected().get(workflow_id)

@@ -186,7 +186,7 @@ def test_a_row_conxa_closed_under_is_named_and_never_run_again(setup):
     call = _call(["Done. c"])
     assert scheduled_list.run(job(), call=call) == 1
     assert [a["inputs"]["invoice"] for a in call.seen] == ["C"]
-    assert "Row 2 " in status()["message"] and "may or may not have run" in status()["message"]
+    assert "Row 3 " in status()["message"] and "may or may not have run" in status()["message"]
     assert not file.exists() and list((folder / "done").glob("* x.csv"))
 
 

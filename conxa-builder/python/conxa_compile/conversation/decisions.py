@@ -53,6 +53,8 @@ def decision_from_answer(question: dict[str, Any], answer: dict[str, Any] | None
              "event_ids": i.get("event_ids") or []}
             for i in question.get("items") or [] if choice == ("fixed" if i.get("kind") == "control" else "varies")
         ]
+        if choice == "newest":  # no input: compile/build.py follows the newest one by the shape of its name
+            decision["newest"] = [str(i.get("literal") or "") for i in question.get("items") or []]
     if question["kind"] == "note" and decision.get("choice"):
         label = next((c["label"] for c in question.get("choices") or [] if c.get("id") == decision["choice"]), "")
         decision["note"] = f"{question.get('title') or ''} {label}".strip()

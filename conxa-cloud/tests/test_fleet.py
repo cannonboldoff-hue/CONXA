@@ -85,6 +85,15 @@ def test_nine_runs_with_none_worked_are_not_judged():
     assert f["judged"] is False and f["state"] == "all_good"
 
 
+def test_a_row_with_two_of_nine_worked_is_not_healthy():
+    """T-BUG-11: too few runs to judge the fleet, but that row is not "Healthy"."""
+    _live()
+    for ok in [True] * 2 + [False] * 7:
+        _run(ok=ok, ago_s=2 * 86400)
+    rows = client.get("/api/v1/workflows/summary", headers=ADMIN).json()["rows"]
+    assert rows[0]["word"] == "failing" and _fleet()["judged"] is False
+
+
 def test_needed_a_person_is_counted_apart_from_failed():
     _run(ok=False, code="fork_decision_needed")
     _run(ok=False, code="selector_missing")

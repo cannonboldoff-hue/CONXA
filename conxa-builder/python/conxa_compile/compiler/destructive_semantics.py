@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_compile.compiler.action_semantics import action_name, commit_intent_hit, judged_irreversible
+from conxa_compile.compiler.action_semantics import _has_word, action_name, commit_intent_hit, judged_irreversible
 from conxa_compile.compiler.intent_access import get_effective_intent
 from conxa_compile.confidence.uncertainty import default_destructive_tokens
 
@@ -33,6 +33,31 @@ def label_has_destructive_word(label: str, policy: dict[str, Any] | None = None)
     """True when a control's visible label names a destructive action (same words, same match as an intent)."""
     lowered = str(label or "").lower()
     return bool(lowered) and any(tok and tok in lowered for tok in destructive_intent_tokens(policy or {}))
+
+
+def undoable_by_effect(ev: Step, policy: dict[str, Any]) -> bool:
+    """A click whose only recorded effect is a file download, a page change by a plain link, or opening a menu, form or
+    dialog can be undone, whatever the model thought of its words (owner, 2026-12-13, T-BUG-03). Never a POST form, and
+    never a control whose own words name a commit or a destructive act."""
+    if action_name(ev).lower() != "click":
+        return False
+    extras = ev.get("extras") or {}
+    if str(extras.get("form_method") or "") == "post":
+        return False
+    semantic, target = ev.get("semantic") or {}, ev.get("target") or {}
+    words = " ".join(str(v or "") for v in (semantic.get("normalized_text"), target.get("inner_text"), target.get("name"),
+                                            target.get("aria_label"), get_effective_intent(semantic))).lower()
+    wf = policy.get("workflow") if isinstance(policy.get("workflow"), dict) else {}
+    nav = {str(t).lower() for t in (wf.get("navigation_text_tokens") or [])}
+    commit = [str(t).lower() for t in (wf.get("submit_text_tokens") or []) if str(t).lower() not in nav]
+    if any(_has_word(words, t) for t in commit) or label_has_destructive_word(words, policy):
+        return False
+    effect = str((ev.get("post_condition") or {}).get("classified_effect") or "")
+    if extras.get("caused_download"):
+        return True
+    if extras.get("link_get") and effect in ("navigation", ""):
+        return True
+    return effect == "expansion" or (effect == "dialog_opened" and bool(extras.get("opens_popup")))
 
 
 def step_has_destructive_intent(step: Step, policy: dict[str, Any]) -> bool:

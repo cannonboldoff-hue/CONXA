@@ -78,7 +78,7 @@ def test_a_row_that_started_is_never_run_again_even_if_conxa_closed(tmp_path):
     again = _batch(tmp_path)
     again.step(lambda v: ran.append(v["invoice_number"]) or {"ok": True, "message": "Done."})
     assert ran == ["INV-0", "INV-1"]
-    assert again.summary()["unknown"] == [1] and again.summary()["done"] == 1
+    assert again.summary()["unknown"] == [2] and again.summary()["done"] == 1   # the spreadsheet's own row number (T-UX-15)
 
 
 def test_results_go_to_a_file_beside_the_list(tmp_path):
@@ -369,3 +369,30 @@ def test_a_date_that_reads_both_ways_is_read_in_the_order_the_workflow_was_recor
     assert run_list.guess_readings(both_ways, {"date": "d"}, inputs) == {"date": {"kind": "date", "order": "MDY"}}
     assert run_list.guess_readings([{"d": "25/12/2024"}], {"date": "d"}, inputs)["date"]["order"] == "DMY"
     assert run_list.guess_readings(both_ways, {"date": "d"}, [{"name": "date"}]) == {}   # nothing recorded: nothing guessed
+
+
+def test_row_numbers_are_the_spreadsheets_own_even_past_empty_lines(tmp_path):
+    csv_file = tmp_path / "gaps.csv"
+    csv_file.write_text("n,t\nA,1\n\nB,2\n", encoding="utf-8")
+    assert run_list.line_numbers(csv_file) == [2, 4]
+
+
+def test_a_yes_to_the_list_answers_only_the_confirm_step_of_each_row():
+    """T-BUG-37: a workflow that asks before a step failed on every row. The person's yes to the list now covers it;
+    any other AI part still ends the row, and without the yes the question ends it as before."""
+    from conxa_compile import computer_runtime as cr
+
+    confirm = {"_meta": {cr._SPAN_META: {"step_index": 3, "allowed": [], "answer_schema": {
+        "type": "object", "properties": {"confirmed": {"type": "boolean", "enum": [True]}}, "required": ["confirmed"]}}},
+        "content": [{"type": "text", "text": "Execution paused at step 4 for an agent span"}]}
+    done = {"content": [{"type": "text", "text": "Done. ok"}]}
+    calls: list[dict] = []
+
+    def call(_tool, args):
+        calls.append(args)
+        return done if "span_actions" in args else confirm
+
+    assert cr.run_workflow(call, "w", "s", {}, ask=False, approved=True)["ok"] is True
+    assert calls[1]["span_actions"] == {"3": {"kind": "done", "answer": {"confirmed": True}}} and calls[1]["resume_from"] == 3
+    calls.clear()
+    assert cr.run_workflow(call, "w", "s", {}, ask=False)["ok"] is False and len(calls) == 1

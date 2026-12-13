@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from conxa_compile.compiler.build import prepare_compile_events
 from conxa_compile.compiler.input_binding import parse_keyboard_event_value
 from conxa_compile.conversation.clarify import generate_questions
@@ -64,8 +66,19 @@ def test_a_paste_in_a_rich_text_editor_is_its_typing_once_and_no_key_press():
     assert [(e["action"]["action"], e["action"]["value"]) for e in kept] == [("type", "pasted words")]
 
 
+@pytest.mark.parametrize("key,mods", [("v", {"ctrl": True}), ("v", {"meta": True}), ("Insert", {"shift": True})])
+def test_a_paste_key_is_never_a_step_whatever_it_was_pressed_on(key, mods):
+    """T-BUG-17: the key was pressed on a wrapper element (no input, no typing of its own), and replaying it put the
+    running person's clipboard into the website."""
+    wrapper = _key(2, key, "Search", **mods)
+    wrapper["target"] = {"tag": "ol-search-modal"}
+    wrapper["semantic"] = {}
+    kept, _ = _prepare([wrapper, _box(3, "type", "Dracula", "Title")])
+    assert [e["action"]["action"] for e in kept] == ["type"]
+
+
 def test_a_shortcut_in_a_rich_text_editor_whose_typing_was_not_recorded_stays():
-    kept, _ = _prepare([_rich(_key(2, "v", "Notes", ctrl=True)), _box(3, "type", "x", "Other box")])
+    kept, _ = _prepare([_rich(_key(2, "a", "Notes", ctrl=True)), _box(3, "type", "x", "Other box")])
     assert [e["action"]["action"] for e in kept] == ["keyboard_shortcut", "type"]
 
 

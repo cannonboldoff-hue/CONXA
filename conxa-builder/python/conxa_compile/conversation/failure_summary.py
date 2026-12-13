@@ -90,6 +90,7 @@ _BAD_VALUES: list[tuple[re.Pattern[str], str]] = [(re.compile(p, re.I), s) for p
     (r"isn't a valid choice for", "The value that answers a popup isn’t one of its buttons."),
     (r"is not one of the choices for", "The answer given for a popup isn’t one of its buttons."),
     (r"The popup changed", "The popup’s buttons have changed since you recorded it, so the chosen answer is no longer there."),
+    (r'"(.+?)" is not one of: the choices on the page now', "The choice “{0}” is not on the page any more. Record this step again, or pick another choice."),
     (r"is not one of:|is not a valid subset of", "A value you gave isn’t one of the choices the page offers. Pick one of them, then test again."),
     (r"is not a valid date", "A date you gave couldn’t be read. Write it like 2026-09-25."),
     (r"accepts only one file", "This upload takes one file, but several were given. Give a single file instead of a folder."),
@@ -100,6 +101,7 @@ _BAD_VALUES: list[tuple[re.Pattern[str], str]] = [(re.compile(p, re.I), s) for p
     (r"table of values for this loop is not a list", "The table of values couldn’t be read. Give one row per line with every column filled in."),
     (r"does not match the expected pattern", "The value read from the page isn’t in the form this step expects, so the test stopped."),
     (r"wait_until: waited \d+s", "The test waited for something on the page, but it didn’t happen in time."),
+    (r"Clipboard: a paste is never replayed", "This step pastes from the clipboard, which is never replayed. Open it in Human Edit and type the words instead."),
     (r"Clipboard: (?:there is no text to copy|the clipboard is empty)", "There was nothing to copy or paste at this step."),
     (r"Clipboard: no valid name", _SETUP),
     (r"Clipboard:", "The browser wouldn’t let this step use copy and paste on this page."),
@@ -156,6 +158,12 @@ def summarize(message: str, failure_kind: str | None = None, candidates: list[st
         why = re.sub(r"^The agent gave up:?\s*", "", first).strip().rstrip(".")[:200]
         gave_up = "The AI agent gave up on this part" + (f": {why}." if why else ".")
         sentence = gave_up if span.group(1).lower() == "gave_up" else _SPAN_REASONS.get(span.group(1).lower(), "The AI agent couldn’t finish this part.")
+    elif "Stopped at the question, as you chose" in text:   # not a popup nobody knew about (T-BUG-13)
+        sentence = "You chose none of these, or to stop, so nothing more was done."
+    elif "Stopped at the popup, as you chose" in text:
+        sentence = "You chose to stop at the popup, so nothing more was done."
+    elif failure_kind == "not_found" and (asked := re.search(r'\[nothing matched "(.+?)"\]', text)):   # T-UX-26
+        sentence = f"Nothing on the page matched “{asked.group(1)}”. Check the spelling, then run it again."
     elif _DOWNLOAD.search(text):
         sentence = next((s for p, s in _DOWNLOAD_REASONS if p.search(text)), _DOWNLOAD_OTHER)
     elif _EMPTY_VALUE.search(text):

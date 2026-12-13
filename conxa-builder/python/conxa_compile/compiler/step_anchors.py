@@ -295,6 +295,23 @@ def _text_edit_shortcut(step: Step, steps: list[Step]) -> bool:
             and bool(mods.get("ctrl") or mods.get("meta")) and not mods.get("alt"))
 
 
+def _paste_shortcut(step: Step) -> bool:
+    """Ctrl/Cmd+V or Shift+Insert, on any element. Replayed it types whatever is on the clipboard of the computer running
+    it into the website (T-BUG-17: E2-3's target was a shadow-host wrapper, not an input, so the text-box rule kept it).
+    The pasted words are already recorded as the box's own typing."""
+    if action_name(step) != "keyboard_shortcut":
+        return False
+    try:
+        key = json.loads(_event_value(step) or "{}")
+    except ValueError:
+        return False
+    mods = key.get("modifiers") if isinstance(key, dict) and isinstance(key.get("modifiers"), dict) else {}
+    name = str(key.get("key") or "").lower() if isinstance(key, dict) else ""
+    if name == "insert" and mods.get("shift"):
+        return True
+    return name == "v" and bool(mods.get("ctrl") or mods.get("meta")) and not mods.get("alt")
+
+
 def _bare_url(step: Step, key: str) -> str:
     return str((step.get(key) or {}).get("url") or "").split("#", 1)[0]
 
@@ -367,7 +384,7 @@ def clean_steps(steps: list[Step], policy: dict[str, Any] | None = None) -> list
     pending_submit: Step | None = None
     use_submit_truncate = _truncate_after_terminal_submit(pol)
     for raw in _typing_flushed_at_unload(steps):
-        if _native_list_echo(raw) or _text_edit_shortcut(raw, steps):
+        if _native_list_echo(raw) or _paste_shortcut(raw) or _text_edit_shortcut(raw, steps):
             continue
         step = dict(raw)
         step = _normalize_prep_click_to_focus(step, pol)

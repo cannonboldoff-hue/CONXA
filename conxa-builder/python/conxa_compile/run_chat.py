@@ -46,8 +46,18 @@ def payload(message: str, workflows: list[dict[str, Any]], runs: list[dict[str, 
     return {"user_text": json.dumps(told, ensure_ascii=False)}
 
 
-def when(cron: str) -> str:
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+           "November", "December")
+
+
+def when(cron: str, now: float | None = None) -> str:
     parts = cron.split()
+    # One day of one month is a time asked for once; the engine switches it off after it runs (T-BUG-10).
+    if len(parts) == 5 and all(p.isdigit() for p in parts[:4]) and parts[4] == "*":
+        minute, hour, day, month = map(int, parts[:4])
+        today = time.localtime(now)
+        passed = (month, day, hour, minute) <= (today.tm_mon, today.tm_mday, today.tm_hour, today.tm_min)
+        return f"once, on {day} {_MONTHS[month - 1]} {today.tm_year + passed} at {hour:02d}:{minute:02d}"
     if len(parts) == 5 and parts[0].isdigit() and parts[1].isdigit() and parts[3] == "*":
         at = f"{int(parts[1]):02d}:{int(parts[0]):02d}"
         day, weekday = parts[2], parts[4]
@@ -117,6 +127,27 @@ def _words(text: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", str(text).lower()))
 
 
+def once_if_asked(reply: dict[str, Any], message: str, now: float | None = None) -> dict[str, Any]:
+    """"Today at 11" is one run, not every day and not every year (T-BUG-10). The model is not told the date, so code
+    puts it in: today, or tomorrow when the person said so."""
+    said = f" {_words(message)} "
+    if reply.get("tool") != "schedule" or not re.search(r" (today|tonight|tomorrow|once) ", said) \
+            or re.search(r" (every|daily|weekly|monthly|each) ", said):
+        return reply
+    parts = str(reply.get("cron") or "").split()
+    if not (len(parts) == 5 and parts[0].isdigit() and parts[1].isdigit()):
+        return reply
+    day = time.localtime((time.time() if now is None else now) + (86400 if " tomorrow " in said else 0))
+    cron = f"{parts[0]} {parts[1]} {day.tm_mday} {day.tm_mon} *"
+    return {**reply, "cron": cron, "when": when(cron, now)}
+
+
+def asks_to_run(message: str) -> bool:
+    """"Run this", "for each row of that file": a run asked for without naming which."""
+    said = f" {_words(message)} "
+    return not _SCHEDULE_WORDS.search(said) and bool(re.search(r" (run|start|this|each row) ", said))
+
+
 def match_name(message: str, workflows: list[dict[str, Any]]) -> int | None:
     """The one workflow whose whole name is in the message (its place in the list), for the turn the model gave no
     usable answer to. Code only: a name said exactly is not left to the model's mood (BUG-22). A message about a
@@ -125,6 +156,9 @@ def match_name(message: str, workflows: list[dict[str, Any]]) -> int | None:
     if _SCHEDULE_WORDS.search(said):
         return None
     names = [_words(w.get("name") or "") for w in workflows]
+    # A name said without its note after a dash ("… - safe to delete") is still that name, when no other shares it.
+    stems = [_words(str(w.get("name") or "").split(" - ")[0]) for w in workflows]
+    names = [n if f" {n} " in said or stems.count(stem) != 1 or len(stem) < 8 else stem for n, stem in zip(names, stems)]
     hits = [i for i, n in enumerate(names) if n and f" {n} " in said]
     hits = [i for i in hits if not any(j != i and names[i] in names[j] for j in hits)]
     return hits[0] if len(hits) == 1 else None
@@ -181,9 +215,19 @@ def cut_values(message: str, inputs: dict[str, str]) -> list[str]:
     for name, value in inputs.items():
         v = str(value).strip().lower()
         at = low.find(v) if len(v) >= 2 else -1
-        if at >= 0 and _VALUE_CONTINUES.match(text[at + len(v):]):
-            out.append(name)
+        if at >= 0 and _VALUE_CONTINUES.match(rest := text[at + len(v):]):
+            # "city Pune, email a@b.in" lists the next value: nothing was dropped (T-UX-23).
+            after = re.split(r"[,;]", rest.lstrip(" ,;"))[0].lower()
+            others = [w for k, o in inputs.items() if k != name for w in (str(o).strip().lower(), k.replace("_", " ").lower())]
+            if not any(len(w) >= 2 and w in after for w in others):
+                out.append(name)
     return out
+
+
+def left_out(message: str, value: str) -> str:
+    """The words the person wrote right after ``value``, to show what may have been dropped."""
+    at = str(message).lower().find(str(value).strip().lower())
+    return str(message)[at + len(str(value).strip()):].strip(" ,;")[:60] if at >= 0 else ""
 
 
 def read(reply: Any, workflows: list[dict[str, Any]]) -> dict[str, Any]:

@@ -506,7 +506,8 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     "For each step: intent_token must be one specific snake_case action token describing "
                     "the user goal for that control (verb + object, lowercase, underscores only — e.g. "
                     "click_sign_in_button, enter_email_value, navigate_to_dashboard); intent is a short "
-                    "readable sentence describing what that step does."
+                    "readable sentence describing what that step does. The goal and every intent say only what the "
+                    "recorded actions did: never that something is opened, picked, read or saved unless an action does it."
                 ),
             },
             {"role": "user", "content": json.dumps(data or payload, ensure_ascii=False)},
@@ -647,7 +648,8 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     "describing the user goal for that control (verb + object, lowercase, "
                     "underscores only — e.g. click_sign_in_button, enter_email_value, "
                     "navigate_to_dashboard); intent is a short readable sentence describing "
-                    "what that step does.\n\n"
+                    "what that step does. The goal and every intent say only what the recorded steps did: never "
+                    "that something is opened, picked, read or saved unless a step does it.\n\n"
                     "Write goal and every intent in plain everyday words a non-technical person "
                     "understands, with a medium level of detail: start with a verb, at most about "
                     "12 words, and name what the person sees on screen. Describe a typed, "

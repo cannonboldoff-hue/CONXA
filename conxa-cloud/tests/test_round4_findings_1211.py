@@ -40,7 +40,7 @@ def test_a_list_says_what_it_left_out_and_which_rows_repeat(tmp_path):
     headers, rows = run_list.read_table(f)
     notes = run_list.heads_up(f, rows, {"name": "Name"})
     assert notes[0] == "1 empty line was left out."
-    assert "Rows 1 and 2 say the same thing" in notes[1]
+    assert "Rows 2 and 4 say the same thing" in notes[1]   # the spreadsheet's own row numbers
 
 
 def test_a_workflow_with_no_runs_is_not_called_healthy():

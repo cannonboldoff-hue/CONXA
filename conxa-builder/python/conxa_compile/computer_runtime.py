@@ -6,6 +6,7 @@ and a run happens here. Nothing here is a Studio test: it is the real run of a r
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import platform
@@ -169,7 +170,19 @@ def waiting_history(root: Path) -> list[dict[str, Any]]:
     settle_interrupted(root)
     now = time.time()
     mine = [_settled(r, now) for r in run_history(root)]
-    return sorted([*mine, *_scheduled_history(root)], key=lambda r: -float(r.get("at") or 0))
+    runs = sorted([*mine, *_scheduled_history(root)], key=lambda r: -float(r.get("at") or 0))
+    return [_with_reason(r) for r in runs]
+
+
+def _with_reason(run: dict[str, Any]) -> dict[str, Any]:
+    """A run that did not finish says why in one plain sentence; the engine's full reply stays behind it (T-UX-19)."""
+    if run.get("ok") or run.get("waiting") or run.get("reason"):
+        return run
+    if run.get("kind") in ("interrupted", "unanswered"):   # already written for a person
+        return {**run, "reason": run.get("message")}
+    from conxa_compile.conversation.failure_summary import summarize
+
+    return {**run, "reason": summarize(str(run.get("message") or ""), run.get("kind"))}
 
 
 def recently_failing(root: Path, skill: str, n: int = 3) -> bool:
@@ -387,6 +400,7 @@ def _step_facts(path: Path) -> dict[str, Any]:
     uploads: set[str] = set()
     orders: dict[str, str] = {}
     ask_first = False
+    confirm_goals: list[str] = []
     todo = [steps]
     while todo:
         node = todo.pop()
@@ -396,6 +410,9 @@ def _step_facts(path: Path) -> dict[str, Any]:
             todo.extend(node.values())
             if node.get("destructive") or node.get("type") in ("agent_span", "call_workflow"):
                 ask_first = True
+            if node.get("type") == "agent_span" and _confirm_only(
+                    {"allowed": node.get("allowed"), "answer_schema": (node.get("answer") or {}).get("schema")}):
+                confirm_goals.append(str(node.get("goal") or ""))
             if node.get("type") == "upload":
                 uploads.update(re.findall(r"\{\{\s*(\w+)\s*\}\}", str(node.get("value") or "")))
             if node.get("type") == "date_pick":
@@ -404,7 +421,7 @@ def _step_facts(path: Path) -> dict[str, Any]:
                 if all(letter in shown for letter in "DMY"):
                     for name in re.findall(r"\{\{\s*(\w+)\s*\}\}", str(node.get("value") or "")):
                         orders[name] = "".join(sorted("DMY", key=shown.index))
-    return {"file_inputs": sorted(uploads), "ask_first": ask_first, "date_orders": orders}
+    return {"file_inputs": sorted(uploads), "ask_first": ask_first, "date_orders": orders, "confirm_goals": confirm_goals}
 
 
 def copy_saved_files(message: str, workflow_name: str, downloads: Path | None = None) -> str:
@@ -442,6 +459,27 @@ def _text(result: dict[str, Any]) -> str:
     ).strip()
 
 
+_PICTURES_KEPT = 50
+
+
+def _keep_picture(result: dict[str, Any]) -> str:
+    """The engine's last look at the page, kept on this computer so "where did it end up?" has an answer (T-UX-50).
+    Never synced or sent anywhere."""
+    shot = next((c for c in result.get("content") or [] if isinstance(c, dict) and c.get("type") == "image"), None)
+    if not shot:
+        return ""
+    try:
+        folder = conxa_runtime.resolve_test_sandbox_dir().parent / "data" / "run-pictures"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"{uuid.uuid4().hex}.png"
+        (folder / name).write_bytes(base64.b64decode(str(shot.get("data") or "")))
+        for old in sorted(folder.glob("*.png"), key=lambda p: p.stat().st_mtime)[:-_PICTURES_KEPT]:
+            old.unlink(missing_ok=True)
+        return f"conxa-asset://local/run-pictures/{name}"
+    except (OSError, ValueError):
+        return ""
+
+
 def _confirm_only(span: dict[str, Any]) -> bool:
     """An agent step that only asks "go ahead?" (no actions, one yes answer): the author's own confirm step."""
     from conxa_compile.editor.patch_gate import is_confirm_only_span
@@ -454,14 +492,16 @@ def _confirm_only(span: dict[str, Any]) -> bool:
 def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
     *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True, fills: dict[str, str] | None = None,
-    on_wait: Callable[[str, list[str], str], None] | None = None, trigger: str = "",
+    on_wait: Callable[[str, list[str], str], None] | None = None, trigger: str = "", approved: bool = False,
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
     sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked; ``fills`` is what
     the person typed into the popup's text boxes. ``attended=False``
     is a scheduled run: no window, no question to ask. ``ask=False`` is a person's run that must not stop to ask
     (a list row): it still opens windows and sign-in. ``on_wait(run_id, app names, state)`` hears the sign-in wait
-    begin (``"waiting"``) and end (the run's state then), so the screen can say what the run is waiting for."""
+    begin (``"waiting"``) and end (the run's state then), so the screen can say what the run is waiting for.
+    ``approved`` (a list row whose person said yes to the whole list, T-BUG-37) answers the author's "confirm before"
+    steps, and nothing else: any other part an AI does still ends the run."""
     # The person started this run and is watching it, so a popup nobody recorded is put to them too.
     args: dict[str, Any] = {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": attended,
                             "answer_popups": attended and ask}
@@ -491,7 +531,18 @@ def run_workflow(
             # The person clicked this answer in the app: the run log says so (BUG-13), as a test's answer does.
             args.update(resume_from=step, review_results={str(step): {"choice": choice, "by": "person",
                                                                        **({"fills": fills} if fills else {})}})
-    return _outcome(call, key, call("execute_skill", args), attended=attended, ask=ask, on_wait=on_wait, inputs=inputs)
+    result = call("execute_skill", args)
+    yes: dict[str, Any] = {}
+    while approved:
+        span = (result.get("_meta") or {}).get(_SPAN_META)
+        if not (isinstance(span, dict) and isinstance(span.get("step_index"), int) and _confirm_only(span)):
+            break
+        step = span["step_index"]
+        if str(step) in yes:   # the same question again: the yes did not take, so stop rather than loop
+            break
+        yes[str(step)] = {"kind": "done", "answer": {"confirmed": True}}
+        result = call("execute_skill", {**args, "resume_from": step, "_guard_release": True, "span_actions": yes})
+    return _outcome(call, key, result, attended=attended, ask=ask, on_wait=on_wait, inputs=inputs)
 
 
 def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[str, str], result: dict[str, Any],
@@ -499,6 +550,14 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
              inputs: dict[str, Any] | None = None) -> dict[str, Any]:
     """What a call of the engine came to, for ``run_workflow``. A run that was followed to the end after a sign-in comes
     back here too with what it stopped on, so a question it reached is asked instead of left parked (BUG-29)."""
+    # Nobody will answer a list row or an unwatched run: its parked page is closed now, or it holds the computer's
+    # one run slot and the next run waits for a run nobody can see (T-BUG-39).
+    if not (attended and ask) and _text(result).startswith("Execution paused"):
+        if parked := re.search(r"run_id:\s*([\w-]+)", _text(result)):
+            try:
+                call("cancel_execution", {"run_id": parked.group(1)})
+            except Exception:  # noqa: BLE001 — the parked page also closes by itself after its wait
+                pass
     guard = (result.get("_meta") or {}).get(_GUARD_META)
     if guard:
         from conxa_compile.plain_log import humanize
@@ -539,25 +598,46 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
         return {"ok": False, "message": _text(result), "signed_out": True,
                 "reason": "You were signed out of the site. Sign in again from My applications, then run it again."}
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
+    # A run parked for the person at the keyboard (a sign-in that ran out mid-run) carries on by itself, so it is
+    # followed like a sign-in wait, never reported as failed while it waits (T-BUG-53). A list row never waits.
+    if not waiting and attended and ask and (result.get("_meta") or {}).get("conxa/handover"):
+        if parked := re.search(r"run_id:\s*([\w-]+)", _text(result)):
+            waiting = {"run_id": parked.group(1), "apps": []}
     if not waiting:
         message = _text(result)
+        # A pause nobody here can answer (a list row, a schedule) is written for an AI: the person gets the fact, not
+        # the instructions, and the run history keeps only this (T-BUG-38). The full text stays in the engine's log.
+        paused = re.match(r"Execution paused at step (\d+)( for a hand-over)?", message)
+        if paused:
+            said = (f"It needed you to do something on the page at step {paused.group(1)}, so it stopped. Run it on its own."
+                    if paused.group(2) else f"It wanted your yes or no at step {paused.group(1)}, so it stopped. Run it on its own to answer.")
+            return {"ok": False, "message": said, "reason": said, "kind": "needs_answer"}
         out = {"ok": message.startswith(_FINISHED), "message": message}
+        if picture := _keep_picture(result):
+            out["picture"] = picture
         kind = ((result.get("_meta") or {}).get("conxa/failure") or {}).get("kind")
         if not out["ok"]:
             from conxa_compile.conversation.failure_summary import summarize
 
             out["reason"] = summarize(message, str(kind) if kind else None)   # one plain sentence; the raw text stays in Details
+            # This is a run, not a test: the sentences are shared with the test card (T-BUG-13).
+            out["reason"] = out["reason"].replace("the test browser", "the browser").replace("the test", "the run").replace("The test", "The run").replace("test again", "run it again")
             if message.startswith("Execution cancelled"):   # a real run, not a test (UX-24)
                 out["reason"], kind = "You stopped this run before it finished.", "stopped_by_person"
         return {**out, "kind": str(kind)} if kind and not out["ok"] else out
     if on_wait:
         on_wait(str(waiting["run_id"]), [str(n) for n in waiting.get("apps") or []], "waiting")
+    # shortcut: a parked hand-over is followed for 30 minutes; a longer wait reads as not finished.
+    deadline = time.monotonic() + 1800
     while True:
         try:
             status = json.loads(_text(call("get_execution_status", {"run_id": waiting["run_id"], "wait_seconds": 30})))
         except ValueError:
             status = {}
         state = status.get("state")
+        if state == "paused" and "conxa/handover" in (status.get("pause") or {}) and time.monotonic() < deadline:
+            time.sleep(2)   # still waiting for the person: a paused run answers at once, so do not spin
+            continue
         if state not in ("running", "awaiting_auth"):
             if on_wait:
                 on_wait(str(waiting["run_id"]), [], str(state or "failed"))

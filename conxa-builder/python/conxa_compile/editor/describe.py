@@ -174,8 +174,6 @@ def describe_step(step: dict[str, Any], step_index: int) -> str:
         verb = {"click": "Click on", "dblclick": "Double click", "right_click": "Right click"}.get(act, "Click on")
         if quoted:
             return f"Step {n}: {verb} {quoted}{intent_part}".strip()
-        if sel:
-            return f"Step {n}: {verb} target {sel}{intent_part}".strip()
         return f"Step {n}: {verb}{intent_part}".strip()
     if act == "hover":
         list_label = _click_list_label(label, sel)
@@ -183,16 +181,12 @@ def describe_step(step: dict[str, Any], step_index: int) -> str:
         intent_part = f" ({_humanize_slug(intent)})" if intent else ""
         if quoted:
             return f"Step {n}: Hover over {quoted}{intent_part}".strip()
-        if sel:
-            return f"Step {n}: Hover over target {sel}{intent_part}".strip()
         return f"Step {n}: Hover{intent_part}".strip()
     if act == "focus":
         list_label = _click_list_label(label, sel)
         quoted = _enquote_click_label(list_label) if list_label else ""
         if quoted:
             return f"Step {n}: Click into {quoted}".strip()
-        if sel:
-            return f"Step {n}: Click into target {sel}".strip()
         return f"Step {n}: Click into the box".strip()
     if act in _ACTION_VERBS:
         verb = _ACTION_VERBS[act]
@@ -200,8 +194,6 @@ def describe_step(step: dict[str, Any], step_index: int) -> str:
         quoted = _enquote_click_label(list_label) if list_label else ""
         if quoted:
             return f"Step {n}: {verb} {quoted}".strip()
-        if sel:
-            return f"Step {n}: {verb} target {sel}".strip()
         return f"Step {n}: {verb}".strip()
     if act in _STATIC_ACTION_LABELS:
         return f"Step {n}: {_STATIC_ACTION_LABELS[act]}"

@@ -988,6 +988,14 @@ class CompileFlowMixin:
         if summary["missing_part"] and not updated:
             text += (" You said a part is missing: tell me here what it is and I’ll add it, or use “Add the missing part”"
                      " to add or record it in the editor.")
+        # The same draft, with nothing said since it was last shown, is not posted again (T-BUG-27).
+        for item in reversed(ts.fold(ts.read_raw(_thread(workflow_id)))):
+            if item.get("kind") == "user_message":
+                break
+            if item.get("card_type") == "workflow_summary":
+                if (item.get("summary") or {}).get("version") == summary.get("version"):
+                    return
+                break
         harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=text))
         if not updated:
             self._flow_offer_variants(workflow_id, doc, sink)
@@ -1305,6 +1313,13 @@ class CompileFlowMixin:
         if question is None or question.get("status") == "answered":
             return  # answered another way meanwhile: the change stands on its own
         thread = _thread(workflow_id)
+        # "Which of these are different every time?" asks about many things, and a typed wish may settle only one of
+        # them. It stays open for the ticks, never counted as answered (T-BUG-28).
+        if question.get("kind") in ("values", "chosen_values"):
+            harness.update_card(thread, q_card, sink=sink, state="open", error="",
+                                note="That change is made. Still tick what is different every time, then confirm.")
+            clarify_store.update_question(workflow_id, qid, status="open")
+            return
         changed = "; ".join(str(s) for s in change_card.get("summaries") or []) or "the workflow"
         receipt, added = f"Changed: {changed}", 0
         keep = change_card.get("keep_answer")

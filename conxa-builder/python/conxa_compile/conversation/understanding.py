@@ -100,7 +100,7 @@ def extract_candidates(doc: dict[str, Any]) -> list[dict[str, Any]]:
         if isinstance(eb, dict) and eb.get("identifier") and "{{" not in str(eb["identifier"]):
             ident = " ".join(str(eb["identifier"]).split())
             add("row", keys[i], s, ident, ident, True)
-        elif act in ("click", "dblclick") and not s.get("optional_hint"):
+        elif act in ("click", "dblclick", "right_click") and not s.get("optional_hint"):
             label = _fingerprint_label(s)
             if len(label) >= 2:
                 # Only a click whose text signals can carry the run's own text is offered as a choice;

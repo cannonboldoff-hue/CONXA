@@ -266,6 +266,10 @@ class CloudSyncMixin:
                 if wf.id in now and wf.id not in before:   # the admin released what this person approved (UX-03)
                     self._notify("workflow_released", f"{getattr(wf, 'name', '') or 'Your workflow'} is released to its group.",
                                  "/my-workflows", f"released_by_admin:{wf.id}")
+        for wf_id in release_state.replace_rejected(release_state.rejected_from_submissions(reply, local)):
+            if getattr(self, "_notify", None):   # the author is told, not left "waiting for release" (T-BUG-33)
+                name = next((getattr(w, "name", "") for w in workflows if w.id == wf_id), "") or "Your workflow"
+                self._notify("workflow_rejected", f"Your admin sent {name} back.", f"/workflows/{wf_id}", f"rejected:{wf_id}")
         release_state.replace_archived(release_state.archived_from_submissions(reply, local))
         sent = release_state.sent_from_submissions(reply, local)
         if sent is not None:

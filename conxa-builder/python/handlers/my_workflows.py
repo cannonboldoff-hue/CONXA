@@ -148,6 +148,7 @@ class MyWorkflowsMixin:
                     "duration_ms": int((time.time() - started) * 1000),
                     **({"waiting": True} if asking else {}),
                     **({"kind": result["kind"]} if result.get("kind") else {}),
+                    **({"reason": result["reason"]} if result.get("reason") else {}),
                 }, steps=cr.step_count(conxa_dir, found))
             cr.mark_ended(cr.home())
             self._end_log(sink, log_id, rid, result)
@@ -344,6 +345,11 @@ class MyWorkflowsMixin:
         reply = run_chat.read(answer, flows)
         if reply["tool"] == "help" and (said := run_chat.match_name(message, flows)) is not None:
             reply = run_chat.read({"tool": "run", "workflow": said + 1}, flows)   # an exact name is never "I did not catch" (BUG-22)
+        # A chat opened for one workflow ("Run" in My workflows) knows which one "run this" means (T-BUG-40).
+        if reply["tool"] == "help" and (mine := self._chat_workflow(payload.get("chat_id"), flows)) is not None \
+                and run_chat.asks_to_run(message):
+            reply = run_chat.read({"tool": "run", "workflow": mine + 1}, flows)
+        reply = run_chat.once_if_asked(reply, message)
         line = run_chat.sequence(message, flows)   # "run A, then B": code sees every named step, whatever the model kept (BUG-46)
         if line and not (reply["tool"] == "run_many" and len(reply["runs"]) == len(line)) and reply["tool"] in ("help", "run", "run_many"):
             first = reply if reply["tool"] == "run" else {}
@@ -354,6 +360,7 @@ class MyWorkflowsMixin:
         for one in (reply["runs"] if reply["tool"] == "run_many" else [reply] if reply["tool"] == "run" else []):
             if cut := run_chat.cut_values(message, one.get("inputs") or {}):
                 one["check"] = cut   # the card says which value to look at, and Auto approve leaves it for the person (BUG-48)
+                one["left_out"] = run_chat.left_out(message, one["inputs"][cut[0]])
         if reply["tool"] == "run_many":
             by_key = {(f["workspace_id"], f["skill"]): f for f in flows}
             for one in reply["runs"]:
@@ -372,6 +379,12 @@ class MyWorkflowsMixin:
                     reply["files"]["goes_to"] = "your company's AI" if self._running_ai() is not None else "Conxa's AI"
         answered(reply)
         return {"reply": reply, "goes_to": goes_to}
+
+    def _chat_workflow(self, chat_id: Any, flows: list[dict[str, Any]]) -> int | None:
+        from conxa_compile.conversation import thread_store as ts
+
+        chat = next((c for c in ts.list_chats() if c.get("id") == chat_id), None) if chat_id else None
+        return next((i for i, f in enumerate(flows) if chat and f["name"][:80] == chat.get("title")), None)
 
     def cmd_run_chat_note(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """A line Conxa itself wrote (a run's summary), kept in the chat on this computer. No model is involved."""
@@ -551,7 +564,9 @@ class MyWorkflowsMixin:
         out = [
             {"id": r["id"], "name": (flows.get((r.get("workspace_id"), r.get("slug"))) or {}).get("name") or r.get("slug"),
              "uses": uses(r), "reason": why(r),
-             "when": run_chat.when(str(r.get("cron") or "")), "next_run_at": r.get("next_run_at"),
+             "when": run_chat.when(str(r.get("cron") or "")) if r.get("enabled") is not False or not r.get("last_run")
+             else run_chat.when(str(r.get("cron") or "")).split(", on ")[0],   # a one-time run that has had its run
+             "next_run_at": r.get("next_run_at"),
              "last": (r.get("last_run") or {}).get("status"), "enabled": r.get("enabled") is not False,
              "waiting_since": (r.get("last_run") or {}).get("waiting_since") if (r.get("last_run") or {}).get("status") == "waiting" else None}
             for r in rows
@@ -664,7 +679,8 @@ class MyWorkflowsMixin:
         # How a file writes its dates is decided from that file and the recording, never from an earlier file (BUG-53).
         saved_readings = {f: r for f, r in (saved.get("readings") or {}).items() if r.get("kind") != "date"}
         readings = saved_readings if known else {f: r for f, r in saved_readings.items() if f in match and saved.get("match", {}).get(f) == match[f]}
-        return {"headers": headers, "rows": len(rows), "sample": rows[:3], "match": match,
+        return {"headers": headers, "rows": len(rows), "lines": run_list.line_numbers(Path(str(payload.get("path") or ""))),
+                "sample": rows[:3], "match": match,
                 "matched_by": "saved" if known else "names",
                 # "saved", "name" (sure), or "similar" / "values" (a guess the person should look at).
                 "how": how,
@@ -813,6 +829,12 @@ class MyWorkflowsMixin:
         reply = self._cloud_json("/api/v1/workflows/v2/ai-fixes", method="POST", body=body)
         return {"version": reply.get("version"), "released": False, "message": "The fix was sent to your admin to approve."}
 
+    def cmd_list_cut_off(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_list
+
+        return {"lines": run_list.cut_off(cr.home() / "lists")}
+
     def cmd_list_step(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Run exactly one row. The window calls this again for the next, so it can stop between any two."""
         from conxa_compile import computer_runtime as cr
@@ -842,12 +864,14 @@ class MyWorkflowsMixin:
                 # A row is a run like any other: the admin sees it start, and it shows under Recent runs.
                 self._audit_run("run_started", skill=skill, trigger="list")
                 started = time.time()
-                result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list")
+                result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list",
+                                         approved=bool(payload.get("approved")))
                 cr.record_run(cr.home(), {
                     "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
                     "ok": bool(result.get("ok")), "message": str(result.get("message") or "")[:cr.MESSAGE_MAX],
                     "duration_ms": int((time.time() - started) * 1000),
                     **({"kind": result["kind"]} if result.get("kind") else {}),
+                    **({"reason": result["reason"]} if result.get("reason") else {}),
                 }, steps=cr.step_count(conxa_dir, found))
                 return result
 

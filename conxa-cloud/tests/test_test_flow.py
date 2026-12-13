@@ -16,6 +16,7 @@ _PY_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "c
 sys.path.insert(0, _PY_DIR)
 
 from conxa_core.config import settings  # noqa: E402
+from conxa_core.storage.json_store import read_skill, write_skill  # noqa: E402
 from conxa_core.storage.workflow_store import get_workflow, save_workflow, set_workflow_test_result  # noqa: E402
 from conxa_compile.conversation import clarify_store, runtime_state, studio_settings, thread_store as ts  # noqa: E402
 from conxa_compile.conversation.lifecycle import lifecycle_for_workflow  # noqa: E402
@@ -590,6 +591,13 @@ def test_applying_a_fix_after_a_failed_test_retests_at_once_with_the_guard_on(en
     _failed_then_inputs(b, wf)
     calls: list[tuple] = []
     monkeypatch.setattr(b, "_tf_background", lambda *a: calls.append(a))
+    # A workflow that saves or sends is never retested on its own: each try would save another one (T-BUG-22).
+    assert b._tf_retest_after_fix(wf.id, lambda e: None) is False and not calls
+    skill_id = get_workflow(wf.id).skill_id
+    doc = read_skill(skill_id)
+    for step in doc["skills"][0]["steps"]:
+        step.pop("consequence", None)
+    write_skill(skill_id, doc)
     assert b._tf_retest_after_fix(wf.id, lambda e: None) is True
     _wait_for(calls)
     assert calls == [(wf.id, {"po_number": "PO-1"}, True, True)]  # (workflow, inputs, guard, show_browser)

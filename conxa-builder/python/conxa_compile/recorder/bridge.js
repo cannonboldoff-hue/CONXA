@@ -281,6 +281,25 @@
     }
   }
 
+  // A link that only goes to another page (a real address, no script action such as data-method), and a control that
+  // only opens a menu or panel (T-BUG-03): neither changes anything by itself.
+  function linkGet(el) {
+    try {
+      const a = el.closest && el.closest("a[href]");
+      const href = a ? (a.getAttribute("href") || "").trim() : "";
+      return !!href && href.charAt(0) !== "#" && !/^javascript:/i.test(href) && !a.hasAttribute("data-method");
+    } catch (_e) {
+      return false;
+    }
+  }
+  function opensPopup(el) {
+    try {
+      return !!(el.closest && el.closest('[aria-haspopup],[role="menuitem"],[role="menuitemradio"],[role="tab"]'));
+    } catch (_e) {
+      return false;
+    }
+  }
+
   // The header of the table column a cell sits in ("Email"): a value read from a cell is named for its column.
   // shortcut: a header that spans columns is matched by cell index, so it can be off by one; the person can rename it.
   function columnHeader(el) {
@@ -1341,7 +1360,7 @@
   // can't be regenerated without knowing the site's exact phrasing/locale, so those report attr
   // "" — the runtime falls back to locating the day by its number text instead (see
   // runtime/app/date_picker.js), which works regardless of aria phrasing or locale.
-  const _CELL_DATE_ATTRS = ["data-date", "datetime", "data-day", "data-value"];
+  const _CELL_DATE_ATTRS = ["data-date", "data-iso", "datetime", "data-day", "data-value"];
 
   function _cellIsoDate(cell) {
     if (!cell || !cell.getAttribute) return null;
@@ -1513,6 +1532,14 @@
     }
 
     let cellDate = _cellIsoDate(el);
+    // A day cell that shows more than the number ("20 ₹7,370") keeps its date on the cell around what was
+    // pressed: climb to it, so the pick is a date and not a price (T-BUG-26).
+    for (let up = el.parentElement, n = 0; !cellDate && up && up !== gridRoot && n < 3; up = up.parentElement, n++) {
+      if (up.matches && up.matches('[role="gridcell"],td,[data-iso],[data-date]')) {
+        const found = _cellIsoDate(up);
+        if (found) { cellDate = found; el = up; }
+      }
+    }
     if (!cellDate) {
       const iso = _cellIsoDateFromText(el, headerText);
       if (iso) cellDate = { iso, attr: "" };
@@ -1826,6 +1853,8 @@
       section_heading: sectionHeading(el),
       column_header: columnHeader(el),
       form_method: formMethod(el),
+      link_get: linkGet(el),
+      opens_popup: opensPopup(el),
       doc_id: DOC_ID,
       visual_placeholder: {
         bbox,
@@ -2559,6 +2588,7 @@
   let inputTimer = null;
   let lastInputEl = null;
   const lastEditableValueByElement = new WeakMap();
+  const _emptiedByPerson = new WeakSet(); // boxes the person emptied while they had the cursor in them
   // Custom date-picker detection: the field that last held focus, used to identify which
   // input/combobox a custom calendar grid belongs to when no aria-owns/aria-controls link
   // exists (see buildDateContext below).
@@ -2569,6 +2599,8 @@
     if (!target) return;
     // A native list is recorded by its "change" event only. Its keyboard and input echoes are the same pick, not typing.
     if (target.tagName && target.tagName.toLowerCase() === "select") return;
+    // A box nobody can see (a page's own hidden copy, a signature field) is filled by the page, not typed (T-BUG-25).
+    if (target !== deepActiveElement(document) && !isRenderedElement(target)) return;
     const compareValue = editableComparisonValue(target);
     const previous = lastEditableValueByElement.get(target);
     if (!force && previous === compareValue) return;
@@ -2577,6 +2609,8 @@
     // empty (a key released on the next page, a focus this bridge never saw) was never typed in: not a step.
     const empty = readEditableValue(target) === "";
     if (empty && previous === undefined && !target.defaultValue) return;
+    // A box emptied while the person is somewhere else was emptied by the page as a list closed, not by them (T-UX-30).
+    if (empty && target !== deepActiveElement(document) && !_emptiedByPerson.has(target)) return;
     // Changed while the person presses something else (an autocomplete fills the box from the suggestion pressed):
     // that is the press's effect, replayed by the press, not typing. Their own typing was sent at the press.
     if (_pressing && _pressing !== target && !(target.contains && target.contains(_pressing))) return;
@@ -2835,10 +2869,18 @@
         if (typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
         const rowsWanted = _captureShape === "rows";
         const container = rowsWanted ? _captureContainer(el) : null;
-        const picked = container || resolveMeaningfulTarget(el) || el;
+        // The thing pressed, when it holds words of its own: climbing to the button or heading around it read
+        // "Star psf/requests" for a click on the count (T-BUG-41).
+        const own = String(el.value || el.innerText || el.textContent || "").trim();
+        const picked = container || (own ? el : resolveMeaningfulTarget(el) || el);
         window.__conxaCapture(false);
         const p = serializeTarget(picked, "extract", null);
         p.extract = container ? { source: "text", shape: "rows", label: _captureLabel(container) } : { source: _captureSource(picked) };
+        if (container) {
+          // Shown in the live list only, so the person sees what will be read before finishing (T-UX-27).
+          const items = Array.from((container.querySelector("tbody") || container).children).map((c) => String(c.innerText || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+          p.capture_preview = `${items.length} rows, first: ${String(items[0] || "").slice(0, 60)}`;
+        }
         finalizeState(p);
         return;
       }
@@ -2849,6 +2891,9 @@
         _pressed = null;
         return;
       }
+      // Ctrl/Cmd-click on a link opens it in a new tab, recorded as that tab; a plain click step here would
+      // replay into the same tab (T-BUG-49).
+      if ((ev.ctrlKey || ev.metaKey) && el.closest && el.closest("a[href]")) { _pressed = null; return; }
       const resolved = resolveMeaningfulTarget(el);
       // A real click that matched nothing we know how to record. Say so (tag and role only, no text) so a
       // step that never became a row is counted instead of vanishing.
@@ -2947,6 +2992,7 @@
     (ev) => {
       trace("event", { t: "input" });
       const editable = resolveEditableTarget(eventTargetFromPath(ev));
+      if (editable && ev.isTrusted && editable === deepActiveElement(document) && readEditableValue(editable) === "") _emptiedByPerson.add(editable);
       if (editable) scheduleInputFlush(editable);
     },
     true

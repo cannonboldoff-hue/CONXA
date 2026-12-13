@@ -391,6 +391,9 @@ def retire_effect(document: dict[str, Any], step_index: int) -> dict[str, Any]:
     checks = [dict(c, confirmed=False, calibrated=False, calibration_basis=[AUTHOR_UNTICKED]) if id(c) in live else dict(c)
               for c in effect.get("checks") or []]
     validation["effect"] = {**effect, "checks": checks}
+    # The compiler's stand-in "the page changes" goes with them: unticking must not leave a check behind (T-BUG-30).
+    if isinstance(validation.get("assertions"), list):
+        validation["assertions"] = [a for a in validation["assertions"] if not (isinstance(a, dict) and a.get("type") == "state_changed")]
     step["validation"] = validation
     steps[step_index] = step
     block["steps"] = steps
@@ -1846,7 +1849,7 @@ def parameterize_click_text(
         if not isinstance(step, dict) or step.get("optional_hint") or step.get("entity_binding"):
             continue
         act = step.get("action")
-        if str(act.get("action") if isinstance(act, dict) else act or "").lower() not in ("click", "dblclick"):
+        if str(act.get("action") if isinstance(act, dict) else act or "").lower() not in ("click", "dblclick", "right_click"):
             continue
         new = _templated_click_step(step, literal, token)
         if new is not None:

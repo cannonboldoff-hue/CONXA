@@ -15,12 +15,13 @@ from conxa_compile.editor.action_registry import MARKER_ACTIONS
 from conxa_compile.compiler.decision_layer import rank_merged_anchors
 from conxa_compile.display_text import has_machine_words, person_text
 from conxa_compile.compiler.action_semantics import commit_intent_hit, is_editable_field_click, judged_irreversible
-from conxa_compile.compiler.destructive_semantics import classify_consequence, destructive_compiler_step
+from conxa_compile.compiler.destructive_semantics import classify_consequence, destructive_compiler_step, undoable_by_effect
 from conxa_compile.compiler.effects import build_effect
 from conxa_compile.compiler.proof_picker import add_page_side_proof, run_proof_picker
 from conxa_compile.compiler.step_events import events_for_steps
 from conxa_compile.compiler.video_context import apply_video_context
 from conxa_compile.compiler.commit_ordering import lint_commit_ordering
+from conxa_compile.conversation import decisions
 from conxa_compile.compiler.entity_binding import (
     _NON_IDENTIFYING_TOKENS,
     _outer_role,
@@ -784,7 +785,8 @@ def _build_assertions(
 
     # Primary wait_for assertion — becomes the enforced post-condition for actions that didn't
     # already claim one above (navigation / commit / destructive clicks with DOM evidence).
-    if wf_type == "url_change":
+    # A click that downloads a file changes no page: its proof is the file (the download step), never a "page changed" check.
+    if wf_type == "url_change" and not (ev.get("extras") or {}).get("caused_download"):
         before_url = str((ev.get("page") or {}).get("url") or "")
         # URL must change but we don't know to what — assert it differs from current
         assertions.append(Assertion(
@@ -1525,6 +1527,8 @@ def _build_step(
         semantic["intent_candidate"] = pipeline_candidate
     if str((ev.get("extras") or {}).get("form_method") or "") == "get":
         semantic["get_form_submit"] = True   # a GET form only changes the address, so it can be undone (owner, 2026-12-11)
+    if undoable_by_effect(ev, policy):
+        semantic["undoable_effect"] = True   # a download, plain link or menu opener (owner, 2026-12-13)
     semantic["final_intent"] = intent
     semantic["llm_intent"] = intent
     semantic["intent_specificity_score"] = intent_specificity_score(intent, policy)
@@ -1831,11 +1835,21 @@ def _deduplicate_input_bindings(steps: list[SkillStep], events: list[dict[str, A
              for e in events or []}
     seen_counts: dict[str, int] = {}
     named: dict[tuple[str, str], str] = {}  # (binding, typed words) -> the name that value already has
+    said: dict[str, str] = {}  # typed words -> the first input that holds them
     for step in steps:
         binding = step.input_binding
         if not binding:
             continue
         words = typed.get(getattr(step, "source_event", None)) or ""
+        # What was typed into a search box and then into the form is one thing asked once (T-UX-48). Only across a
+        # search box: two form fields that happen to hold the same word stay two.
+        first = said.get(words.lower()) if len(words) >= 4 and "REDACTED" not in words else None
+        if first and first != binding and any(re.search("search|filter|find", b) for b in (first, binding)):
+            step.input_binding = first
+            rename_binding_in_step(step, binding, first)
+            continue
+        if words:
+            said.setdefault(words.lower(), binding)
         if words and "REDACTED" not in words and (binding, words) in named:
             if named[(binding, words)] != binding:
                 step.input_binding = named[(binding, words)]
@@ -1985,6 +1999,15 @@ def prepare_compile_events(
         for entry in ledger[first_new:]:
             if (ev := by_sequence.get(entry.get("sequence"))) is not None:
                 entry["decided_by"] = nav_decided_by(ev)
+    for click, nxt in zip(cleaned_events, cleaned_events[1:]):
+        if str((click.get("action") or {}).get("action")) == "click" and str((nxt.get("action") or {}).get("action")) == "download_observed":
+            click["extras"] = {**(click.get("extras") or {}), "caused_download": True}
+    typed: list[str] = []
+    for ev in cleaned_events:
+        if str((ev.get("action") or {}).get("action")) in {"fill", "type"}:
+            typed.append(str((ev.get("action") or {}).get("value") or "")[:200])
+        elif typed:
+            ev["extras"] = {**(ev.get("extras") or {}), "typed_words": " ".join(typed)}
     # Insert tab_open/tab_switch markers at tab-boundary crossings — after clean_steps/
     # fix_step_order so the synthetic marker events never have to satisfy those functions'
     # assumptions about real recorded event shape.
@@ -2159,6 +2182,32 @@ def _follow_searched_row(step: SkillStep, typed: dict[tuple[str, str], tuple[str
     return True
 
 
+_VERSION_PART = r"\d+(?:\.\d+)+"
+
+
+def follow_newest_version(steps: list[SkillStep], decided: list[dict[str, Any]]) -> None:
+    """The person answered "the newest one each time" about a version page (owner, 2026-12-13, T-BUG-35): the exact
+    release address becomes the latest one, and a click on a name carrying that version follows the name's shape."""
+    for literal in (str(x) for d in decided for x in d.get("newest") or []):
+        version = literal.lstrip("vV")
+        if not re.fullmatch(_VERSION_PART, version):
+            continue
+        for step in steps:
+            action = _step_action_name(step)
+            if action == "navigate" and f"/releases/tag/{literal}" in step.url:
+                step.url = step.url.split("/releases/tag/")[0] + "/releases/latest"
+                step.validation = ValidationBlock(wait_for={"type": "url_change", "target": step.url, "timeout": 60000})
+            elif action in ("click", "dblclick"):
+                fp = step.identity_bundle.fingerprint
+                words = " ".join(str(fp.inner_text or fp.aria_label or "").split())
+                if version in words:
+                    step.name_pattern = "^\\s*" + re.escape(words).replace(re.escape(version), _VERSION_PART) + "\\s*$"
+            # A check that waits for the recorded version would fail on the next release.
+            kept = [a for a in step.validation.assertions if version not in str(a.target or "").replace("\\", "")]
+            if len(kept) != len(step.validation.assertions):
+                step.validation = step.validation.model_copy(update={"assertions": kept})
+
+
 def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """BUILD-22b (owner rule 2026-11-29): "search, then click the result" follows the input. A click whose own words are
     exactly what an earlier step typed on the same tab finds its item by that step's input. Code does the rewrite
@@ -2189,7 +2238,12 @@ def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]])
                     and step.input_binding and step.value == "{{" + step.input_binding + "}}"):
                 typed[(tab, literal.lower())] = (step.input_binding, literal)
             continue
-        if action not in ("click", "dblclick") or step.optional_hint or _is_control_not_result(ev):
+        if action == "extract" and not step.optional_hint:
+            # A value read inside the searched item's row is read from whichever item was asked for (T-BUG-42).
+            if _follow_searched_row(step, typed, tab, rest_steps=steps[i + 1:]):
+                done.append({"event": step.source_event, "input": step.entity_binding.identifier.strip("{}"), "row": True})
+            continue
+        if action not in ("click", "dblclick", "right_click") or step.optional_hint or _is_control_not_result(ev):
             continue
         fp = step.identity_bundle.fingerprint
         label = " ".join(str(fp.inner_text or fp.aria_label or fp.label_text or fp.title or fp.alt or "").split())
@@ -2392,6 +2446,7 @@ def compile_skill_package(
     # What the video model saw goes onto the steps first, so the review call can read it too (a
     # recording that was never watched has no merged timeline, so this is a no-op for it).
     apply_video_context(steps, session_root)
+    follow_newest_version(steps, decisions.load(session_root))
     # The understanding written before this compile and the person's answers to it. When it exists
     # the description check below is already answered there (handlers/compile_flow.py uses that one
     # and discards this call's), so it is not asked twice.
@@ -2849,7 +2904,11 @@ def _extract_label(ev: dict[str, Any], target: dict[str, Any]) -> str:
     # A whole paragraph or forecast read under a heading is not "the heading": it named a 7-day forecast "Washington dc" (UX-37).
     if len(own) > 60:
         return "text"
-    return str(((ev.get("extras") or {}).get("section_heading")) or "").strip()
+    heading = str(((ev.get("extras") or {}).get("section_heading")) or "").strip()
+    # A heading that is also the page's title names the page ("New York NY"), not what was read on it (T-UX-01).
+    if heading and heading.lower() in str((ev.get("page") or {}).get("title") or "").lower():
+        return "result"
+    return heading
 
 
 def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) -> None:

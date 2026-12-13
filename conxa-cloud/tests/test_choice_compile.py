@@ -226,4 +226,4 @@ def test_describe_step_falls_back_to_default_verb_without_a_choice_hint():
     """A step compiled before this feature existed carries no handler_hints.choice at all --
     describe_step must fall through to today's unchanged behavior, not crash."""
     step = {"action": {"action": "set_radio"}, "target": {"primary_selector": "#g1"}}
-    assert describe_step(step, 0) == "Step 1: Select radio option target #g1"
+    assert describe_step(step, 0) == "Step 1: Select radio option"   # never a selector (T-UX-25)
