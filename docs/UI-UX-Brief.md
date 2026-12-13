@@ -978,3 +978,10 @@ A new sidebar entry, **App maps** (`/app-maps`, `AppMapPage`), under Build Insta
 Schedule page: after Run now a row says "Started. The result shows here when it ends." and refreshes every 5 s for 10 minutes; a list that is running blocks a second list with "Another list is running (…). Start this one when it finishes."; a list file's check lists empty lines left out and rows that say the same thing; the website says "No runs yet" for a workflow with no runs in the range.
 
 Saved status and Versions popover beside the workflow title; quiet update banner (Restart and update / Later); Schedule rows with Run now and Pause/Resume; "Run when a new list arrives" on a list; Google first in each group's sign-in list; a watched run that loses its sign-in shows the hand-over bar on the page ("sign in, then click Done").
+
+## Changes of 2026-12-13
+
+- Run cards keep the last picture of the page; failed runs in Recent runs say why in one sentence, the raw reply stays behind the summary line.
+- The pinned question above the composer can be folded ("Hide for now"). Enum inputs are dropdowns. My workflows is ordered by name.
+- Settings > About shows the engine version; the window opens at its last size.
+

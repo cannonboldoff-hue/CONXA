@@ -2,6 +2,51 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The latest safety and clarity fixes are being sent out — 2026-12-13**
+The recent fixes for runs, lists, the app's screens and the admin website are being released as an update to the app and its engine.
+The update arrives by itself once it has been built and checked.
+— 2026-12-13
+
+**Safer runs: nothing you copied is ever pasted in — 2026-12-13**
+A run could paste whatever you had last copied into a website, and downloading a file asked for approval as if it could not be undone.
+Copied text is no longer replayed, harmless clicks no longer ask, and a list asks you one yes before it starts instead of failing on every line.
+— 2026-12-13
+
+**Recording, building and running behave more sensibly — 2026-12-13**
+Tests could not be approved, chat repeated itself, a scheduled date task stopped although it had worked, and stop messages were hard to understand.
+These are fixed, you can schedule something just once, and a failed scheduled run now leaves a notification you can find later.
+— 2026-12-13
+
+**The admin dashboard tells the truth — 2026-12-13**
+A rejected change showed as released, its author was never told, and workflows that mostly failed looked healthy.
+Rejecting now asks for a reason the author sees, and dates, computer counts and names are shown correctly.
+— 2026-12-13
+
+**Written instructions for testing the easy tasks — 2026-12-13**
+There was no single set of instructions for testing every easy task and fixing what fails.
+There is now one: it tests, fixes, tests again, and ends with a full run of everything. Nothing has been tested yet.
+— 2026-12-13
+
+**A renamed field was handled well, a row button was not — 2026-12-13**
+When a Salesforce field got a new name, the task asked which one to use and then finished.
+A button on one line of a list could not be told apart from the others, so the task stopped. Nothing in the product was changed.
+— 2026-12-13
+
+**Tasks that should follow a new choice often stick to the first one — 2026-12-13**
+A task taught on one account or project often failed or ignored the request when asked for another, and a finished spreadsheet list can be restarted with no warning.
+These and other new findings are written down with how to see them. Nothing in the product was changed.
+— 2026-12-13
+
+**More testing found that lists cannot run tasks that ask first — 2026-12-13**
+A task that stops to ask "go ahead?" fails on every line when run from a spreadsheet, and "newest version" does not pick the newest by itself.
+Both are written down with how to see them. Nothing in the product was changed.
+— 2026-12-13
+
+**A full day of testing found things to fix before pilots — 2026-12-13**
+Simple and medium tasks are not ready yet: some could not be recorded or tested, a task can paste whatever you last copied into a website, and a rejected change shows as released.
+Everything is written down with how to see it. Nothing in the product was changed.
+— 2026-12-13
+
 **The newest fixes are being sent out — 2026-12-13**
 The fixes for the donation banner, lost tasks and slow saving are being released as an update to the app and its engine. The update arrives by itself once it has been built and checked.
 — 2026-12-13

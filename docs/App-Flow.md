@@ -1097,3 +1097,10 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 - **Sign-in runs out mid-run (watched).** Restart if nothing changed anything; otherwise sign in on the open page, press Done, and the run carries on; otherwise stop with words.
 - **Schedules.** Run now, Pause/Resume, and run when a new list arrives in a folder. A missing folder stops the run with a notice. A folder list that ran, or could not, is listed under Recent runs and said in a notice (2026-12-13).
 - **Updates.** A quiet "Restart and update" banner; never during a run, recording or test.
+
+## Changes of 2026-12-13
+
+- A list with a "confirm before" step asks one yes up front. A list attached in chat is checked but waits for Run.
+- A one-time schedule can be made from chat ("today at 11:00") or the Schedule page ("Once").
+- Reject on the dashboard asks for a reason; the author sees "Your admin sent this back" in Conxa.
+

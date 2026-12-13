@@ -2773,3 +2773,17 @@ Build Studio, the runtime host and the deps bootstrap run on macOS. Windows beha
 
 ### Sign-in buckets (2026-12-07)
 Saved sign-ins live in two buckets per computer, not per group or app. Studio: `data/auth/builder.json` (sealed by `saved_session.write_state`); every `GroupApp.storage_state_path` points at it, and per-app bookkeeping (`captured_at`, `checked_at`, `last_error`) stays on the app. Runtime: `{ws}__chat_state.json` (every normal run) and `{ws}__builder_state.json` (Studio test runs, `_bucket:"builder"`); per-app keys are `{ws}__{bucket}__{appId}` and map to the bucket file (`session_bucket.js::fileKeyOf`). A person at the screen is asked to sign in to every app of the group; scheduled runs only to the apps the workflow visits. Old per-app files merge in once (newest first) and are removed after a read-back check. Capability flag `session_buckets` in the app layer's `version.json`; an older engine gets per-app staged files. `auth/builder.json` never syncs (`studio_sync_files`).
+
+## Owner rules and behaviour changes, 2026-12-13 (Easy/Medium live test)
+
+- **List with a "confirm before" step.** The list screen asks one yes before the first row, naming the step and row count; the yes is passed per row (`approved`) and passes only confirm-only spans. Scheduled and triggered runs still stop.
+- **Undo by effect.** A click whose only recorded effect is a download, a link page change or opening a menu/form/dialog is undoable (`destructive_semantics.undoable_by_effect`). The person's answer wins; a POST form never counts.
+- **Newest file.** A file name with a version compiles to `name_pattern`; the run acts on the one match or fails.
+- **No paste replay.** Ctrl/Meta+V and Shift+Insert are dropped at compile and refused by the runtime.
+- **One-time schedules.** A cron naming a day and month runs once, then the scheduler turns it off (`cron_lite.js::isOnce`).
+- **Date read-back is proof.** A typed date the box holds, read back, proves a `date_pick` step (`handlers.js`, `run.js` `heldValue`).
+- **Parked runs nobody can answer** (a list row, a schedule) are cancelled at once so they never hold the computer's run slot.
+- **Run picture.** The engine's last screenshot is kept in `data/run-pictures` on this computer (last 50), never synced.
+- **Rejected versions.** `GET /me/submissions` already carries `latest_status`/`reason`; the app keeps them (`shell/rejected_by_admin.json`) and the lifecycle says the admin sent it back.
+- **Computers.** App calls carry `X-Conxa-Install` and `X-Conxa-App-Version` (last seen, version shown). Signing in the same machine and person under a new install id replaces the old row. Workflow rows report `computers_on_version` from runtime registrations.
+
