@@ -83,6 +83,7 @@ export function BillingSection() {
   const queryClient = useQueryClient()
   const [processingTier, setProcessingTier] = useState<string | null>(null)
   const [yearly, setYearly] = useState(false)
+  const [addonError, setAddonError] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
 
   const plansQuery = useQuery({
@@ -196,6 +197,7 @@ export function BillingSection() {
 
   async function buyAddonPack(addon: string) {
     setProcessingTier(addon)
+    setAddonError('')
     try {
       const order = await subscribeAddon(addon, addon === 'privacy' && yearly ? 'annual' : 'monthly')
       // Same return path as a plan: the pending subscription is verified when Cashfree redirects back.
@@ -203,7 +205,8 @@ export function BillingSection() {
       await openCashfreeCheckout(order)
     } catch (error) {
       sessionStorage.removeItem('cashfree_pending_sub')
-      toast.error(checkoutError(error, 'The add-on could not be started.'))
+      // Stays on the page: a passing pop-up was missed and the button pressed again (T-BUG-09).
+      setAddonError(checkoutError(error, 'The add-on could not be started.'))
     } finally {
       setProcessingTier(null)
     }
@@ -229,6 +232,7 @@ export function BillingSection() {
           yearly={yearly}
           onBuy={(addon) => void buyAddonPack(addon)}
         />
+        {addonError && <p role="alert" className="text-sm text-red-300">{addonError}</p>}
 
         <section className="space-y-3">
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">

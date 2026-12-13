@@ -10,7 +10,7 @@ from fastapi import HTTPException, Request
 
 from conxa_core.workspace import workspace_dir_slug
 
-from app.services import access, clerk_api
+from app.services import agent_auth, access, clerk_api
 from app.services.entitlements import EntitlementError
 from app.services.saas import Principal, ensure_principal, principal_from_request
 
@@ -48,6 +48,9 @@ def current_principal(request: Request) -> Principal:
     if access.is_revoked(principal):
         raise HTTPException(status_code=401, detail="account_revoked")
     ensure_principal(principal)
+    headers = getattr(request, "headers", None) or {}
+    if install := headers.get("x-conxa-install", "")[:96]:
+        agent_auth.note_app(principal.workspace_id, install, headers.get("x-conxa-app-version", ""))
     return principal
 
 

@@ -21,16 +21,17 @@ import { whenWord } from '@/workflows/words'
 type Act = 'release' | 'deploy' | 'reject' | 'rollback'
 
 function originWords(v: SkillPackVersion, fix?: Fix): string {
-  const who = v.made_by?.name ?? 'someone'
+  const who = v.made_by?.name || 'someone'
   if (v.origin === 'ai_fix') return `Fixed by an AI for ${fix?.allowed_by.name ?? who}, with their OK`
   if (v.origin === 'edited') return `Edited by ${who}`
   if (v.origin === 'popup_answer') return `Popup answer from ${who}`
-  return v.made_by ? `Recorded by ${who}` : 'Recorded'
+  return v.made_by?.name ? `Recorded by ${who}` : 'Recorded'
 }
 
 function Item({ v, row, live, previousStable, openFix, groupName }: { v: SkillPackVersion; row: WorkflowRow; live: string | null; previousStable: string | null; openFix: boolean; groupName: string }) {
   const qc = useQueryClient()
   const [act, setAct] = useState<Act | null>(null)
+  const [why, setWhy] = useState('')
   const fixQ = useQuery({ queryKey: ['fixes', v.fix_id], queryFn: () => fetchFix(v.fix_id!), enabled: !!v.fix_id, retry: false })
   const fix = fixQ.data
   const diff = useQuery({ queryKey: queryKeys.releaseDiff(row.skill_slug, v.version), queryFn: () => fetchReleaseDiff(row.skill_slug, v.version), retry: false })
@@ -38,7 +39,7 @@ function Item({ v, row, live, previousStable, openFix, groupName }: { v: SkillPa
   const isLive = v.version === live
   const ready = v.status === 'ready'
   const fixWaiting = fix?.outcome === 'waiting'
-  const tag = isLive ? 'Live' : fix?.outcome === 'rejected' ? 'Rejected' : fix?.outcome === 'rolled_back' ? 'Rolled back' : ready ? 'Waiting for release' : 'Earlier'
+  const tag = isLive ? 'Live' : fix?.outcome === 'rejected' || v.status === 'rejected' ? 'Rejected' : fix?.outcome === 'rolled_back' ? 'Rolled back' : ready ? 'Waiting for release' : 'Earlier'
   const done = () => {
     setAct(null)
     for (const k of ['workflows-summary', 'attention', 'fixes', 'fleet', 'groups-summary']) qc.invalidateQueries({ queryKey: [k] })
@@ -49,7 +50,7 @@ function Item({ v, row, live, previousStable, openFix, groupName }: { v: SkillPa
   const m = useMutation({
     mutationFn: async () => {
       if (act === 'deploy' && fix) return deployFix(fix.fix_id, deploySentence(fix))
-      if (act === 'reject') return fix ? rejectFix(fix.fix_id, rejectText) : rejectVersion(row.skill_slug, v.version, rejectText)
+      if (act === 'reject') return fix ? rejectFix(fix.fix_id, why.trim()) : rejectVersion(row.skill_slug, v.version, why.trim())
       if (act === 'rollback') return rollbackRelease(row.skill_slug, v.version)
     },
     onSuccess: done,
@@ -62,7 +63,7 @@ function Item({ v, row, live, previousStable, openFix, groupName }: { v: SkillPa
     <li className="space-y-3 py-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium text-zinc-100">v{v.version} <span className="ml-2 font-normal text-zinc-300">{originWords(v, fix)}</span></p>
-        <p className="text-xs text-zinc-400">{whenWord(v.published_at)} · <span className="rounded bg-white/[0.06] px-1.5 text-zinc-200">{tag}</span></p>
+        <p className="text-xs text-zinc-400">{whenWord(v.published_at * 1000)} · <span className="rounded bg-white/[0.06] px-1.5 text-zinc-200">{tag}</span></p>
       </div>
       {fix && (
         <dl className="space-y-2">
@@ -100,7 +101,15 @@ function Item({ v, row, live, previousStable, openFix, groupName }: { v: SkillPa
         open={act === 'deploy' || act === 'reject' || act === 'rollback'}
         onOpenChange={(o) => !o && setAct(null)}
         title={act === 'deploy' ? 'Deploy this fix?' : act === 'reject' ? (fix ? 'Reject this fix?' : 'Reject this version?') : 'Roll back?'}
-        sentence={act === 'deploy' && fix ? deploySentence(fix) : act === 'reject' ? rejectText : rollbackText}
+        sentence={act === 'deploy' && fix ? deploySentence(fix) : act === 'reject' ? (
+          <>
+            {rejectText}
+            {/* The author sees this in Conxa (T-BUG-33). */}
+            <label className="mt-3 block text-xs text-zinc-400">What should the author change? (they will see this)
+              <textarea value={why} onChange={(e) => setWhy(e.target.value)} maxLength={500} rows={3} className="mt-1 w-full rounded-md border border-white/10 bg-white/[0.04] p-2 text-sm text-zinc-100" />
+            </label>
+          </>
+        ) : rollbackText}
         confirmLabel={act === 'deploy' ? 'Yes, deploy' : act === 'reject' ? 'Reject' : 'Roll back'}
         destructive={act === 'reject'}
         pending={m.isPending}

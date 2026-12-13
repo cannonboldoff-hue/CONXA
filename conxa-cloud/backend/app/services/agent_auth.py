@@ -28,13 +28,16 @@ def _hash(value: str) -> str:
 
 
 def issue(
-    *, slug: str, workspace_id: str, email: str, user_id: str, admin: bool, install_id: str, device_name: str
+    *, slug: str, workspace_id: str, email: str, user_id: str, admin: bool, install_id: str, device_name: str,
+    machine: str = "",
 ) -> str:
     """A new machine token for a person already proven. Signing in again replaces the old one."""
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
     now = time.time()
     for old_key, old in _tokens_for(workspace_id, email):
-        if old.get("install_id") == install_id and old.get("slug") == slug:
+        # The same hardware for the same person under a new install id (a reinstall, a new data folder) is one computer,
+        # not two lines in the list and two places against the plan (T-BUG-24).
+        if old.get("slug") == slug and (old.get("install_id") == install_id or (machine and old.get("machine") == machine)):
             db_delete(_TOKENS, old_key)
     db_set(_TOKENS, _hash(token), {
         "token_id": _hash(token),
@@ -45,6 +48,7 @@ def issue(
         "admin": admin,
         "install_id": install_id,
         "device_name": device_name,
+        "machine": machine,
         "created_at": now,
         "last_seen": now,
     })
@@ -62,6 +66,21 @@ def touch(token: str) -> None:
     row = lookup(token)
     if row and time.time() - float(row.get("last_seen") or 0) > 600:
         db_set(_TOKENS, _hash(token), {**row, "last_seen": time.time()})
+
+
+_SEEN: dict[tuple[str, str], float] = {}
+
+
+def note_app(workspace_id: str, install_id: str, app_version: str) -> None:
+    """The app on this computer just called: it is online, and this is its version. Written at most every 5 minutes."""
+    key = (workspace_id, install_id)
+    now = time.time()
+    if not install_id or now - _SEEN.get(key, 0) < 300:
+        return
+    _SEEN[key] = now
+    for r in db_list(_TOKENS):
+        if isinstance(r, dict) and r.get("workspace_id") == workspace_id and r.get("install_id") == install_id:
+            db_set(_TOKENS, r["token_id"], {**r, "last_seen": now, **({"app_version": app_version[:40]} if app_version else {})})
 
 
 def _tokens_for(workspace_id: str, email: str) -> list[tuple[str, dict[str, Any]]]:

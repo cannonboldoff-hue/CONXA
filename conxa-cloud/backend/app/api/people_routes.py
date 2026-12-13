@@ -251,6 +251,7 @@ def post_computer_sign_in(body: ComputerSignInBody, request: Request) -> dict[st
         token = agent_auth.issue(
             slug=slug, workspace_id=ws, email=email, user_id=principal.user_id,
             admin=me["is_admin"], install_id=body.install_id, device_name=body.device_name,
+            machine=request.headers.get("x-conxa-machine", "")[:128],
         )
     api_base = publish_routes._api_base(request)
     stored = db_get("tracking_tokens", slug)

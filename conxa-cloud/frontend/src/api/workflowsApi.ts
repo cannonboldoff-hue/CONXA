@@ -535,7 +535,7 @@ const RELEASE_GENERATION = 'v2'
 // not yet Released/Deployed by a Cloud admin — see the publish/release split
 // in docs/TRD.md. "pending" is legacy: a row left behind by a publish attempt
 // that crashed before even reaching "ready".
-export type ReleaseStatus = 'ready' | 'pending' | 'published'
+export type ReleaseStatus = 'ready' | 'pending' | 'published' | 'rejected' | 'withdrawn'
 
 export type SkillPackVersion = {
   slug: string

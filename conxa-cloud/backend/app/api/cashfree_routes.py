@@ -309,7 +309,7 @@ def _ensure_plan(tier: str, interval: str = "monthly") -> str:
         return configured_plan_id
     if settings.auth_required:
         raise HTTPException(
-            status_code=500,
+            status_code=409,   # not on sale on this server: an answer, not a crash (T-BUG-09)
             detail=f"Cashfree {tier} plan ID not configured",
         )
     store = _read_plan_store()

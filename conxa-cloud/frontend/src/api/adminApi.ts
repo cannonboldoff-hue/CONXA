@@ -130,6 +130,7 @@ export type WorkflowRow = {
   current_version: string | null
   archived: boolean
   computers: number
+  computers_on_version?: number
   people: number
 }
 export const fetchWorkflowsSummary = (range: Range, group?: string) =>

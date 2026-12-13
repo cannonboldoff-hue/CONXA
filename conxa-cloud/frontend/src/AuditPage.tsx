@@ -6,7 +6,7 @@ import { queryKeys } from '@/lib/queryKeys'
 import { useMemo, useState, type ComponentType } from 'react'
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { fetchFleetHealth } from '@/api/adminApi'
+import { fetchFleetHealth, fetchWorkflowsSummary } from '@/api/adminApi'
 import { fetchAuditEvents, type AuditEvent, type AuditFilters } from '@/api/productApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/product/ProductPrimitives'
@@ -192,11 +192,16 @@ const RUN_WHY: Record<string, string> = {
 export function runSentence(event: AuditEvent): string | null {
   const meta = (event.metadata ?? {}) as Record<string, unknown>
   const who = event.actor_name ?? event.actor ?? 'Someone'
-  const flow = `“${String(meta.skill ?? event.resource_id ?? 'a workflow')}”`
+  const flow = `“${String(meta.workflow_name ?? meta.skill ?? event.resource_id ?? 'a workflow')}”`
   const code = String(meta.kind || meta.reason || '')
   const why = RUN_WHY[code] ? `: ${RUN_WHY[code]}` : ''
   const test = meta.test ? ' (a test)' : ''
   switch (event.action) {
+    case 'schedule_created':
+    case 'schedule_changed':
+    case 'schedule_removed':
+    case 'schedule_paused':
+      return meta.skill ? `${who} ${event.action.replace('schedule_', '')} a schedule for ${flow}.` : null
     case 'run_started':
       return `${who} started ${flow}.`
     case 'run_paused':
@@ -323,7 +328,15 @@ export function AuditPage() {
     placeholderData: keepPreviousData,
   })
 
-  const events = useMemo(() => auditQ.data?.pages.flatMap((page) => page.audit_events) ?? [], [auditQ.data?.pages])
+  // The record holds a workflow's id; the person reads its name (T-UX-18).
+  const namesQ = useQuery({ queryKey: ['workflows-summary', '30d'], queryFn: () => fetchWorkflowsSummary('30d'), retry: false })
+  const events = useMemo(() => {
+    const names = new Map((namesQ.data?.rows ?? []).map((row) => [row.skill_slug, row.name]))
+    return (auditQ.data?.pages.flatMap((page) => page.audit_events) ?? []).map((event) => {
+      const name = names.get(String((event.metadata as Record<string, unknown> | undefined)?.skill ?? event.resource_id ?? ''))
+      return name ? { ...event, metadata: { ...event.metadata, workflow_name: name } } : event
+    })
+  }, [auditQ.data?.pages, namesQ.data])
   // Every action is listed, so "access changed" or "revoked" can be looked for before the first one happens.
   const actions = useMemo(
     () => Array.from(new Set([...KNOWN_ACTIONS, ...events.map((event) => event.action)])).sort(),

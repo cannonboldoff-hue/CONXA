@@ -95,8 +95,11 @@ export function WorkflowPage({ groupParam, skillSlug }: { groupParam: string; sk
         <p className="mb-3 text-sm text-zinc-400">
           {row.waiting_release ? (
             <>Not released yet. It goes to <Link href={groupHref} className="text-zinc-200 underline underline-offset-2">{groupName}</Link> when you release it.</>
+          ) : !row.current_version ? (
+            // Nothing is live (the only version was sent back): never "Released to …" (T-BUG-32).
+            <>Not released. Nobody runs it. The author can send a new version from Conxa.</>
           ) : (
-            <>Released to <Link href={groupHref} className="text-zinc-200 underline underline-offset-2">{groupName}</Link> ({row.people} {row.people === 1 ? 'person' : 'people'}) · last run {row.last_run_at ? ago(row.last_run_at) : 'never'} · {row.computers} {row.computers === 1 ? 'computer' : 'computers'} on this version</>
+            <>Released to <Link href={groupHref} className="text-zinc-200 underline underline-offset-2">{groupName}</Link> ({row.people} {row.people === 1 ? 'person' : 'people'}) · last run {row.last_run_at ? ago(row.last_run_at) : 'never'} · {row.computers_on_version ?? 0} of {row.computers} {row.computers === 1 ? 'computer has' : 'computers have'} this version</>
           )}
         </p>
         <div className="flex items-end justify-between gap-4">

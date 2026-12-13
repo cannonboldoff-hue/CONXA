@@ -42,7 +42,7 @@ export function diffHeadline(diff: ReleaseDiffLike, previousVersion: string | nu
 
 // --- Version history badges ---------------------------------------------
 
-export type ReleaseRowLike = { version: string; status?: 'ready' | 'pending' | 'published' }
+export type ReleaseRowLike = { version: string; status?: 'ready' | 'pending' | 'published' | 'rejected' | 'withdrawn' }
 
 export type ReleaseBadge = 'stable' | 'ready' | 'superseded' | 'pending' | 'failed'
 

@@ -30,10 +30,6 @@ export function UsageSection() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-        <p className="text-xs text-zinc-500">
-          AI agents such as Claude use your own AI subscription, so their runs use no Conxa tokens.
-        </p>
-
         <div role="radiogroup" aria-label="Show usage" className="inline-flex w-fit rounded-lg border border-white/8 bg-white/[0.03] p-0.5">
           {VIEWS.map((view) => (
             <button

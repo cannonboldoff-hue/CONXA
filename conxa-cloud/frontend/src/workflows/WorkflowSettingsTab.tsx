@@ -34,7 +34,7 @@ export function WorkflowSettingsTab({ row }: { row: WorkflowRow }) {
         <dl className="mt-3 space-y-2">
           <div>Workflow ID: <span className="select-all font-mono text-xs text-zinc-100">{row.skill_slug}</span></div>
           <div>Release notes of the live version: {live?.release_notes || '—'}</div>
-          <div>Computers on this version: {row.computers}</div>
+          <div>Computers with this version: {row.computers_on_version ?? 0} of {row.computers}</div>
         </dl>
         <h3 className="mt-4 text-xs font-semibold text-zinc-200">Audit lines for this workflow</h3>
         {audit.isPending ? <Skeleton className="mt-2 h-16" /> : audit.isError ? (

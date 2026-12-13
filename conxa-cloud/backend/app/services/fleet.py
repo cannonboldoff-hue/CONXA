@@ -115,6 +115,11 @@ def _in_range(records: list[dict[str, Any]], spec: dict[str, Any]) -> list[dict[
     return tracking_analytics.window_records(records, end - spec["days"] * _DAY_MS, end + 1)
 
 
+def _on_version(regs: list[dict[str, Any]], skill: str, version: str | None) -> int:
+    return len({r.get("install_id") for r in regs
+                if version and isinstance(r.get("skill_versions"), dict) and r["skill_versions"].get(skill) == version})
+
+
 # ── computers ───────────────────────────────────────────────────────────────
 
 _ONLINE_S, _STALE_S = 20 * 60, 30 * 86400
@@ -134,12 +139,13 @@ def computer_rows(workspace_id: str) -> list[dict[str, Any]]:
         newest = max(live or rows, key=lambda r: float(r.get("created_at") or 0))
         reg = regs.get(install_id) or {}
         seen = max([float(r.get("last_seen") or 0) for r in rows] + [float(reg.get("last_seen") or 0)])
+        app_version = newest.get("app_version") or reg.get("runtime_version") or ""
         person = access.get_person(workspace_id, str(newest.get("email") or ""))
         out.append({
             "computer_id": install_id,
             "name": newest.get("device_name") or reg.get("hostname") or "Computer",
             "person": {"email": newest.get("email") or "", "name": (person or {}).get("name") or ""},
-            "app_version": reg.get("runtime_version") or "",
+            "app_version": app_version,
             "last_seen": int(seen * 1000),
             "online": now - seen <= _ONLINE_S,
             "status": "signed_out" if not live else ("stale" if now - seen > _STALE_S else "active"),
@@ -322,6 +328,8 @@ def workflow_rows(principal: Principal, group: str, range_value: str) -> dict[st
             waiting_release[known["skill_slug"]] = str(row.get("version"))
     now = _now_ms()
     rows = []
+    regs = [r for r in db_list("runtime_registrations")
+            if isinstance(r, dict) and r.get("workspace_id") == principal.workspace_id and not r.get("revoked")]
     for known in list_known_skills(slug):
         skill = known["skill_slug"]
         gid = str(known.get("released_group_id") or known.get("group_id") or "")
@@ -332,6 +340,9 @@ def workflow_rows(principal: Principal, group: str, range_value: str) -> dict[st
         word = workflow_word(recs, now)
         if word == "healthy" and c["worked"] == 0 and c["failed"] >= 1:
             word = "failing"   # a row where nothing worked is never "Healthy", though too few runs to judge the fleet (BUG-08)
+        elif word == "healthy" and c["failed"] >= 2 and _success_pct(c) < TARGET_PCT:
+            # Too few runs to judge the fleet, but a row with two or more failures is not "Healthy" (T-BUG-11).
+            word = "failing" if c["failed"] > c["worked"] else "slipping"
         elif word == "healthy" and c["runs"] == 0:
             word = "no_runs"   # nothing ran in this range: nothing to call healthy (BUG-08)
         rows.append({
@@ -341,6 +352,8 @@ def workflow_rows(principal: Principal, group: str, range_value: str) -> dict[st
             "waiting_release": waiting_release.get(skill), "fix_waiting": fix_waiting.get(skill),
             "current_version": release_channel.get_stable_version(slug, skill), "archived": bool(known.get("archived")),
             "computers": fixes.computers_in_group(principal.workspace_id, gid), "people": _group_people(principal.workspace_id, gid),
+            # Only computers that reported this version count as having it (T-BUG-16).
+            "computers_on_version": _on_version(regs, skill, release_channel.get_stable_version(slug, skill)),
         })
     rows.sort(key=lambda r: r["name"].lower())
     return {"rows": rows}
