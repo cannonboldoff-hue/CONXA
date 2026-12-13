@@ -154,4 +154,8 @@ function nextAfter(expr, from) {
   return null;
 }
 
-module.exports = { parseCron, nextAfter, PRESETS };
+// "m h day month *" names one moment: a schedule made to run once (Conxa's "Once", and "today at 11" in chat).
+// shortcut: a hand-written yearly timetable reads as once too; nothing in Conxa makes one.
+const isOnce = (expr) => /^\d+\s+\d+\s+\d+\s+\d+\s+\*$/.test(String(expr || "").trim());
+
+module.exports = { parseCron, nextAfter, PRESETS, isOnce };

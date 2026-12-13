@@ -660,7 +660,7 @@ function requestOnlyWeak(gate, verify, { effect, hasReq, safe }) {
   return !!(gate.requestOnly && !sawChange && !effect && !hasReq && safe);
 }
 
-async function proveStep(ctx, state, step, i, { verify = null, gate = null, recovered = false, preShot = null, notebook = null, filesChosen = null } = {}) {
+async function proveStep(ctx, state, step, i, { verify = null, gate = null, recovered = false, preShot = null, notebook = null, filesChosen = null, heldValue = false } = {}) {
   const hasReq = hasRequiredAssertion(step);
   const full = (proof.effectKind(step) === "upload" || step === ctx.lastActStep) && !!gate;
   // The step's own checklist (compiled from the recording) applies only when the gate ran: with the completion
@@ -684,6 +684,7 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   const weak = requestOnlyWeak(gate, verify, { effect, hasReq, safe: proof.safeToRepeat(step) });
   const g = weak ? "cant_tell" : gateAnswer(gate);
   if (g) checks.push({ rung: "completed", witness: "renderer", role: "support", answer: g });
+  if (heldValue) checks.push({ rung: "completed", witness: "target", role: "support", answer: "yes" });
   // A file pick the page keeps for a later press is proven by the box holding the files, read back (handlers.js). It
   // starts no work, so no gate runs for it; the press that sends the files is gated like an upload.
   if (proof.effectKind(step) === "choose_files") {
@@ -727,8 +728,14 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
         + "was still open when the run ended. It does not block the page and the step's result was confirmed, so the run was not stopped. Check it if it looks like a question.");
     }
   }
+  // What the person is told proved it: the app's own words this step was seen to show (T-UX-24). Never typed data: the
+  // compiler keeps none in a new_text check.
+  const seen = effect && checks.filter((c) => c.answer === "yes" && c.id)
+    .map((c) => effect.checks.find((e) => e.id === c.id))
+    .find((e) => e && e.probe && e.probe.type === "new_text" && Array.isArray(e.probe.words));
   state.proof.steps.push({
     index: i,
+    ...(seen ? { saw: seen.probe.words.join(" ") } : {}),
     ...(step.source_step_key ? { source_step_key: step.source_step_key } : {}),
     intent: step.intent || null,
     verdict: j.verdict,
@@ -1014,8 +1021,9 @@ function markPick(steps, i, state) {
 function takePickNote(state, step, i) {
   if (step._pick_note && !state.warnings.includes(step._pick_note)) state.warnings.push(step._pick_note);
   delete step._pick_note;
-  const note = step._element_note && `Step ${i + 1}: ${step._element_note}`;
-  if (note && !state.warnings.includes(note)) state.warnings.push(note);
+  // Said once, however many steps use the same renamed element (T-UX-55).
+  const note = step._element_note;
+  if (note && !state.warnings.some((w) => w.endsWith(note))) state.warnings.push(`Step ${i + 1}: ${note}`);
   delete step._element_note;
 }
 
@@ -1549,7 +1557,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       });
     }
     const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
-    await proveStep(ctx, state, step, i, { verify: verdict, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io.filesChosen });
+    await proveStep(ctx, state, step, i, { verify: verdict, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io.filesChosen, heldValue: io.heldValue });
     // BUILD-30: set by resolution.js::maybeScrollForVirtualization when this step only
     // resolved after a scroll pass — a distinct success reason so BUILD-28's drift dashboard
     // stops classifying a virtualized row as drift; it isn't a page redesign, it's a scroll
@@ -1679,7 +1687,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
           emitVerifyResult(ctx, i, verdict2);
           if (verdict2.pass) {
             const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
-            await proveStep(ctx, state, step, i, { verify: verdict2, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io2.filesChosen });
+            await proveStep(ctx, state, step, i, { verify: verdict2, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io2.filesChosen, heldValue: io2.heldValue });
             ctx.tracker.emit("tier_ok", { si: i, tier: "tier1_compiled_settled" });
             state.hasExecutedStep = true;
             state.prevStepType = step.type;
@@ -2466,6 +2474,12 @@ function elementChangedMessage(i, doubt) {
 function askWhichElement(ctx, state, step, page, i, doubt) {
   const names = doubt.candidates.map((c) => normLabel(c.name));
   if (!mayAskPerson(ctx, state, step) || names.some((n) => !n) || new Set(names).size < names.length) return;
+  // Two items match and none matches are different questions (T-UX-43). A name that came from a run's input is data:
+  // its answer is for this run only, never kept and applied to the next one.
+  const matching = doubt.candidates.filter((c) => normLabel(c.name).includes(normLabel(doubt.recorded))).length;
+  const said = matching >= 2 ? `${matching} items match "${doubt.recorded}". Which one did you mean?`
+    : `No item matches "${doubt.recorded}". What the page shows, closest first:`;
+  const data = JSON.stringify((step.identity_bundle || {}).fingerprint || {}).includes("{{");
   ctx.tracker.emit("fork_paused", { si: i, st: "element", src: "changed" });
   appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: "element_changed", source: "changed" });
   throw Object.assign(new Error("fork_pause"), {
@@ -2476,9 +2490,8 @@ function askWhichElement(ctx, state, step, page, i, doubt) {
     stateBaseline: null,
     info: {
       title: "Is this the right one?",
-      text: `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} uses "${doubt.recorded}". The page no longer shows "${doubt.recorded}". What it shows now, closest first:
-
-Your answer is kept for this workflow and used next time.`,
+      text: `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""}: ${said}${data ? "" : "\n\nYour answer is kept for this workflow and used next time."}`,
+      noMemory: data,
       reason: "element_changed",
       suggested: null,
       unknown: false,

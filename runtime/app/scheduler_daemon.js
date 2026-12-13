@@ -23,7 +23,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
-const { parseCron, nextAfter } = require("./cron_lite");
+const { parseCron, nextAfter, isOnce } = require("./cron_lite");
 const { createStore } = require("./scheduler_store");
 const fileLock = require("./file_lock");
 const { notify, scheduledFailureNote, scheduledMissedNote, scheduledWaitingNote } = require("./desktop_notify");
@@ -411,6 +411,7 @@ function start(opts = {}) {
           const cron = parseCron(schedule.cron);
           const next = nextAfter(cron, new Date(slotIso)) || nextAfter(cron, new Date());
           patch.next_run_at = next ? next.toISOString() : null;
+          if (isOnce(schedule.cron)) Object.assign(patch, { enabled: false, next_run_at: null });
         }
         await store.update(id, patch);
         if (!done.nothing) {
@@ -497,6 +498,7 @@ function start(opts = {}) {
         const cron = parseCron(schedule.cron);
         const next = nextAfter(cron, new Date(slotIso)) || nextAfter(cron, new Date());
         patch.next_run_at = next ? next.toISOString() : null;
+        if (isOnce(schedule.cron)) Object.assign(patch, { enabled: false, next_run_at: null });   // it has had its one run
       }
       await store.update(id, patch);
       if (status === "completed" || status === "failed") {

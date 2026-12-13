@@ -119,9 +119,14 @@ async function _seedStorageState(context, page, storageState) {
   if (Array.isArray(storageState.cookies) && storageState.cookies.length) {
     await setPageCookies(page, storageState.cookies);
   }
-  const origins = Array.isArray(storageState.origins) ? storageState.origins : [];
+  const origins = (Array.isArray(storageState.origins) ? storageState.origins : [])
+    .filter((o) => o.localStorage && o.localStorage.length);
+  if (!origins.length) return;
+  // The page is on screen beside the run: each origin is answered with a blank stand-in, so seeding never shows (or
+  // loads) a site this run has nothing to do with (T-BUG-07). Playwright's own storageState loading does the same.
+  const standIn = (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html>" });
+  await page.route("**/*", standIn).catch(() => {});
   for (const o of origins) {
-    if (!o.localStorage || !o.localStorage.length) continue;
     try {
       await page.goto(o.origin, { waitUntil: "domcontentloaded", timeout: 15000 });
       // Routed through page_eval.js's evalOn (EXEC-34) rather than a bare page.evaluate() —
@@ -133,6 +138,7 @@ async function _seedStorageState(context, page, storageState) {
       // origin's localStorage, same risk profile as a stale cache entry.
     }
   }
+  await page.unroute("**/*", standIn).catch(() => {});
 }
 
 // Borrow Execute's browser for one run. Returns the same shape browser.js's
@@ -235,4 +241,5 @@ function closeRun({ runId }) {
   return _controlPost("close_run", { runId }).catch(() => {});
 }
 
-module.exports = { endpoint, controlUrl, acquire, newTab, openTab, release, closeRun, ensureGeometry, setInputOpen, capture, pageCookies, setPageCookies, saveDownload, _isLoopback };
+module.exports = {
+  _seedStorageState, endpoint, controlUrl, acquire, newTab, openTab, release, closeRun, ensureGeometry, setInputOpen, capture, pageCookies, setPageCookies, saveDownload, _isLoopback };

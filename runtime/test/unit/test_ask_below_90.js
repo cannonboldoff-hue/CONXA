@@ -69,7 +69,7 @@ test("what was asked, when the list offers it exactly, beats an answer saved ear
   assert.strictEqual(exact.step._pick_note, null);
   const saved = run("QR", ["QR Recent", "QR Old"], { _saved_pick: "QR Recent" });
   assert.strictEqual(saved.option.label, "QR Recent");
-  assert.match(saved.step._pick_note, /as you chose last time/);
+  assert.match(saved.step._pick_note, /as you chose/);
   const gone = run("QR", ["QR Recent", "Annual"], { _saved_pick: "QR Old" });     // saved label no longer offered
   assert.deepStrictEqual(gone.err.tiedLabels, ["QR Recent"]);
   assert.strictEqual(run("QR", ["QR Recent", "Annual"], { _pick_answer: "QR Recent" }).option.label, "QR Recent");   // the person's answer is exact
@@ -158,7 +158,7 @@ test("the person's answer, or one kept from an earlier run, lets that element ac
   const kept = button("Save");
   kept._saved_element = "Save changes";
   assert.ok(await resolveStep(page, kept, {}));
-  assert.match(kept._element_note, /"Save" is now "Save changes", as you chose last time/);
+  assert.match(kept._element_note, /"Save" is now "Save changes", as you chose/);
   const other = await page_("<button>Save draft</button>");
   const drift = button("Save");
   drift._saved_element = "Save changes";
@@ -242,7 +242,7 @@ test("askWhichElement: the same guards as an option; distinct names only", () =>
   const pause = asks(ctx(), quiet, {});
   assert.ok(pause.forkPause && pause.info.element && pause.info.pickTie);
   assert.strictEqual(pause.info.title, "Is this the right one?");
-  assert.match(pause.info.text, /^Step 6 \(Save the client\) uses "Save"\. The page no longer shows "Save"\. What it shows now, closest first:/);
+  assert.match(pause.info.text, /^Step 6 \(Save the client\): 2 items match "Save"\. Which one did you mean\?/);
   assert.deepStrictEqual(pause.info.choices.map((c) => c.label), ["Save changes", "Save draft", "None of these, stop the run"]);
   assert.strictEqual(pause.info.asked, "Save");
   for (const [c, state, step] of [[ctx({ answerPopups: false }), quiet, {}], [ctx({ scheduled: true }), quiet, {}], [ctx({ dryRun: true }), quiet, {}],

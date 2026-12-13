@@ -1744,7 +1744,7 @@ async function _handleToolCall(name, args, extra) {
       _park = forkPark;
       clearReviewRetry(primary.entry.slug, primary.resumeFrom);
       // A question about which of several tied options was meant is answered into the pick itself, not into a popup.
-      if (forkPark.forkInfo && forkPark.forkInfo.pickTie && validation.choice !== "__stop__") {
+      if (forkPark.forkInfo && forkPark.forkInfo.pickTie && !forkPark.forkInfo.noMemory && validation.choice !== "__stop__") {
         try {
           const _s = primary.steps[primary.resumeFrom] || {};
           pickMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, `${_s.source_step_key || String(primary.resumeFrom)}${forkPark.forkInfo.element ? "@element" : ""}`, forkPark.forkInfo.asked, validation.choice);
@@ -2460,8 +2460,13 @@ async function _handleToolCall(name, args, extra) {
       const outputNote = outputNames.length
         ? `\n\nOutputs:\n${outputNames.map(k => `  ${k}: ${_outputs[k] !== null && typeof _outputs[k] === "object" ? JSON.stringify(_outputs[k]) : _outputs[k]}`).join("\n")}`
         : "";
+      // A step skipped because the page no longer had it says that, not something about inputs (T-UX-54).
+      const _gone = (x) => x.input === "not on the page" || x.input === "record not on the page";
+      const _skipList = (rows, why) => rows.map(x => `  - ${x.intent || `step ${x.index + 1}`} (${why(x)})`).join("\n");
       const skippedNote = _skippedByInput.length
-        ? `\n\nSkipped because an input was empty or different:\n${_skippedByInput.map(x => `  - ${x.intent || `step ${x.index + 1}`} (${x.input})`).join("\n")}`
+        ? (_skippedByInput.some(x => !_gone(x))
+          ? `\n\nSkipped because an input was empty or different:\n${_skipList(_skippedByInput.filter(x => !_gone(x)), x => x.input)}` : "")
+          + (_skippedByInput.some(_gone) ? `\n\nSkipped, not there this time:\n${_skipList(_skippedByInput.filter(_gone), () => "not on the page")}` : "")
         : "";
       const itemsNote = _proofItems.length ? `\n\n${proofMod.itemsText(_proofItems)}` : "";
       const content = [{ type: "text", text: `${leadWord} URL: ${url}${itemsNote}${confirmedNote}${downloadNote}${outputNote}${skippedNote}${checkNote}${warningNote}${dryRunNote}\n(run_id: ${_runId})` }];

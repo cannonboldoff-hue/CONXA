@@ -402,7 +402,8 @@ function readRows(start, limit) {
     // One cell is one value as a person reads it: a link or title is one value even when the site highlights part of
     // the name inside it (GitHub search: <a><em>markdown</em>-it/...</a>, BUG-49). Buttons and menus are not values.
     const skip = (n) => /^(BUTTON|SVG|SUMMARY|SCRIPT|STYLE|TEMPLATE)$/i.test(n.tagName)
-      || !!(n.getAttribute && (/^(button|menu)$/.test(n.getAttribute("role") || "") || n.getAttribute("aria-hidden") === "true"));
+      || !!(n.getAttribute && (/^(button|menu)$/.test(n.getAttribute("role") || "") || n.getAttribute("aria-hidden") === "true"))
+      || (n.tagName === "A" && /(^|[\s_-])(btn|button)([\s_-]|$)/i.test(String(n.className || "")));   // a link drawn as a button (T-UX-42)
     const whole = (n) => {
       const kids = Array.from(n.children);
       if (!kids.length) return true;
@@ -688,6 +689,14 @@ function neutralPoint() {
 // is offline. Deliberately NOT loose page text: a plain "Required" label is not evidence of a fault.
 // Re-parsed standalone in the page realm like every function here, so it closes over nothing.
 // Returns { offline, alerts: string[], invalid: string[] } (at most 4 of each, 200 chars each).
+// A visible dialog holding something typed and not saved: Escape there asks to throw it away (T-BUG-19, T-BUG-20).
+function typedDialogProbe() {
+  return Array.from(document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]'))
+    .filter((d) => d.getClientRects().length > 0)
+    .some((d) => Array.from(d.querySelectorAll('input:not([type]), input[type="text"], input[type="email"], textarea, [contenteditable="true"]'))
+      .some((el) => String(el.value || el.innerText || "").trim() !== ""));
+}
+
 function faultProbe() {
   const clean = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 200);
   const visible = (el) => {
@@ -727,7 +736,8 @@ function faultProbe() {
   }
   // An error written next to a field but not linked to it: only its words can make it a fault (fault_classify.js).
   // Outside a form it counts only when it sits in the wrapper of exactly one field, never a page-wide banner.
-  for (const el of document.querySelectorAll('[class*="error" i], [class*="invalid" i]')) {
+  // The last selector: a "has-error" wrapper whose message class says only "help" (Salesforce, Bootstrap; T-UX-53).
+  for (const el of document.querySelectorAll('[class*="error" i], [class*="invalid" i], [class*="has-error" i] [class*="help" i]')) {
     if (invalid.length >= 6) break;
     if (!visible(el) || el.querySelector("input, select, textarea, button")) continue;
     const beside = el.parentElement ? el.parentElement.querySelectorAll("input:not([type=hidden]), select, textarea") : [];
@@ -1431,6 +1441,7 @@ module.exports = {
   dialogProbe,
   neutralPoint,
   faultProbe,
+  typedDialogProbe,
   completionProbe,
   INVENTORY_SELECTOR,
   scrollVirtualContainerStep,

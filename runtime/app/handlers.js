@@ -190,7 +190,7 @@ function _resolveChoiceOption(step, inputs, choice) {
   const userValue = step._pick_answer != null ? step._pick_answer : (remembered || asked);
   const option = matchOption(userValue, choice.options, { strict, minScore: ACT_AT_SCORE });
   step._pick_note = remembered
-    ? `You asked for "${String(asked).trim()}". I picked "${remembered}", as you chose last time.`
+    ? `You asked for "${String(asked).trim()}". I picked "${remembered}", as you chose.`
     : nearPickNote(userValue, option);
   if (!option) {
     // badInput (see run.js's primaryErr.badInput check, and locators.js's identical existing
@@ -762,7 +762,7 @@ const HANDLERS = {
     await runLocatorStep(page, step, inputs, locator => clickRadio(locator));
   },
 
-  date_pick: async (page, step, inputs) => {
+  date_pick: async (page, step, inputs, ctx) => {
     const hints = asObject(asObject(step.handler_hints).date_picker);
     // A relative date ("always today", "a week from today"): the author said the recorded date was
     // only ever an offset from the day it was recorded, so the date is worked out now, not replayed.
@@ -835,7 +835,12 @@ const HANDLERS = {
       }
     }
 
-    if (typedOk) return;
+    if (typedOk) {
+      // The box holds the asked date, read back: that is the proof. Nothing else on the page may change, and a
+      // scheduled run used to stop as "couldn't confirm" for it (T-BUG-08).
+      if (ctx) ctx.heldValue = true;
+      return;
+    }
     if (!isCustomPicker) {
       // Native <input type=date|datetime-local>: fill() didn't throw, but the readback doesn't
       // match what was typed — used to return here as a silent success. There is no grid
@@ -870,6 +875,11 @@ const HANDLERS = {
     // Dispatches straight at the page, bypassing withLocator's seam — so it carries its own
     // EXEC-24 mark. A keystroke that may have landed (Ctrl+S, Enter on a form) must not be
     // blindly re-sent by the recovery cascade.
+    // A paste key is never replayed: it would put whatever the person last copied into the website (T-BUG-17). New
+    // builds drop it (step_anchors._paste_shortcut); this covers packages built before and a hand-added step.
+    if (keyStr && /^(?:(?:Control|Meta)\+(?:Shift\+)?V|Shift\+Insert)$/i.test(keyStr)) {
+      throw clipboardError("a paste is never replayed, so what you copied is not used (open the step in Human Edit and type the words instead)");
+    }
     if (keyStr) {
       try {
         await page.keyboard.press(keyStr, { delay: 50 });
@@ -1005,7 +1015,7 @@ const HANDLERS = {
         // best-effort — try the next candidate
       }
     }
-    if (step.fallback_escape !== false) {
+    if (step.fallback_escape !== false && (await evalOn(page, pageScripts.typedDialogProbe).catch(() => false)) !== true) {
       await page.keyboard.press("Escape").catch(() => {});
     }
   },
@@ -1392,7 +1402,19 @@ async function readExtractValue(loc, spec, inputs = {}) {
 
 async function executeStep(page, step, inputs, ctx = {}) {
   const handler = HANDLERS[step.type];
-  if (handler) { await handler(page, step, inputs, ctx); return; }
+  if (handler) {
+    try { await handler(page, step, inputs, ctx); } catch (err) {
+      // A recorded choice that is gone from the page is said as that, not as a slow page (T-BUG-15). Only when the
+      // wait ran out and the page shows those words nowhere; it may not have acted, so nothing else changes.
+      const label = step._picked_label;
+      if (label && /Timeout \d+ms exceeded/i.test(String(err && err.message))
+        && (await countOn(page.getByText(label, { exact: true })).catch(() => 1)) === 0) {
+        throw Object.assign(new Error(`"${label}" is not one of: the choices on the page now`), { badInput: true });
+      }
+      throw err;
+    }
+    return;
+  }
   if (PRE_DISPATCH_STEP_TYPES.has(step.type)) return;
   // An unrecognized step type used to be silently skipped and reported as a successful step —
   // harmless for a step that's genuinely decorative, but a safety gate (e.g. `handover`)

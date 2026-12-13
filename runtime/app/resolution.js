@@ -329,6 +329,21 @@ const PRIMARY = Symbol("primary-target");
 const LANDMARK_CAP = 40;
 const LANDMARK_NAME_FIELDS = ["aria_label", "alt", "title", "placeholder", "value_label", "inner_text", "label_text", "stable_hash"];
 
+// The kind of element to search for: the recorded ARIA role, else the tag's own role. null when there is none
+// to search by (a plain div, a password or file box).
+const TAG_ROLES = { a: "link", button: "button", select: "combobox", textarea: "textbox" };
+const INPUT_ROLES = {
+  "": "textbox", text: "textbox", email: "textbox", tel: "textbox", url: "textbox", search: "searchbox",
+  number: "spinbutton", checkbox: "checkbox", radio: "radio", button: "button", submit: "button", reset: "button",
+};
+function landmarkRole(fingerprint) {
+  const role = String(fingerprint.role || "").toLowerCase();
+  const tag = String(fingerprint.tag || "").toLowerCase();
+  if (role && role !== tag && role !== "input" && !TAG_ROLES[role]) return role;
+  if (tag === "input" || role === "input") return INPUT_ROLES[String(fingerprint.input_type || "").toLowerCase()] || null;
+  return TAG_ROLES[tag] || TAG_ROLES[role] || null;
+}
+
 // The recorded element without its name (that is what changed), plus the compiled page landmarks beside it.
 function landmarkFingerprint(fp, step) {
   const out = { ...fp };
@@ -351,7 +366,7 @@ function nameDoubt(step, recordedFp, node) {
   if (!recorded || !live || sameName(recorded, live)) return null;
   const chosen = step._element_answer || step._saved_element;
   if (chosen && sameName(chosen, live)) {
-    if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose last time.`;
+    if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;
     return null;
   }
   const score = scoreCandidate(node, recordedFp, true);
@@ -424,6 +439,23 @@ async function resolveStep(page, step, inputs, scrollState) {
     appendRecoveryEvent({ event: "resolve", outcome: "found", signal: "entity_binding.self_target", unique_margin: DEFAULT_UNIQUE_MARGIN, ...frames });
     return roots[0];
   }
+  // "The newest one each time" (owner, 2026-12-13): the recorded name with its version as a pattern. The one link or
+  // button that matches is used; none or several fail, never a guess.
+  if (step.name_pattern) {
+    const name = new RegExp(String(step.name_pattern), "i");
+    const hits = [];
+    for (const root of roots) {
+      for (const role of ["link", "button"]) {
+        const found = root.getByRole(role, { name });
+        const n = await countOn(found).catch(() => 0);
+        for (let i = 0; i < n && hits.length < 3; i++) hits.push(found.nth(i));
+      }
+    }
+    appendRecoveryEvent({ event: "resolve", outcome: hits.length === 1 ? "found" : hits.length ? "ambiguous" : "miss", signal: "name_pattern", ...frames });
+    if (hits.length === 1) return hits[0];
+    throw Object.assign(new Error(hits.length ? "Several items on the page have a name like the one recorded" : "No item on the page has a name like the one recorded"),
+      hits.length ? { ambiguous: true } : { resolveMiss: true });
+  }
   const landmark = step._landmark_recovery === true;
   const recordedFp = bundleFingerprint(bundle, interpolate, inputs);
   const fp = landmark ? landmarkFingerprint(recordedFp, step) : recordedFp;
@@ -456,6 +488,23 @@ async function resolveStep(page, step, inputs, scrollState) {
     signals: signals.map(s => ({ selector: s.selector, matches: (map[s.selector] || []).length })),
     ...frames,
   });
+  // The person already said what this element is called now: every step on it looks for that name, also one whose
+  // recorded signals all carried the old name (T-BUG-12). Same kind, exactly that name, exactly one, or nothing.
+  const chosenName = step._element_answer || step._saved_element;
+  const role = landmark && chosenName && !(result && result.node && result.node._loc) ? landmarkRole(asObject(bundle.fingerprint)) : null;
+  if (role) {
+    const hits = [];
+    for (const root of roots) {
+      const found = root.getByRole(role, { name: chosenName, exact: true });
+      const n = await countOn(found).catch(() => 0);
+      for (let i = 0; i < n && hits.length < 2; i++) hits.push(found.nth(i));
+    }
+    if (hits.length === 1) {
+      appendRecoveryEvent({ event: "resolve", outcome: "found", signal: "person_named", ...frames });
+      if (!step._element_answer) step._element_note = `"${fingerprintName(recordedFp)}" is now "${chosenName}", as you chose.`;
+      return hits[0];
+    }
+  }
   if (result && result.node && result.node._loc) {
     const doubt = nameDoubt(step, recordedFp, result.node);
     if (doubt) {
@@ -497,7 +546,10 @@ async function resolveStep(page, step, inputs, scrollState) {
       { ambiguous: true, signalCounts, ambiguousCandidates, ...(rowFound ? { rowFound } : {}) },
     );
   }
-  throw Object.assign(new Error("Element not found (resolve miss)"), { resolveMiss: true, signalCounts, ...(rowFound ? { rowFound } : {}) });
+  // A step that looks for what the run was asked for says so: "nothing matched zzqxv", not "wasn't found" (T-UX-26).
+  const asked = /\{\{(\w+)\}\}/.exec(JSON.stringify([bundle.signals, bundle.fingerprint]));
+  const value = asked ? String((inputs || {})[asked[1]] ?? "").trim() : "";
+  throw Object.assign(new Error(`Element not found (resolve miss)${value ? ` [nothing matched "${value.slice(0, 60)}"]` : ""}`), { resolveMiss: true, signalCounts, ...(rowFound ? { rowFound } : {}) });
 }
 
 // A recorded absolute XPath (/html[1]/body[1]/table[1]/tbody[1]/tr[1]/td[2]) names the recorded row by its place. Read
@@ -756,6 +808,7 @@ module.exports = {
   maybeScrollForVirtualization,
   locatorCandidates,
   resolveStep,
+  landmarkRole,
   gateLocator,
   isFileInputStep,
   validateOverrideSelector,

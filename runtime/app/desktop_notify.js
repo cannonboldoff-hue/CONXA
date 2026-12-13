@@ -4,14 +4,19 @@
 
 const { spawn } = require("child_process");
 
+// A toast, not a balloon tip: it stays in the Windows notification list for someone who was away or had Do not
+// disturb on (T-BUG-52). The sender is Conxa's own app id (electron-builder.yml appId), registered for this user.
+const APP_ID = "ai.conxa.build-studio";
 const WINDOWS_SCRIPT = [
-  "Add-Type -AssemblyName System.Windows.Forms,System.Drawing",
-  "$n = New-Object System.Windows.Forms.NotifyIcon",
-  "$n.Icon = [System.Drawing.SystemIcons]::Warning",
-  "$n.Visible = $true",
-  "$n.ShowBalloonTip(10000, $env:CONXA_NOTE_TITLE, $env:CONXA_NOTE_BODY, 'Warning')",
-  "Start-Sleep -Seconds 10",
-  "$n.Dispose()",
+  `$id = '${APP_ID}'`,
+  "$key = \"HKCU:\\Software\\Classes\\AppUserModelId\\$id\"",
+  "if (-not (Test-Path $key)) { New-Item $key -Force | Out-Null; New-ItemProperty $key DisplayName -Value 'Conxa' | Out-Null }",
+  "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime] | Out-Null",
+  "$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)",
+  "$text = $xml.GetElementsByTagName('text')",
+  "$text.Item(0).AppendChild($xml.CreateTextNode($env:CONXA_NOTE_TITLE)) | Out-Null",
+  "$text.Item(1).AppendChild($xml.CreateTextNode($env:CONXA_NOTE_BODY)) | Out-Null",
+  "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show([Windows.UI.Notifications.ToastNotification]::new($xml))",
 ].join("; ");
 
 const MAC_SCRIPT = ["on run argv", "display notification (item 1 of argv) with title (item 2 of argv)", "end run"];

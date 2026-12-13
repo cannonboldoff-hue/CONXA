@@ -17,7 +17,7 @@ const { classifyException, remedyFor } = require("./recovery");
 const { appendRecoveryEvent } = require("./recovery_log");
 const { SECONDARY_ACTION_TIMEOUT_MS, CAPTURE_PRESTEP, RECHECK_CAP_MS, RECOVERY_VERIFY_CAP_MS } = require("./run_config");
 const { asObject, asArray, isNonIdempotent } = require("./step_utils");
-const { rootCandidates } = require("./resolution");
+const { rootCandidates, landmarkRole } = require("./resolution");
 const { fingerprintName, stripKeyboardShortcutTail } = require("./accessible_name");
 const {
   stepWithSelector,
@@ -196,21 +196,6 @@ async function dispatchReidentified(page, step, syntheticStep, inputs, baseline,
     if (guard && err && err.mayHaveActed) guard.acted = true;
     return false;
   }
-}
-
-// The kind of element to search for: the recorded ARIA role, else the tag's own role. null when there is none
-// to search by (a plain div, a password or file box).
-const TAG_ROLES = { a: "link", button: "button", select: "combobox", textarea: "textbox" };
-const INPUT_ROLES = {
-  "": "textbox", text: "textbox", email: "textbox", tel: "textbox", url: "textbox", search: "searchbox",
-  number: "spinbutton", checkbox: "checkbox", radio: "radio", button: "button", submit: "button", reset: "button",
-};
-function landmarkRole(fingerprint) {
-  const role = String(fingerprint.role || "").toLowerCase();
-  const tag = String(fingerprint.tag || "").toLowerCase();
-  if (role && role !== tag && role !== "input" && !TAG_ROLES[role]) return role;
-  if (tag === "input" || role === "input") return INPUT_ROLES[String(fingerprint.input_type || "").toLowerCase()] || null;
-  return TAG_ROLES[tag] || TAG_ROLES[role] || null;
 }
 
 // EXEC-28: the recorded element is gone by every name it had (a relabelled button). Look at every element of the
