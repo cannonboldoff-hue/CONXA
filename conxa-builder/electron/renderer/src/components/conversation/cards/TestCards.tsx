@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
   flowApprove,
@@ -10,6 +10,7 @@ import {
   flowTestPrepare,
   flowTestRun,
   flowTestStop,
+  getLifecycle,
 } from '@/api/conversationApi'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +22,7 @@ import type { StatusKind } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { tourActive, useTourStore } from '@/store/tourStore'
 import { useBrowserStore } from '@/store/browserStore'
+import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { OutputsView } from '@/components/myWorkflows/RunOutputs'
 import { PopupFields } from '@/components/myWorkflows/RunQuestion'
 import type { PopupField } from '@/api/myWorkflowsApi'
@@ -106,7 +108,11 @@ export function TestInputsCard({ threadId, item }: CardProps) {
             size="sm"
             data-tour="test-run"
             disabled={busy}
-            onClick={() => (missing.length ? setTried(true) : run(() => flowTestRun(wf, String(item.card_id), values, guard, showBrowser, aiSteps > 0)))}
+            onClick={() => {
+              if (!missing.length) return void run(() => flowTestRun(wf, String(item.card_id), values, guard, showBrowser, aiSteps > 0))
+              setTried(true)
+              document.getElementById(`ti-${missing[0].id}`)?.focus()   // brings the first empty box into view (T-UX-36)
+            }}
           >
             Run test
           </Button>
@@ -211,7 +217,7 @@ export function TestInputsCard({ threadId, item }: CardProps) {
 
 type Row = { index: number; name: string; status: 'running' | 'done' | 'failed'; destructive?: boolean; nested?: boolean }
 // What the runtime proved for each step (Proof of Done), in everyday words. Unknown verdicts show as sent.
-type ProofStep = { index?: number; intent: string; verdict: string; rung?: string | null }
+type ProofStep = { index?: number; intent: string; verdict: string; rung?: string | null; saw?: string }
 const PROOF_WORDS: Record<string, string> = {
   proven: 'confirmed',
   still_working: 'still working when the test moved on',
@@ -228,6 +234,9 @@ export function TestRunCard({ threadId, item }: CardProps) {
   const [popupText, setPopupText] = useState<Record<string, string>>({})
   const wf = workflowIdOf(threadId)
   const { busy, run } = useAction(threadId)
+  const lifecycleQ = useQuery({ queryKey: ['lifecycle', workflowIdOf(threadId)], queryFn: () => getLifecycle(workflowIdOf(threadId)), retry: false })
+  // An old proposed change still waiting used to make Approve do nothing (T-BUG-36): the button says it dismisses it.
+  const changeWaiting = lifecycleQ.data?.lifecycle.substate === 'change_pending'
   const [ticked, setTicked] = useState<string[]>([])
   const touring = useTourStore((s) => tourActive(s))
   const state = String(item.state)
@@ -257,9 +266,10 @@ export function TestRunCard({ threadId, item }: CardProps) {
       <CardShell
         glyph="run"
         title={auto ? `Re-testing · attempt ${attempt}` : 'Test running'}
-        meta={`${total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}${item.guard ? ' · pausing before steps that can’t be undone' : ''}`}
+        meta={`${!rows.length ? 'Getting ready' : total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}${item.guard ? ' · pausing before steps that can’t be undone' : ''}`}
         footer={<Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestStop(wf))}>Stop test</Button>}
       >
+        {!rows.length && <p role="status" className="text-[var(--text-secondary)]">Building a fresh test copy and opening the page. This can take a minute.</p>}
         {rowList}
         <p className="mt-3 text-xs text-[var(--text-meta)]">Clicking in the page while it runs can throw the test off.</p>
       </CardShell>
@@ -285,6 +295,14 @@ export function TestRunCard({ threadId, item }: CardProps) {
         {confirm
           ? <p>{String(item.prompt ?? 'The workflow asks for a person’s OK before a step that can’t be undone.')}</p>
           : <p>The next steps can’t be undone, so the re-test waits for you. Nothing has been sent or changed yet.</p>}
+        {!confirm && Array.isArray(item.about_to_send) && item.about_to_send.length > 0 && (
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-xs">
+            {(item.about_to_send as { label: string; value: string }[]).map((v) => (
+              <div key={v.label} className="contents"><dt className="text-[var(--text-meta)]">{v.label}</dt><dd className="min-w-0 break-words text-[var(--text-primary)]">{v.value}</dd></div>
+            ))}
+          </dl>
+        )}
+        {!confirm && item.same_as_last === true && <p className="mt-2 text-xs text-status-warn">▲ The last test used these same values, so this may save the same thing twice.</p>}
         <div className="mt-3">{rowList}</div>
       </CardShell>
     )
@@ -294,7 +312,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
     // A popup the workflow can't decide for itself (an unreviewed Replace/Delete, "ask me", or one it
     // was never taught). Only a person answers this; the choices are exactly what the page offered.
     const fork = (item.fork ?? {}) as { title?: string; message?: string; suggested?: string | null; native?: boolean; unknown?: boolean; fields?: PopupField[]; choices?: { id: string; label: string; role?: string }[] }
-    const choices = (fork.choices ?? []).filter((c) => c.id !== '__stop__')
+    const choices = (fork.choices ?? []).filter((c) => c.id !== '__stop__' || /^(element_|pick_)/.test(String((fork as { reason?: string }).reason ?? '')))
     // The page's own OK/Cancel box has no title of its own ("confirm"): say what it is, and show its words below.
     return (
       <CardShell
@@ -326,7 +344,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
                 />
                 <span className="min-w-0">
                   <span className="block text-[var(--text-primary)]">{c.label}</span>
-                  {c.role === 'consequential' && <span className="block text-xs text-[var(--text-meta)]">Changes or removes data</span>}
+                  {c.role === 'consequential' && <span className="block text-xs text-[var(--text-meta)]">{/\b(send|submit|post)\b/i.test(c.label) ? 'Sends this' : 'Changes or removes data'}</span>}
                   {c.id === fork.suggested && <span className="block text-xs text-[var(--text-meta)]">What you chose when recording</span>}
                 </span>
               </label>
@@ -373,7 +391,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
         {changed.length > 0 && (
           // BUILD-100: the test stopped partway, but earlier steps were real. Say which, so the person can check the app.
           <div className="mt-3">
-            <p className="text-sm text-[var(--text-primary)]">These steps already ran and may have changed something in the app. Check them there:</p>
+            <p className="text-sm text-[var(--text-primary)]">These steps already ran and sent something to the app. It may or may not have been saved, so check there:</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-[var(--text-secondary)]">
               {changed.map((name, k) => <li key={k}>{name}</li>)}
             </ul>
@@ -406,15 +424,18 @@ export function TestRunCard({ threadId, item }: CardProps) {
         footer={
           <>
             {!approved && !careful && (
-              <Button variant="brand" size="sm" data-tour="approve" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId))}>Approve</Button>
+              <Button variant="brand" size="sm" data-tour="approve" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId, false, changeWaiting))}>{changeWaiting ? 'Dismiss the proposed change and approve' : 'Approve'}</Button>
             )}
             {!approved && careful && (
-              <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true))}>It worked — approve and send to admin</Button>
+              <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true, changeWaiting))}>{changeWaiting ? 'It worked — dismiss the change and approve' : 'It worked — approve and send to admin'}</Button>
             )}
             <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestPrepare(wf))}>Test with other inputs</Button>
           </>
         }
       >
+        {proofSteps.some((s) => s.saw) && (
+          <p className="text-[var(--text-secondary)]">It worked: the app showed “{[...proofSteps].reverse().find((s) => s.saw)?.saw}”.</p>
+        )}
         {item.irreversible_ran === true && (
           <p className="flex items-start gap-2 text-status-warn"><StatusGlyph kind="warn" /><span className="text-[var(--text-secondary)]">Because you let the last steps run, this test did the real thing. Remove it in the app if it was test data.</span></p>
         )}
@@ -459,11 +480,12 @@ export function TestRunCard({ threadId, item }: CardProps) {
           <Disclosure label="What was checked">
             <ul className="space-y-0.5">
               {proofSteps.map((s) => (
-                <li key={`${s.index}-${s.intent}`}>{s.intent || `Step ${Number(s.index ?? 0) + 1}`}: {PROOF_WORDS[s.verdict] ?? s.verdict}</li>
+                <li key={`${s.index}-${s.intent}`}>{s.intent || `Step ${Number(s.index ?? 0) + 1}`}: {PROOF_WORDS[s.verdict] ?? s.verdict}{s.saw ? ` — saw “${s.saw}”` : ''}</li>
               ))}
             </ul>
           </Disclosure>
         )}
+        {(Array.isArray(item.saved_files) ? (item.saved_files as string[]) : []).map((p) => <SavedFile key={p} path={p} />)}
         {typeof item.outputs === 'object' && item.outputs !== null && Object.keys(item.outputs as Record<string, string>).length > 0 && (
           <div className="mt-2">
             <p className="text-xs text-[var(--text-meta)]">What the run read back</p>
@@ -599,8 +621,11 @@ export function AutofixCard({ threadId, item }: CardProps) {
   if (state === 'needs_answer') {
     // The test stopped on purpose at something it was never told how to handle. The cause is already known, so there
     // is no "try again" here: the person tells Conxa in the chat, or fixes it by hand.
+    // A stop because the name is already there asks nothing: another value is what is needed (T-UX-45).
+    const taken = /already (exists|taken|in use)/i.test(String(item.reason ?? ''))
     return (
-      <CardShell glyph="warn" title="This needs your answer" footer={editByHand}>
+      <CardShell glyph="warn" title={taken ? 'Stopped: that name is taken' : 'This needs your answer'}
+        footer={taken ? <><Button variant="brand" size="sm" disabled={busy} onClick={() => run(() => flowTestPrepare(wf))}>Test with another name</Button>{editByHand}</> : editByHand}>
         {item.reason ? String(item.reason) : 'Tell me in the chat how this should be handled.'}
       </CardShell>
     )

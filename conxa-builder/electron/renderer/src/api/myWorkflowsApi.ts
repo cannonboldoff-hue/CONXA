@@ -1,7 +1,9 @@
 import { cmd } from '@/lib/ipc'
 
-export type MyWorkflowInput = { name: string; label?: string; optional?: boolean; sensitive?: boolean; date_order?: 'DMY' | 'MDY' | 'YMD' }
+export type MyWorkflowInput = { name: string; label?: string; optional?: boolean; sensitive?: boolean; enum?: string[]; date_order?: 'DMY' | 'MDY' | 'YMD' }
 export type MyWorkflow = {
+  /** The questions of the workflow's "confirm before" steps: a list asks them once, up front. */
+  confirm_goals?: string[]
   workspace_id: string
   skill: string
   name: string
@@ -20,7 +22,7 @@ export type RunAnswer = { step_index: number; choice: string; fills?: Record<str
 
 /** `ask` means the run is paused on a popup until the person picks one of its choices. */
 export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer, logId?: string) =>
-  cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId })
+  cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean; picture?: string }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId })
 
 /** Event `{phase:'run_log', log_id, line}`: one plain line per step. Event `{phase:'run_detail', log_id, entry}`: step codes only. */
 export type PlainLogLine = { step: number; text: string; state: 'running' | 'done' | 'failed' | 'needs_you'; ts: number }
@@ -29,11 +31,11 @@ export const stopMyWorkflow = (logId: string) => cmd<{ stopped: boolean }>('my_w
 export const pauseSchedule = (id: string, enabled: boolean) => cmd<{ enabled: boolean }>('my_schedule_pause', { id, enabled })
 export const runScheduleNow = (id: string) => cmd<{ started: boolean }>('my_schedule_run_now', { id })
 
-export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number; waiting?: boolean; kind?: string }
+export type MyRun = { at: number; workspace_id: string; skill: string; name: string; ok: boolean; message: string; duration_ms: number; waiting?: boolean; kind?: string; reason?: string }
 
 /** Files attached in chat: what code offers to do with them. */
 export type ChatFiles = { paths: string[]; list?: string; rows?: number; read?: boolean; upload?: boolean; goes_to?: string }
-type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; /** Inputs whose value may have been cut short: the person looks first (BUG-48). */ check?: string[]; files?: ChatFiles }
+type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; /** Inputs whose value may have been cut short: the person looks first (BUG-48). */ check?: string[]; left_out?: string; files?: ChatFiles }
 
 /** One step of "run A, then B": the same fields as a single run, plus its name. */
 export type QueuedPick = Picked & { name: string }

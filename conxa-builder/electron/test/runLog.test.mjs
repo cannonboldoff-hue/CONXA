@@ -29,7 +29,7 @@ test('the summary names the workflow, its files and its warnings', () => {
 test('what a run read is kept in the chat note: a value as a line, a table as short rows', () => {
   assert.equal(runSummary('A', [], [], [{ name: 'extended_forecast_for', value: 'Mon 54F' }]), 'A finished.\nExtended forecast for: Mon 54F')
   const rows = [{ Day: 'Mon', High: '54' }, { Day: 'Tue', High: '51' }]
-  assert.equal(runSummary('A', [], [], [{ name: 'forecast', value: rows }]), 'A finished.\nForecast (2 rows):\n  - Mon | 54\n  - Tue | 51')
+  assert.equal(runSummary('A', [], [], [{ name: 'forecast', value: rows }]), 'A finished.\nForecast (2 rows):\n  - Mon · 54\n  - Tue · 51')
 })
 
 test('an object result reads as words, never raw braces', () => {

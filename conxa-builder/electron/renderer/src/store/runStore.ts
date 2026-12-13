@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { markRun } from '@/lib/runMarks'
 import { holdsTurn } from '@/lib/runQueue'
-import { setRunOrigin } from '@/store/browserStore'
+import { setRunOrigin, useBrowserStore } from '@/store/browserStore'
 import type { BackendEvent } from '@/lib/ipc'
 import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
 import { isStructuralLine, settleLines, upsertLine, type RunLine } from '@/lib/runLog'
 import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
 
-export type RunResult = { ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean }
+export type RunResult = { ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean; picture?: string }
 
 /** The one run the person started from My workflows or Chat on this computer, until they press Done. */
 /** ``onReplaced``: a run that did not work is about to leave the screen for another one, so its chat keeps a line about it. */
@@ -85,7 +85,12 @@ export const useRunStore = create<Store>((set, get) => ({
     const a = get().active
     if (!a) return
     set({ active: { ...a, stopState: 'stopping' } })
+    const waitingToSignIn = a.lines[a.lines.length - 1]?.state === 'needs_you'
     const reached = await stopMyWorkflow(a.logId).then((r) => r.stopped, () => false)
+    // A run stopped while it waited for a sign-in takes its sign-in page with it: left up, the next run showed it beside
+    // itself and read as if that run needed the sign-in (T-BUG-05).
+    const view = useBrowserStore.getState().run
+    if (reached && waitingToSignIn && view) void window.conxa.panel.closeRun({ runId: view.runId }).catch(() => undefined)
     // A stop that did not reach the run says so, so the button can be pressed again.
     if (!reached) set((s) => (s.active?.logId === a.logId && s.active.status === 'running' ? { active: { ...s.active, stopState: 'failed' } } : {}))
   },

@@ -71,7 +71,7 @@ export function outputLines(outputs: { name: string; value: unknown }[]): string
     }
     return [
       `${outputLabel(name)} (${rows.length} row${rows.length === 1 ? '' : 's'}):`,
-      ...rows.slice(0, 10).map((r) => `  - ${Object.values(r).join(' | ')}`),
+      ...rows.slice(0, 10).map((r) => `  - ${Object.values(r).map((v) => String(v ?? '')).filter((v) => v.trim()).join(' · ')}`),
       ...(rows.length > 10 ? [`  …and ${rows.length - 10} more`] : []),
     ]
   })

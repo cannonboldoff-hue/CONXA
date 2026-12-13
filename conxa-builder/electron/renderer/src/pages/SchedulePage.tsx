@@ -28,7 +28,8 @@ export function SchedulePage() {
   const [started, setStarted] = useState<{ id: string; at: number } | null>(null)
   const q = useQuery({
     queryKey: SCHEDULES_KEY, queryFn: mySchedules, retry: false,
-    refetchInterval: started && Date.now() - started.at < 10 * 60_000 ? 5_000 : false,
+    // A schedule that fires while the page is open shows without leaving it (T-UX-21).
+    refetchInterval: started && Date.now() - started.at < 10 * 60_000 ? 5_000 : 30_000,
   })
   const [removing, setRemoving] = useState<MySchedule | null>(null)
   const remove = useMutation({

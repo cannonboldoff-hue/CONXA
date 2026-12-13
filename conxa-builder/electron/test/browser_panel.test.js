@@ -747,3 +747,11 @@ test("a guided demo takes every browser shortcut away while it runs, and gives t
   assert.strictEqual(panel.demoLocked(), false);
   assert.ok(key(wc, "t", { control: true }), "back to normal: the shortcut works again");
 });
+
+test("a Ctrl+click that hands over no page still opens its link in a background tab (T-BUG-49)", () => {
+  panel.newView("mid2", { kind: "record", viewport: { width: 1280, height: 720 } });
+  const openerId = last.tabs[0].id;
+  const made = lastPage().webContents.openHandler({ url: "http://app.test/next", disposition: "background-tab" }).createWindow({});
+  assert.ok(made);
+  assert.strictEqual(last.tabs.find((t) => t.id !== openerId).openedBy, "person");
+});

@@ -338,7 +338,10 @@ function _addTab(run, runId, view, { label, background = false, marker = true, o
       // Opened in the background by the person, as in Chrome: it stays behind the current tab.
       const byPerson = details && details.disposition === "background-tab";
       try {
-        const nv = new WebContentsView({ webContents: guest, webPreferences: prefs });
+        // Ctrl-click and middle-click can arrive with no page to adopt: one is made and sent to the link (T-BUG-49).
+        const own = !guest && /^https?:/i.test((details && details.url) || "");
+        const nv = new WebContentsView(own ? { webPreferences: { partition: run.partition, sandbox: true } } : { webContents: guest, webPreferences: prefs });
+        if (own) setImmediate(() => { void Promise.resolve(nv.webContents.loadURL(details.url)).catch(() => {}); });
         const fromSignIn = (run.tabs.find((t) => t.id === tabId) || {}).openedBy === "sign_in";
         _addTab(run, runId, nv, { marker: false, opener: tabId, background: byPerson, openedBy: byPerson ? "person" : (fromSignIn ? "sign_in" : null) });
         return nv.webContents;
@@ -491,7 +494,8 @@ function _shortcut(runId, tabId, input) {
 function _contextMenu(runId, tabId, params) {
   const run = _runs.get(runId);
   const t = run && run.tabs.find((x) => x.id === tabId);
-  if (!t || t.view.webContents.isDestroyed() || _locked(run)) return;
+  // A page a run is driving gets no menu: its own right-click step would pop one up over Conxa (T-BUG-45).
+  if (!t || t.view.webContents.isDestroyed() || _locked(run) || _shieldCovers(run, t)) return;
   const { Menu, clipboard } = require("electron");
   const wc = t.view.webContents;
   const flags = params.editFlags || {};

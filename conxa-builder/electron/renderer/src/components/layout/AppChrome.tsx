@@ -21,6 +21,8 @@ import { cn } from '@/lib/utils'
 import { INSPECTOR, NAV, resolveBrowserLayout, resolveLayout } from '@/lib/panels'
 import { keepsNav, paneRun, useBrowserStore } from '@/store/browserStore'
 import { checkOnLaunch } from '@/store/applicationsStore'
+import { toast } from 'sonner'
+import { listCutOff } from '@/api/runListApi'
 import { useQueryClient } from '@tanstack/react-query'
 import { BrowserPane } from '@/components/shell/BrowserPane'
 import { WindowTitleBar } from '@/components/layout/WindowTitleBar'
@@ -349,6 +351,11 @@ function Shell({ children }: { children: ReactNode }) {
 
 export function AppChrome({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
   const { identity } = useAuth()
+
+  // A list Conxa was closed in the middle of is said once, when it opens again (T-UX-14).
+  useEffect(() => {
+    if (identity) void listCutOff().then(({ lines }) => lines.forEach((l) => toast.warning(l, { duration: Infinity }))).catch(() => {})
+  }, [identity])
 
   return (
     <TooltipProvider>

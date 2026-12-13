@@ -84,6 +84,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
       : 'Nothing has been shared with you yet, so there is nothing to run. Ask your admin to release a workflow to your group.'} />
   }
   if (queue && !ran) return <QueueProgress queue={queue} itemId={itemId} ts={ts} />
+  // A request a newer one replaced, that never ran, leaves no empty "Run now" box behind (T-UX-03, T-UX-16).
+  if (!newest && !ran && active?.chat?.itemId !== itemId && !cutShort(itemId)) return null
   const run = (inputs: Record<string, string>) => {
     if (chatId) startChatRun(qc, chatId, itemId, found, inputs)
   }
@@ -92,7 +94,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const blocked = holdsTurn(active)
   const empty = found.inputs.filter((i) => !i.optional && !values[i.name]?.trim())
   const missing = empty.length > 0
-  const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill })
+  const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill,
+    ...(reply.tool === 'schedule' ? { cron: reply.cron } : {}) })
   const files = reply.files
   const read = async () => {
     setReading(true)
@@ -112,7 +115,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
       <AssistantMessage ts={ts} text={`I can ${reply.tool === 'run' ? 'run' : 'schedule'} ${found.name} for you.${reply.tool === 'schedule' ? ` It would run ${reply.when}.` : ''}`} />
       {!ran && !here && cutShort(itemId) && <p role="status" className="ml-9 text-xs text-[#8e8e8e]">{cutShort(itemId)}</p>}
       {!ran && stale && !here && (
-        <div className="ml-9 flex items-center gap-3 text-xs text-[#8e8e8e]">
+        <div className="ml-9 flex flex-wrap items-center gap-3 text-xs text-[#8e8e8e]">
           <span>This request is old. Start a new run so you know what it will do.</span>
           <Button variant="outline" size="sm" onClick={() => navigate(path(found))}>Open {found.name}</Button>
         </div>
@@ -125,7 +128,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
             </p>
             {files.list && (
               <Button variant="outline" size="sm" onClick={() => navigate(path(found), { state: { listPath: files.list, chatId } })}>
-                {files.rows ? `Run for all ${files.rows} rows` : 'Run for every row'}
+                {files.rows ? `Open this list (${files.rows} ${files.rows === 1 ? 'row' : 'rows'})` : 'Open this list'}
               </Button>
             )}
             {files.read && (
@@ -145,7 +148,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
               const failed = active.status === 'finished' && active.result && !active.result.ok && !active.result.ask
               // A run that did not finish leaves a line in the chat, so closing its card does not erase the failure (UX-16).
               const note = failed && chatId
-                ? runChatNote(chatId, `${found.name} didn’t finish.${active.result?.reason ? ` ${active.result.reason}` : ''}`, '')
+                // The line lands at the bottom: under a newer request it says it is about the earlier one (T-BUG-14).
+                ? runChatNote(chatId, `${newest ? '' : 'Earlier run: '}${found.name} didn’t finish.${active.result?.reason ? ` ${active.result.reason}` : ''}`, '')
                   .then(() => useThreadStore.getState().load(`chat:${chatId}`))
                 : Promise.resolve()
               void note.catch(() => undefined).then(() => finishRun())
@@ -158,6 +162,10 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
                 void finishRun()
                 return
               }
+              // The stopped run stays in the chat as a line, not replaced without trace (T-UX-40).
+              if (chatId && active?.result && !active.result.ok && !active.result.ask)
+                void runChatNote(chatId, `${found.name} didn’t finish.${active.result.reason ? ` ${active.result.reason}` : ''} Running it again.`, '')
+                  .then(() => useThreadStore.getState().load(`chat:${chatId}`)).catch(() => undefined)
               setStarting(true)   // no blank gap between the old card closing and the new run showing (UX-01)
               void finishRun().then(() => run(inputs)).finally(() => setStarting(false))
             }}
@@ -167,7 +175,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
         <WorkflowForm workflow={found} values={values} onChange={setValues} />
         {reply.tool === 'run' && reply.check?.length ? (
           <p role="status" className="text-xs text-amber-400">
-            Check {reply.check.map((n) => found.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')} before you run: your message went on after it, and the AI may have kept only the first part.
+            Check {reply.check.map((n) => found.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')} before you run. Your message went on after it{reply.left_out ? `, and this may have been left out: “${reply.left_out}”` : ''}.
           </p>
         ) : null}
         {reply.tool === 'run' && reply.ask_first && (
@@ -247,7 +255,7 @@ function LineCard({ reply, itemId, ts, workflows, chatId, ran, stale }: {
               {x.flow && x.flow.inputs.length > 0 && (
                 <WorkflowForm workflow={x.flow} values={x.values} onChange={(v) => setValues((all) => all.map((one, j) => (j === i ? v : one)))} />
               )}
-              {x.pick.check?.length ? <p role="status" className="text-xs text-amber-400">Check {x.pick.check.map((n) => x.flow?.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')}: your message went on after it, and the AI may have kept only the first part.</p> : null}
+              {x.pick.check?.length ? <p role="status" className="text-xs text-amber-400">Check {x.pick.check.map((n) => x.flow?.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')}: your message went on after it{x.pick.left_out ? `, and this may have been left out: “${x.pick.left_out}”` : ''}.</p> : null}
               {x.pick.ask_first && <p className="text-xs text-[#8e8e8e]">This one can do something that cannot be undone, so it waits for your own press when its turn comes.</p>}
             </li>
           ))}
@@ -317,7 +325,7 @@ function QueueProgress({ queue, itemId, ts }: { queue: Queue; itemId: string; ts
           <div className="space-y-2">
             <p role="status" className="text-[var(--text-primary)]">{queue.items[failed].reason ?? 'It did not finish.'}</p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="brand" size="sm" onClick={() => void stopHere(itemId)}>Done</Button>
+              <Button variant="brand" size="sm" onClick={() => void stopHere(itemId)}>Close</Button>
               <Button variant="outline" size="sm" onClick={() => void retry(itemId)}>Run again</Button>
             </div>
           </div>
@@ -387,7 +395,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
                 <span aria-hidden className="mt-1 size-3 shrink-0 rounded-full border border-white/60" />
                 <span className="min-w-0">
                   <span className="block text-[var(--text-primary)]">{c.label}</span>
-                  {c.role === 'consequential' && <span className="block text-xs text-[var(--text-meta)]">Changes or removes data</span>}
+                  {c.role === 'consequential' && <span className="block text-xs text-[var(--text-meta)]">{/\b(send|submit|post)\b/i.test(c.label) ? 'Sends this' : 'Changes or removes data'}</span>}
                 </span>
               </button>
             </li>
@@ -408,7 +416,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
             {run.stopState === 'stopping' ? 'Stopping…' : 'Stop this run'}
           </Button>
         : <>
-            <Button variant="brand" size="sm" onClick={onDone}>Done</Button>
+            <Button variant="brand" size="sm" onClick={onDone}>{result?.ok ? 'Done' : 'Close'}</Button>
             <Button variant="outline" size="sm" onClick={onRunAgain}>Run again</Button>
           </>}
     >
@@ -416,6 +424,8 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
       {run.stopState === 'failed' && !finished && <p role="status" className="mt-2 text-xs text-status-warn">Stop did not reach the run yet. Press Stop again in a moment.</p>}
       {finished && result && !result.ok && (result.reason || result.message) && <p role="status" className="mt-2 text-[var(--text-primary)]">{result.reason || result.message}</p>}
       {finished && result?.ok && given.length > 0 && <p className="mt-2 break-words text-xs text-[var(--text-secondary)]">Used — {given.join(' · ')}</p>}
+      {/* Where the run ended, so "finished" can be checked after the browser closes (T-UX-50). */}
+      {finished && result?.picture && <img src={result.picture} alt="The page as the run left it" className="mt-2 max-h-40 rounded-md border border-white/10" />}
       {result && <RunOutputs message={result.message} />}
       {files.map((f) => <div key={f} className="mt-2"><SavedFile path={f} /></div>)}
       {warnings.map((w) => <p key={w} className="mt-1 text-xs text-status-warn">▲ {w}</p>)}

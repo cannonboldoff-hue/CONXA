@@ -15,11 +15,20 @@ export function WorkflowForm({ workflow, values, onChange }: {
             {i.label || i.name.replace(/_/g, ' ')}
             {i.optional && ' (optional)'}
           </span>
-          <Input
-            type={i.sensitive ? 'password' : 'text'}
-            value={values[i.name] ?? ''}
-            onChange={(e) => onChange({ ...values, [i.name]: e.target.value })}
-          />
+          {/* The same list the test form offers, never a blank box for a fixed set of choices (T-UX-22). */}
+          {i.enum?.length ? (
+            <select className="h-9 w-full rounded-md border border-white/10 bg-transparent px-2 text-[#ececec]"
+              value={values[i.name] ?? ''} onChange={(e) => onChange({ ...values, [i.name]: e.target.value })}>
+              <option value="">Choose…</option>
+              {i.enum.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          ) : (
+            <Input
+              type={i.sensitive ? 'password' : 'text'}
+              value={values[i.name] ?? ''}
+              onChange={(e) => onChange({ ...values, [i.name]: e.target.value })}
+            />
+          )}
         </label>
       ))}
     </>

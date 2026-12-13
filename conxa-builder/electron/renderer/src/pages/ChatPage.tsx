@@ -128,6 +128,7 @@ export function ChatPage() {
     if (reply && card && loadAutoApprove()) {
       await approve(reply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
     }
+    if (reply?.tool === 'help') return files   // nothing used them: they stay attached for the next try
   }, [threadId, chatId, qc, approve])
 
   // Run pressed in My workflows opened this chat with the workflow's card: "Auto approve" presses Run now for it once, when

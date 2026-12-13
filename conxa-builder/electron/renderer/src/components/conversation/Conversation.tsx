@@ -64,7 +64,8 @@ function Composer({
   hero?: boolean
   /** Text to drop into the box (e.g. a starter idea); a new object each time it should apply. */
   prefill?: { text: string } | null
-  onSend: (text: string, files?: string[]) => void | Promise<void>
+  /** Returns the files to keep in the box when the message could not use them (T-BUG-40). */
+  onSend: (text: string, files?: string[]) => void | Promise<void | string[]>
 }) {
   const [files, setFiles] = useState<string[]>([])
   const t = useThreadStore(selectThread(threadId))
@@ -95,7 +96,7 @@ function Composer({
     if (!v || disabledReason) return
     setText('')
     setFiles([])
-    void onSend(v, files.length ? files : undefined)
+    void Promise.resolve(onSend(v, files.length ? files : undefined)).then((keep) => { if (keep?.length) setFiles(keep) })
   }
 
   const attach = async () => {
@@ -226,7 +227,7 @@ export function Conversation({
   /** Rendered after the last item — e.g. the next step the lifecycle is waiting on. */
   tail?: ReactNode
   /** Replace the default send (e.g. a chat that must create its thread first). */
-  onSend?: (text: string, files?: string[]) => void | Promise<void>
+  onSend?: (text: string, files?: string[]) => void | Promise<void | string[]>
   /** No "Edit and resend" (a run chat's messages are not planning turns). */
   noEdit?: boolean
 }) {
@@ -236,6 +237,7 @@ export function Conversation({
   const loadOlder = useThreadStore((s) => s.loadOlder)
   const send = useThreadStore((s) => s.send)
   const scroller = useRef<HTMLDivElement>(null)
+  const [folded, setFolded] = useState<string>()
   const [pinned, setPinned] = useState(true)
   const pinnedRef = useRef(true)
   pinnedRef.current = pinned
@@ -357,8 +359,13 @@ export function Conversation({
         )}
       </div>
       {liveQuestion && (
-        <div className="mx-auto max-h-[50vh] w-full max-w-[44rem] overflow-y-auto px-4 pt-2" aria-label="Question waiting for your answer">
-          <ItemView key={liveQuestion.card_id ?? liveQuestion.id} threadId={threadId} item={liveQuestion} />
+        <div className="mx-auto max-h-[40vh] w-full max-w-[44rem] overflow-y-auto px-4 pt-2" aria-label="Question waiting for your answer">
+          {/* It can be folded to one line while the person looks at the test or the results (T-UX-38). */}
+          <button type="button" className="ml-auto block text-xs text-[var(--text-meta)] underline"
+            onClick={() => setFolded(folded === liveQuestion.card_id ? undefined : liveQuestion.card_id)}>
+            {folded === liveQuestion.card_id ? `Show the question: ${String(liveQuestion.title ?? '')}` : 'Hide for now'}
+          </button>
+          {folded !== liveQuestion.card_id && <ItemView key={liveQuestion.card_id ?? liveQuestion.id} threadId={threadId} item={liveQuestion} />}
         </div>
       )}
       <Composer {...composerProps} />

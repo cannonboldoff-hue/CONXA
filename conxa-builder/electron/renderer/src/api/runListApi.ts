@@ -6,6 +6,8 @@ export type Reading = { kind: 'date'; order: 'DMY' | 'MDY' | 'YMD' } | { kind: '
 export type Readings = Record<string, Reading>
 
 export type ListFile = {
+  /** The spreadsheet row number of each data row. */
+  lines?: number[]
   headers: string[]
   rows: number
   sample: Record<string, string>[]
@@ -45,6 +47,7 @@ export type ListChoices = { skip_rows: number[]; overrides: Record<string, Recor
 
 const target = (w: MyWorkflow, path: string) => ({ workspace_id: w.workspace_id, skill: w.skill, path })
 
+export const listCutOff = () => cmd<{ lines: string[] }>('list_cut_off')
 export const openList = (w: MyWorkflow, path: string) => cmd<ListFile>('list_open', target(w, path))
 
 /** Asks the Running AI only about fields Conxa could not match for sure; it sees those columns' names and the first three rows. */
@@ -54,7 +57,8 @@ export const startList = (w: MyWorkflow, path: string, match: Record<string, str
   cmd<ListStart>('list_start', { ...target(w, path), match, readings, restart, ...choices })
 
 /** Runs exactly one row. */
-export const stepList = (batchId: string, logId?: string) => cmd<ListProgress>('list_step', { batch_id: batchId, log_id: logId })
+/** `approved`: the person said yes to the whole list, which answers each row's "confirm before" step. */
+export const stepList = (batchId: string, logId?: string, approved?: boolean) => cmd<ListProgress>('list_step', { batch_id: batchId, log_id: logId, approved })
 
 /** At the set time Conxa takes the newest list in the folder and runs it, even with Conxa closed. `cron` is "M H * * *" or "M H * * 1-5". */
 export const scheduleList = (w: MyWorkflow, path: string, folder: string, cron: string, match: Record<string, string>, readings: Readings) =>

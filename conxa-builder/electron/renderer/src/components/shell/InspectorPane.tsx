@@ -79,7 +79,8 @@ export function InspectorPane({ workflowId }: { workflowId: string }) {
             <h3 className="text-[0.6875rem] font-medium text-[#8e8e8e]">Details</h3>
             <div>
               <p className="text-xs text-[#8e8e8e]">Starting page</p>
-              <p className="truncate font-mono text-xs text-[#e8e6e3]">{w.workflow.target_url ? hostOf(w.workflow.target_url) : '—'}</p>
+              <p className="truncate font-mono text-xs text-[#e8e6e3]">{/* The search page a chat-started recording opens on is not where the task starts (T-UX-06). */}
+                {w.workflow.target_url && w.workflow.target_url !== 'https://www.google.com/' ? hostOf(w.workflow.target_url) : '—'}</p>
             </div>
             <div>
               <p className="text-xs text-[#8e8e8e]">Apps it uses</p>

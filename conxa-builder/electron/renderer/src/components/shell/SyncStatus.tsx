@@ -120,7 +120,7 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
       : result?.state === 'offline'
       ? "Couldn't reach the cloud. Using what's on this computer."
       : conflicts.length
-        ? `${conflicts.length} item${conflicts.length === 1 ? '' : 's'} changed by two people`
+        ? `${conflicts.length} item${conflicts.length === 1 ? '' : 's'} changed by two people. Click to choose which to keep.`
         : result?.name_clash?.length
           ? 'Two workflows share a name. Rename one so it can sync.'
         : result?.failed?.length
@@ -139,11 +139,12 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
       <div className={cn('flex items-center gap-1 pt-1 text-xs text-[#8e8e8e]', !compact && 'px-2.5')}>
         {!compact &&
           (conflicts.length ? (
-            <button type="button" className="min-w-0 flex-1 truncate text-left hover:text-[#e8e6e3]" onClick={() => setOpen(true)}>
+            <button type="button" className="min-w-0 flex-1 text-left hover:text-[#e8e6e3]" onClick={() => setOpen(true)}>
               {label}
             </button>
           ) : (
-            <span className="min-w-0 flex-1 truncate" role="status" title={label}>{label}</span>
+            // The whole sentence: a cut-off one cannot be acted on (T-UX-10).
+            <span className="min-w-0 flex-1 break-words" role="status">{label}</span>
           ))}
         <button
           type="button"

@@ -39,9 +39,9 @@ export function MyWorkflowsPage() {
   const workflows = listQ.data?.workflows ?? []
   const problem = listQ.error
   const needle = q.trim().toLowerCase()
-  const shown = needle
-    ? workflows.filter((w) => `${w.name} ${w.description}`.toLowerCase().includes(needle))
-    : workflows
+  // By name, so a workflow is found in the same place every visit (T-UX-04). Recent ones are under "Recent runs".
+  const shown = (needle ? workflows.filter((w) => `${w.name} ${w.description}`.toLowerCase().includes(needle)) : [...workflows])
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 
   return (
     <div className="mx-auto h-full w-full max-w-2xl space-y-4 overflow-y-auto p-6">

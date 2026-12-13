@@ -175,7 +175,8 @@ function TestingTab() {
 
 function AboutTab() {
   const touring = useTourStore((s) => tourActive(s))   // a demo in progress cannot be swapped for another
-  const staleCode = useStudioStatus().data?.stale_code
+  const studio = useStudioStatus().data
+  const staleCode = studio?.stale_code
   const { status, currentVersion, check, startDownload, install } = useUpdater()
   useEffect(() => {
     if (status.phase === 'downloaded') install()
@@ -193,6 +194,7 @@ function AboutTab() {
         <span className="font-mono text-[13px] tabular-nums">{currentVersion || '—'}</span>
         {status.phase === 'available' && <span className="ml-3 text-[var(--text-secondary)]">{status.latestVersion} available</span>}
       </Row>
+      {studio?.engine_version && <Row label="Engine version"><span className="font-mono text-[13px] tabular-nums">{studio.engine_version}</span></Row>}
       <Row label="Software update">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 text-sm">

@@ -24,12 +24,22 @@ export function ScheduleNewPage() {
   const workflow = all.find((w) => key(w) === picked)
   const carried = (useLocation().state as { values?: Record<string, string> } | null)?.values
   const [values, setValues] = useState<Record<string, string>>(carried ?? {})
-  const [at, setAt] = useState('08:00')
-  const [weekdays, setWeekdays] = useState(false)
+  // The time asked for in chat arrives filled in (T-BUG-10); "once" carries its day too.
+  const [askedM, askedH, askedDay, askedMonth, askedDow] = (params.get('cron') ?? '').split(' ')
+  const two = (v: string | number) => String(v).padStart(2, '0')
+  const timed = /^\d+$/.test(askedH ?? '') && /^\d+$/.test(askedM ?? '')
+  const onDay = timed && /^\d+$/.test(askedDay ?? '') && /^\d+$/.test(askedMonth ?? '')
+  const [at, setAt] = useState(timed ? `${two(askedH)}:${two(askedM)}` : '08:00')
+  const [repeat, setRepeat] = useState(onDay ? 'once' : askedDow === '1-5' ? 'weekdays' : 'daily')
+  const now = new Date()
+  const today = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
+  const [date, setDate] = useState(onDay ? `${now.getFullYear()}-${two(askedMonth)}-${two(askedDay)}` : today)
+  const inThePast = repeat === 'once' && new Date(`${date}T${at}`) <= now
   const save = useMutation({
     mutationFn: () => {
       const [h, m] = at.split(':').map((n) => String(Number(n)))
-      return scheduleMyWorkflow(workflow!, values, `${m} ${h} * * ${weekdays ? '1-5' : '*'}`)
+      const [, month, day] = date.split('-').map(Number)
+      return scheduleMyWorkflow(workflow!, values, repeat === 'once' ? `${m} ${h} ${day} ${month} *` : `${m} ${h} * * ${repeat === 'weekdays' ? '1-5' : '*'}`)
     },
     onSuccess: (r) => {
       if (r.problem) return
@@ -46,7 +56,7 @@ export function ScheduleNewPage() {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault()
-          if (workflow && at && !missingInputs(workflow, values)) save.mutate()
+          if (workflow && at && !inThePast && !missingInputs(workflow, values)) save.mutate()
         }}
       >
         <label className="block space-y-1 text-sm text-[#a3a3a3]">
@@ -66,12 +76,17 @@ export function ScheduleNewPage() {
           </label>
           <div className="flex items-center gap-4 pl-6">
             <Input type="time" aria-label="Time of day" className="w-32" value={at} onChange={(e) => setAt(e.target.value)} />
-            <label className="flex items-center gap-2 text-sm text-[#a3a3a3]">
-              <input type="checkbox" checked={weekdays} onChange={(e) => setWeekdays(e.target.checked)} /> Weekdays only
-            </label>
+            <select aria-label="How often" className="h-9 rounded-md border border-white/10 bg-[#111] px-2 text-sm text-[#e8e6e3]"
+              value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+              <option value="once">Once</option>
+              <option value="daily">Every day</option>
+              <option value="weekdays">Weekdays</option>
+            </select>
+            {repeat === 'once' && <Input type="date" aria-label="Day" className="w-40" min={today} value={date} onChange={(e) => setDate(e.target.value)} />}
           </div>
+          {inThePast && <p className="pl-6 text-sm text-amber-400">That time has already passed. Pick a later one.</p>}
         </fieldset>
-        <Button type="submit" variant="brand" disabled={!workflow || !at || missingInputs(workflow, values) || save.isPending}>
+        <Button type="submit" variant="brand" disabled={!workflow || !at || !date || inThePast || missingInputs(workflow, values) || save.isPending}>
           {save.isPending && <Loader2 className="size-4 animate-spin" />}
           Save schedule
         </Button>

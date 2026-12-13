@@ -61,6 +61,8 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
   const [at, setAt] = useState('08:00')
   const [weekdays, setWeekdays] = useState(false)
   const [scheduled, setScheduled] = useState('')
+  const [confirmRestart, setConfirmRestart] = useState(false)
+  const confirms = workflow.confirm_goals ?? []   // the author's "confirm before" steps: one yes covers the whole list
   const qc = useQueryClient()
   // A list keeps running when the person goes to another page (BUG-33): it lives in lib/listRun, not here.
   const live = useListRun()
@@ -85,6 +87,9 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
 
   const load = async (from: string) => {
     clearFinishedListRun()
+    setFile(undefined)   // a refused file must not leave the last file's form on screen
+    setChecked(undefined)
+    setConfirmRestart(false)
     const opened = await openList(workflow, from)
     setPath(from)
     setFile(opened)
@@ -139,18 +144,18 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
       setChecked(await startList(workflow, path, match, readings, restart, choices(leaveOut)))
     })
 
-  // `from` and `file` are passed by the auto path, which runs before its own state has settled.
-  const run = async (batchId: string, from = state, listFile = path) => {
-    startListRun(key, workflow.name, batchId, () => void qc.invalidateQueries({ queryKey: ['my-workflow-history'] }), from, {
-      file: listFile,
+  const run = async (batchId: string) => {
+    startListRun(key, workflow.name, batchId, () => void qc.invalidateQueries({ queryKey: ['my-workflow-history'] }), state, {
+      file: path,
+      approved: confirms.length > 0,
       // A list started from a chat reports back there (UX-56).
       onEnd: chatId ? (end) => void postListEnd(chatId, workflow.name, end) : undefined,
     })
     setChecked(undefined)   // the running numbers are the truth from here on, also once it has finished (BUG-57)
   }
 
-  // A list attached in chat opens here. With "auto approve" it also matches, checks and runs, and stops at
-  // anything the person has to settle: a field with no column, or a row with a problem.
+  // A list attached in chat opens here. With "auto approve" it also matches and checks, never runs: the person sees
+  // which columns were used and how dates were read, then presses Run (T-UX-12).
   const opened = useRef(false)
   useEffect(() => {
     if (!initialPath || opened.current) return
@@ -172,11 +177,11 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
       if (gap()) return
       const ready = await startList(workflow, initialPath, columns, how, false)
       setChecked(ready)
-      if (!ready.problems.length && ready.batch_id && ready.remaining) await run(ready.batch_id, ready as ListProgress, initialPath)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPath])
 
+  const rowNo = (n: number) => file?.lines?.[n - 1] ?? n + 1   // the spreadsheet's own row number
   // A column Conxa only guessed is never used until the person has looked at it.
   const unsure = workflow.inputs.some((i) => guessed[i.name] && match[i.name])
 
@@ -199,14 +204,15 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
           <p>
             {live.progress.done} of {live.progress.total} finished
             {live.progress.failed > 0 && `, ${live.progress.failed} did not`}
+            {(live.progress.skipped ?? 0) > 0 && `, ${live.progress.skipped} left out by you`}
             {live.progress.remaining > 0 && `, ${live.progress.remaining} still to run`}.
           </p>
           {live.progress.stopped && <p className="text-amber-400">{live.progress.stopped}</p>}
           {live.progress.results_path && <p className="break-all text-xs text-[#a3a3a3]">Results: {live.progress.results_path}</p>}
           {mineRunning && (
-            <Button type="button" size="sm" variant="outline" onClick={stopListRun}>
+            <Button type="button" size="sm" variant="outline" disabled={live.stopping} onClick={stopListRun}>
               <Loader2 className="size-3.5 animate-spin" />
-              Stop after this row
+              {live.stopping ? 'Stopping after this row…' : 'Stop after this row'}
             </Button>
           )}
         </div>
@@ -323,7 +329,7 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
 
           {skip.length > 0 && (
             <p className={muted}>
-              Left out: row {skip.join(', ')}. These will not run.{' '}
+              Left out: row {skip.map(rowNo).join(', ')}. These will not run.{' '}
               <button type="button" className="underline" disabled={blocked} onClick={() => { setSkip([]); setChecked(undefined) }}>
                 Put them back
               </button>
@@ -340,7 +346,7 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
               {checked.problems.map((p) => (
                 <div key={p.row} className="space-y-1 rounded-md border border-white/[0.08] p-2">
                   <p>
-                    Row {p.row}:{' '}
+                    Row {rowNo(p.row)}:{' '}
                     {p.unreadable ??
                       [p.missing.length ? `nothing in ${p.missing.join(', ')}` : '', ...(p.invalid ?? []).map((i) => `${i.label} “${i.value}” ${i.reason}`)]
                         .filter(Boolean)
@@ -348,7 +354,7 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
                   </p>
                   {(p.invalid ?? []).map((i) => (
                     <label key={i.field} className="flex items-center justify-between gap-3 text-[#a3a3a3]">
-                      <span>{i.label}, row {p.row}</span>
+                      <span>{i.label}, row {rowNo(p.row)}</span>
                       <input
                         className="rounded-md border border-white/10 bg-[#111] px-2 py-1 text-[#e8e6e3]"
                         value={fixes[String(p.row)]?.[i.field] ?? ''}
@@ -395,23 +401,41 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
               {state.remaining > 0 && !mineRunning && (
                 <>
                   <p className={muted}>
-                    This runs {workflow.name} {state.remaining} times, one after another. Anything it sends or saves
-                    happens {state.remaining} times.
+                    This runs {workflow.name} {state.remaining} {state.remaining === 1 ? 'time' : 'times'}, one after another.
+                    Anything it sends or saves happens {state.remaining} {state.remaining === 1 ? 'time' : 'times'}.
                   </p>
+                  {confirms.length > 0 && (
+                    <p className="text-sm text-amber-400">
+                      {confirms.join(' ')} Your yes answers this for {state.remaining === 1 ? 'this row' : `all ${state.remaining} rows`}.
+                    </p>
+                  )}
                   <Button type="button" size="sm" disabled={blocked} onClick={() => run(state.batch_id)}>
-                    Run {state.remaining} {state.remaining === 1 ? 'row' : 'rows'}
+                    {confirms.length > 0 ? 'Yes, run' : 'Run'} {state.remaining} {state.remaining === 1 ? 'row' : 'rows'}
                   </Button>
                 </>
               )}
-              {state.remaining === 0 && !mineRunning && (
-                <Button type="button" size="sm" variant="outline" disabled={blocked} onClick={() => check(true)}>
+              {state.remaining === 0 && !mineRunning && (confirmRestart ? (
+                <div className="space-y-1">
+                  <p className="text-amber-400">
+                    {state.done + state.failed + state.unknown.length} {state.done + state.failed + state.unknown.length === 1 ? 'row has' : 'rows have'} already run.
+                    Starting over runs them again, so anything they send or save happens again.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={blocked} onClick={() => { setConfirmRestart(false); void check(true) }}>
+                      Yes, start over
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmRestart(false)}>Keep as it is</Button>
+                  </div>
+                </div>
+              ) : (
+                <Button type="button" size="sm" variant="outline" disabled={blocked} onClick={() => setConfirmRestart(true)}>
                   Start this list over
                 </Button>
-              )}
+              ))}
               {mineRunning && (
-                <Button type="button" size="sm" variant="outline" onClick={stopListRun}>
+                <Button type="button" size="sm" variant="outline" disabled={live?.stopping} onClick={stopListRun}>
                   <Loader2 className="size-3.5 animate-spin" />
-                  Stop after this row
+                  {live?.stopping ? 'Stopping after this row…' : 'Stop after this row'}
                 </Button>
               )}
             </div>

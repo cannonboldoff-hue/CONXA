@@ -30,6 +30,10 @@ export function OutputsView({ outputs }: { outputs: { name: string; value: unkno
             <p key={name} className="break-words text-sm text-[var(--text-primary)]">
               {!same && <span className="text-[var(--text-secondary)]">{outputLabel(name)}: </span>}
               {shown}
+              {/* A long block is offered to take away, not only to read (T-UX-02). */}
+              {shown.length > 200 && (
+                <Button type="button" variant="outline" size="sm" className="ml-2" onClick={() => void navigator.clipboard.writeText(shown)}>Copy</Button>
+              )}
             </p>
           )
         }

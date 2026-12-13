@@ -137,8 +137,8 @@ export const flowTestRun = (workflowId: string, cardId: string, inputs: Record<s
 export const flowTestDecision = (workflowId: string, decision: 'run_rest' | 'yes' | 'end_here' | `fork:${string}`, fills?: Record<string, string>) =>
   cmd<{ ok: boolean }>('flow_test_decision', { workflow_id: workflowId, decision, ...(fills ? { fills } : {}) })
 export const flowTestStop = (workflowId: string) => cmd<{ ok: boolean }>('flow_test_stop', { workflow_id: workflowId })
-export const flowApprove = (workflowId: string, cardId: string, checked = false) =>
-  cmd<{ ok: boolean; approved: boolean; built: boolean; submitted?: boolean; version?: string; submit_error?: string }>('flow_approve', { workflow_id: workflowId, card_id: cardId, ...(checked ? { checked: true } : {}) })
+export const flowApprove = (workflowId: string, cardId: string, checked = false, dismissChanges = false) =>
+  cmd<{ ok: boolean; approved: boolean; built: boolean; submitted?: boolean; version?: string; submit_error?: string }>('flow_approve', { workflow_id: workflowId, card_id: cardId, ...(checked ? { checked: true } : {}), ...(dismissChanges ? { dismiss_changes: true } : {}) })
 export const flowAutofixStop = (workflowId: string) => cmd<{ ok: boolean }>('flow_autofix_stop', { workflow_id: workflowId })
 export const flowInvestigate = (workflowId: string) => cmd<{ ok: boolean }>('flow_investigate', { workflow_id: workflowId })
 
@@ -146,7 +146,7 @@ export type StudioSettings = { autofix_enabled: boolean }
 /** Settings, plus two things Studio must say on screen: it is running older code than the checkout (developers only),
  * and how many saved sign-ins could not be locked. */
 export const getStudioSettings = () =>
-  cmd<{ settings: StudioSettings; stale_code?: boolean; unlocked_sign_ins?: number }>('get_studio_settings')
+  cmd<{ settings: StudioSettings; stale_code?: boolean; unlocked_sign_ins?: number; engine_version?: string }>('get_studio_settings')
 export const setStudioSettings = (s: Partial<StudioSettings>) => cmd<{ settings: StudioSettings }>('set_studio_settings', s)
 
 /** Run one of the lifecycle's actions by id (the action strip). Same table and commands chat uses. */

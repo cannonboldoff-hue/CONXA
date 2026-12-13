@@ -97,7 +97,7 @@ export const PANELS_STORAGE_KEY = 'conxa-shell-panels'
 
 /** Browser panel: 75 % of the window, never resized. Only when the window is too small to leave the
  *  conversation CONVERSATION_MIN beside it does it give up the difference; nothing is ever hidden. */
-export const BROWSER = { fraction: 0.75, conversationMin: 320 } as const
+export const BROWSER = { fraction: 0.75, conversationMin: 420 } as const
 
 export type BrowserLayout = { width: number }
 

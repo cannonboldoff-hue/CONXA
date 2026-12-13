@@ -196,6 +196,7 @@ function startBackend() {
       // default from env.js below every packaged install would fail this check on
       // startup. Bypass it here — it doesn't apply to Studio.
       SKILL_ALLOW_ENV_MISMATCH: "1",
+      CONXA_APP_VERSION: app.getVersion(),
       // Dev/prod cloud + auth + Studio-state config, resolved by env.js. Defaults
       // to prod (the shipped Studio publishes to the production cloud); an explicit
       // CONXA_ENV=dev (from the launcher) selects the isolated dev lane. Any single
@@ -510,10 +511,23 @@ ipcMain.handle("update:install", () => {
 
 // ─── Window ─────────────────────────────────────────────────────────────────
 
+/** The window opens as it was left, not small every time (T-UX-21). */
+const windowFile = () => path.join(app.getPath("userData"), "window.json");
+
+function savedWindow() {
+  try {
+    const { width, height, maximized } = JSON.parse(fs.readFileSync(windowFile(), "utf8"));
+    return { width: Math.max(960, width | 0), height: Math.max(640, height | 0), maximized: Boolean(maximized) };
+  } catch {
+    return { width: 1280, height: 820, maximized: false };
+  }
+}
+
 function createWindow() {
+  const last = savedWindow();
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    width: last.width,
+    height: last.height,
     minWidth: 960,
     minHeight: 640,
     backgroundColor: "#1a1a1a",
@@ -527,6 +541,27 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  if (last.maximized) mainWindow.maximize();
+  mainWindow.on("close", () => {
+    try {
+      fs.writeFileSync(windowFile(), JSON.stringify({ ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() }));
+    } catch { /* a size that cannot be saved costs nothing */ }
+  });
+
+  // The page holds the window open only while a list is running (lib/listRun.ts).
+  // shortcut: covers the close button; Cmd+Q on a Mac still quits through before-quit without asking.
+  mainWindow.webContents.on("will-prevent-unload", (event) => {
+    const close = dialog.showMessageBoxSync(mainWindow, {
+      type: "warning",
+      buttons: ["Keep running", "Close anyway"],
+      defaultId: 0,
+      cancelId: 0,
+      message: "A list is still running.",
+      detail: "If you close now, the row in hand may or may not finish. You will need to check it by hand.",
+    });
+    if (close === 1) event.preventDefault();
   });
 
   if (IS_DEV && process.env.CONXA_RENDERER_URL) {

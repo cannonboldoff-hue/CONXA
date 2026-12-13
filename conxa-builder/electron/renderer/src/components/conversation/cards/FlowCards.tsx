@@ -245,11 +245,17 @@ export function RecordingCard({ threadId, item }: CardProps) {
             <p className="text-xs text-[var(--text-meta)]">Nothing yet — do the first step in the browser.</p>
           ) : (
             <ol className="max-h-64 space-y-1 overflow-y-auto rounded-[8px] bg-[var(--bg-raised)] p-2">
-              {session.rows.map((r) => {
+              {/* A run of scrolls, or the same line again, is one line; lines are numbered as shown, with no gaps (T-UX-05, 35).
+                  A line that can differ each time keeps its own row: its tick belongs to that one step. */}
+              {session.rows.filter((r, i, all) => {
+                const prev = all[i - 1]
+                if (!prev || r.can_vary || prev.kind !== r.kind) return true
+                return r.kind !== 'scroll' && prev.text !== r.text
+              }).map((r, n) => {
                 const on = session.varies[String(r.sequence)] === true
                 return (
                   <li key={r.sequence} className="flex items-center gap-2 text-xs">
-                    <span className="w-5 shrink-0 text-right tabular-nums text-[var(--text-meta)]">{r.sequence}</span>
+                    <span className="w-5 shrink-0 text-right tabular-nums text-[var(--text-meta)]">{n + 1}</span>
                     <KindChip kind={r.kind} />
                     <span className="min-w-0 flex-1 truncate text-[var(--text-primary)]">{r.text}</span>
                     {r.can_vary && r !== last && (

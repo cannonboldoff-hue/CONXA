@@ -113,7 +113,9 @@ export const useBrowserStore = create<Store>((set) => ({
       if (s.released.includes(runId)) return s
       // A new run replaces a finished one, and shows itself even if the last one was folded.
       const isNewRun = s.run?.runId !== runId
-      return { run: { runId, tabs, finished: Boolean(finished), kind: kind ?? 'test', downloads: downloads ?? [] }, owner: isNewRun ? runOrigin() ?? currentPath() : s.owner, folded: isNewRun ? false : s.folded, wide: isNewRun ? false : s.wide, navShown: isNewRun ? false : s.navShown }
+      // A list row's new run stays on the list's own page: it must not follow the person to another one (T-UX-44).
+      const owner = !isNewRun ? s.owner : runOrigin() ?? (s.hold && s.owner ? s.owner : currentPath())
+      return { run: { runId, tabs, finished: Boolean(finished), kind: kind ?? 'test', downloads: downloads ?? [] }, owner, folded: isNewRun ? false : s.folded, wide: isNewRun ? false : s.wide, navShown: isNewRun ? false : s.navShown }
     }),
   setFolded: (folded) => set(folded ? { folded, wide: false, navShown: false } : { folded }),
   setWide: (wide) => set({ wide }),
