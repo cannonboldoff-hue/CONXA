@@ -194,6 +194,43 @@ test("a plan that opens its own start page is checked after that step, not on th
   assert.ok(!fine.events.includes("drift_detected"));
   assert.ok(!fine.warnings.some((w) => /redesigned/.test(w)));
   const gone = await run([]);
-  assert.ok(gone.events.includes("drift_detected"), "a page really missing both landmarks still warns");
-  assert.ok(gone.warnings.some((w) => /redesigned/.test(w)));
+  assert.ok(gone.events.includes("drift_detected"), "a page really missing both landmarks is still reported");
+  // EZ-39: a run that went smoothly is not told the app may have changed.
+  assert.ok(!gone.warnings.some((w) => /redesigned/.test(w)));
+});
+
+test("a run that fails still carries the redesign note (EZ-39)", async () => {
+  const { runPlan } = require("../../app/run");
+  const fp = { landmarks: [{ intent: "a", data_testid: "a", inner_text: "Alpha" }, { intent: "b", data_testid: "b", inner_text: "Beta" }] };
+  const none = () => [];
+  const page = Object.assign(new (require("node:events").EventEmitter)(), {
+    url: () => "https://example.test/app", title: async () => "", mainFrame: () => "main", context: () => ({ on: () => {} }), frames: () => [],
+    goto: async () => { throw new Error("net::ERR_CONNECTION_REFUSED"); }, waitForLoadState: async () => {}, waitForTimeout: async () => {},
+    waitForURL: async () => {}, screenshot: async () => Buffer.from(""), evaluate: async () => null,
+    locator: () => ({ all: async () => none(), count: async () => 0 }),
+    getByText: () => ({ all: async () => none() }), getByRole: () => ({ all: async () => none() }),
+  });
+  await assert.rejects(
+    () => runPlan(page, [{ type: "click", intent: "x" }], {}, 0, "drift-fail", { structuralFingerprint: fp, tracker: { emit: () => {} } }),
+    (e) => Array.isArray(e.warnings) && e.warnings.some((w) => /redesigned/.test(w)),
+  );
+});
+
+test("a page that shows its landmarks only a moment later is not called redesigned (EZ-39)", async () => {
+  const { runPlan } = require("../../app/run");
+  const fp = { landmarks: [{ intent: "a", data_testid: "a", inner_text: "Alpha" }, { intent: "b", data_testid: "b", inner_text: "Beta" }] };
+  const both = [{ testid: "a", name: "Alpha", text: "Alpha" }, { testid: "b", name: "Beta", text: "Beta" }];
+  let loaded = false, url = "about:blank";
+  const shown = () => (loaded ? both : []).map((d) => ({ evaluate: async () => d }));
+  const page = Object.assign(new (require("node:events").EventEmitter)(), {
+    url: () => url, title: async () => "", mainFrame: () => "main", context: () => ({ on: () => {} }), frames: () => [],
+    goto: async (to) => { url = to; }, waitForLoadState: async () => {}, waitForTimeout: async () => { loaded = true; },
+    waitForURL: async () => {}, screenshot: async () => Buffer.from(""), evaluate: async () => null,
+    locator: () => ({ all: async () => shown(), count: async () => 0 }),
+    getByText: () => ({ all: async () => shown() }), getByRole: () => ({ all: async () => shown() }),
+  });
+  const events = [];
+  await runPlan(page, [{ type: "navigate", url: "https://example.test/app" }], {}, 0, "drift-late",
+    { structuralFingerprint: fp, tracker: { emit: (c) => events.push(c) } });
+  assert.ok(!events.includes("drift_detected"));
 });

@@ -23,6 +23,13 @@ function _norm(s) {
     .trim();
 }
 
+// Older recordings cut an option's words at 120 characters. A label that long may be only the start of the real
+// words, so the whole text counts as the same option (EZ-36); a shorter label is never a start.
+const RECORDED_LABEL_CUT = 120;
+function isCutLabel(label) {
+  return String(label == null ? "" : label).replace(/\s+/g, " ").trim().length >= RECORDED_LABEL_CUT;
+}
+
 // A sentinel distinct from both "found exactly one" (an option object) and "no match at this
 // rung, keep looking" (null) -- an ambiguous rung must stop the ladder immediately rather than
 // fall through to a looser one, which could resolve the ambiguity by accident into the wrong
@@ -146,7 +153,7 @@ function matchOption(userValue, options, { strict = false, onTie = null, minScor
   // Rung 2: normalized match (trim/collapse-whitespace/casefold/strip-punctuation), label then
   // value -- catches case, whitespace, and punctuation variants ("male", "MALE", " Male").
   const normRaw = _norm(raw);
-  hit = _rung(opts, (o) => _norm(o.label) === normRaw);
+  hit = _rung(opts, (o) => _norm(o.label) === normRaw || (isCutLabel(o.label) && normRaw.startsWith(_norm(o.label))));
   if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
   const byValue = (o) => _labelKeepsNumbers(normRaw, _norm(o.label));
@@ -239,4 +246,4 @@ function optionSelector(option, choice) {
   return `input[type="${kind}"][name="${esc(choice.group_key)}"][value="${esc(option.value)}"]`;
 }
 
-module.exports = { normLabel: _norm, ACT_AT_SCORE, nearScore, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };
+module.exports = { normLabel: _norm, isCutLabel, ACT_AT_SCORE, nearScore, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };

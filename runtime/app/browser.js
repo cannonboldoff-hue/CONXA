@@ -1001,12 +1001,31 @@ async function _snapshotLoginEntry(session, entryUrl) {
   try {
     tab = await _newSessionPage(session, { label: "verify", focus: false });
     await tab.page.goto(entryUrl, { waitUntil: "domcontentloaded", timeout: VERIFY_NAV_TIMEOUT_MS });
-    const hasPasswordBox = await evalOn(tab.page, pageScripts.passwordBoxProbe, undefined, 1200);
-    return { url: tab.page.url(), hasPasswordBox: hasPasswordBox === true };
+    // Read until it shows a way to sign in, or says the same twice: at first a script-drawn page shows nothing.
+    let view = await _signInView(tab.page);
+    for (let i = 0; i < 3 && view !== "sign_in"; i++) {
+      await new Promise((r) => setTimeout(r, LOGIN_POLL_MS));
+      const next = await _signInView(tab.page);
+      const settled = next === view && next !== "empty";
+      view = next;
+      if (settled) break;
+    }
+    if (view === "empty") return null; // never drawn: can't tell, which is never "already signed in"
+    const hasPasswordBox = view === "sign_in" || (await evalOn(tab.page, pageScripts.passwordBoxProbe, undefined, 1200)) === true;
+    return { url: tab.page.url(), hasPasswordBox }; // hasPasswordBox here = "it asks for a sign-in"
   } catch (_) {
     return null;
   } finally {
     if (tab) await _closeSessionPage(session, tab);
+  }
+}
+
+async function _signInView(page) {
+  try {
+    const view = await evalOn(page, pageScripts.signInViewProbe, undefined, 1200);
+    return view === EVAL_TIMED_OUT ? "empty" : view;
+  } catch (_) {
+    return "empty"; // mid-navigation
   }
 }
 
@@ -1019,15 +1038,16 @@ async function _snapshotLoginEntry(session, entryUrl) {
 // judge==="no" branch waits outright), it should just leave the ladder to decide some other way.
 async function _judgeVerdict(session, entryUrl, beforeSnapshot, after) {
   const relative = loginSignals.judgeFromSnapshots(beforeSnapshot, after);
-  if (relative !== null) return relative;
+  // "yes_sent_on": it asked for a sign-in before and now sends us somewhere else. Proof by itself, see _loginDecider.
+  if (relative !== null) return relative === "yes" && loginSignals.looksLikeLoginAnswer(beforeSnapshot) ? "yes_sent_on" : relative;
   if (!after) return null;
   const baseline = await _signedOutBaseline(session, entryUrl);
-  return loginSignals.isSignedInAgainstBaseline(baseline, after) ? "yes" : null;
+  return baseline && loginSignals.isSignedInAgainstBaseline(baseline, after) ? "yes" : null;
 }
 
 // One tick's lookout read across every currently-live candidate page owned by this login. Mutates
-// `state` in place (firedAt for the backup rule, sawPasswordBox so "gone" can only fire after a
-// box was actually seen, ticketBaseline for the newTickets lookout) since this runs inside a
+// `state` in place (firedAt for the backup rule, sawControl so "gone" can only fire after a
+// way to sign in was actually seen, ticketBaseline for the newTickets lookout) since this runs inside a
 // setInterval tick, where threading a return value back out is more awkward than the mutation it
 // would produce anyway. Returns { paused } — the one signal every caller needs synchronously,
 // right now, to gate saving.
@@ -1035,9 +1055,10 @@ async function _judgeVerdict(session, entryUrl, beforeSnapshot, after) {
 // both callers below); password-box, pause-sign and the ticket signature all read ONLY these,
 // never a sibling app's own tabs sharing the same launched context (the "cold start, N apps" case).
 async function _sampleLookouts(state, { ownPages, context }, nowMs) {
-  let anyPasswordBox = false;
+  let anyControl = false; // a way to sign in is on screen
   let anyPaused = false;
-  let anyLanded = false;
+  let anyArrived = false;
+  let anyInApp = false; // arrived, with something to click
   let anyOnSignIn = false;
   const addresses = [];
   for (const p of ownPages) {
@@ -1046,8 +1067,10 @@ async function _sampleLookouts(state, { ownPages, context }, nowMs) {
     try {
       const probe = await evalOn(p, pageScripts.passwordBoxProbe, undefined, 1200);
       hasPw = probe === true;
-      if (hasPw) anyPasswordBox = true;
     } catch (_) {}
+    const view = await _signInView(p);
+    const asks = hasPw || view === "sign_in";
+    if (asks) anyControl = true;
     try {
       const pauseProbe = await evalOn(p, pageScripts.pauseSignProbe, undefined, 1200);
       if (pauseProbe !== EVAL_TIMED_OUT && loginSignals.looksPaused(pauseProbe)) anyPaused = true;
@@ -1060,8 +1083,17 @@ async function _sampleLookouts(state, { ownPages, context }, nowMs) {
     // for the old "journey" lookout's per-tick absolute check.
     try {
       const url = p.url();
-      if (!loginSignals.looksLikeLoginAnswer({ url, hasPasswordBox: hasPw })) anyLanded = true;
-      else {
+      if (!loginSignals.looksLikeLoginAnswer({ url, hasPasswordBox: asks })) {
+        // Off the sign-in once it reads so twice running at one address: a form drawn by script comes late.
+        const at = view === "empty" ? "" : loginSignals.addressOf(url);
+        if (at && state.offAt.get(p) === at) {
+          anyArrived = true;
+          if (view !== "text") anyInApp = true;
+        }
+        state.offAt.set(p, at);
+      } else {
+        state.offAt.delete(p);
+        state.sawSignIn = true;
         anyOnSignIn = true;
         // Mid-flow = this sign-in tab has moved on from its first screen (next step, password box
         // shown or gone) and is still on the sign-in. Latched: once the person has started, only
@@ -1075,15 +1107,14 @@ async function _sampleLookouts(state, { ownPages, context }, nowMs) {
       }
     } catch (_) {}
   }
-  if (anyLanded && state.firedAt.landed === undefined) state.firedAt.landed = nowMs;
+  if (anyArrived && state.firedAt.landed === undefined) state.firedAt.landed = nowMs;
 
-  // "Password box gone" only ever fires once a box was actually observed first — a login whose
-  // FIRST screen has no password field (email-first, then password on the next screen) must not
-  // fire this the instant it loads just because there is no box yet.
-  if (state.sawPasswordBox && !anyPasswordBox && state.firedAt.passwordGone === undefined) {
+  // "Sign-in gone" (password box or other way to sign in) only fires once one was actually observed first — a page
+  // still drawing itself has none yet.
+  if (state.sawControl && !anyControl && state.firedAt.passwordGone === undefined) {
     state.firedAt.passwordGone = nowMs;
   }
-  if (anyPasswordBox) state.sawPasswordBox = true;
+  if (anyControl) { state.sawControl = true; state.sawSignIn = true; }
 
   // New tickets: the context's cookie jar / storage keys have changed shape since BEFORE the login
   // window opened — a fully generic backup signal (no host/URL reasoning at all), replacing the
@@ -1101,7 +1132,8 @@ async function _sampleLookouts(state, { ownPages, context }, nowMs) {
     state.firedAt.newTickets = nowMs;
   }
 
-  return { paused: anyPaused, onSignIn: anyOnSignIn && state.progressed, address: addresses.join(" ") };
+  return { paused: anyPaused, onSignIn: anyOnSignIn && state.progressed, address: addresses.join(" "),
+    asks: anyControl, arrived: anyArrived, inApp: anyInApp };
 }
 
 // Tickets signature for ONE representative page (whichever live candidate is passed in) plus the
@@ -1304,8 +1336,9 @@ const LOGIN_WAIT_MS = 10 * 60 * 1000;
 // page they are on now (ladderVerdict's judgeSettled). With a learned `authDefinition` the probe REPLACES both
 // the baseline judge and the backup-agreement rule: only a confident "yes" saves.
 function _loginDecider({ key, beforeSnapshot, ticketBaseline, authDefinition, context, ownPages, askJudge }) {
-  const lookoutState = { firedAt: {}, sawPasswordBox: false, ticketBaseline, startSig: new Map(), progressed: false };
+  const lookoutState = { firedAt: {}, sawControl: false, sawSignIn: false, offAt: new Map(), ticketBaseline, startSig: new Map(), progressed: false };
   let judgeVerdict = null; // "yes" | "no" | null ("can't tell" — see login_signals.js)
+  let judgeSentOn = false; // the yes is proof by itself, wherever the person signed in
   let judging = false;
   let judgedAtFiredCount = 0;
   let judgedAtAddress = "";
@@ -1313,20 +1346,38 @@ function _loginDecider({ key, beforeSnapshot, ticketBaseline, authDefinition, co
   return async function decide() {
     // AUTH-6: the human said so — an unconditional save, bypassing everything below.
     if (_checkHumanOverride(key)) return "human_override";
-    if (loginSignals.alreadySignedIn(beforeSnapshot)) return "already_signed_in";
 
     const nowMs = Date.now();
-    const { paused, onSignIn, address } = await _sampleLookouts(lookoutState, { ownPages: ownPages(), context }, nowMs);
+    const { paused, onSignIn, address, asks, arrived, inApp } = await _sampleLookouts(
+      lookoutState, { ownPages: ownPages(), context }, nowMs);
+    // The old sign-in still working: our tab went straight into the app and never showed a sign-in. A closed tab
+    // is not in the app, and a learned rule decides alone.
+    if (inApp && !asks && !paused && !lookoutState.sawSignIn && !authDefinition && loginSignals.alreadySignedIn(beforeSnapshot)) {
+      return "already_signed_in";
+    }
     const firedCount = Object.keys(lookoutState.firedAt).length;
     if (loginSignals.shouldAskJudge({ firedCount, judgedAtFiredCount, judgeVerdict, judging, paused, onSignIn, address, judgedAtAddress })) {
       judging = true;
       judgedAtFiredCount = firedCount;
       judgedAtAddress = address;
       askJudge()
-        .then((v) => { judgeVerdict = v; })
+        .then((v) => {
+          // A learned rule's yes is positive evidence too.
+          judgeSentOn = v === "yes_sent_on" || (Boolean(authDefinition) && v === "yes");
+          judgeVerdict = v === "yes_sent_on" ? "yes" : v;
+        })
         .catch(() => {})
         .finally(() => { judging = false; answeredAtAddress = judgedAtAddress; });
     }
+    // Never while a way to sign in is on screen, unless the sign-in address now sends us on: then it was finished in
+    // another tab. A lesser "yes" heard over a form is dropped, so it is asked again once the form is gone.
+    if (asks && !judgeSentOn) {
+      if (judgeVerdict === "yes") judgeVerdict = null;
+      return null;
+    }
+    // Without a tab of ours off the sign-in (not drawn yet, or closed: closing is never signing in), only proof that
+    // the sign-in worked anyway ends it (finished in another tab).
+    if (!arrived && !judgeSentOn) return null;
     if (authDefinition) return !paused && !onSignIn && judgeVerdict === "yes" ? "auth_definition_yes" : null;
     const verdict = loginSignals.ladderVerdict({
       paused, onSignIn, judge: judgeVerdict, judgeSettled: !judging && answeredAtAddress === address,

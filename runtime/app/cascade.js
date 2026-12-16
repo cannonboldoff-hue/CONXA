@@ -25,7 +25,7 @@ const {
 } = require("./locators");
 const { executeStep } = require("./handlers");
 const { verifyStep, hasRequiredAssertion, capturePreStepSignature, signatureChanged } = require("./assertions");
-const { dismissKnownOverlay } = require("./dismiss_patterns");
+const { dismissKnownOverlay, dismissInfoDialog } = require("./dismiss_patterns");
 const learnedDismissals = require("./learned_dismissals");
 const { evalOn, countOn } = require("./page_eval");
 const { capture } = require("./page_geometry");
@@ -81,11 +81,13 @@ async function guardDecision(page, step, inputs, baseline, guard) {
 
   const verdict = await verifyStep(page, step, inputs, baseline, null, { capMs: RECHECK_CAP_MS });
   if (guard) guard.lastVerify = verdict; // run.js reports it (verify_result, proof) once recovery succeeds
-  if (verdict.results.length) {
+  // An "address already asked for this" pass says nothing about whether the action landed.
+  const results = verdict.results.filter(r => !r.unchanged);
+  if (results.length) {
     // Post-conditions exist and ALL hold → the action landed; the earlier failure was a slow
     // render, not a broken step. Deliberately checks `results`, not `verdict.pass`: assertions
     // currently ship advisory-only, so `pass` stays true even when an advisory one fails.
-    if (verdict.results.every(r => r.ok)) return "recovered";
+    if (results.every(r => r.ok)) return "recovered";
     // A post-condition that does NOT hold is the author's own statement that the outcome did
     // not land — retry, exactly as before. This is the case test_recovery_verify.js pins.
     // ...except a step that cannot be undone: it may already have taken effect, and a second dispatch
@@ -297,7 +299,9 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
         }
       } catch (_) {}
       // Historical remedy first, unchanged: Escape closes OS-style dialogs.
-      await page.keyboard.press("Escape").catch(() => {});
+      // Not while a dialog holds something typed and unsaved: there Escape only raises "Your changes won't be saved",
+      // a decision for the person (the same rule as try_dismiss).
+      if ((await evalOn(page, pageScripts.typedDialogProbe).catch(() => false)) !== true) await page.keyboard.press("Escape").catch(() => {});
       // EXEC-5 known-pattern ladder: a never-recorded popup is usually built from one of a
       // few ubiquitous consent toolkits — try their cookie-accept / close affordances, each read before it is clicked, (plus anything
       // previously learned on THIS host) before giving up on Tier 1. Zero-token by
@@ -306,6 +310,11 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
       try {
         const learned = learnedDismissals.selectorsFor(page.url());
         dismissHit = await dismissKnownOverlay(page, { learned });
+        if (!dismissHit) {
+          // A plain tour or tip window with one "got it" style button (EZ-44): no question, it is not a decision.
+          const info = await dismissInfoDialog(page);
+          if (info) dismissHit = { selectors: [], source: "info_dialog" };
+        }
         if (dismissHit) {
           // Record every clicked candidate: the winning tail matters, and refreshing each
           // keeps the replay order stable for the next interception on this host.

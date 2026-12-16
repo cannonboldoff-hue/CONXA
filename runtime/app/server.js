@@ -2088,7 +2088,14 @@ async function _handleToolCall(name, args, extra) {
         // Studio's test: the sign-in tab is open and unshielded, so wait for the person right here, then carry on.
         if (_authResult.authPending && args._sign_in_here && watch && trigger !== "scheduled"
             && !(Array.isArray(_authResult.apps) ? _authResult.apps : [_authResult]).some((a) => a.reason === "launch_failed")) {
-          _phase("auth_awaiting_here");
+          // Names and sign-in sites ride along so Studio can say plainly which app needs the person (EZ-24).
+          _phase("auth_awaiting_here", {
+            apps: (Array.isArray(_authResult.apps) ? _authResult.apps : [_authResult]).filter((a) => a && a.name).map((a) => {
+              let host = "";
+              try { host = new URL(a.loginUrl).hostname; } catch { /* no address: the name alone */ }
+              return { name: a.name, host };
+            }),
+          });
           const _waited = await awaitAuthPending(_authResult, { timeoutMs: SIGN_IN_HERE_MAX_WAIT_MS });
           if (_waited.every((w) => w.outcome === "captured")) {
             _authResult = await _getBrowser();

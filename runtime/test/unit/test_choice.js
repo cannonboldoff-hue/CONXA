@@ -116,3 +116,28 @@ test("optionSelector: no group name to fall back on keeps the recorded selector"
   const shared = [{ value: "a", selector: ".x" }, { value: "b", selector: ".x" }];
   assert.strictEqual(optionSelector(shared[0], { kind: "radio", options: shared }), ".x");
 });
+
+// EZ-36: an older recording cut a long option's words at 120 characters; it still has to find the one live option.
+const LONG = "Team-managed Last created For teams who want to control their own working processes and practices in a self-contained space.";
+const CUT_OPTIONS = [
+  { value: LONG.slice(0, 120), label: LONG.slice(0, 120), selector: "#o1" },
+  { value: "Company-managed For teams who work with others across many spaces in a standard way.", label: "Company-managed For teams who work with others across many spaces in a standard way.", selector: "#o2" },
+];
+
+test("matchOption: the full words of an option cut at 120 characters pick that option", () => {
+  assert.strictEqual(matchOption(LONG, CUT_OPTIONS), CUT_OPTIONS[0]);
+  assert.strictEqual(matchOption(LONG.slice(0, 120), CUT_OPTIONS), CUT_OPTIONS[0]);
+});
+
+test("matchOption: a short label is never taken as the start of longer words", () => {
+  const opts = [{ value: "bug", label: "bug", selector: "#a" }, { value: "x", label: "enhancement", selector: "#b" }];
+  assert.strictEqual(matchOption("bug report", opts, { strict: true }), null);
+});
+
+test("liveOptionIndex: a label cut at 120 characters finds the one live option that starts with it", () => {
+  const { liveOptionIndex } = require("../../app/handlers");
+  const live = [LONG, "Company-managed For teams who work with others across many spaces in a standard way."];
+  assert.strictEqual(liveOptionIndex(LONG.slice(0, 120), live), 0);
+  assert.strictEqual(liveOptionIndex(LONG.slice(0, 120), [LONG, LONG + " Also"]), -1);
+  assert.strictEqual(liveOptionIndex("Team-managed", live), -1);
+});

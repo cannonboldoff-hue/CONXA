@@ -142,6 +142,40 @@ test("a single button with a longer name is not the one that was recorded: doubt
   await page.close();
 });
 
+// EZ-62: the recorded row left the page (a list drawn on demand); only its stored position still matches, and it holds
+// another row. The recording's fingerprint gives no accessible name (a span), so the name comes from its own text.
+test("EZ-62: a position-only match holding other words than the recorded row is never clicked", async () => {
+  const rows = (...names) => `<h2>Files</h2><ul>${names.map((n) => `<li role=treeitem><span><a href="#">${n}</a></span></li>`).join("")}</ul>`;
+  const row = (fp) => ({ type: "click", identity_bundle: { signals: [
+    { engine: "text_based", selector: 'internal:text="Target-test.js"', durability: 0.5 },
+    { engine: "xpath", selector: "//ul[1]/li[2]/span[1]/a[1]", durability: 0.01 }],
+    fingerprint: { tag: "span", role: "", section_heading: "Files", ...fp } } });
+  for (const fp of [{ inner_text: "Target-test.js" }, {}]) {
+    const page = await page_(rows("alpha.js", "other.yml"));
+    const step = row(fp);
+    await assert.rejects(() => executeStep(page, step, {}), (e) => e.elementDoubt === true && e.doubt.candidates[0].name === "other.yml");
+    assert.strictEqual(await clicks(page), 0);
+    assert.strictEqual(step._doubt.recorded, "Target-test.js");
+    await page.close();
+  }
+  const back = await page_(rows("alpha.js", "Target-test.js"));      // the row is on the page again, at its place
+  assert.ok(await resolveStep(back, row({ inner_text: "Target-test.js" }), {}));
+  await back.close();
+});
+
+// Review 2026-12-16: a click in the row of the item searched for (build.py::_follow_searched_row) holds this run's words.
+test("a click inside a row that follows an input is not doubted for the recorded item's words", async () => {
+  const page = await page_(`<h2>Results</h2><ul>${["Hyperion", "Foundation"].map((n) =>
+    `<li class=row><span class=title>${n}</span> paperback</li>`).join("")}</ul>`);
+  const step = { type: "click",
+    entity_binding: { container_selector: "li.row", identifier: "{{title}}", source: "input", match: "contains", confirmed: true },
+    identity_bundle: { signals: [{ engine: "css", selector: "span.title", durability: 0.5 }],
+      fingerprint: { tag: "span", role: "", inner_text: "Dune", section_heading: "Results", anchor_phrases: ["paperback"] } } };
+  await executeStep(page, step, { title: "Foundation" });
+  assert.strictEqual(await clicks(page), 1);
+  await page.close();
+});
+
 test("LFB-032 shape: 'Pick item 3' is not 'Pick item 27'", async () => {
   const page = await page_("<h2>Endless list</h2><button type=button>Pick item 3</button>");
   const step = button("Pick item 27", { input_type: "button", anchor_phrases: ["Endless list"], section_heading: "Endless list" }, "internal:role=button");

@@ -184,6 +184,8 @@ function extractDescriptor(el) {
     anchorNeighbors: neighbors,
     sectionHeading,
     tag,
+    // A person's click can never land on an element the page made unclickable (a placeholder drawn over a text box).
+    noPointer: (() => { try { return getComputedStyle(el).pointerEvents === "none"; } catch (_) { return false; } })(),
     _hashPayload: fieldPart ? `${hashPayload}|field|${fieldPart}` : hashPayload,
     _legacyHashPayload: fieldPart ? hashPayload : "",
   };
@@ -260,9 +262,11 @@ function getScrollY() {
 //   elsewhere the click went to another element, which is described
 //   none      no click arrived anywhere
 //   unknown   the page cannot say (the element is gone, the page was replaced): never a failure
-function armClickWitness(el) {
+function armClickWitness(el, withCover) {
   try { if (window.__conxaClick && window.__conxaClick.off) window.__conxaClick.off(); } catch (_) { /* stale */ }
-  const w = { el, seen: [] };
+  // The covering layer coveredByOwnControl just found counts as the element's own only when the caller says so.
+  const w = { el, seen: [], group: withCover === true ? (window.__conxaOwnGroup || null) : null };
+  window.__conxaOwnGroup = null;
   // The whole path, not ev.target: at the window the target of a click inside a web component is retargeted to the
   // component's host, which would make a button inside it look like "something else".
   const onClick = (ev) => { if (ev.isTrusted) w.seen.push(typeof ev.composedPath === "function" && ev.composedPath().length ? ev.composedPath() : [ev.target]); };
@@ -280,11 +284,51 @@ function readClickWitness() {
   const el = w.el;
   if (!el || !el.isConnected) return { state: "unknown" };
   if (!w.seen.length) return { state: "none" };
-  const hit = w.seen.some((path) => path.some((n) => n === el) || path.some((n) => el.contains && n && n.nodeType === 1 && el.contains(n)));
+  const hit = w.seen.some((path) => path.some((n) => n === el) || path.some((n) => el.contains && n && n.nodeType === 1 && el.contains(n))
+    || (w.group && path.some((n) => n === w.group)));
   if (hit) return { state: "received" };
   const t = w.seen[0][0];
   const words = ((t && (t.getAttribute && (t.getAttribute("aria-label") || t.getAttribute("id"))) || t && t.innerText || "") + "").trim().slice(0, 40);
   return { state: "elsewhere", where: ((t && t.tagName) || "element").toLowerCase() + (words ? ` "${words}"` : "") };
+}
+
+// A control drawn in layers (a dropdown whose grey "Please select" text sits under the box that takes the typing): the
+// recorded click is on plain text, a layer of the same small control is in front of it, and a person's click there works.
+// True (and the covering layer is remembered for the click witness) only when ALL hold: the element is itself plain (not a
+// button, link, field or anything pressable) and not disabled; the covering layer and everything between it and the shared
+// parent (two levels at most) is plain too (not pressable, not a dialog, popover, busy or fixed layer). A pressable thing
+// covered by anything (a busy overlay, a sibling button, a tooltip wrapper) is never forced: Playwright's refusal stands.
+function coveredByOwnControl(el) {
+  window.__conxaOwnGroup = null;
+  try {
+    if (!el || !el.isConnected) return false;
+    const pressable = (n) => {
+      const tag = n.tagName.toLowerCase(), role = (n.getAttribute("role") || "").toLowerCase();
+      return /^(a|button|input|select|textarea|summary|details|dialog|label|option)$/.test(tag)
+        || (role && role !== "presentation" && role !== "none" && role !== "generic")
+        || n.hasAttribute("tabindex") || n.hasAttribute("onclick") || n.hasAttribute("popover")
+        || n.getAttribute("aria-busy") === "true" || n.getAttribute("aria-modal") === "true"
+        || (n.isContentEditable === true);
+    };
+    if (pressable(el) || el.closest('[disabled], [aria-disabled="true"]')) return false;
+    const inView = (r) => r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth;
+    let r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    if (!inView(r)) { el.scrollIntoView({ block: "center", inline: "center" }); r = el.getBoundingClientRect(); }
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || hit === el || el.contains(hit)) return false;
+    let group = el;
+    for (let i = 0; i < 2 && group && !group.contains(hit); i++) group = group.parentElement;
+    if (!group || !group.contains(hit) || group === document.body || group === document.documentElement) return false;
+    let depth = 0;
+    for (let n = hit; n && n !== group; n = n.parentElement, depth++) {
+      if (depth > 2 || pressable(n)) return false;
+      const pos = window.getComputedStyle(n).position;
+      if (pos === "fixed" || pos === "sticky") return false;
+    }
+    window.__conxaOwnGroup = hit;
+    return true;
+  } catch (_) { return false; }
 }
 
 // A radio or checkbox drawn by its own label (the input not rendered, transparent, or tucked behind the label): how to
@@ -359,14 +403,22 @@ function readRows(start, limit) {
   const listIn = (n) => (n.tagName === "TABLE" || n.tagName === "UL" || n.tagName === "OL" ? n
     : n.querySelector ? n.querySelector("table") || n.querySelector("ul") || n.querySelector("ol") : null);
   const container = typeof limit === "object" && limit && limit.container === true;
+  const marked = typeof limit === "object" && limit && Array.isArray(limit.buttons) ? limit.buttons : [];   // link-button classes the person marked (EZ-53)
+  // The "kind" of a row: its tag and class, minus the odd/even class a page uses to stripe alternate rows, so a list whose
+  // rows alternate two classes is one list, not two halves of which one is dropped (EZ-51: 7 of 14 forecast periods).
+  const sig = (c) => c.tagName + "." + String(typeof c.className === "string" ? c.className : "").split(/\s+/)
+    .filter((t) => t && !/(^|[-_])(odd|even|alt|alternate|zebra|stripe|striped)([-_]|$)/i.test(t)).join(" ");
   let el = start;
   if (container) {
     // A read pointed at one item of a repeated list (one search result): the list is the nearest ancestor whose parent
     // holds three or more look-alike items of that kind. shortcut: fewer than three results reads nothing; widen when seen.
-    const sig = (c) => c.tagName + "." + (typeof c.className === "string" ? c.className : "");
+    // None found: the start is not an item of a list, and its own children (a results page's list plus its filter panel)
+    // are not rows. Read nothing, so the run fails plainly instead of returning "2 rows" of junk (EZ-49).
+    el = null;
     for (let n = start; n && n.parentElement; n = n.parentElement) {
       if (Array.from(n.parentElement.children).filter((c) => sig(c) === sig(n)).length >= 3) { el = n.parentElement; break; }
     }
+    if (!el) return { header: [], rows: [], total: 0 };
   }
   if (after) {
     search: for (let n = start, depth = 0; n && depth < 4; n = n.parentElement, depth++) {
@@ -393,7 +445,6 @@ function readRows(start, limit) {
     const li = items.filter((c) => c.tagName === "LI");
     if (li.length >= 2) items = li;
     else {
-      const sig = (c) => c.tagName + "." + (typeof c.className === "string" ? c.className : "");
       const counts = {};
       for (const c of items) counts[sig(c)] = (counts[sig(c)] || 0) + 1;
       const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
@@ -403,7 +454,9 @@ function readRows(start, limit) {
     // the name inside it (GitHub search: <a><em>markdown</em>-it/...</a>, BUG-49). Buttons and menus are not values.
     const skip = (n) => /^(BUTTON|SVG|SUMMARY|SCRIPT|STYLE|TEMPLATE)$/i.test(n.tagName)
       || !!(n.getAttribute && (/^(button|menu)$/.test(n.getAttribute("role") || "") || n.getAttribute("aria-hidden") === "true"))
-      || (n.tagName === "A" && /(^|[\s_-])(btn|button)([\s_-]|$)/i.test(String(n.className || "")));   // a link drawn as a button (T-UX-42)
+      // a link drawn as a button (T-UX-42), unless the person pressed that kind of button while picking the list (EZ-53)
+      || (n.tagName === "A" && /(^|[\s_-])(btn|button)([\s_-]|$)/i.test(String(n.className || ""))
+        && !String(n.className || "").split(/\s+/).some((t) => marked.includes(t)));
     const whole = (n) => {
       const kids = Array.from(n.children);
       if (!kids.length) return true;
@@ -886,6 +939,45 @@ function passwordBoxProbe() {
   return false;
 }
 
+// What the login wait (browser.js) sees on one page: "sign_in" = a way to sign in is on screen; "app" = something to
+// click and no such thing; "text" = words only; "empty" = not drawn yet. A page that builds itself with JavaScript
+// has no password box at first, so "no box" alone never means signed in.
+// A button's words alone ("Sign in with Google" to link an account) do not count on a page that also offers to sign out.
+// shortcut: the sign-out must be on screen (one hidden in a closed menu is not seen: a signed-out page may hold a hidden
+// one too); "I'm signed in" still ends such a wait.
+// shortcut: button words are English only (password boxes and autocomplete hints are not); add words when a site needs it.
+function signInViewProbe() {
+  var LABEL = /^((log|sign)[ -]?(in|on)( (with|to|using) .{1,40})?|continue with (google|microsoft|apple|sso|email)|email me a ((sign[ -]?in|login) )?(link|code))$/i;
+  var HINT = /(^|\s)(username|current-password|one-time-code|webauthn)(\s|$)/i;
+  var NAME = /^(username|j_username|loginfmt|identifierid)$/i;
+  var OUT = /^(log|sign)[ -]?(out|off)$/i;
+  var clickable = false, signIn = false, signInButton = false, signOut = false;
+  function walk(root) {
+    var all = root.querySelectorAll("*");
+    for (var i = 0; i < all.length && !signIn; i++) {
+      var el = all[i];
+      if (el.shadowRoot) walk(el.shadowRoot);
+      var tag = el.tagName;
+      var input = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+      var button = tag === "BUTTON" || tag === "A" || el.getAttribute("role") === "button" || (tag === "INPUT" && /^(submit|button)$/i.test(el.type));
+      if (!(input || button || tag === "IFRAME") || el.type === "hidden" || !el.getClientRects().length) continue;
+      if (el.ownerDocument.defaultView.getComputedStyle(el).visibility === "hidden") continue;
+      if (tag === "IFRAME") { try { if (el.contentDocument) walk(el.contentDocument); } catch (_) {} continue; }
+      clickable = true;
+      if (tag === "INPUT" && (el.type === "password" || HINT.test(el.getAttribute("autocomplete") || "") || NAME.test(el.name || el.id || ""))) signIn = true;
+      if (!button) continue;
+      var words = String(el.innerText || el.value || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+      if (LABEL.test(words)) signInButton = true;
+      if (OUT.test(words)) signOut = true;
+    }
+  }
+  walk(document);
+  if (signIn || (signInButton && !signOut)) return "sign_in";
+  if (document.readyState !== "complete") return "empty";
+  if (clickable) return "app";
+  return document.body && (document.body.innerText || "").trim() ? "text" : "empty";
+}
+
 // Pause-sign lookout: the one rule for "this page is a code-entry sign-in step", shared with Build
 // Studio — auth_learning.PROBE_SCRIPT embeds this function verbatim, and
 // conxa-cloud/tests/test_sign_in_step_agreement.py runs both sides on
@@ -1230,6 +1322,21 @@ function countPageText(needle) {
   return count;
 }
 
+// The page's visible text as one entry per line of text, each reduced to its words (lower case, letters and digits
+// only), so a check can ask whether a line says all of some words however the page punctuates them. Page text only,
+// never what a box holds. At most 400 lines of 60 words. Closes over nothing (re-parsed in the page).
+function pageBlocks() {
+  var out = [];
+  var parts = String((document.body && document.body.innerText) || "").split(/[\n\t]+/);
+  for (var i = 0; i < parts.length && out.length < 400; i++) {
+    var w = parts[i].toLowerCase().match(/[\p{L}\p{N}]+/gu);
+    if (!w) continue;
+    var line = w.slice(0, 60).join(" ");
+    if (out.indexOf(line) === -1) out.push(line);
+  }
+  return out;
+}
+
 // What countTextOccurrences reads, as text: the page's visible text, then what each visible text box holds (none when
 // `pageOnly`). For a date check, which reads the dates in it on the runtime side (assertions.js::countDates).
 function screenTexts(pageOnly) {
@@ -1330,6 +1437,29 @@ function dismissLabelInfo(el, dialogSel) {
   };
 }
 
+// The one open window (a dialog, modal or tour card) with nothing to fill in, and its buttons, each marked
+// data-conxa-b="<n>" so the caller can press the one it picks. null when there is not exactly one such window.
+function infoDialogProbe(dialogSel) {
+  const shown = (n) => {
+    const r = n.getBoundingClientRect(), cs = window.getComputedStyle(n);
+    return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
+  };
+  document.querySelectorAll("[data-conxa-b]").forEach((n) => n.removeAttribute("data-conxa-b")); // marks from an earlier look
+  const all = Array.from(document.querySelectorAll(dialogSel)).filter(shown);
+  const inner = all.filter((d) => !all.some((o) => o !== d && d.contains(o)));
+  if (inner.length !== 1) return null;
+  const box = inner[0];
+  if (Array.from(box.querySelectorAll("input, textarea, select, [contenteditable]")).some((f) => {
+    const t = String(f.type || "").toLowerCase();
+    return t !== "hidden" && shown(f) && f.getAttribute("contenteditable") !== "false";
+  })) return null;
+  const name = (b) => (b.getAttribute("aria-label") || b.innerText || b.getAttribute("title") || b.value || "").trim().slice(0, 120);
+  // A link drawn as a button ("Renew plan") is an action too: counted, it makes the window a choice left to the person.
+  const buttons = Array.from(box.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"], a[href]')).filter(shown);
+  buttons.forEach((b, i) => b.setAttribute("data-conxa-b", String(i)));
+  return { text: String(box.innerText || "").replace(/\s+/g, " ").slice(0, 2000), buttons: buttons.map(name) };
+}
+
 function acceptsMultiple(el) {
   return el.multiple === true;
 }
@@ -1413,6 +1543,7 @@ module.exports = {
   countTextEnding,
   countTextOccurrences,
   countPageText,
+  pageBlocks,
   screenTexts,
   armPrompt,
   armBoxShim,
@@ -1431,6 +1562,8 @@ module.exports = {
   armClickWitness,
   readClickWitness,
   coveringOwnLabel,
+  coveredByOwnControl,
+  infoDialogProbe,
   preStepSignature,
   settleSignature,
   environmentSignature,
@@ -1447,6 +1580,7 @@ module.exports = {
   scrollVirtualContainerStep,
   scrollDominantScrollableElement,
   passwordBoxProbe,
+  signInViewProbe,
   pauseSignProbe,
   storageKeyCounts,
   originStorage,

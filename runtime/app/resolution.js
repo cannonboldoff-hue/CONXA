@@ -6,7 +6,7 @@ const pageScripts = require("./page_scripts");
 const { resolve: resolveSignals, sameName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
-const { fingerprintName } = require("./accessible_name");
+const { fingerprintName, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
 const { ACT_AT_SCORE, normLabel } = require("./choice");
 const { interpolate } = require("./interpolate");
 const { appendRecoveryEvent } = require("./recovery_log");
@@ -360,8 +360,26 @@ function landmarkFingerprint(fp, step) {
 
 // Owner 2026-12-06: an element whose name differs from the recording acts only at ACT_AT_SCORE; below it a person
 // chooses. The same name (any score), or no name on either side, is not a difference.
+// The words the recording had for the element when its fingerprint gives no accessible name (a row's link recorded as a
+// span, a div): the name in its own text / role+name signal, else its short visible text. Without it a position-only
+// candidate with other words would pass unchallenged (EZ-62). Never a form box: its text is its options.
+function recordedName(step, fp) {
+  const own = fingerprintName(fp);
+  if (own) return own;
+  for (const s of asArray(asObject(step.identity_bundle).signals)) {
+    const m = /^(?:internal:)?(?:text="([^"]+)"|role=[a-zA-Z]+\[name="([^"]+)")/.exec(String((s && s.selector) || ""));
+    const name = m && (m[1] || m[2]);
+    if (name && !name.includes("{{")) return name;
+  }
+  const text = String(fp.inner_text || "").trim();
+  const labelled = LABELLED_TAGS.has(String(fp.tag || "").toLowerCase()) || LABELLED_TAGS.has(String(fp.role || "").toLowerCase());
+  return !labelled && text.length <= MAX_NAME_CHARS && !text.includes("{{") ? text : "";
+}
+
 function nameDoubt(step, recordedFp, node) {
-  const recorded = fingerprintName(recordedFp);
+  // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
+  if (String(asObject(step.entity_binding).identifier || "").includes("{{")) return null;
+  const recorded = recordedName(step, recordedFp);
   const live = String(node.name || node.text || "").trim();
   if (!recorded || !live || sameName(recorded, live)) return null;
   const chosen = step._element_answer || step._saved_element;
@@ -369,7 +387,8 @@ function nameDoubt(step, recordedFp, node) {
     if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;
     return null;
   }
-  const score = scoreCandidate(node, recordedFp, true);
+  // A name found outside the fingerprint is scored as if the fingerprint had carried it, like any recorded name.
+  const score = scoreCandidate(node, fingerprintName(recordedFp) ? recordedFp : { ...recordedFp, aria_label: recorded }, true);
   if (score >= ACT_AT_SCORE && step._strict_pick !== true) return null;
   return { recorded, candidates: [{ name: live.slice(0, 80), score: Number(score.toFixed(2)) }] };
 }
@@ -466,14 +485,19 @@ async function resolveStep(page, step, inputs, scrollState) {
   if (roots !== frameRoots) signals = await rowRelativeSignals(roots, signals);
   // The row the run's input names is on the page: a miss below is about the element, never the input (Studio's card).
   const rowFound = roots !== frameRoots && !!eb.identifier && roots.length > 0;
-  let map = await gatherCandidates(roots, signals, interpolate, inputs, cap);
+  // A click, double click, right click or hover can only have been aimed at an element that takes pointer events: one the
+  // page switched them off for (a placeholder drawn over a text box) is never the recorded target, and clicking it would
+  // be "covered" by the element beneath it. The next signal finds the real one.
+  const pointed = (m) => (["click", "repeat_click", "dblclick", "right_click", "hover"].includes(step.type)
+    ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.filter((d) => !d.noPointer)])) : m);
+  let map = pointed(await gatherCandidates(roots, signals, interpolate, inputs, cap));
   if (landmark && signals.some(s => (map[s.selector] || []).length > LANDMARK_CAP)) {
     throw Object.assign(new Error("Too many elements of this kind to tell the renamed one apart"), { landmarkRefused: true });
   }
   let result = resolveSignals(signals, fp, { queryAll: sel => map[sel] || [] }, resolveOpts);
   if (!(result && result.node && result.node._loc) && !(result && result.ambiguous)) {
     if (await maybeScrollForVirtualization(step, frameRoots, scrollState)) {
-      map = await gatherCandidates(roots, signals, interpolate, inputs, cap);
+      map = pointed(await gatherCandidates(roots, signals, interpolate, inputs, cap));
       result = resolveSignals(signals, fp, { queryAll: sel => map[sel] || [] }, resolveOpts);
     }
   }

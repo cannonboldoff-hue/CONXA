@@ -43,7 +43,17 @@ function endpointKey(req) {
   try { const u = new URL(req.url()); return `${req.method()} ${u.origin}${u.pathname}`; } catch (_) { return req.url(); }
 }
 
+// EZ-32: every data request (xhr / fetch) the page itself started and has not yet had answered or lost, with its start
+// time. Not a ledger of what an action did: only "is the page still waiting for something it asked for". Metadata only.
+const inFlight = new WeakMap(); // page -> Map<request, startedAt>
+
 function attach(page) {
+  const flight = () => { let m = inFlight.get(page); if (!m) { m = new Map(); inFlight.set(page, m); } return m; };
+  const isData = (req) => { const rt = req.resourceType(); return rt === "xhr" || rt === "fetch"; };
+  page.on("request", (req) => { try { if (isData(req)) flight().set(req, Date.now()); } catch (_) { /* not evidence */ } });
+  for (const ev of ["response", "requestfinished", "requestfailed"]) {
+    page.on(ev, (x) => { try { flight().delete(ev === "response" ? x.request() : x); } catch (_) { /* not evidence */ } });
+  }
   page.on("response", (resp) => {
     try {
       const status = resp.status();
@@ -105,10 +115,24 @@ function mutationStarted(page, sinceMs) {
   return !!m && m.startedAt > 0 && m.startedAt >= sinceMs;
 }
 
+/** How many data requests the page started at or after `sinceMs` and still waits for, to the page's own host only. */
+function pendingRequests(page, sinceMs) {
+  const m = page ? inFlight.get(page) : null;
+  if (!m) return 0;
+  let host = "";
+  try { host = new URL(page.url()).host; } catch (_) { return 0; }
+  let n = 0;
+  for (const [req, at] of m) {
+    if (at < sinceMs) continue;
+    try { if (new URL(req.url()).host === host) n++; } catch (_) { /* unreadable address: not counted */ }
+  }
+  return n;
+}
+
 /** The last data-changing request this page lost or had refused at or after `sinceMs`, or null. */
 function mutationFailure(page, sinceMs) {
   const m = page ? mutations.get(page) : null;
   return m && m.failed && m.failed.at >= sinceMs ? m.failed : null;
 }
 
-module.exports = { attach, note, recent, pendingMutations, mutationStarted, mutationFailure };
+module.exports = { attach, note, recent, pendingMutations, pendingRequests, mutationStarted, mutationFailure };

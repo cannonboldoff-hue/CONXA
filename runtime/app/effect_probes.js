@@ -101,7 +101,13 @@ function evaluateChecks(effect, { notebook = null, gate = null, filesChosen = nu
       case "input_has_files": r = { answer: (filesChosen && filesChosen.answer) || "cant_tell" }; break;
       case "request_chain": r = probeRequestChain(check, nb); break;
       case "failure_signal": r = probeFailureSignal(nb, gate, freshTexts, signals && signals.failure, signedOut); break;
-      case "new_text": r = probeNewText(check, nb); break;
+      case "new_text": {
+        r = probeNewText(check, nb);
+        // Words the person typed can be ordinary page text, not a status message: the page look (result_probes.typedWords)
+        // answers for them unless a status message already did.
+        if (r.answer !== "yes" && check.source === "typed" && looks && looks[check.id]) r = looks[check.id];
+        break;
+      }
       case "download_file": r = probeDownloadFile(nb); break;
       case "fresh_look": r = fresh || { answer: "cant_tell" }; break; // looked at by run.js (fresh_look.js), which opens a tab
       // Answered by result_probes.js (they need time or a second page), looked at by run.js before this runs.

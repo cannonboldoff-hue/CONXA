@@ -5,6 +5,8 @@
  *   url_stays          the step's own page moved to the address the recording landed on and stayed there.
  *   row_with_identity  the value the run entered appears on the page more often than before the action.
  *   value_equals       a field of an earlier step, read on a freshly opened copy of the page, still holds the value.
+ *   new_text (typed)   words the person typed as "this is how I know it worked": one line of the page now says them all,
+ *                      and no line did before the action. The page's own text, not only its status messages.
  *
  * Each answers "yes" | "no" | "cant_tell". They only read: a page address, the page's own text, or one field on a
  * separate tab that is closed again. Each answer must be one a step that did nothing could not have given, so every
@@ -106,6 +108,40 @@ async function valueEquals(check, { notebook, steps, inputs, registry, resolve }
   });
 }
 
+/** The page's text, line by line (each line reduced to its words), in every frame. Null when no frame could be read. */
+async function readBlocks(page) {
+  if (!page) return null;
+  const frames = typeof page.frames === "function" ? page.frames().slice(0, 12) : [page];
+  let all = null;
+  for (const f of frames) {
+    const b = await evalOn(f, pageScripts.pageBlocks, undefined, 2000).catch(() => null);
+    if (Array.isArray(b)) all = (all || []).concat(b);
+  }
+  return all;
+}
+
+/** The checks whose words the person typed: they can sit anywhere on the page, so the run reads the page for them. */
+const typedCheck = (c) => !!c && !!c.probe && c.probe.type === "new_text" && c.source === "typed" && !isDead(c);
+const hasTypedWords = (effect) => !!effect && Array.isArray(effect.checks) && effect.checks.some(typedCheck);
+
+/** "A line of the page says these words now, and none did before the action": `notebook.blocksBefore` was read before
+ *  it. Already there before (or never read) cannot tell the action from nothing; never read afterwards is not a "no". */
+async function typedWords(check, { notebook }, { maxMs = 3000, pollMs = 400 } = {}) {
+  const want = [...new Set(((check.probe && check.probe.words) || []).map((w) => String(w).toLowerCase()).filter(Boolean))];
+  const before = notebook && notebook.blocksBefore;
+  if (!want.length || !notebook || !notebook.page || !Array.isArray(before)) return CANT;
+  const says = (lines) => lines.some((l) => { const have = new Set(l.split(" ")); return want.every((w) => have.has(w)); });
+  if (says(before)) return CANT;
+  const deadline = Date.now() + maxMs;
+  let read = false;
+  for (;;) {
+    const now = await readBlocks(notebook.page);
+    if (Array.isArray(now)) { read = true; if (says(now)) return { answer: "yes" }; }
+    if (Date.now() >= deadline) return read ? { answer: "no" } : CANT;
+    await sleep(pollMs);
+  }
+}
+
 /**
  * Every look this effect asks for, as `{ [check id]: {answer} }`. Never throws: a look that fails is "cant_tell".
  * @param {object} effect  the step's validation.effect
@@ -120,6 +156,7 @@ async function runLooks(effect, ctx) {
       if (c.probe.type === "url_stays") out[c.id] = await urlStays(c, ctx.notebook);
       else if (c.probe.type === "row_with_identity") out[c.id] = await rowWithIdentity(c, ctx);
       else if (c.probe.type === "value_equals") out[c.id] = await valueEquals(c, ctx);
+      else if (typedCheck(c)) out[c.id] = await typedWords(c, ctx);
     } catch (_) {
       out[c.id] = CANT;
     }
@@ -127,4 +164,4 @@ async function runLooks(effect, ctx) {
   return out;
 }
 
-module.exports = { runLooks, urlStays, rowWithIdentity, valueEquals, wantedValue, wantedIdentity, MIN_VALUE_CHARS };
+module.exports = { runLooks, urlStays, rowWithIdentity, valueEquals, typedWords, readBlocks, hasTypedWords, wantedValue, wantedIdentity, MIN_VALUE_CHARS };

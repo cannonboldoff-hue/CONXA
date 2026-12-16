@@ -427,6 +427,11 @@ test("in a real page: cookie banners are accepted; terms, agreements and 'Close 
     [`${button('aria-label="Accept invitation"', "Accept invitation")}<footer>Cookies</footer>`, ""],
     [`<div role="dialog"><p>Your account is inactive.</p>${button('aria-label="Close account"', "Close account")}</div>`, ""],
     [`<div role="dialog"><p>Join our newsletter</p>${button('aria-label="Close"', "×")}</div>`, "[×]"],
+    // EZ-30: a site's own notice, its buttons named by words only (no id, label or accept class), beside a refuse button.
+    [`<div id="cookieConsent" role="region" aria-label="Cookies on this site"><p>Our website uses cookies. You have the choice to accept or reject them.</p><a href="#">Privacy statement</a>${button('class="check"', "I understand and I accept the use of cookies")}${button('class="cross"', "I do not accept the use of cookies")}</div>`, "[I understand and I accept the use of cookies]"],
+    // The same notice with only a refuse button, or another agreement: nothing is pressed.
+    [`<div class="cookie-bar"><p>We use cookies.</p>${button('class="cross"', "I do not accept the use of cookies")}</div>`, ""],
+    [`<div class="consent-bar"><p>Please accept our terms and conditions.</p>${button('class="go"', "I accept")}</div>`, ""],
   ];
   try {
     const page = await browser.newPage();

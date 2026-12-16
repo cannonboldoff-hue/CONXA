@@ -3,7 +3,7 @@
 // polling primitives, per-type assertion evaluation, and verifyStep.
 const pageScripts = require("./page_scripts");
 const { interpolate } = require("./interpolate");
-const { PAGE_LOAD_TIMEOUT_MS } = require("./run_config");
+const { PAGE_LOAD_TIMEOUT_MS, RECHECK_CAP_MS } = require("./run_config");
 const { asObject, asArray, isNonIdempotent } = require("./step_utils");
 const { rootCandidates, resolveStep } = require("./resolution");
 const { withDeadline, evalOn, countOn, EVAL_TIMED_OUT } = require("./page_eval");
@@ -293,6 +293,19 @@ async function anyRootHasMatch(roots, target) {
 // url_changed means "differs from the pre-action URL"; url_pattern means "matches this RegExp".
 const URL_ASSERTION_TYPES = new Set(["url_changed", "url_pattern"]);
 
+// True when the address's query already carries, as a whole value, words this run was given. A search for the words the
+// recording started on leaves such an address unchanged, so "the address changed" cannot answer there (EZ-12).
+// Asked only for Enter (see the caller): a dead click on a results page must not pass. Path parts and very short values
+// ("en", page "10") say nothing about a search.
+function addressAlreadyAsks(url, inputs) {
+  const norm = (v) => String(v).trim().replace(/\s+/g, " ").toLowerCase();
+  const given = new Set(Object.values(inputs || {}).filter((v) => typeof v === "string").map(norm).filter((v) => v.length > 2));
+  if (!given.size) return false;
+  try {
+    return [...new URL(url).searchParams.values()].some((v) => given.has(norm(v)));
+  } catch (_) { return false; }
+}
+
 // Full navigations may need the page-load budget; same-document hash checks do not.
 function assertionTimeout(type, target, declaredMs, required = true) {
   const declared = Number(declaredMs) || 0;
@@ -320,13 +333,18 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
   // always has, but it is not counted as proof.
   let cantTell = false;
   let fresh = false;
+  let unchanged = false; // passed only because the address already asked for this: never counts as "it landed"
 
   try {
     if (type === "url_changed") {
       // "The URL differs from before the action." The live pre-action URL wins; the compiled
       // target (the recorded before-URL) is only a fallback when no baseline was captured.
       const before = baseline ? baseline.url : target;
-      ok = await pollPositive(() => page.url() !== before, timeout);
+      // Never for a step that cannot be undone: there an unchanged address stays a failure.
+      const enter = !!step && step.type === "keyboard_shortcut" && /(^|\+)enter$/i.test(String(step.value || ""));
+      const asked = enter && step.destructive !== true && addressAlreadyAsks(before, inputs);
+      ok = await pollPositive(() => page.url() !== before, asked ? Math.min(timeout, 3000) : timeout);
+      if (!ok && asked && page.url() === before) { ok = true; cantTell = true; unchanged = true; }
     } else if (type === "url_pattern") {
       // An empty pattern is a compile-time mistake, not "anything matches" — matching that used
       // to make a required url_pattern assertion a silent no-op.
@@ -453,7 +471,7 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
   const answer = !recognized ? "cant_tell" : !ok ? "no" : cantTell || capped ? "cant_tell" : "yes";
   // `fresh` says "this finds the result itself". A control's label never does.
   const findsTheResult = fresh && answer === "yes" && a.source !== "control";
-  return { type, target, required, ok, recognized, answer, ...(findsTheResult ? { fresh: true } : {}), elapsed_ms: Date.now() - startedAt };
+  return { type, target, required, ok, recognized, answer, ...(findsTheResult ? { fresh: true } : {}), ...(unchanged ? { unchanged: true } : {}), elapsed_ms: Date.now() - startedAt };
 }
 
 // What a set of results proves, in the same four answers. Any required "no" is a "no"; otherwise one
@@ -497,6 +515,9 @@ async function verifyStep(page, step, inputs, baseline = null, dialogQueue = nul
   const isStateChanged = (a) => String((a && a.type) || "").toLowerCase() === "state_changed";
   const results = new Array(assertions.length);
   const order = assertions.map((_, k) => k).sort((x, y) => isStateChanged(assertions[x]) - isStateChanged(assertions[y]));
+  // EZ-32: a required "the address changed" check that ran out its whole page-load wait saw the address stay put. A later
+  // check on the address has nothing new to wait for, so it looks once more briefly instead of waiting the same time again.
+  let addressStayed = false;
   for (const k of order) {
     const a = assertions[k];
     if (isStateChanged(a) && results.some((r) => r && r.required && r.fresh && r.answer === "yes")) {
@@ -504,7 +525,10 @@ async function verifyStep(page, step, inputs, baseline = null, dialogQueue = nul
         answer: "yes", proven_by: "fresh_check", elapsed_ms: 0 };
       continue;
     }
-    results[k] = await evaluateAssertion(roots, page, a, inputs, baseline, capMs, step);
+    const aType = String(a.type || "").toLowerCase();
+    const cap = addressStayed && !(capMs > 0) && URL_ASSERTION_TYPES.has(aType) ? RECHECK_CAP_MS : capMs;
+    results[k] = await evaluateAssertion(roots, page, a, inputs, baseline, cap, step);
+    if (aType === "url_changed" && !results[k].ok && results[k].required) addressStayed = true;
   }
   const failing = results.find((r) => !r.ok && r.required) || null;
 

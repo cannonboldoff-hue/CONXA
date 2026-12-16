@@ -38,7 +38,7 @@ const {
   dateFromOffset,
   MAX_NAV_CLICKS,
 } = require("./date_picker");
-const { ACT_AT_SCORE, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
+const { ACT_AT_SCORE, isCutLabel, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
 const {
   PRIMARY,
   markMayHaveActed,
@@ -165,12 +165,13 @@ async function _openListbox(page, choice) {
 }
 
 // The one live option whose words (all of them, or its first line) are the recorded label; -1 for none or several.
-// Never a prefix: "bug" must not pick "bug report".
+// Never a prefix: "bug" must not pick "bug report". Only a label cut at the old recording limit may be a start (EZ-36).
 function liveOptionIndex(label, texts) {
   const norm = (t) => String(t || "").replace(/\s+/g, " ").trim().toLowerCase();
   const want = norm(label);
+  const cut = isCutLabel(label);
   for (const read of [norm, (t) => norm(String(t || "").trim().split("\n")[0])]) {
-    const hits = asArray(texts).map((t, i) => (read(t) === want ? i : -1)).filter((i) => i >= 0);
+    const hits = asArray(texts).map((t, i) => (read(t) === want || (cut && read(t).startsWith(want)) ? i : -1)).filter((i) => i >= 0);
     if (hits.length) return hits.length === 1 && want ? hits[0] : -1;
   }
   return -1;
@@ -453,8 +454,10 @@ const WAIT_UNTIL_MAX_MS = 120000;
 // re-clicking: a retry would click the thing in front again.
 async function clickWithWitness(locator) {
   const target = locator.first();
-  const armed = await evalOn(target, pageScripts.armClickWitness, undefined, 800).catch(() => EVAL_TIMED_OUT);
-  await clickFirst(locator, { timeout: ACTION_TIMEOUT_MS });
+  // A layer of the element's own control in front of it (EZ-40): press where a person would; the control gets the click.
+  const own = await evalOn(target, pageScripts.coveredByOwnControl, undefined, 800).catch(() => false);
+  const armed = await evalOn(target, pageScripts.armClickWitness, own === true, 800).catch(() => EVAL_TIMED_OUT);
+  await clickFirst(locator, own === true && armed === true ? { timeout: ACTION_TIMEOUT_MS, force: true } : { timeout: ACTION_TIMEOUT_MS });
   if (armed !== true) return;
   const seen = await evalOn(target, pageScripts.readClickWitness, undefined, 800).catch(() => null);
   if (seen && seen.state === "elsewhere") {
@@ -879,6 +882,14 @@ const HANDLERS = {
     // builds drop it (step_anchors._paste_shortcut); this covers packages built before and a hand-added step.
     if (keyStr && /^(?:(?:Control|Meta)\+(?:Shift\+)?V|Shift\+Insert)$/i.test(keyStr)) {
       throw clipboardError("a paste is never replayed, so what you copied is not used (open the step in Human Edit and type the words instead)");
+    }
+    // Enter that picked an offered option after typing (EZ-29): sent before the list loads it picks nothing and still
+    // "passes", so the run clicks the one option holding the typed words instead (it waits for it), the same pick as a
+    // recorded click. A box left empty picks nothing.
+    const pick = asObject(step.handler_hints).suggestion_input;
+    if (pick && keyStr === "Enter") {
+      if (String(inputs[pick] == null ? "" : inputs[pick]).trim()) await pickSuggestion(page, step, inputs, pick);
+      return;
     }
     if (keyStr) {
       try {
@@ -1350,7 +1361,9 @@ function looksNumeric(value) {
 // No rows at all is the same clear failure as an empty value, never an empty output.
 async function readExtractRows(loc, spec) {
   const max = Math.min(Math.max(parseInt(spec.max_rows, 10) || 50, 1), 500);
-  const arg = spec.below_heading === true ? { max, after: true } : spec.whole_list === true ? { max, container: true } : max;
+  const base = spec.below_heading === true ? { max, after: true } : spec.whole_list === true ? { max, container: true } : max;
+  const buttons = Array.isArray(spec.button_classes) ? spec.button_classes.filter((t) => typeof t === "string" && t).slice(0, 4) : [];
+  const arg = buttons.length ? { ...(typeof base === "object" ? base : { max: base }), buttons } : base;
   const got = await evalOn(loc, pageScripts.readRows, arg, SECONDARY_ACTION_TIMEOUT_MS);
   if (got === EVAL_TIMED_OUT || !got || !Array.isArray(got.rows) || !got.rows.length) {
     throw Object.assign(new Error("The table or list was found but it holds no rows to extract."), { badInput: true, emptyValue: true });

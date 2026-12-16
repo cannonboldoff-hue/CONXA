@@ -32,6 +32,15 @@ const { mayAcceptCookies } = require("./site_rules");
 // reach this timeout (they are skipped by count()), so it only bounds present-but-broken ones.
 const DISMISS_PROBE_TIMEOUT_MS = 1200;
 
+// Matches any button of a cookie-ish box, so it runs only when no named entry above pressed one: it would find the same button again.
+const NOTICE_BUTTON_SELECTORS = [
+  "[id*='cookie' i] :is(button, [role='button']):visible",
+  "[class*='cookie' i] :is(button, [role='button']):visible",
+  "[id*='consent' i] :is(button, [role='button']):visible",
+  "[class*='consent' i] :is(button, [role='button']):visible",
+  "[aria-label*='cookie' i] :is(button, [role='button']):visible",
+];
+
 const KNOWN_DISMISS_SELECTORS = [
   // ── Named consent toolkits (accept / dismiss affordances) ──────────────────
   "#onetrust-accept-btn-handler",
@@ -47,6 +56,9 @@ const KNOWN_DISMISS_SELECTORS = [
   "[id*='cookie' i] button[class*='accept' i]",
   "[class*='cookie' i] button[class*='accept' i]",
   "[class*='consent' i] button[class*='accept' i]",
+  // A notice built by the site itself: its buttons carry no accept id, label or class, only words. Every one is read
+  // before it is pressed (mayPress), so a refuse button, a link-out or a hidden copy is passed over.
+  ...NOTICE_BUTTON_SELECTORS,
   // ── Close affordances, scoped to dialog/modal chrome only ──────────────────
   "[role='dialog'] button[aria-label*='close' i]",
   "[role='alertdialog'] button[aria-label*='close' i]",
@@ -91,6 +103,7 @@ async function dismissKnownOverlay(page, { learned = [], timeoutMs = DISMISS_PRO
     if (!seen.has(s)) { seen.add(s); queue.push(s); }
   }
   for (const selector of queue) {
+    if (clicked.length && NOTICE_BUTTON_SELECTORS.includes(selector)) continue;
     try {
       const locator = page.locator(selector);
       const n = await countOn(locator, DISMISS_PROBE_TIMEOUT_MS);
@@ -111,6 +124,48 @@ async function dismissKnownOverlay(page, { learned = [], timeoutMs = DISMISS_PRO
   const anyKnown = clicked.some(s => !learned.includes(s));
   const source = sawLearned ? (anyKnown ? "mixed" : "learned") : "known";
   return { selectors: clicked, source };
+}
+
+// ── A plain information window (a product tour, a tip, a "what's new" card) ───────────────────────────────────
+// It holds nothing to fill in and offers no choice: at most Next / Back, a way to close it, and ONE plain "got it" style
+// button. It is not a decision popup, so nobody is asked and the way out is pressed (EZ-44). Two named ways out (Skip
+// tour AND Got it), any other button (Upgrade, Delete, Cancel), a text box or work in progress leave it to a person.
+const WIZARD_NAV_RE = /^(next|next step|previous|previous step|go back|back|back to .+)$/i;
+const CLOSER_RE = /^(close|dismiss|×|✕|✖|x|(close|dismiss) (this |the )?(dialog|window|pop-?up|modal|banner|notice|message|panel|tour|walkthrough))[.!]?$/i;
+const GOT_IT_RE = /^(got it|ok(ay)?,? got it|understood|skip (the |this )?(tour|walkthrough|intro|guide)|end (the )?tour|no,? thanks|not now|maybe later|later)[.!]?$/i;
+const IN_PROGRESS_RE = /\b(uploading|processing|saving|sending|submitting|importing|exporting|converting|in progress|please wait)\b|(^|[^\d.])\d{1,2}\s?%/i;
+
+// Words that make a window more than a tip: a consent or agreement, or money, deleting or sending. Such a window is never
+// closed here (mirrors site_rules.js AGREEMENT and fork.js IRREVERSIBLE_RE; stricter on purpose).
+const NOT_A_TIP_RE = new RegExp(
+  "\\b(cookies?|consent|gdpr|privacy|terms|conditions|t ?& ?cs?|tos|eula|agreements?|contracts?|licen[cs]e|by continuing|you agree|" +
+  "delete[ds]?|remove[ds]?|erase[ds]?|permanently|pay(s|ing|ment|ments|able)?|paid|buy|purchase[ds]?|orders?|checkout|send|sent|submit|publish|" +
+  "transfer(s|red)?|revoke[ds]?|debit(ed)?|credit(ed)?|charge[ds]?|refund(s|ed)?|invoices?|unsaved|lose|lost)\\b|[₹$€£]|\\b(rs|inr|usd|eur)\\.?\\s*\\d", "i");
+const TOUR_WAY_OUT_RE = /^(got it|ok(ay)?,? got it|understood|skip (the |this )?(tour|walkthrough|intro|guide)|end (the )?tour)[.!]?$/i;
+
+// Which button (index) closes a plain information window, or -1. Pure. A window with Next / Back is a step-by-step window:
+// only a tour-style way out ("Got it", "Skip tour") closes it, never a plain Close that may drop what the person had begun.
+function pickInfoDismiss(buttons, text) {
+  const labels = (buttons || []).map((l) => String(l || "").trim());
+  if (!labels.length || IN_PROGRESS_RE.test(String(text || "")) || NOT_A_TIP_RE.test(String(text || ""))) return -1;
+  const rest = labels.map((l, i) => ({ l, i })).filter(({ l }) => !WIZARD_NAV_RE.test(l));
+  if (!rest.every(({ l }) => CLOSER_RE.test(l) || GOT_IT_RE.test(l))) return -1;
+  const named = rest.filter(({ l }) => GOT_IT_RE.test(l));
+  if (named.length > 1) return -1;
+  if (rest.length < labels.length && !(named[0] && TOUR_WAY_OUT_RE.test(named[0].l))) return -1;
+  const pick = named[0] || rest[0];
+  return pick ? pick.i : -1;
+}
+
+async function dismissInfoDialog(page, { timeoutMs = 3000 } = {}) {
+  // Never while a window holds something typed and unsaved: closing it throws that away (the Escape path's rule).
+  if ((await evalOn(page, pageScripts.typedDialogProbe, undefined, timeoutMs).catch(() => true)) !== false) return null;
+  const info = await evalOn(page, pageScripts.infoDialogProbe, DIALOG_CHROME_SEL, timeoutMs).catch(() => null);
+  if (!info || info === EVAL_TIMED_OUT) return null;
+  const at = pickInfoDismiss(info.buttons, info.text);
+  if (at < 0) return null;
+  try { await page.locator(`[data-conxa-b="${at}"]`).first().click({ timeout: timeoutMs }); } catch (_) { return null; }
+  return { label: info.buttons[at] };
 }
 
 // ── EXEC-30: gate for an AGENT-NOMINATED dismissal ─────────────────────────────────────────────
@@ -160,6 +215,8 @@ async function dismissAgentNominated(page, selector, { timeoutMs = DISMISS_PROBE
 module.exports = {
   KNOWN_DISMISS_SELECTORS,
   dismissKnownOverlay,
+  dismissInfoDialog,
+  pickInfoDismiss,
   DISMISS_PROBE_TIMEOUT_MS,
   DISMISS_ALLOW_RE,
   DISMISS_DENY_RE,

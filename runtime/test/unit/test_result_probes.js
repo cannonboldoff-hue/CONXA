@@ -5,9 +5,10 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { EventEmitter } = require("node:events");
 
-const { urlStays, rowWithIdentity, valueEquals, runLooks, wantedValue } = require("../../app/result_probes");
+const { urlStays, rowWithIdentity, valueEquals, runLooks, wantedValue, typedWords } = require("../../app/result_probes");
 const { evaluateChecks } = require("../../app/effect_probes");
 const { resolveLaterProofs } = require("../../app/run");
+const { judge } = require("../../app/proof");
 
 const PATTERN = "^https:\\/\\/app\\.test\\/items\\/[^/?#]+";
 const urlCheck = { id: "c9", probe: { type: "url_stays", pattern: PATTERN } };
@@ -180,4 +181,63 @@ test("later_step must not pass: the later step ran but the step's own quorum is 
   assert.strictEqual(state.proof.steps[0].verdict, "couldnt_confirm");
   assert.strictEqual(state.proof.notes.length, 1, "the note stays: the run still could not confirm it");
   assert.strictEqual(state.proof.steps[0].checks.find((c) => c.id === "c1").answer, "cant_tell");
+});
+
+// ── words the person typed as proof (a form's thank-you page: plain text, not a status message) ──
+const typedCheck = { id: "c4", rung: "completed", witness: "renderer", role: "support", confirmed: true, source: "typed",
+  probe: { type: "new_text", words: ["your", "response", "has", "been", "recorded"] } };
+const typedOpts = { maxMs: 120, pollMs: 10 };
+// A page whose lines of text are `reads`, read after read (the last repeats).
+function linesPage(reads) {
+  let n = 0;
+  return { evaluate: async () => reads[Math.min(n++, reads.length - 1)] };
+}
+const FORM = ["qa pilot intake", "company", "submit"];
+const THANKS = ["qa pilot intake", "your response has been recorded", "submit another response"];
+
+test("typed words: a plain thank-you line that was not on the page before the click: yes", async () => {
+  const nb = { page: linesPage([THANKS]), blocksBefore: FORM };
+  assert.deepStrictEqual(await typedWords(typedCheck, { notebook: nb }, typedOpts), { answer: "yes" });
+});
+
+test("typed words: the punctuation and the order of the line do not matter, only that one line says every word", async () => {
+  const nb = { page: linesPage([["been recorded your response has"]]), blocksBefore: FORM };
+  assert.deepStrictEqual(await typedWords(typedCheck, { notebook: nb }, typedOpts), { answer: "yes" });
+});
+
+test("typed words must not pass: the page never says them, or says them across different lines", async () => {
+  const never = { page: linesPage([FORM]), blocksBefore: FORM };
+  assert.deepStrictEqual(await typedWords(typedCheck, { notebook: never }, typedOpts), { answer: "no" });
+  const split = { page: linesPage([["your response", "has been recorded"]]), blocksBefore: FORM };
+  assert.deepStrictEqual(await typedWords(typedCheck, { notebook: split }, typedOpts), { answer: "no" });
+});
+
+test("typed words must not pass: the words were already on the page before the action, or the before-look is missing", async () => {
+  const already = { page: linesPage([THANKS]), blocksBefore: THANKS };
+  assert.deepStrictEqual(await typedWords(typedCheck, { notebook: already }, typedOpts), { answer: "cant_tell" });
+  const noBefore = { page: linesPage([THANKS]), blocksBefore: null };
+  assert.deepStrictEqual(await typedWords(typedCheck, { notebook: noBefore }, typedOpts), { answer: "cant_tell" });
+  const unreadable = { page: { evaluate: async () => { throw new Error("gone"); } }, blocksBefore: FORM };
+  assert.deepStrictEqual(await typedWords(typedCheck, { notebook: unreadable }, typedOpts), { answer: "cant_tell" });
+});
+
+// EZ-26: a Google Form's thank-you line is no status message, so the typed words read "no" and, being words the
+// person said they would see, raised the bar to "the result itself is there" and failed a send that did go through.
+test("EZ-26: a sent form whose thank-you line is plain text is proven, and a page without the words is still not", async () => {
+  const effect = { checks: [typedCheck] };
+  const base = [{ rung: "performed", witness: "target", role: "support", answer: "yes" },
+    { rung: "completed", witness: "renderer", role: "support", answer: "yes" }];
+  const run = async (page) => {
+    const nb = { page, blocksBefore: FORM, seenNew: () => [], entries: () => [] };
+    const looks = await runLooks(effect, { notebook: nb, steps: [], inputs: {} });
+    return judge([...base, ...evaluateChecks(effect, { notebook: nb, looks })], { requiredRung: "completed" }).verdict;
+  };
+  assert.strictEqual(await run(linesPage([THANKS])), "proven");
+  assert.strictEqual(await run(linesPage([FORM])), "couldnt_confirm");
+});
+
+test("typed words: a status message that already said them still counts without the page look", () => {
+  const nb = { seenNew: () => ["Your response has been recorded"], entries: () => [] };
+  const out = evaluateChecks({ checks: [typedCheck] }, { notebook: nb });
+  assert.strictEqual(out[0].answer, "yes");
 });

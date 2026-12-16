@@ -59,7 +59,7 @@ const proof = require("./proof");
 const evidence = require("./evidence");
 const effectProbes = require("./effect_probes");
 const { freshLook } = require("./fresh_look");
-const { runLooks, wantedIdentity, wantedValue } = require("./result_probes");
+const { runLooks, wantedIdentity, wantedValue, readBlocks, hasTypedWords } = require("./result_probes");
 const { isNonIdempotent, asArray, asObject } = require("./step_utils");
 const { checkRetryBudget: _checkRetryBudget, clearRetryBudget } = require("./retry_budget");
 const {
@@ -368,6 +368,23 @@ function runPages(ctx) {
   const t = ctx.tabs;
   if (!t) return [];
   return [...new Set([...(t.pages ? t.pages.values() : []), ...(t.bound || []), ...(t.pendingPages || [])])];
+}
+
+// EZ-32: a button pressed while the page is still waiting for the answer to what the last step started (a name being
+// checked) is often ignored, and the step then waits out its whole result time for nothing. Before a step that cannot be
+// done twice, give those requests a short time to be answered. Only requests to the page's own host that started
+// moments ago count (a page's long-lived connection or another site's tracker never holds a step), and the wait ends at
+// WAIT_FOR_PAGE_MS whatever is left: the step then runs as it always did.
+const WAIT_FOR_PAGE_MS = 10000;
+const WAIT_FOR_PAGE_RECENT_MS = 15000;
+async function waitForPageToAnswer(ctx, page, step, i) {
+  if (!isNonIdempotent(step)) return;
+  const t0 = Date.now();
+  while (pageStatus.pendingRequests(page, t0 - WAIT_FOR_PAGE_RECENT_MS) > 0 && Date.now() - t0 < WAIT_FOR_PAGE_MS) {
+    if (ctx.cancelCheck && ctx.cancelCheck()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (Date.now() - t0 >= 300) appendRecoveryEvent({ event: "waited_for_page", slug: ctx.slug, step_index: i, waited_ms: Date.now() - t0 });
 }
 
 // Called at the start of every step: the run's background endpoints are learned from the steps that came before.
@@ -1429,7 +1446,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   if (state.armedFork && step.type !== "outcome_fork") await handleLateFork(ctx, state, steps, i, step, page);
   if (step._dismiss_selector || step._dismiss_escape) {
     if (step._dismiss_escape) {
-      await page.keyboard.press("Escape").catch(() => {});
+      if ((await evalOn(page, pageScripts.typedDialogProbe).catch(() => false)) !== true) await page.keyboard.press("Escape").catch(() => {});
       appendRecoveryEvent({ event: "tierb_overlay_dismissed", slug: ctx.slug, step_index: i, method: "escape", source: "agent" });
       ctx.tracker.emit("overlay_dismissed", { si: i, src: "agent" });
     } else {
@@ -1478,6 +1495,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // A step that sends a form: every box the run typed for it must still hold what was typed (BUILD-110 (1)).
   await checkTypedBoxes(ctx, state, step, i, page);
   noteBackground(ctx);
+  await waitForPageToAnswer(ctx, page, step, i);
   const preShot = await maybeCapturePreStep(page, step);
   const primarySelector = baseSelector(step, state.inputs);
   // Pre-action baseline for the state_changed assertion (only captured when the step actually
@@ -1492,6 +1510,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   if (COMPLETION_GATE_ENABLED && isNonIdempotent(step)) {
     const notebook = await openNotebook(ctx, page, null, uploadFileName(step, state.inputs, ctx.steps) || identityNeedle(step, state.inputs));
     completion = { baseline: await captureCompletionBaseline(page, notebook), sinceMs: Date.now(), attempted: true, notebook };
+    // The words the person typed as proof are read off the page afterwards: what the page said before is kept to compare.
+    if (notebook && hasTypedWords(step.validation && step.validation.effect)) notebook.blocksBefore = await readBlocks(page);
     // What the app already says is wrong, so the look after the plan's last step (or an upload) counts only what is new.
     if (proof.effectKind(step) === "upload" || step === ctx.lastActStep) {
       completion.sigBefore = await capturePreStepSignature(page).catch(() => null);
@@ -1666,7 +1686,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
         const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { capMs: RECHECK_CAP_MS }).catch(() => null);
         // "Nothing to check" passes verification, but it proves nothing about an action that threw: only a check that
         // was actually made and held lets a thrown action count as done. Otherwise the step goes on to recovery.
-        if (verdict2 && verdict2.pass && Array.isArray(verdict2.results) && verdict2.results.length) {
+        if (verdict2 && verdict2.pass && Array.isArray(verdict2.results) && verdict2.results.length
+            && !verdict2.results.some((r) => r.unchanged)) {
           emitVerifyResult(ctx, i, verdict2);
           const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
           await proveStep(ctx, state, step, i, { verify: verdict2, gate: gateV, preShot, notebook: completion.notebook });
@@ -3000,10 +3021,16 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
   // the target app was likely redesigned — emit a signal for the fleet dashboard.
   // This NEVER blocks: execution proceeds and per-step recovery still applies.
   // A plan that opens its start page itself (step 1 is navigate) is checked after that step: before it the tab is blank.
+  let driftNote = ""; // said only if the run then has trouble: on a run that went smoothly it is just noise (EZ-39)
   async function driftGate(page) {
     if (!(startFrom === 0 && structuralFingerprint && Array.isArray(structuralFingerprint.landmarks) && structuralFingerprint.landmarks.length)) return;
     try {
-      const verdict = await detectPreExecDrift(page, structuralFingerprint);
+      let verdict = await detectPreExecDrift(page, structuralFingerprint);
+      // A page still loading (a big app opened a moment ago) shows none of its landmarks yet: look again before saying so (EZ-39).
+      for (let again = 0; verdict.drift && again < 3; again++) {
+        await page.waitForTimeout(1500).catch(() => {});
+        verdict = await detectPreExecDrift(page, structuralFingerprint);
+      }
       if (verdict.drift) {
         t.emit("drift_detected", {
           total: verdict.total,
@@ -3015,10 +3042,9 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
         // BUILD-28(a): drift_detected used to be telemetry-only — reached the fleet dashboard
         // and stopped there, never the user running the skill. Route it through the same
         // warnings channel EXEC-36 adds below so it actually reaches execute_skill's response.
-        state.warnings.push(
-          `This app may have been redesigned since this workflow was recorded: ` +
-          `${verdict.missing} of the ${verdict.total} things this page showed back then are not on it now.`
-        );
+        driftNote = `This app may have been redesigned since this workflow was recorded: ` +
+          `${verdict.missing} of the ${verdict.total} things this page showed back then are not on it now.`;
+        state.warnings.push(driftNote);
       }
     } catch (_) { /* advisory gate never affects execution */ }
   }
@@ -3151,6 +3177,7 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
   resolveLaterProofs(state, ran);
   // Not after a dry run (nothing committed) or a popup answer that ended the workflow early.
   if (endedAt === null && !ctx.dryRun) await checkGoal(ctx, state, steps, stepPages, state.prevPage || startPage);
+  if (driftNote && state.recoveredSteps === 0) state.warnings = state.warnings.filter((w) => w !== driftNote);
 
   return {
     recoveredSteps: state.recoveredSteps, warnings: state.warnings, dryRunSkipped: state.dryRunSkipped,
@@ -3325,6 +3352,7 @@ function planTypesPassword(steps) {
 
 module.exports = {
   requestOnlyWeak, // exported for tests only
+  waitForPageToAnswer,
   spanBeforeIrreversible,
   markPick,
   mayAskPerson,

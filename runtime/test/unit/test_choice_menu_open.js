@@ -107,6 +107,24 @@ test("a suggestion is picked only when exactly one option contains the typed val
   } finally { await browser.close(); }
 });
 
+test("Enter that picked an offered option waits for the list and picks it (EZ-29)", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    // The list appears late, like a label list fetched after typing; a bare Enter sent first would pick nothing.
+    await page.setContent('<input role="combobox"><div id="l"></div><script>setTimeout(() => {' +
+      'document.getElementById("l").innerHTML = \'<div role="option" onclick="window.p=1">QA-EZ</div>\'; }, 700)</script>');
+    const step = { type: "keyboard_shortcut", value: "Enter", handler_hints: { suggestion_input: "label" } };
+    await HANDLERS.keyboard_shortcut(page, step, { label: "QA-EZ" });
+    assert.strictEqual(await page.evaluate(() => window.p), 1);
+    await page.evaluate(() => { window.p = 0; });
+    await HANDLERS.keyboard_shortcut(page, step, { label: "" });   // a box left empty picks nothing
+    assert.strictEqual(await page.evaluate(() => window.p), 0);
+  } finally { await browser.close(); }
+});
+
 test("a value recorded as a number must read back as a number", async () => {
   const { readExtractValue } = require("../../app/handlers");
   const loc = (t) => ({ innerText: async () => t });

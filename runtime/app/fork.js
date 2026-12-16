@@ -191,6 +191,10 @@ function decideUnknown(fork, probe, { loopDepth = 0 } = {}) {
 // "decision dialog" is: two or more buttons, not all of them plain dismiss labels, no input fields
 // (that is a form), and not a cookie/consent banner (those keep the known-pattern dismissal).
 const PURE_DISMISS = new Set(["close", "cancel", "dismiss", "no thanks", "not now", "skip", "later", "maybe later", "x", "×"]);
+// A step-by-step window (a wizard) is worked through with Next, never answered: not a decision. A Back / Go back alone
+// proves nothing ("Leave" / "Go back" is a question), and a window with a delete / pay / discard button is never a wizard.
+// Mirrors outcome_fork.py::has_wizard_nav.
+const WIZARD_FORWARD_RE = /^(next|next step)$/;
 const CONSENT_RE = /\b(cookie|cookies|consent|gdpr|privacy|accept all|reject all|manage preferences|onetrust)\b/i;
 
 // What an app shows while it is still working, in a status region or tray.
@@ -213,12 +217,17 @@ function isProgressSurface(probe) {
   return showsWork && labels.every((l) => PROGRESS_CONTROLS.has(norm(l)));
 }
 
+function isWizardWindow(labels) {
+  return labels.some((l) => WIZARD_FORWARD_RE.test(norm(l))) && !labels.some((l) => CONSEQUENTIAL_RE.test(l) || isIrreversibleLabel(l));
+}
+
 function isDecisionDialog(probe) {
   if (!probe || probe.native) return false;
   if (probe.hasFields) return false;
   const labels = probeLabelsRaw(probe);
   if (labels.length < 2) return false;
   if (CONSENT_RE.test([probe.title, probe.text, ...labels].join(" "))) return false;
+  if (isWizardWindow(labels)) return false;
   if (isProgressSurface(probe)) return false;
   return !labels.every((l) => PURE_DISMISS.has(norm(l)));
 }

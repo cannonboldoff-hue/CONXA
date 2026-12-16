@@ -2,6 +2,18 @@
   "_about": "One definition of 'is this surface asking the person to choose?', shared by the runtime (runtime/app/fork.js::isDecisionDialog) and the compiler (conxa_compile/compiler/outcome_fork.py::classify_dialog). Both test suites load this file, so the two implementations cannot drift. A surface is a decision only when it has no input fields, is not a native dialog, is not a cookie/consent banner, has two or more buttons, and those buttons are not all plain dismiss labels. Anything else -- a toast, a progress panel, a lone Cancel -- is not. Each case also carries the surface `class` (notice | obstruction | decision_benign | info_request | decision_consequential | native) that fork.js::classifySurface and outcome_fork.py::classify_surface must agree on, and `irreversible_labels` pins is_irreversible_label / isIrreversibleLabel (a popup with an irreversible-looking button is never answered by an agent). `live` and `progress` are optional probe flags: a toast or progress panel is a notice. `blocks` and `stops_when_left_open` are runtime-only: `blocks` is the measured page_scripts.js::dialogProbe fact (true | false | null/absent = could not tell, counts as blocking) and `stops_when_left_open` is whether fork.js::isBlockingDecision ends a run that finished with this surface still open. Words never turn a decision into a notice; only a measured `blocks: false` lets a run carry on past one.",
   "cases": [
     {
+      "name": "step-by-step window (wizard): Back / Next is worked through, not a decision",
+      "title": "Let's set up your space",
+      "message": "Choose how your space is managed.",
+      "buttons": [
+        "Back to Name your space",
+        "Team-managed space",
+        "Next"
+      ],
+      "decision": false,
+      "class": "obstruction"
+    },
+    {
       "name": "file exists: Replace / Keep both / Cancel",
       "title": "Upload options",
       "message": "report.pdf already exists in this location.",
@@ -219,6 +231,61 @@
       "decision": true,
       "class": "decision_benign",
       "stops_when_left_open": true
+    },
+    {
+      "name": "Delete / Go back is a question, not a wizard",
+      "title": "Delete this client?",
+      "message": "This removes all their files.",
+      "buttons": [
+        "Delete",
+        "Go back"
+      ],
+      "decision": true,
+      "class": "decision_consequential"
+    },
+    {
+      "name": "Discard / Back is a question, not a wizard",
+      "title": "Unsaved changes",
+      "message": "You have unsaved edits.",
+      "buttons": [
+        "Discard",
+        "Back"
+      ],
+      "decision": true,
+      "class": "decision_consequential"
+    },
+    {
+      "name": "Leave / Go back is a question, not a wizard",
+      "title": "Leave without saving?",
+      "message": "Your changes will be lost.",
+      "buttons": [
+        "Leave",
+        "Go back"
+      ],
+      "decision": true,
+      "class": "decision_benign"
+    },
+    {
+      "name": "Pay now / Back is a question, not a wizard",
+      "title": "Confirm payment",
+      "message": "Pay the invoice.",
+      "buttons": [
+        "Pay now",
+        "Back"
+      ],
+      "decision": true,
+      "class": "decision_consequential"
+    },
+    {
+      "name": "wizard still a wizard: Back to ... / Next",
+      "title": "Name your space",
+      "message": "Pick a name.",
+      "buttons": [
+        "Back to Projects",
+        "Next"
+      ],
+      "decision": false,
+      "class": "obstruction"
     }
   ],
   "irreversible_labels": [
