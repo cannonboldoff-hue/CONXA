@@ -36,14 +36,18 @@ export function SignInPane({
         ? `Couldn’t open ${session!.appName}.`
         : phase === 'unconfirmed'
           ? 'Couldn’t confirm you’re signed in yet.'
-          : `Waiting for you to sign in to ${session?.appName ?? ''}`
+          : session?.view
+            ? `${session.appName} is open`
+            : `Waiting for you to sign in to ${session?.appName ?? ''}`
   const detail = connected
     ? 'Stored on this computer only.'
     : phase === 'failed'
       ? 'Retry from the list, or skip and sign in later.'
       : phase === 'unconfirmed'
         ? 'Keep signing in, then click Done again — or Save anyway.'
-        : phase === 'waiting'
+        : phase === 'waiting' && session?.view
+          ? 'Click Close when you are done.'
+          : phase === 'waiting'
           ? 'Type any code the site sends you too, then click Done.'
           : null
 
@@ -85,7 +89,7 @@ export function SignInPane({
       </header>
       <div ref={regionRef} data-tour="signin-region" className="relative min-h-0 flex-1 bg-[#1a1a1a]">
         <div className="absolute inset-0 flex animate-in flex-col items-center justify-center gap-1.5 px-6 text-center fade-in duration-300 motion-reduce:animate-none">
-          <p className="text-sm text-[#a3a3a3]">{connected ? 'Browser closed.' : 'The sign-in page opens here.'}</p>
+          <p className="text-sm text-[#a3a3a3]">{connected ? 'Browser closed.' : session?.view ? 'The app opens here.' : 'The sign-in page opens here.'}</p>
         </div>
       </div>
     </section>

@@ -147,9 +147,9 @@ export const errorMessages: Record<string, string> = {
   branch_options_must_be_array: "Something went wrong saving this branch's options. Please try again.",
   branch_required_must_be_boolean: "Something went wrong saving this branch's settings. Please try again.",
   primary_selector_failed_quality_gates:
-    "The main selector can't be targeted reliably. Choose a different element or selector.",
+    "This step points at something on the page that can't be found reliably. Choose a different element.",
   fallback_selector_failed_quality_gates:
-    "One of the fallback selectors can't be targeted reliably. Edit or remove it.",
+    "One of this step's backup ways of finding its element can't be found reliably. Edit or remove it.",
   destructive_step_requires_non_none_wait_for:
     "This step performs an action that can't be undone, so it needs an outcome check that confirms it worked. Add one before saving.",
   destructive_step_requires_signals_anchors:

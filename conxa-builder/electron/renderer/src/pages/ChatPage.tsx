@@ -12,7 +12,7 @@ import { errorMessage } from '@/api/workflowApi'
 import { startChatRun } from '@/lib/chatRun'
 import { useRunStore } from '@/store/runStore'
 import { useRunQueue } from '@/store/runQueue'
-import { holdsTurn } from '@/lib/runQueue'
+import { claimRequest, holdsTurn, releaseRequest } from '@/lib/runQueue'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
@@ -95,15 +95,22 @@ export function ChatPage() {
       return
     }
     if (files?.read && !choseAutoApprove()) return
-    const read = files?.read ? (await readChatFiles(reply, files.paths)).values : {}
-    const values = { ...read, ...reply.inputs }
-    if (!chatId || !reply.missing.every((n) => values[n])) return
-    const flows = await qc.fetchQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false) })
-    const flow = flows.workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
-    if (!flow) return
-    // Another run is going: this one waits its turn and says so, instead of staying a card that did nothing (BUG-39).
-    if (holdsTurn(useRunStore.getState().active)) useRunQueue.getState().begin(itemId, chatId, [{ workflow: flow, inputs: values, askFirst: false }])
-    else startChatRun(qc, chatId, itemId, flow, values)
+    // One request, one run: a press of this card's own Run now that got in first, or one already started or queued, wins (EZ-58).
+    const taken = () => useRunStore.getState().active?.chat?.itemId === itemId || Boolean(useRunQueue.getState().queues[itemId])
+    if (taken() || !claimRequest(itemId)) return
+    try {
+      const read = files?.read ? (await readChatFiles(reply, files.paths)).values : {}
+      const values = { ...read, ...reply.inputs }
+      if (!chatId || !reply.missing.every((n) => values[n])) return
+      const flows = await qc.fetchQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false) })
+      const flow = flows.workflows.find((w) => w.skill === reply.skill && w.workspace_id === reply.workspace_id)
+      if (!flow || taken()) return
+      // Another run is going: this one waits its turn and says so, instead of staying a card that did nothing (BUG-39).
+      if (holdsTurn(useRunStore.getState().active)) useRunQueue.getState().begin(itemId, chatId, [{ workflow: flow, inputs: values, askFirst: false }])
+      else startChatRun(qc, chatId, itemId, flow, values)
+    } finally {
+      releaseRequest(itemId)
+    }
   }, [navigate, qc, chatId])
 
   const sendRun = useCallback(async (text: string, files?: string[]) => {

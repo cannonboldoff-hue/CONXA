@@ -20,7 +20,7 @@ import { ChevronRight, Trash2 } from 'lucide-react'
 import { AssertionEditorRows, describeWaitFor, hasInvalidAssertions, type AssertionDraft } from '@/components/validation/AssertionEditor'
 import { ElementFingerprintCard } from '@/components/ElementFingerprintCard'
 import { anchorRowsFromObjects, parseAnchorRows } from '@/lib/anchors'
-import { findUpdatedStep } from '@/lib/workflowViewerHelpers'
+import { findUpdatedStep, visualBboxState } from '@/lib/workflowViewerHelpers'
 
 // Same gradient-fill + ring depth treatment as PanelChrome (components/ui/panel-chrome.tsx),
 // layered onto Card's className rather than swapping the component itself — Card's
@@ -590,7 +590,7 @@ function buildStepPatch(step: StepEditorDTO, values: FormValues): Record<string,
       extract: {
         source: values.extract_source,
         // A table or list read keeps its shape: this form edits one value's source and pattern only.
-        ...(step.extract?.shape === 'rows' ? { shape: 'rows', max_rows: step.extract.max_rows ?? 50, ...(step.extract.below_heading ? { below_heading: true } : {}), ...(step.extract.whole_list ? { whole_list: true, rows_selector: step.extract.rows_selector } : {}) } : {}),
+        ...(step.extract?.shape === 'rows' ? { shape: 'rows', max_rows: step.extract.max_rows ?? 50, ...(step.extract.button_classes?.length ? { button_classes: step.extract.button_classes } : {}), ...(step.extract.below_heading ? { below_heading: true } : {}), ...(step.extract.whole_list ? { whole_list: true, rows_selector: step.extract.rows_selector } : {}) } : {}),
         ...(step.extract?.column ? { column: step.extract.column } : {}),
         ...(values.extract_source === 'attribute' ? { attribute: values.extract_attribute.trim() } : {}),
         ...(values.extract_pattern.trim() ? { pattern: values.extract_pattern.trim() } : {}),
@@ -674,6 +674,7 @@ export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
   const patchIndex = parentStepIndex ?? step?.step_index ?? 0
   const methods = useForm<FormValues>({ defaultValues: step ? defaultsFromStep(step) : emptyForm })
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const bbox = step ? visualBboxState(step) : null
 
   // Re-sync from the server whenever `step` gets a new reference — but only when the form has
   // no unsaved edits. `step` (HumanEditPage's currentStep) is re-derived from the workflow query
@@ -840,9 +841,10 @@ export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
               {...methods.register('intent')}
             />
             {step.intent && step.intent.trim() !== methods.getValues('intent').trim() ? (
-              <p className="text-muted-foreground font-mono text-xs">
-                Machine intent: {step.intent}
-              </p>
+              <details className="text-muted-foreground text-xs">
+                <summary>Technical details</summary>
+                <p className="font-mono">Machine intent: {step.intent}</p>
+              </details>
             ) : null}
           </div>
           {isCheckStep ? (
@@ -1275,6 +1277,11 @@ export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-2 pt-3">
+      {bbox ? (
+        <p className="text-muted-foreground text-xs" title={bbox.title}>
+          bbox {bbox.label}
+        </p>
+      ) : null}
       {actionHasSelectors && !hideSelectorTools ? (
         <div className="grid gap-2">
           <div className="flex items-center justify-between gap-2">

@@ -29,13 +29,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Check, KeyRound, Loader2, MoreHorizontal, Pencil, RotateCw, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
+import { Check, KeyRound, Loader2, LogIn, MoreHorizontal, Pencil, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
 
 type AppState = 'idle' | 'launching' | 'waiting' | 'unconfirmed' | 'captured' | 'failed'
 
 /** What the group page's browser pane shows while one app's sign-in window is open. */
 /** `runId` is set when the sign-in is a view in Studio's browser panel rather than its own window. */
-export type SignInSession = { appName: string; loginUrl: string; phase: 'launching' | 'waiting' | 'unconfirmed' | 'failed'; runId?: string }
+export type SignInSession = { appName: string; loginUrl: string; phase: 'launching' | 'waiting' | 'unconfirmed' | 'failed'; runId?: string; view?: boolean }
 
 /** Edit-in-place dialog for a group app's name/login URL/success URL. */
 function EditAppDialog({
@@ -245,8 +245,21 @@ export function GroupAuthWizard({
   const onSessionRef = useRef(onSession)
   onSessionRef.current = onSession
 
+  // Leaving the page closes a sign-in still waiting for the person: its view shows only here, so nothing else could
+  // close it (EZ-07). Not while Done is being checked; that finishes on its own.
+  const openRef = useRef<string | null>(null)
+  const goneRef = useRef(false)
+  useEffect(() => {
+    goneRef.current = false
+    return () => {
+      goneRef.current = true
+      if (openRef.current) cancelGroupAppAuth(openRef.current).catch(() => {})
+      openRef.current = null
+    }
+  }, [])
+
   const startMut = useMutation({
-    mutationFn: async (appId: string) => {
+    mutationFn: async ({ appId, view }: { appId: string; view?: boolean }) => {
       let rect: WindowRect | undefined
       // With the browser panel the sign-in is drawn into the page's pane — no screen rect needed.
       if (getWindowRect && !panelAvailable) {
@@ -256,14 +269,19 @@ export function GroupAuthWizard({
       }
       // Only a host page (getWindowRect) has a region for the panel's view; inside a dialog the
       // view would be hidden for the dialog's whole life, so there the sign-in keeps its window.
-      return startGroupAppAuth(groupId, appId, rect, Boolean(getWindowRect))
+      return startGroupAppAuth(groupId, appId, rect, Boolean(getWindowRect), view)
     },
-    onMutate: (appId) => {
+    onMutate: ({ appId }) => {
       setActiveAppId(appId)
       setAppState('launching')
       setError('')
     },
     onSuccess: (data) => {
+      if (goneRef.current) {
+        cancelGroupAppAuth(data.session_id).catch(() => {})
+        return
+      }
+      openRef.current = data.session_id
       setSessionId(data.session_id)
       setEmbedded(Boolean(data.embedded))
       setAppState('waiting')
@@ -274,8 +292,14 @@ export function GroupAuthWizard({
     },
   })
 
+  // "Open": the browser only shows the app with its saved sign-in, so it is closed, never finished.
+  const viewing = Boolean(startMut.variables?.view)
+
   const finishMut = useMutation({
     mutationFn: (force?: boolean) => finishGroupAppAuth(sessionId!, groupId, activeAppId!, force),
+    onMutate: () => {
+      openRef.current = null
+    },
     onSuccess: (data) => {
       // P0 (Application Authentication Recording): a failed self-test does NOT end the
       // session — the login window is still open server-side, so stay in `waiting` with the
@@ -283,6 +307,8 @@ export function GroupAuthWizard({
       // `confirmed: true` response (learned + self-tested, or force-saved, or the browser was
       // already closed) means the session actually ended.
       if (!data.confirmed) {
+        if (goneRef.current) cancelGroupAppAuth(sessionId!).catch(() => {})
+        else openRef.current = sessionId
         setAppState('unconfirmed')
         setError(data.reason)
         return
@@ -302,6 +328,8 @@ export function GroupAuthWizard({
       }
     },
     onError: (e: Error) => {
+      if (goneRef.current) cancelGroupAppAuth(sessionId!).catch(() => {})
+      else openRef.current = sessionId
       setAppState('failed')
       setError(e.message)
     },
@@ -325,6 +353,10 @@ export function GroupAuthWizard({
     // A poll that starts erroring while `retry: false` is set freezes `recStatusQ.data` at its
     // last good value forever — without this, the card would stay stuck on "waiting" with
     // nothing to break out of it.
+    if (viewing && (recStatusQ.isError || recStatusQ.data?.browser_open === false)) {
+      skip()
+      return
+    }
     if (recStatusQ.isError) {
       finishMut.mutate(undefined)
       return
@@ -348,9 +380,9 @@ export function GroupAuthWizard({
   const phase = appState === 'launching' || appState === 'waiting' || appState === 'unconfirmed' || appState === 'failed' ? appState : null
   useEffect(() => {
     const runId = embedded && sessionId ? sessionId : undefined
-    onSessionRef.current?.(activeApp && phase ? { appName: activeApp.name, loginUrl: activeApp.login_url, phase, runId } : null)
+    onSessionRef.current?.(activeApp && phase ? { appName: activeApp.name, loginUrl: activeApp.login_url, phase, runId, view: viewing } : null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeApp?.name, activeApp?.login_url, phase, embedded, sessionId])
+  }, [activeApp?.name, activeApp?.login_url, phase, embedded, sessionId, viewing])
 
   const autoStartedRef = useRef(false)
   useEffect(() => {
@@ -358,17 +390,18 @@ export function GroupAuthWizard({
     if (autoStartedRef.current || !statusQ.data) return
     autoStartedRef.current = true
     const first = statusQ.data.apps.find((a) => a.state !== 'ready' && (!appIds || appIds.includes(a.id)))
-    if (first) startMut.mutate(first.id)
+    if (first) startMut.mutate({ appId: first.id })
     onAutoStarted?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, statusQ.data])
 
   function retry(appId: string) {
-    startMut.mutate(appId)
+    startMut.mutate({ appId, view: viewing })
   }
 
   function skip() {
     if (sessionId) cancelGroupAppAuth(sessionId).catch(() => {})
+    openRef.current = null
     setActiveAppId(null)
     setAppState('idle')
     setSessionId(null)
@@ -455,15 +488,30 @@ export function GroupAuthWizard({
                 ) : isExpired || isFailed || isUnconfirmed ? (
                   <ShieldAlert className="size-3.5" />
                 ) : (
-                  <ShieldCheck className="size-3.5" />
+                  // Not signed in: never a shield with a tick, which reads as "verified".
+                  <LogIn className="size-3.5" />
                 )}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[#e8e6e3]">{app.name}</p>
-                <p className="truncate font-mono text-[11px] text-[#8e8e8e]" title={app.login_url}>{app.login_url.replace(/^https?:\/\//, '')}</p>
+                {/* State in words, not only the glyph's colour; the full sign-in address is in the tooltip. */}
+                <p className="truncate text-xs text-[#8e8e8e]" title={app.login_url}>
+                  {isExpired ? 'Sign-in expired' : isUnverified ? 'Not confirmed' : isReady ? 'Signed in' : 'Not signed in'}
+                  {' · '}
+                  {app.login_url.replace(/^https?:\/\//, '').split(/[/?#]/)[0]}
+                </p>
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                {isUnverified ? (
+                {isReady && editable ? (
+                  <>
+                    <Button size="sm" variant="outline" aria-label={`Check ${app.name}`} disabled={isChecking} onClick={() => checkMut.mutate(app.id)}>
+                      {isChecking ? <Loader2 className="size-3.5 animate-spin" /> : 'Check'}
+                    </Button>
+                    <Button size="sm" variant="outline" aria-label={`Open ${app.name}`} disabled={!!activeAppId || isChecking} onClick={() => startMut.mutate({ appId: app.id, view: true })}>
+                      Open
+                    </Button>
+                  </>
+                ) : isUnverified ? (
                   <>
                     <Button
                       size="sm"
@@ -474,7 +522,7 @@ export function GroupAuthWizard({
                       {isChecking ? <Loader2 className="size-3.5 animate-spin" /> : 'Check now'}
                     </Button>
                     {/* A session that cannot be confirmed may be dead: sign-in is one click away, not only in the menu (UX-20). */}
-                    <Button size="sm" variant="outline" disabled={!!activeAppId || isChecking} onClick={() => startMut.mutate(app.id)}>
+                    <Button size="sm" variant="outline" disabled={!!activeAppId || isChecking} onClick={() => startMut.mutate({ appId: app.id })}>
                       Sign in again
                     </Button>
                   </>
@@ -483,6 +531,8 @@ export function GroupAuthWizard({
                     <Button size="sm" variant="outline" onClick={skip}>Skip</Button>
                     <Button size="sm" onClick={() => retry(app.id)}>Retry</Button>
                   </>
+                ) : isActive && viewing && appState === 'waiting' ? (
+                  <Button size="sm" variant="outline" onClick={skip}>Close</Button>
                 ) : isActive && (appState === 'waiting' || isUnconfirmed) ? (
                   // Not disabled — a stuck poll (see the auto-finish effect above) must never
                   // trap the user with no way out of "waiting" other than force-quitting Chromium.
@@ -504,7 +554,7 @@ export function GroupAuthWizard({
                     <Loader2 className="size-3.5 animate-spin" /> Launching…
                   </Button>
                 ) : (
-                  <Button size="sm" variant="outline" onClick={() => startMut.mutate(app.id)} disabled={!!activeAppId}>
+                  <Button size="sm" variant="outline" onClick={() => startMut.mutate({ appId: app.id })} disabled={!!activeAppId}>
                     {isExpired ? 'Reconnect' : 'Sign in'}
                   </Button>
                 )}
@@ -516,18 +566,9 @@ export function GroupAuthWizard({
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent align="end" className="w-44 p-1">
-                      {/* Recheck: same headless probe as "Check now", for an already-verified
-                          ready session, which has no other way to be re-probed on demand.
-                          isUnverified already has "Check now" in the primary slot, and
-                          isExpired has "Reconnect", so neither gets it here. */}
-                      {isReady && !isUnverified && (
-                        <MenuItem icon={<RotateCw />} disabled={isChecking} onSelect={() => { setMenuAppId(null); checkMut.mutate(app.id) }}>
-                          Check sign-in
-                        </MenuItem>
-                      )}
                       {isReady && (
                         // A session that can't be confirmed may be dead; sign-in must always be reachable.
-                        <MenuItem icon={<ShieldCheck />} disabled={!!activeAppId} onSelect={() => { setMenuAppId(null); startMut.mutate(app.id) }}>
+                        <MenuItem icon={<ShieldCheck />} disabled={!!activeAppId} onSelect={() => { setMenuAppId(null); startMut.mutate({ appId: app.id }) }}>
                           Reconnect
                         </MenuItem>
                       )}
@@ -544,7 +585,10 @@ export function GroupAuthWizard({
             </div>
             {/* Row 2: contextual status, indented under the name */}
             <div className="pl-11 empty:hidden">
-              {isActive && appState === 'waiting' && !finishMut.isPending && (
+              {isActive && viewing && appState === 'waiting' && (
+                <p className="mt-2 text-xs text-[#a3a3a3]">Opened with your saved sign-in. Click Close when you are done.</p>
+              )}
+              {isActive && !viewing && appState === 'waiting' && !finishMut.isPending && (
                 <p className="mt-2 text-xs text-[#a3a3a3]">
                   Finish signing in in the browser window, including any code or extra step the site shows you, then click Done once your app has opened.
                 </p>
@@ -572,7 +616,13 @@ export function GroupAuthWizard({
               )}
               {isUnverified && (
                 <p className="mt-1.5 text-xs text-zinc-400">
-                  {app.check_note || (app.checked_at ? `Last checked ${agoText(app.checked_at)}.` : 'Not checked yet.')} Check now to confirm.
+                  {app.check_note || (app.checked_at ? `Last checked ${agoText(app.checked_at)}.` : 'Not checked yet.')} {editable ? 'Check' : 'Check now'} to confirm.
+                  {editable && (
+                    // A session that cannot be confirmed may be dead: sign-in stays one click away (UX-20).
+                    <button type="button" disabled={!!activeAppId} className="ml-1.5 underline underline-offset-2 hover:text-[#e8e6e3]" onClick={() => startMut.mutate({ appId: app.id })}>
+                      Sign in again
+                    </button>
+                  )}
                 </p>
               )}
               {/* Amber, not red: the sign-in itself worked and is saved — it is the success URL that is suspect. */}
@@ -582,7 +632,7 @@ export function GroupAuthWizard({
                   {/* One click fixes it: a Done on the signed-in page teaches Conxa that page. Typing the
                       address (the technical "success URL") stays one step further, in Edit. */}
                   <div className="mt-1.5 flex flex-wrap items-center gap-3">
-                    <Button size="sm" variant="outline" disabled={!!activeAppId} onClick={() => startMut.mutate(app.id)}>
+                    <Button size="sm" variant="outline" disabled={!!activeAppId} onClick={() => startMut.mutate({ appId: app.id })}>
                       Sign in again
                     </Button>
                     {editable && (

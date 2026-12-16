@@ -1,6 +1,6 @@
 import { getDemo } from '@/lib/tourScripts'
 import { tourActive, useTourStore } from '@/store/tourStore'
-import { flowContinueAfterSignIn } from '@/api/conversationApi'
+import { flowContinueAfterSignIn, listLifecycles } from '@/api/conversationApi'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -21,6 +21,9 @@ import { WorkflowTestRow } from '@/components/WorkflowTests'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { CompilePanel } from '@/components/CompilePanel'
 import { WorkflowStageBadge } from '@/components/StagePath'
+import { StatusGlyph } from '@/components/shell/StatusGlyph'
+import { Badge } from '@/components/ui/badge'
+import type { StatusKind } from '@/lib/status'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -198,6 +201,8 @@ function WorkflowRow({
 }) {
   const navigate = useNavigate()
   const compileRun = useCompileStore((s) => s.run)
+  // The same words as the sidebar and chat; the stage badge is only the fallback until this answers.
+  const lifecycle = useQuery({ queryKey: ['lifecycles'], queryFn: listLifecycles, retry: false }).data?.lifecycles[wf.id]
   const [recordOpen, setRecordOpen] = useState(false)
   const [rerecordConfirmOpen, setRerecordConfirmOpen] = useState(false)
   const [recompileConfirmOpen, setRecompileConfirmOpen] = useState(false)
@@ -246,7 +251,14 @@ function WorkflowRow({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <p className="truncate text-sm font-medium text-white">{wf.name}</p>
-              <WorkflowStageBadge stage={wf.stage} />
+              {lifecycle?.note ? (
+                <Badge variant="outline" className="min-w-0 shrink gap-1 text-[10px] font-medium text-zinc-300">
+                  <StatusGlyph kind={lifecycle.glyph as StatusKind} />
+                  <span className="truncate" title={lifecycle.note}>{lifecycle.note}</span>
+                </Badge>
+              ) : (
+                <WorkflowStageBadge stage={wf.stage} />
+              )}
             </div>
             {(usedApps.length > 0 || unclaimed.length > 0) && (
               <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -481,12 +493,12 @@ export function GroupPage() {
               <span className="text-xs text-[#8e8e8e]">No apps yet</span>
             )}
             <div className="flex shrink-0 items-center gap-1">
-              {group.apps.length > 0 && (
+              {auth.apps_authenticated > 0 && (
                 <Button
                   size="sm"
                   variant="ghost"
                   title="Re-probe every connected app's session right now"
-                  className="text-[#8e8e8e] hover:text-[#e8e6e3]"
+                  className="text-[#e8e6e3]"
                   disabled={checkAllMut.isPending}
                   onClick={() => checkAllMut.mutate()}
                 >
@@ -505,6 +517,7 @@ export function GroupPage() {
               <p className="px-3 py-6 text-sm text-[#8e8e8e]">Add the apps this group's workflows use — you'll sign in to each one once.</p>
             ) : (
               <GroupAuthWizard
+                key={group.id}
                 groupId={group.id}
                 onAllAuthenticated={refresh}
                 editable

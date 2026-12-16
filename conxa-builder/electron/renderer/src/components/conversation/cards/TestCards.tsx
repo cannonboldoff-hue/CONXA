@@ -54,6 +54,7 @@ function useAction(threadId: string) {
       qc.invalidateQueries({ queryKey: ['lifecycle', wf] })
       qc.invalidateQueries({ queryKey: ['lifecycles'] })
       qc.invalidateQueries({ queryKey: ['workflows'] })
+      qc.invalidateQueries({ queryKey: ['my-workflows'] })   // Approve puts the workflow on this computer: its list is 5 minutes stale otherwise (EZ-35)
     }
   }
   return { busy, run }
@@ -262,14 +263,18 @@ export function TestRunCard({ threadId, item }: CardProps) {
   )
 
   if (state === 'running') {
+    // The engine opened a sign-in window and is waiting for the person (EZ-24): say which app, not "Getting ready".
+    const signIn = Array.isArray(item.waiting_sign_in) ? (item.waiting_sign_in as { name: string; host?: string }[]) : null
+    const signInWhere = signIn?.length ? signIn.map((a) => (a.host ? `${a.name} (${a.host})` : a.name)).join(' and ') : 'the app'
     return (
       <CardShell
         glyph="run"
         title={auto ? `Re-testing · attempt ${attempt}` : 'Test running'}
-        meta={`${!rows.length ? 'Getting ready' : total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}${item.guard ? ' · pausing before steps that can’t be undone' : ''}`}
+        meta={`${signIn ? 'Waiting for you to sign in' : !rows.length ? 'Getting ready' : total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}${item.guard ? ' · pausing before steps that can’t be undone' : ''}`}
         footer={<Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestStop(wf))}>Stop test</Button>}
       >
-        {!rows.length && <p role="status" className="text-[var(--text-secondary)]">Building a fresh test copy and opening the page. This can take a minute.</p>}
+        {signIn && <p role="status" className="text-[var(--text-secondary)]">Please sign in to {signInWhere} in the browser window that just opened. The test carries on by itself when you are done.</p>}
+        {!signIn && !rows.length && <p role="status" className="text-[var(--text-secondary)]">Building a fresh test copy and opening the page. This can take a minute.</p>}
         {rowList}
         <p className="mt-3 text-xs text-[var(--text-meta)]">Clicking in the page while it runs can throw the test off.</p>
       </CardShell>

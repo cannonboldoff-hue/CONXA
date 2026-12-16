@@ -15,7 +15,7 @@ import { startChatRun } from '@/lib/chatRun'
 import { givenInputs } from '@/lib/runLog'
 import { useRunStore } from '@/store/runStore'
 import { useRunQueue, type Queue } from '@/store/runQueue'
-import { holdsTurn } from '@/lib/runQueue'
+import { holdsTurn, requestStarting } from '@/lib/runQueue'
 import { cutShort } from '@/lib/runMarks'
 import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
@@ -87,6 +87,8 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   // A request a newer one replaced, that never ran, leaves no empty "Run now" box behind (T-UX-03, T-UX-16).
   if (!newest && !ran && active?.chat?.itemId !== itemId && !cutShort(itemId)) return null
   const run = (inputs: Record<string, string>) => {
+    // "Auto approve" is already starting this very request (reading its files): a second press must not run it twice (EZ-58).
+    if (requestStarting(itemId)) return setProblem('This is already starting. Give it a moment.')
     if (chatId) startChatRun(qc, chatId, itemId, found, inputs)
   }
   const here = active?.chat?.itemId === itemId

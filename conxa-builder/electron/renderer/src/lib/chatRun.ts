@@ -8,9 +8,14 @@ import { useThreadStore } from '@/store/threadStore'
 /** A run shown on one chat card. If it works, its browser closes and the chat keeps a summary; a failed one stays to be read. */
 export function startChatRun(qc: QueryClient, chatId: string, itemId: string, workflow: MyWorkflow, inputs: Record<string, string>) {
   const onSuccess = async ({ message }: { message: string }) => {
-    await finishRun()
-    await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message), givenInputs(workflow.inputs, inputs)), itemId)
-    await useThreadStore.getState().load(`chat:${chatId}`)
+    // The summary goes into the chat first: put away before it, the card showed a live "Run now" for a moment and a press
+    // there ran the request a second time (EZ-58). The run keeps its turn until its chat has the result (BUG-54).
+    try {
+      await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message), givenInputs(workflow.inputs, inputs)), itemId)
+      await useThreadStore.getState().load(`chat:${chatId}`)
+    } finally {
+      await finishRun()
+    }
   }
   const onReplaced = async ({ reason, message }: { reason?: string; message: string }) => {
     await runChatNote(chatId, `${workflow.name} didn’t finish. ${reason || message}`, itemId)

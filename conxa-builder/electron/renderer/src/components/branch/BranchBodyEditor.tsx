@@ -296,9 +296,10 @@ function BranchBodyStepRow({
               className="h-8 text-sm"
             />
             {nestedStep.intent && nestedStep.intent.trim() !== intent.trim() ? (
-              <p className="text-muted-foreground font-mono text-xs">
-                Machine intent: {nestedStep.intent}
-              </p>
+              <details className="text-muted-foreground text-xs">
+                <summary>Technical details</summary>
+                <p className="font-mono">Machine intent: {nestedStep.intent}</p>
+              </details>
             ) : null}
           </div>
           <div className="grid gap-1">

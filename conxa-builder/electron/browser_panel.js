@@ -229,11 +229,30 @@ async function _ensureGeometry(run, tab) {
   return { ok: fits(live), live };
 }
 
+// The first run after an app start has no pane rect yet: the renderer reports it only once its slide-in ends,
+// and not at all while a dialog covers the pane, so a run's first step can find its page 0x0 (EZ-60). It waits
+// for the report; if none comes (and the window is not minimized) the page is sized from the window and kept
+// hidden (run.parked), as a hidden view keeps its bounds, until the renderer reports the real rect.
+const PANE_RECT_WAIT_MS = 2500; // under the runtime's 5 s control-call timeout
+async function _awaitPaneRect(run) {
+  const until = Date.now() + PANE_RECT_WAIT_MS;
+  const minimized = () => _minimized || !!(_win && _win.isMinimized?.());
+  while (!run.rect && !minimized() && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+  if (run.rect || minimized() || !run.activeTabId) return;
+  const b = _win && !_win.isDestroyed?.() && _win.getContentBounds?.();
+  if (!b || !(b.width > 0 && b.height > 0)) return;
+  const width = Math.min(600, Math.round(b.width / 2));
+  run.rect = { x: b.width - width, y: 0, width, height: b.height };
+  run.parked = true;
+  _layout(run, run.activeTabId, run.rect);
+}
+
 // Control-channel op "ensure_geometry": every tab of the run, not just the shown one, because a step
 // runs on the tab it was recorded on and that tab may be hidden.
 async function ensureGeometry(runId) {
   const run = _runs.get(runId);
   if (!run) throw new Error(`browser_panel: no run ${runId}`);
+  if (!run.rect && run.viewport) await _awaitPaneRect(run);
   const check = () => Promise.all(run.tabs.map((t) => _ensureGeometry(run, t)));
   let results = await check();
   if (!results.every((r) => r.ok) && run.rect && run.activeTabId) {
@@ -880,6 +899,7 @@ function setActiveBounds(runId, tabId, rect) {
   _paneHidden = false;
   _lastRect = rect;
   run.rect = rect;
+  run.parked = false;
   for (const [id, r] of _runs) if (id !== runId) _hideRun(r);
   _layout(run, tabId, rect);
 }
@@ -907,10 +927,15 @@ function _layout(run, tabId, rect) {
   }
   for (const t of run.tabs) {
     t.view.setBounds(shown);
-    if (t.id === tabId && !_paneHidden) t.view.setVisible(true); else _hideView(t.view);
+    if (t.id === tabId && !_paneHidden && !run.parked) { t.view.setVisible(true); t.drawn = true; continue; }
+    // A view hidden before it was ever shown never gets its size from Chromium: its page reads 0 wide however its bounds
+    // are set (probe, Electron 42; EZ-60 on the first run after a start). Shown once, in the same tick, it keeps the size
+    // when hidden afterwards, and nothing is drawn.
+    if (!t.drawn) { t.view.setVisible(true); t.drawn = true; }
+    _hideView(t.view);
   }
   run.activeTabId = tabId;
-  run.shownRect = _paneHidden ? null : shown;
+  run.shownRect = _paneHidden || run.parked ? null : shown;
   _layoutShield(run, run.tabs.find((t) => t.id === tabId), run.shownRect);
 }
 

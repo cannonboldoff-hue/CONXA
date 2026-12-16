@@ -56,6 +56,8 @@ const ANSI_RE = /\x1b\[[0-9;]*[A-Za-z]/g
 // English. Checked as substring matches against the cause text, in order, first match wins.
 const CAUSE_PATTERNS: Array<[RegExp, string]> = [
   [/Executable doesn't exist/i, 'The test browser isn’t installed. Restarting Conxa should install it automatically.'],
+  // Before the timeout line: a covered click also ends in "Timeout ...ms exceeded", but the cause is the cover.
+  [/Another element was covering|intercepts pointer events/i, 'Something on the page was covering the button, so the click couldn’t land. A notice or pop-up may be in the way.'],
   [/Timeout \d+ms exceeded/i, 'The page didn’t respond in time.'],
   [/net::ERR_NAME_NOT_RESOLVED/i, 'That website’s address couldn’t be found. Check the URL.'],
   [/net::ERR_CONNECTION|net::ERR_INTERNET_DISCONNECTED/i, 'Couldn’t connect to the website. Check your internet connection.'],

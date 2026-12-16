@@ -231,7 +231,8 @@ export function RecordingCard({ threadId, item }: CardProps) {
               : `Recording everything you do in ${inPanel ? 'the browser on the right' : 'the browser window'}${item.host ? ` · ${String(item.host)}` : ''}`}
           </p>
           {last && <p className="mt-1 text-xs text-[var(--text-secondary)]">Last: {last.text}</p>}
-          {warnings.map((w) => {
+          {/* A captured step means the start page showed: its "slow to open" warning is over (EZ-14). */}
+          {warnings.filter((w) => count === 0 || !/Timeout \d+ms exceeded/i.test(w)).map((w) => {
             const plain = plainRecordingWarning(w)
             return (
               <div key={w}>

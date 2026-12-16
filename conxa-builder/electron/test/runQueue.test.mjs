@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { holdsTurn, nextStep } from '../renderer/src/lib/runQueue.ts'
+import { claimRequest, holdsTurn, nextStep, releaseRequest, requestStarting } from '../renderer/src/lib/runQueue.ts'
 
 const item = (state = 'waiting', over = {}) => ({ state, askFirst: false, pressed: true, ...over })
 const line = (items, over = {}) => ({ finished: false, asking: false, items, ...over })
@@ -45,4 +45,13 @@ test('a run still keeps its turn until its own chat has its result (BUG-54)', ()
   assert.equal(holdsTurn(run({})), true) // worked: its note and browser are not yet put away
   assert.equal(holdsTurn(run({ chat: undefined })), false) // no chat waits for it
   assert.equal(holdsTurn(run({ result: { ok: false } })), false) // failed or stopped: the next may start (BUG-29)
+})
+
+test('one chat request is started once: a second claim is refused until the first is released (EZ-58)', () => {
+  assert.equal(claimRequest('r1'), true)
+  assert.equal(requestStarting('r1'), true)
+  assert.equal(claimRequest('r1'), false)
+  assert.equal(claimRequest('r2'), true)
+  releaseRequest('r1'); releaseRequest('r2')
+  assert.equal(requestStarting('r1'), false)
 })

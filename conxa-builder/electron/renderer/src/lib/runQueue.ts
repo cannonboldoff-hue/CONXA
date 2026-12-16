@@ -24,3 +24,10 @@ export function nextStep(line: Line, busy: boolean): Next {
   if (line.items[index].askFirst && !line.items[index].pressed) return { do: 'press' }
   return busy ? { do: 'wait' } : { do: 'start', index }
 }
+
+/** Chat requests whose run is being started by "Auto approve" but is not on screen yet (it may be reading attached files).
+ *  A press of that card's "Run now" in this gap must not start a second run of the same request (EZ-58). */
+const starting = new Set<string>()
+export const claimRequest = (id: string): boolean => (starting.has(id) ? false : Boolean(starting.add(id)))
+export const releaseRequest = (id: string) => void starting.delete(id)
+export const requestStarting = (id: string) => starting.has(id)

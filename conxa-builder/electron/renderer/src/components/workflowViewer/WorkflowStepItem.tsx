@@ -4,8 +4,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { stepTypeColor } from '@/lib/status'
 import type { StepEditorDTO } from '@/types/workflow'
-import { BoxSelect, GitBranch, GripVertical, Repeat, Trash2 } from 'lucide-react'
-import { compactStepLabel, visualBboxState, type BboxState } from '@/lib/workflowViewerHelpers'
+import { GitBranch, GripVertical, Repeat, Trash2 } from 'lucide-react'
+import { compactStepLabel } from '@/lib/workflowViewerHelpers'
 
 type WorkflowStepItemProps = {
   step: StepEditorDTO
@@ -39,7 +39,6 @@ export function WorkflowStepItem({
   onDragEnd,
   onMove,
 }: WorkflowStepItemProps) {
-  const bboxState = visualBboxState(step)
 
   const selectStep = () => onSelect(step.step_index)
   const onRowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -106,9 +105,8 @@ export function WorkflowStepItem({
               </span>
             ) : null}
           </span>
-          {bboxState || step.branch_summary || step.for_each_summary ? (
+          {step.branch_summary || step.for_each_summary ? (
             <span className="mt-1.5 flex flex-wrap gap-1.5">
-              {bboxState ? <VisualBboxBadge state={bboxState} /> : null}
               {step.branch_summary ? <BranchSummaryBadge summary={step.branch_summary} /> : null}
               {step.for_each_summary ? <ForEachSummaryBadge summary={step.for_each_summary} /> : null}
             </span>
@@ -169,25 +167,6 @@ function ForEachSummaryBadge({ summary }: { summary: NonNullable<import('@/types
         Runs its {summary.step_count} nested step{summary.step_count === 1 ? '' : 's'} once per item from{' '}
         {source}, up to {summary.max_iterations ?? '?'} times. Nothing was deleted — expand below to see them.
       </TooltipContent>
-    </Tooltip>
-  )
-}
-
-function VisualBboxBadge({ state }: { state: BboxState }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className={cn(
-            'inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-[0.65rem] leading-none',
-            state.usable ? 'border-sky-400/20 bg-sky-400/[0.06] text-sky-300/90' : 'border-white/8 bg-white/[0.02] text-zinc-500',
-          )}
-        >
-          <BoxSelect className="size-3 shrink-0" aria-hidden />
-          <span className="min-w-0 truncate">bbox {state.label}</span>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="top">{state.title}</TooltipContent>
     </Tooltip>
   )
 }

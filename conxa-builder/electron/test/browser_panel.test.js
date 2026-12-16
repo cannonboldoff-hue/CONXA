@@ -58,10 +58,10 @@ class FakeView {
       throw new TypeError("options.webPreferences must be an object");
     }
     if (opts.webContents && opts.webContents.failView) throw new Error("view could not be made");
-    this.webContents = opts.webContents || new FakeWebContents(); this.bounds = null; this.visible = true;
+    this.webContents = opts.webContents || new FakeWebContents(); this.bounds = null; this.visible = true; this.visibleLog = [];
   }
   setBounds(b) { this.bounds = b; }
-  setVisible(v) { this.visible = v; }
+  setVisible(v) { this.visible = v; this.visibleLog.push(v); }
 }
 
 const realLoad = Module._load;
@@ -382,6 +382,52 @@ test("ensure_geometry repairs every tab of the run, hidden ones too, and says wh
 });
 
 const FIT = { width: 1280, height: 720, fit: "width" };
+
+test("ensure_geometry on a run the renderer has not reported yet waits for the pane rect (EZ-60)", async () => {
+  const { tabId } = panel.newView("norect-wait", { kind: "record", viewport: FIT });
+  const view = lastPage();
+  assert.strictEqual(view.bounds.width, 0, "a run has no size before the renderer reports");
+  setTimeout(() => panel.setActiveBounds("norect-wait", tabId, { x: 10, y: 20, width: 640, height: 600 }), 120);
+  const t0 = Date.now();
+  await panel.ensureGeometry("norect-wait");
+  assert.ok(Date.now() - t0 < 1500, "it did not sit out the whole wait once the rect arrived");
+  assert.ok(view.bounds.x === 10 && view.bounds.width === 640 && view.bounds.height > 0);
+  assert.strictEqual(view.visible, true);
+});
+
+test("ensure_geometry with no report at all sizes the page from the window and keeps it hidden (EZ-60)", async () => {
+  const { tabId } = panel.newView("norect-none", { kind: "record", viewport: FIT });
+  const view = lastPage();
+  win.getContentBounds = () => ({ x: 0, y: 0, width: 1280, height: 800 });
+  try { await panel.ensureGeometry("norect-none"); } finally { delete win.getContentBounds; }
+  assert.ok(view.bounds.x === 680 && view.bounds.width === 600 && view.bounds.height > 0, "the page has a real size, so its width is not 0");
+  assert.strictEqual(view.visible, false, "and it stays hidden until the renderer reports where the pane is");
+  panel.setActiveBounds("norect-none", tabId, { x: 0, y: 0, width: 640, height: 600 });
+  assert.strictEqual(view.visible, true, "the renderer's own report shows it");
+});
+
+test("a view laid out while the pane is hidden is shown once first, or Chromium leaves its page 0 wide (EZ-60)", async () => {
+  const { tabId } = panel.newView("hidden-first", { kind: "record", viewport: FIT });
+  const view = lastPage();
+  panel.hideAll(); // the renderer's pane is not up yet when the run starts
+  view.visibleLog.length = 0;
+  win.getContentBounds = () => ({ x: 0, y: 0, width: 1280, height: 800 });
+  try { await panel.ensureGeometry("hidden-first"); } finally { delete win.getContentBounds; }
+  assert.ok(view.bounds.width > 0);
+  assert.deepStrictEqual(view.visibleLog.slice(0, 2), [true, false], "shown once, then hidden again");
+  assert.strictEqual(view.visible, false);
+  panel.setActiveBounds("hidden-first", tabId, { x: 0, y: 0, width: 640, height: 600 }); // restore the global pane state
+});
+
+test("ensure_geometry does not wait for a pane rect while the window is minimized", async () => {
+  panel.newView("norect-min", { kind: "record", viewport: { width: 1280, height: 720 } });
+  win.isMinimized = () => true;
+  const t0 = Date.now();
+  try { await panel.ensureGeometry("norect-min"); } finally { delete win.isMinimized; }
+  assert.ok(Date.now() - t0 < 1000);
+  assert.strictEqual(lastPage().bounds.width, 0, "a minimized window gets no guessed size");
+});
+
 
 test("a fit-to-width run fills the rect: the page stays 1280 wide and its height follows the pane", () => {
   const { tabId } = panel.newView("fit1", { kind: "record", viewport: FIT });
