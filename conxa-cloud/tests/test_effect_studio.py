@@ -237,3 +237,31 @@ def test_calibrating_from_a_passing_test_keeps_that_test_passed(monkeypatch, tmp
     assert get_workflow(wf.id).last_test_status == "passed"
     write_skill("sk_keep", doc)                       # any other change still asks for a new test
     assert get_workflow(wf.id).last_test_status == "never"
+
+
+# ── EZ-27: a claim the recording itself contradicts is offered, never ticked for the person ──
+
+
+def _form_doc():
+    effect = {"kind": "send", "required_rung": "completed", "checks": [
+        {"id": "c1", "rung": "completed", "witness": "transport", "role": "support",
+         "probe": {"type": "request_chain", "method": "mutating", "status": "2xx"}, "plain": "the app accepted the request"},
+        {"id": "c2", "rung": "result_exists", "witness": "renderer", "role": "support",
+         "probe": {"type": "row_with_identity", "key": "{{notes}}", "keys": ["{{notes}}"], "delta": 1},
+         "plain": "what you entered now shows up on the page"}]}
+    doc = _doc({"action": {"action": "click"}, "intent": "Submit", "target": {"inner_text": "Submit"},
+                "validation": {"assertions": [], "effect": effect}})
+    doc["inputs"] = [{"id": "notes"}]
+    return doc
+
+
+@pytest.mark.parametrize("seen_after, ticked", [("", False), (clarify.ALREADY_SHOWN, False), ("some-step", True), (None, True)])
+def test_the_entered_words_claim_is_ticked_only_if_the_recording_showed_them(monkeypatch, seen_after, ticked):
+    monkeypatch.setattr(clarify, "step_where_words_appear", lambda doc, words, memo=None: seen_after)
+    choice = clarify._done_when_choices(_form_doc(), {"notes": "QA-EZ Notes"})[0][0]
+    assert choice["id"].startswith("effect:") and choice["selected"] is ticked
+    assert ("never showed what you entered" in choice["detail"]) is (not ticked)
+
+
+def test_without_a_recording_to_read_the_claim_keeps_its_old_default():
+    assert clarify._done_when_choices(_form_doc())[0][0]["selected"] is True

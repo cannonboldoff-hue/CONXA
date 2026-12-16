@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 from conxa_compile.app_graph.extract import screen_ref, walk_doc
 from conxa_compile.app_graph.scrub import safe_element_name
+from conxa_compile.compiler.outcome_fork import has_wizard_nav
 from conxa_core.models.app_graph import AppGraph
 from conxa_core.storage import app_graph_store
 
@@ -49,6 +50,7 @@ def known_popups(
                 and p.popup_class == "decision"
                 and p.appeared > 0
                 and len(p.options) >= 2
+                and not has_wizard_nav(p.button_labels)   # an older build recorded a wizard as a popup (EZ-43)
                 and set(p.sources) - {own}
             ):
                 out.append({"step_index": w.index, "popup": p.model_dump(mode="json")})
@@ -87,7 +89,8 @@ class RecordingHinter:
             if action.from_screen != screen_id or not action.name or action.name.lower() != label.lower():
                 continue
             for p in graph.popups:
-                if action.id in p.after_actions and p.popup_class == "decision" and p.appeared > 0 and p.id not in self._said:
+                if (action.id in p.after_actions and p.popup_class == "decision" and p.appeared > 0 and p.id not in self._said
+                        and not has_wizard_nav(p.button_labels)):
                     self._said.add(p.id)
                     buttons = ", ".join(p.button_labels[:4])
                     return (

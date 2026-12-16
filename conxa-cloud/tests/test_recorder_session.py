@@ -1879,3 +1879,44 @@ def test_the_sign_in_handler_hands_a_pages_box_to_studio_marked_as_a_sign_in(mon
     assert [e["action"] for e in sent] == ["js_dialog_request", "js_dialog_resolved", "js_dialog_cancelled"]
     assert all(e["sign_in"] is True and e["session_id"] == "signin-1" for e in sent)
     assert sent[0]["message"] == "Continue?" and sent[0]["dialog_type"] == "confirm"
+
+
+def test_open_app_views_a_copy_of_the_saved_sign_in_and_saves_nothing(monkeypatch, tmp_path) -> None:
+    from types import SimpleNamespace
+
+    from conxa_compile.saved_session import write_state
+    from conxa_core.storage import group_store
+    from handlers import groups
+
+    saved = tmp_path / "a1.json"
+    write_state(saved, {"cookies": [{"name": "s", "value": "1"}], "origins": []})
+    made: dict = {}
+    sess = SimpleNamespace(session_id="view-1", embedded=False, start=lambda: None)
+    app = SimpleNamespace(id="a1", name="CRM", login_url="https://x.example/login", success_url="https://x.example/home",
+                          storage_state_path=str(saved))
+    monkeypatch.setattr(group_store, "get_group", lambda _gid: SimpleNamespace(apps=[app]))
+    monkeypatch.setattr(groups, "_pending_auth_path", lambda *_a: tmp_path / "a1.pending.json")
+    monkeypatch.setattr(groups, "_recorder_registry", SimpleNamespace(create=lambda **k: made.update(k) or sess))
+    host = SimpleNamespace(_rec_lock=threading.Lock(), _active_recording=None, _loop=SimpleNamespace(run=lambda _c: None))
+    owner = next(v for v in vars(groups).values() if isinstance(v, type) and "cmd_start_group_app_auth" in vars(v))
+
+    owner.cmd_start_group_app_auth(host, {"group_id": "g1", "app_id": "a1", "view": True}, "rid")
+
+    assert made["start_url"] == app.success_url and made["storage_state_autosave_path"] == ""
+    assert made["storage_state_path"] != str(saved) and saved.is_file()
+
+
+def test_a_table_or_list_capture_keeps_its_rows_shape(tmp_path) -> None:
+    # EZ-49: the shape was dropped here, so the capture compiled as one value read and the list came back as one lump.
+    sess = RecordingSession(session_id="rows-capture", data_root=tmp_path)
+    sess._video_session_start_wall_ms = 1
+
+    class FakePage:
+        def is_closed(self) -> bool:
+            return False
+
+    sess._page = FakePage()
+    payload = _payload("extract")
+    payload["extract"] = {"source": "text", "shape": "rows", "label": "Results"}
+    sess._consume_payload_sync(payload)
+    assert sess.snapshot_events()[0]["extras"]["extract"] == {"source": "text", "shape": "rows", "label": "Results"}

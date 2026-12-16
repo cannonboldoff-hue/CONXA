@@ -140,6 +140,39 @@ def delete_step_at(document: dict[str, Any], step_index: int) -> dict[str, Any]:
 _BODY_OWNER = {"branch": "if_present", "for_each": "for_each"}
 
 
+def restore_archived_step(document: dict[str, Any], step_key: str) -> dict[str, Any]:
+    """Put back an action the build left out (``compile_report["archived_steps"]``), where it was recorded. The
+    step is the archived one, unchanged; raises ValueError when there is nothing to put back."""
+    doc = dict(document)
+    report = dict(doc.get("compile_report") or {})
+    archived = list(report.get("archived_steps") or [])
+    found = next((i for i, a in enumerate(archived) if str(a.get("step_key") or "") == step_key), None)
+    if found is None:
+        raise ValueError("nothing_to_restore")
+    step = archived[found].get("step") or {}
+    recorded_at = step.get("source_event")
+    skills = list(doc.get("skills") or [])
+    if not skills or not isinstance(recorded_at, int):
+        raise ValueError("nothing_to_restore")
+    block = dict(skills[0])
+    steps = list(block.get("steps") or [])
+    at = next((i for i, s in enumerate(steps)
+               if isinstance(s.get("source_event"), int) and s["source_event"] > recorded_at), len(steps))
+    steps.insert(at, step)
+    _refuse_span_before_irreversible(steps)
+    block["steps"] = steps
+    skills[0] = block
+    doc["skills"] = skills
+    report["archived_steps"] = archived[:found] + archived[found + 1:]
+    doc["compile_report"] = report
+    doc = _remap_intent_graph_indices(doc, {i: i + (i >= at) for i in range(len(steps) - 1)})
+    _invalidate_compile_report(doc)
+    meta = dict(doc.get("meta") or {})
+    meta["version"] = int(meta.get("version", 1)) + 1
+    doc["meta"] = meta
+    return doc
+
+
 def _body_steps(document: dict[str, Any], step_index: int, container: str = "branch") -> tuple[dict[str, Any], list[Any]]:
     """Resolve `steps[step_index][container]["steps"]` — an if_present step's `branch` body or a for_each
     step's loop body (try_dismiss/wait_for_one_of have no editable nested body — see
@@ -1742,6 +1775,7 @@ def _templated_click_step(step: dict[str, Any], literal: str, token: str) -> dic
     if not templated:
         return None
     out = copy.deepcopy(step)
+    out.pop("name_pattern", None)      # the runtime would follow the pattern and ignore what the person typed
     fp = dict(bundle.get("fingerprint") or {})
     for field in _FINGERPRINT_TEXT_FIELDS:
         if isinstance(fp.get(field), str) and needle in fp[field].lower():

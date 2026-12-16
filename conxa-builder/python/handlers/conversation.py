@@ -365,6 +365,7 @@ class ConversationMixin:
         from datetime import datetime
 
         from conxa_compile.conversation import harness, runtime_state, thread_store as ts
+        from conxa_core.storage.workflow_store import get_workflow
 
         flags = runtime_state.get_flags(workflow_id)
         if flags.get("testing") or flags.get("investigating") or flags.get("watching"):
@@ -386,7 +387,9 @@ class ConversationMixin:
                     continue  # a saved cloud job is still wanted: the start-up resume (or Retry) picks it up
                 reason = "The app closed while it was watching the recording."
                 runtime_state.set_flags(workflow_id, video_error=reason)
-                harness.update_card(thread, card["card_id"], state="failed", reason=reason, actions=["retry_video", "re_record"])
+                wf = get_workflow(workflow_id)
+                harness.update_card(thread, card["card_id"], state="failed", reason=reason,
+                                    actions=[] if wf and wf.skill_id else ["retry_video", "re_record"])   # no dead buttons once built
                 continue
             harness.update_card(thread, card["card_id"], state="interrupted", actions=["test_again"])
 

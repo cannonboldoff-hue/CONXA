@@ -15,6 +15,9 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # The runtime's own sentence (errors.js) or Playwright's raw one: the tab or the whole test browser was closed (WF-15).
     (re.compile(r"browser tab closed before the step finished|Target (page|closed)|has been closed", re.I),
      "The test browser closed while this step was running. Run the test again."),
+    # Before the timeout line: a covered click also ends in "Timeout ...ms exceeded", but the cause is the cover.
+    (re.compile(r"Another element was covering|intercepts pointer events", re.I),
+     "Something on the page was covering the button, so the click couldn’t land. A notice or pop-up may be in the way."),
     (re.compile(r"Timeout \d+ms exceeded", re.I), "The page didn’t respond in time."),
     (re.compile(r"net::ERR_NAME_NOT_RESOLVED", re.I), "That website’s address couldn’t be found."),
     (re.compile(r"net::ERR_CONNECTION|net::ERR_INTERNET_DISCONNECTED", re.I), "Couldn’t connect to the website. Check your internet connection."),

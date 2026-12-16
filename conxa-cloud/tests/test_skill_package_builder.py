@@ -1305,6 +1305,7 @@ class TestSavedSkillJsonBuild:
                 "name": "service_name",
                 "type": "string",
                 "description": "Service Name",
+                "label": "Service Name",
             }
         ]
 

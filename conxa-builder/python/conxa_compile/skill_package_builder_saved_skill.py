@@ -321,7 +321,7 @@ def _copy_saved_common(step: dict[str, Any], out: dict[str, Any]) -> dict[str, A
     # A model's "cannot be undone" (or "could not tell") is recorded as meaning only, never written into the
     # address above; the runtime reads it here so a failed check on such a step is never answered by clicking again.
     signals = step.get("signals") if isinstance(step.get("signals"), dict) else {}
-    if judged_irreversible({"semantic": signals.get("semantic")}) is True:
+    if judged_irreversible({"semantic": signals.get("semantic"), "action": step.get("action")}) is True:
         out["destructive"] = True
 
     eb = step.get("entity_binding")
@@ -640,6 +640,8 @@ def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None
         if spec.get("shape") == "rows":
             read["shape"] = "rows"
             read["max_rows"] = int(spec.get("max_rows") or 50)
+            if isinstance(spec.get("button_classes"), list) and spec["button_classes"]:
+                read["button_classes"] = [str(t)[:60] for t in spec["button_classes"][:4]]   # link-buttons the person marked (EZ-53)
             if spec.get("below_heading") is True:
                 read["below_heading"] = True   # the step points at a heading; the table is the one after it
             if spec.get("whole_list") is True and spec.get("rows_selector"):
@@ -883,6 +885,8 @@ def _normalize_saved_skill_inputs(inputs: list[Any]) -> list[dict[str, Any]]:
         if str(raw.get("type") or "") == "date":
             default_str = str(raw.get("default") or "")
             row["format"] = "date-time" if "T" in default_str else "date"
+        if str(raw.get("label") or "").strip():
+            row["label"] = str(raw["label"]).strip()[:120]   # the field's own words ("Team size"); chat and run forms show this, not the name (EZ-50)
         if raw.get("sensitive"):
             row["sensitive"] = True
         if raw.get("optional"):

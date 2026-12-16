@@ -1038,3 +1038,26 @@ def test_a_sample_address_on_a_reserved_domain_is_page_text_not_an_account():
         assert has_personal_email(real), real
     ev = {"target": {"placeholder": "name@example.com"}, "selectors": {"aria": '[role="textbox"][name="name@example.com"]'}}
     assert drop_personal_target_text([ev])[0] == ev
+
+
+def test_a_click_that_opened_a_panel_with_the_address_staying_is_not_held_to_an_address_change():
+    # EZ-38: the recorder saw the address stay put; a later address move in the state diff is not that click's proof.
+    ev = _make_ev()
+    ev["action"]["action"] = "click"
+    ev["page"] = {"url": "https://example.com/projects"}
+    ev["post_condition"] = {"classified_effect": "expansion"}
+    validation = _make_validation(wait_for={"type": "url_change", "timeout": 8000})
+    assertions = _build_assertions(ev, validation, {}, {})
+    assert not any(a.type == "url_changed" and a.required for a in assertions)
+
+
+def test_a_submit_whose_address_check_is_optional_still_gets_one_required_check():
+    # Review 2026-12-16: the optional address check (EZ-38) must not stand in for the submit's required proof.
+    ev = _make_ev(inner_text="Save")
+    ev["action"]["action"] = "click"
+    ev["target"]["type"] = "submit"
+    ev["page"] = {"url": "https://example.com/projects"}
+    ev["post_condition"] = {"classified_effect": "dialog_closed"}
+    validation = _make_validation(wait_for={"type": "url_change", "timeout": 8000})
+    assertions = _build_assertions(ev, validation, {}, {})
+    assert [a.type for a in assertions if a.required] == ["state_changed"]

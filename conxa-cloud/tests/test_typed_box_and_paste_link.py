@@ -173,3 +173,25 @@ def test_build_117_empty_typing_is_a_step_only_when_the_box_held_text_before():
     assert (1, "") not in typed and (4, "") not in typed
     assert (6, "") in typed and (7, "") in typed
     assert {(d["sequence"], d["pass"]) for d in ledger if d["pass"] == "empty_typing"} == {(1, "empty_typing"), (4, "empty_typing")}
+
+
+def test_ez_31_a_box_the_page_empties_right_after_enter_is_not_a_step_but_a_later_clearing_is():
+    from conxa_compile.compiler.build import prepare_compile_events
+    from conxa_compile.policy.bundle import get_policy_bundle
+
+    def at(ev: dict, second: float) -> dict:
+        ev["action"]["timestamp"] = f"2026-12-15T19:22:{int(second):02d}.{int(second % 1 * 1000):03d}Z"
+        return ev
+
+    def enter(seq: int, second: float) -> dict:
+        return at({"action": {"action": "keyboard_shortcut", "value": '{"key":"Enter","modifiers":{}}'},
+                   "target": {"tag": "input"}, "selectors": {"css": "#q"}, "page": {"url": URL},
+                   "extras": {"sequence": seq, "element_ref": "p1:1"}}, second)
+
+    events = [at(_typing(1, "QA-EZ", "p1:1"), 9.9), enter(2, 12.4), at(_typing(3, "", "p1:1", cleared=True), 12.8),
+              enter(4, 20.0), at(_typing(5, "", "p1:1", cleared=True), 26.0)]   # seconds later: the person did it
+    ledger: list[dict] = []
+    kept = prepare_compile_events(events, get_policy_bundle().data, ledger)
+    typed = [(e["extras"]["sequence"], e["action"]["value"]) for e in kept if e["action"]["action"] == "type"]
+    assert typed == [(1, "QA-EZ"), (5, "")]
+    assert {(d["sequence"], d["pass"]) for d in ledger if d["pass"] == "empty_typing"} == {(3, "empty_typing")}

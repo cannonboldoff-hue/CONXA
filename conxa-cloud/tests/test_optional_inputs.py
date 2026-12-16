@@ -41,6 +41,7 @@ def test_normalize_saved_skill_inputs_preserves_optional_flag():
             "name": "region",
             "type": "string",
             "description": "Region",
+            "label": "Region",
             "optional": True,
         }
     ]
@@ -49,6 +50,12 @@ def test_normalize_saved_skill_inputs_preserves_optional_flag():
 def test_normalize_saved_skill_inputs_omits_optional_when_unset():
     inputs = _normalize_saved_skill_inputs([{"id": "email", "label": "Email", "type": "text"}])
     assert "optional" not in inputs[0]
+
+
+def test_normalize_saved_skill_inputs_carries_the_field_label():
+    # EZ-50: the run chat form named inputs "choice" and "notes" because the packaged row dropped "Team size" and "Note".
+    inputs = _normalize_saved_skill_inputs([{"id": "choice", "label": "Team size", "type": "text"}, {"id": "notes", "type": "text"}])
+    assert inputs[0]["label"] == "Team size" and "label" not in inputs[1]
 
 
 def test_validate_skill_inputs_accepts_optional_flag():

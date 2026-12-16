@@ -84,7 +84,7 @@ class UnderstandFlowMixin:
             from conxa_core.storage.workflow_store import list_workflows
 
             for wf in list_workflows():
-                if not wf.session_id:
+                if not wf.session_id or wf.skill_id:   # a watch ends in a build: never over a built workflow unasked
                     continue
                 session_dir = settings.data_dir / "sessions" / wf.session_id
                 if (session_dir / "understanding.json").exists() or not video_job.is_active(session_dir):
@@ -136,12 +136,17 @@ class UnderstandFlowMixin:
         session_dir = settings.data_dir / "sessions" / workflow.session_id
         from conxa_compile.practice import replay
         replay.begin(workflow, workflow.session_id, "understand")   # practice demo: stored answers when the recording matches
-        runtime_state.set_flags(workflow_id, watching=True, video_error="")
+        runtime_state.set_flags(workflow_id, watching=True, video_error="", compile_error="", out_of_credits=False)
         # A re-watch replaces the questions of the last round: close their cards so none is answered twice.
         for old in (clarify_store.load(workflow_id) or {}).get("questions") or []:
             if isinstance(old, dict) and old.get("status") in ("open", "applying") and old.get("card_id"):
                 harness.update_card(thread, old["card_id"], sink=sink, state="reverted", actions=[],
                                     receipt="Replaced by a fresh look at the recording")
+        # An earlier failed try keeps its words as history, but its buttons are done with.
+        from conxa_compile.conversation import thread_store as ts
+        for old in ts.fold(ts.read_raw(thread)):
+            if old.get("card_type") == "watching_video" and old.get("state") == "failed" and old.get("actions"):
+                harness.update_card(thread, old["card_id"], sink=sink, actions=[])
         card = harness.post_card(thread, "watching_video", "watching", sink=sink, elapsed_s=0, reason="", actions=[])
         card_id = card["card_id"]
         last = {"t": 0.0}

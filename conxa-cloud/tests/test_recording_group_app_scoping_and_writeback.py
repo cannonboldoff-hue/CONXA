@@ -491,3 +491,76 @@ def test_recording_that_lands_on_sign_in_is_rejected_then_loops_stop(isolated_da
     with pytest.raises(_CommandError) as second:
         h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
     assert second.value.code == "sign_in_not_accepted"
+
+
+class _OpenSess:
+    """An open browser already holding the recorder: a half-done sign-in, or a real recording."""
+
+    browser_open = True
+
+    def __init__(self, auth_mode, pending=""):
+        self.auth_mode = auth_mode
+        self.storage_state_autosave_path = pending
+        self.stopped = False
+
+    def stop(self):
+        self.stopped = True
+
+
+@pytest.mark.parametrize("auth_mode", [True, False])
+def test_a_left_over_sign_in_is_closed_but_a_real_recording_is_not(isolated_data_dir, monkeypatch, auth_mode):
+    """EZ-07: an abandoned sign-in, shown nowhere, refused every recording as "already in progress"."""
+    pending = isolated_data_dir / "a1.pending.json"
+    pending.write_text("{}", encoding="utf-8")
+    held = _OpenSess(auth_mode, str(pending))
+    popped = []
+    monkeypatch.setattr(session_module._recorder_registry, "get", lambda _sid: held)
+    monkeypatch.setattr(session_module._recorder_registry, "pop", popped.append)
+    monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: _FakeSess())
+
+    h = _Harness()
+    h._loop = type("L", (), {"run": staticmethod(lambda _coro: None)})()
+    h._active_recording = "old"
+
+    if not auth_mode:
+        with pytest.raises(_CommandError) as exc_info:
+            h.cmd_start_recording({"start_url": "https://a.test/"}, "rid")
+        assert exc_info.value.code == "recording_in_progress"
+        assert not held.stopped and pending.exists() and popped == []
+        return
+    assert h.cmd_start_recording({"start_url": "https://a.test/"}, "rid")["session_id"] == "sess1"
+    assert held.stopped and popped == ["old"] and not pending.exists()
+
+
+def test_a_sign_in_being_checked_is_not_taken_over(monkeypatch):
+    """Done takes up to a minute and commands run side by side: a new recording must not close that sign-in."""
+    held = _OpenSess(True)
+    held.finishing = True
+    monkeypatch.setattr(session_module._recorder_registry, "get", lambda _sid: held)
+    h = _Harness()
+    h._active_recording = "old"
+    with pytest.raises(_CommandError) as exc_info:
+        h.cmd_start_recording({"start_url": "https://a.test/"}, "rid")
+    assert exc_info.value.code == "sign_in_checking"
+    assert not held.stopped and h._active_recording == "old"
+
+
+def test_done_holds_the_recorder_until_the_check_ends(monkeypatch):
+    from handlers import groups
+
+    sess = _OpenSess(True)
+    popped, seen = [], []
+    monkeypatch.setattr(groups._recorder_registry, "get", lambda _sid: sess)
+    monkeypatch.setattr(groups._recorder_registry, "pop", popped.append)
+
+    class _Host(groups.GroupsMixin, _Harness):
+        def _finish_group_app_auth(self, _payload, _rid):
+            sess.finished = True  # the browser is stopped; the pending file is still being dealt with
+            seen.append((sess.finishing, self._active_recording, list(popped)))
+            return {"confirmed": True}
+
+    h = _Host()
+    h._active_recording = "s1"
+    assert h.cmd_finish_group_app_auth({"session_id": "s1"}, "rid") == {"confirmed": True}
+    assert seen == [(True, "s1", [])]
+    assert not sess.finishing and h._active_recording is None and popped == ["s1"]

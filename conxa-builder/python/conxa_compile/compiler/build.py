@@ -14,7 +14,7 @@ from conxa_compile.compiler.action_policy import no_recovery_block, recovery_ena
 from conxa_compile.editor.action_registry import MARKER_ACTIONS
 from conxa_compile.compiler.decision_layer import rank_merged_anchors
 from conxa_compile.display_text import has_machine_words, person_text
-from conxa_compile.compiler.action_semantics import commit_intent_hit, is_editable_field_click, judged_irreversible
+from conxa_compile.compiler.action_semantics import commit_intent_hit, file_version, is_editable_field_click, judged_irreversible
 from conxa_compile.compiler.destructive_semantics import classify_consequence, destructive_compiler_step, undoable_by_effect
 from conxa_compile.compiler.effects import build_effect
 from conxa_compile.compiler.proof_picker import add_page_side_proof, run_proof_picker
@@ -38,7 +38,7 @@ from conxa_compile.compiler.input_binding import derive_input_binding
 from conxa_compile.compiler.choice import collapse_choice_group_runs, derive_choice
 from conxa_compile.compiler.date_picker import apply_date_groups, collapse_date_picker_runs, convert_typed_date_steps
 from conxa_compile.compiler.navigation_effects import decided_by as nav_decided_by
-from conxa_compile.compiler.navigation_effects import fold_action_caused_navigations, generalize_url_pattern
+from conxa_compile.compiler.navigation_effects import _timestamp, fold_action_caused_navigations, generalize_url_pattern
 from conxa_compile.compiler.upload_binding import apply_bindings_to_compiled_steps
 from conxa_compile.compiler.loop_suggestion import detect_download_upload_loop_candidates
 from conxa_compile.compiler.outcome_fork import build_outcome_forks
@@ -692,6 +692,21 @@ def action_name_is_click(ev: dict[str, Any]) -> bool:
     return str((ev.get("action") or {}).get("action") or "").lower() == "click"
 
 
+_VALUE_ROLES = {"textbox", "searchbox", "combobox", "spinbutton", "slider"}
+
+
+def _recorded_on_value_field(ev: dict[str, Any]) -> bool:
+    """False only when the recording says the acted-on element is not a field that holds a value (a menu option or a
+    card in a custom dropdown: its words are the option's whole description, and it is gone once the menu closes), so
+    a "box still holds this" check on it can never be read (EZ-41). Only a pick is judged (typing into a rich-text box
+    has no flag in the recording); unknown tag or role counts as a field."""
+    if str((ev.get("action") or {}).get("action") or "").lower() not in {"select", "select_option"}:
+        return True
+    t = ev.get("target") if isinstance(ev.get("target"), dict) else {}
+    tag, role = str(t.get("tag") or "").lower(), str(t.get("role") or "").lower()
+    return not tag or tag in {"input", "textarea", "select"} or role in _VALUE_ROLES
+
+
 def _build_assertions(
     ev: dict[str, Any],
     validation: ValidationBlock,
@@ -772,6 +787,7 @@ def _build_assertions(
         and primary_selector
         and effective_value
         and not is_key_event
+        and _recorded_on_value_field(ev)
     ):
         assertions.append(Assertion(
             type="value_equals",
@@ -788,14 +804,18 @@ def _build_assertions(
     # A click that downloads a file changes no page: its proof is the file (the download step), never a "page changed" check.
     if wf_type == "url_change" and not (ev.get("extras") or {}).get("caused_download"):
         before_url = str((ev.get("page") or {}).get("url") or "")
-        # URL must change but we don't know to what — assert it differs from current
+        # URL must change but we don't know to what — assert it differs from current.
+        # Required only when the recorder itself saw the address change: a click that opened a panel or menu with the
+        # address staying put is not held to a move the recording did not see (EZ-38).
+        # An optional address check claims no slot: a consequential click still gets its required proof below.
+        req = not required_assigned and classified_effect in ("", "navigation")
         assertions.append(Assertion(
             type="url_changed",
             target=before_url,
             timeout_ms=wf_timeout,
-            required=not required_assigned,
+            required=req,
         ))
-        required_assigned = True
+        required_assigned = required_assigned or req
     elif wf_type == "element_appear" and wf_target and wf_target not in _own_selectors(ev, primary_selector):
         # Several wait rules name the clicked element's own selector. "It is there afterwards" would hold had the
         # click done nothing, and after a delete it is the opposite of the result (WF-3 A: the row's bin icon was
@@ -1577,12 +1597,17 @@ def _build_step(
         typed_before=typed_before,
         edited=edited,
     )
+    # A whole table or list read is the list, not a row of one: a row binding on its parent would name the page's outer
+    # container as "the row" and the read would return that container's children (EZ-49).
+    if str((ev_with_intent.get("action") or {}).get("action") or "").lower() == "extract" \
+            and ((ev_with_intent.get("extras") or {}).get("extract") or {}).get("shape") == "rows":
+        entity_binding = None
     # A row's Edit/Delete that no row binding names is never found by its place in the list: with only look-alike
     # signals left the runtime refuses to choose (uniqueMargin) instead of acting on whoever is third now (WF-7 7.1).
     if entity_binding is None and not address_unique and row_action_in_list(ev_with_intent, dom_html=dom_html):
         identity_bundle.signals = [s for s in identity_bundle.signals or [] if s.engine not in POSITIONAL_ENGINES]
     signals = _build_signals(
-        ev,
+        ev_with_intent,   # carries the "can be undone" facts set above; the person's and judge's readers look here (EZ-18)
         resolved_intent=intent,
         policy=policy,
         anchors_override=merged_anchors,
@@ -1919,10 +1944,33 @@ def _drop_empty_typing(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if str(action.get("action") or "") in _TYPED_ACTIONS:
             if action.get("value") == "" and not extras.get("cleared") and ref not in held:
                 continue
+            # EZ-31: a box that goes empty within a moment of the person's Enter in it was reset by the page as it took
+            # the pick (a labels list): not "Empty the text", which at run time takes the picked label off again.
+            if action.get("value") == "" and ref in held and _reset_after_enter(out[-1] if out else None, e, ref):
+                continue
             if action.get("value") and ref:
                 held.add(ref)
         out.append(e)
     return out
+
+
+_RESET_AFTER_ENTER_S = 1.5
+
+
+def _reset_after_enter(prev: dict[str, Any] | None, e: dict[str, Any], ref: str) -> bool:
+    """``e`` (an empty typing) follows, at once, an Enter press the person made in the same box."""
+    if not prev or str((prev.get("action") or {}).get("action") or "") != "keyboard_shortcut":
+        return False
+    try:
+        key = json.loads(str((prev.get("action") or {}).get("value") or ""))
+    except ValueError:
+        return False
+    mods = key.get("modifiers") if isinstance(key, dict) and isinstance(key.get("modifiers"), dict) else {}
+    if not isinstance(key, dict) or key.get("key") != "Enter" or any(mods.get(m) for m in ("ctrl", "alt", "meta", "shift")):
+        return False
+    t0, t1 = _timestamp(prev), _timestamp(e)
+    return (str((prev.get("extras") or {}).get("element_ref") or "") == ref
+            and t0 is not None and t1 is not None and 0 <= t1 - t0 <= _RESET_AFTER_ENTER_S)
 
 
 def prepare_compile_events(
@@ -2147,11 +2195,30 @@ def bind_suggestion_picks(steps: list[SkillStep], events: list[dict[str, Any]]) 
     by_seq = {(e.get("extras") or {}).get("sequence"): e for e in events}
     bound = {s.source_event: s.input_binding for s in steps
              if s.input_binding and s.value == "{{" + s.input_binding + "}}"}
-    for step in steps:
-        extras = (by_seq.get(step.source_event) or {}).get("extras") or {}
+    for i, step in enumerate(steps):
+        ev = by_seq.get(step.source_event) or {}
+        extras = ev.get("extras") or {}
         name = bound.get(extras.get("suggestion_of"))
         if name and _step_action_name(step) == "click" and "{{" not in json.dumps(step.identity_bundle.model_dump(mode="json")):
             step.handler_hints.suggestion_input = name
+        elif i and bound.get(steps[i - 1].source_event) and _enter_picks_suggestion(ev, by_seq.get(steps[i - 1].source_event) or {}, step):
+            step.handler_hints.suggestion_input = bound[steps[i - 1].source_event]
+
+
+def _enter_picks_suggestion(ev: dict[str, Any], typed_ev: dict[str, Any], step: SkillStep) -> bool:
+    """Enter pressed in the same suggestion box right after it was typed in, with the page staying put, picked the offered
+    option (a label, a name): the recording shows no click, so nothing else would say what was picked, and a bare Enter
+    replayed before the list loads picks nothing (EZ-29). An Enter that left the page was a search, not a pick. Only when
+    the recorder saw an option list open at the key press: a filter box is a combobox too, and has no option to pick."""
+    if _step_action_name(step) != "keyboard_shortcut" or step.value != "Enter" or not typed_ev:
+        return False
+    if (ev.get("extras") or {}).get("options_open") is not True:
+        return False
+    same_box = (ev.get("extras") or {}).get("element_ref") == (typed_ev.get("extras") or {}).get("element_ref")
+    box_role = str((ev.get("semantic") or {}).get("role") or (ev.get("target") or {}).get("role") or "").lower()
+    sc = ev.get("state_change") or {}
+    stayed = str(sc.get("before") or "").split("|")[0] == str(sc.get("after") or "").split("|")[0]
+    return bool(same_box and box_role == "combobox" and stayed and (typed_ev.get("action") or {}).get("action") == "type")
 
 
 def _follow_searched_row(step: SkillStep, typed: dict[tuple[str, str], tuple[str, str]], tab: str,
@@ -2187,10 +2254,12 @@ _VERSION_PART = r"\d+(?:\.\d+)+"
 
 def follow_newest_version(steps: list[SkillStep], decided: list[dict[str, Any]]) -> None:
     """The person answered "the newest one each time" about a version page (owner, 2026-12-13, T-BUG-35): the exact
-    release address becomes the latest one, and a click on a name carrying that version follows the name's shape."""
+    release address becomes the latest one, and a click on a name carrying that version follows the name's shape.
+    ``literal`` is the version itself (the address question) or a file name carrying it (the file question)."""
     for literal in (str(x) for d in decided for x in d.get("newest") or []):
-        version = literal.lstrip("vV")
-        if not re.fullmatch(_VERSION_PART, version):
+        tag = re.fullmatch(r"v?(\d+(?:\.\d+)+)", literal)  # an address's version tag may be a date, a file's date is not
+        version = tag.group(1) if tag else file_version(literal)
+        if not version:
             continue
         for step in steps:
             action = _step_action_name(step)
@@ -2474,7 +2543,7 @@ def compile_skill_package(
     steps, compile_report, intent_graph = _apply_second_opinion(
         compile_report,
         steps,
-        keep_sequences=_element_changing_sequences(cleaned_events),
+        keep_sequences=_element_changing_sequences(cleaned_events) | _box_opening_sequences(cleaned_events),
         skill_id=skill_id,
         page_urls=page_urls,
         visited_hosts=visited_hosts,
@@ -2941,9 +3010,13 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         rows = raw.get("shape") == "rows"   # a whole table or list, not one value
         if rows:
             spec = {"source": "text", "shape": "rows", "max_rows": 50}
+            # Link-buttons the person pressed while picking the list (Read, Borrow): the read keeps those columns (EZ-53).
+            marked = [str(t)[:60] for t in (raw.get("button_classes") or []) if isinstance(t, str) and t.strip()][:4]
+            if marked:
+                spec["button_classes"] = marked
         target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
         wanted = str((ev.get("action") or {}).get("value") or "") or (
-            str(raw.get("label") or "").strip() or "table" if rows else _extract_label(ev, target))
+            _list_label(raw) or "table" if rows else _extract_label(ev, target))
         read_words = " ".join(str(target.get("inner_text") or "").lower().split())
         if not rows and any(t in read_words for t in typed) and not (target.get("aria_label") or extras.get("column_header")):
             wanted = "result"   # the words read are what was searched for: the data, never the value's name (UX-37)
@@ -2974,7 +3047,7 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         title_tags = ("h1", "h2", "h3", "h4", "h5", "h6", "b", "strong", "th", "caption", "legend", "dt")
         heading = str(target.get("tag") or "").lower() in title_tags or str(target.get("role") or "").lower() == "heading"
         if rows:
-            step.signals["extract_hint"] = {"rows": True, "label": str(raw.get("label") or "")[:60]}
+            step.signals["extract_hint"] = {"rows": True, "label": _list_label(raw)[:60]}
         elif heading or (0 < len(own) < 12 and not re.search(r"\d", own)):
             # Only a heading or a word or two was read: ask whether the table or list under it was meant (BUG-03).
             step.signals["extract_hint"] = {"short": True}
@@ -3017,6 +3090,15 @@ def _unpin_searched_reads(steps: list[SkillStep], literals: Any) -> None:
         doc = step.model_dump()
         if any([_unpin_reads([doc], literal) for literal in literals]):
             steps[i] = SkillStep.model_validate(doc)
+
+
+def _list_label(raw: dict[str, Any]) -> str:
+    """What a captured table or list is called. A heading that opens with a count ("370k results") names the list by what
+    follows it ("results"): the count is this page's, and cut at its digits it read "K results" (EZ-56). Only a number
+    that reads as a count goes: "2024 filings" and "10 largest clients" keep theirs."""
+    label = str(raw.get("label") or "").strip()
+    count = r"^(?:\d[\d.,]*\s*[kKmM]\+?|\d[\d.,]*\+|\d{1,3}(?:,\d{2,3})+|\d+(?=\s+(?:results?|items?|rows?|records?|matches|entries)\b))\s+(?=\D)"
+    return re.sub(count, "", label, flags=re.I) or label
 
 
 def _looks_numeric(text: str) -> bool:
@@ -3131,6 +3213,31 @@ def _element_changing_sequences(events: list[dict[str, Any]]) -> set[Any]:
     out: set[Any] = set()
     for i, ev in enumerate(events):
         if any(_same_node(ev, later) and _target_key(ev) != _target_key(later) for later in events[i + 1:]):
+            out.add((ev.get("extras") or {}).get("sequence"))
+    out.discard(None)
+    return out
+
+
+_ENTRY_ACTIONS = frozenset({"type", "fill", "focus", "select", "select_option", "set_checkbox", "set_radio",
+                            "date_pick", "upload", "upload_intent"})
+
+
+def _box_opening_sequences(events: list[dict[str, Any]]) -> set[Any]:
+    """Recorded sequences of clicks followed, on the same tab, by entry into a different box. The click may be what
+    opened that box, and "the recorder saw no change" cannot rule it out: a panel inside a web component changes
+    nothing the recorder reads. So such a click is never "noise"."""
+    from conxa_compile.compiler.step_anchors import _same_node, _tab_signature  # noqa: PLC0415
+
+    def name(ev: dict[str, Any]) -> str:
+        return str((ev.get("action") or {}).get("action") or "")
+
+    acted = [ev for ev in events if name(ev) not in {"scroll", "hover", "tab_switch", "frame_enter", "frame_exit"}]
+    out: set[Any] = set()
+    for ev, later in zip(acted, acted[1:]):
+        enters = name(later) in _ENTRY_ACTIONS or (
+            name(later) == "click" and str((later.get("target") or {}).get("tag") or "").lower() in {"input", "textarea"})
+        if name(ev) in {"click", "dblclick"} and enters and _tab_signature(ev) == _tab_signature(later) \
+                and not _same_node(ev, later):
             out.add((ev.get("extras") or {}).get("sequence"))
     out.discard(None)
     return out

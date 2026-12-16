@@ -41,6 +41,16 @@ def _recording_elsewhere(session_id: Any) -> bool:
     return (folder / SYNCED_MARKER).is_file() and not (folder / "recording.webm").is_file()
 
 
+def not_watched(wf: Any) -> bool:
+    """The watch of this recording never finished, so nothing may be built from it. Read from disk: the reason it
+    failed lives in memory and is gone after a restart. A built workflow is left alone (it keeps test, edit and
+    approval); recording again drops its ``skill_id``, so the new take counts."""
+    session_id = _g(wf, "session_id")
+    if not session_id or _g(wf, "skill_id") or _recording_elsewhere(session_id):
+        return False
+    return not (settings.data_dir / "sessions" / str(session_id) / "understanding.json").is_file()
+
+
 def derive_lifecycle(
     wf: Any,
     *,
@@ -66,6 +76,8 @@ def derive_lifecycle(
     # A recording that failed to compile (recording_status == "error") is still a recording.
     recorded = bool(session_id)
     compiled = bool(skill_id)
+    if rt.get("unwatched"):   # this take was never built from, so a build failure kept in memory is an earlier one's
+        rt = {**rt, "compile_error": "", "out_of_credits": False}
     last_test = _g(wf, "last_test_status") or "never"
     signed_off = bool(_g(wf, "signed_off"))
     warnings = int(_g(wf, "compile_steps_with_warnings") or 0)
@@ -86,7 +98,10 @@ def derive_lifecycle(
         stage, substate, glyph, note, actions = "record", "discarding", RUN, "Discarding the recording", []
     elif rt.get("signing_in"):
         stage, substate, glyph, note, actions = "configure", "signing_in", RUN, "Waiting for sign-in", ["finish_sign_in", "cancel"]
-    elif recorded and (rt.get("watching") or rt.get("video_error") or cl.get("stage") == "understand") and not (
+    elif recorded and (
+        cl.get("stage") == "understand"   # also a built workflow whose questions the person went back to
+        or not compiled and (rt.get("watching") or rt.get("video_error") or rt.get("unwatched"))
+    ) and not (
         rt.get("compiling") or rt.get("queued") or rt.get("out_of_credits") or rt.get("compile_error")
     ):
         # Before the compile: the recording is being watched and lined up with the browser's events,
@@ -96,6 +111,9 @@ def derive_lifecycle(
             substate, glyph, note, actions = "watching", RUN, "Watching your recording", []
         elif rt.get("video_error"):
             substate, glyph, note, actions = "video_failed", FAIL, str(rt["video_error"])[:120], ["retry_video", "re_record"]
+        elif rt.get("unwatched"):
+            substate, glyph, actions = "not_watched", WARN, ["retry_video", "re_record"]
+            note = "Your recording hasn’t been watched yet"
         elif open_q > 0:
             substate, glyph, actions = "open", WARN, ["answer_clarify", "re_record"]
             if cl.get("fallback"):
@@ -264,6 +282,22 @@ def expire_stale_cards(workflow_id: str, lc: dict[str, Any], items: list[dict[st
     return closed
 
 
+def end_dead_recordings(workflow_id: str, rt: dict[str, Any], items: list[dict[str, Any]]) -> None:
+    """A recording card still "Recording" with no recording running (the app was closed mid-way) is over: say so, so it
+    loses its timer and buttons (EZ-11). Never raises."""
+    from conxa_compile.conversation import thread_store as ts
+
+    if rt.get("recording"):
+        return
+    for card in items:
+        if card.get("kind") == "card" and card.get("card_type") == "recording" and card.get("state") in ("recording", "paused"):
+            try:
+                ts.revise_card(f"wf:{workflow_id}", str(card.get("card_id")), state="discarded", actions=[],
+                               note="This recording ended when Conxa closed. Nothing was saved.")
+            except Exception:  # noqa: BLE001 — a card that cannot be closed must not hide the lifecycle
+                pass
+
+
 def _rows(wf: Any, auth_missing: bool, rt: dict[str, Any], cl: dict[str, Any], recorded: bool,
           compiled: bool, last_test: str, signed_off: bool, warnings: int, open_q: int) -> list[dict[str, str]]:
     """The inspector's lifecycle list. A row only exists once something real can move it."""
@@ -290,7 +324,7 @@ def _rows(wf: Any, auth_missing: bool, rt: dict[str, Any], cl: dict[str, Any], r
     elif rt.get("compile_error") or _g(wf, "recording_status") == "error":
         compile_row = {"label": "Compile", "kind": FAIL, "note": "Didn’t finish"}
     else:
-        compile_row = {"label": "Compile", "kind": NONE, "note": "Ready to compile" if recorded else ""}
+        compile_row = {"label": "Compile", "kind": NONE, "note": "Ready to compile" if recorded and not rt.get("unwatched") else ""}
     clarify_row = (
         {"label": "Clarify", "kind": WARN, "note": f"{open_q} to answer"} if compiled and open_q
         else {"label": "Clarify", "kind": OK if compiled and cl else NONE, "note": "" if compiled and cl else ""}
@@ -370,6 +404,7 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
     flags = {**runtime_state.get_flags(workflow.id), "submit_pending": submit_pending.is_pending(workflow.id),
              "released": released, "released_failing": released and _released_runs_failing(workflow),
              "archived_by_admin": (not released) and release_state.is_archived(workflow.id)}
+    flags["unwatched"] = not_watched(workflow)
     flags["unsent"] = (not released) and (not flags["archived_by_admin"]) and release_state.is_unsent(workflow.id)
     flags["rejected_reason"] = None if released else release_state.rejected_reason(workflow.id)
     lc = derive_lifecycle(
@@ -382,6 +417,7 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
     )
     if not own_reply:  # cards are closed only by what the screen is allowed to offer now
         expire_stale_cards(workflow.id, lc, items)
+        end_dead_recordings(workflow.id, flags, items)
     return lc
 
 

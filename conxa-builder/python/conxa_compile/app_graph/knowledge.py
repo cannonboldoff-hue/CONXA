@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from conxa_compile.app_graph.extract import app_key_of
+from conxa_compile.compiler.outcome_fork import has_wizard_nav
 from conxa_core.models.app_graph import AppGraph
 from conxa_core.storage import app_graph_store
 
@@ -45,7 +46,8 @@ def build_app_knowledge(
         graph = lookup(host)
         if graph is None:
             continue
-        seen = [p for p in graph.popups if (p.appeared > 0 or p.field_seen > 0) and len(p.button_labels) >= 2]
+        seen = [p for p in graph.popups if (p.appeared > 0 or p.field_seen > 0) and len(p.button_labels) >= 2
+                and not has_wizard_nav(p.button_labels)]
         seen.sort(key=lambda p: (-(p.appeared + p.field_seen), p.id))
         popups = [{
             "id": p.id,

@@ -164,6 +164,8 @@ def test_questions_cover_the_places_only_the_recorder_knows_and_are_capped_and_o
     values = qs[3]
     assert values["multi"] and [c["id"] for c in values["choices"]] == ["po_number", "description"]
     assert values["choices"][0]["detail"] == "PO-44821"
+    # EZ-54: a box the question already ticked is said to be ticked, so a click on it is not read as "tick it"
+    assert "already ticked" in values["body"] and all(c["selected"] for c in values["choices"])
     done = qs[2]
     # the message is pre-ticked; the address and the two "input shows up" offers are not
     assert [c["selected"] for c in done["choices"]] == [True, False, False, False]

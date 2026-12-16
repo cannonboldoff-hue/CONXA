@@ -202,6 +202,7 @@ class CompileFlowMixin:
 
     def _flow_start_compile(self, workflow_id: str) -> None:
         """Compile in the background so the command that asked (finishing a recording) returns at once."""
+        self._require_questions_answered_before_build(workflow_id)   # raised to the caller, not lost in the thread
         rid = f"compile_{uuid.uuid4().hex[:10]}"
         threading.Thread(target=self._flow_compile_safe, args=(workflow_id, rid), daemon=True).start()
 
@@ -222,9 +223,15 @@ class CompileFlowMixin:
     @staticmethod
     def _require_questions_answered_before_build(workflow_id: str) -> None:
         """The build reads the answers to the questions asked while the recording was understood, so it never
-        starts while one of them is open. No entry point (button, card retry, direct command) may skip this."""
+        starts before the recording was watched, or while one of them is open. No entry point (button, card retry,
+        direct command) may skip this."""
         from conxa_compile.conversation import clarify_store
+        from conxa_compile.conversation.lifecycle import not_watched
+        from conxa_core.storage.workflow_store import get_workflow
 
+        workflow = get_workflow(workflow_id)
+        if workflow is not None and not_watched(workflow):
+            raise _CommandError("not_watched", "Conxa hasn’t watched this recording yet. Press Try again first.")
         summary = clarify_store.summary(workflow_id) or {}
         if summary.get("stage") == "understand" and int(summary.get("unanswered") or 0) > 0:
             raise _CommandError("unanswered_questions", "Answer the questions first — the build uses your answers.")
@@ -546,12 +553,16 @@ class CompileFlowMixin:
         reword = threading.Thread(target=self._flow_reword_safe, args=(workflow_id, sink), daemon=True) if questions else None
         if reword is not None:
             reword.start()
+        from handlers.test_flow import input_labels
+
         facts = {
             "step_count": len(steps),
             "goal": "" if cant else str(understood.get("goal_summary") or workflow.task_description or "")[:200],
             "has_description": bool(workflow.task_description.strip()),
             "checked_against_description": understood.get("source") == "model",
-            "input_names": [str(i["id"]).replace("_", " ") for i in doc_now.get("inputs") or [] if isinstance(i, dict) and i.get("id")],
+            # Not while "which of these change each time" is still open: the answer decides the inputs, and a name said
+            # here that the test form then lacks reads as a mistake (EZ-54).
+            "input_names": [] if any(q.get("kind") == "values" for q in open_qs) else input_labels(workflow, doc_now),
             "left_out": left_out,
             # What the workflow does with tabs, counted from its own steps: the recap may not talk about a tab it never opens.
             "tabs": {"opened": sum(1 for s in steps if clarify._action_name(s) == "tab_open"),
@@ -1132,6 +1143,19 @@ class CompileFlowMixin:
         doc = read_skill(workflow.skill_id) if workflow and workflow.skill_id else None
         if doc is None:
             raise _CommandError("skill_not_found", "Compile this workflow first.")
+        typed_words = answer.get("custom_text") if question["kind"] == "done_when" else None
+        if typed_words and clarify.step_where_words_appear(doc, typed_words) == clarify.ALREADY_SHOWN:
+            # A refused answer is no answer: the question stays open for other words (EZ-04).
+            why = (f"“{typed_words}” was already on the screen before that part ran, so it can’t tell whether it "
+                   "worked. Type words that only show once it’s done"
+                   + ("." if question.get("needs_proof") else ", or leave the box empty."))
+            harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
+            return {"ok": False, "code": "answer_already_shown", "message": why}
+        if question["kind"] == "done_when" and clarify.proof_still_missing(question, answer, doc):
+            # A step that cannot be undone needs words the person types: ticks alone would only bring this question back at Approve (EZ-59).
+            why = "This step can’t be undone, so type a few words you see on the screen once it has worked, like a heading or a message. Ticking the options alone is not enough."
+            harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
+            return {"ok": False, "code": "answer_needs_words", "message": why}
         ops, receipt = clarify.plan_answer(question, answer, doc)
         can_reopen = question["kind"] != "input_check" and self._save_snapshot(workflow_id, qid, workflow.skill_id, question)
         base_version = (doc.get("meta") or {}).get("version")

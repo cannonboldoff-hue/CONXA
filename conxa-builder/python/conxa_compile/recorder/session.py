@@ -2587,12 +2587,21 @@ class RecordingSession:
         if action_name == "extract" and isinstance(payload.get("extract"), dict):
             # What to read off the element (text / an input's value); compile turns it into an extract step.
             extras["extract"] = {k: payload["extract"][k] for k in ("source", "attribute", "pattern") if payload["extract"].get(k)}
+            if payload["extract"].get("shape") == "rows":
+                # "Capture a table or list": the compiler reads every row. Dropped here, the capture became one value read and
+                # the whole list was lumped into one row (EZ-49).
+                extras["extract"]["shape"] = "rows"
+                extras["extract"]["label"] = str(payload["extract"].get("label") or "")[:60]
+                if isinstance(payload["extract"].get("button_classes"), list):
+                    extras["extract"]["button_classes"] = payload["extract"]["button_classes"]   # EZ-53: cleaned at compile
         if action_name == "upload_intent" and self._pending_file_pick:
             extras["file_pick"] = self._pending_file_pick
             self._pending_file_pick = None
         # BUILD-80: names this step so the page's later amendment (see _apply_amend_sync) finds it.
         if payload.get("element_ref"):
             extras["element_ref"] = str(payload["element_ref"])  # the same DOM node, however the page changed it
+        if payload.get("options_open"):
+            extras["options_open"] = True  # an option list was open when Enter was pressed (bridge.js keydown)
         if payload.get("stands_in_for"):
             extras["stands_in_for"] = str(payload["stands_in_for"])  # the clicked text box this one replaced
         if payload.get("pasted_from"):

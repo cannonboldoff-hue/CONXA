@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 from conxa_core.login_paths import SIGN_IN_PAGE_RE
 
 from conxa_compile.compiler.action_semantics import action_name
+from conxa_compile.compiler.input_binding import parse_keyboard_event_value
 from conxa_compile.compiler.second_opinion import build_try_dismiss_from_hint
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.editor.action_registry import SELECTOR_ACTIONS, action_spec, is_supported_action
@@ -49,6 +50,7 @@ from conxa_compile.editor.workflow_mutations import (
     set_fork_policy,
     set_loop_table,
     click_to_address,
+    restore_archived_step,
 )
 from conxa_compile.policy.bundle import get_policy_bundle
 
@@ -125,6 +127,8 @@ def gate_proposals(doc: dict[str, Any], raw_proposals: list[Any]) -> list[dict[s
             in_branch_body = bool(nested_path) and is_best_effort_body(step, nested_path)
         kind = action_name(target_step).lower()
         value = raw.get("patch")
+        if value == _current_value(target_step, field):
+            continue   # changes nothing: a card for it told the person a check was going when none was (EZ-20)
         patch = _patch_for(field, value)
         if not chat_may_write(kind, patch) or _value_holds_address(kind, target_step, field, value):
             continue
@@ -369,7 +373,7 @@ def resolve_step_index(doc: dict[str, Any], step_key: str) -> int:
 _STRUCTURAL_OPS = frozenset({
     "insert_step", "delete_step", "move_step", "update_inputs", "replace_literals", "parameterize",
     "body_insert_step", "body_delete_step", "body_move_step", "set_popup_decision", "flatten_popup",
-    "set_date_offset", "rename_workflow", "set_loop_table", "make_table_loop", "click_to_address",
+    "set_date_offset", "rename_workflow", "set_loop_table", "make_table_loop", "click_to_address", "restore_step",
 })
 
 # Table loops (EXEC-63): one code-owned write each, so the input and the loop's source change together.
@@ -538,7 +542,10 @@ def _insert_summary(p: dict[str, Any]) -> str:
         acts = ", ".join(fields.get("agent_span_allowed") or ()) or "any browser action"
         return (f"Add an agent step {where}: “{_clip(fields.get('value'))}” (may {acts}). "
                 "A workflow with an agent step can't run on a schedule")
-    return f"Add a {kind} step {where}"
+    if kind == "keyboard_shortcut":
+        key = parse_keyboard_event_value((p.get("fields") or {}).get("value"))
+        return f"Press {f'the {key} key' if key and '+' not in key else key or 'a key'} {where}"
+    return f"Add a {str(kind).replace('_', ' ')} step {where}"
 
 
 def proposal_summary(p: dict[str, Any]) -> str:
@@ -554,6 +561,8 @@ def proposal_summary(p: dict[str, Any]) -> str:
         return _insert_summary(p)
     if op == "delete_step":
         return f"Remove {label}"
+    if op == "restore_step":
+        return f"Put back the action the build left out: {label}"
     if op == "move_step":
         return f"Move {label} to after {p.get('after_label') or 'the start'}"
     if op == "body_insert_step":
@@ -685,6 +694,17 @@ def gate_structural_proposals(doc: dict[str, Any], raw_proposals: list[Any]) -> 
                 continue
             out.append({**base, "step_key": step_key, "step_label": _step_label(doc, step_key),
                         "preview": {"before": describe_step(resolved[1], resolved[0]), "after": None}})
+
+        elif op == "restore_step":
+            step_key = str(raw.get("step_key") or "").strip()
+            try:
+                restore_archived_step(copy.deepcopy(doc), step_key)  # the same write Apply makes
+            except ValueError:
+                continue
+            step = next(a["step"] for a in doc["compile_report"]["archived_steps"] if a.get("step_key") == step_key)
+            label = describe_step(step, 0).split(": ", 1)[-1]
+            out.append({**base, "step_key": step_key, "step_label": label,
+                        "preview": {"before": None, "after": f"Put back {label}"}})
 
         elif op == "move_step":
             step_key = str(raw.get("step_key") or "").strip()

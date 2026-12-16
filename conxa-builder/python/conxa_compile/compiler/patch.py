@@ -283,14 +283,32 @@ def _sync_destructive_from_consequence(step: dict[str, Any], patch: dict[str, An
     The runtime reads only ``step.destructive``, exported from ``identity_bundle.destructive``
     (skill_package_builder_saved_skill.py) — never ``consequence``. Without this shadow sync,
     marking a step irreversible in Human Edit changed the label and nothing else, so the test
-    guard and dry-run would still treat it as safe."""
+    guard and dry-run would still treat it as safe.
+
+    It is also the person's own answer to "can this be undone?", which beats a model's judgement: without it the
+    export marked the step destructive again and the change did nothing (EZ-20). On "can be undone" the "the page
+    changes" stand-in, asked only of a step that cannot, goes with it. Words the person typed as proof stay.
+
+    Only the three known classes are an answer; anything else is refused."""
     if "consequence" not in patch:
         return step
-    bundle = step.get("identity_bundle")
-    if not isinstance(bundle, dict):
-        return step
+    consequence = step.get("consequence")
+    if consequence not in ("irreversible", "reversible", "read_only"):
+        raise ValueError("invalid_consequence")
+    irreversible = consequence == "irreversible"
     out = dict(step)
-    out["identity_bundle"] = {**bundle, "destructive": str(step.get("consequence") or "") == "irreversible"}
+    signals = dict(step.get("signals") or {})
+    semantic = dict(signals.get("semantic") or {})
+    semantic["effect_judgement"] = {**(semantic.get("effect_judgement") or {}),
+                                    "person": "irreversible" if irreversible else "reversible"}
+    out["signals"] = {**signals, "semantic": semantic}
+    bundle = step.get("identity_bundle")
+    if isinstance(bundle, dict):
+        out["identity_bundle"] = {**bundle, "destructive": irreversible}
+    validation = step.get("validation") or {}
+    if not irreversible and validation.get("assertions"):
+        out["validation"] = {**validation,
+                             "assertions": [a for a in validation["assertions"] if a.get("type") != "state_changed"]}
     return out
 
 

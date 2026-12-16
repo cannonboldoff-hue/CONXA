@@ -57,7 +57,9 @@ def undoable_by_effect(ev: Step, policy: dict[str, Any]) -> bool:
         return True
     if extras.get("link_get") and effect in ("navigation", ""):
         return True
-    return effect == "expansion" or (effect == "dialog_opened" and bool(extras.get("opens_popup")))
+    # A menu or search-box opener (recorder: it sits in an aria-haspopup / menu / tab) can also leave no mark the
+    # classifier saw ("none"): two recordings of the same click then got different model judgements (EZ-52).
+    return effect == "expansion" or (effect in ("dialog_opened", "none", "") and bool(extras.get("opens_popup")))
 
 
 def step_has_destructive_intent(step: Step, policy: dict[str, Any]) -> bool:

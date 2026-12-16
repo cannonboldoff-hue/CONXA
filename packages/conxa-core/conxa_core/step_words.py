@@ -15,8 +15,25 @@ GENERIC = {
 _UNSAFE = re.compile(r"@|://|\d{4}")
 
 
+# The compiler's own generic intent tokens ("interact_<the element's words>"): the words after the prefix are whatever
+# the page showed, so a person sees the plain action instead (EZ-61).
+_TOKEN_WORDS = (
+    ("interact", "Clicking an item"), ("activate_control", "Clicking a button"),
+    ("provide_input", "Filling in a field"), ("navigate_link", "Following a link"),
+)
+
+
+def is_token(text: str) -> bool:
+    """A name made of words joined by underscores (an internal token), not a sentence."""
+    return bool(text) and " " not in text and "_" in text
+
+
 def humanize(intent: str) -> str:
-    text = str(intent or "").replace("_", " ").strip()
+    raw = str(intent or "").strip()
+    for prefix, words in _TOKEN_WORDS:
+        if raw == prefix or raw.startswith(prefix + "_"):
+            return words
+    text = raw.replace("_", " ")
     return (text[:1].upper() + text[1:]) if text else "A step"
 
 

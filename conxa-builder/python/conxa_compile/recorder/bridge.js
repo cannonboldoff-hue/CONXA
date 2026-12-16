@@ -633,6 +633,9 @@
     // `text="…"` is an EXACT match in Playwright's grammar, so a truncated string can never
     // match the element it came from. Emit nothing rather than a selector that cannot resolve.
     if (raw.length > 80) return "";
+    // Playwright reads an element's text node by node, with no layout spacing; innerText puts a space between flex/inline-block
+    // children ("Create ( control ⌃ enter ⏎ )", EZ-34). Where the two differ the exact match can never hit: emit nothing.
+    if (String(el.textContent || "").replace(/\s+/g, " ").trim() !== raw) return "";
     const esc = raw.replace(/"/g, '\\"');
     return `text="${esc}"`;
   }
@@ -1590,9 +1593,11 @@
   // checkbox ("I agree") stays an ordinary set_checkbox, never a one-option "choice".
   const _CHOICE_GROUP_MIN = 2;
   const _CHOICE_OPTIONS_MAX = 60;
+  // An option's words are kept whole: a cut label never equals the option's text on the page (EZ-36).
+  const _CHOICE_LABEL_MAX = 400;
 
   function _choiceOptionLabel(el) {
-    return captureAssociatedLabel(el) || safeText(el, 120) || String(el.value || "");
+    return captureAssociatedLabel(el) || safeText(el, _CHOICE_LABEL_MAX) || String(el.value || "");
   }
 
   /** Selector for the control that OPENS a popup listbox, or "" when the group is always visible.
@@ -1667,7 +1672,7 @@
     if (tag === "select") {
       const options = Array.from(el.options || []).slice(0, _CHOICE_OPTIONS_MAX).map((opt) => ({
         value: String(opt.value),
-        label: safeText(opt, 120) || String(opt.value),
+        label: safeText(opt, _CHOICE_LABEL_MAX) || String(opt.value),
         selector: "",
         checked: !!opt.selected,
       }));
@@ -1721,8 +1726,8 @@
         group_selector: _selectorForElement(groupSelector),
         opener_selector: _choiceOpenerSelector(groupSelector),
         options: members.slice(0, _CHOICE_OPTIONS_MAX).map((m) => ({
-          value: m.getAttribute("data-value") || safeText(m, 120) || "",
-          label: safeText(m, 120) || m.getAttribute("aria-label") || "",
+          value: m.getAttribute("data-value") || safeText(m, _CHOICE_LABEL_MAX) || "",
+          label: safeText(m, _CHOICE_LABEL_MAX) || m.getAttribute("aria-label") || "",
           selector: _selectorForElement(m),
           checked: m.getAttribute("aria-checked") === "true" || m.getAttribute("aria-selected") === "true",
         })),
@@ -2589,6 +2594,17 @@
   let lastInputEl = null;
   const lastEditableValueByElement = new WeakMap();
   const _emptiedByPerson = new WeakSet(); // boxes the person emptied while they had the cursor in them
+  // Boxes the person themselves pressed in, typed in or pasted into (a trusted event). A value that only appears in a box
+  // with no such event is the page filling it in (a pre-filled search, EZ-33), not typing: the "changed without typing
+  // events" fallbacks below skip it.
+  const _engagedByPerson = new WeakSet();
+  for (const type of ["pointerdown", "keydown", "input"]) {
+    onDoc(type, (ev) => {
+      if (!ev.isTrusted) return;
+      const box = type === "keydown" ? activeEditableTarget() : resolveEditableTarget(eventTargetFromPath(ev));
+      if (box) _engagedByPerson.add(box);
+    }, true);
+  }
   // Custom date-picker detection: the field that last held focus, used to identify which
   // input/combobox a custom calendar grid belongs to when no aria-owns/aria-controls link
   // exists (see buildDateContext below).
@@ -2597,6 +2613,9 @@
   function emitEditableChange(el, force) {
     const target = resolveEditableTarget(el);
     if (!target) return;
+    // Typing is only what the person did in this box (EZ-61: a key released in the page after the address bar's Enter,
+    // or a page script's own input event, must not turn the page's pre-filled text into a step).
+    if (!_engagedByPerson.has(target)) return;
     // A native list is recorded by its "change" event only. Its keyboard and input echoes are the same pick, not typing.
     if (target.tagName && target.tagName.toLowerCase() === "select") return;
     // A box nobody can see (a page's own hidden copy, a signature field) is filled by the page, not typed (T-BUG-25).
@@ -2609,8 +2628,10 @@
     // empty (a key released on the next page, a focus this bridge never saw) was never typed in: not a step.
     const empty = readEditableValue(target) === "";
     if (empty && previous === undefined && !target.defaultValue) return;
-    // A box emptied while the person is somewhere else was emptied by the page as a list closed, not by them (T-UX-30).
-    if (empty && target !== deepActiveElement(document) && !_emptiedByPerson.has(target)) return;
+    // A box the person's own input did not empty was emptied by the page: a list closed (T-UX-30), or a pick took the text
+    // and reset the search box while the cursor stayed in it (EZ-31). Not typing. One person's emptying counts once.
+    if (empty && !_emptiedByPerson.has(target)) return;
+    _emptiedByPerson.delete(target);
     // Changed while the person presses something else (an autocomplete fills the box from the suggestion pressed):
     // that is the press's effect, replayed by the press, not typing. Their own typing was sent at the press.
     if (_pressing && _pressing !== target && !(target.contains && target.contains(_pressing))) return;
@@ -2821,7 +2842,7 @@
       flushPendingInput();
       // A value set in the box being left before this press, with no typing events (seen since it got focus).
       const focused = activeEditableTarget();
-      if (focused && focused !== resolved && !focused.contains(resolved) && lastEditableValueByElement.has(focused)) {
+      if (focused && focused !== resolved && !focused.contains(resolved) && lastEditableValueByElement.has(focused) && _engagedByPerson.has(focused)) {
         emitEditableChange(focused, false);
       }
       _pressing = resolved;
@@ -2877,6 +2898,12 @@
         const p = serializeTarget(picked, "extract", null);
         p.extract = container ? { source: "text", shape: "rows", label: _captureLabel(container) } : { source: _captureSource(picked) };
         if (container) {
+          // Pressing a link drawn as a button (Read, Borrow) while picking the list says that column is wanted: the read
+          // keeps links with that button class, which it otherwise leaves out (EZ-53). The press itself does nothing.
+          const btn = el.closest ? el.closest("a") : null;
+          const tokens = btn ? String(btn.className && btn.className.baseVal !== undefined ? btn.className.baseVal : btn.className || "")
+            .split(/\s+/).filter((t) => /(^|[-_])(btn|button)([-_]|$)/i.test(t)).slice(0, 4) : [];
+          if (tokens.length) p.extract.button_classes = tokens;
           // Shown in the live list only, so the person sees what will be read before finishing (T-UX-27).
           const items = Array.from((container.querySelector("tbody") || container).children).map((c) => String(c.innerText || "").replace(/\s+/g, " ").trim()).filter(Boolean);
           p.capture_preview = `${items.length} rows, first: ${String(items[0] || "").slice(0, 60)}`;
@@ -3025,7 +3052,7 @@
     (ev) => {
       trace("event", { t: "focusout" });
       const editable = resolveEditableTarget(eventTargetFromPath(ev));
-      if (editable) emitEditableChange(editable, false);
+      if (editable && _engagedByPerson.has(editable)) emitEditableChange(editable, false);
     },
     true
   );
@@ -3686,6 +3713,9 @@
       if (!hasModifier && ev.key !== "Tab" && el.tagName && el.tagName.toLowerCase() === "select") return;
       flushPendingInput();
       const p = serializeTarget(el, "keyboard_shortcut", val);
+      // An Enter while a list of options is open may pick one (build.py::_enter_picks_suggestion); read before the page reacts.
+      if (ev.key === "Enter" && !hasModifier && ((el.getAttribute && el.getAttribute("aria-expanded") === "true")
+          || Array.from(document.querySelectorAll('[role="option"]')).some(isVisibleElement))) p.options_open = true;
       requestAnimationFrame(() => finalizeState(p));
     },
     true

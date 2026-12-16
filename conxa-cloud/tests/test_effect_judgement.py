@@ -106,6 +106,28 @@ def test_a_step_judged_cannot_be_undone_ships_as_destructive_to_the_runtime():
     assert "destructive" not in _copy_saved_common(sure.model_dump(mode="json"), {})
 
 
+def test_a_popup_choice_is_never_itself_called_irreversible():
+    """EZ-42: closing a harmless panel was asked about ("can't be undone") every run; each option carries its own."""
+    from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+
+    fork = _step("outcome_fork", "Handle the popup")
+    view = _judge(fork, reversible=None, kind="other", confidence=0.0, reason="not judged")
+    assert judged_irreversible(view) is False
+    assert "destructive" not in _copy_saved_common(fork.model_dump(mode="json"), {})
+
+
+def test_a_confident_or_personal_answer_still_makes_a_popup_step_irreversible():
+    """EZ-42 must not hide a popup whose model says "cannot be undone" (Transfer Rs X?) or whose person said ask first."""
+    view = _judge(_step("outcome_fork", "Handle the popup"), reversible=False, kind="sends", confidence=0.95, reason="")
+    assert judged_irreversible(view) is True
+    view = _judge(_step("outcome_fork", "Handle the popup"), reversible=True, kind="other", confidence=0.95, reason="")
+    assert judged_irreversible(view) is False
+    asked = _step("outcome_fork", "Handle the popup")
+    _judge(asked, reversible=None, kind="other", confidence=0.0, reason="")
+    asked.signals["semantic"]["effect_judgement"]["person"] = "irreversible"
+    assert judged_irreversible(_view(asked)) is True
+
+
 def _compile_with_effects(effects_for):
     """Compile a one-click recording with a canned review answer whose `effects` come from effects_for(click_key)."""
     import shutil

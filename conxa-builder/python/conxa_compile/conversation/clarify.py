@@ -500,7 +500,44 @@ def proof_question(doc: dict[str, Any]) -> dict[str, Any] | None:
     )
 
 
-def _effect_choices(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+def proof_still_missing(question: dict[str, Any], answer: dict[str, Any], doc: dict[str, Any]) -> bool:
+    """Whether an answer to a "How can we tell it worked?" question that must prove a step leaves a step that cannot be
+    undone with no agreed check: nothing typed, and no ticked "this is how I know it worked" covering that step. A ticked
+    web-address or "shows what you typed" option is only a test, never the agreed proof, so it is said at once instead of
+    asking again at Approve (EZ-59)."""
+    if not question.get("needs_proof") or answer.get("assume") or str(answer.get("custom_text") or "").strip():
+        return False
+    covered = {str(c)[len("effect:"):] for c in answer.get("selected") or [] if str(c).startswith("effect:")}
+    return any(k not in covered for k in irreversible_without_proof(doc))
+
+
+def _entry_never_shown(doc: dict[str, Any], effect: dict[str, Any] | None, recorded: dict[str, Any] | None,
+                       memo: dict[str, Any]) -> bool:
+    """The step's "what you entered now shows up on the page" claim, when the recording itself shows the opposite: no
+    saved page ever showed what was entered (a form that only says it was received), or it was already there before.
+    Offered but never ticked for the person (EZ-27). False when there is no such claim or nothing to read."""
+    if recorded is None:
+        return False
+    from conxa_compile.compiler.effects import _finish_checks
+
+    claims = [c.get("probe") or {} for c in _finish_checks(effect) if (c.get("probe") or {}).get("type") == "row_with_identity"
+              and (c.get("probe") or {}).get("delta", 1) > 0]
+    if not claims:
+        return False
+    read = False
+    for probe in claims:
+        for key in probe.get("keys") or [probe.get("key")]:
+            words = str(recorded.get(str(key or "").strip("{}")) or "")
+            if not words:
+                continue
+            if step_where_words_appear(doc, words, memo=memo) not in ("", ALREADY_SHOWN):
+                return False
+            read = True
+    return read
+
+
+def _effect_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = None,
+                    memo: dict[str, Any] | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     """One tickable "this is how I know it worked" per step that starts work, from the completion checks the
     compiler built out of the recording (Proof of Done). Ticking agrees to them; it never writes one."""
     from conxa_compile.compiler.effects import _finish_checks, person_sentence
@@ -517,14 +554,25 @@ def _effect_choices(doc: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str
         sentence = person_sentence(effect)
         if not sentence:
             continue
+        unseen = _entry_never_shown(doc, effect, recorded, {} if memo is None else memo)
         choices.append({
             "id": f"effect:{keys[i]}",
             "label": f"After the step “{step_name(s)[:60].rstrip(' .,;:')}”, {sentence}",
-            "detail": "If this is not true afterwards, the run says it couldn\u2019t confirm it worked instead of saying it\u2019s done.",
-            "selected": True,
+            "detail": ("While you recorded, the screen never showed what you entered afterwards, so this may not be true here. "
+                       "Tick it only if you saw it; otherwise type the words you do see below.") if unseen
+            else "If this is not true afterwards, the run says it couldn\u2019t confirm it worked instead of saying it\u2019s done.",
+            "selected": not unseen,
         })
         used.append(keys[i])
     return choices, used
+
+
+def _ends_in_download(doc: dict[str, Any]) -> bool:
+    """Whether the last step that acts and can hold checks is followed by the file it downloaded."""
+    steps = _steps(doc)
+    at = next((i for i in range(len(steps) - 1, -1, -1)
+               if _action_name(steps[i]) != "navigate" and _can_hold_checks(steps[i])), None)
+    return at is not None and at + 1 < len(steps) and _action_name(steps[at + 1]) == "download_observed"
 
 
 def _unproven_end(doc: dict[str, Any]) -> str | None:
@@ -543,11 +591,24 @@ def _unproven_end(doc: dict[str, Any]) -> str | None:
         proven = any(isinstance(a, dict) and a.get("required") and a.get("type") == "text_present"
                      for a in validation.get("assertions") or []) \
             or (isinstance(effect, dict) and effect.get("checks"))
+        # A click that downloads a file is proven by the file: no words on screen are asked for.
+        if _ends_in_download(doc):
+            return None
         seen = s.get("video_context") if isinstance(s.get("video_context"), dict) else {}
         after = str(seen.get("screen_after") or "").strip()
         changed = bool(after) and after != str(seen.get("screen_before") or "").strip()
         return key if changed and not proven else None
     return None
+
+
+def _before_typing(steps: list[dict[str, Any]], i: int, words: str) -> bool:
+    """Whether step ``i`` runs before an input named in ``words`` is typed: the screen cannot show it yet (EZ-23)."""
+    for iid in re.findall(r"\{\{(\w+)\}\}", words):
+        at = next((n for n, s in enumerate(steps) if s.get("input_binding") == iid
+                   or "{{" + iid + "}}" in str(s.get("value") or "")), None)
+        if at is not None and i < at:
+            return True
+    return False
 
 
 def _offerable(doc: dict[str, Any], step: dict[str, Any], a: dict[str, Any], memo: dict[str, Any]) -> bool:
@@ -586,6 +647,8 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
     checks: list[dict[str, Any]] = []
     memo: dict[str, Any] = {}  # the recording and its pages, read once for every check and input (BUILD-111 (7))
     for i in range(max(0, len(steps) - 3), len(steps)):
+        if not _can_hold_checks(steps[i]):
+            continue  # a scroll takes no check: offering one made every answer fail (EZ-22)
         assertions = (steps[i].get("validation") or {}).get("assertions") or []
         # A step that landed on another page (its landing is a url_pattern) was last seen on the page it left: words
         # from that moment are often a search box's suggestions, gone once it works. Offered, never ticked for the
@@ -594,7 +657,8 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
         landed = (any(isinstance(a, dict) and a.get("type") == "url_pattern" for a in assertions)
                   and ((steps[i].get("state") or {}).get("after") or {}).get("document") != "same")
         for j, a in enumerate(assertions):
-            if isinstance(a, dict) and a.get("type") in _ASSERTION_TYPES and not a.get("required") and _offerable(doc, steps[i], a, memo):
+            if isinstance(a, dict) and a.get("type") in _ASSERTION_TYPES and not a.get("required") and _offerable(doc, steps[i], a, memo) \
+                    and not _before_typing(steps, i, str(a.get("target") or "")):
                 checks.append({"id": f"{keys[i]}#{j}", "step_key": keys[i], "assertion": a, "landed": landed})
 
     def describe(a: dict[str, Any]) -> str:
@@ -621,12 +685,13 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
     choices = [{"id": c["id"], "label": describe(c["assertion"]), "detail": "",
                 "selected": c["assertion"].get("type") == "text_present" and not c["landed"]
                             and c["assertion"].get("source") != "control" and _one_run(c["assertion"])} for c in checks]
-    effect_choices, effect_keys = _effect_choices(doc)
+    effect_choices, effect_keys = _effect_choices(doc, recorded, memo)
     # Offered only beside a real check, so an input-only workflow isn't pestered. A step's completion checks are one:
     # on an app that answers in the page alone (no request to watch), "what I typed shows up" is the proof left.
     if choices or effect_choices:
-        referenced = " ".join(str(a.get("target") or "") for s in steps
-                              for a in (s.get("validation") or {}).get("assertions") or [] if isinstance(a, dict))
+        referenced = " ".join(str(a.get("target") or "") for i, s in enumerate(steps)
+                              for a in (s.get("validation") or {}).get("assertions") or []
+                              if isinstance(a, dict) and not _before_typing(steps, i, str(a.get("target") or "")))
         for inp in doc.get("inputs") or []:
             iid = str(inp.get("id") or "") if isinstance(inp, dict) else ""
             if iid and iid != "file_path" and "{{" + iid + "}}" not in referenced and not any(
@@ -1127,6 +1192,8 @@ def generate_questions(
         out.append(_question(
             "values", "values", "Which of these are different every time?",
             "Tick the ones that are different every time. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it."
+            + (" The ones already ticked are my guess; untick any that should stay as you recorded it."
+               if any(c["binding"] not in fixed_typed and not c["fixed_by_event"] for c in uniq) else "")   # EZ-54: a click on a pre-ticked box unticks it
             + (f" ({', '.join(already)} already changes every time.)" if already else ""),
             [{"id": c["binding"], "label": _humanize(c["binding"]), "detail": c["recorded"][:60] or "Text",
               "selected": c["binding"] not in fixed_typed and not c["fixed_by_event"]} for c in uniq],
@@ -1317,13 +1384,18 @@ def generate_questions(
     recorded_values = {str(st["input_binding"]): v for st in steps
                        if st.get("input_binding") and (v := typed(st)) is not None}
     done_choices, done_keys = _done_when_choices(doc, recorded_values)
+    # A download is proven by the saved file: nothing to ask unless a step that cannot be undone still lacks proof.
+    if _ends_in_download(doc) and not irreversible_without_proof(doc):
+        done_choices = []
     unproven_end = None if done_choices else _unproven_end(doc)
     if done_choices:
         out.append(_question(
             "done_when", "done_when", "How can we tell it worked?",
             "At the end of your recording I noticed these. Tick the ones that should be true when it works. If a ticked one is not true, it counts as failed. "
             "What should be on the screen at the end is also checked again once the whole run has finished. "
-            "You can also type your own below.",
+            "You can also type your own words in the box under the options."
+            + (" One step can\u2019t be undone, so type a few words you see once it has worked: ticking alone is not enough for it."
+               if irreversible_without_proof(doc) else ""),
             done_choices, multi=True, step_keys_=done_keys, needs_proof=bool(irreversible_without_proof(doc)),
             # What each input was when recorded: if a later answer fixes it ("nothing changes"), a ticked
             # "you see it on the screen" checks those words, not an input that no longer exists.
@@ -1935,14 +2007,14 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
             return ops, "Not shown to the user"
         if answer.get("choice") == "table":
             ops.append({"op": "widen_read_to_rows", "step_key": keys[0]})
-            return ops, f"Reads the table or list under \u201c{question.get('output_name') or 'the heading'}\u201d"
+            return ops, f"Reads the table or list under \u201c{_humanize(str(question.get('output_name') or '')) or 'the heading'}\u201d"
         if answer.get("choice") == "list":
             ops.append({"op": "widen_read_to_rows", "step_key": keys[0], "whole_list": True})
             return ops, "Reads the whole list, not one item of it"
         if question.get("short"):
             # The person kept a short heading as the value: a page with only that heading is a real answer (BUG-31).
             ops.append({"op": "keep_heading_read", "step_key": keys[0]})
-        return ops, f"Shown to the user as \u201c{question.get('output_name') or 'the result'}\u201d"
+        return ops, f"Shown to the user as \u201c{_humanize(str(question.get('output_name') or '')) or 'the result'}\u201d"
 
     if kind == "confirm":
         if answer.get("choice") == "yes":
@@ -2080,6 +2152,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                     # The words belong on the step that brought them up (a modal's values are gone by the last
                     # click that closes it); the end only when there is no recording to read.
                     where = step_where_words_appear(doc, str((question.get("recorded") or {}).get(iid) or ""))                         if (question.get("recorded") or {}).get(iid) else None
+                    # Never before the input is typed: then it is checked at the end (EZ-23).
+                    if where in (order := step_keys(_steps(doc))) and _before_typing(_steps(doc), order.index(where), "{{" + iid + "}}"):
+                        where = None
                     if where not in ("", ALREADY_SHOWN):
                         pending.append((where, {"type": "text_present", "target": target, "required": True}))
                 continue
@@ -2143,8 +2218,8 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
             by_step.setdefault(key, {})
         for key, idxs in by_step.items():
             step = keyed.get(key)
-            if step is None:
-                continue
+            if step is None or not _can_hold_checks(step):
+                continue  # a question asked before EZ-22 may still carry a scroll's check
             assertions = [dict(a) for a in (step.get("validation") or {}).get("assertions") or []]
             for j in idxs:
                 if j < len(assertions):

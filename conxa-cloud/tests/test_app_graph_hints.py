@@ -91,6 +91,24 @@ def test_a_workflow_is_told_about_a_popup_other_workflows_met(hooked):
     assert [o["label"] for o in hit["popup"]["options"]] == ["Replace", "Keep both", "Cancel"]
 
 
+def test_a_wizard_an_older_build_recorded_as_a_popup_is_not_offered(hooked):
+    # EZ-43: a step-by-step window (Next / Back) is never "a message box other workflows see".
+    wizard = fork(title="Name your space")
+    wizard["outcome_fork"]["states"][0]["signature"]["button_labels"] = ["Back to Name your space", "Next", "Expand"]
+    write_skill("skill_a", doc(*core_steps(), wizard))
+    b = doc(*core_steps())
+    write_skill("skill_b", b)
+    assert hints_for(b, "skill_b") == []
+
+
+def test_back_alone_or_a_delete_button_never_makes_a_wizard():
+    from conxa_compile.compiler.outcome_fork import has_wizard_nav
+
+    assert has_wizard_nav(["Back to Projects", "Next"])
+    for labels in (["Delete", "Go back"], ["Pay now", "Back"], ["Discard", "Back"], ["Leave", "Go back"], ["Delete", "Next"]):
+        assert not has_wizard_nav(labels), labels
+
+
 def test_no_hint_for_the_workflow_that_met_it_itself(hooked):
     a = doc(*core_steps(), fork())
     write_skill("skill_a", a)

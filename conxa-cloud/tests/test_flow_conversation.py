@@ -240,7 +240,7 @@ def test_pause_resume_finish_and_the_lifecycle_follows(env):
     assert done["state"] == "saved" and done["count"] == 14 and done["duration_seconds"] == 151
     assert "Recording saved" not in _events(wf.id)  # the card carries it
     lc = lifecycle_for_workflow(get_workflow(wf.id))
-    assert (lc["stage"], lc["substate"]) == ("compile", "ready")
+    assert (lc["stage"], lc["substate"]) == ("understand", "not_watched")   # the watch itself is stubbed here
     # finishing twice is refused rather than saving twice
     with pytest.raises(_CommandError):
         b.cmd_flow_finish_recording({"workflow_id": wf.id, "card_id": card["card_id"]}, "r")
@@ -379,3 +379,16 @@ def test_developer_words_never_reach_the_chat_after_a_failed_test():
     assert plain_reply("The label menu changed. I cannot edit [data-component=x]. Open Human Edit.") == (
         "The label menu changed. Open Human Edit.")
 
+
+
+def test_a_sign_in_closed_by_something_else_stops_waiting(env, monkeypatch):
+    """EZ-07: another sign-in or a recording takes the browser; this chat's card must not say "waiting" for ever."""
+    b, reg, _group, wf, _calls, _st, _out = env
+    monkeypatch.setattr("handlers.workflow_flow._SIGN_IN_WATCH_INTERVAL_S", 0.01)
+    assert b.cmd_flow_begin({"workflow_id": wf.id}, "r")["next"] == "sign_in"
+    reg.sessions.pop("auth1")
+    deadline = time.time() + 5
+    while _cards(wf.id, "sign_in")[0]["state"] == "waiting" and time.time() < deadline:
+        time.sleep(0.02)
+    assert _cards(wf.id, "sign_in")[0]["state"] == "cancelled"
+    assert not runtime_state.get_flags(wf.id).get("signing_in")

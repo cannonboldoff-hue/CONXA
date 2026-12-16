@@ -300,6 +300,20 @@ def _understood_names(workflow: Any) -> dict[str, str]:
     return {k: next(iter(names)) for k, names in found.items() if len(names) == 1}
 
 
+def _input_label(better: dict[str, str], from_recording: dict[str, str], input_id: str) -> str:
+    """The one name a person sees for an input, in the test form and in chat: the understanding's name for the same
+    recorded value (BUG-011), else the id in words."""
+    return _humanize(better.get(str(from_recording.get(input_id) or "").strip()) or input_id)
+
+
+def input_labels(workflow: Any, doc: dict[str, Any]) -> list[str]:
+    from conxa_compile.editor.source_event import recorded_input_values
+
+    better, from_recording = _understood_names(workflow), recorded_input_values(doc)
+    return [_input_label(better, from_recording, str(i["id"]))
+            for i in doc.get("inputs") or [] if isinstance(i, dict) and i.get("id")]
+
+
 class TestFlowMixin:
     __test__ = False  # not a pytest class, despite the name
 
@@ -353,8 +367,7 @@ class TestFlowMixin:
             if secret:
                 value = ""   # never pre-filled: the card is saved in the thread
             inputs.append({
-                # The id stays; the words shown are the understanding's name for the same recorded value (BUG-011).
-                "id": rid_, "label": _humanize(better.get(str(from_recording.get(rid_) or "").strip()) or rid_),
+                "id": rid_, "label": _input_label(better, from_recording, rid_),
                 "type": "password" if secret else (row.get("type") or "text"),
                 **({"secret": True} if secret else {}),
                 "options": row.get("options") or [], "required": not row.get("optional", False),
@@ -548,6 +561,11 @@ class TestFlowMixin:
 
         def phase_hook(entry: dict[str, Any]) -> None:
             phase = str(entry.get("phase", ""))
+            if phase == "auth_awaiting_here":
+                # The engine opened a sign-in window and waits for the person: say which app, instead of "Getting ready" (EZ-24).
+                push(waiting_sign_in=[{"name": str(a["name"]), "host": str(a.get("host") or "")}
+                                      for a in entry.get("apps") or [] if isinstance(a, dict) and a.get("name")])
+                return
             # `inner_*` marks a step inside a popup answer or loop: its row is the plan step that holds it.
             if entry.get("step") is None or not phase.endswith("_start") or phase.startswith("inner_"):
                 return
@@ -557,7 +575,7 @@ class TestFlowMixin:
             if rows and rows[-1]["index"] == int(entry["step"]):
                 # A resume (each agent round, a released guard) starts the same step again: one row, not two (WF-13).
                 rows[-1]["status"] = "running"
-                push(step_total=entry.get("step_total"))
+                push(step_total=entry.get("step_total"), waiting_sign_in=None)
                 return
             parts = str(entry.get("phase", "")).split("_")  # step_<i>_<type>_start
             kind = parts[2] if len(parts) >= 4 else "step"
@@ -566,7 +584,7 @@ class TestFlowMixin:
             rows.append({"index": int(entry["step"]), "name": name, "nested": nested,
                          "status": "running", "destructive": bool(entry.get("destructive")),
                          "step_key": key})
-            push(step_total=entry.get("step_total"))
+            push(step_total=entry.get("step_total"), waiting_sign_in=None)
 
         typed: dict[str, str] = {}  # what the person typed into a popup's boxes, from the last answer
         taught: list[dict[str, Any]] = []  # popup answers given during this test; kept in the workflow when it ends

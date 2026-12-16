@@ -52,6 +52,21 @@ _IN_PROGRESS_RE = re.compile(
     r"syncing|loading|in progress|please wait)\b|(^|[^\d.])\d{1,2}\s?%",
     re.IGNORECASE,
 )
+# A step-by-step window (a wizard) is worked through with Next / Back, not answered. Its clicks are ordinary steps, so
+# it is never one popup decision. It needs a forward Next: a lone Back / Go back is a question ("Leave" / "Go back"), and a
+# window with a delete / pay / discard button is never a wizard. Mirrors runtime/app/fork.js::isWizardWindow, pinned by
+# decision_surface_cases.json.
+_WIZARD_FORWARD_RE = re.compile(r"^(next|next step)$")
+
+
+def has_wizard_nav(labels: Any) -> bool:
+    """True for a step-by-step window: a Next button and no button that deletes, discards, pays or sends."""
+    names = [str(l or "") for l in labels or []]
+    return any(_WIZARD_FORWARD_RE.match(_norm(l)) for l in names) and not any(
+        _CONSEQUENTIAL_RE.search(l) or is_irreversible_label(l) for l in names
+    )
+
+
 _PROGRESS_CONTROLS = frozenset({
     "minimize", "minimise", "hide", "close", "cancel", "cancel all", "cancel upload", "cancel uploads",
     "stop", "dismiss", "x", "×",
@@ -132,6 +147,8 @@ def classify_dialog(ctx: Any) -> str:
     )
     if _CONSENT_RE.search(haystack):
         return CONSENT
+    if has_wizard_nav([_button_name(b) for b in buttons]):
+        return FORM
     if len(buttons) < 2:
         return DISMISSABLE
     if all(_norm(_button_name(b)) in _PURE_DISMISS for b in buttons):
@@ -398,7 +415,9 @@ def build_outcome_forks(steps: list[SkillStep], session_id: str = "") -> list[Sk
         if isinstance(ctx, dict) and s.action != "outcome_fork" and str(ctx.get("title") or "").strip():
             chosen = next((_button_name(b) for b in ctx.get("buttons") or [] if isinstance(b, dict) and b.get("chosen")), "")
             if chosen:
-                s.semantic_description = f'Click "{chosen}" in the "{str(ctx["title"]).strip()}" popup'
+                # A step-by-step window (Next / Back) is not a popup: it is named as the window it is (EZ-43).
+                kind = "window" if has_wizard_nav([_button_name(b) for b in ctx.get("buttons") or [] if isinstance(b, dict)]) else "popup"
+                s.semantic_description = f'Click "{chosen}" in the "{str(ctx["title"]).strip()}" {kind}'
                 s.signals["label_owner"] = "code"
     return out
 

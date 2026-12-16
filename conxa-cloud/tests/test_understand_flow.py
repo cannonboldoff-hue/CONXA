@@ -8,7 +8,7 @@ import pytest
 
 from conxa_compile.conversation import clarify_store, decisions, runtime_state
 from conxa_compile.conversation import timeline_understanding as tu
-from conxa_compile.conversation.lifecycle import lifecycle_for_workflow
+from conxa_compile.conversation.lifecycle import lifecycle_for_workflow, not_watched
 from conxa_compile.video import track_a, track_b
 from conxa_core.config import settings
 from conxa_core.storage.workflow_store import get_workflow, save_workflow
@@ -35,6 +35,7 @@ RAW = {
 def flow(env, monkeypatch, tmp_path):  # noqa: F811
     b, wf, _out = env
     (settings.data_dir / "sessions" / "sess1").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr("conxa_compile.conversation.lifecycle.not_watched", not_watched)   # the real gate, not env's stub
     monkeypatch.setattr(b, "_blur_all_typed_values", lambda: False)
     monkeypatch.setattr(b, "_building_ai", lambda: None)   # Conxa's AI
     monkeypatch.setattr(b, "_install_proxy_router", lambda *a, **k: None)
@@ -229,6 +230,93 @@ def test_a_server_with_no_video_service_ends_in_a_card_with_buttons(flow, monkey
     card = _cards(wf.id, "watching_video")[0]
     assert (card["state"], card["actions"]) == ("failed", ["retry_video", "re_record"])
     assert "The video service isn’t set up on this server yet." in json.dumps(card, ensure_ascii=False)
+
+
+def test_a_failed_watch_is_still_offered_again_after_a_restart_and_nothing_builds_unwatched(flow, monkeypatch):
+    from handlers.protocol import _CommandError
+    from services.video_analysis_client import VideoBlocked
+
+    b, wf, compiled = flow
+    working = track_a.run_track_a
+
+    def down(d, c, blur_all=False, job=None, no_video=False):
+        raise VideoBlocked("video_unavailable")
+
+    monkeypatch.setattr(track_a, "run_track_a", down)
+    b._flow_understand(wf.id, "rid")
+    runtime_state.clear_all()                                             # the app restarted: memory is gone
+    lc = lifecycle_for_workflow(get_workflow(wf.id))
+    assert (lc["stage"], lc["substate"]) == ("understand", "not_watched")
+    assert lc["allowed_actions"] == ["retry_video", "re_record"]
+    assert not any(r["note"] == "Ready to compile" for r in lc["rows"])
+    with pytest.raises(_CommandError) as refused:                          # the Compile command cannot skip the video
+        b.cmd_flow_compile({"workflow_id": wf.id}, "rid")
+    assert refused.value.code == "not_watched"
+
+    card = _cards(wf.id, "watching_video")[0]
+    restarted: list[str] = []
+    monkeypatch.setattr(b, "_flow_start_understand", lambda wid: restarted.append(wid))
+    assert _answer(b, wf, card, action="retry_video")["ok"] and restarted == [wf.id]
+
+    monkeypatch.setattr(track_a, "run_track_a", working)
+    b._flow_understand(wf.id, "rid2")                                     # what the retry thread runs
+    old, fresh = _cards(wf.id, "watching_video")
+    assert old["actions"] == [] and fresh["state"] == "done"              # no dead button left on the old card
+    assert lifecycle_for_workflow(get_workflow(wf.id))["substate"] == "open"
+
+
+def test_a_failure_left_over_from_an_earlier_take_never_hides_try_again(flow, monkeypatch):
+    from services.video_analysis_client import VideoBlocked
+
+    b, wf, _ = flow
+    runtime_state.set_flags(wf.id, compile_error="boom", out_of_credits=True)   # the last take's build failed
+    lc = lifecycle_for_workflow(get_workflow(wf.id))                            # recorded again, watch not started yet
+    assert lc["substate"] == "not_watched" and "retry_video" in lc["allowed_actions"]
+    assert not any(r["note"] in ("Didn’t finish", "Waiting for credits") for r in lc["rows"])
+
+    def down(d, c, blur_all=False, job=None, no_video=False):
+        raise VideoBlocked("video_unavailable")
+
+    monkeypatch.setattr(track_a, "run_track_a", down)
+    b._flow_understand(wf.id, "rid")
+    lc = lifecycle_for_workflow(get_workflow(wf.id))
+    assert lc["substate"] == "video_failed" and lc["allowed_actions"] == ["retry_video", "re_record"]
+
+
+@pytest.mark.parametrize("action", ["compile", "rebuild"])
+def test_a_build_asked_for_in_chat_waits_for_the_answers_too(flow, monkeypatch, action):
+    b, wf, _ = flow
+    b._flow_understand(wf.id, "rid")
+    monkeypatch.delattr(b, "_flow_start_compile")                                # the real one, which holds the gate
+    built: list[str] = []
+    monkeypatch.setattr(b, "_flow_compile_safe", lambda wid, rid: built.append(wid))
+    monkeypatch.setattr(b, "_require_allowed", lambda *a: None)                  # offered by a stale state or card
+    result = b._run_flow_action(wf.id, action, {}, "r", None)
+    assert not result["ok"] and "Answer the questions first" in result["message"] and built == []
+
+
+def test_a_built_workflow_is_never_taken_back_to_the_watch(flow, monkeypatch):
+    from conxa_compile.video import job as video_job
+    from conxa_core.storage.workflow_store import set_recording
+
+    b, wf, _ = flow
+    stored = get_workflow(wf.id)
+    stored.skill_id, stored.signed_off, stored.last_test_status = "skill_old", True, "passed"
+    save_workflow(stored)
+    session = settings.data_dir / "sessions" / "sess1"
+    video_job.VideoJob(session).waiting("down")                                  # a watch that never finished
+    runtime_state.set_flags(wf.id, video_error="The app closed while it was watching the recording.")
+    lc = lifecycle_for_workflow(get_workflow(wf.id))
+    assert (lc["stage"], lc["substate"]) == ("approve", "approved")
+    assert {"test", "edit", "rebuild"} <= set(lc["allowed_actions"]) and "retry_video" not in lc["allowed_actions"]
+    started: list[str] = []
+    monkeypatch.setattr(b, "_flow_start_understand", lambda wid: started.append(wid))
+    b._resume_video_jobs()
+    assert started == []                                                         # it would rebuild over the person's edits
+
+    runtime_state.clear_all()
+    set_recording(wf.id, "sess2")                                                # recorded again: a new, unwatched take
+    assert lifecycle_for_workflow(get_workflow(wf.id))["substate"] == "not_watched"
 
 
 def test_a_failed_model_call_still_asks_about_the_value_it_could_not_judge(flow, monkeypatch):

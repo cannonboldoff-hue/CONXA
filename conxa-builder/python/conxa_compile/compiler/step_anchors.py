@@ -431,7 +431,10 @@ def clean_steps(steps: list[Step], policy: dict[str, Any] | None = None) -> list
                 refs = ((prev.get("extras") or {}).get("element_ref"), (step.get("extras") or {}).get("element_ref"))
                 other_element = all(refs) and not _same_node(prev, step)
                 cleared = action == "type" and _event_value(step) == "" and _event_value(prev) != ""
-                if other_element or cleared:
+                # Enter, then Escape, in the same box are two different presses, not one press twice (EZ-55: the Escape
+                # that closes a label list was folded into the Enter before it and the Create click was then covered).
+                other_press = action == "keyboard_shortcut" and _event_value(step) != _event_value(prev)
+                if other_element or cleared or other_press:
                     # Two rows' "Delete" icons, two "Add to cart" buttons, billing and shipping "Name" boxes: same
                     # description, different elements, both acted on. Emptying a box you typed in is its own step too.
                     cleaned.append(step)

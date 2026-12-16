@@ -461,6 +461,15 @@ def test_free_text_never_answers_a_tick_list_question(monkeypatch):
     applied: list = []
     out = harness.run_turn(thread_id="wf:w5", message="po number", sink=None, card_executor=lambda c, a, b: applied.append(b) or {})
     assert applied == [] and "tick the ones you want" in out["reply"]
+    assert "box at the bottom" in out["reply"]  # EZ-27: say where the person's own words go (this card has a box)
+
+
+def test_the_tick_list_reply_names_no_box_on_a_card_that_has_none(monkeypatch):
+    _no_model(monkeypatch)
+    ts.append_card("wf:w6", "clarify_question", "open", title="Which values change?", multi=True, can_type=False,
+                   question_kind="input_check", choices=[{"id": "po", "label": "PO number", "selected": True}])
+    out = harness.run_turn(thread_id="wf:w6", message="po number", sink=None, card_executor=lambda c, a, b: {})
+    assert "tick the ones you want" in out["reply"] and "box" not in out["reply"]
 
 
 def test_a_new_element_request_posts_a_link_card_that_names_the_step(monkeypatch):

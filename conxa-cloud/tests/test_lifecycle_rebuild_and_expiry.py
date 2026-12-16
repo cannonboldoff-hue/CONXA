@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from conxa_compile.conversation import thread_store as ts
 from conxa_compile.conversation.actions import ACTIONS
-from conxa_compile.conversation.lifecycle import derive_lifecycle, expire_stale_cards, lifecycle_rev
+from conxa_compile.conversation.lifecycle import derive_lifecycle, end_dead_recordings, expire_stale_cards, lifecycle_rev
 
 COMPILED = {"id": "w1", "session_id": "s", "skill_id": "k", "target_url": "https://x.test", "last_test_status": "passed", "signed_off": True}
 
@@ -64,3 +64,13 @@ def test_build_117_the_chat_reply_reads_what_is_true_once_it_is_in(monkeypatch):
         assert len(expired) == 1, "only the screen's read closes cards"
     finally:
         runtime_state.set_flags("w117", replying=False)
+
+
+def test_a_recording_card_left_by_a_closed_app_is_ended_and_a_live_one_is_not(monkeypatch):
+    revised: list[tuple] = []
+    monkeypatch.setattr(ts, "revise_card", lambda thread, card_id, **kw: revised.append((card_id, kw["state"])))
+    items = [{"kind": "card", "card_type": "recording", "state": s, "card_id": s} for s in ("recording", "paused", "saved")]
+    end_dead_recordings("w1", {"recording": True}, items)
+    assert revised == []
+    end_dead_recordings("w1", {}, items)
+    assert revised == [("recording", "discarded"), ("paused", "discarded")]

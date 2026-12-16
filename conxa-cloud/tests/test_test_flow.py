@@ -353,6 +353,23 @@ def test_ending_at_a_popup_is_recorded_as_a_popup_stop_with_its_step_and_reason(
     assert get_workflow(wf.id).last_test_status == "never"
 
 
+def test_a_test_waiting_for_a_sign_in_names_the_app_and_clears_when_steps_start(env):
+    b, wf, _out = env
+    seen = []
+
+    def fake(payload, rid):
+        hook = payload["_phase_hook"]
+        hook({"phase": "auth_awaiting_here", "apps": [{"name": "Github", "host": "github.com"}, {"nope": 1}]})
+        seen.append(dict(_cards(wf.id, "test_run")[0]))  # EZ-24: what the person reads while the sign-in window waits
+        hook({"phase": "step_0_click_start", "step": 0, "step_total": 2, "intent": "open_new_invoice", "destructive": False})
+        raise _CommandError("workflow_test_failed", "stop here")
+
+    b.cmd_test_workflow = fake
+    b._tf_run_test(wf.id, {}, guard=True, show_browser=False, attempt=1, auto=False)
+    assert seen[0]["state"] == "running" and seen[0]["waiting_sign_in"] == [{"name": "Github", "host": "github.com"}]
+    assert not _cards(wf.id, "test_run")[0].get("waiting_sign_in")
+
+
 def test_a_step_inside_a_popup_answer_never_becomes_a_row_or_the_failed_step(env):
     b, wf, _out = env
 

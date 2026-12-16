@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
 
+from conxa_compile.compiler.action_semantics import file_version
 from conxa_compile.compiler.destructive_semantics import label_has_destructive_word
 from conxa_compile.compiler.entity_binding import CONTROL_ROLES
 from conxa_compile.compiler.selector_filters import scrub_email
@@ -505,7 +506,7 @@ def _fallback_question(effect: str, row_ref: str, row: dict[str, Any]) -> dict[s
 # LAST RESORT: what a value question says when the model wrote none (a question code adds back, or a model
 # sentence that quoted a name not in the recording). The model's own sentence is always preferred.
 _VALUE_PROMPT = {
-    "url": "You opened “{label}”. Next time, is it always this page, or a different one each time?",
+    "url": "You opened the “{label}” page. Next time, is it always this page, or a different one each time?",
     "control": "You chose “{label}”. Next time, is it always this, or a different choice each time?",
     "click": "You picked “{label}”. Next time, is it always this one, or a different one each time?",
     "typed": "You typed “{label}”. Next time, is it always this, or something different each time?",
@@ -513,6 +514,7 @@ _VALUE_PROMPT = {
 
 
 _VERSION_LABEL = re.compile(r"^v?\d+(?:\.\d+){1,3}$", re.IGNORECASE)
+_VERSIONED_FILE = re.compile(r"\d+(?:\.\d+)+.*\.[A-Za-z][A-Za-z0-9]{1,4}$")   # "tool-16.0.0-x64.zip"
 
 
 def _value_question(cand: dict[str, Any], row: dict[str, Any], guess: str) -> dict[str, Any]:
@@ -525,6 +527,13 @@ def _value_question(cand: dict[str, Any], row: dict[str, Any], guess: str) -> di
     return {"kind": "value", "row": row["row_ref"], "event_id": row.get("event_id"), "ref": cand["ref"],
             "prompt": prompt, "why": "",
             "choices": choices, "best_guess": guess, "cost_rank": 3}
+
+
+def _versioned_file_choices() -> list[dict[str, Any]]:
+    """Code words these: only "newest" follows the file's shape, so no other option may promise it (EZ-19)."""
+    return [{"id": "newest", "label": "The newest version of this file", "detail": "It finds it by itself. Nothing to type."},
+            {"id": "varies", "label": "A different file each time", "detail": "Whoever uses it types or picks it."},
+            {"id": "fixed", "label": "That exact file", "detail": "It stays exactly as you recorded it."}]
 
 
 def _version_choices() -> list[dict[str, Any]]:
@@ -831,6 +840,8 @@ def validate(raw: Any, merged: list[dict[str, Any]], candidates: list[dict[str, 
         cand = by_ref.get(q.get("ref"))
         if q.get("kind") == "value" and cand and cand["kind"] == "url" and _VERSION_LABEL.match(_short_label(cand)):
             q["choices"], q["best_guess"] = _version_choices(), ""
+        elif q.get("kind") == "value" and cand and cand["kind"] == "click" and _VERSIONED_FILE.search(str(cand["literal"])) and file_version(str(cand["literal"])):
+            q["choices"], q["best_guess"] = _versioned_file_choices(), ""
     questions = _dedupe(questions, rows, report)
     questions.sort(key=lambda q: (q["cost_rank"], order[q["row"]]))
 

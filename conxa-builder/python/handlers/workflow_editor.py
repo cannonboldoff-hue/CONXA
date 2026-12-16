@@ -150,20 +150,19 @@ class WorkflowEditorMixin:
             validate_editor_patch(step, patch, get_policy_bundle().data, in_branch_body=in_branch_body,
                                    previous_step=previous_step, next_step=next_step,
                                    earlier_steps=earlier_steps)
+            _refuse_sign_in_edit(step, patch)
+            # A plain deep-merge leaves every DERIVED field stale — semantic.final_intent (which
+            # wins over top-level intent everywhere it matters), input_binding, the url shadows,
+            # and the recovery block. Re-derive them here so the saved step is internally
+            # consistent (audit findings C-2/M-1/M-2). Branch-body leaf steps never enter the
+            # recovery cascade, so their recovery block is left untouched.
+            merged = sync_derived_step_fields(_deep_merge(dict(step), patch), patch,
+                                              sync_recovery=not in_branch_body)
         except ValueError as exc:
             # The code stays machine-readable (the UI branches on it); the message is what a person reads.
             from conxa_compile.editor.patch_wording import plain_patch_error
 
             raise _CommandError(str(exc), plain_patch_error(str(exc))) from exc
-        _refuse_sign_in_edit(step, patch)
-
-        merged = _deep_merge(dict(step), patch)
-        # A plain deep-merge leaves every DERIVED field stale — semantic.final_intent (which
-        # wins over top-level intent everywhere it matters), input_binding, the url shadows,
-        # and the recovery block. Re-derive them here so the saved step is internally
-        # consistent (audit findings C-2/M-1/M-2). Branch-body leaf steps never enter the
-        # recovery cascade, so their recovery block is left untouched.
-        merged = sync_derived_step_fields(merged, patch, sync_recovery=not in_branch_body)
 
         if "target" in patch and isinstance(patch.get("target"), dict):
             tgt = merged.get("target") if isinstance(merged.get("target"), dict) else {}

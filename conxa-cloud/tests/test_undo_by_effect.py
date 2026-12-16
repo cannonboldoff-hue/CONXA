@@ -22,6 +22,7 @@ def _click(text: str, effect: str = "", tag: str = "a", **extras) -> dict:
     _click("good first issue", "navigation", link_get=True),
     _click("Event", "dialog_opened", opens_popup=True),
     _click("Show actions", "expansion", tag="button"),
+    _click("Search", "none", tag="button", opens_popup=True),   # EZ-52: Open Library's search opener
 ])
 def test_a_click_that_only_downloads_moves_or_opens_can_be_undone(ev):
     assert undoable_by_effect(ev, POLICY) is True
@@ -32,6 +33,8 @@ def test_a_click_that_only_downloads_moves_or_opens_can_be_undone(ev):
     _click("Delete account", "navigation", link_get=True),
     _click("Place order", "navigation", link_get=True),
     _click("Create", "dialog_opened", tag="button"),
+    _click("Delete", "none", tag="button", opens_popup=True),
+    _click("Search", "none", tag="button"),   # not a menu opener: no recorded reason to call it undoable
     _click("Save", "content_change", tag="button"),
     _click("Export", caused_download=True, form_method="post"),
 ])

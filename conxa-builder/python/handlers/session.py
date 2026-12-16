@@ -265,6 +265,39 @@ def describe_sign_in_gap(apps: list[Any]) -> str:
     return f"Before recording, {' and '.join(parts)}."
 
 
+def free_recorder(backend: Any, busy: str) -> None:
+    """Make room for a new recording or sign-in; call under ``backend._rec_lock``. A half-done sign-in saves into a
+    pending file only and its view may be off screen with nothing to close it by (EZ-07), so it is closed. A real
+    recording is the person's work: never closed, the caller is refused with ``busy``."""
+    session_id = backend._active_recording
+    if session_id is None:
+        return
+    stale = _recorder_registry.get(session_id)
+    if getattr(stale, "finishing", False):
+        raise _CommandError("sign_in_checking", "Conxa is still checking a sign-in. Try again in a moment.")
+    if stale is not None:
+        # Not open: closed, crashed, or the app reloaded before stop_recording ran, and nothing cleared the lock.
+        if stale.browser_open:
+            if not getattr(stale, "auth_mode", False):
+                raise _CommandError("recording_in_progress", busy)
+            from handlers.groups import _PENDING_SUFFIX
+
+            backend._loop.run(stale.stop())
+            pending = str(getattr(stale, "storage_state_autosave_path", "") or "")
+            if pending.endswith(_PENDING_SUFFIX):
+                Path(pending).unlink(missing_ok=True)
+        _recorder_registry.pop(session_id)
+        # Its browser view in Studio's panel is released too: a session that died without a clean stop
+        # left the view behind, and the next recording silently reused it (showing the wrong site).
+        try:
+            from conxa_compile.recorder import host_view
+
+            host_view.release(str(getattr(stale, "session_id", "") or session_id))
+        except Exception:  # noqa: BLE001 -- a view that is already gone is the goal
+            pass
+    backend._active_recording = None
+
+
 def _backup_previous_recording(workflow_id: str, session_id: str) -> str | None:
     """Copy a workflow's previous recording session to data/backups/recordings/
     before a re-record replaces it. Copy (not move): compiled skill packages and
@@ -332,7 +365,7 @@ class SessionMixin:
 
     def cmd_logout(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         # Switching folders restarts the engine, which would cut a recording off mid-way.
-        if _account_switch.enabled() and _recorder_registry.all():
+        if _account_switch.enabled() and any(not getattr(s, "auth_mode", False) for s in _recorder_registry.all()):
             raise _CommandError("work_running", "A recording is still running.")
         self._stop_scheduler_for_sign_out()
         self._auth_service().logout()
@@ -446,32 +479,16 @@ class SessionMixin:
         from conxa_core.config import settings as _settings
 
         with self._rec_lock:
-            if self._active_recording is not None:
-                stale = _recorder_registry.get(self._active_recording)
-                if stale is not None and stale.browser_open:
-                    raise _CommandError(
-                        "recording_in_progress",
-                        "You already have a recording in progress. Finish or close that "
-                        "browser window before starting a new one.",
-                    )
-                # The previous session's browser is already gone (closed, crashed, or the
-                # app was reloaded before stop_recording ran) but nothing cleared the lock —
-                # release it instead of permanently blocking new recordings.
-                if stale is not None:
-                    _recorder_registry.pop(self._active_recording)
-                    # Its browser view in Studio's panel is released too: a session that died without a clean stop
-                    # left the view behind, and the next recording silently reused it (showing the wrong site).
-                    try:
-                        from conxa_compile.recorder import host_view
-
-                        host_view.release(str(getattr(stale, "session_id", "") or self._active_recording))
-                    except Exception:  # noqa: BLE001 -- a view that is already gone is the goal
-                        pass
-                self._active_recording = None
+            free_recorder(
+                self,
+                "You already have a recording in progress. Finish or close that "
+                "browser window before starting a new one.",
+            )
 
             workflow_id_raw = payload.get("workflow_id")
             workflow_id = _safe_id(workflow_id_raw, "workflow_id") if workflow_id_raw else ""
             group = None
+            backup_path: str | None = None
 
             if workflow_id:
                 # Workflow recording (auth is captured once at the group level —
@@ -533,7 +550,6 @@ class SessionMixin:
                 # Re-record support: if this workflow already has a recording,
                 # back its session up to disk before the new one replaces it as
                 # the workflow's active session (set_recording below).
-                backup_path: str | None = None
                 # A variant is a SECOND take beside the primary: nothing to back up, nothing replaced.
                 if workflow.session_id and not payload.get("variant_of"):
                     try:

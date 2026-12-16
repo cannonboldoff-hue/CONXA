@@ -11,6 +11,16 @@ from conxa_compile.compiler.intent_access import get_effective_intent
 Step = dict[str, Any]
 
 
+_DOTTED_NUMBER = re.compile(r"\d+(?:\.\d+)+")
+_DATE = re.compile(r"(?:19|20)\d\d(?:\.\d{1,2}){1,2}|(?:\d{1,2}\.){1,2}(?:19|20)\d\d|\d\d\.\d\d\.\d\d")
+
+
+def file_version(text: str) -> str | None:
+    """The version in a file name ("tool-16.0.0.zip"), never a date ("report-14.12.2026.csv"): a date names one
+    period's file, and "the newest one" must not be offered for it."""
+    return next((m for m in _DOTTED_NUMBER.findall(text) if not _DATE.fullmatch(m)), None)
+
+
 def action_name(step: Step) -> str:
     action = step.get("action") or {}
     if isinstance(action, dict):
@@ -118,6 +128,14 @@ def judged_irreversible(step: Step) -> bool | None:
     person = judgement.get("person") if isinstance(judgement, dict) else None
     if person in ("irreversible", "reversible"):
         return person == "irreversible"
+    # A popup choice has no effect of its own (each option it holds carries its own "cannot be undone"), so a model that
+    # was unsure about it does not make it one (EZ-42). A confident "cannot be undone" still counts, and so does the person's.
+    if action_name(step).lower() == "outcome_fork":
+        try:
+            confident = float((judgement or {}).get("confidence")) >= MIN_JUDGEMENT_CONFIDENCE
+        except (TypeError, ValueError):
+            confident = False
+        return isinstance(judgement, dict) and confident and judgement.get("reversible") is False
     # A click or double-click that only lands in a text box (to put the cursor there or select what is in it) changes
     # nothing: it can be undone, whatever the model thought of the step (owner, 2026-12-11, UX-14). The person's own
     # answer above still beats it.

@@ -75,6 +75,8 @@ def env(monkeypatch, tmp_path):
     w = get_workflow(wf.id)
     w.session_id, w.recording_status = "sess1", "recorded"
     save_workflow(w)
+    # These tests are about the build, so every recording counts as watched (the gate: test_understand_flow.py).
+    monkeypatch.setattr("conxa_compile.conversation.lifecycle.not_watched", lambda _workflow: False)
     return b, wf, out
 
 

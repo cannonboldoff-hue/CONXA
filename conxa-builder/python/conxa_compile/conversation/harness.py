@@ -329,7 +329,9 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
         # silently change the workflow), so a typed reply only points back at the card.
         item = push(emit_item(sink, thread_id, ts.append(
             thread_id, "assistant_message",
-            text="That question has several options — tick the ones you want on the card above, then press its button.")))
+            text="That question has several options — tick the ones you want on the card above, then press its button."
+            + (" Words of your own go in the box at the bottom of that card."
+               if open_question.get("question_kind") == "done_when" or open_question.get("can_type") is not False else ""))))
         return {"turn_id": turn_id, "status": "done", "reply": item["text"], "items": new_items}
     if open_question is not None and card_executor is not None and routable:
         mapped = map_free_text_to_choice(open_question, message)
@@ -348,6 +350,12 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
         item = push(emit_item(sink, thread_id, ts.append(
             thread_id, "assistant_message",
             text="I wasn’t sure which of the options you meant. Pick one on the card above, or say it another way.")))
+        return {"turn_id": turn_id, "status": "done", "reply": item["text"], "items": new_items}
+
+    # "Record it again" on a built workflow: there is no such action, and the model called "Build again" it (EZ-21).
+    allowed_now = (lifecycle or {}).get("allowed_actions") or []
+    if kind == "wf" and "edit" in allowed_now and "re_record" not in allowed_now and _RECORD_AGAIN.search(message):
+        item = push(emit_item(sink, thread_id, ts.append(thread_id, "assistant_message", text=NO_RECORD_AGAIN)))
         return {"turn_id": turn_id, "status": "done", "reply": item["text"], "items": new_items}
 
     # 1.5 ─ a command in free text ("test it", "approve", "record that again"): one of the actions the
@@ -527,6 +535,12 @@ def honest_reply(text: str, *, has_change: bool, has_question: bool) -> str:
     drop = [p for p, there in ((_CLAIMS_CHANGE, has_change), (_CLAIMS_QUESTION, has_question)) if not there]
     kept = [s for s in re.split(r"(?<=[.!?])\s+", str(text or "").strip()) if s and not any(p.search(s) for p in drop)]
     return " ".join(kept)
+
+
+_RECORD_AGAIN = re.compile(r"\bre-?record\b(?! from)|\brecord (?:it|this|that|the (?:task|workflow|whole thing))? ?(?:all )?(?:over )?again\b", re.I)
+NO_RECORD_AGAIN = ("A workflow that is already built can’t be recorded again from here. “Build again” only rebuilds it "
+                   "from the same recording. To record the whole task afresh, make a new workflow. To record only the "
+                   "later part again, open Human Edit, choose a step and press “Record from here”.")
 
 
 def plain_reply(text: str) -> str:

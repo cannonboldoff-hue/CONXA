@@ -805,12 +805,16 @@ def validate_editor_patch(
                 raise ValueError("intent_required_for_non_scroll_step")
 
     tgt = merged.get("target") if isinstance(merged.get("target"), dict) else {}
+    # Only a selector this patch writes is judged. One the step already had is left alone, or an unrelated edit (a
+    # typed "how can we tell it worked", a rename) on a step recorded with a page-made id would be refused (EZ-37).
+    old_tgt = step.get("target") if isinstance(step.get("target"), dict) else {}
+    had = {str(old_tgt.get("primary_selector") or "").strip(), *(str(f).strip() for f in old_tgt.get("fallback_selectors") or [])}
     primary = str(tgt.get("primary_selector") or "").strip()
-    if primary and not selector_passes_filters(primary):
+    if primary and primary not in had and not selector_passes_filters(primary):
         raise ValueError("primary_selector_failed_quality_gates")
     for fb in tgt.get("fallback_selectors") or []:
         s = str(fb).strip()
-        if s and not selector_passes_filters(s):
+        if s and s not in had and not selector_passes_filters(s):
             raise ValueError("fallback_selector_failed_quality_gates")
 
     view = skill_step_for_destructive_check(merged)

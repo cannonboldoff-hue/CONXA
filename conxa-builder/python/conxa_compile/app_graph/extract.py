@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 
 from conxa_compile.app_graph.scrub import safe_element_name, scrub_label, scrub_tokens
 from conxa_compile.compiler.navigation_effects import route_template
+from conxa_compile.compiler.outcome_fork import has_wizard_nav
 from conxa_core.models.app_graph import Action, AppSignals, Contribution, Popup, PopupOption, Screen, WorkflowPath
 
 # Navigation markers and branch bodies are not things a person does on a screen.
@@ -72,7 +73,8 @@ def _popups_from_fork(step: dict[str, Any], after_action: str, source: str) -> l
         sig = state.get("signature") or {}
         title = scrub_label(sig.get("title")) or ""
         labels = [x for x in (scrub_label(l) for l in sig.get("button_labels") or []) if x]
-        if not title and not labels:
+        # A wizard recorded as a popup by an older build is never learned as one (EZ-43).
+        if (not title and not labels) or has_wizard_nav(labels):
             continue
         container = str(sig.get("container_selector") or "")
         appeared = len(state.get("observed_in") or []) or (0 if state.get("from_map") else 1)

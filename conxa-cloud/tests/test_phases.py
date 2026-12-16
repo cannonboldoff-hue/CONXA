@@ -1652,3 +1652,15 @@ def test_a_click_on_a_popup_button_is_named_from_the_popups_title_by_code():
     out = build_outcome_forks([step], "s1")
     assert out[0].semantic_description == 'Click "Close" in the "Thanks for submitting the form" popup'
     assert out[0].signals["label_owner"] == "code"
+
+
+def test_a_click_in_a_step_by_step_window_is_named_a_window_not_a_popup():
+    from conxa_compile.compiler.outcome_fork import build_outcome_forks
+    from conxa_core.models.skill_spec import SkillStep
+
+    step = SkillStep(
+        action="click",
+        semantic_description="Go on",
+        signals={"dialog_context": {"title": "Name your space", "buttons": [{"name": "Back", "chosen": False}, {"name": "Next", "chosen": True}]}},
+    )
+    assert build_outcome_forks([step], "s1")[0].semantic_description == 'Click "Next" in the "Name your space" window'

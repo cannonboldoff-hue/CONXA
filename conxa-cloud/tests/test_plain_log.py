@@ -37,6 +37,14 @@ def test_a_click_uses_the_workflow_cards_own_name_for_the_step():
     assert line_for({**{"phase": "step_1_fill_start", "step": 1}, "label": "Type PAN into the box"})["text"] == "Filling in a field"
 
 
+def test_an_internal_step_token_never_reaches_the_run_card():
+    # EZ-61: "interact_<the link's words>" is the compiler's own token, never a sentence.
+    click = {"phase": "step_7_click_start", "step": 7}
+    assert line_for({**click, "intent": "interact_qa_ez_f_w9d_run1_issue", "label": "interact_qa_ez_f_w9d_run1_issue"})["text"] == "Clicking an item"
+    assert line_for({**click, "intent": "activate_control_save_changes"})["text"] == "Clicking a button"
+    assert line_for({**click, "intent": "pay_the_bill", "label": "pay_the_bill"})["text"] == "Pay the bill"
+
+
 def test_the_handler_streams_lines_and_stop_cancels_the_engine(monkeypatch, tmp_path):
     from conxa_compile import computer_runtime as cr
     from handlers import my_workflows

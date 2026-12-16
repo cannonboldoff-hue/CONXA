@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from conxa_core.login_paths import SIGN_IN_PAGE, SIGN_IN_STEP, SSO_HOP
 from conxa_core.storage.group_store import DEFAULT_GROUP_NAME
 from conxa_core.workspace import LOCAL_WORKSPACE_ID
 from handlers.protocol import _CommandError, _emit_event, _safe_id
+from handlers.session import free_recorder
 
 # How many workflow names a group summary carries, so a group card can show
 # what's inside it. Three plus a "+N more" line is what fits a folder card
@@ -404,27 +406,15 @@ class GroupsMixin:
         scoped to a group+app instead of a workflow, and passes wait_for_url
         so the recorder can self-detect the login and the renderer can poll
         get_recording_status for reached_wait_url instead of asking the user
-        to close the browser manually."""
+        to close the browser manually.
+
+        ``view`` opens the app already signed in, to look around: it loads a
+        throwaway copy of the saved sign-in, saves nothing back and is only
+        ever closed with cmd_cancel_group_app_auth."""
         from conxa_core.storage.group_store import get_group
 
         with self._rec_lock:
-            if self._active_recording is not None:
-                stale = _recorder_registry.get(self._active_recording)
-                if stale is not None and stale.browser_open:
-                    # A half-done sign-in saves into a pending file only, so it is safe to drop in
-                    # favour of the new one. A real recording is the person's work: never closed.
-                    if not stale.auth_mode:
-                        raise _CommandError(
-                            "recording_in_progress",
-                            "Finish or close the current recording before starting a login.",
-                        )
-                    self._loop.run(stale.stop())
-                    pending = str(getattr(stale, "storage_state_autosave_path", "") or "")
-                    if pending.endswith(_PENDING_SUFFIX):
-                        Path(pending).unlink(missing_ok=True)
-                if stale is not None:
-                    _recorder_registry.pop(self._active_recording)
-                self._active_recording = None
+            free_recorder(self, "Finish or close the current recording before starting a login.")
 
             group_id = _safe_id(payload.get("group_id"), "group_id")
             app_id = _safe_id(payload.get("app_id"), "app_id")
@@ -435,6 +425,10 @@ class GroupsMixin:
             if app is None:
                 raise _CommandError("app_not_found", f"No app {app_id} in group {group_id}")
 
+            view = bool(payload.get("view"))
+            if view and not _has_captured_session(Path(app.storage_state_path or "")):
+                raise _CommandError("not_signed_in", f"Sign in to {app.name} first.")
+
             # The sign-in saves into a pending file, promoted over the app's saved sign-in only when
             # it finishes (cmd_finish_group_app_auth). Saving straight into the real file let a
             # cancelled or half-done sign-in overwrite a working one.
@@ -443,20 +437,20 @@ class GroupsMixin:
             # Google signed in once makes "Sign in with Google" one click in every other app. Google's own sign-in
             # starts clean.
             seed_path = ""
-            if app_id != "google":
+            if view or app_id != "google":
                 from conxa_compile.builder_bucket import google_seed
-                from conxa_compile.saved_session import write_state
+                from conxa_compile.saved_session import read_state, write_state
 
-                seed = google_seed()
+                seed = read_state(app.storage_state_path) if view else google_seed()
                 if seed:
                     seed_file = pending_path.with_name(f"{app_id}.seed.json")
                     write_state(seed_file, seed)
                     seed_path = str(seed_file)
             sess = _recorder_registry.create(
-                start_url=app.login_url,
+                start_url=(app.success_url or app.login_url) if view else app.login_url,
                 storage_state_path=seed_path,
-                storage_state_autosave_path=str(pending_path),
-                wait_for_url=app.success_url,
+                storage_state_autosave_path="" if view else str(pending_path),
+                wait_for_url="" if view else app.success_url,
                 auth_mode=True,
                 # Only the separate-window fallback uses a screen rect; in the panel the view
                 # fills whatever region the renderer reports.
@@ -495,7 +489,32 @@ class GroupsMixin:
                 "embedded": bool(getattr(sess, "embedded", False)),
             }
 
-    def cmd_finish_group_app_auth(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+    def cmd_finish_group_app_auth(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
+        """Save one app's sign-in (_finish_group_app_auth). Commands run side by side, and the check takes up to a
+        minute: until it ends, this sign-in holds the recorder so nothing closes it or clears its pending file."""
+        with self._hold_sign_in(_safe_id(payload.get("session_id"), "session_id")):
+            return self._finish_group_app_auth(payload, rid)
+
+    @contextmanager
+    def _hold_sign_in(self, session_id: str):
+        """Keep a sign-in from being closed while it is being checked. Nests: the chat flow holds it across its
+        re-checks, and the last one out drops a finished session."""
+        with self._rec_lock:
+            sess = _recorder_registry.get(session_id)
+            if sess is not None:
+                sess.finishing = int(getattr(sess, "finishing", 0)) + 1
+        try:
+            yield
+        finally:
+            if sess is not None:
+                sess.finishing -= 1
+                if not sess.finishing and getattr(sess, "finished", False):
+                    with self._rec_lock:
+                        if self._active_recording == session_id:
+                            self._active_recording = None
+                    _recorder_registry.pop(session_id)
+
+    def _finish_group_app_auth(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Stop a group-app login session and persist the captured state — the user's Done click
         (or a browser closed by hand). Widens workflow status for every workflow in the group
         once this app (and all its siblings) are authenticated.
@@ -567,10 +586,7 @@ class GroupsMixin:
         landed_url = str(getattr(sess, "current_url", "") or "")
         journey_hosts = list(getattr(sess, "journey_hosts", None) or [])
         self._loop.run(sess.stop())
-        with self._rec_lock:
-            if self._active_recording == session_id:
-                self._active_recording = None
-        _recorder_registry.pop(session_id)
+        sess.finished = True  # the caller frees the recorder once the pending file is dealt with
 
         pending_path = _pending_auth_path(group_id, app_id)
         if not _has_captured_session(pending_path):

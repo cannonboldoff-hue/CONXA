@@ -564,3 +564,27 @@ def test_a_click_insert_still_copies_the_full_identity():
 
     src = {"target": {"primary_selector": "x"}, "identity_bundle": {"signals": []}}
     assert identity_patch_from_source("click", src) == {"identity_bundle": src["identity_bundle"], "target": src["target"]}
+
+
+# ── EZ-37: a selector the step already had is not judged again by an unrelated edit ─────
+
+_LONG_OPTION = 'internal:role=option[name="' + "Team-managed Last created For teams who want to control their own working processes and practice" + '"i]'
+
+
+def _long_option_step() -> dict:
+    return {
+        "action": {"action": "select_option"},
+        "intent": "choose_team_managed_option",
+        "target": {"primary_selector": _LONG_OPTION, "fallback_selectors": []},
+        "signals": {},
+        "validation": {"wait_for": {"type": "none"}, "assertions": []},
+    }
+
+
+def test_unrelated_edit_on_a_step_with_an_old_unreliable_selector_is_allowed():
+    validate_editor_patch(_long_option_step(), {"semantic_description": "Choose the team-managed kind."}, {})
+
+
+def test_a_new_unreliable_selector_is_still_refused():
+    with pytest.raises(ValueError, match="primary_selector_failed_quality_gates"):
+        validate_editor_patch(_fill_step(), {"target": {"primary_selector": _LONG_OPTION}}, {})

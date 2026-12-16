@@ -47,6 +47,20 @@ def test_unbound_literal_value_still_uses_readback():
     assert value_equals[0].expected == "hello (normalized)"
 
 
+def test_a_pick_on_a_dropdown_option_gets_no_box_holds_check():
+    # EZ-41: the option card's whole description is not what the box shows once the menu closes.
+    ev = {
+        "action": {"action": "select_option", "value": '"Team-managed"'},
+        "target": {"tag": "div", "role": "option"},
+        "post_condition": {"classified_effect": "value_set", "value_readback": "Team-managed Last created For teams"},
+    }
+    got = _build_assertions(ev, ValidationBlock(), policy={}, target={"primary_selector": "//div[1]"}, value="Team-managed")
+    assert [a for a in got if a.type == "value_equals"] == []
+    ev["target"] = {"tag": "select"}
+    got = _build_assertions(ev, ValidationBlock(), policy={}, target={"primary_selector": "#s"}, value="Team-managed")
+    assert [a for a in got if a.type == "value_equals"]
+
+
 if __name__ == "__main__":
     test_bound_value_keeps_placeholder_expected_over_readback()
     test_unbound_literal_value_still_uses_readback()

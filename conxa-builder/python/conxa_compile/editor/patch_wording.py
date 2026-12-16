@@ -22,6 +22,7 @@ SPAN_BEFORE_IRREVERSIBLE = (
 
 _WORDING: dict[str, str] = {
     # Safety rules
+    "invalid_consequence": "Choose whether this step can be undone or can't be undone.",
     "irreversible_step_requires_confirmed_entity_binding": "This step can't be undone, so Conxa needs you to confirm which row it should act on first.",
     "irreversible_step_requires_completion_check": "This step can't be undone, so it needs a check that proves it worked. Add one before saving.",
     "destructive_step_cannot_directly_follow_agent_span": SPAN_BEFORE_IRREVERSIBLE,
@@ -53,8 +54,8 @@ _WORDING: dict[str, str] = {
     "check_step_allows_only_check_fields": "Only the check's own fields can be edited for a check step.",
     "clipboard_read_name_invalid": "Give the copied value a short name using letters, numbers and underscores only.",
     # Selectors / frames
-    "primary_selector_failed_quality_gates": "The main selector can't be targeted reliably. Choose a different element or selector.",
-    "fallback_selector_failed_quality_gates": "One of the fallback selectors can't be targeted reliably. Edit or remove it.",
+    "primary_selector_failed_quality_gates": "This step points at something on the page that can't be found reliably. Choose a different element.",
+    "fallback_selector_failed_quality_gates": "One of this step's backup ways of finding its element can't be found reliably. Edit or remove it.",
     "frame_must_be_object": "Something went wrong saving this step's frame settings. Please try again.",
     "frame_chain_must_be_array": "Something went wrong saving this step's frame settings. Please try again.",
     # Branches

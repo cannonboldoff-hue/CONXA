@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_core.step_words import GENERIC as _GENERIC, _UNSAFE, humanize  # noqa: F401  (humanize is imported from here elsewhere)
+from conxa_core.step_words import GENERIC as _GENERIC, _UNSAFE, humanize, is_token  # noqa: F401  (humanize is imported from here elsewhere)
 
 def _step_label(entry: dict[str, Any]) -> str:
     """The workflow card's own name for the step ("Click the checksums file"), unless it carries an address, an
-    email or a long number: then the generic sentence is used instead."""
+    email or a long number, or is an internal token (EZ-61): then the generic sentence is used instead."""
     text = str(entry.get("label") or "").strip()
-    if not text or _UNSAFE.search(text):
+    if not text or _UNSAFE.search(text) or is_token(text):
         return ""
     return text if len(text) <= 60 else text[:60].rsplit(" ", 1)[0] + "…"
 

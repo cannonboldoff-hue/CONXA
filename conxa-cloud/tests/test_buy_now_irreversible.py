@@ -36,3 +36,13 @@ def test_ambiguous_failure_names_the_elements_it_could_not_choose_between():
     assert "“Apple Juice”" in text and "“Pineapple Juice”" in text and "Human Edit" in text
     assert "Human Edit" not in summarize("Ambiguous element resolution (x)", "ambiguous", [])
     assert "Human Edit" not in summarize("Element not found (resolve miss)", "not_found", ["A", "B"])
+
+
+def test_a_covered_click_is_not_blamed_on_the_page_responding():
+    # EZ-30: a notice covered the button; the click also ended in "Timeout ...ms exceeded".
+    from conxa_compile.conversation.failure_summary import summarize
+    text = "Step 3 (click) failed: Another element was covering the target, so the click couldn't land. (locator.click: Timeout 2500ms exceeded.)"
+    out = summarize(text)
+    assert "covering" in out and "respond" not in out
+    assert "respond" not in summarize("locator.click: Timeout 2500ms exceeded.\n  - <div> intercepts pointer events")
+    assert "respond" in summarize("locator.click: Timeout 2500ms exceeded.")

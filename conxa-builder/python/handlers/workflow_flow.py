@@ -201,16 +201,18 @@ class WorkflowFlowMixin:
             refs = card.get("refs") or {}
             finish_args = {"session_id": refs.get("session_id"), "group_id": refs.get("group_id"), "app_id": refs.get("app_id"),
                            "force": force}
-            result = self.cmd_finish_group_app_auth(finish_args, rid or "")
-            if result.get("confirmed") is False and not (auto or force):
-                for pause in _SIGN_IN_RECHECK_SECONDS:
-                    time.sleep(pause)
-                    try:
-                        result = self.cmd_finish_group_app_auth(finish_args, rid or "")
-                    except _CommandError:
-                        break  # the window was closed meanwhile: keep the answer we have
-                    if result.get("confirmed") is not False:
-                        break
+            # Held across the pauses too, so a new recording cannot close the sign-in between two checks.
+            with self._hold_sign_in(str(refs.get("session_id") or "")):
+                result = self.cmd_finish_group_app_auth(finish_args, rid or "")
+                if result.get("confirmed") is False and not (auto or force):
+                    for pause in _SIGN_IN_RECHECK_SECONDS:
+                        time.sleep(pause)
+                        try:
+                            result = self.cmd_finish_group_app_auth(finish_args, rid or "")
+                        except _CommandError:
+                            break  # the window was closed meanwhile: keep the answer we have
+                        if result.get("confirmed") is not False:
+                            break
             if result.get("confirmed") is False:
                 # An automatic check that came too early stays quiet — the person is still signing in.
                 if not auto:
@@ -270,7 +272,10 @@ class WorkflowFlowMixin:
             if card is None or card.get("state") != "waiting":
                 return
             sess = _recorder_registry.get(session_id)
-            if sess is None or not sess.browser_open:
+            if sess is None:
+                self._flow_drop_sign_in_card(workflow_id, card_id)
+                return
+            if not sess.browser_open:
                 return
             url = str(getattr(sess, "current_url", "") or "")
             if not url.startswith(("http://", "https://")) or is_blank_url(url):
@@ -293,6 +298,17 @@ class WorkflowFlowMixin:
                 continue
             if result.get("confirmed") is not False:
                 return
+
+    def _flow_drop_sign_in_card(self, workflow_id: str, card_id: str) -> None:
+        """The sign-in's browser was taken by another sign-in or a recording: the card must not keep waiting for it."""
+        from conxa_compile.conversation import harness, runtime_state, thread_store as ts
+
+        with _sign_in_finish_lock:  # a Done being handled drops the session before it marks the card saved
+            card = ts.get_card(_thread(workflow_id), card_id)
+            if card is None or card.get("state") != "waiting":
+                return
+            harness.update_card(_thread(workflow_id), card_id, state="cancelled", actions=[], sink=_event_sink(None))
+            runtime_state.set_flags(workflow_id, signing_in=False, retest_after_sign_in=False)
 
     def cmd_flow_sign_in_cancel(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import harness, runtime_state

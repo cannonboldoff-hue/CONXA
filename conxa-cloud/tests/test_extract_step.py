@@ -229,7 +229,7 @@ def test_a_captured_value_is_confirmed_once_and_removal_deletes_just_that_step()
     ]}]}
     qs = [q for q in generate_questions(doc) if q["kind"] == "output"]
     assert len(qs) == 1 and qs[0]["title"] == "Show \u201cOrder total\u201d to the user when it finishes?"
-    assert plan_answer(qs[0], {"choice": "keep"}, doc) == ([], "Shown to the user as \u201corder_total\u201d")
+    assert plan_answer(qs[0], {"choice": "keep"}, doc) == ([], "Shown to the user as \u201cOrder total\u201d")
     ops, receipt = plan_answer(qs[0], {"choice": "remove"}, doc)
     assert ops == [{"op": "delete_step", "step_key": qs[0]["step_keys"][0]}] and receipt == "Not shown to the user"
     row = describe_event({"action": {"action": "extract"}, "target": {"inner_text": "Order total"}, "extras": {"sequence": 3}, "page": {}})
@@ -351,6 +351,52 @@ def test_a_whole_table_is_compiled_as_a_rows_read_and_a_heading_read_gets_a_warn
     qs = [q for q in generate_questions(doc) if q["kind"] == "output"]
     assert "table or list" in qs[0]["title"]
     assert "short heading" in qs[1]["body"]
+
+
+def test_a_list_capture_keeps_the_link_button_classes_the_person_pressed():
+    # EZ-53: pressing "Borrow" while picking the list marks that column; it reaches the package the runtime reads.
+    marked = _compile([_extract_event(1, "", shape="rows", label="Books", button_classes=["cta-btn", 7, ""])])
+    step = next(s for s in marked.skills[0].steps if s.extract)
+    assert step.extract == {"source": "text", "shape": "rows", "max_rows": 50, "button_classes": ["cta-btn"]}
+    exported = _saved_step_to_execution_step({"action": {"action": "extract"}, "value": "books", "extract": step.extract, "target": {"primary_selector": "ul"}})
+    assert exported["extract"]["button_classes"] == ["cta-btn"]
+    plain = _compile([_extract_event(1, "", shape="rows", label="Books")])
+    assert "button_classes" not in next(s for s in plain.skills[0].steps if s.extract).extract
+
+
+def test_a_list_named_by_a_count_heading_is_named_by_what_follows_the_count():
+    # EZ-56: "370k results" was cut at its digits and became "K results".
+    from conxa_compile.compiler.build import _list_label
+
+    assert _list_label({"label": "370k results"}) == "results"
+    assert _list_label({"label": "1,204 Repositories"}) == "Repositories"
+    assert _list_label({"label": "7-day forecast"}) == "7-day forecast"
+    assert _list_label({"label": "2024"}) == "2024"
+    assert _list_label({"label": "2024 filings"}) == "2024 filings"
+    assert _list_label({"label": "10 largest clients"}) == "10 largest clients"
+    assert _list_label({"label": "12 results"}) == "results"
+    assert _list_label({"label": "1,00,000+ Items"}) == "Items"
+    assert _list_label({}) == ""
+    step = next(s for s in _compile([_extract_event(1, "", shape="rows", label="370k results")]).skills[0].steps if s.extract)
+    assert step.value == "results" and step.signals["extract_hint"]["label"] == "results"
+
+
+def test_a_whole_list_read_is_never_bound_to_a_row_of_the_page_container():
+    # EZ-49: a list captured after a search showing the typed words got a "row" binding on the page's results container,
+    # so the read later returned that container's two children instead of the books.
+    typed = _minimal_click_event()
+    typed["action"].update({"action": "type", "value": "dracula"})
+    typed["extras"] = {"sequence": 1}
+    cap = _extract_event(2, "", shape="rows", label="Results")
+    cap["target"].update({"tag": "ul", "id": None, "classes": ["list-books"], "inner_text": "Dracula"})
+    cap["selectors"]["css"] = "ul.list-books"
+    cap["ancestors"] = [
+        {"tag": "div", "id": None, "classes": ["resultsContainer", "search-results-container"], "outer_html": '<div class="resultsContainer search-results-container"><ul>Dracula by Bram Stoker</ul><div>Filter</div></div>'},
+        {"tag": "div", "id": "contentBody", "classes": [], "outer_html": ""},
+    ]
+    pkg = _compile([typed, cap])
+    step = next(s for s in pkg.skills[0].steps if s.extract)
+    assert step.extract["shape"] == "rows" and step.entity_binding is None
 
 
 def test_the_gate_checks_a_rows_read():

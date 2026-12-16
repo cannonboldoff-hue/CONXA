@@ -645,6 +645,27 @@ def test_focusout_fallback_records_changed_value_without_input_event(page: Page)
     assert events[0]["action"]["value"] == "Programmatic change"
 
 
+def test_text_the_page_filled_in_by_itself_is_not_recorded_as_typing(page: Page) -> None:
+    # EZ-33: a search box the page focuses and pre-fills (GitHub's "is:issue state:open"); the person only clicks a link.
+    _install_bridge(page, '<input id="q" name="q" /><a id="go" href="#x">Open</a>')
+    page.eval_on_selector("#q", "el => { el.focus(); el.value = 'is:issue state:open'; }")
+    page.click("#go")
+    page.wait_for_timeout(80)
+
+    assert _type_events(page) == []
+
+
+def test_a_key_released_in_a_box_the_page_filled_is_not_typing(page: Page) -> None:
+    # EZ-61: after an address-bar Enter the page gets that key's release while its own pre-filled filter box has the
+    # cursor. The person never pressed, typed in or pasted into the box, so nothing is recorded.
+    _install_bridge(page, '<input id="q" name="q" /><a id="go" href="#x">Open</a>')
+    page.eval_on_selector("#q", "el => { el.focus(); el.value = 'is:issue state:open'; }")
+    page.keyboard.up("Enter")
+    page.wait_for_timeout(120)
+
+    assert _type_events(page) == []
+
+
 @pytest.mark.skipif(sys.platform == "darwin", reason="fails on the Mac CI runner; Mac recorder never tested on real hardware")
 def test_hover_reveals_menu_records_hover(page: Page) -> None:
     _install_bridge(
@@ -1042,6 +1063,20 @@ def test_text_selector_is_dropped_rather_than_truncated(page: Page) -> None:
     assert events[0]["selectors"]["text_based"] == ""
 
 
+def test_text_selector_is_dropped_when_layout_spacing_makes_it_unmatchable(page: Page) -> None:
+    # EZ-34: a shortcut hint in flex children reads "Create ( control ... )" as innerText, but Playwright joins the nodes with no space.
+    _install_bridge(
+        page,
+        '<button id="b" style="display:flex"><span>Create</span><span>(</span><span>control</span><span>)</span></button>',
+    )
+    page.click("#b")
+    page.wait_for_timeout(120)
+
+    events = _action_events(page, "click")
+    assert events, "no click event recorded"
+    assert events[0]["selectors"]["text_based"] == ""
+
+
 def test_short_text_still_produces_a_text_selector(page: Page) -> None:
     _install_bridge(page, '<div role="button" id="b" tabindex="0">Submit</div>')
     page.click("#b")
@@ -1105,6 +1140,26 @@ def test_popup_listbox_records_the_control_that_opens_it(page: Page) -> None:
     cc = events[0]["choice_context"]
     assert cc is not None and cc["kind"] == "aria_listbox"
     assert cc["opener_selector"] == "#combo"
+
+
+def test_long_option_words_are_recorded_whole(page: Page) -> None:
+    # EZ-36: an option cut at 120 characters never equals the option's text on the page, so it could not be picked.
+    long = "Team-managed Last created For teams who want to control their own working processes and practices in a self-contained space."
+    _install_bridge(
+        page,
+        f"""
+        <div id="lb" role="listbox">
+          <div role="option" id="o0">{long}</div>
+          <div role="option" id="o1">Company-managed For teams who work with others across many spaces in a standard way.</div>
+        </div>
+        """,
+    )
+    page.click("#o0")
+    page.wait_for_timeout(150)
+
+    events = _action_events(page, "select_option")
+    assert events, "aria listbox click was not recorded as select_option"
+    assert [o["label"] for o in events[0]["choice_context"]["options"]][0] == long
 
 
 def test_always_visible_group_records_no_opener(page: Page) -> None:
@@ -2317,6 +2372,7 @@ def test_a_paste_of_a_whole_box_copied_from_another_box_names_that_box(page: Pag
     _install_bridge(page, '<input id="email" aria-label="Email"><input id="again" aria-label="Email again">')
     page.fill("#email", "ada@x.io")
     page.wait_for_timeout(80)
+    page.click("#again")  # the person's own press in the box they paste into (a real paste is theirs; this script's input is not)
     page.evaluate(_COPY_PASTE_JS, ["email", "again", "ada@x.io"])
     page.wait_for_timeout(120)
     typed = _type_events(page)
@@ -2348,6 +2404,25 @@ def test_build_117_an_empty_box_seen_for_the_first_time_is_not_typing_and_a_clea
     page.wait_for_timeout(120)
     typed = [(e["target"].get("id"), e["action"]["value"], e.get("cleared")) for e in _type_events(page)]
     assert typed == [("q", "lamp", None), ("q", "", True), ("n", "", True)]
+
+
+def test_ez_31_a_box_the_page_resets_after_a_pick_is_not_typing(page: Page) -> None:
+    """EZ-31: Enter picked a label and the page emptied its search box while the cursor stayed in it. Recorded as
+    'Empty the text', a run then took the picked label off again. The person did not empty it: no step. A box the
+    person empties is still a step, once."""
+    _install_bridge(page, '<input id="q" aria-label="Labels">')
+    page.click("#q")
+    page.keyboard.type("QA-EZ")
+    page.wait_for_timeout(80)
+    page.evaluate("document.getElementById('q').value = ''")   # the page's reset: no input event
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(150)
+    assert [(e["action"]["value"], e.get("cleared")) for e in _type_events(page)] == [("QA-EZ", None)]
+    page.keyboard.type("x")
+    page.wait_for_timeout(80)
+    page.keyboard.press("Backspace")                           # the person empties it
+    page.wait_for_timeout(150)
+    assert [e["action"]["value"] for e in _type_events(page)][-2:] == ["x", ""]
 
 
 def test_no_paste_link_without_a_paste_for_part_of_a_box_or_for_a_secret_box(page: Page) -> None:
