@@ -1,4 +1,58 @@
-# Easy level: final pass results (2026-12-17)
+# Easy level: final pass results
+
+**Closed by the owner on 2026-12-19:** the 18 passes below are accepted as closing Easy, with the limits written here.
+
+## Rerun of all 18 cases (2026-12-19, dev app, replay scripts)
+
+All 18 cases have a PASS. **This was not one clean pass, and Easy is not formally closed.** The playbook asks for one pass of all 18 on a fresh stack with no code change and no FAIL. That did not happen:
+
+1. W7 and W9 were first BLOCKED because another window covered the app. R1 and R9 were BLOCKED because they depend on them.
+2. W2, W3, W4 and the first tries of R6 and W8 stopped because the test scripts did not know a new question wording or a card redrawing. The scripts were fixed during the pass. R7's first try was a script that started watching too late.
+3. W8 found one product fault: the "set the space" step was built after a click that opened a list over it. It was fixed (`conxa_compile/editor/workflow_mutations.py`), reviewed, and the app restarted. **Only W8 and R6 ran on that build. The other 16 ran on the build before it.**
+4. R6's second stop was the build model putting its "can this be undone" answers on the wrong steps (EZ-99). It passed on the next try and **can happen again**.
+
+A case pass is 1 to 4 runs of the built task. It is a dev run of a few tries per case, not a measured reliability number.
+
+"Tries" is how many times the case script was started. "Runs" is how many times the task ran in the passing try. SYNTHETIC means a test script made the break, not the site.
+
+| Case | What it is | Tries | Runs | Verdict | Note |
+|---|---|---|---|---|---|
+| W1 | Download the latest release file (GitHub) | 1 | 3 | PASS | |
+| W2 | Save the forecast table (weather.gov) | 2 | 3 | PASS | First try: unknown question wording. |
+| W3 | Download the euro rate file (ECB) | 2 | 3 | PASS | First try: unknown question wording. |
+| W4 | Send a feedback form (Google Forms) | 2 | 3 | PASS | First try: unknown question wording. The form's Responses tab is not checked. |
+| W5 | Search repositories, read the list (GitHub) | 1 | 3 | PASS | Earlier the same day: FAIL (EZ-95). |
+| W6 | Search Open Library, read the list | 1 | 3 | PASS | |
+| W7 | Create a repository (GitHub) | 2 | 3 | PASS | First try BLOCKED (window covered). |
+| W8 | Create a Jira ticket | 3 | 4 | PASS | Fix in point 3. In run 4 the default space was moved and it asked "Which one did you mean?". |
+| W9 | Create an issue (GitHub) | 2 | 3 | PASS | First try BLOCKED (window covered). |
+| R1 | Button greyed out while a name is checked | 2 | 1 | PASS | SYNTHETIC. Reused W7's task. |
+| R2 | List redraws, different issue picked | 1 | 2 | PASS | SYNTHETIC. Earlier the same day: FAIL (EZ-97). |
+| R3 | Row button below the visible part (Salesforce) | 1 | 1 | PASS | SYNTHETIC. |
+| R4 | Cookie notice covers Download (ECB) | 1 | 1 | PASS | SYNTHETIC. |
+| R5 | Prompt covers the page (Salesforce) | 1 | 2 | PASS | SYNTHETIC. Reused R3's task. Run 2 is meant to stop, and did. |
+| R6 | Notice covers Create space (Jira) | 3 | 2 | PASS | SYNTHETIC. See points 2 to 4. Run 2 is meant to stop, and did. |
+| R7 | Hover-only menu (local test page) | 2 | 2 | PASS | SYNTHETIC break on run 2. Local page, not a real site. |
+| R8 | Row far down a long list (GitHub) | 1 | 2 | PASS | SYNTHETIC. Run 2 is meant to stop safely, and did. |
+| R9 | Button id and class changed (GitHub) | 2 | 1 | PASS | SYNTHETIC. First try BLOCKED. Reused W9's task. |
+
+The first pass the same day ended 16 pass, 2 fail (W5 = EZ-95, R2 = EZ-97). Both were fixed and both passed in this rerun.
+
+**Fixed today:** EZ-87 (Jira ticket in the wrong space), EZ-95 (search test that could not pass), EZ-97 (5 s delay on a different item), the space step placement above (all seen working live). EZ-93 (space listed twice) asks and picks right, with leftovers. EZ-94 (chat ran a different task than the one named) is fixed in code and **was not retried live in chat**; the scripts start runs from My workflows.
+
+**Still open for Easy** (details in `TODO.md`): EZ-94 live retry, EZ-96, EZ-98, EZ-99, EZ-93 (leftovers), EZ-95 rest, EZ-97 rest, EZ-32b, EZ-46, EZ-50, EZ-52, EZ-55, EZ-56, EZ-64b, EZ-70b, EZ-74b, EZ-90, EZ-91, EZ-92, and the older wording and teaching items (EZ-13, 16, 25, 26, 28b, 39, 42, 43).
+
+**Owner decisions still needed:** EZ-24, EZ-32b, EZ-45, EZ-59.
+
+**Automated tests** on 2026-12-19: Python 4947 passed (about 18:20, after the last fix). Runtime 1781 of 1781 (about 16:00; no runtime file changed since). App type check run again after the close-out. Someone outside this test session changed the chat details panel at 16:28, while the rerun was going: the screen reloaded it at once, and only W8 and R6 ran with its app-side part.
+
+**Left behind:** test data on GitHub and Google Forms and in the dev app, listed in `WAITING-FOR-OWNER.md`. Eight commits are dated today; the last (`3c799df0`, 16:24) was not made by this test session. Later changes are not committed. Runtime, app and script tests passed again at the close (runtime 1781 of 1781).
+
+**Reminder:** `conxa-cloud/backend/.env` holds production secrets, and the production database password from the first chat should be changed in Render.
+
+---
+
+# Older results (2026-12-17 and 2026-12-18), kept as history
 
 This file is the plain summary of the last full Easy run. The long, case-by-case record is `docs/testing/16-EASY-DEV-LOOP-LOG.md` (sections "Final pass F2" and "Final pass F3"). Evidence (screenshots, run logs, hashes) is in `docs/testing/evidence/EZ-DEV/` under the prefixes `F2-` and `F3-`.
 
