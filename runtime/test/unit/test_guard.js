@@ -57,6 +57,14 @@ test("guard: the run stops before the first destructive step, with nothing sent"
   assert.deepStrictEqual(page.clicks, [], "no click may happen before the guard releases");
 });
 
+test("guard: a step its author said to run without asking is not paused before; the next one still is", async () => {
+  await assert.rejects(
+    () => runPlan(mockPage(), [{ ...NOOP, destructive: true, run_without_asking: true }, DESTRUCTIVE], {}, 0, "guard-author",
+      { guard: { pause: true } }),
+    (err) => { assert.strictEqual(err.guardPause, true); assert.strictEqual(err.stepIndex, 1); return true; },
+  );
+});
+
 test("guard: it is a planned pause, not a failure (no failedAt, so no recovery or retry budget)", async () => {
   const page = mockPage();
   try {

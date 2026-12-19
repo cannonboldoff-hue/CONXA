@@ -32,8 +32,10 @@ from conxa_compile.skill_package_builder_output import (
     _render_readme,
     _write_skill_packs_format,
 )
+from conxa_compile.conversation.clarify import go_ahead_keys
 from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 from conxa_core.sanitize import dumps_safe
+from conxa_core.site import host_of, site_of
 from conxa_core.storage.skill_pack_store import get_or_create_skill_pack, set_build
 from conxa_core.storage.workflow_store import list_workflows
 from conxa_core.storage.json_store import read_skill
@@ -145,6 +147,7 @@ def build_skill_package(
                 workflow_slug=wf.slug,
                 saved_skill=saved_skill,
                 on_warning=lambda msg, wf=wf: _log(msg, warning=True, workflow=wf.name),
+                go_ahead=go_ahead_keys(wf.id, saved_skill),
             )
             # What the app map knows about popups on the hosts this skill visits (advisory; see
             # app_graph/knowledge.py). Never lets the map fail a build.
@@ -272,6 +275,9 @@ def build_skill_package(
                     "name": a.name,
                     "login_url": a.login_url,
                     "success_url": a.success_url,
+                    # The website this app owns (Public Suffix List): the engine ties a sign-in page on any of its
+                    # addresses to it, and needs a cookie of it before "Confirmed by you" counts.
+                    "site": site_of(host_of(a.login_url)),
                     # Learned at Connect time (P0: Application Authentication Recording) — see
                     # conxa_compile.auth_learning's module docstring. None for an app connected
                     # before this feature, or whose self-test never passed: the runtime falls

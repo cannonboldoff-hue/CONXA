@@ -1190,6 +1190,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // withholds destructive steps, so the guard has nothing to do there.
   // A step the person already answered "just go ahead" for (`guard.skip`, by source_step_key) is not paused before.
   if (ctx.guard && ctx.guard.pause && !ctx.guard.released && !ctx.dryRun && step.destructive === true
+      && step.run_without_asking !== true // the author answered "No, just go ahead" for this step (in the pack)
       && !(Array.isArray(ctx.guard.skip) && step.source_step_key && ctx.guard.skip.includes(step.source_step_key))) {
     if (state.loopDepth === 1 && !state.forkDepth && state.loopCursor) {
       // Inside a for_each body the pause carries the loop's row cursor, so the resume continues AT

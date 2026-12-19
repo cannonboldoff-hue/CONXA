@@ -811,23 +811,15 @@ class TestFlowMixin:
 
     @staticmethod
     def _flow_go_ahead_keys(workflow_id: str) -> set[str]:
-        """Step keys of steps that can't be undone where the person answered "No, just do it" to "should someone approve
-        first". The test's own pause before such steps honours that answer. Only a step still marked irreversible counts:
-        an answer about a step that has since become something else settles nothing."""
+        """The author's "No, just go ahead" steps of this workflow (``clarify.go_ahead_keys``)."""
         try:
-            from conxa_compile.conversation import clarify, clarify_store
+            from conxa_compile.conversation import clarify
             from conxa_core.storage.json_store import read_skill
             from conxa_core.storage.workflow_store import get_workflow
 
             wf = get_workflow(workflow_id)
             doc = read_skill(wf.skill_id) if wf and wf.skill_id else None
-            if not doc:
-                return set()
-            live = {k for k, s in zip(clarify.step_keys(clarify._steps(doc)), clarify._steps(doc))
-                    if isinstance(s, dict) and s.get("consequence") == "irreversible"}
-            return {k for q in (clarify_store.load(workflow_id) or {}).get("questions") or []
-                    if q.get("kind") == "confirm" and q.get("status") == "answered" and (q.get("answer") or {}).get("choice") == "no"
-                    for k in q.get("step_keys") or [] if k in live}
+            return clarify.go_ahead_keys(workflow_id, doc)
         except Exception:  # noqa: BLE001 -- without it the test simply pauses, which is the safe side
             return set()
 

@@ -626,6 +626,25 @@ class TestSavedSkillJsonBuild:
         assert [step["type"] for step in execution] == ["navigate", "click"]
         assert execution[0]["url"] == "https://dashboard.render.com/settings"
 
+    def test_only_the_step_the_author_said_to_run_without_asking_carries_the_mark(self, tmp_path):
+        from conxa_compile.compiler.step_key import step_keys
+
+        steps = [
+            {"action": {"action": "navigate", "url": "https://app.test/contacts"}},
+            {"action": "click", "target": {"primary_selector": "text=Create"}, "identity_bundle": {"destructive": True}},
+            {"action": "click", "target": {"primary_selector": "text=Send"}, "identity_bundle": {"destructive": True}},
+        ]
+        _build_workflow_from_saved_skill(
+            bundle_root=tmp_path,
+            workflow_slug="make_contact",
+            saved_skill={"meta": {"id": "s", "title": "Make contact"}, "inputs": [], "skills": [{"steps": steps}]},
+            go_ahead={step_keys(steps)[1]},
+        )
+
+        execution = json.loads((tmp_path / "skills" / "make_contact" / "execution.json").read_text(encoding="utf-8"))
+        assert [bool(s.get("destructive")) for s in execution] == [False, True, True]
+        assert [bool(s.get("run_without_asking")) for s in execution] == [False, True, False]
+
     def test_preserves_human_edit_placeholders_and_removes_recorded_literal(self, tmp_path):
         saved_skill = {
             "meta": {"id": "skill_123", "title": "Delete Database"},
@@ -1502,6 +1521,8 @@ class TestSavedSkillJsonBuild:
 
         assert apps_by_id["app_render"]["auth_definition"] == learned
         assert apps_by_id["app_legacy"]["auth_definition"] is None
+        # The website each app owns, so the engine can tie any of its addresses to it.
+        assert apps_by_id["app_render"]["site"] == "render.com"
 
         # No secrets, ever, in whatever ships: no cookie values (only names, under session_keys),
         # no response bodies, no query string or fragment on any stored url.

@@ -194,6 +194,22 @@ def _steps(doc: dict[str, Any]) -> list[dict[str, Any]]:
     return [s for s in block.get("steps") or [] if isinstance(s, dict)]
 
 
+def go_ahead_keys(workflow_id: str, doc: dict[str, Any] | None) -> set[str]:
+    """Step keys of steps that can't be undone where the person answered "No, just go ahead" to "should someone say yes
+    first". A test and every run honour it. Only a step still marked irreversible counts: an answer about a step that
+    has since become something else settles nothing."""
+    try:
+        from conxa_compile.conversation import clarify_store
+
+        steps = _steps(doc or {})
+        live = {k for k, s in zip(step_keys(steps), steps) if s.get("consequence") == "irreversible"}
+        return {k for q in (clarify_store.load(workflow_id) or {}).get("questions") or []
+                if q.get("kind") == "confirm" and q.get("status") == "answered" and (q.get("answer") or {}).get("choice") == "no"
+                for k in q.get("step_keys") or [] if k in live}
+    except Exception:  # noqa: BLE001 -- without it the run simply asks, which is the safe side
+        return set()
+
+
 # ── generation ──────────────────────────────────────────────────────────────────────────────
 
 
@@ -1096,7 +1112,7 @@ def generate_questions(
                 "It can’t stop between rows.",
                 [
                     {"id": "yes", "label": "Yes, ask for approval first", "detail": "One yes or no question before the list starts."},
-                    {"id": "no", "label": "No, just do it", "detail": "Lists and schedules go ahead. A person watching a run is still asked."},
+                    {"id": "no", "label": "No, just do it", "detail": "It goes ahead on its own, whether or not someone is watching."},
                 ],
                 step_keys_=[keys[i]], step_name=name, cannot_undo=True,
                 prompt=f"About to go through every row of the list, each ending with “{name}”, which can’t be undone. "
@@ -1108,7 +1124,7 @@ def generate_questions(
             f"It will stop just before “{name}”, show what is about to happen, and wait for a yes or no from whoever is using it.",
             [
                 {"id": "yes", "label": "Yes, ask for approval first", "detail": f"A yes or no question appears before “{name}”."},
-                {"id": "no", "label": "No, just do it", "detail": "Lists and schedules go ahead. A person watching a run is still asked."},
+                {"id": "no", "label": "No, just do it", "detail": "It goes ahead on its own, whether or not someone is watching."},
             ],
             step_keys_=[keys[i]], step_name=name, cannot_undo=True,
         ))

@@ -1626,6 +1626,7 @@ def _build_workflow_from_saved_skill(
     workflow_slug: str,
     saved_skill: dict[str, Any],
     on_warning: Callable[[str], None] | None = None,
+    go_ahead: set[str] = frozenset(),
 ) -> None:
     meta = saved_skill.get("meta") if isinstance(saved_skill.get("meta"), dict) else {}
     title = str(meta.get("title") or workflow_slug).strip() or workflow_slug
@@ -1653,6 +1654,8 @@ def _build_workflow_from_saved_skill(
         converted = _saved_step_to_execution_step(raw)
         if converted is not None:
             converted["source_step_key"] = doc_keys[raw_index - 1]
+            if converted.get("destructive") and doc_keys[raw_index - 1] in go_ahead:
+                converted["run_without_asking"] = True  # the author's answer: a watched run does not pause before it
             _mark_unclassified_click(raw, converted)
             _mark_repeat_click(raw, converted)
             stray = _selector_input_without_identity_trace(converted)
