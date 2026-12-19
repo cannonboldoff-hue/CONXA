@@ -47,6 +47,18 @@ function writePack(groups) {
 async function run() {
   writePack([{ id: "g1", name: "Sales", apps: [RENDER, BILLING] }]);
 
+  await check("a sign-in wall on another address of the app's website belongs to that app", async () => {
+    const HUB = { id: "app_hub", name: "HubSpot", login_url: "https://app.hubspot.com/login", success_url: "", site: "hubspot.com" };
+    const GST = { id: "app_gst", name: "GST", login_url: "https://services.gst.gov.in/login", success_url: "", site: "gst.gov.in" };
+    writePack([{ id: "g1", name: "Sales", apps: [GST, HUB] }]);
+    const wall = (url) => browser.captureReAuth(WORKSPACE_ID, url, null, tmpDataDir, () => {}, { groupId: "g1" });
+
+    assert.strictEqual((await wall("https://app-na2.hubspot.com/login/")).appId, "app_hub");
+    assert.strictEqual((await wall("https://eportal.incometax.gov.in/login")).unresolved, true, "another portal under gov.in");
+    assert.strictEqual((await wall("https://nothubspot.com/login")).unresolved, true);
+    writePack([{ id: "g1", name: "Sales", apps: [RENDER, BILLING] }]);
+  });
+
   await check("resolves the app matching the failing page's own host, not the manifest's start app", async () => {
     const calls = [];
     const logFn = (_level, event, data) => calls.push({ event, data });

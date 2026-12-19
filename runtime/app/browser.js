@@ -181,6 +181,20 @@ function _domainBelongsToHost(domain, host) {
   return !!d && !!h && (d === h || h.endsWith("." + d) || d.endsWith("." + h));
 }
 
+// Is `host` an address of this app's website? `site` is written into the pack by the build (Public Suffix List, so
+// gst.gov.in and incometax.gov.in stay apart); a pack built before it has none, and only the exact host counts.
+function _onSite(app, host) {
+  return !!app.site && (host === app.site || String(host).endsWith(`.${app.site}`));
+}
+
+// "Confirmed by you" arrives with the pack, from whoever built it. It stands only for a sign-in this computer's
+// bucket holds: with no cookie of the app's website here, nobody has signed in to it here.
+function _vouched(app, stored) {
+  if (app.person_confirmed !== true) return false;
+  const hosts = app.site ? [app.site] : [_hostOf(app.login_url), _hostOf(app.success_url)].filter(Boolean);
+  return ((stored && stored.cookies) || []).some((c) => hosts.some((h) => _domainBelongsToHost(c.domain, h)));
+}
+
 // A storageState without the cookies and origins that belong to `hosts` (a forced sign-in starts that app signed out).
 function _withoutHosts(stored, hosts) {
   const on = (domain) => hosts.some((h) => _domainBelongsToHost(domain, h));
@@ -440,7 +454,7 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
     // decides alone, and success_url, which counts as proof when the landing page matches it.
     batch.push({
       key, stored, navUrl: app.login_url, sessionPath, label: app.name,
-      app: { success_url: app.success_url, auth_definition: app.auth_definition, person_confirmed: app.person_confirmed === true },
+      app: { success_url: app.success_url, auth_definition: app.auth_definition, person_confirmed: _vouched(app, stored) },
     });
     results.push({ app, stored, sessionPath, valid: null, _batchIndex: batch.length - 1 });
   });
@@ -627,7 +641,7 @@ async function getGroupAuthStatus(workspace_id, group, authManager, opts = {}) {
         try {
           const outcomes = await _probeInSession(opened.session, toProbe.map((r) => ({
             key: r.key, navUrl: r.def.login_url, label: r.app,
-            app: { success_url: r.def.success_url, auth_definition: r.def.auth_definition, person_confirmed: r.def.person_confirmed === true },
+            app: { success_url: r.def.success_url, auth_definition: r.def.auth_definition, person_confirmed: _vouched(r.def, r.stored) },
           })));
           for (const r of toProbe) {
             if (outcomes.get(r.key)) { if (r.sessionPath) _writeValidationCache(r.key, r.sessionPath); } else r.state = "unconfirmed";
@@ -1931,7 +1945,9 @@ async function captureReAuth(workspace_id, loginUrl, authManager, sessionsDir, l
   // path this function no longer takes.
   const group = _resolveGroup(workspace_id, opts.groupId);
   if (group && group.apps && group.apps.length > 0) {
-    const byHost = (host) => group.apps.find((a) => _hostOf(a.success_url || a.login_url) === host);
+    // The exact address first; then any address of an app's website (a sign-in can sit on app-na2. of app.).
+    const byHost = (host) => group.apps.find((a) => _hostOf(a.success_url || a.login_url) === host)
+      || group.apps.find((a) => _onSite(a, host));
     let matchedBy = "failing-page-host";
     let app = byHost(_hostOf(loginUrl));
     if (!app && opts.fallbackUrl) {

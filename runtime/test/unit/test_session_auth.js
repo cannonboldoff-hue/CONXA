@@ -143,6 +143,39 @@ async function run() {
     await reset();
   });
 
+  // "Confirmed by you" comes with the pack (the author's word). It may only stand for a sign-in THIS bucket holds.
+  const confirmB = (ws) => {
+    const file = path.join(tmp, "skill-packs", ws, "pack.json");
+    const pack = JSON.parse(fs.readFileSync(file, "utf8"));
+    pack.groups[0].apps[1].person_confirmed = true;
+    fs.writeFileSync(file, JSON.stringify(pack));
+  };
+
+  await check("a confirmed app with no cookie of its own in this bucket is still asked for", async () => {
+    await reset();
+    const ws = workspace("confirmed_elsewhere");
+    confirmB(ws);
+    storeValidSession(ws, "a", "localhost");
+    const r = await getCachedBrowser(ws, null, opts(ws));
+    assert.strictEqual(r.authPending, true, "another app's cookies are no sign-in to AppB");
+    assert.deepStrictEqual(r.apps.map((x) => x.id), ["b"]);
+    await reset();
+  });
+
+  await check("a confirmed app whose site has cookies in this bucket is taken at the person's word", async () => {
+    await reset();
+    const ws = workspace("confirmed_here");
+    confirmB(ws);
+    storeValidSession(ws, "a", "localhost");
+    const file = bucketFile(ws); // AppB's own cookie, one the generic check cannot read anything from
+    const held = JSON.parse(fs.readFileSync(file, "utf8"));
+    held.cookies.push({ name: "other", value: "1", domain: "127.0.0.1", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" });
+    fs.writeFileSync(file, JSON.stringify(held));
+    const r = await getCachedBrowser(ws, null, opts(ws));
+    assert.ok(!r.authPending, "the person's word stands");
+    releaseCachedBrowser(r.leaseKey);
+  });
+
   await check("one app valid, one expired -> the valid one is untouched, exactly one login tab opens, all in ONE Chromium", async () => {
     await reset();
     const ws = workspace("partial");
