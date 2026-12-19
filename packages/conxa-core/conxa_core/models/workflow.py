@@ -34,6 +34,9 @@ class GroupApp(BaseModel):
     # signed-out pages look the same). While set, an inconclusive probe no longer holds the app back from
     # recording; only positive evidence of being signed out (set_group_app_checked "expired") clears it.
     person_confirmed_at: float | None = None
+    # Why a recording could not learn how to tell this site is signed in. While set, later recordings do not try
+    # again until the person signs in to it once more.
+    learn_note: str = ""
     # Why the last probe could not confirm this session either way (timeout, network error,
     # an unrecognised page). Empty when the last probe reached a verdict. Distinct from
     # last_error, which means "known expired" and blocks recording; this never does.

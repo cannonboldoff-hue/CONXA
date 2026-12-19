@@ -33,14 +33,15 @@ def slice_state(state: dict[str, Any], host: str) -> dict[str, Any]:
     }
 
 
-def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Callable[[Any], Any]) -> list[dict[str, Any]]:
+def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Callable[[Any], Any],
+                  signed_in_page: Callable[[Any], str] = lambda app: "") -> list[dict[str, Any]]:
     """Add each new signed-in site to the group and learn its check while the browser is open. An app the group already
     lists but never connected (or whose sign-in expired) is returned too, so this sign-in connects it (``existing``).
     ``run`` runs a coroutine to its end (the backend's loop). One site failing never stops the others."""
     from urllib.parse import urlsplit
 
     from conxa_compile.new_sign_ins import new_sign_ins
-    from conxa_core.storage.group_store import add_app, get_group
+    from conxa_core.storage.group_store import add_app, get_group, update_app
 
     group = get_group(group_id)
     if group is None:
@@ -55,16 +56,36 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
         if made is None:
             break
         apps.append((made.apps[-1], False))
+    # A connected app with no check yet learns one when this recording signed in to it, or visited it and no earlier
+    # try has failed. Google's app is shared by every group and learned on its own page, so it is left alone.
+    visited = {_site(urlsplit(str(getattr(sess, "current_url", "") or "")).hostname or "")}
+    visited |= set(getattr(sess, "signed_in_pages", None) or {})
+    listed = {a.id for a, _ in apps}
+    working = {a.id for a in group.apps if a.id not in listed and a.id != "google" and a.auth_definition is None
+               and (site := _site(urlsplit(a.login_url or "").hostname or ""))
+               and (site in signed_in or (site in visited and not a.learn_note))}
+    apps += [(a, True) for a in group.apps if a.id in working]
     out: list[dict[str, Any]] = []
     for app, existing in apps:
         definition = app.auth_definition
+        page = reason = ""
         if definition is None and getattr(sess, "browser_open", False):
             try:
-                definition, _why = run(sess.learn_auth(app.login_url, None, app.success_url))
+                # The sign-in page alone often cannot tell signed in from out, so a signed-in page is tried too.
+                page = app.success_url or signed_in_page(app)
+                definition, why = run(sess.learn_auth(app.login_url, None, page))
+                if definition is None:
+                    reason = str(why or "")[:500]
+                    log.warning("sign-in check not learned for %s: %s", app.name, why)
             except Exception as exc:  # noqa: BLE001 -- no check learned: the person's own sign-in stands in below
                 log.warning("sign-in check not learned for %s: %s", app.name, exc)
+        if definition is None and app.id in working:
+            if reason:
+                update_app(group_id, app.id, learn_note=reason)
+            continue  # its sign-in already works: nothing else changes
         out.append({"app_id": app.id, "name": app.name, "host": urlsplit(app.login_url).hostname or "", "definition": definition,
-                    "existing": existing})
+                    "existing": existing, "success_url": page if definition is not None else "",
+                    "signed_in": _site(urlsplit(app.login_url or "").hostname or "") in signed_in, "why": reason})
     return out
 
 
@@ -86,6 +107,7 @@ def save_sign_ins(group_id: str, learned: list[dict[str, Any]], merged_path: Pat
         set_group_app_auth,
         set_group_app_auth_definition,
         set_group_app_person_confirmed,
+        update_app,
     )
 
     if not learned or not merged_path.is_file():
@@ -95,6 +117,13 @@ def save_sign_ins(group_id: str, learned: list[dict[str, Any]], merged_path: Pat
     except (OSError, ValueError):
         return
     for item in learned:
+        # A learned check stands on its own: it was proven against the live browser, cookies here or not.
+        if item["definition"] is not None:
+            set_group_app_auth_definition(group_id, item["app_id"], item["definition"])
+            if item.get("success_url"):
+                update_app(group_id, item["app_id"], success_url=item["success_url"])
+        if not item.get("signed_in", True):
+            continue  # not signed in this time: its saved sign-in is left alone
         part = slice_state(state, item["host"])
         if not part["cookies"]:
             continue
@@ -107,7 +136,7 @@ def save_sign_ins(group_id: str, learned: list[dict[str, Any]], merged_path: Pat
             pending.unlink(missing_ok=True)
             continue
         set_group_app_auth(group_id, item["app_id"], str(bucket))
-        if item["definition"] is not None:
-            set_group_app_auth_definition(group_id, item["app_id"], item["definition"])
-        else:  # nothing the check could tell apart: the person signed in themselves while recording, their word counts
+        if item["definition"] is None:  # nothing the check could tell apart: they signed in themselves, their word counts
             set_group_app_person_confirmed(group_id, item["app_id"])
+            if item.get("why"):
+                update_app(group_id, item["app_id"], learn_note=item["why"])

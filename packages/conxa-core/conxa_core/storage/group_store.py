@@ -296,6 +296,7 @@ def set_group_app_auth(group_id: str, app_id: str, storage_state_path: str) -> W
     app.captured_at = time.time()
     app.checked_at = app.captured_at  # a just-completed login is inherently verified
     app.check_note = ""
+    app.learn_note = ""
     app.last_error = ""
     return save_group(group)
 
@@ -347,6 +348,8 @@ def set_group_app_auth_definition(group_id: str, app_id: str, definition: dict[s
     if app is None:
         return None
     app.auth_definition = definition
+    if definition is not None:
+        app.learn_note = ""
     return save_group(group)
 
 

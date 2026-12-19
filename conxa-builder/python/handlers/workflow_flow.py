@@ -80,9 +80,24 @@ class WorkflowFlowMixin:
         from conxa_compile.recorded_sign_ins import add_and_learn
 
         sites = list(getattr(sess, "_login_sites", None) or [])
-        if not sites or not workflow.group_id:
+        if not workflow.group_id:
             return []
-        return add_and_learn(workflow.group_id, sites, sess, self._loop.run)
+        from urllib.parse import urlsplit
+
+        from conxa_core.site import site_of
+        from handlers.groups import _learned_success_url
+
+        def signed_in_page(app: Any) -> str:
+            login = urlsplit(app.login_url or "").hostname or ""
+            first = (getattr(sess, "signed_in_pages", None) or {}).get(site_of(login), "")
+            for landed in (first, str(getattr(sess, "current_url", "") or "")):
+                got = urlsplit(landed).hostname or ""
+                # A second address of the same website (app. and app-na2.) counts: the self-test backs the page up.
+                if got and site_of(got) == site_of(login) and (page := _learned_success_url(landed, app, [login, got])):
+                    return page
+            return ""
+
+        return add_and_learn(workflow.group_id, sites, sess, self._loop.run, signed_in_page=signed_in_page)
 
     def _flow_save_recorded_sign_ins(self, workflow: Any, learned: list[dict[str, Any]], sink: Any) -> None:
         from pathlib import Path
@@ -93,7 +108,9 @@ class WorkflowFlowMixin:
         if not learned:
             return
         save_sign_ins(workflow.group_id, learned, Path(settings.data_dir) / "workflows" / workflow.id / "merged_group_state.json")
-        sites = by_site(learned)
+        sites = by_site([i for i in learned if i.get("signed_in", True)])  # never name one they did not sign in to
+        if not sites:
+            return
         # "No" on the card removes the app, so only an app this recording added is asked about, never one the group had.
         unchecked = {site: ids for site, items in sites.items()
                      if (ids := [i["app_id"] for i in items if i["definition"] is None and not i["existing"]])}

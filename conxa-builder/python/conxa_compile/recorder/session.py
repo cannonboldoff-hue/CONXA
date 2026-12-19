@@ -28,7 +28,7 @@ from conxa_core.metrics.store import metrics
 from conxa_core.models.events import RecordedEvent, SnapshotRef
 from conxa_core.models.workflow import GroupApp
 from conxa_core.redact import scrub_urls
-from conxa_core.site import same_host
+from conxa_core.site import same_host, site_of
 from conxa_compile.compiler.navigation_effects import route_template
 from conxa_compile import auth_learning, signin_names
 from conxa_compile.saved_session import read_state, write_state
@@ -570,6 +570,9 @@ class RecordingSession:
     # sweep below saves once per post-login navigation rather than repeatedly.
     _auth_saved_url: str = ""
     current_url: str = ""
+    # website -> the first page reached on it after its sign-in page; a recording learns that site's check there.
+    signed_in_pages: dict[str, str] = field(default_factory=dict)
+    _login_urls: set[str] = field(default_factory=set)
     # auth_mode only: every distinct host the login tab's own page visited, each once in first-visit
     # order, at most _JOURNEY_HOSTS_MAX (e.g. ["app.acme.com", "accounts.google.com"]) — stored on the
     # learned definition (auth_learning.learn's journey_hosts) but never consulted by evaluate();
@@ -731,6 +734,14 @@ class RecordingSession:
         if not value or is_blank_url(value):
             return
         self.current_url = value
+        host = urlsplit(value).hostname if value.startswith(("http://", "https://")) else ""
+        if not host:
+            return
+        if not looks_like_login_page(value):
+            self.signed_in_pages.setdefault(site_of(host), value)
+        elif value not in self._login_urls:  # once: a tab left on the sign-in page is swept every second
+            self._login_urls.add(value)
+            self.signed_in_pages.pop(site_of(host), None)
 
     def _remember_page_url_sync(self, page: Any | None) -> None:
         if page is None:
