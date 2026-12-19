@@ -29,12 +29,11 @@ def new_sign_ins(drops: list[dict[str, Any]], group_apps: list[Any]) -> list[dic
     The name is the site's host without ``www.``; the person can rename it on the group page."""
     known = [_host(str(getattr(a, "login_url", "") or "")) for a in group_apps]
     out: list[dict[str, str]] = []
-    seen: set[str] = set()
     for d in drops:
         url = str(d.get("url") or "")
         host = _host(url)
-        if not host or host in seen or any(host.endswith(g) for g in _GOOGLE) or any(_same_site(host, k) for k in known):
+        if not host or any(host.endswith(g) for g in _GOOGLE) or any(_same_site(host, k) for k in known):
             continue
-        seen.add(host)
+        known.append(host)  # one site is one app, however many of its hosts the sign-in passed through
         out.append({"name": host.removeprefix("www."), "login_url": url})
     return out
