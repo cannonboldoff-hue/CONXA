@@ -39,7 +39,7 @@ await runCase({
   recovery: true,
   title: "new Jira space",
   approvedName: "QA-EZ-F4-R6 new Jira space",
-  choices: [/I give a name each time/i, /^Always this/i, "No, just do it", /^Stop and (tell me|report)/i, /No, that only happened once/i, /^Every time/i, /^Always/i],
+  choices: [/I give a name each time/i, /^A name I give each time/i,/^Always this/i, "No, just do it", /^Stop and (tell me|report)/i, /No, that only happened once/i, /^Every time/i, /^Always/i],
   vary: [/name/i],
   proof: "Board",
   runs: 2,

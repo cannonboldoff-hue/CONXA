@@ -211,8 +211,9 @@ export async function connect(port) {
           const ticked = studio.locator("main input[type=checkbox]:checked:enabled:visible");
           for (let left = await ticked.count(); left > 0; left--) await ticked.first().click();
         }
-        await typed.fill(proof);
-        await typed.press("Enter");
+        // The card can re-draw between being seen and being typed in: then look again on the next round.
+        if (!await typed.fill(proof, { timeout: 5000 }).then(() => true, () => false)) { typedCount--; return false; }
+        await typed.press("Enter", { timeout: 5000 }).catch(() => null);
         await sleep(4000);
         return false;
       }
@@ -247,11 +248,21 @@ export async function connect(port) {
           await until(`question "${title}" to close`, 60000, async () => !(await studio.getByRole("group", { name: title, exact: true }).count()));
           return false;
         }
-        const wanted = /already filled/i.test(title) ? [/^none/i, ...choices] : choices;
+        // Last resort for "what if it does not happen?": stopping is what every case wants.
+        const wanted = [...(/already filled/i.test(title) ? [/^none/i] : []), ...choices, /^Stop and (tell me|report)/i];
         for (const w of wanted) {
           const option = group.locator("li").filter({ hasText: w }).first();
           if (!(await option.count())) continue;
           await option.locator("input, label, button").first().click();
+          await until(`question "${title}" to close`, 60000, async () => !(await studio.getByRole("radiogroup", { name: title, exact: true }).count()));
+          return false;
+        }
+        // "Always this, or pick each time?" is worded differently from build to build: what a case does not vary
+        // stays as recorded.
+        const stays = group.locator("li").filter({ hasText: /stays exactly as you recorded it/i });
+        if (!/already filled/i.test(title) && !vary.some((w) => String(w) !== "/./" && new RegExp(w).test(title)) && (await stays.count()) === 1) {
+          console.log(`  kept as recorded: ${title}`);
+          await stays.locator("input, label, button").first().click();
           await until(`question "${title}" to close`, 60000, async () => !(await studio.getByRole("radiogroup", { name: title, exact: true }).count()));
           return false;
         }

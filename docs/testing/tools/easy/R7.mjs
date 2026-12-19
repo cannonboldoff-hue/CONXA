@@ -16,7 +16,9 @@ const serverUp = async () => {
 // Runs inside the run page. Notes every hover and click; with `brk` the first hover leaves the sub-menu hidden.
 const observe = (brk) => {
   if (!/hover-fixture/.test(location.pathname)) return;
+  window.__qaBreak ||= brk; // run 2 adds a second init script: every one of them runs before the page is ready
   const go = () => {
+    const brk = window.__qaBreak;
     const p = document.getElementById("products"), sub = document.getElementById("sub");
     if (window.__qaR7 || !p) return;
     const q = (window.__qaR7 = []);
@@ -61,8 +63,8 @@ await runCase({
     n = i;
     since = Date.now();
     seen = { events: [], log: [] };
-    // The run may hover before the watcher reaches its page, so the break is also armed for every new document.
-    if (i === 2) for (const c of app.browser.contexts()) await c.addInitScript(observe, true);
+    // The run may hover before the watcher reaches its page, so watching (and the break) is armed for every new document.
+    for (const c of app.browser.contexts()) await c.addInitScript(observe, i === 2);
     stop = watchPages(app, /hover-fixture/, null, async (page) => {
       await page.evaluate(observe, i === 2);
       const now = await page.evaluate(() => ({ events: window.__qaR7 || [], log: window.__log || [] }));

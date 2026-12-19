@@ -17,7 +17,7 @@ node docs/testing/tools/easy/W1.mjs <cdpPort>                 # one case
 - `R2 --no-break`: diagnosis only, prints `PARTIAL`.
 - Default runs: 3 for W1-W7 and W9; 4 for W8 (the last with the Create dialog defaulting to another space). Recovery: R1, R3, R4, R9 one break run; R2, R5, R6, R7, R8 two (run 2 is the break or safety run). In R2, R7 and R8 run 1 has no break and fails on any missed look-up or retry; R2 fails there while EZ-97 is open.
 - One line per case. Exit 0 PASS, 1 FAIL, 2 BLOCKED (a person is needed), 3 PARTIAL. `run-all` exits non-zero if any case does.
-- Questions are answered by option wording: a build that words one differently stops with `unexpected question`. Add the wording to that case's `choices`.
+- Questions are answered by option wording. A new wording of "always this, or each time?" keeps what was recorded, and "what if it does not happen?" is answered "Stop and tell me". Any other new wording stops with `unexpected question`: add it to that case's `choices`.
 - Self-check of the verdict helpers (no app needed): `node --test docs/testing/tools/easy/selftest.mjs`.
 
 ## Before you start

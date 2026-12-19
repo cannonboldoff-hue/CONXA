@@ -9,7 +9,7 @@ await runCase({
   id: "W2",
   title: "forecast table",
   approvedName: "QA-EZ-F4-W2 forecast table",
-  choices: ["Same place every time", "Yes, show it", "Just report it back"],
+  choices: ["Same place every time", /^This same place/i,"Yes, show it", "Just report it back"],
   proof: "Detailed Forecast",
   async record(app) {
     await app.address(PAGE);
