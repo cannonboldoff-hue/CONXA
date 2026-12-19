@@ -155,3 +155,18 @@ def test_get_group_used_apps_excludes_untouched_sibling_apps(tmp_data_dir, backe
     workflows = out[-1]["result"]["workflows"]
     used_names = {a["name"] for a in workflows[0]["used_apps"]}
     assert used_names == {"Render"}
+
+
+def test_list_workflows_carries_apps_and_steps_for_the_details_panel(tmp_data_dir, backend):
+    b, out = backend
+    group = group_store.create_group("Deploys")
+    group_store.add_app(group.id, "Render", "https://dashboard.render.com/login", "https://dashboard.render.com/home")
+    wf = workflow_store.create_workflow("Deploy only", "https://dashboard.render.com/web/srv-1", group_id=group.id)
+    wf.skill_id = "skill_1"
+    workflow_store.save_workflow(wf)
+
+    with patch("conxa_core.storage.json_store.read_skill", return_value={"skills": [{"steps": [{}, {}]}]}):
+        b.dispatch({"id": "l1", "type": "list_workflows", "payload": {}})
+    (row,) = out[-1]["result"]["workflows"]
+    assert [a["name"] for a in row["used_apps"]] == ["Render"]
+    assert row["step_count"] == 2

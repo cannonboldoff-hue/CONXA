@@ -701,12 +701,24 @@ class WorkflowsMixin:
         return {"workflow": workflow.model_dump(mode="json")}
 
     def cmd_list_workflows(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from conxa_core.storage.group_store import apps_for_workflow, get_group
+        from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import list_workflows as _list
 
         workflows = _list()
         result = []
         for wf in workflows:
             data = wf.model_dump(mode="json")
+            # The details panel beside a chat reads this list: apps as on the group page, steps once compiled.
+            group = get_group(wf.group_id) if wf.group_id else None
+            touched = apps_for_workflow(group.apps, wf.target_url, wf.protected_url, *wf.visited_hosts) if group else []
+            data["used_apps"] = [{"id": a.id, "name": a.name} for a in touched]
+            try:
+                skill = read_skill(wf.skill_id) if wf.skill_id else None
+                if skill:
+                    data["step_count"] = len((skill.get("skills") or [{}])[0].get("steps") or [])
+            except Exception:
+                pass
             data["status"] = _live_sign_in_status(wf)
             data["stage"] = derive_workflow_stage(wf)
             result.append(data)

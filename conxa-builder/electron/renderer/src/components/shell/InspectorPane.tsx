@@ -84,7 +84,7 @@ export function InspectorPane({ workflowId }: { workflowId: string }) {
             </div>
             <div>
               <p className="text-xs text-[#8e8e8e]">Apps it uses</p>
-              <p className="text-[#e8e6e3]">{w.workflow.used_apps?.length ? w.workflow.used_apps.map((a) => a.name).join(', ') : '—'}</p>
+              <p className="text-[#e8e6e3]">{w.workflow.used_apps?.length ? w.workflow.used_apps.map((a) => a.name).join(', ') : w.workflow.step_count ? 'None' : '—'}</p>
             </div>
             <div>
               <p className="text-xs text-[#8e8e8e]">Sign-in</p>
