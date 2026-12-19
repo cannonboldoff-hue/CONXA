@@ -493,15 +493,16 @@ export function outputRows(entry) {
  * Optional: prefilled, vary (see answerQuestions); record/testInputs(stamp); beforeRun(app, n, count, stamp);
  * cleanup(app, stamp) runs after the runs, on pass and on failure.
  * expectStop(n): run n is meant to stop without finishing; check() still judges it.
+ * stateFile, prefix: where the Medium cases keep their own state and names (defaults are Easy's).
  * Recovery cases: reuse: "W7" runs that case's approved workflow (never records); recovery: true allows repairs without AI.
  */
-export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, expectStop, runs = 3, reuse, recovery }) {
+export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, expectStop, runs = 3, reuse, recovery, stateFile = STATE, prefix = "QA-EZ" }) {
   const port = process.argv[2];
   const runsOnly = !!reuse || process.argv.includes("--runs-only");
-  const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, "utf8")) : {};
+  const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const flag = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split("=")[1];
-  const name = runsOnly ? state[reuse || id] || approvedName : `QA-EZ-${flag("tag") ? `${flag("tag")}-` : ""}${id} ${title} ${stamp}`;
+  const name = runsOnly ? state[reuse || id] || approvedName : `${prefix}-${flag("tag") ? `${flag("tag")}-` : ""}${id} ${title} ${stamp}`;
   const folder = path.join(os.homedir(), "Downloads/Conxa", name);
   const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => fs.statSync(path.join(folder, f)).isFile()) : []);
   let app, verdict = "PASS", note = "";
@@ -519,7 +520,7 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
       await app.button("Finish and save").click();
       await app.answerQuestions({ choices, proof, prefilled, vary, untick });
       await app.testAndApprove(testInputs?.(stamp));
-      fs.writeFileSync(STATE, JSON.stringify({ ...state, [id]: name }, null, 1));
+      fs.writeFileSync(stateFile, JSON.stringify({ ...state, [id]: name }, null, 1));
     }
     const since = Date.now();
     const made = [];
