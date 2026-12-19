@@ -187,7 +187,7 @@ def test_tier_has_one_multimodal_model_and_video_env_aliases(monkeypatch):
     monkeypatch.setenv("LLM_VIDEO_FALLBACK_MODEL", "pegasus-b")
     s = Settings(_env_file=None)
     pro = [p for p in s.enabled_llm_providers() if p.pool == "enterprise"]
-    assert [(p.text_model, p.vision_model, p.fallback_vision_model) for p in pro] == [
-        ("vendor/model", "vendor/model", "")
+    assert [(p.model, p.fallback_model) for p in pro] == [
+        ("vendor/model", "")
     ]
     assert (s.twelvelabs_api_key, s.video_fallback_model) == ("old-name-key", "pegasus-b")

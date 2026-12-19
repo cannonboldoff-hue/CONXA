@@ -139,7 +139,6 @@ export type AiSetting = {
   source: 'conxa' | 'company'
   endpoint?: string
   model?: string
-  vision_model?: string
   auth?: 'bearer' | 'api_key_header' | 'conxa_ticket'
   video?: 'skip' | 'conxa'
   has_key?: boolean

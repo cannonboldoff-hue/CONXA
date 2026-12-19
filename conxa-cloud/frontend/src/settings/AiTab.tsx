@@ -36,7 +36,7 @@ function AiForm({ job, current }: { job: AiJob; current: AiSetting }) {
   })
   const own = form.source === 'company'
   const gateway = form.auth === 'conxa_ticket'
-  const field = (key: 'endpoint' | 'model' | 'vision_model' | 'api_key', label: string, placeholder: string) => (
+  const field = (key: 'endpoint' | 'model' | 'api_key', label: string, placeholder: string) => (
     <div className="grid gap-1.5">
       <Label htmlFor={`${job}-${key}`} className="text-xs text-zinc-400">{label}</Label>
       <Input
@@ -89,10 +89,7 @@ function AiForm({ job, current }: { job: AiJob; current: AiSetting }) {
       {own ? (
         <>
           {field('endpoint', 'Address', 'https://ai.yourcompany.com/v1')}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {field('model', 'Model name', 'qwen3-32b')}
-            {field('vision_model', 'Model for screenshots (if different)', '')}
-          </div>
+          {field('model', 'Model name (one that reads pictures and text)', 'qwen2.5-vl-72b')}
           <fieldset className="grid gap-2">
             <legend className="text-xs text-zinc-400">How company computers sign in to it</legend>
             <label className="flex items-start gap-2 text-sm text-zinc-300">

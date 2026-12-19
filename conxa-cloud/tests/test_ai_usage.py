@@ -100,7 +100,7 @@ def test_every_pool_takes_its_model_from_env_and_defaults_to_openrouter(monkeypa
         monkeypatch.setenv(f"LLM_{tier}_MULTIMODAL_MODEL", "vendor/model")
     pools = Settings(_env_file=None).enabled_llm_providers()
     assert {p.pool for p in pools} >= {"standard", "enterprise"}
-    assert {p.text_model for p in pools if p.pool in ("standard", "enterprise")} == {"vendor/model"}
+    assert {p.model for p in pools if p.pool in ("standard", "enterprise")} == {"vendor/model"}
     assert {p.endpoint for p in pools} == {"https://openrouter.ai/api/v1"}
 
 

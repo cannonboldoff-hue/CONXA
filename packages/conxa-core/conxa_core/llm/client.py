@@ -26,7 +26,7 @@ _REQUEST_COUNTER = itertools.count(1)
 
 # Bump on ANY change to the `timeline_understanding` prompt below. conversation/timeline_understanding.py saves
 # it in understanding.json, so the drop/weak/fallback rates (scripts/eval_understanding.py rates) are per prompt.
-TIMELINE_UNDERSTANDING_PROMPT_VERSION = 7
+TIMELINE_UNDERSTANDING_PROMPT_VERSION = 8
 
 # One rule for any text a person reads in the Studio. Appended to every person-facing prompt below so the
 # wording does not drift prompt by prompt; code (display_text.has_machine_words) drops what still slips through.
@@ -68,26 +68,12 @@ def _is_vision_task(task: str) -> bool:
     return task in VISION_TASKS
 
 
-def _copilot_modality(task: str, payload: dict[str, Any]) -> str | None:
-    """"text"/"multimodal" for copilot_diagnose/copilot_reply, based on whether this turn
-    carries a screenshot — None for every other task (caller falls back to the flat
-    _is_vision_task set as today). Unlike every other vision task, Copilot's modality isn't
-    fixed by its task name: the same task sends text-only turns and screenshot-bearing turns
-    (see conxa_compile/llm/copilot.py's optional image_base64), so it needs its own model slot
-    per turn rather than always burning the shared vision model. In dev (settings.environment
-    == "dev"), always resolves to the text_model slot — the screenshot, if any, is still
-    attached to the request body (see _openai_body_dict's copilot_diagnose/copilot_reply
-    branches), so the configured dev text_model must itself be multimodal-capable if screenshots
-    are expected to be read."""
-    if task == "execute_chat":
-        # Execute is multimodal-only: every turn (with or without an image) uses the multimodal
-        # model. No dev override.
-        return "multimodal"
-    if task not in ("copilot_diagnose", "copilot_reply"):
-        return None
-    if settings.environment == "dev":
-        return "text"
-    return "multimodal" if payload.get("image_base64") else "text"
+def carries_images(task: str, payload: dict[str, Any]) -> bool:
+    """Whether this call goes the screenshot way (/llm/proxy/vision, its own cooldown and size limit). The model is
+    the same multimodal one either way. Copilot's two tasks send a screenshot only on some turns."""
+    if task in ("copilot_diagnose", "copilot_reply"):
+        return bool(payload.get("image_base64"))
+    return task == "execute_chat" or _is_vision_task(task)
 
 
 def _safe_error_snippet(text: str, limit: int = 280) -> str:
@@ -149,16 +135,7 @@ def _legacy_payload(task: str, payload: dict[str, Any]) -> bytes:
 
 
 def _resolved_model(task: str, payload: dict[str, Any]) -> Any:
-    modality = _copilot_modality(task, payload)
-    if modality is not None:
-        # No standalone multimodal singleton exists (only per-provider PoolEntry.multimodal_model
-        # in the router) — degrade to the vision singleton here too, same as the router falling
-        # back to vision_model when multimodal_model is unset.
-        default = settings.llm_text_model if modality == "text" else settings.llm_vision_model
-        return payload.get("model") or default
-    if _is_vision_task(task):
-        return payload.get("model") or settings.llm_vision_model
-    return payload.get("model") or settings.llm_text_model
+    return payload.get("model") or settings.llm_model
 
 
 _STUDIO_RULES = (
@@ -1060,13 +1037,15 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     " \"decided\": [{\"row\": \"r2\", \"text\": \"one short line starting with You, what you will assume each time\", \"reason\": \"why, for the record\"}],\n"
                     " \"questions\": [{\"effect\": \"value|upload|confirm_before|popup_dismiss|fork|note\", \"row\": \"r5\", \"ref\": \"candidate ref, value only\", \"facet\": \"note only, see below\", \"prompt\": \"one plain sentence about their task\", \"why\": \"one line on why it matters\", \"choices\": [{\"id\": \"<id below>\", \"label\": \"short answer in your own words\"}], \"best_guess\": \"an id, or empty\", \"cost_rank\": 1}],\n"
                     " \"gaps\": [{\"row\": \"r3\", \"note\": \"something the video showed that the browser did not record, or the other way round\"}],\n"
-                    " \"short_summary\": \"one or two sentences telling the person what they did, starting with You; name a value that may change by its kind (a file), not the recorded one\"}\n"
+                    " \"short_summary\": \"one or two sentences telling the person what they did, starting with You; name a value that may change by its kind (a file), not the recorded one\",\n"
+                    " \"task_starts_at\": \"r4, or empty (see HOW TO WORK 5)\"}\n"
                     "\n"
                     "HOW TO WORK, in this order\n"
                     "1. Write `detailed_summary` first, one line per event row, before you judge any value: it is your working, so look at every step. A row whose action is `extract` only READS a value off the page (the person captured it): describe it as reading or capturing that value, never as opening, clicking, picking or selecting anything.\n"
                     "2. Judge every candidate (JUDGING VALUES below).\n"
                     "3. Settle every open point you can from the rows, task and chat: put it in `decided` with the reason.\n"
                     "4. Then ask only what only the person knows or must approve (QUESTIONS below). Once per thing, never two questions about the same thing. Most recordings need 0 to 3.\n"
+                    "5. `task_starts_at`: where signing in ends. Give the ref of the first event row on the first page the person reaches once they are signed in: the app's own page. Everything up to there comes before it: searching for the app, its public home page, log in or sign up, a sign-in provider's popup, choosing an account, a verification code, welcome or continue screens. Never a later row of the task. Empty when the recording shows no signing in, or when you are not sure.\n"
                     "\n"
                     "JUDGING VALUES\n"
                     "- varies: the task describes a kind of thing, or does not name this one, so a future run would use a different one.\n"
@@ -1083,6 +1062,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     "- Give a `ref` for value questions.\n"
                     "- Never answer a fork or a confirm_before yourself: leave best_guess empty. Those belong to the person.\n"
                     "- Never ask about a gap, idle time, a download bar, or the video and browser being out of step: list it in `gaps` only.\n"
+                    "- Never ask about signing in: whether they will be signed in, how or with which account they sign in, or a sign-in code. Every run starts signed in, and if the app asks for a sign-in the run stops and asks for it then.\n"
                     "- `cost_rank` 1 = the question where a wrong guess costs the most.\n"
                     "\n"
                     "NEVER invent a ref or a row. NEVER write a selector. NEVER claim a gap you cannot see in the rows.\n"

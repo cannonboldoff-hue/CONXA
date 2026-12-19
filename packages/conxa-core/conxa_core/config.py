@@ -101,18 +101,10 @@ class ProviderConfig:
     provider: str
     endpoint: str
     api_key: str
-    text_model: str
-    vision_model: str
+    model: str  # one multimodal model: text and screenshots alike
     pool: str = "standard"  # "standard" | "enterprise" — see Settings.llm_standard_* / llm_enterprise_*
     # Model to retry on the same entry when the primary model fails. Empty = no fallback.
-    fallback_text_model: str = ""
-    fallback_vision_model: str = ""
-    # Copilot's screenshot+conversation turns (BUILD-26) — separate from vision_model so a
-    # dedicated multimodal-capable model can be configured without affecting the compiler's
-    # other vision tasks (anchor_vision, ...). Empty = falls back to
-    # vision_model at call time (see router.py's _call_provider).
-    multimodal_model: str = ""
-    fallback_multimodal_model: str = ""
+    fallback_model: str = ""
 
 
 def _provider_env(name: str) -> AliasChoices:
@@ -507,33 +499,18 @@ class Settings(BaseSettings):
     # additional env vars. NOT user-facing BC; just a runtime adapter pointing at the first
     # enabled provider. Recorder+compile paths use the router directly and never read these.
     @property
-    def llm_text_endpoint(self) -> str:
+    def llm_endpoint(self) -> str:
         providers = self.enabled_llm_providers()
         return providers[0].endpoint if providers else ""
 
     @property
-    def llm_text_model(self) -> str:
+    def llm_model(self) -> str:
         providers = self.enabled_llm_providers()
-        return providers[0].text_model if providers else ""
+        return providers[0].model if providers else ""
 
     @property
-    def llm_text_api_key(self) -> str:
+    def llm_api_key(self) -> str:
         providers = self.enabled_llm_providers()
-        return providers[0].api_key if providers else ""
-
-    @property
-    def llm_vision_endpoint(self) -> str:
-        providers = [p for p in self.enabled_llm_providers() if p.vision_model]
-        return providers[0].endpoint if providers else ""
-
-    @property
-    def llm_vision_model(self) -> str:
-        providers = [p for p in self.enabled_llm_providers() if p.vision_model]
-        return providers[0].vision_model if providers else ""
-
-    @property
-    def llm_vision_api_key(self) -> str:
-        providers = [p for p in self.enabled_llm_providers() if p.vision_model]
         return providers[0].api_key if providers else ""
 
     @property
@@ -556,7 +533,7 @@ class Settings(BaseSettings):
 
         Standard (every plan but Enterprise) and Enterprise are two single-deployment pools (see
         _tier_provider_configs) — each its own provider label, endpoint, keys, and
-        text/vision/fallback models, tagged pool="standard"/"enterprise". No endpoint/keys
+        one model and its fallback, tagged pool="standard"/"enterprise". No endpoint/keys
         configured for Enterprise means its compiles fall back to the standard pool. (docs/PRD.md §11's compile_pool capability;
         docs/cost_model.md "LLM Provider Strategy" for the current per-tier models.)"""
         result: list[ProviderConfig] = []
@@ -578,8 +555,7 @@ class Settings(BaseSettings):
         multimodal_fallback_model: str,
     ) -> list[ProviderConfig]:
         """Build the pool entries for a single-deployment pool (standard/enterprise): its own
-        provider label, endpoint, keys and ONE multimodal model (+ fallback). The router still
-        reads text/vision/multimodal slots, so all three are filled from the one model.
+        provider label, endpoint, keys and ONE multimodal model (+ fallback).
         No endpoint/keys configured = no entries, so Enterprise compiles fall back to the standard
         pool (or fail outright if standard itself is unconfigured)."""
         if not endpoint or not provider or not multimodal_model:
@@ -589,13 +565,9 @@ class Settings(BaseSettings):
                 provider=provider,
                 endpoint=endpoint,
                 api_key=key,
-                text_model=multimodal_model,
-                vision_model=multimodal_model,
+                model=multimodal_model,
                 pool=pool,
-                fallback_text_model=multimodal_fallback_model,
-                fallback_vision_model=multimodal_fallback_model,
-                multimodal_model=multimodal_model,
-                fallback_multimodal_model=multimodal_fallback_model,
+                fallback_model=multimodal_fallback_model,
             )
             for key in self._split_api_keys(api_keys_str)
         ]

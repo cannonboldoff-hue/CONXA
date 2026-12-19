@@ -20,7 +20,6 @@ class AiSettingBody(BaseModel):
     source: str = Field(..., pattern="^(conxa|company)$")
     endpoint: str = Field(default="", max_length=512)
     model: str = Field(default="", max_length=256)
-    vision_model: str = Field(default="", max_length=256)
     api_key: str = Field(default="", max_length=2048)
     auth: str = Field(default="bearer", pattern="^(bearer|api_key_header|conxa_ticket)$")
     video: str = Field(default="skip", pattern="^(skip|conxa)$")

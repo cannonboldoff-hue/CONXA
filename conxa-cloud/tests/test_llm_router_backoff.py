@@ -24,8 +24,7 @@ def _entry(**overrides) -> PoolEntry:
         provider="fake",
         endpoint="https://fake.example/v1",
         api_key="key",
-        text_model="fake-text",
-        vision_model="fake-vision",
+        model="fake-model",
         pool="standard",
     )
     base.update(overrides)
@@ -248,7 +247,7 @@ def test_deterministic_4xx_does_not_cool_entry_or_retry_other_providers(monkeypa
 
 def test_text_timeout_does_not_cool_vision_capacity(monkeypatch):
     """Before per-modality cooldowns, a text-timeout storm benched the same key's
-    vision_model too — so the one final vision call in a compile would find an
+    screenshot side too — so the one final vision call in a compile would find an
     empty pool right after a burst of unrelated text failures."""
     router = _fresh_router([_entry()], max_retries=1)
 

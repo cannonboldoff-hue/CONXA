@@ -17,7 +17,6 @@ from conxa_core.config import settings
 from conxa_core.llm.client import (
     VISION_TASKS,
     _chat_completions_url,
-    _copilot_modality,
     _debug_log,
     _is_openai_compatible_endpoint,
     _iter_sse_deltas,
@@ -64,19 +63,10 @@ class PoolEntry:
     provider: str
     endpoint: str
     api_key: str
-    text_model: str
-    vision_model: str
+    model: str  # one multimodal model: text and screenshots alike
     pool: str = "standard"  # "standard" | "enterprise" — see Settings.llm_standard_provider / llm_enterprise_provider
     # Model to retry on this same entry when the primary model fails (empty = no fallback).
-    # Only Starter/Pro tiers set these today; Free-pool entries leave them empty.
-    fallback_text_model: str = ""
-    fallback_vision_model: str = ""
-    # Copilot's screenshot+conversation turns (BUILD-26) — separate from vision_model/
-    # cooled_until_vision so a rate-limited vision model never falsely cools down a distinct
-    # multimodal model on the same entry, or vice versa. Empty = falls back to vision_model
-    # (see _call_provider's model selection).
-    multimodal_model: str = ""
-    fallback_multimodal_model: str = ""
+    fallback_model: str = ""
     # "bearer" (Authorization: Bearer <key>, every pooled provider) or
     # "api_key_header" (api-key: <key> — Azure OpenAI's REST auth, used only
     # by BYOK entries; see app/services/byok.py).
@@ -84,12 +74,10 @@ class PoolEntry:
     requests_sent: int = 0
     requests_429: int = 0
     last_used_at: float = 0.0
-    # Text and vision cooldowns are tracked separately: a text-only outage (e.g. a
-    # burst of intent_generation timeouts) used to bench the same key's vision
-    # capacity, so one flavor of call starving the pool would also fail the other.
+    # Calls without and with screenshots cool separately: a burst of short text timeouts (intent_generation)
+    # must not bench the key for the slow screenshot calls, or the other way round.
     cooled_until_text: float = 0.0
     cooled_until_vision: float = 0.0
-    cooled_until_multimodal: float = 0.0
     # Consecutive transient (timeout/connection) failures, used to back off the
     # cooldown per-entry (5s -> 15s -> 45s, capped) instead of a flat 60s that both
     # over-punishes a single blip and under-punishes a truly dead endpoint. Reset
@@ -101,15 +89,11 @@ class PoolEntry:
     # selected again once the quarantine clears.
     quarantined_until: float = 0.0
 
-    def cooled_until(self, *, for_vision: bool, multimodal: bool = False) -> float:
-        if for_vision and multimodal:
-            return self.cooled_until_multimodal
+    def cooled_until(self, *, for_vision: bool) -> float:
         return self.cooled_until_vision if for_vision else self.cooled_until_text
 
-    def cool(self, *, for_vision: bool, until: float, multimodal: bool = False) -> None:
-        if for_vision and multimodal:
-            self.cooled_until_multimodal = until
-        elif for_vision:
+    def cool(self, *, for_vision: bool, until: float) -> None:
+        if for_vision:
             self.cooled_until_vision = until
         else:
             self.cooled_until_text = until
@@ -270,13 +254,9 @@ class LLMRouter:
                 provider=provider_cfg.provider,
                 endpoint=provider_cfg.endpoint,
                 api_key=provider_cfg.api_key,
-                text_model=provider_cfg.text_model,
-                vision_model=provider_cfg.vision_model,
+                model=provider_cfg.model,
                 pool=provider_cfg.pool,
-                fallback_text_model=provider_cfg.fallback_text_model,
-                fallback_vision_model=provider_cfg.fallback_vision_model,
-                multimodal_model=provider_cfg.multimodal_model,
-                fallback_multimodal_model=provider_cfg.fallback_multimodal_model,
+                fallback_model=provider_cfg.fallback_model,
             )
             self.pool.append(entry)
         # Ensures a full pool sweep gets tried even when max_retries (a config
@@ -286,7 +266,7 @@ class LLMRouter:
         self.max_retries = max(self.max_retries, len(self.pool))
 
     def _next_available_entry(
-        self, *, for_vision: bool = False, multimodal: bool = False, pool: str | None = None
+        self, *, for_vision: bool = False, pool: str | None = None
     ) -> PoolEntry | None:
         """Pick next available entry from pool using LRU, skipping cooled entries.
 
@@ -311,13 +291,7 @@ class LLMRouter:
 
             # Skip cooled or quarantined entries (quarantine — see 401/403 handling
             # below — applies to every modality, unlike the per-modality cooldown)
-            if entry.cooled_until(for_vision=for_vision, multimodal=multimodal) > now or entry.quarantined_until > now:
-                continue
-
-            # For vision tasks, skip entries without vision_model — multimodal_model is an
-            # optional bonus on an already vision-admitted entry, never its own gate (it falls
-            # back to vision_model when unset, so admission stays keyed on vision_model alone).
-            if for_vision and not entry.vision_model:
+            if entry.cooled_until(for_vision=for_vision) > now or entry.quarantined_until > now:
                 continue
 
             if pool is not None and entry.pool != pool:
@@ -327,21 +301,18 @@ class LLMRouter:
 
         return None
 
-    def _soonest_cooldown(self, *, for_vision: bool, multimodal: bool = False, pool: str | None = None) -> float | None:
+    def _soonest_cooldown(self, *, for_vision: bool, pool: str | None = None) -> float | None:
         """Earliest clear time (monotonic) among entries matching ``for_vision``
         and ``pool`` (None = no filter), or None if no such entries exist at all (a
         config gap, not a cooldown). Filtering on ``pool`` matters — without it a
         standard caller could be told to wait out an Enterprise-only entry's cooldown.
         Accounts for quarantine too, since a quarantined entry isn't selectable
         even once its modality cooldown clears."""
-        candidates = [
-            e for e in self.pool
-            if (not for_vision or e.vision_model) and (pool is None or e.pool == pool)
-        ]
+        candidates = [e for e in self.pool if pool is None or e.pool == pool]
         if not candidates:
             return None
         return min(
-            max(e.cooled_until(for_vision=for_vision, multimodal=multimodal), e.quarantined_until)
+            max(e.cooled_until(for_vision=for_vision), e.quarantined_until)
             for e in candidates
         )
 
@@ -365,11 +336,6 @@ class LLMRouter:
         past it and getting cut off at the edge."""
         wait_budget = self.wait_ceiling_secs
         deadline = time.monotonic() + self.total_budget_secs
-        # Computed once per call — Copilot's own two tasks pick "multimodal" vs. plain "vision"
-        # per turn depending on whether a screenshot is attached (see _copilot_modality); every
-        # other vision task is unaffected (multimodal stays False).
-        multimodal = for_vision and (_copilot_modality(task, payload) == "multimodal")
-
         # Counts what already reached the caller: a retry after that would repeat it (the caller joins every
         # attempt's chunks, so a tool call's arguments come out as `{}{}`) and bill a second generation.
         forwarded = 0
@@ -388,16 +354,16 @@ class LLMRouter:
                     error_detail.append("router: total request budget exhausted")
                 break
 
-            entry = self._next_available_entry(for_vision=for_vision, multimodal=multimodal, pool=pool)
+            entry = self._next_available_entry(for_vision=for_vision, pool=pool)
             if entry is None and pool is not None:
                 _debug_log(f"router: pool={pool} exhausted{' for vision' if for_vision else ''}, falling back to any pool")
-                entry = self._next_available_entry(for_vision=for_vision, multimodal=multimodal)
+                entry = self._next_available_entry(for_vision=for_vision)
 
             # A sleep can return a hair before the monotonic clock reaches the cooldown (Windows ticks every 15.6 ms),
             # so the entry may still read as cooled right after waking: keep waiting out the remainder, inside the
             # same wait budget, instead of giving up after one look.
             while entry is None and wait_budget > 0:
-                soonest = self._soonest_cooldown(for_vision=for_vision, multimodal=multimodal, pool=pool)
+                soonest = self._soonest_cooldown(for_vision=for_vision, pool=pool)
                 if soonest is None:
                     break
                 wait_s = min(soonest - time.monotonic(), deadline - time.monotonic())
@@ -407,9 +373,9 @@ class LLMRouter:
                 _debug_log(f"router: all entries cooled, waiting {wait_s:.1f}s for soonest to clear")
                 time.sleep(wait_s)
                 wait_budget -= wait_s
-                entry = self._next_available_entry(for_vision=for_vision, multimodal=multimodal, pool=pool)
+                entry = self._next_available_entry(for_vision=for_vision, pool=pool)
                 if entry is None and pool is not None:
-                    entry = self._next_available_entry(for_vision=for_vision, multimodal=multimodal)
+                    entry = self._next_available_entry(for_vision=for_vision)
 
             if entry is None:
                 _debug_log("router: all providers cooled or exhausted")
@@ -433,7 +399,6 @@ class LLMRouter:
                     attempt=attempt,
                     on_delta=stream_to,
                     for_vision=for_vision,
-                    multimodal=multimodal,
                 )
             except _DeterministicRejection:
                 # Every provider will reject this exact payload the same way — stop
@@ -500,7 +465,7 @@ class LLMRouter:
         if not self.pool:
             raise RuntimeError(
                 "No LLM providers enabled. Set at least one *_API_KEYS and "
-                "*_ENABLED=true in .env. Note: vision tasks require providers with a vision_model."
+                "*_ENABLED=true in .env."
             )
         return self._route(
             task, payload, timeout_ms, for_vision=True, error_detail=error_detail, pool=pool,
@@ -545,15 +510,9 @@ class LLMRouter:
         attempt: int = 0,
         on_delta: Callable[[str], None] | None = None,
         for_vision: bool | None = None,
-        multimodal: bool | None = None,
     ) -> dict[str, Any] | None:
-        """Make a single HTTP request to a provider.
-
-        ``for_vision``/``multimodal`` are normally supplied by ``_route`` (which already
-        computed them once for the whole call). ``call_entry_directly`` (BYOK) never passes
-        them, so they're recomputed here from ``task``/``payload`` — this is what keeps a
-        BYOK image-less Copilot turn routed to the text model instead of always falling
-        through to vision, matching the pooled path."""
+        """Make a single HTTP request to a provider. ``for_vision`` picks which cooldown a failure sets; a direct
+        company-AI call (``call_entry_directly``) leaves it out and it is read from the task."""
         self._request_counter += 1
         req_id = self._request_counter
         now = time.monotonic()
@@ -561,25 +520,15 @@ class LLMRouter:
         # Kept in sync with the two other copies of this literal set — conxa_core.llm.client.
         # _is_vision_task's docstring has the BUILD-26 note on why this is triplicated.
         is_vision_task = for_vision if for_vision is not None else (task in _VISION_TASK_NAMES)
-        is_multimodal_task = (
-            multimodal if multimodal is not None else (_copilot_modality(task, payload) == "multimodal")
-        )
         model = payload.get("model")
         if not model:
-            if not is_vision_task:
-                primary_model, fallback_model = entry.text_model, entry.fallback_text_model
-            elif is_multimodal_task:
-                primary_model = entry.multimodal_model or entry.vision_model
-                fallback_model = entry.fallback_multimodal_model or entry.fallback_vision_model
-            else:
-                primary_model, fallback_model = entry.vision_model, entry.fallback_vision_model
             # ponytail: retries land on the same entry when the pool has just one
             # matching entry (the common Starter/Pro shape), so attempt>0 == "primary
             # already failed on this entry" and switching to the fallback model is
             # correct. A multi-key tier can rotate to a fresh key on attempt>0 and
             # skip straight to its fallback model without trying that key's primary
             # first — track per-entry tried-model state if that edge case matters.
-            model = fallback_model if (attempt > 0 and fallback_model) else primary_model
+            model = entry.fallback_model if (attempt > 0 and entry.fallback_model) else entry.model
 
         # Prepare payload with the selected model
         payload_with_model = dict(payload)
@@ -836,7 +785,7 @@ class LLMRouter:
                 entry.requests_429 += 1
                 retry_after = _parse_retry_after_secs(exc.headers)
                 cooldown = retry_after if retry_after is not None else 30.0
-                entry.cool(for_vision=is_vision_task, multimodal=is_multimodal_task, until=time.monotonic() + cooldown)
+                entry.cool(for_vision=is_vision_task, until=time.monotonic() + cooldown)
                 msg = f"HTTPError 429 rate_limited (cooled {cooldown:g}s): {snippet}"
                 _debug_log(f"router: {msg}")
                 _log_llm_exception(req_id, entry, ep, model, task, attempt, exc.code, duration_ms, msg)
@@ -873,7 +822,7 @@ class LLMRouter:
             # Other HTTP errors (5xx etc.): transient, flat cooldown and retry.
             cooldown = 10.0
             msg = f"HTTPError {exc.code}: {snippet}"
-            entry.cool(for_vision=is_vision_task, multimodal=is_multimodal_task, until=time.monotonic() + cooldown)
+            entry.cool(for_vision=is_vision_task, until=time.monotonic() + cooldown)
             _debug_log(f"router: {msg} (cooled {cooldown:g}s)")
             _log_llm_exception(req_id, entry, ep, model, task, attempt, exc.code, duration_ms, msg)
             if error_detail is not None:
@@ -884,7 +833,7 @@ class LLMRouter:
             msg = f"{type(exc).__name__}: {exc}"
             entry.consecutive_transient_failures += 1
             cooldown = min(60.0, 5.0 * (3 ** (entry.consecutive_transient_failures - 1)))
-            entry.cool(for_vision=is_vision_task, multimodal=is_multimodal_task, until=time.monotonic() + cooldown)
+            entry.cool(for_vision=is_vision_task, until=time.monotonic() + cooldown)
             _debug_log(f"router: transient_error (cooled {cooldown:g}s) {msg}")
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
             _log_llm_exception(req_id, entry, ep, model, task, attempt, None, duration_ms, msg)
@@ -894,7 +843,7 @@ class LLMRouter:
 
         except (json.JSONDecodeError, ValueError) as exc:
             msg = f"{type(exc).__name__}: {exc}"
-            entry.cool(for_vision=is_vision_task, multimodal=is_multimodal_task, until=time.monotonic() + 10.0)
+            entry.cool(for_vision=is_vision_task, until=time.monotonic() + 10.0)
             _debug_log(f"router: parse_error (cooled 10s) {msg}")
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
             _log_llm_exception(req_id, entry, ep, model, task, attempt, None, duration_ms, msg)
@@ -915,7 +864,6 @@ class LLMRouter:
                     "requests_429": entry.requests_429,
                     "cooled_text": entry.cooled_until_text > time.monotonic(),
                     "cooled_vision": entry.cooled_until_vision > time.monotonic(),
-                    "cooled_multimodal": entry.cooled_until_multimodal > time.monotonic(),
                     "quarantined": entry.quarantined_until > time.monotonic(),
                 }
                 for entry in self.pool

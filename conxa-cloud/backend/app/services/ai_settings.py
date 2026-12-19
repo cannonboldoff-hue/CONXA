@@ -67,7 +67,11 @@ def _stored(workspace_id: str) -> dict[str, Any]:
 
 
 def _job(workspace_id: str, job: str) -> dict[str, Any]:
-    return _stored(workspace_id).get(job) or {"source": "conxa"}
+    cfg = dict(_stored(workspace_id).get(job) or {"source": "conxa"})
+    # A setting saved while there was a separate screenshots model: that one reads pictures, so it is the model.
+    if vision := cfg.pop("vision_model", ""):
+        cfg["model"] = vision
+    return cfg
 
 
 def uses_company(workspace_id: str, job: str) -> bool:
@@ -118,7 +122,6 @@ def save(principal: Principal, job: str, body: dict[str, Any]) -> dict[str, Any]
             "source": "company",
             "endpoint": endpoint,
             "model": model,
-            "vision_model": str(body.get("vision_model") or "").strip(),
             "auth": body.get("auth") if body.get("auth") in ("api_key_header", "conxa_ticket") else "bearer",
             "video": "conxa" if body.get("video") == "conxa" else "skip",
         }

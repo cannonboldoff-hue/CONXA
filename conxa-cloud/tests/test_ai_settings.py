@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conxa_core.config import settings
-from conxa_core.db import db_get
+from conxa_core.db import db_get, db_set
 
 from app.main import app
 from app.services.saas import upsert_billing
@@ -68,6 +68,15 @@ def test_a_new_address_does_not_inherit_the_old_key():
     _set("building", COMPANY)
     _set("building", {**COMPANY, "api_key": "", "endpoint": "https://elsewhere.test/v1"})
     assert _computer(SAM).json()["building"]["api_key"] == ""
+
+
+def test_a_setting_saved_with_a_separate_screenshots_model_uses_that_model():
+    db_set("workspace_ai", ORG, {"building": {"source": "company", "endpoint": "https://ai.acme.test/v1",
+                                              "model": "acme-text", "vision_model": "acme-vl", "auth": "bearer"}})
+    got = _computer(SAM).json()["building"]
+    assert got["model"] == "acme-vl" and "vision_model" not in got
+    shown = client.get("/api/v1/workspace/ai", headers=ADMIN).json()["building"]
+    assert shown["model"] == "acme-vl" and "vision_model" not in shown
 
 
 def test_only_builders_get_the_building_key():

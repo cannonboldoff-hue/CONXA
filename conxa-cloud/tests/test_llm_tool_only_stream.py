@@ -23,8 +23,7 @@ def _entry(**overrides) -> PoolEntry:
         provider="fake",
         endpoint="https://fake.example/v1",
         api_key="key",
-        text_model="fake-text",
-        vision_model="fake-vision",
+        model="fake-model",
         pool="standard",
     )
     base.update(overrides)

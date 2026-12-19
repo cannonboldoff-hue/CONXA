@@ -25,7 +25,7 @@ def ask(cfg: dict[str, Any], task: str, payload: dict[str, Any], timeout_ms: int
         error_detail: list[str] | None = None) -> dict[str, Any] | None:
     entry = PoolEntry(
         provider="company", endpoint=cfg["endpoint"], api_key=cfg.get("api_key") or "",
-        text_model=cfg["model"], vision_model=cfg.get("vision_model") or cfg["model"],
+        model=cfg["model"],
         pool="premium", auth_style=cfg.get("auth") or "bearer",
     )
     # A model named by the caller is one of Conxa's; the company's setting decides here.
@@ -83,12 +83,12 @@ def probe(cfg: dict[str, Any]) -> dict[str, Any]:
         cfg, model, "Reply with the number 7 in the field n.",
         response_format={"type": "json_schema", "json_schema": {"name": "reply", "schema": {
             "type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}}})["content"])["n"] == 7)
-    found["screenshots"] = passes(lambda: "red" in _chat(cfg, cfg.get("vision_model") or model, [
+    found["screenshots"] = passes(lambda: "red" in _chat(cfg, model, [
         {"type": "text", "text": "What colour is this square? Answer with one word."},
         {"type": "image_url", "image_url": {"url": _red_square()}},
     ])["content"].lower())
     found["tools"] = passes(lambda: _chat(
-        cfg, cfg.get("vision_model") or model, "Press button 2 by calling the press tool.",
+        cfg, model, "Press button 2 by calling the press tool.",
         tools=[{"type": "function", "function": {"name": "press", "description": "Press a numbered button",
                 "parameters": {"type": "object", "properties": {"number": {"type": "integer"}}, "required": ["number"]}}}],
     ).get("tool_calls"))
