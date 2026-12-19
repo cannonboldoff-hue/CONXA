@@ -13,5 +13,10 @@
   {"name": "two plain boxes that differ only by placeholder", "html": "<input placeholder=\"City\" class=\"box\"><input placeholder=\"Zip code\" class=\"box\">", "selector": "input[placeholder=City]", "twin": "input[placeholder='Zip code']"},
   {"name": "two plain boxes that differ only by type", "html": "<input class=\"box\"><input type=\"password\" class=\"box\">", "selector": "input:not([type])", "twin": "input[type=password]"},
   {"name": "an id handed out per render is left out", "html": "<input id=\":r1:\" class=\"box\"><input id=\"input-23\" class=\"box\">", "selector": "input[id='input-23']", "twin": "input[id=':r1:']", "same_as_twin": true},
-  {"name": "a text area with an id and a placeholder", "html": "<textarea id=\"notes\" placeholder=\"Notes\"></textarea>", "selector": "#notes"}
+  {"name": "a text area with an id and a placeholder", "html": "<textarea id=\"notes\" placeholder=\"Notes\"></textarea>", "selector": "#notes"},
+  {
+    "name": "words wrapped in spans inside a link are the link",
+    "html": "<h3><a href=\"#issue\"><span><span class=\"words\">Login fails on Safari</span></span></a></h3>",
+    "selector": ".words"
+  }
 ]

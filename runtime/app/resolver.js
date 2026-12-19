@@ -78,7 +78,7 @@ function contradicts(node, fingerprint) {
   if (fpTestid && node && norm(node.testid) && norm(node.testid) !== fpTestid) return true;
   // Page-generated ids (Wikipedia's per-article #mwcw) land on a different kind of element on another page.
   const fpTag = norm(fp.tag);
-  if (fpTag && node && norm(node.tag) && norm(node.tag) !== fpTag) return true;
+  if (fpTag && node && norm(node.tag) && norm(node.tag) !== fpTag && norm(node.ownTag) !== fpTag) return true;
   return false;
 }
 

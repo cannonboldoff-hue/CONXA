@@ -227,6 +227,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
     if (cause.forkDecisionNeeded) err.forkDecisionNeeded = true;
     if (cause.badInput) err.badInput = true;
     if (Array.isArray(cause.tiedLabels)) err.tiedLabels = cause.tiedLabels;
+    if (cause.shownValue) err.shownValue = true;
     if (cause.elementDoubt) { err.elementDoubt = true; err.doubt = cause.doubt; }
     if (cause.fileNotDownloaded) err.fileNotDownloaded = true;
     if (cause.agentSpanRefused) err.agentSpanRefused = cause.agentSpanRefused;
@@ -1091,6 +1092,13 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     // The person chose between these options on an earlier run: that label is tried first (handlers.js checks it is still offered).
     step._saved_pick = pickMemory.recall(ctx.savedPicks, step.source_step_key || String(i), interpolate(step.value, state.inputs));
   }
+  // A pre-filled dropdown's list can show the wanted row twice; the rows are only known once it is open (EZ-93).
+  if (ctx.savedPicks) step._saved_rows = (rows, value) => {
+    const stepKey = step.source_step_key || String(i);
+    const any = `${pickMemory.keyOf(stepKey, value)} rows `;
+    return { exact: pickMemory.recall(ctx.savedPicks, stepKey, rows),
+      any: Object.entries(ctx.savedPicks).filter(([k]) => k.startsWith(any)).map(([, row]) => row) };
+  };
   // The same for an element whose name changed (the question is asked at the step; the answer is kept under "@element").
   const elementKey = `__element_choice_${i}`;
   if (Object.prototype.hasOwnProperty.call(state.inputs, elementKey)) {
@@ -1608,6 +1616,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // element fixes that, and letting it reach Tier 3+ would spend LLM tokens on a mistake the
   // error message already explains. Fail straight through with that message intact.
   if (primaryErr && primaryErr.badInput) {
+    // The dropdown said why itself; a guess that the app was redesigned would only mislead (EZ-93).
+    if (primaryErr.shownValue) state.warnings = state.warnings.filter((w) => !w.startsWith("This app may have been redesigned"));
     if (primaryErr.tiedLabels) askWhichOption(ctx, state, step, page, i, primaryErr);
     ctx.tracker.emit("step_fail", { si: i, fc: primaryErr.tiedLabels ? "pick_ambiguous" : "bad_input" });
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
@@ -2419,9 +2429,11 @@ function askWhichOption(ctx, state, step, page, i, err) {
     stateBaseline: null,
     info: {
       title: "Which one did you mean?",
-      text: `${where}: you asked for "${err.pickAsked}". ${near ? 'The list has no "' + err.pickAsked + '".' : "More than one fits."} Closest first:
+      text: err.pickText ? `${where}: ${err.pickText}${err.noMemory ? "" : "\n\nYour answer is kept for this workflow and used next time."}`
+        : `${where}: you asked for "${err.pickAsked}". ${near ? 'The list has no "' + err.pickAsked + '".' : "More than one fits."} Closest first:
 
 Your answer is kept for this workflow and used next time.`,
+      noMemory: !!err.noMemory,
       reason: near ? "pick_near" : "pick_tied",
       suggested: null,
       unknown: false,

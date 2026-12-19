@@ -234,3 +234,18 @@ test("a page that shows its landmarks only a moment later is not called redesign
     { structuralFingerprint: fp, tracker: { emit: (c) => events.push(c) } });
   assert.ok(!events.includes("drift_detected"));
 });
+
+test("detectPreExecDrift: a dialog covering the page is not a redesign (EZ-47)", async () => {
+  const fp = { landmarks: [
+    { intent: "open menu", data_testid: "menu", inner_text: "Menu" },
+    { intent: "click submit", data_testid: "submit", inner_text: "Submit" },
+  ] };
+  const withDialog = (dialog) => ({ ...fakePage({}, {}), evaluate: async () => dialog });
+  const covered = await detectPreExecDrift(withDialog({ title: "Delete?", blocks: true }), fp);
+  assert.strictEqual(covered.drift, false);
+  assert.strictEqual(covered.covered, true);
+  assert.strictEqual((await detectPreExecDrift(withDialog({ title: "Tray", blocks: null }), fp)).drift, false);
+  // a dialog the page can be reached around, or no dialog at all, still counts as drift
+  assert.strictEqual((await detectPreExecDrift(withDialog({ title: "Toast", blocks: false }), fp)).drift, true);
+  assert.strictEqual((await detectPreExecDrift(withDialog(null), fp)).drift, true);
+});

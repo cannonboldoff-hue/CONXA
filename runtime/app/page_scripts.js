@@ -29,6 +29,19 @@ function extractDescriptor(el) {
     "data-state", "data-active", "data-focus", "data-open",
   ]);
 
+  // Words wrapped inside a link or button (<a><span>title</span></a>) are that link: the recorder names it, and a text
+  // signal lands on the span inside. Only a plain wrapper with no role, id or test id of its own, saying exactly the
+  // same (EZ-97). `ownTag` keeps a pack that did record the wrapper (a capture) from reading as another kind of element.
+  let ownTag = "";
+  if (!el.getAttribute("role") && !el.getAttribute("id") && !el.getAttribute("data-testid") && !el.getAttribute("data-test-id") && !/^(a|button|input|img|textarea|select|nav|main|h[1-6])$/i.test(el.tagName || "")) {
+    const holder = el.parentElement && el.parentElement.closest && el.parentElement.closest("a[href],button");
+    const words = (n) => String(n.innerText || n.textContent || "").replace(/\s+/g, " ").trim();
+    if (holder && words(el) && words(holder) === words(el)) {
+      ownTag = String(el.tagName || "").toLowerCase();
+      el = holder;
+    }
+  }
+
   const tag = (el.tagName || "").toLowerCase();
   const attrsObj = {};
   for (const a of Array.from(el.attributes || [])) {
@@ -184,6 +197,7 @@ function extractDescriptor(el) {
     anchorNeighbors: neighbors,
     sectionHeading,
     tag,
+    ...(ownTag ? { ownTag } : {}),
     // A person's click can never land on an element the page made unclickable (a placeholder drawn over a text box).
     noPointer: (() => { try { return getComputedStyle(el).pointerEvents === "none"; } catch (_) { return false; } })(),
     _hashPayload: fieldPart ? `${hashPayload}|field|${fieldPart}` : hashPayload,
@@ -1534,7 +1548,70 @@ function typedBoxHolds(el, typed) {
   return asNumber !== null && number(v) === asNumber ? "same" : "different";
 }
 
+// EZ-87: the words a dropdown shows. Mirrors recorder/bridge.js::_shownValue: change both together.
+// selectOptionLabels: a <select>'s option words in order, null for anything else.
+function shownValue(el) {
+  const clean = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const tag = el.tagName.toLowerCase();
+  if (tag === "select") {
+    return el.multiple || !el.value || !el.selectedOptions[0] ? "" : clean(el.selectedOptions[0].textContent);
+  }
+  if (el.hasAttribute("data-placeholder")) return "";
+  // A button that opens a list and is named "Caption: value" shows the value in its name.
+  if (tag === "button" && el.getAttribute("role") !== "combobox") {
+    const named = /^[^:]{1,40}:\s+(.+)$/.exec(el.getAttribute("aria-label") || "");
+    return named ? clean(named[1]) : "";
+  }
+  if (tag === "input" && el.value) return clean(el.value);
+  const skip = new Set(String(el.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+  const unread = 'label,input,button,svg,script,style,[aria-hidden="true"],[aria-live],[role="log"],[role="status"],[role="listbox"]';
+  const read = (node) => {
+    let out = "";
+    for (const c of node.childNodes) {
+      if (c.nodeType === 3) out += c.nodeValue;
+      else if (c.nodeType === 1 && !skip.has(c.id) && !c.matches(unread) && getComputedStyle(c).display !== "none") out += " " + read(c);
+    }
+    return out;
+  };
+  if (tag !== "input") return clean(read(el));
+  let node = el.parentElement;
+  for (let depth = 0; node && depth < 3; depth++, node = node.parentElement) {
+    const fields = node.querySelectorAll('input:not([type="hidden"]):not([aria-hidden="true"]),select,textarea,[role="combobox"]');
+    if (node.matches('form,label,[role="dialog"]') || fields.length > 1) return "";
+    const text = clean(read(node));
+    if (text) return text;
+  }
+  return "";
+}
+
+function selectOptionLabels(el) {
+  return el.tagName === "SELECT" ? Array.from(el.options, (o) => String(o.textContent || "")) : null;
+}
+
+// The heading a list row sits under, "" for none: what tells two rows with the same words apart.
+function rowHeading(el) {
+  const row = '[role="option"],[role="menuitem"],[role="menuitemradio"],option';
+  const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const group = el.closest('optgroup,[role="group"]');
+  if (group) {
+    const id = group.getAttribute("aria-labelledby");
+    const named = clean(group.getAttribute("label") || group.getAttribute("aria-label") || (id && (document.getElementById(id) || {}).textContent));
+    if (named) return named;
+  }
+  for (let cur = el, depth = 0; cur && depth < 4 && !cur.matches('[role="listbox"],[role="menu"],select,body'); depth++, cur = cur.parentElement) {
+    for (let before = cur.previousElementSibling; before; before = before.previousElementSibling) {
+      if (before.matches(row) || before.querySelector(row)) continue;
+      const text = clean(before.textContent);
+      if (text && text.length <= 60) return text;
+    }
+  }
+  return "";
+}
+
 module.exports = {
+  rowHeading,
+  shownValue,
+  selectOptionLabels,
   hasContentUnder,
   rowsHoldingWholeValue,
   rowsContainingValue,

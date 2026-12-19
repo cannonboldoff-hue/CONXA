@@ -15,6 +15,7 @@ const {
 } = require("./run_config");
 const { asObject, asArray, unique } = require("./step_utils");
 const { pollPositive } = require("./assertions");
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { DOWNLOAD_ONLY_PLACEHOLDER_RE, resolveUploadPaths } = require("./uploads");
@@ -167,14 +168,166 @@ async function _openListbox(page, choice) {
 // The one live option whose words (all of them, or its first line) are the recorded label; -1 for none or several.
 // Never a prefix: "bug" must not pick "bug report". Only a label cut at the old recording limit may be a start (EZ-36).
 function liveOptionIndex(label, texts) {
+  const hits = liveOptionHits(label, texts);
+  return hits.length === 1 ? hits[0] : -1;
+}
+
+function liveOptionHits(label, texts) {
   const norm = (t) => String(t || "").replace(/\s+/g, " ").trim().toLowerCase();
   const want = norm(label);
   const cut = isCutLabel(label);
   for (const read of [norm, (t) => norm(String(t || "").trim().split("\n")[0])]) {
     const hits = asArray(texts).map((t, i) => (read(t) === want || (cut && read(t).startsWith(want)) ? i : -1)).filter((i) => i >= 0);
-    if (hits.length) return hits.length === 1 && want ? hits[0] : -1;
+    if (hits.length) return want ? hits : [];
   }
-  return -1;
+  return [];
+}
+
+// EZ-87: a dropdown the page fills by itself (handler_hints.choice.kind "shown"). Already showing the value: nothing is
+// touched. Else exactly one option with those words is picked and read back; anything else stops the run, so the form is
+// never sent with another value. `choice.check` only reads: it stops the run if the value changed, and never sets it.
+// Its errors are final (no retry, no recovery), so the form gets this long to draw.
+const SHOWN_WAIT_MS = 15000;
+const SHOWN_QUIET_MS = 2000;
+const SHOWN_ROWS_MS = 8000;
+const notSet = (label, want, why) => `"${label}" could not be set to "${want}": ${why}, so the run stopped before the form was sent.`;
+async function ensureShownValue(page, step, inputs, choice) {
+  const want = interpolate(step.value || "", inputs);
+  const same = (t) => String(t || "").replace(/\s+/g, " ").trim().toLowerCase() === want.replace(/\s+/g, " ").trim().toLowerCase();
+  const stop = (why, more) => Object.assign(new Error(notSet(choice.group_label, want, why)), { badInput: true, shownValue: true, ...more });
+  // The row to press. Several rows can say the same (a "recent" group above the full list): only the person can tell
+  // them apart, by what each says and sits under. A kept answer holds only while those rows read exactly as they did.
+  const described = async (list, texts, hits) => {
+    const said = [];
+    for (const i of hits) {
+      const under = await evalOn(list.nth(i), pageScripts.rowHeading);
+      const words = String(texts[i]).split("\n").map((line) => line.trim()).filter(Boolean).join(", ");
+      said.push(under ? `${words}, under "${under}"` : words);
+    }
+    return said;
+  };
+  const rowAt = async (list, read) => {
+    // Groups of rows can arrive one after another: decide only on rows unchanged for a while, and wait for an answered one.
+    const end = Date.now() + SHOWN_ROWS_MS;
+    let hits, said, seen, since;
+    for (;;) {
+      const texts = await read();
+      hits = liveOptionHits(want, texts);
+      said = await described(list, texts, hits);
+      if (JSON.stringify(said) !== seen) { seen = JSON.stringify(said); since = Date.now(); }
+      const answered = step._pick_answer == null || said.includes(step._pick_answer);
+      if ((answered && Date.now() - since >= SHOWN_QUIET_MS) || Date.now() >= end) break;
+      await page.waitForTimeout(500);
+    }
+    if (!hits.length) throw stop("the list does not show it");
+    // Rows that read the same can be told apart only by place, which is asked but never kept.
+    const alike = new Set(said).size < said.length;
+    const rows = alike ? said.map((line, n) => `${line} (number ${n + 1} from the top)`) : said;
+    const key = `${want} rows ${crypto.createHash("sha1").update(JSON.stringify([want, [...rows].sort()])).digest("hex")}`;
+    const kept = step._saved_rows ? step._saved_rows(key, want) : { exact: null, any: [] };
+    // Once someone has said which row, a lone row is pressed only if it is that one: the other may not be there yet.
+    if (rows.length === 1 && step._pick_answer == null && !kept.any.length) return hits[0];
+    const answer = step._pick_answer != null ? step._pick_answer
+      : rows.length === 1 ? kept.any.find((row) => row === rows[0]) : !alike && kept.exact;
+    if (rows.includes(answer)) {
+      if (step._pick_answer == null) step._pick_note = `I picked "${answer}" from the list, as you chose.`;
+      return hits[rows.indexOf(answer)];
+    }
+    const times = rows.length === 1 ? "once, not as it did before" : `${rows.length} times`;
+    throw stop(`the list shows it ${times}`, {
+      tiedLabels: rows, pickAsked: key, noMemory: alike,
+      pickText: `The list for "${choice.group_label}" shows "${want}" ${times}. Which one should be picked?`,
+    });
+  };
+  const act = async (box) => {
+    // Search text left in a drawn dropdown is not a choice, and leaving the box drops it: only read it once left.
+    const shows = async () => {
+      await box.blur({ timeout: SECONDARY_ACTION_TIMEOUT_MS }).catch(() => {});
+      return evalOn(box, pageScripts.shownValue);
+    };
+    const settles = () => pollPositive(async () => same(await shows()), CHOICE_MENU_OPEN_TIMEOUT_MS);
+    if (choice.check) {
+      if (!await settles()) throw stop("it no longer shows that");
+      return;
+    }
+    if (same(await shows())) return;
+    // Once the dropdown was touched, an error is final: a second try could read a half-made pick as done.
+    let touched = false;
+    let typedIn = null;
+    try {
+      const listed = await evalOn(box, pageScripts.selectOptionLabels);
+      if (choice.button) {
+        // A list button: its choices are whatever it opens (menu items or options), in the page, not inside it.
+        const items = page.getByRole("option").or(page.getByRole("menuitem")).or(page.getByRole("menuitemradio"));
+        const shown = async () => liveOptionHits(want, await items.allInnerTexts()).length > 0;
+        const found = () => pollPositive(shown, CHOICE_MENU_OPEN_TIMEOUT_MS);
+        const press = () => box.click({ timeout: ACTION_TIMEOUT_MS });
+        await press();
+        touched = true;
+        // A question leaves the list open, and then that press closed it: press once more. The button says whether its
+        // list is open; other menus on the page say nothing, so without that only the wanted row or a search box counts.
+        const isOpen = async () => {
+          const said = await box.getAttribute("aria-expanded");
+          return said === "true" || (said === null && (await shown() || await countOn(page.locator("input:focus")) === 1));
+        };
+        if (!await pollPositive(isOpen, CHOICE_MENU_OPEN_TIMEOUT_MS)) await press();
+        // A long list shows only some choices until it is searched, in the box that opened with the cursor in it.
+        if (!await found()) {
+          typedIn = page.locator("input:focus");
+          if (await typedIn.fill(want, { timeout: SECONDARY_ACTION_TIMEOUT_MS }).then(() => true, () => false)) await found();
+        }
+        await items.nth(await rowAt(items, () => items.allInnerTexts())).click({ timeout: ACTION_TIMEOUT_MS });
+      } else if (listed) {
+        const at = await rowAt(box.locator("option"), () => evalOn(box, pageScripts.selectOptionLabels));
+        touched = true;
+        await box.selectOption({ index: at }, { timeout: ACTION_TIMEOUT_MS });
+      } else {
+        const listOf = async () => (await box.getAttribute("aria-controls")) || (await box.getAttribute("aria-owns"));
+        // The control's own list when it names one, looked for in its own frame.
+        const options = async () => {
+          const id = await listOf();
+          const root = box.locator("xpath=ancestor::html");
+          return (id ? root.locator(`[id=${JSON.stringify(id)}]`) : root.locator("role=listbox")).getByRole("option");
+        };
+        const opened = async () => (await options()).first().waitFor({ state: "visible", timeout: CHOICE_MENU_OPEN_TIMEOUT_MS })
+          .then(() => true, () => false);
+        await box.click({ timeout: ACTION_TIMEOUT_MS });
+        touched = true;
+        if (!await opened()) {
+          await box.press("ArrowDown", { timeout: SECONDARY_ACTION_TIMEOUT_MS });
+          await opened();
+        }
+        const find = async () => liveOptionHits(want, await (await options()).allInnerTexts()).length > 0;
+        if (!await find()) {
+          // A long list shows only some choices until it is searched (a box that can't be typed in refuses the fill).
+          typedIn = box;
+          if (await box.fill(want, { timeout: ACTION_TIMEOUT_MS }).then(() => true, () => false)) {
+            await opened();
+            await pollPositive(find, CHOICE_MENU_OPEN_TIMEOUT_MS);
+          }
+        }
+        const list = await options();
+        await list.nth(await rowAt(list, () => list.allInnerTexts())).click({ timeout: ACTION_TIMEOUT_MS });
+      }
+      if (!await settles()) throw stop("it was picked but the dropdown does not show it");
+    } catch (err) {
+      if (!touched) throw err;
+      if (typedIn) {
+        await typedIn.fill("", { timeout: SECONDARY_ACTION_TIMEOUT_MS }).catch(() => {});
+        await typedIn.blur({ timeout: SECONDARY_ACTION_TIMEOUT_MS }).catch(() => {});
+      }
+      // mayHaveActed: the settle retry must not run this again on a box we typed in.
+      throw Object.assign(err.shownValue ? err : stop("the dropdown could not be used"), { mayHaveActed: true });
+    }
+  };
+  if (!choice.button) return withLocator(page, step, inputs, PRIMARY, SHOWN_WAIT_MS, (locator) => act(locator.first()));
+  // The button's recorded name holds the old value, so it is found by its caption alone, and must be the only one.
+  // shortcut: the top page only; a list button inside a frame stops the run.
+  const button = page.getByRole("button", { name: new RegExp(`^${choice.group_label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s`) });
+  if (!await pollPositive(async () => (await countOn(button)) === 1, SHOWN_WAIT_MS)) {
+    throw stop("the page does not show exactly one such list");
+  }
+  await act(button);
 }
 
 // Single-option choice (radio/select/aria_radio/aria_listbox): resolve the caller's value against
@@ -481,9 +634,17 @@ async function clickRadio(locator) {
 
 const MAX_REPEAT_CLICKS = 200;
 
+// The words a pick looks for: the named input's value, or the recorded typed words when the step names no input (typed as
+// a fixed text, or the input was given up later; EZ-74).
+function suggestionWords(step, inputs) {
+  const hints = asObject(step.handler_hints);
+  const raw = hints.suggestion_input ? inputs[hints.suggestion_input] : hints.suggestion_text;
+  return String(raw == null ? "" : raw).trim();
+}
+
 // The one suggestion on show that contains the typed value (any letter case). None or several fail the step.
 async function pickSuggestion(page, step, inputs, name) {
-  const value = String(inputs[name] == null ? "" : inputs[name]).trim();
+  const value = suggestionWords(step, inputs);
   if (!value) throw Object.assign(new Error(`Input "${name}" is empty, so no suggestion can be picked.`), { badInput: true });
   const options = `[role="option"]:has-text(${JSON.stringify(value)})`;
   // withLocator refuses a selector that matches several options.
@@ -498,6 +659,20 @@ function readOnlyTitle(step, name, value) {
   const slug = got.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40).replace(/_+$/, "");
   return /^(h[1-6]|b|strong|th|caption|legend|dt)$/i.test(fp.tag || "") && got.includes(" ")
     && got === fp.inner_text && slug === name.replace(/_\d+$/, "");
+}
+
+// A list that reads under half the rows the recording saw is said, not failed: the page may have changed, and the run
+// must not say "finished" with a short list in silence (EZ-51). `spec.recorded_rows` is set by the compiler.
+function noteShortRead(ctx, spec, value) {
+  const recorded = Number(spec.recorded_rows) || 0;
+  const got = Array.isArray(value) ? value.length : 0;
+  if (recorded > 0 && got * 2 < recorded) noteRun(ctx, `A list read ${got} row${got === 1 ? "" : "s"}, but ${recorded} were recorded. Check the list on the page.`);
+}
+
+// One plain warning in the run's notes (shown with the run result), added once.
+function noteRun(ctx, note) {
+  if (!ctx || !ctx.runKeep || ctx.runKeep.warnings.includes(note)) return;
+  ctx.runKeep.warnings.push(note);
 }
 
 const HANDLERS = {
@@ -569,8 +744,8 @@ const HANDLERS = {
   },
 
   click: async (page, step, inputs) => {
-    const suggestion = asObject(step.handler_hints).suggestion_input;
-    if (suggestion) { await pickSuggestion(page, step, inputs, suggestion); return; }
+    const hints = asObject(step.handler_hints);
+    if (hints.suggestion_input || hints.suggestion_text) { await pickSuggestion(page, step, inputs, hints.suggestion_input); return; }
     await walkHoverChain(page, step, inputs);
     await withLocator(page, step, inputs, PRIMARY, 0, locator => clickWithWitness(locator));
   },
@@ -579,7 +754,7 @@ const HANDLERS = {
   // click: the same identity bundle, the same resolution walk, the same recovery cascade. Nothing
   // is clicked; the value is written to `inputs[output_name]`, where later steps read it as
   // {{output_name}} and the run reports it back to the caller.
-  extract: async (page, step, inputs) => {
+  extract: async (page, step, inputs, ctx) => {
     const name = String(step.output_name || "").trim();
     if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(name)) {
       throw Object.assign(new Error(`This extract step has no valid output name ("${name}").`), { badInput: true });
@@ -589,6 +764,7 @@ const HANDLERS = {
     // the page itself; a list inside a frame keeps the ordinary path.
     if (spec.shape === "rows" && spec.whole_list === true && spec.rows_selector && !asArray(asObject(step.identity_bundle).frame_chain).length) {
       inputs[name] = await readExtractRows(page.locator(String(spec.rows_selector)).first(), spec);
+      noteShortRead(ctx, spec, inputs[name]);
       return;
     }
     // "This column of the row that shows the typed name" (BUG-20): the row is found by its words, exactly one, and the
@@ -618,6 +794,7 @@ const HANDLERS = {
       }
       throw err;
     }
+    noteShortRead(ctx, asObject(step.extract), inputs[name]);
     // A run that gets the title's own words back read nothing under it, and must not say "finished" (BUG-03).
     // A heading with nothing under it (a page that has only the heading) is the whole answer, so it is a result (BUG-31).
     if (readOnlyTitle(step, name, inputs[name])
@@ -648,6 +825,13 @@ const HANDLERS = {
 
   select: async (page, step, inputs) => {
     const choice = _choiceHints(step);
+    // Every error is final: recovery's plain address could land on another box that already shows the value.
+    if (choice && choice.kind === "shown") {
+      return ensureShownValue(page, step, inputs, choice).catch((e) => {
+        if (!e.shownValue) e.message = `${notSet(choice.group_label, interpolate(step.value || "", inputs), "it could not be found or used")} (${e.message})`;
+        throw Object.assign(e, { badInput: true, shownValue: true });
+      });
+    }
     if (choice) {
       const { option, userValue } = _resolveChoiceOption(step, inputs, choice);
       // A native <select>'s own option VALUES are library/site-specific and unguessable (see
@@ -873,7 +1057,7 @@ const HANDLERS = {
     });
   },
 
-  keyboard_shortcut: async (page, step, inputs) => {
+  keyboard_shortcut: async (page, step, inputs, ctx) => {
     const keyStr = parseKeyboardShortcut(interpolate(step.value || "", inputs));
     // Dispatches straight at the page, bypassing withLocator's seam — so it carries its own
     // EXEC-24 mark. A keystroke that may have landed (Ctrl+S, Enter on a form) must not be
@@ -886,9 +1070,14 @@ const HANDLERS = {
     // Enter that picked an offered option after typing (EZ-29): sent before the list loads it picks nothing and still
     // "passes", so the run clicks the one option holding the typed words instead (it waits for it), the same pick as a
     // recorded click. A box left empty picks nothing.
-    const pick = asObject(step.handler_hints).suggestion_input;
-    if (pick && keyStr === "Enter") {
-      if (String(inputs[pick] == null ? "" : inputs[pick]).trim()) await pickSuggestion(page, step, inputs, pick);
+    const hints = asObject(step.handler_hints);
+    const after = hints.suggestion_after_typed === true;
+    if ((hints.suggestion_input || hints.suggestion_text || after) && keyStr === "Enter") {
+      if (suggestionWords(step, inputs)) await pickSuggestion(page, step, inputs, hints.suggestion_input);
+      // The words to pick could not be found: never a bare Enter and never a silent pass (EZ-74).
+      else if (after) throw Object.assign(new Error("The words to pick from the list could not be found, so nothing was picked. Build the workflow again."), { badInput: true });
+      // A box left empty picks nothing (EZ-29), but the run says which box, so a ticket made without its label is traced to it (EZ-74b).
+      else noteRun(ctx, `The "${hints.suggestion_input || "typing"}" box was empty, so nothing was picked from the list.`);
       return;
     }
     if (keyStr) {
@@ -1585,4 +1774,5 @@ module.exports = {
   _ensureChoiceMenuOpen, liveOptionIndex, _resolveChoiceOption,
   readExtractValue,
   readOnlyTitle,
+  noteShortRead,
 };

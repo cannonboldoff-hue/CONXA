@@ -125,6 +125,36 @@ test("Enter that picked an offered option waits for the list and picks it (EZ-29
   } finally { await browser.close(); }
 });
 
+test("Enter after a fixed typed text waits for the list and picks the option holding the recorded words (EZ-74)", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<input role="combobox"><div id="l"></div><script>setTimeout(() => {' +
+      'document.getElementById("l").innerHTML = \'<div role="option" onclick="window.p=1">QA-EZ-F2 (New label)</div>\'; }, 700)</script>');
+    // No input name (typed as fixed text, or the input was given up later): the recorded words are what is picked.
+    const step = { type: "keyboard_shortcut", value: "Enter", handler_hints: { suggestion_input: "", suggestion_text: "QA-EZ-F2" } };
+    await HANDLERS.keyboard_shortcut(page, step, {});
+    assert.strictEqual(await page.evaluate(() => window.p), 1);
+  } finally { await browser.close(); }
+});
+
+test("an Enter pick that has lost its words fails the step and presses no Enter (EZ-74)", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<input role="combobox" onkeydown="window.k = (window.k || 0) + 1">');
+    await page.focus("input");
+    const flagged = (extra) => ({ type: "keyboard_shortcut", value: "Enter", handler_hints: { suggestion_after_typed: true, ...extra } });
+    await assert.rejects(() => HANDLERS.keyboard_shortcut(page, flagged({}), {}), /could not be found/);
+    await assert.rejects(() => HANDLERS.keyboard_shortcut(page, flagged({ suggestion_input: "label" }), { label: "" }), /could not be found/);   // a list row with no value
+    assert.strictEqual(await page.evaluate(() => window.k || 0), 0);
+  } finally { await browser.close(); }
+});
+
 test("a value recorded as a number must read back as a number", async () => {
   const { readExtractValue } = require("../../app/handlers");
   const loc = (t) => ({ innerText: async () => t });

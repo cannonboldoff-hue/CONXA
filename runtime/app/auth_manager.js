@@ -153,6 +153,15 @@ async function reencryptPlaintextSessions(sessionsDir, getSessionKeyFn, logFn) {
     }
     try {
       const sessionKey = await getSessionKeyFn(workspace_id, logFn);
+      // A copy Studio staged before the person signed in again is older than the locked file: it must not overwrite
+      // that fresh sign-in (the same newest-wins rule browser.js _loadSessionForKey applies on read).
+      const encPath = path.join(sessionsDir, `${workspace_id}_state.json`);
+      if (fs.existsSync(encPath) && fs.statSync(encPath).mtimeMs >= fs.statSync(rawPath).mtimeMs
+          && loadDecryptedSession(workspace_id, sessionKey, sessionsDir)) {
+        fs.unlinkSync(rawPath);
+        if (logFn) logFn("info", "plaintext_session_stale_dropped", { workspace_id });
+        continue;
+      }
       const ok = saveEncryptedSession(workspace_id, state, sessionKey, sessionsDir, logFn);
       if (ok) {
         fs.unlinkSync(rawPath);

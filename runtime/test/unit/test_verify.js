@@ -10,7 +10,8 @@ const { pollPositive, pollNegative } = require("../../app/assertions");
 function mockPage(url, counts = {}, values = {}) {
   return {
     url: () => url,
-    locator: (sel) => ({
+    // Every mocked element is visible, so a visible-only look (`selector_absent`) counts the same.
+    locator: (asked, sel = asked.replace(/ >> visible=true$/, "")) => ({
       first: () => ({
         waitFor: async () => { if ((counts[sel] || 0) === 0) throw new Error("not attached"); },
         // The page script runs here against a stand-in element: a string is a text box's value, {text} is a rich-text box.

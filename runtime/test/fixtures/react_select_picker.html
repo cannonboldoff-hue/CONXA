@@ -1,0 +1,79 @@
+<!-- EZ-87: a react-select-like dropdown in a dialog's form. The input stays empty; the chosen words sit beside it.
+     Read by conxa-cloud/tests/test_recorder_bridge_js.py (recorder) and runtime/test/unit/test_shown_value.js (runtime). -->
+<div role="dialog" aria-label="Create issue">
+  <!-- A list button outside the form, named "Caption: value" (Jira's space picker, EZ-87). -->
+  <button type="button" id="team" aria-haspopup="true" aria-label="Team: Last Team (LT)">LT</button>
+  <!-- Not dropdowns of the form, though named "Caption: value": a toolbar control, and a button that opens a dialog. -->
+  <div role="toolbar"><button type="button" aria-haspopup="true" aria-label="Text style: Normal">T</button></div>
+  <button type="button" aria-haspopup="dialog" aria-label="Due: Tomorrow">D</button>
+  <form id="create" onsubmit="window.sent = true; return false">
+    <div class="field">
+      <label id="sp-label" for="sp">Space<span aria-hidden="true">*</span></label>
+      <div class="container">
+        <span aria-live="polite" class="a11y">option Demo Space focused</span>
+        <div class="control" id="sp-control">
+          <div class="value-container">
+            <div class="single-value" id="sp-single">Last Used Space</div>
+            <div class="input-container"><input id="sp" role="combobox" value="" autocomplete="off" aria-autocomplete="list" aria-labelledby="sp-label"></div>
+          </div>
+          <div class="indicators"><div aria-hidden="true"><svg width="8" height="8"></svg></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="field">
+      <label id="pr-label" for="pr">Priority</label>
+      <div class="container">
+        <div class="control">
+          <div class="value-container">
+            <div class="placeholder" id="pr-placeholder">Select...</div>
+            <div class="input-container"><input id="pr" role="combobox" value="" aria-describedby="pr-placeholder" aria-labelledby="pr-label"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <label for="sum">Summary</label><input id="sum">
+  </form>
+  <div class="footer"><button id="go" type="submit" form="create">Create</button></div>
+</div>
+<script>
+  // Opens on a press on the control, like react-select; the list only exists while open.
+  (function () {
+    var team = document.getElementById("team");
+    team.addEventListener("click", function () {
+      if (document.getElementById("team-menu")) return document.getElementById("team-menu").remove();
+      var menu = document.createElement("div");
+      menu.id = "team-menu";
+      menu.setAttribute("role", "menu");
+      (window.TEAMS || ["Last Team (LT)", "Demo Team (DT)"]).forEach(function (name) {
+        var o = document.createElement("button");
+        o.type = "button";
+        o.setAttribute("role", "menuitem");
+        o.textContent = name;
+        o.addEventListener("click", function () { team.setAttribute("aria-label", "Team: " + name); menu.remove(); });
+        menu.appendChild(o);
+      });
+      document.body.appendChild(menu);
+    });
+    var box = document.getElementById("sp");
+    var close = function () { var l = document.getElementById("sp-list"); if (l) l.remove(); box.removeAttribute("aria-controls"); };
+    var open = function () {
+      if (document.getElementById("sp-list")) return;
+      var list = document.createElement("div");
+      list.id = "sp-list";
+      list.setAttribute("role", "listbox");
+      (window.SPACES || ["Last Used Space", "Demo Space", "Demo Space Two"]).forEach(function (name) {
+        var o = document.createElement("div");
+        o.setAttribute("role", "option");
+        o.textContent = name;
+        o.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        o.addEventListener("click", function () { document.getElementById("sp-single").textContent = name; box.value = ""; close(); });
+        list.appendChild(o);
+      });
+      document.body.appendChild(list);
+      box.setAttribute("aria-controls", "sp-list");
+    };
+    document.getElementById("sp-control").addEventListener("mousedown", open);
+    box.addEventListener("blur", function () { box.value = ""; close(); });
+    box.addEventListener("keydown", function (e) { if (e.key === "ArrowDown") open(); });
+  })();
+</script>

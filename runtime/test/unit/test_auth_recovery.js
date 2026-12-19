@@ -186,6 +186,20 @@ function makePage(url, title = "My App", passwordBoxes = 0) {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  await test("reencryptPlaintextSessions drops a plaintext copy older than the locked file (EZ-68)", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-sessions-"));
+    const ws = "stale-co", key = "cc".repeat(32);
+    authManager.saveEncryptedSession(ws, { cookies: [{ name: "fresh" }] }, key, dir, () => {});
+    const rawPath = path.join(dir, `${ws}_raw_state.json`);
+    fs.writeFileSync(rawPath, JSON.stringify({ cookies: [{ name: "stale" }] }));
+    const old = new Date(Date.now() - 60000);
+    fs.utimesSync(rawPath, old, old); // Studio stamps the staged copy with the source file's older time
+    await authManager.reencryptPlaintextSessions(dir, async () => key, () => {});
+    assert.ok(!fs.existsSync(rawPath), "stale plaintext copy should be deleted");
+    assert.equal(authManager.loadDecryptedSession(ws, key, dir).cookies[0].name, "fresh", "the newer sign-in must survive");
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
   await test("reencryptPlaintextSessions leaves plaintext in place if key fetch fails", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-sessions-"));
     const workspace_id = "reencrypt-fail-co";

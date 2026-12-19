@@ -170,7 +170,7 @@ async function capturePreStepSignature(page, countTexts = [], absentTargets = []
     if (absentTargets.length) {
       present = {};
       const frames = typeof page.frames === "function" ? page.frames() : [page];
-      for (const t of absentTargets) present[t] = await anyRootHasMatch(frames, t);
+      for (const t of absentTargets) present[t] = await anyRootShows(frames, t);
     }
     // A timed-out probe is unknown, not "definitely empty" — every caller already treats a null
     // signature as "no evidence" (signatureChanged/evaluateAssertion's state_changed branch both
@@ -279,6 +279,12 @@ function textSelector(words) {
   return `internal:text=${JSON.stringify(String(words))}i`;
 }
 
+// A "this box is gone" check looks at visible boxes only, before the action and after it: many sites keep a hidden
+// dialog on every page (EZ-95). Both sides alike, or a press that did nothing would read as having closed it.
+function anyRootShows(roots, target) {
+  return anyRootHasMatch(roots, `${target} >> visible=true`);
+}
+
 async function anyRootHasMatch(roots, target) {
   for (const root of roots) {
     try {
@@ -354,7 +360,7 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
     } else if (type === "selector_absent") {
       // Absent must hold in EVERY root, not just one — otherwise a root where it never existed
       // would trivially satisfy "absent" while it's still very much present in another.
-      ok = await pollNegative(async () => !(await anyRootHasMatch(roots, target)), timeout);
+      ok = await pollNegative(async () => !(await anyRootShows(roots, target)), timeout);
       // Witness rule: gone proves the action only if the box was there before it. Not seen before (or no baseline)
       // is "can't tell", never a new failure.
       if (ok) {

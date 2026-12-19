@@ -372,3 +372,11 @@ test("a required star and the spaces around it do not change a name (BUG-12)", (
   assert.strictEqual(scoreCandidate(mk("Repository name*"), fp, true), 1);
   assert.ok(scoreCandidate(mk("Description"), fp, true) < 0.9);
 });
+
+// EZ-97: a wrapper described as the link around it (page_scripts.js `ownTag`) is still the kind a pack recorded.
+test("a span described as its link does not contradict a fingerprint that recorded the span", () => {
+  const fp = { tag: "span", inner_text: "Recorded value" };
+  const asLink = (extra) => mockRoot({ [TESTID_SIG.selector]: [{ tag: "a", role: "link", name: "This run's value", text: "This run's value", ...extra }] });
+  assert.strictEqual(resolve([TESTID_SIG], fp, asLink({ ownTag: "span" })).trustedContract, true);
+  assert.strictEqual(resolve([TESTID_SIG], fp, asLink({})).miss, true);
+});

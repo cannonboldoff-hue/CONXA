@@ -123,7 +123,14 @@ async function detectPreExecDrift(page, structuralFingerprint, opts = {}) {
     try { descriptors = await _gatherForLandmark(page, lm, cap); } catch (_) { descriptors = []; }
     scores.push(bestLandmarkScore(lm, descriptors));
   }
-  return assessDrift(landmarks, scores, opts);
+  const verdict = assessDrift(landmarks, scores, opts);
+  // A dialog that covers the page hides the landmarks behind it: that is a covered page, not a redesigned app (EZ-47).
+  // "Could not tell" (blocks null) counts as covering, like every other reader of the probe.
+  if (verdict.drift) {
+    const dialog = await evalOn(page, pageScripts.dialogProbe).catch(() => null);
+    if (dialog && dialog !== EVAL_TIMED_OUT && dialog.blocks !== false) return { ...verdict, drift: false, covered: true };
+  }
+  return verdict;
 }
 
 module.exports = {

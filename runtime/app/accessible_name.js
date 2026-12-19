@@ -33,8 +33,14 @@ const MAX_NAME_CHARS = 80;
 // Drive (and similar) append "Alt+C then U" to the visible label; Playwright's accessible name does not.
 const SHORTCUT_TAIL_RE = /\s+(?:(?:Ctrl|Control|Alt|Shift|Cmd|Command|Meta|Win|Windows|Option)\s*\+\s*)+[A-Za-z0-9](?:\s+then\s+(?:(?:(?:Ctrl|Control|Alt|Shift|Cmd|Command|Meta|Win|Windows|Option)\s*\+\s*)+[A-Za-z0-9]|[A-Za-z0-9]))*\s*$/i;
 
+// GitHub adds a bracketed key hint: "Create ( control ⌃ enter ⏎ )". Only a bracket of key names or key symbols
+// counts, so "(optional)" and "(2)" stay. Mirrors identity_bundle.py::_KEY_HINT_TAIL_RE (same list).
+const KEY_TOKEN = "(?:ctrl|control|alt|option|opt|shift|cmd|command|meta|win|windows|enter|return|esc|escape|tab|backspace|f(?:[1-9]|1[0-9]|2[0-4])|[⌃⌥⇧⌘⏎↵⎋⇥⌫⌦↑↓←→⎵⇪])";
+const KEY_BODY = `${KEY_TOKEN}(?:\\s*\\+\\s*(?:${KEY_TOKEN}|[A-Za-z0-9])|\\s+${KEY_TOKEN})*`;
+const KEY_HINT_TAIL_RE = new RegExp(`\\s+(?:\\(\\s*${KEY_BODY}\\s*\\)|\\[\\s*${KEY_BODY}\\s*\\])\\s*$`, "i");
+
 function stripKeyboardShortcutTail(text) {
-  return String(text || "").replace(SHORTCUT_TAIL_RE, "").trim();
+  return String(text || "").replace(SHORTCUT_TAIL_RE, "").replace(KEY_HINT_TAIL_RE, "").trim();
 }
 
 function fingerprintName(fingerprint) {
