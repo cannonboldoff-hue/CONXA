@@ -4,7 +4,7 @@
 
 ## Rerun of all 18 cases (2026-12-19, dev app, replay scripts)
 
-All 18 cases have a PASS. **This was not one clean pass, and Easy is not formally closed.** The playbook asks for one pass of all 18 on a fresh stack with no code change and no FAIL. That did not happen:
+All 18 cases have a PASS. **This was not one clean pass.** The playbook asks for one pass of all 18 on a fresh stack with no code change and no FAIL. That did not happen:
 
 1. W7 and W9 were first BLOCKED because another window covered the app. R1 and R9 were BLOCKED because they depend on them.
 2. W2, W3, W4 and the first tries of R6 and W8 stopped because the test scripts did not know a new question wording or a card redrawing. The scripts were fixed during the pass. R7's first try was a script that started watching too late.
@@ -67,7 +67,7 @@ This file is the plain summary of the last full Easy run. The long, case-by-case
 
 ## Read this first
 
-- **Easy is not formally closed.** The playbook asks for one complete pass of all 18 cases on one fresh stack with no code change during the pass. That did not happen, for three reasons:
+- **Under the playbook alone Easy was not closed; the owner accepted it (see the top).** The playbook asks for one complete pass of all 18 cases on one fresh stack with no code change during the pass. That did not happen, for three reasons:
   1. One case (W8, the Jira ticket) only partly passed. The label bug is fixed, but the Create step still cannot confirm that it worked (EZ-84).
   2. Four cases (W6, R4, R6, R7) were run in the earlier pass (F2) and were **not run again** in the final pass (F3). Three code fixes (EZ-74, EZ-76, EZ-77) landed between the two passes, so those four are not proven on the final code.
   3. The final pass was split over several stacks. The first F3 stack was started without a runtime build, so W1 and W7 ran on an app layer built before the Enter-pick fix. The fix does not touch their steps, but it is a break in the "one clean stack" rule.
