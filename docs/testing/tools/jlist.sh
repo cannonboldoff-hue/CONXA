@@ -1,0 +1,1 @@
+node studio_driver.mjs 61406 act '[{"js":"fetch(\"/rest/api/3/search/jql?jql=project%3DKAN%20AND%20created%3E%3D-1d%20ORDER%20BY%20created%20DESC&maxResults=20&fields=summary,labels,description\").then(r=>r.json()).then(j=>JSON.stringify(j.issues.map(i=>[i.key,i.fields.summary,i.fields.labels, JSON.stringify(i.fields.description||\"\").slice(-90)])))"}]'
