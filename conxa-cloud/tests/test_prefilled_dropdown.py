@@ -192,6 +192,14 @@ def test_only_a_real_send_ends_the_box_a_setting_step_may_reach_back_into(tmp_pa
         "i1", "set Demo Space", "i2", "i3", "i4", "check Demo Space", "i5"]
 
 
+def test_a_request_after_a_click_in_a_field_is_no_send():
+    events = [_event(1), _in_box(2), _in_box(3), _in_box(4, dialog_pickers=[_PICKER])]     # 3: the label box was clicked
+    doc = _doc(_step(1, "click"), _step(2, "fill", value="t"), _step(3, "click"), _step(4, "click"))
+    with patch("conxa_compile.editor.workflow_mutations._sent_sequences", return_value={3}):
+        steps = _add(doc, events, [{"event": 4, "pickers": [_pick()]}])
+    assert _shape(steps) == ["i1", "set Demo Space", "i2", "i3", "check Demo Space", "i4"]
+
+
 def test_a_twice_listed_choice_is_put_to_the_person_watching_a_test_and_their_answer_goes_back():
     from handlers.workflows import _drive_runtime_pauses
 

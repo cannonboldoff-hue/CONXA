@@ -1095,10 +1095,12 @@ def _add_shown_at(doc: dict[str, Any], event_seq: Any, pickers: list[dict[str, A
     before = [extras(find_source_event(s, doc)) for s in steps[:send]]
     inside = [bool(dialog) and x.get("dialog_ref") == dialog for x in before]
     # Never back past an earlier send of the same box ("create another"): what was picked for it stays. A send is a press
-    # that can't be undone or that the app was seen to take; a plain "More fields" press is not one.
+    # that can't be undone, or a form's own button (only those carry ``dialog_pickers``) that the app was seen to take.
+    # A plain "More fields" press is not one, nor is a field whose click only fetched something (W8: the label box).
     sent = _sent_sequences(str((doc.get("meta") or {}).get("source_session_id") or ""))
     since = max((j + 1 for j, x in enumerate(before)
-                 if inside[j] and (x.get("sequence") in sent or steps[j].get("consequence") == "irreversible")), default=0)
+                 if inside[j] and ((x.get("sequence") in sent and x.get("dialog_pickers"))
+                                   or steps[j].get("consequence") == "irreversible")), default=0)
     # From the first thing done in the box: a pick's own list is often drawn outside it, so not "the unbroken run".
     at = next((j for j in range(since, send) if inside[j]), send)
     if at == send and len(built) == 1:
