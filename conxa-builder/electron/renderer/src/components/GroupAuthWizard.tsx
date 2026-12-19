@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   cancelGroupAppAuth,
-  checkGroupAppAuth,
   finishGroupAppAuth,
   getGroupAuthStatus,
   removeGroupApp,
@@ -14,6 +13,7 @@ import {
 import { getWorkflowRecordingStatus } from '@/api/workflowsApi'
 import { cn } from '@/lib/utils'
 import { useBrowserStore } from '@/store/browserStore'
+import { WORDS, checkGroupApps, groupAppKey, useApplicationsStore } from '@/store/applicationsStore'
 import { Button } from '@/components/ui/button'
 import {
   AlertDialog,
@@ -149,14 +149,6 @@ function RemoveAppDialog({
 }
 
 /** One row of a popover "More" menu. */
-/** "3 h ago", for a time in seconds. */
-function agoText(at: number) {
-  const minutes = Math.max(1, Math.round((Date.now() / 1000 - at) / 60))
-  if (minutes < 60) return `${minutes} min ago`
-  const hours = Math.round(minutes / 60)
-  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`
-}
-
 export function MenuItem({ icon, danger, disabled, onSelect, children }: { icon: ReactNode; danger?: boolean; disabled?: boolean; onSelect: () => void; children: ReactNode }) {
   return (
     <button
@@ -407,34 +399,10 @@ export function GroupAuthWizard({
     setSessionId(null)
   }
 
-  // "Check now" — a bounded, user-initiated probe of whether a saved session actually
-  // still works, distinct from `state === 'ready'` (which just means a session file
-  // exists — see group_auth_status's docstring). Per-app, keyed so one app's probe
-  // spinner doesn't block another's button.
-  const [checkingAppId, setCheckingAppId] = useState<string | null>(null)
-  const checkMut = useMutation({
-    mutationFn: (appId: string) => checkGroupAppAuth(groupId, appId),
-    onMutate: (appId) => setCheckingAppId(appId),
-    onSuccess: (data) => {
-      setCheckingAppId(null)
-      qc.setQueryData(['group-auth-status', groupId], data.auth)
-      qc.invalidateQueries({ queryKey: ['groups'] })
-      qc.invalidateQueries({ queryKey: ['group', groupId] })
-    },
-    onError: () => setCheckingAppId(null),
-  })
-
-  // Sign-ins not checked lately are checked once when the page opens, one at a time (each check is bounded).
-  const autoCheckedRef = useRef(false)
-  useEffect(() => {
-    if (autoCheckedRef.current || !statusQ.data || autoStart) return
-    autoCheckedRef.current = true
-    const stale = statusQ.data.apps.filter((a) => a.state === 'ready' && !a.verified && (!appIds || appIds.includes(a.id)))
-    void (async () => {
-      for (const a of stale) await checkMut.mutateAsync(a.id).catch(() => {})
-    })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusQ.data])
+  // "Check" tries the saved sign-in on the real site ("ready" alone only means a session file exists). Nothing is
+  // checked on opening: Conxa checks once at launch and the last answer stays, as on My applications.
+  const checking = useApplicationsStore((s) => s.checking)
+  const check = (appId: string) => void checkGroupApps(qc, groupId, [], appId).catch(() => {})
 
   if (statusQ.isLoading || !statusQ.data) {
     return <p className="px-1 py-4 text-xs text-zinc-500">Loading apps…</p>
@@ -453,8 +421,9 @@ export function GroupAuthWizard({
         const isExpired = app.state === 'expired' && !isActive
         const isFailed = isActive && appState === 'failed'
         const isUnconfirmed = isActive && appState === 'unconfirmed'
-        const isChecking = checkingAppId === app.id
+        const isChecking = checking.has(groupAppKey(groupId, app.id))
         const isUnverified = isReady && !app.verified
+        const word = WORDS[isExpired ? 'expired' : isUnverified ? (app.check_note ? 'unconfirmed' : 'unknown') : isReady ? 'signed_in' : 'missing'].text
         return (
           // Flat rows, not boxed cards: only the app being signed in to is lifted, so the
           // eye lands on the one row that needs you. Status lives in the glyph + caption.
@@ -495,8 +464,8 @@ export function GroupAuthWizard({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-[#e8e6e3]">{app.name}</p>
                 {/* State in words, not only the glyph's colour; the full sign-in address is in the tooltip. */}
-                <p className="truncate text-xs text-[#8e8e8e]" title={app.login_url}>
-                  {isExpired ? 'Sign-in expired' : isUnverified ? 'Not confirmed' : isReady ? 'Signed in' : 'Not signed in'}
+                <p className="text-xs text-[#8e8e8e]" title={app.login_url}>
+                  {word}
                   {' · '}
                   {app.login_url.replace(/^https?:\/\//, '').split(/[/?#]/)[0]}
                 </p>
@@ -504,7 +473,7 @@ export function GroupAuthWizard({
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
                 {isReady && editable ? (
                   <>
-                    <Button size="sm" variant="outline" aria-label={`Check ${app.name}`} disabled={isChecking} onClick={() => checkMut.mutate(app.id)}>
+                    <Button size="sm" variant="outline" aria-label={`Check ${app.name}`} disabled={isChecking} onClick={() => check(app.id)}>
                       {isChecking ? <Loader2 className="size-3.5 animate-spin" /> : 'Check'}
                     </Button>
                     <Button size="sm" variant="outline" aria-label={`Open ${app.name}`} disabled={!!activeAppId || isChecking} onClick={() => startMut.mutate({ appId: app.id, view: true })}>
@@ -517,7 +486,7 @@ export function GroupAuthWizard({
                       size="sm"
                       variant="outline"
                       disabled={isChecking}
-                      onClick={() => checkMut.mutate(app.id)}
+                      onClick={() => check(app.id)}
                     >
                       {isChecking ? <Loader2 className="size-3.5 animate-spin" /> : 'Check now'}
                     </Button>
@@ -600,7 +569,7 @@ export function GroupAuthWizard({
               )}
               {isChecking && (
                 <p className="mt-2 flex items-center gap-1.5 text-xs text-[#a3a3a3]">
-                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" /> Checking sign-in…
+                  <Loader2 className="size-3 animate-spin motion-reduce:animate-none" /> Checking the site…
                 </p>
               )}
               {isUnconfirmed && (
@@ -614,16 +583,20 @@ export function GroupAuthWizard({
               {isExpired && (
                 <p className="mt-1.5 text-xs text-red-300">Not signed in — the session expired. Reconnect to continue.</p>
               )}
-              {isUnverified && (
+              {/* The note also shows on a signed-in row: "Confirmed by you" counts as signed in. */}
+              {isReady && (app.check_note || (isUnverified && editable)) && (
                 <p className="mt-1.5 text-xs text-zinc-400">
-                  {app.check_note || (app.checked_at ? `Last checked ${agoText(app.checked_at)}.` : 'Not checked yet.')} {editable ? 'Check' : 'Check now'} to confirm.
-                  {editable && (
+                  {app.check_note}
+                  {isUnverified && editable && (
                     // A session that cannot be confirmed may be dead: sign-in stays one click away (UX-20).
-                    <button type="button" disabled={!!activeAppId} className="ml-1.5 underline underline-offset-2 hover:text-[#e8e6e3]" onClick={() => startMut.mutate({ appId: app.id })}>
+                    <button type="button" disabled={!!activeAppId} className={cn('underline underline-offset-2 hover:text-[#e8e6e3]', app.check_note && 'ml-1.5')} onClick={() => startMut.mutate({ appId: app.id })}>
                       Sign in again
                     </button>
                   )}
                 </p>
+              )}
+              {app.checked_at && !isActive && (
+                <p className="mt-1.5 text-xs text-[#8e8e8e]">Last checked {new Date(app.checked_at * 1000).toLocaleString()}</p>
               )}
               {/* Amber, not red: the sign-in itself worked and is saved — it is the success URL that is suspect. */}
               {isReady && app.detect_warning && (

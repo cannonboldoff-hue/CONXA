@@ -10,7 +10,6 @@ conxa_core.storage.group_store.
 from __future__ import annotations
 
 import re
-import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -26,13 +25,6 @@ from handlers.session import free_recorder
 # what's inside it. Three plus a "+N more" line is what fits a folder card
 # without clipping; the full list lives on the group page.
 WORKFLOW_PREVIEW_LIMIT = 3
-
-# How long a probe verdict (checked_at) is trusted before an app reads as
-# "unverified" again. Matches handlers/session.py's recording-gate TTL — the
-# two exist for different reasons (this one drives the badge, that one bounds
-# probe cost) but there's no reason for them to disagree on what "recently
-# checked" means.
-_VERIFIED_TTL_S = 600
 
 # Words that name a sign-in or code-entry step anywhere in an address (see _learned_success_url).
 _SIGN_IN_STEP_WORDS = frozenset(SIGN_IN_PAGE + SSO_HOP + SIGN_IN_STEP)
@@ -162,13 +154,12 @@ def group_auth_status(group) -> dict[str, Any]:
     alone — cheap, used on every page load; it is NOT itself a live probe
     (that used to launch a headless browser on every group-page open and
     could wedge the whole backend — see FIX.md). "verified" is the honest
-    signal: true only when checked_at is set and within _VERIFIED_TTL_S,
-    i.e. an actual headless probe confirmed the session recently — via the
-    recording gate (handlers/session.py) or the user-initiated "Check now"
-    action (cmd_check_group_app_auth below). A "ready" app with verified
-    false has a session on disk that has simply never been (recently)
-    tested — the UI should read that differently from a freshly-confirmed one."""
-    now = time.time()
+    signal: true only when checked_at is set, i.e. the last headless probe
+    confirmed the session (an inconclusive probe clears it) — via the launch
+    check, the recording gate (handlers/session.py) or "Check"
+    (cmd_check_group_app_auth below). The answer does not age: it stays until
+    the next check, like "My applications" (the recording gate keeps its own
+    freshness limit)."""
     apps = []
     first_missing = None
     for app in group.apps:
@@ -178,7 +169,7 @@ def group_auth_status(group) -> dict[str, Any]:
             state = "expired"
         else:
             state = "ready"
-        verified = bool(app.checked_at) and (now - app.checked_at) <= _VERIFIED_TTL_S
+        verified = bool(app.checked_at)
         apps.append({
             "id": app.id,
             "name": app.name,

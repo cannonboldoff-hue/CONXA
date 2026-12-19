@@ -187,6 +187,17 @@ export function deleteStep(skillId: string, stepIndex: number): Promise<Workflow
   return cmd('delete_step', { skill_id: skillId, step_index: stepIndex })
 }
 
+/** An action the build left out, named in plain words, that Human Edit can put back (EZ-16). */
+export type LeftOutStep = { step_key: string; title: string }
+
+export function leftOutSteps(skillId: string): Promise<{ steps: LeftOutStep[] }> {
+  return cmd('left_out_steps', { skill_id: skillId })
+}
+
+export function restoreLeftOutStep(skillId: string, stepKey: string): Promise<WorkflowStepMutationResponse> {
+  return cmd('restore_left_out_step', { skill_id: skillId, step_key: stepKey })
+}
+
 /** Forget one popup answer kept in the workflow: that popup is asked about again. */
 export function removePopupAnswer(skillId: string, index: number): Promise<unknown> {
   return cmd('remove_popup_answer', { skill_id: skillId, index })

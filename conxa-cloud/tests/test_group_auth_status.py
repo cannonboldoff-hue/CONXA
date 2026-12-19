@@ -91,7 +91,7 @@ def test_ready_app_with_fresh_checked_at_is_verified() -> None:
     assert status["apps"][0]["verified"] is True
 
 
-def test_ready_app_with_stale_checked_at_is_unverified() -> None:
+def test_an_old_check_answer_stays_until_the_next_check() -> None:
     group = _group(
         GroupApp(
             id="a", name="A", login_url="https://x.test/login",
@@ -101,7 +101,7 @@ def test_ready_app_with_stale_checked_at_is_unverified() -> None:
 
     status = group_auth_status(group)
 
-    assert status["apps"][0]["verified"] is False
+    assert status["apps"][0]["verified"] is True
 
 
 def test_detect_warning_is_empty_when_the_login_reached_success_url() -> None:

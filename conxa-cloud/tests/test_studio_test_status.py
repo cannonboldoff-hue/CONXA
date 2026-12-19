@@ -84,7 +84,7 @@ def test_the_long_idle_wait_is_only_for_an_answer_that_shows_a_run_waiting_for_a
 
 # ── BUILD-96 (3) + BUILD-107 (4): the real test command ─────────────────────────────────────
 
-def _drive_test(monkeypatch, tmp_path, runtime_text):
+def _drive_test(monkeypatch, tmp_path, runtime_text, phases=()):
     from conxa_core.storage.json_store import write_skill
 
     wf = workflow_store.create_workflow("Send report", "https://x.example.test", group_id="g")
@@ -114,6 +114,8 @@ def _drive_test(monkeypatch, tmp_path, runtime_text):
 
     def call(runtime_dir, tool, args, **kwargs):
         envs.append(kwargs.get("env"))
+        for entry in phases:
+            kwargs["phase_sink"](entry)
         return {"content": [{"type": "text", "text": runtime_text}]}
 
     monkeypatch.setattr(runtime_tool, "call_runtime_tool", call)
@@ -151,6 +153,13 @@ def test_a_run_that_could_not_be_judged_is_not_stored_as_failed(store, monkeypat
 def test_an_ordinary_failure_is_still_failed(store, monkeypatch):
     wf, error, _envs = _drive_test(monkeypatch, store, "Step 2 (click) failed: Element is disabled")
     assert wf.last_test_status == "failed" and wf.last_test_outcome is None and error.outcome is None
+
+
+def test_the_failure_is_filed_under_the_run_that_failed(store, monkeypatch):
+    # "Yes, go ahead" resumes under a new run id; the screenshot of the failure is saved under that one.
+    wf, _error, _envs = _drive_test(monkeypatch, store, "Step 2 (click) failed: nope",
+                                    phases=({"run_id": "r_before_pause"}, {"run_id": "r_after_yes"}))
+    assert wf.last_test_run_id == "r_after_yes"
 
 
 def test_cancel_reaches_the_process_the_test_runs_in(monkeypatch):

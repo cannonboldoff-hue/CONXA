@@ -234,7 +234,14 @@ def record_run(root: Path, entry: dict[str, Any], steps: int = 0) -> None:
     root.mkdir(parents=True, exist_ok=True)
     tmp = root / f"{_HISTORY_FILE}.tmp"
     tmp.write_text(json.dumps(runs), encoding="utf-8")
-    os.replace(tmp, root / _HISTORY_FILE)
+    for attempt in range(5):   # Windows refuses the swap while another program holds the file open (EZ-83)
+        try:
+            os.replace(tmp, root / _HISTORY_FILE)
+            break
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.1)
     _count_impact(root, entry, steps)
 
 
@@ -424,6 +431,11 @@ def _step_facts(path: Path) -> dict[str, Any]:
     return {"file_inputs": sorted(uploads), "ask_first": ask_first, "date_orders": orders, "confirm_goals": confirm_goals}
 
 
+def saved_files_folder(workflow_name: str, downloads: Path | None = None) -> Path:
+    """``Downloads/Conxa/<workflow>``: where a workflow's saved files and a list's results file go."""
+    return (downloads or Path.home() / "Downloads") / "Conxa" / (re.sub(r'[\\/:*?"<>|\s]+', " ", workflow_name).strip()[:60] or "Workflow")
+
+
 def copy_saved_files(message: str, workflow_name: str, downloads: Path | None = None) -> str:
     """The files a run saved sit deep in this computer's run folders. Each is copied to ``Downloads/Conxa/<workflow>`` and
     the reply names the copy, so "Show in folder" opens a place a person can find. A file that cannot be copied keeps its
@@ -435,7 +447,7 @@ def copy_saved_files(message: str, workflow_name: str, downloads: Path | None = 
         start = lines.index("Downloaded files:")
     except ValueError:
         return message
-    folder = (downloads or Path.home() / "Downloads") / "Conxa" / (re.sub(r'[\\/:*?"<>|\s]+', " ", workflow_name).strip()[:60] or "Workflow")
+    folder = saved_files_folder(workflow_name, downloads)
     for i in range(start + 1, len(lines)):
         if not lines[i].startswith("  "):
             break

@@ -182,7 +182,10 @@ export function Disclosure({ label, children }: { label: string; children: React
         <ChevronRight className="size-3 transition-transform group-open:rotate-90" aria-hidden />
         {label}
       </summary>
-      <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bg-raised)] p-3 font-mono text-xs leading-[1.6] text-[var(--text-secondary)]">{children}</pre>
+      {/* Plain text goes in a code-style box; a list of plain-words lines (What was checked) is laid out as normal text. */}
+      {typeof children === 'string'
+        ? <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-[8px] bg-[var(--bg-raised)] p-3 font-mono text-xs leading-[1.6] text-[var(--text-secondary)]">{children}</pre>
+        : <div className="mt-2 max-h-56 overflow-auto rounded-[8px] bg-[var(--bg-raised)] p-3 text-xs leading-[1.6] text-[var(--text-secondary)]">{children}</div>}
     </details>
   )
 }

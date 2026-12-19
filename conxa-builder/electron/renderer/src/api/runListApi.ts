@@ -28,6 +28,7 @@ export type ListProgress = {
   total: number
   done: number
   failed: number
+  failed_rows?: number[]
   skipped?: number
   remaining: number
   unknown: number[]

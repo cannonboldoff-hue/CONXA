@@ -33,7 +33,7 @@ const readingKey = (r: Reading) =>
   r.kind === 'date' ? r.order : r.decimal === '.' ? 'dot,' : r.thousands === '.' ? 'comma.' : r.thousands === ' ' ? 'comma ' : 'comma-'
 
 async function postListEnd(chatId: string, name: string, end: ListProgress) {
-  const said = `${name}, from your list: ${end.done} of ${end.total} finished${end.failed ? `, ${end.failed} did not` : ''}.`
+  const said = `${name}, from your list: ${end.done} of ${end.total} finished${end.failed ? `, ${end.failed} did not (row ${(end.failed_rows ?? []).join(', ')})` : ''}.`
     + (end.stopped ? ` ${end.stopped}` : '') + (end.results_path ? `\nResults: ${end.results_path}` : '')
   await runChatNote(chatId, said, '').catch(() => undefined)
   await useThreadStore.getState().load(`chat:${chatId}`)
@@ -385,7 +385,7 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
             <div role="status" className="space-y-1 text-sm text-[#e8e6e3]">
               <p>
                 {state.done} of {state.total} finished
-                {state.failed > 0 && `, ${state.failed} did not`}
+                {state.failed > 0 && `, ${state.failed} did not (row ${(state.failed_rows ?? []).join(', ')})`}
                 {(state.skipped ?? 0) > 0 && `, ${state.skipped} left out by you`}
                 {state.remaining > 0 && `, ${state.remaining} still to run`}.
               </p>

@@ -393,6 +393,7 @@ class Batch:
             "batch_id": self.id, "total": self.data["total"], "done": states.count("done"),
             "failed": states.count("failed"), "skipped": states.count("skipped"), "remaining": self.data["total"] - len(rows),
             # Started and never finished: Conxa closed under it. It may or may not have happened.
+            "failed_rows": sorted(self._line(int(n)) for n, r in rows.items() if r["state"] == "failed"),
             "unknown": sorted(self._line(int(n)) for n, r in rows.items() if r["state"] == "started"),
             "results_path": self.data.get("results_path", ""),
         }
@@ -415,7 +416,7 @@ class Batch:
                          self.data.get("overrides", {}).get(str(number))))
         ok = bool(result.get("ok"))
         said = _details(result)
-        needs_choice = result.get("kind") in ("ambiguous", "element_changed")
+        needs_choice = result.get("kind") in ("ambiguous", "element_changed", "dropdown_needs_choice")
         if "ask" in result:
             said = "A website asked a question. Run this one by itself to answer it."
         elif needs_choice:
@@ -453,8 +454,10 @@ class Batch:
             got = self.data["rows"].get(str(n), {})
             out.writerow([*(_safe_cell(row[h]) for h in headers), words.get(got.get("state"), "not run"), _safe_cell(got.get("details", ""))])
         source = Path(self.data["path"])
-        for target in (source.with_name(f"{source.stem} - results.csv"), self.journal.with_suffix(".csv")):
+        beside = Path(self.data["results_dir"]) if self.data.get("results_dir") else source.parent
+        for target in (beside / f"{source.stem} - results.csv", self.journal.with_suffix(".csv")):
             try:
+                target.parent.mkdir(parents=True, exist_ok=True)
                 _write(target, "".join(lines), "utf-8-sig")
             except OSError:
                 continue   # the folder is read-only, or the old results are open in Excel
@@ -507,7 +510,7 @@ def cut_off(root: Path) -> list[str]:
 def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dict[str, str], *,
                restart: bool = False, readings: dict[str, dict[str, str]] | None = None,
                inputs: list[dict[str, Any]] | None = None, skip: Any = (),
-               overrides: dict[str, dict[str, str]] | None = None) -> Batch:
+               overrides: dict[str, dict[str, str]] | None = None, results_dir: Path | None = None) -> Batch:
     """The same file, workflow, match and readings is the same list: reopening it carries on where it was.
     ``inputs`` (the workflow's fields) is not part of that identity: a list already started keeps the tidying
     it began with."""
@@ -524,6 +527,8 @@ def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dic
         batch = Batch(journal, {"path": str(path), "file_sha": sha, "workspace_id": workspace_id, "skill": skill,
                                 "match": match, "readings": readings, "fields": field_defs(inputs), "lines": line_numbers(path),
                                 "total": len(rows), "rows": {}})
+    if results_dir:
+        batch.data["results_dir"] = str(results_dir)   # else beside the list (the watched-folder schedule moves it with the list)
     batch.set_choices(set(skip), overrides)
     batch._save()
     return batch

@@ -26,6 +26,7 @@ import { WorkflowPlanPanel } from '@/components/WorkflowPlanPanel'
 import { ReviewQuestionsDialog } from '@/components/ReviewQuestionsDialog'
 import { DiagnosticsPanel } from '@/components/DiagnosticsPanel'
 import { WorkflowViewer } from '@/components/WorkflowViewer'
+import { LeftOutStepsBar } from '@/components/LeftOutStepsBar'
 import { UnsavedChangeGuard } from '@/components/UnsavedChangeGuard'
 import { StepEditor, type StepEditorHandle } from '@/components/StepEditor'
 import { SuggestionsInlinePanel } from '@/components/SuggestionsPanel'
@@ -952,6 +953,15 @@ export function HumanEditPage() {
     />
     {skillId && (
       <ReviewQuestionsDialog skillId={skillId} wf={wf} onWorkflowUpdated={onWorkflowUpdated} workflowId={convWorkflow?.id} />
+    )}
+    {skillId && (
+      <LeftOutStepsBar
+        skillId={skillId}
+        onRestored={(r) => {
+          onWorkflowUpdated(r.workflow)
+          if (r.can_undo !== undefined) setHistoryState(r.can_undo, r.can_redo ?? false)
+        }}
+      />
     )}
     <div className="flex min-h-0 flex-1 border-t border-white/8">
     <div

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -152,13 +152,22 @@ export function ClarifyQuestionCard(props: CardProps) {
   return <div id={`q-${String(props.item.card_id)}`}><ClarifyQuestionBody {...props} /></div>
 }
 
+// The person's ticks per question, kept while the card is remounted (a refused answer rebuilds the card; the ticks
+// used to fall back to the pre-ticked defaults, so an option the person had unticked came back, EZ-81).
+const tickMemory = new Map<string, Set<string>>()
+
 function ClarifyQuestionBody({ threadId, item }: CardProps) {
   const act = useThreadStore((s) => s.act)
   const choices = (Array.isArray(item.choices) ? item.choices : []) as Choice[]
   const multi = item.multi === true
   const state = String(item.state)
   const [single, setSingle] = useState('')
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(choices.filter((c) => c.selected).map((c) => c.id)))
+  const tickKey = `${threadId}:${String(item.card_id)}`
+  const [picked, setPicked] = useState<Set<string>>(() => tickMemory.get(tickKey) ?? new Set(choices.filter((c) => c.selected).map((c) => c.id)))
+  useEffect(() => {
+    if (state === 'answered' || state === 'skipped') tickMemory.delete(tickKey)
+    else tickMemory.set(tickKey, picked)
+  }, [tickKey, state, picked])
   const [busy, setBusy] = useState(false)
   const [custom, setCustom] = useState('')
   const [own, setOwn] = useState('')

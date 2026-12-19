@@ -3,15 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { cmd } from '@/lib/ipc'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { APPS_KEY, appKey, checkApplications, markSignedIn, useApplicationsStore, type AppState, type Data, type Row, type App } from '@/store/applicationsStore'
-
-const WORDS: Record<AppState, { text: string; tone: string }> = {
-  signed_in: { text: 'Signed in', tone: 'text-status-ok' },
-  unconfirmed: { text: 'Could not confirm the sign-in. Check again, or sign in', tone: 'text-status-warn' },
-  expired: { text: 'Sign in again', tone: 'text-status-warn' },
-  missing: { text: 'Not signed in', tone: 'text-status-error' },
-  unknown: { text: 'Not checked', tone: 'text-[#8e8e8e]' },
-}
+import { APPS_KEY, WORDS, appKey, checkApplications, markSignedIn, useApplicationsStore, type Data, type Row, type App } from '@/store/applicationsStore'
 
 /** The apps your workflows work in. Check tries the saved sign-in on the real site, one app or a whole group; Sign in opens the browser. */
 export function MyApplicationsPage() {

@@ -72,6 +72,8 @@ type FormValues = {
   extract_source: 'text' | 'value' | 'attribute'
   extract_attribute: string
   extract_pattern: string
+  /** The person's "can't be undone" answer (EZ-70b); written as `consequence` through patch_step. */
+  cannot_undo: boolean
 }
 
 // call_workflow: the two name maps are edited as one `name = value` per line.
@@ -189,6 +191,7 @@ const emptyForm: FormValues = {
   extract_source: 'text',
   extract_attribute: '',
   extract_pattern: '',
+  cannot_undo: false,
 }
 
 const URL_CHECK_KINDS = new Set(['url', 'url_exact', 'url_must_be'])
@@ -276,6 +279,7 @@ function defaultsFromStep(step: StepEditorDTO): FormValues {
     extract_source: (step.extract?.source as FormValues['extract_source']) || 'text',
     extract_attribute: String(step.extract?.attribute || ''),
     extract_pattern: String(step.extract?.pattern || ''),
+    cannot_undo: Boolean(step.safety?.destructive),
   }
 }
 
@@ -392,6 +396,16 @@ class FieldError extends Error {
 
 /** The whole patch this step's form stands for. Pure: Save runs it on the typed values and on the saved ones, and
  * sends only the difference (lib/stepPatch.ts). */
+// Kinds whose patch gate refuses a `consequence` key (patch_gate's per-kind allowed-key sets). A marker is read-only.
+const CONSEQUENCE_REFUSED_KINDS = new Set([
+  'navigate', 'scroll', 'wait', 'wait_until', 'screenshot', 'call_workflow', 'clipboard_write', 'clipboard_read',
+  'branch', 'for_each', 'outcome_fork', 'handover', 'agent_span', 'check', 'assert',
+])
+
+function canSetConsequence(step: StepEditorDTO): boolean {
+  return !actionSpecFlag(step, 'marker') && !step.flags.is_scroll && !CONSEQUENCE_REFUSED_KINDS.has(stepActionKind(step))
+}
+
 function buildStepPatch(step: StepEditorDTO, values: FormValues): Record<string, unknown> {
   const editable = step.editable_fields
   const canEditField = (key: string) => editable[key] !== false
@@ -658,6 +672,7 @@ function buildStepPatch(step: StepEditorDTO, values: FormValues): Record<string,
   }
   if (canEditField('validation') && edited('assertions')) patch.validation = { assertions: values.assertions }
   if (edited('run_if_input', 'run_if_op', 'run_if_value', 'on_missing')) Object.assign(patch, conditionPatch(step, values))
+  if (canSetConsequence(step) && edited('cannot_undo')) patch.consequence = values.cannot_undo ? 'irreversible' : 'reversible'
   return patch
 }
 
@@ -1277,6 +1292,18 @@ export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-2 pt-3">
+      {canSetConsequence(step) ? (
+        <div className="grid gap-1">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" disabled={!canEdit('consequence')} {...methods.register('cannot_undo')} />
+            This step can&apos;t be undone
+          </label>
+          <p className="text-muted-foreground text-xs">
+            Tick this if running the step again would send, pay, save, delete or change something real. Such a step needs a
+            check that it worked.
+          </p>
+        </div>
+      ) : null}
       {bbox ? (
         <p className="text-muted-foreground text-xs" title={bbox.title}>
           bbox {bbox.label}

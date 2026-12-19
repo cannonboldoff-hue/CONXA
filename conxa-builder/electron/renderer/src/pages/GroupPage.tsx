@@ -6,7 +6,6 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addGroupApp,
-  checkGroupAppAuth,
   fetchGroup,
   groupReviewLabel,
   type GroupApp,
@@ -41,6 +40,7 @@ import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useCompileStore } from '@/store/compileStore'
 import { useShellStore } from '@/store/shellStore'
+import { checkGroupApps, groupAppKey, useApplicationsStore } from '@/store/applicationsStore'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { Layers, Loader2, MessageSquare, Pencil, Plus } from 'lucide-react'
@@ -409,14 +409,10 @@ export function GroupPage() {
   // Bounded probe of every captured app's session at once — "ready" (a session file
   // exists) and "verified" (a probe recently confirmed it works) can disagree; this is
   // how the whole group catches up to verified in one action instead of app-by-app.
-  const checkAllMut = useMutation({
-    mutationFn: () => checkGroupAppAuth(groupId!),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['group', groupId] })
-      qc.invalidateQueries({ queryKey: ['group-auth-status', groupId] })
-      qc.invalidateQueries({ queryKey: ['groups'] })
-    },
-  })
+  const captured = (q.data?.group.apps ?? []).filter((a) => a.captured_at).map((a) => a.id)
+  const checkAllMut = useMutation({ mutationFn: () => checkGroupApps(qc, groupId!, captured) })
+  const checking = useApplicationsStore((s) => s.checking)
+  const checkingAny = captured.some((id) => checking.has(groupAppKey(groupId!, id)))
 
   if (q.isLoading) {
     return (
@@ -499,10 +495,10 @@ export function GroupPage() {
                   variant="ghost"
                   title="Re-probe every connected app's session right now"
                   className="text-[#e8e6e3]"
-                  disabled={checkAllMut.isPending}
+                  disabled={checkingAny}
                   onClick={() => checkAllMut.mutate()}
                 >
-                  {checkAllMut.isPending ? <Loader2 className="size-3 animate-spin" /> : 'Check all'}
+                  {checkingAny ? <Loader2 className="size-3 animate-spin" /> : 'Check all'}
                 </Button>
               )}
               <AddAppDialog

@@ -270,13 +270,12 @@ export function TestRunCard({ threadId, item }: CardProps) {
       <CardShell
         glyph="run"
         title={auto ? `Re-testing · attempt ${attempt}` : 'Test running'}
-        meta={`${signIn ? 'Waiting for you to sign in' : !rows.length ? 'Getting ready' : total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}${item.guard ? ' · pausing before steps that can’t be undone' : ''}`}
+        meta={`${signIn ? 'Waiting for you to sign in' : !rows.length ? 'Getting ready' : total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}`}
         footer={<Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestStop(wf))}>Stop test</Button>}
       >
         {signIn && <p role="status" className="text-[var(--text-secondary)]">Please sign in to {signInWhere} in the browser window that just opened. The test carries on by itself when you are done.</p>}
         {!signIn && !rows.length && <p role="status" className="text-[var(--text-secondary)]">Building a fresh test copy and opening the page. This can take a minute.</p>}
         {rowList}
-        <p className="mt-3 text-xs text-[var(--text-meta)]">Clicking in the page while it runs can throw the test off.</p>
       </CardShell>
     )
   }
@@ -415,6 +414,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
     // are one click down.
     const outcome = String(item.outcome ?? 'done')
     const notes = (Array.isArray(item.notes) ? item.notes : []) as string[]
+    const warnings = (Array.isArray(item.warnings) ? item.warnings : []) as string[]
     const proofSteps = (Array.isArray(item.proof_steps) ? item.proof_steps : []) as ProofStep[]
     const careful = outcome === 'done_please_check' || outcome === 'submitted'
     // Steps the run could not prove: the person looks at each in the app and ticks it before approving.
@@ -478,6 +478,13 @@ export function TestRunCard({ threadId, item }: CardProps) {
           <ul className="mt-1 space-y-1">
             {notes.map((n) => (
               <li key={n} className="flex items-start gap-2"><StatusGlyph kind="warn" /><span className="text-[var(--text-secondary)]">{n}</span></li>
+            ))}
+          </ul>
+        )}
+        {warnings.length > 0 && (
+          <ul className="mt-1 space-y-1">
+            {warnings.map((w) => (
+              <li key={w} className="flex items-start gap-2"><StatusGlyph kind="warn" /><span className="text-[var(--text-secondary)]">{w}</span></li>
             ))}
           </ul>
         )}

@@ -45,6 +45,23 @@ def test_an_internal_step_token_never_reaches_the_run_card():
     assert line_for({**click, "intent": "pay_the_bill", "label": "pay_the_bill"})["text"] == "Pay the bill"
 
 
+def test_a_hand_over_says_it_is_waiting_for_the_person():
+    log = PlainLog()
+    log.add({"phase": "step_8_click_start", "step": 8, "intent": "activate_control_x"})
+    row = log.add({"phase": "step_9_handover_start", "step": 9, "intent": "handover_target"})[-1]
+    assert row["state"] == "needs_you" and row["text"].startswith("Waiting for you")
+    assert [r["state"] for r in log.end("done")] == ["done"]
+    assert [r["state"] for r in log.rows] == ["done", "done"]
+
+
+def test_a_click_with_no_description_is_still_packaged_with_the_builders_name():
+    from conxa_compile.skill_package_builder_saved_skill import _click_label
+
+    step = {"action": {"action": "click"}, "intent": "activate_control_save", "semantic_description": "",
+            "identity_bundle": {"fingerprint": {"tag": "button", "inner_text": "Save changes"}}}
+    assert "Save changes" in _click_label(step)
+
+
 def test_the_handler_streams_lines_and_stop_cancels_the_engine(monkeypatch, tmp_path):
     from conxa_compile import computer_runtime as cr
     from handlers import my_workflows
