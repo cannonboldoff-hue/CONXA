@@ -38,73 +38,6 @@ def _build_reference_from_signals(step: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _target_identity_changed(patch: dict[str, Any]) -> bool:
-    """True if patch touches fields that define which element is being targeted."""
-    identity_keys = {"target", "identity_bundle"}
-    signals_patch = patch.get("signals") or {}
-    if signals_patch.get("dom") is not None or signals_patch.get("selectors") is not None:
-        return True
-    return any(k in patch for k in identity_keys)
-
-
-def _regenerate_compiled_selectors(step: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
-    """Regenerate compiled_selectors and semantic_description when user edits the target.
-
-    Reads the original recorded event from the session, re-runs selector compilation
-    against the same DOM snapshot with the new bbox/element, and updates the step.
-    On failure (missing snapshot, missing event, LLM disabled): leaves fields empty.
-    """
-    out = dict(step)
-    snapshot_ref = step.get("snapshot_ref")
-    snapshot_hash = step.get("snapshot_dom_hash")
-
-    if not snapshot_ref or not snapshot_hash:
-        return out
-
-    try:
-        source_session_id = (document.get("meta") or {}).get("source_session_id")
-        if not source_session_id:
-            return out
-
-        from conxa_compile.editor.source_event import find_source_event
-        from conxa_compile.llm.selector_regeneration import (
-            compile_selectors_for_task,
-            task_from_recorded_event,
-        )
-
-        matching_event = find_source_event(step, document)
-        if not matching_event:
-            return out
-
-        target_bbox = ((step.get("signals") or {}).get("visual") or {}).get("bbox")
-        if not target_bbox:
-            return out
-
-        task = task_from_recorded_event(matching_event, step.get("index", 0) or 0)
-        if task.snapshot_hash != snapshot_hash:
-            return out
-
-        task.element_bbox = target_bbox
-        task.target_dom = (step.get("target") or {})
-
-        candidates = compile_selectors_for_task(task, session_id=source_session_id)
-        if not candidates:
-            signals = dict(step.get("signals") or {})
-            signals["compiled_selectors"] = []
-            out["signals"] = signals
-            return out
-
-        signals = dict(step.get("signals") or {})
-        signals["compiled_selectors"] = [c.selector for c in candidates[:3]]
-        if candidates[0].intent:
-            signals["semantic_description"] = candidates[0].intent
-        out["signals"] = signals
-    except Exception:
-        pass
-
-    return out
-
-
 def _enhance_step_with_llm(step: dict[str, Any], *, user_edited_recovery: bool = False) -> dict[str, Any]:
     """1-click fix enhancement: improve intent + anchors + strategies (assist-only).
 
@@ -277,6 +210,41 @@ def _sync_recovery_deterministic(step: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def record_effect_answer(step: dict[str, Any], irreversible: bool) -> None:
+    """Write the person's "cannot be undone" / "can be undone" onto ``step`` (in place, replacing what it touches): the
+    answer beside the model's judgement, which it beats, and the flag the runtime export reads."""
+    signals = dict(step.get("signals") or {})
+    semantic = dict(signals.get("semantic") or {})
+    semantic["effect_judgement"] = {**(semantic.get("effect_judgement") or {}),
+                                    "person": "irreversible" if irreversible else "reversible"}
+    step["signals"] = {**signals, "semantic": semantic}
+    bundle = step.get("identity_bundle")
+    if isinstance(bundle, dict):
+        step["identity_bundle"] = {**bundle, "destructive": irreversible}
+
+
+def _without_impossible_proof(validation: dict[str, Any]) -> dict[str, Any]:
+    """A step the person says can be undone is not held to "the app accepted a data-changing request": a click that only
+    opens the next part of a box sends none, so that check could never be yes (EZ-70). Every other check stays, one the
+    person agreed to too; when no supporting check is left the step asks for no more than the others its kind does."""
+    from conxa_compile.compiler.effects import EFFECT_RUNGS, RUNTIME_PROBES
+
+    effect = validation.get("effect")
+    checks = effect.get("checks") if isinstance(effect, dict) else None
+    if not checks:
+        return validation
+    kept = [c for c in checks if c.get("confirmed") or c.get("calibrated") is True
+            or (c.get("probe") or {}).get("type") != "request_chain"
+            or (c.get("probe") or {}).get("method") != "mutating"]
+    if len(kept) == len(checks):
+        return validation
+    index = {r: i for i, r in enumerate(EFFECT_RUNGS)}
+    best = max((index[c["rung"]] for c in kept if c.get("role") != "veto" and c.get("rung") in index
+                and (c.get("probe") or {}).get("type") in RUNTIME_PROBES), default=0)
+    required = min(index.get(effect.get("required_rung"), best), best)
+    return {**validation, "effect": {**effect, "checks": kept, "required_rung": EFFECT_RUNGS[required]}}
+
+
 def _sync_destructive_from_consequence(step: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
     """A reviewer's (or the copilot's) edit of ``consequence`` must reach the runtime.
 
@@ -287,7 +255,8 @@ def _sync_destructive_from_consequence(step: dict[str, Any], patch: dict[str, An
 
     It is also the person's own answer to "can this be undone?", which beats a model's judgement: without it the
     export marked the step destructive again and the change did nothing (EZ-20). On "can be undone" the "the page
-    changes" stand-in, asked only of a step that cannot, goes with it. Words the person typed as proof stay.
+    changes" stand-in, asked only of a step that cannot, goes with it, and so does the "the app accepted the request"
+    check that a step sending no request can never pass (EZ-70). Words the person typed as proof stay.
 
     Only the three known classes are an answer; anything else is refused."""
     if "consequence" not in patch:
@@ -297,18 +266,15 @@ def _sync_destructive_from_consequence(step: dict[str, Any], patch: dict[str, An
         raise ValueError("invalid_consequence")
     irreversible = consequence == "irreversible"
     out = dict(step)
-    signals = dict(step.get("signals") or {})
-    semantic = dict(signals.get("semantic") or {})
-    semantic["effect_judgement"] = {**(semantic.get("effect_judgement") or {}),
-                                    "person": "irreversible" if irreversible else "reversible"}
-    out["signals"] = {**signals, "semantic": semantic}
-    bundle = step.get("identity_bundle")
-    if isinstance(bundle, dict):
-        out["identity_bundle"] = {**bundle, "destructive": irreversible}
+    record_effect_answer(out, irreversible)
     validation = step.get("validation") or {}
-    if not irreversible and validation.get("assertions"):
-        out["validation"] = {**validation,
-                             "assertions": [a for a in validation["assertions"] if a.get("type") != "state_changed"]}
+    if not irreversible:
+        if validation.get("assertions"):
+            validation = {**validation,
+                          "assertions": [a for a in validation["assertions"] if a.get("type") != "state_changed"]}
+        validation = _without_impossible_proof(validation)
+        if validation != (step.get("validation") or {}):
+            out["validation"] = validation
     return out
 
 
@@ -392,8 +358,6 @@ def apply_step_patch(
     user_edited_recovery = "recovery" in patch and isinstance(patch.get("recovery"), dict)
     if assist_llm:
         step = _enhance_step_with_llm(step, user_edited_recovery=user_edited_recovery)
-        if _target_identity_changed(patch):
-            step = _regenerate_compiled_selectors(step, doc)
     else:
         step = _sync_recovery_deterministic(step)
     steps[step_index] = step

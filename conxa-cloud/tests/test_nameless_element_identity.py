@@ -309,27 +309,6 @@ def test_resolves_to_nothing_matches_nameless_role_node_against_aria_snapshot_ya
     assert resolves_to_nothing(nameless, "<html></html>", YEAR_SELECT_ARIA_SNAPSHOT) is False
 
 
-# ---------------------------------------------------------------------------
-# llm/selector_regeneration.py::_extract_a11y_node — the 1-click fix API's own a11y-node
-# lookup (BUILD-10's other named consumer, feeds the LLM re-compile prompt). Same dual-shape
-# requirement as _count_role above; this is its own separate implementation, not a shared
-# helper, so it needs its own coverage.
-# ---------------------------------------------------------------------------
-
-def test_extract_a11y_node_matches_against_aria_snapshot_yaml():
-    from conxa_compile.llm.selector_regeneration import _extract_a11y_node
-
-    node = _extract_a11y_node(YEAR_SELECT_ARIA_SNAPSHOT, {"role": "textbox", "aria_label": "Date of Birth"})
-    assert node == {"role": "textbox", "name": "Date of Birth"}
-
-
-def test_extract_a11y_node_no_match_against_aria_snapshot_yaml():
-    from conxa_compile.llm.selector_regeneration import _extract_a11y_node
-
-    node = _extract_a11y_node(YEAR_SELECT_ARIA_SNAPSHOT, {"role": "checkbox", "aria_label": "Nothing here"})
-    assert node is None
-
-
 def _fingerprint_name_cases():
     import json
     from pathlib import Path
