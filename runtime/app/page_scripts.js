@@ -772,7 +772,10 @@ function typedDialogProbe() {
       .some((el) => String(el.value || el.innerText || "").trim() !== ""));
 }
 
-function faultProbe() {
+// `arg.typed`: the values this run put in (never passwords or other secrets). Refusals tied to a box holding one come
+// back apart: `mine` when the page's markup ties them to it (any language counts), `near` when only their place does
+// (plain lines in the box's own wrapper: only their words can count, fault_classify.js).
+function faultProbe(arg) {
   const clean = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 200);
   const visible = (el) => {
     const r = el.getBoundingClientRect();
@@ -822,12 +825,49 @@ function faultProbe() {
     invalid.push(t);
     fields.push({ field: nameOf(beside[0]), text: t });
   }
+  const mine = [];
+  const near = [];
+  const typed = new Set(((arg && arg.typed) || []).map((v) => clean(v).toLowerCase()).filter(Boolean));
+  const boxes = typed.size ? Array.from(document.querySelectorAll("input:not([type=password]):not([type=hidden]), textarea, select"))
+    .filter((el) => visible(el) && typed.has(clean(el.value).toLowerCase())) : [];
+  const keep = (list, box, t) => {
+    if (!t || t.length > 200 || typed.has(t.toLowerCase()) || list.includes(t) || list.length >= 12) return;
+    list.push(t);
+    if (box) fields.unshift({ field: nameOf(box), text: t }); // first, so this box is the one named
+  };
+  // A box's own wrapper: the widest parent (6 up at most) that holds no other field.
+  const wrapOf = (box) => {
+    let wrap = box;
+    for (let i = 0; i < 6; i++) {
+      const up = wrap.parentElement;
+      if (!up || up === document.body || up.querySelectorAll("input:not([type=hidden]), select, textarea").length > 1) break;
+      wrap = up;
+    }
+    return wrap;
+  };
+  const wraps = boxes.map((box) => [box, wrapOf(box)]);
+  for (const [box, wrap] of wraps) {
+    if (box.getAttribute("aria-invalid") === "true") {
+      const ids = `${box.getAttribute("aria-errormessage") || ""} ${box.getAttribute("aria-describedby") || ""}`.split(/\s+/).filter(Boolean);
+      keep(mine, box, clean(ids.map((id) => document.getElementById(id)).filter(Boolean).map((n) => n.innerText || n.textContent).join(" ")));
+    }
+    // shortcut: only "already taken" wording counts for these lines (fault_classify.js), so a fixed hint like "must be unique" still would; compare with the look before the step if it ever bites.
+    if (wrap !== box && box.tagName !== "SELECT") for (const line of String(wrap.innerText || "").split("\n")) keep(near, box, clean(line));
+  }
+  if (boxes.length) {
+    for (const el of document.querySelectorAll('[role="alert"], [aria-live="assertive"], [class*="error" i], [class*="invalid" i]')) {
+      const home = el.closest('form, [role="dialog"]');
+      if (!home || !boxes.some((b) => home.contains(b)) || !visible(el) || el.querySelector("input, select, textarea, button")) continue;
+      const beside = wraps.find(([, w]) => w.contains(el));
+      keep(mine, beside && beside[0], clean(el.innerText || el.textContent));
+    }
+  }
   // For the look after the plan's last step (fault_classify.js::wallAfter): did a refusal or a sign-in page appear?
   const invalidCount = Array.from(document.querySelectorAll('[aria-invalid="true"]')).filter(visible).length;
   const passwordBox = Array.from(document.querySelectorAll("input[type=password]")).some(visible);
   const top = Array.from(document.querySelectorAll("h1, h2")).find(visible);
   const heading = clean(`${document.title || ""} ${top ? top.innerText || top.textContent : ""}`);
-  return { offline: navigator.onLine === false, alerts, invalid, fields, invalidCount, passwordBox, heading };
+  return { offline: navigator.onLine === false, alerts, invalid, mine, near, fields, invalidCount, passwordBox, heading };
 }
 
 // EXEC-30 — live overlay probe. domInventory() truncates at 50 entries IN DOM ORDER, so a modal

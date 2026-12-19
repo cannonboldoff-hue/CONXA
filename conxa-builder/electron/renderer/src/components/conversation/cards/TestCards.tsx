@@ -634,10 +634,11 @@ export function AutofixCard({ threadId, item }: CardProps) {
     // The test stopped on purpose at something it was never told how to handle. The cause is already known, so there
     // is no "try again" here: the person tells Conxa in the chat, or fixes it by hand.
     // A stop because the name is already there asks nothing: another value is what is needed (T-UX-45).
-    const taken = /already (exists|taken|in use)/i.test(String(item.reason ?? ''))
+    const refused = item.by_hand === false // the app rejected the value: another value is the usual answer
+    const taken = /already (exists|taken|in use|belongs)/i.test(String(item.reason ?? ''))
     return (
-      <CardShell glyph="warn" title={taken ? 'Stopped: that name is taken' : 'This needs your answer'}
-        footer={taken ? <><Button variant="brand" size="sm" disabled={busy} onClick={() => run(() => flowTestPrepare(wf))}>Test with another name</Button>{editByHand}</> : editByHand}>
+      <CardShell glyph="warn" title={taken ? 'Stopped: that is already taken' : refused ? 'Stopped: the app rejected that value' : 'This needs your answer'}
+        footer={taken || refused ? <><Button variant="brand" size="sm" disabled={busy} onClick={() => run(() => flowTestPrepare(wf))}>Test with another value</Button>{editByHand}</> : editByHand}>
         {item.reason ? String(item.reason) : 'Tell me in the chat how this should be handled.'}
       </CardShell>
     )

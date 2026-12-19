@@ -1386,7 +1386,9 @@ class TestFlowMixin:
                    "unsure, propose nothing: say what you saw and ask how the person would like it fixed. "
                    "State only causes the evidence shows; do not guess at causes it does not. Never write element addresses, "
                    "attribute names, ids or step keys, and never describe your own limits; if a step needs pointing at the "
-                   "right thing, say the person can do that in Human Edit." + known)
+                   "right thing, say the person can do that in Human Edit. Read the screenshot first. If the app refused "
+                   "what was typed, quote its words, say to change that value and test again, propose nothing, and do "
+                   "not mention Human Edit." + known)
         pack = build_context_pack(message=message, budget_tokens=12_000, digest=digest,
                                   failure={"last_test": digest.get("last_test"), "runtime_evidence": digest.get("runtime_evidence")})
         user_text = ("Capability manifest — what you may propose and what the runtime does with each step kind:\n"
@@ -1437,7 +1439,9 @@ class TestFlowMixin:
                 # Pressing again must never look like nothing happened (T-BUG-31).
                 say("That is still the answer just above: " + reason)
                 return
-            harness.post_card(thread, "autofix", "needs_answer", sink=sink, reason=reason, actions=[])
+            # The app refused the value itself: the card offers another test, never Human Edit.
+            refused = {"by_hand": False} if facts["kind"] in ("fault:duplicate", "fault:validation") else {}
+            harness.post_card(thread, "autofix", "needs_answer", sink=sink, reason=reason, actions=[], **refused)
             return
 
         if self._tf_offer_address(workflow_id, facts, sink):

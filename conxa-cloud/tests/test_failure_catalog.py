@@ -83,3 +83,13 @@ def test_each_bad_value_stop_says_its_own_cause(why, expect):
 
 def test_an_unrecognised_bad_value_keeps_the_bad_input_sentence():
     assert fs.summarize("Step 2 (x) failed: something new", "bad_input") == fs._BY_KIND["bad_input"]
+
+
+def test_an_app_refusal_of_the_value_says_to_change_it_and_test_again():
+    """A taken email is a wrong input, not a broken step: no Human Edit, just another value."""
+    said = 'Step 9 (click) failed: The app says this already exists in "Email": "This email already belongs to a contact."'
+    for kind in ("fault:duplicate", "fault:validation"):
+        out = fs.summarize(said, kind)
+        assert out.endswith('to a contact." Change that value on the test card and test again.')
+        assert "Human Edit" not in out
+    assert "test card" not in fs.summarize("Step 1 (click) failed: The app says you don't have access to this", "fault:no_permission")

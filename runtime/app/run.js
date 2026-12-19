@@ -37,6 +37,7 @@ const { fingerprintName } = require("./accessible_name");
 const { bundleFingerprint } = require("./resolve_adapter");
 const { normLabel } = require("./choice");
 const pageStatus = require("./page_status");
+const { isSecretInput } = require("./redact");
 const { classifyFault, alertFault, faultMessage, wallAfter } = require("./fault_classify");
 const appKnowledge = require("./app_knowledge");
 const {
@@ -271,23 +272,45 @@ function failOnUnexpectedAlert(ctx, state, step, i, owner, preShot) {
   throw Object.assign(stepFailure(step, i, cause, preShot, state.warnings), { completionGate: true });
 }
 
+// What the app says is wrong, read in every frame of the page: a form inside an iframe shows its refusal there.
+// faultProbe()'s lists joined, or null when no frame could be read. The heading is the page's own (first frame).
+async function probeFaults(page, arg) {
+  const frames = typeof page.frames === "function" ? page.frames().slice(0, 12) : [];
+  const seen = (await Promise.all((frames.length ? frames : [page]).map((f) => evalOn(f, pageScripts.faultProbe, arg).catch(() => null))))
+    .filter((p) => p && p !== EVAL_TIMED_OUT);
+  if (!seen.length) return null;
+  const all = (key) => seen.flatMap((p) => p[key] || []);
+  return {
+    offline: seen.some((p) => p.offline),
+    alerts: all("alerts"), invalid: all("invalid"), mine: all("mine"), near: all("near"), fields: all("fields"),
+    invalidCount: seen.reduce((n, p) => n + (p.invalidCount || 0), 0),
+    passwordBox: seen.some((p) => p.passwordBox),
+    heading: seen[0].heading,
+  };
+}
+
 // EXEC-49 — is this failed step's page showing the app's own refusal? Null when it is not, when a
 // popup is asking the person to choose (that is a decision, never a fault), when the step is a fork
 // (it handles its own popups), or when a native dialog the next step answers has the renderer blocked.
 // An alert nobody answers, and a data-changing request whose connection dropped, are faults.
-async function detectFault(ctx, page, step, { mayHaveActed, sinceMs, nextStep = null, notebook = null }) {
+async function detectFault(ctx, page, step, { mayHaveActed, sinceMs, nextStep = null, notebook = null, inputs = {} }) {
   if (step.type === "outcome_fork") return null;
   const alert = unexpectedAlert(ctx, nextStep);
   if (alert) return alert;
   if (ctx.dialogQueue && ctx.dialogQueue.length) return null;
   const dlg = await evalOn(page, pageScripts.dialogProbe).catch(() => null);
   if (dlg && dlg !== EVAL_TIMED_OUT && fork.isDecisionDialog(dlg)) return null;
-  const probe = await evalOn(page, pageScripts.faultProbe).catch(() => null);
-  const p = probe && probe !== EVAL_TIMED_OUT ? probe : {};
+  // What this run typed, so a refusal beside one of those boxes is known to be about this run. Never a secret.
+  const typed = Object.entries(inputs || {})
+    .filter(([k, v]) => !k.startsWith("__") && !isSecretInput(k) && (typeof v === "string" || typeof v === "number"))
+    .map(([, v]) => String(v).trim()).filter(Boolean);
+  const p = (await probeFaults(page, { typed })) || {};
   const seen = pageStatus.recent(page, sinceMs);
   const lost = notebook ? notebook.mutationFailure() : pageStatus.mutationFailure(page, sinceMs);
   let fault = classifyFault({
     alerts: [...(p.alerts || []), ...(p.invalid || [])],
+    mine: p.mine,
+    near: p.near,
     offline: !!p.offline,
     status: seen ? seen.status : null,
     dropped: lost ? lost.why : null,
@@ -442,8 +465,8 @@ async function wallAfterStep(step, page, completion) {
   const before = completion.faultBefore;
   // A read that failed before the action leaves nothing to compare with. `undefined` is a re-check after a pause.
   if (before !== null && before !== EVAL_TIMED_OUT) {
-    const after = await evalOn(page, pageScripts.faultProbe).catch(() => null);
-    if (after && after !== EVAL_TIMED_OUT) {
+    const after = await probeFaults(page);
+    if (after) {
       const target = asObject(asObject(step.identity_bundle).fingerprint);
       let url = "";
       try { url = page.url(); } catch (_) { /* gone */ }
@@ -1333,8 +1356,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     // The page already says no (an "already exists" under the name just typed): asking "should it go ahead?" for
     // something that cannot succeed is a trap, so the run ends here with the app's own reason (UX-17).
     if (isConfirmOnlySpan(step)) {
-      const probe = await evalOn(page, pageScripts.faultProbe).catch(() => null);
-      const p = probe && probe !== EVAL_TIMED_OUT ? probe : {};
+      const p = (await probeFaults(page)) || {};
       const fault = classifyFault({ alerts: [...(p.alerts || []), ...(p.invalid || [])], mayHaveActed: true });
       if (fault && fault.source === "text" && (fault.kind === "duplicate" || fault.kind === "validation")) {
         ctx.tracker.emit("step_fail", { si: i, fc: `fault_${fault.kind}` });
@@ -1523,7 +1545,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     // What the app already says is wrong, so the look after the plan's last step (or an upload) counts only what is new.
     if (proof.effectKind(step) === "upload" || step === ctx.lastActStep) {
       completion.sigBefore = await capturePreStepSignature(page).catch(() => null);
-      completion.faultBefore = await evalOn(page, pageScripts.faultProbe).catch(() => null);
+      completion.faultBefore = await probeFaults(page);
       completion.robotBefore = await robotCheckShowing(page);
     }
   }
@@ -1743,7 +1765,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // rate limit, duplicate data, a rejected form, a record that is gone). Re-finding the element
   // cannot fix that and an agent round would only spend tokens, so stop here with a typed reason.
   // Runs only for a step that already failed, after settle so a transient "Saving..." alert is gone.
-  const fault = await detectFault(ctx, page, step, { mayHaveActed, sinceMs: stepStartedAt, nextStep, notebook: completion.notebook });
+  const fault = await detectFault(ctx, page, step, { mayHaveActed, sinceMs: stepStartedAt, nextStep, notebook: completion.notebook, inputs: state.inputs });
   if (fault) {
     ctx.tracker.emit("step_fail", { si: i, fc: `fault_${fault.kind}` });
     appendRecoveryEvent({ event: "fault_detected", slug: ctx.slug, step_index: i, kind: fault.kind, source: fault.source });
@@ -1785,6 +1807,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       primaryErr.recoveryHaltReason = guard.blocked;
       if (guard.blocked !== "destructive-no-guess") primaryErr.actionMayHaveTakenEffect = true;
     }
+    // A press that did reach the page, the first one or a recovery stage's, is never reported as nothing done.
+    if (guard.acted) primaryErr.actionMayHaveTakenEffect = true;
     // PROD-3: an irreversible step recovery could not heal is never handed to the agent for a
     // candidate override, whichever stage it stopped at — a step_overrides pick is
     // re-identification by another name, the one thing a destructive step must never do. This
@@ -1794,7 +1818,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     if (step.destructive === true) primaryErr.destructiveHalt = true;
     // A recovery stage found only elements with other names (or look-alikes): a person chooses, or the run stops.
     if (step._doubt) {
-      Object.assign(primaryErr, { elementDoubt: true, doubt: step._doubt, message: elementChangedMessage(i, step._doubt) });
+      Object.assign(primaryErr, { elementDoubt: true, doubt: step._doubt, message: elementChangedMessage(i, step._doubt, guard.acted) });
       if (!guard.acted && !mayHaveActed) askWhichElement(ctx, state, step, page, i, step._doubt);
       ctx.tracker.emit("step_fail", { si: i, fc: "element_changed" });
       throw stepFailure(step, i, primaryErr, preShot, state.warnings);
@@ -2495,10 +2519,10 @@ Your answer is kept for this workflow and used next time.`,
   });
 }
 
-// What the run says when it stops at a changed element (nothing was clicked).
-function elementChangedMessage(i, doubt) {
+// What the run says when it stops at a changed element (nothing was clicked, unless `acted`).
+function elementChangedMessage(i, doubt, acted = false) {
   const shown = doubt.candidates.map((c) => `"${c.name}"`).join(" and ");
-  return `Step ${i + 1} uses "${doubt.recorded}". The page now shows ${shown} instead, so nothing was clicked. `
+  return `Step ${i + 1} uses "${doubt.recorded}". The page now shows ${shown} instead${acted ? ". Something was already clicked or typed, so check the app first" : ", so nothing was clicked"}. `
     + "Run it yourself once and choose; Conxa keeps your choice.";
 }
 

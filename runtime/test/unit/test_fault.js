@@ -287,7 +287,7 @@ test("a run whose last step lands on a new refusal stops with the app's words", 
     let pressed = false;
     const page = Object.assign(new EventEmitter(), {
       url: () => "https://app.test/form", title: async () => "Form", mainFrame: () => "main", context: () => ({ on: () => {} }),
-      frames: () => ["main"], waitForLoadState: async () => {}, waitForTimeout: async () => {}, screenshot: async () => Buffer.from(""),
+      frames: () => [page], waitForLoadState: async () => {}, waitForTimeout: async () => {}, screenshot: async () => Buffer.from(""),
       keyboard: { press: async () => { pressed = true; } },
       evaluate: async (script) => {
         if (script === pageScripts.faultProbe) return pressed ? after : clean;
@@ -301,4 +301,52 @@ test("a run whose last step lands on a new refusal stops with the app's words", 
   await assert.rejects(run(now({ alerts: ["Client name is not registered."], invalidCount: 1 })),
     (e) => /rejected what was entered/.test(e.message) && e.completionGate === true);
   await run(clean);
+});
+
+// ─── A refusal by a box holding a value this run typed (the app greys Create out, so the step never acts) ──────
+
+const REFUSAL = "This email address already belongs to a contact in your database.";
+
+test("detectFault: a frame-only refusal tied to a typed box counts even when the step never acted", async () => {
+  const clean = { offline: false, alerts: [], invalid: [], mine: [], near: [], fields: [] };
+  const own = { ...clean, mine: [REFUSAL], fields: [{ field: "Email", text: REFUSAL }] };
+  const framed = (inner) => ({ ...mockPage({ fault: clean }), frames: () => [mockPage({ fault: clean }), mockPage({ fault: inner })] });
+  const opts = { mayHaveActed: false, sinceMs: 0, inputs: { email: "a@b.com" } };
+  const f = await detectFault(CTX, framed(own), { type: "click" }, opts);
+  assert.deepStrictEqual([f.kind, f.field], ["duplicate", "Email"]);
+  assert.strictEqual(await detectFault(CTX, framed({ ...clean, alerts: [REFUSAL] }), { type: "click" }, opts), null);
+});
+
+test("classifyFault: a `mine` refusal in any language is a rejected form; a `near` line only by its words", () => {
+  assert.strictEqual(classifyFault({ mine: ["Cette adresse est déjà utilisée."] }).kind, "validation");
+  assert.strictEqual(classifyFault({ near: [REFUSAL] }).kind, "duplicate");
+  assert.strictEqual(classifyFault({ near: ["Email", "Customer not found"] }), null);
+  assert.strictEqual(classifyFault({ near: ["PAN", "Must be 10 characters"] }), null);
+  assert.strictEqual(classifyFault({ near: ["Email", "Please enter a work email"] }), null);
+});
+
+// The probe in a real browser: the form sits in an iframe named four ways, with no aria markup on the message.
+test("a refusal inside an iframe is read from the box this run typed into", async () => {
+  const { chromium } = require("playwright");
+  const { rootCandidates } = require("../../app/resolution");
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    const inner = `<form><div><label for='e'>Email</label><div><input id='e' value='WF5@gmail.com'></div>`
+      + `<div style='color:red'>${REFUSAL}</div></div><div><label for='n'>First name</label><input id='n' value='WF5'></div>`
+      + `<input type='password' value='hunter2'><button disabled>Create</button></form>`;
+    await page.setContent(`<div role='alert'>Saved draft</div><iframe data-test-id='a' data-selenium-test='b' id='c' title='d' srcdoc="${inner}"></iframe>`);
+    await page.frameLocator("#c").locator("button").waitFor();
+
+    const signals = ["[data-test-id=\"a\"]", "[data-selenium-test=\"b\"]", "[title=\"d\"]", "[id=\"c\"]"].map((s) => ({ selector: `iframe${s}` }));
+    const roots = await rootCandidates(page, { identity_bundle: { frame_chain: [{ signals }] } }, {});
+    assert.strictEqual(roots.length, 1, "four names of one iframe are one root");
+
+    const step = { type: "click" };
+    const found = await detectFault({ dialogQueue: [] }, page, step, { mayHaveActed: false, sinceMs: 0, inputs: { email: "WF5@gmail.com", first_name: "WF5" } });
+    assert.deepStrictEqual([found.kind, found.field, found.evidence], ["duplicate", "Email", REFUSAL]);
+    assert.strictEqual(await detectFault({ dialogQueue: [] }, page, step, { mayHaveActed: false, sinceMs: 0, inputs: { email: "other@x.com" } }), null);
+  } finally {
+    await browser.close();
+  }
 });

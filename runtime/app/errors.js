@@ -56,7 +56,11 @@ function plainCause(err) {
     const words = String(err.dialogPendingMessage || "").trim().slice(0, 200);
     return { summary: `The page asked${words ? ` "${words}"` : " a question"} in its own OK/Cancel box. Nobody could answer it during this run, so Cancel was pressed and the run stopped.`, detail };
   }
-  for (const [flag, summary] of BY_FLAG) if (err && err[flag]) return { summary, detail };
+  for (const [flag, summary] of BY_FLAG) {
+    if (!err || !err[flag]) continue;
+    // "Nothing was clicked" is about the last look only: an earlier press on this step may have gone through.
+    return { summary: err.actionMayHaveTakenEffect ? summary.replace(", so nothing was clicked.", ". Something was already clicked or typed, so check the app before running this again.") : summary, detail };
+  }
   for (const [re, summary] of PATTERNS) {
     if (re.test(raw)) return { summary, detail };
   }

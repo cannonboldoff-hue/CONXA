@@ -13,8 +13,9 @@
 // - the app's own TEXT (a role=alert / aria-live=assertive region, or the message of a field marked
 //   aria-invalid), and only when the step may already have acted. A step that never reached the
 //   page cannot have caused an error message, so a stale alert is not blamed on it. Loose inline
-//   text such as a plain "Required" label is never evidence (the probe only reports alert regions
-//   and aria-invalid messages).
+//   text such as a plain "Required" label is never evidence;
+// - except a refusal tied to a box that holds a value this run typed (`mine`, `near`): that one is about this run
+//   even when the step never acted (the app greys the button out, so it cannot be pressed).
 
 const KINDS = ["auth_expired", "no_permission", "network", "rate_limited", "duplicate", "validation", "not_found"];
 
@@ -27,11 +28,9 @@ const TEXT_RULES = [
   ["rate_limited", /\b(too many (requests|attempts)|rate limit(ed)?|slow down|quota (exceeded|reached)|try again in \d+)/i],
   ["network", /\b(network error|no (internet|connection)|connection (lost|failed|error|problem)|you are offline|can'?t reach|could not connect|failed to fetch|request timed out)\b/i],
   ["not_found", /\b(not found|no longer (exists|available)|does(n'?t| not) exist|has been (deleted|removed|moved)|can'?t be found|cannot be found)\b/i],
-  ["duplicate", /\b(already (exists|taken|in use|registered|been used)|duplicate|must be unique|is taken)\b/i],
+  ["duplicate", /\b(already (exists|taken|in use|registered|been used|belongs)|belongs to (another|an existing)|duplicate|must be unique|is taken)\b/i],
   ["validation", /\b(is invalid|not valid|invalid\b|must be|is required|cannot be (blank|empty)|too (short|long)|incorrect|please (enter|provide|select|choose))\b/i],
 ];
-// Text-based kinds that describe the data this step just sent. They need the step to have acted.
-const NEEDS_ACTED = new Set(["duplicate", "validation"]);
 
 function statusKind(status) {
   const s = Number(status);
@@ -53,23 +52,28 @@ function short(text) {
 // (ERR_ABORTED, ERR_BLOCKED_BY_CLIENT, a CORS ERR_FAILED) is not the app's doing and is left out.
 const DROPPED_RE = /ERR_(EMPTY_RESPONSE|CONNECTION_(RESET|CLOSED|REFUSED|FAILED|TIMED_OUT)|INTERNET_DISCONNECTED|NETWORK_CHANGED|TIMED_OUT|NAME_NOT_RESOLVED|ADDRESS_UNREACHABLE)\b/i;
 
-/** @param {{alerts?: string[], offline?: boolean, status?: number|null, dropped?: string|null, mayHaveActed?: boolean}} evidence
+/** @param {{alerts?: string[], mine?: string[], near?: string[], offline?: boolean, status?: number|null, dropped?: string|null, mayHaveActed?: boolean}} evidence
+ *  `mine` / `near`: faultProbe's refusals by a box holding a typed value. A `mine` text no rule knows is a rejected
+ *  form in any language; a `near` text (place only) counts only when its words say the value is already
+ *  taken (duplicate). A fixed hint such as "Must be 10 characters" never counts.
  *  `dropped`: why a data-changing request this step started failed with no answer (the browser's error text).
  *  @returns {{kind: string, source: "offline"|"status"|"connection"|"text", evidence: string} | null} */
-function classifyFault({ alerts = [], offline = false, status = null, dropped = null, mayHaveActed = false } = {}) {
+function classifyFault({ alerts = [], mine = [], near = [], offline = false, status = null, dropped = null, mayHaveActed = false } = {}) {
   if (offline) return { kind: "network", source: "offline", evidence: "the browser is offline" };
   const fromStatus = statusKind(status);
   if (fromStatus) return { kind: fromStatus, source: "status", evidence: `the app answered with status ${Number(status)}` };
   if (dropped && DROPPED_RE.test(String(dropped))) {
     return { kind: "network", source: "connection", evidence: "the connection dropped before the app answered" };
   }
-  if (!mayHaveActed) return null;
-  const texts = (Array.isArray(alerts) ? alerts : []).map(short).filter(Boolean);
+  const clean = (list) => (Array.isArray(list) ? list : []).map(short).filter(Boolean);
+  const own = clean(mine);
+  const texts = [...(mayHaveActed ? clean(alerts) : []), ...own];
+  const placed = clean(near);
   for (const [kind, re] of TEXT_RULES) {
-    const hit = texts.find((t) => re.test(t));
+    const hit = texts.find((t) => re.test(t)) || (kind === "duplicate" && placed.find((t) => re.test(t)));
     if (hit) return { kind, source: "text", evidence: hit };
   }
-  return null;
+  return own.length ? { kind: "validation", source: "text", evidence: own[0] } : null;
 }
 
 // Completion gate (completion.js): did the app SAY the thing it was asked to do did not work? Narrower
@@ -140,4 +144,4 @@ function wallAfter(before, after, { signInPath = false, landedAsRecorded = false
   return null;
 }
 
-module.exports = { KINDS, classifyFault, alertFault, classifyCompletionFailure, wallAfter, faultMessage, statusKind, NEEDS_ACTED };
+module.exports = { KINDS, classifyFault, alertFault, classifyCompletionFailure, wallAfter, faultMessage, statusKind };

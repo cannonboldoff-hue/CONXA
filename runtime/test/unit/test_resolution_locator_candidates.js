@@ -53,3 +53,15 @@ test("locatorCandidates returns [] for an empty/interpolated-empty selector", as
   const result = await locatorCandidates(page, {}, {}, "");
   assert.deepStrictEqual(result, []);
 });
+
+test("locatorCandidates: several selectors naming one iframe give one root; nested levels stay nested", async () => {
+  const frame = (path) => ({
+    locator: (s) => ({ count: async () => 1, path: [...path, s] }),
+    frameLocator: (s) => frame([...path, s]),
+  });
+  const level = (...names) => ({ signals: names.map((n, i) => ({ selector: n, durability: 1 - i / 10 })) });
+  const step = { identity_bundle: { frame_chain: [level("a", "b", "c", "d"), level("e", "f")] } };
+  const found = await locatorCandidates(frame([]), step, {}, "button");
+  assert.strictEqual(found.length, 1);
+  assert.deepStrictEqual(found[0].path, ["a", "e", "button"]);
+});

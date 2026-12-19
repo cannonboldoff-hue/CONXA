@@ -44,17 +44,21 @@ async function rootCandidates(page, step, inputs) {
     for (let r = 0; r < roots.length; r++) {
       const root = roots[r];
       if (!root || typeof root.frameLocator !== "function") continue;
+      // The signals of one level are other names for the SAME iframe, so one of them is enough: keeping each match
+      // made every element in the frame count once per name (4 names, 4 "Create" buttons). One that names exactly
+      // one iframe beats an earlier one that names several (frameLocator refuses those).
+      let pick = null;
       for (const s of sigs) {
         const selector = interpolate(String(s.selector), inputs);
-        let exists = false;
-        try {
-          const n = await countOn(root.locator(selector));
-          exists = n !== EVAL_TIMED_OUT && n > 0;
-        } catch (_) { exists = false; }
-        if (!exists) continue;
-        next.push(root.frameLocator(selector));
-        nextPaths.push([...paths[r], selector]);
+        let n = 0;
+        try { n = await countOn(root.locator(selector)); } catch (_) { n = 0; }
+        if (n === EVAL_TIMED_OUT || !(n > 0)) continue;
+        if (!pick || n === 1) pick = selector;
+        if (n === 1) break;
       }
+      if (!pick) continue;
+      next.push(root.frameLocator(pick));
+      nextPaths.push([...paths[r], pick]);
     }
     roots = next;
     paths = nextPaths;

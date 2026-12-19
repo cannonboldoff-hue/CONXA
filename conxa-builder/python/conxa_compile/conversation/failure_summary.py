@@ -181,6 +181,10 @@ def summarize(message: str, failure_kind: str | None = None, candidates: list[st
     elif (failure_kind or "").startswith("fault:"):
         # The app's own refusal. The runtime wrote a plain sentence for it ("This step didn't finish: ..."): keep it.
         sentence = _after_failed_prefix(text) or "The app reported a problem, so the test stopped."
+        if failure_kind in ("fault:duplicate", "fault:validation"):   # the value is wrong, not the steps
+            if not re.search(r"[.!?…][\"”]?$", sentence):
+                sentence += "."
+            sentence += " Change that value on the test card and test again."
     else:
         for pattern, sentence in _PATTERNS:  # noqa: B007 — `sentence` is read after the loop breaks
             if pattern.search(text):
