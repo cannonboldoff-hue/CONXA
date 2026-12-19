@@ -30,14 +30,15 @@ function extractDescriptor(el) {
   ]);
 
   // Words wrapped inside a link or button (<a><span>title</span></a>) are that link: the recorder names it, and a text
-  // signal lands on the span inside. Only a plain wrapper with no role, id or test id of its own, saying exactly the
-  // same (EZ-97). `ownTag` keeps a pack that did record the wrapper (a capture) from reading as another kind of element.
-  let ownTag = "";
-  if (!el.getAttribute("role") && !el.getAttribute("id") && !el.getAttribute("data-testid") && !el.getAttribute("data-test-id") && !/^(a|button|input|img|textarea|select|nav|main|h[1-6])$/i.test(el.tagName || "")) {
+  // signal lands on the span inside. Only a plain wrapper with no role, id, test id, click handler or tab stop of its
+  // own, saying exactly the same (EZ-97). `ownTag` and the wrapper's own hash keep a pack that did record the wrapper
+  // (a capture) from reading as another kind of element, or losing to a look-alike outside any link.
+  let wrapper = null;
+  if (!["role", "id", "data-testid", "data-test-id", "data-test", "data-cy", "onclick", "tabindex"].some((a) => el.getAttribute(a)) && !/^(a|button|input|img|textarea|select|nav|main|h[1-6])$/i.test(el.tagName || "")) {
     const holder = el.parentElement && el.parentElement.closest && el.parentElement.closest("a[href],button");
     const words = (n) => String(n.innerText || n.textContent || "").replace(/\s+/g, " ").trim();
     if (holder && words(el) && words(holder) === words(el)) {
-      ownTag = String(el.tagName || "").toLowerCase();
+      wrapper = el;
       el = holder;
     }
   }
@@ -65,30 +66,36 @@ function extractDescriptor(el) {
   // The hash input is the recorder's, field for field (compiler/stable_hash.py over bridge.js's
   // target): tag, only `role` + stable `data-*` attributes (never id/name/type/href/class), and the
   // name as aria-label || name || visible text. Anything else here and a recorded hash can never match.
-  const shownText = (typeof el.innerText === "string" ? el.innerText : (el.textContent || "")).replace(/\s+/g, " ").trim();
-  const hashAttrs = [];
-  for (const a of Array.from(el.attributes || [])) {
-    const k = a.name.toLowerCase();
-    if (SKIP.has(k) || k === "data-testid" || k === "data-test-id" || k === "data-test" || k === "data-cy") continue;
-    if (k !== "role" && k.indexOf("data-") !== 0) continue;
-    const v = String(a.value || "").trim();
-    const longMixed = v.length >= 16 && !/\s/.test(v) && /[A-Za-z]/.test(v) && /\d/.test(v) && /[A-Z]/.test(v) && /[a-z]/.test(v) && /^[A-Za-z0-9_\-]+$/.test(v);
-    if (!v || v.length > 64 || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) || /^[0-9a-f]{16,}$/i.test(v) || longMixed) continue;
-    hashAttrs.push([k, v]);
-  }
-  const PREF = ["role", "data-key", "data-command", "data-action", "data-value"];
-  hashAttrs.sort((x, y) => {
-    const rx = PREF.indexOf(x[0]) === -1 ? 99 : PREF.indexOf(x[0]);
-    const ry = PREF.indexOf(y[0]) === -1 ? 99 : PREF.indexOf(y[0]);
-    return rx !== ry ? rx - ry : (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0);
-  });
-  const hashAttrStr = hashAttrs.slice(0, 12).sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join("&");
+  const shown = (n) => (typeof n.innerText === "string" ? n.innerText : (n.textContent || "")).replace(/\s+/g, " ").trim();
+  const hashInput = (node) => {
+    const nodeTag = (node.tagName || "").toLowerCase();
+    const hashAttrs = [];
+    for (const a of Array.from(node.attributes || [])) {
+      const k = a.name.toLowerCase();
+      if (SKIP.has(k) || k === "data-testid" || k === "data-test-id" || k === "data-test" || k === "data-cy") continue;
+      if (k !== "role" && k.indexOf("data-") !== 0) continue;
+      const v = String(a.value || "").trim();
+      const longMixed = v.length >= 16 && !/\s/.test(v) && /[A-Za-z]/.test(v) && /\d/.test(v) && /[A-Z]/.test(v) && /[a-z]/.test(v) && /^[A-Za-z0-9_\-]+$/.test(v);
+      if (!v || v.length > 64 || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) || /^[0-9a-f]{16,}$/i.test(v) || longMixed) continue;
+      hashAttrs.push([k, v]);
+    }
+    const PREF = ["role", "data-key", "data-command", "data-action", "data-value"];
+    hashAttrs.sort((x, y) => {
+      const rx = PREF.indexOf(x[0]) === -1 ? 99 : PREF.indexOf(x[0]);
+      const ry = PREF.indexOf(y[0]) === -1 ? 99 : PREF.indexOf(y[0]);
+      return rx !== ry ? rx - ry : (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0);
+    });
+    const hashAttrStr = hashAttrs.slice(0, 12).sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join("&");
+    // A button drawn as <input type=submit value="Transfer"> is named by its value (bridge.js value_label).
+    const type = (node.getAttribute("type") || "").toLowerCase();
+    const valueLabel = nodeTag === "input" && (type === "submit" || type === "button" || type === "reset")
+      ? (node.getAttribute("value") || "") : "";
+    const axName = (node.getAttribute("aria-label") || node.getAttribute("name") || valueLabel || shown(node).slice(0, 80)).trim();
+    return { payload: `${nodeTag}|${hashAttrStr}|${axName}`, valueLabel };
+  };
+  const shownText = shown(el);
   const typeAttr = (el.getAttribute("type") || "").toLowerCase();
-  // A button drawn as <input type=submit value="Transfer"> is named by its value (bridge.js value_label).
-  const valueLabel = tag === "input" && (typeAttr === "submit" || typeAttr === "button" || typeAttr === "reset")
-    ? (el.getAttribute("value") || "") : "";
-  const axName = (ariaLabel || nameAttr || valueLabel || shownText.slice(0, 80)).trim();
-  const hashPayload = `${tag}|${hashAttrStr}|${axName}`;
+  const { payload: hashPayload, valueLabel } = hashInput(el);
   // A form field also hashes its own id (unless handed out per render), form-field name, placeholder and input type,
   // so two plain boxes differ (compiler/stable_hash.py::form_field_part, same rule). A pack built before carries the
   // hash without it, so that one is kept too (_legacyHashPayload) and resolver.js accepts either.
@@ -197,11 +204,12 @@ function extractDescriptor(el) {
     anchorNeighbors: neighbors,
     sectionHeading,
     tag,
-    ...(ownTag ? { ownTag } : {}),
+    ...(wrapper ? { ownTag: String(wrapper.tagName || "").toLowerCase() } : {}),
     // A person's click can never land on an element the page made unclickable (a placeholder drawn over a text box).
     noPointer: (() => { try { return getComputedStyle(el).pointerEvents === "none"; } catch (_) { return false; } })(),
     _hashPayload: fieldPart ? `${hashPayload}|field|${fieldPart}` : hashPayload,
-    _legacyHashPayload: fieldPart ? hashPayload : "",
+    // A second hash a pack may hold: a form field's older one, or the wrapper's own (never both: no field is climbed).
+    _legacyHashPayload: fieldPart ? hashPayload : wrapper ? hashInput(wrapper).payload : "",
   };
 }
 
@@ -1608,7 +1616,21 @@ function rowHeading(el) {
   return "";
 }
 
+// A box with no size of its own can still be open (its children are position:fixed); one squashed shut, with no size
+// and clipping what it holds, is not. Called only for boxes that have no size themselves.
+function anyBoxHoldsShown(boxes) {
+  return boxes.some((box) => {
+    const clips = getComputedStyle(box).overflow !== "visible";
+    return Array.from(box.querySelectorAll("*")).some((el) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return rect.width > 0 && rect.height > 0 && style.visibility === "visible" && (!clips || style.position === "fixed");
+    });
+  });
+}
+
 module.exports = {
+  anyBoxHoldsShown,
   rowHeading,
   shownValue,
   selectOptionLabels,

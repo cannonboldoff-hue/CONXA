@@ -348,17 +348,9 @@ class MyWorkflowsMixin:
         if reply["tool"] == "help" and (mine := self._chat_workflow(payload.get("chat_id"), flows)) is not None \
                 and run_chat.asks_to_run(message):
             reply = run_chat.read({"tool": "run", "workflow": mine + 1}, flows)
+            reply["overrode"] = True   # "don't run this" reads as "this" too, so it waits for a press
         reply = run_chat.once_if_asked(reply, message)
-        line = run_chat.sequence(message, flows)   # "run A, then B": code sees every named step, whatever the model kept (BUG-46)
-        given = reply["runs"] if reply["tool"] == "run_many" else [reply] if reply["tool"] == "run" else []
-        keys = [(flows[i]["workspace_id"], flows[i]["skill"]) for i in line]
-        if line and reply["tool"] in ("help", "run", "run_many") \
-                and sorted((r["workspace_id"], r["skill"]) for r in given) != sorted(keys):   # a step short, or a look-alike
-            first = reply if reply["tool"] == "run" else {}
-            reply = run_chat.read({"tool": "run_many", "runs": [
-                {"workflow": i + 1, "inputs": given[n]["inputs"] if len(given) == len(line)
-                 else first.get("inputs") if (first.get("workspace_id"), first.get("skill")) == keys[n] and n == line.index(i) else {}}
-                for n, i in enumerate(line)]}, flows)
+        reply = run_chat.follow_line(reply, message, flows)   # "run A, then B": code sees every named step (BUG-46)
         files = _attached(payload.get("files"))
         for one in (reply["runs"] if reply["tool"] == "run_many" else [reply] if reply["tool"] == "run" else []):
             if cut := run_chat.cut_values(message, one.get("inputs") or {}):

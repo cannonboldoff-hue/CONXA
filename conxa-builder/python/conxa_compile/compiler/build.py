@@ -709,6 +709,13 @@ def _recorded_on_value_field(ev: dict[str, Any]) -> bool:
     return not tag or tag in {"input", "textarea", "select"} or role in _VALUE_ROLES
 
 
+def _address_moved(delta: Any) -> bool:
+    """True when the recording saw the step end on another address (the part after ``#`` aside)."""
+    delta = delta or {}
+    after = str(delta.get("after") or "").split("#", 1)[0]
+    return bool(after) and str(delta.get("before") or "").split("#", 1)[0] != after
+
+
 def _build_assertions(
     ev: dict[str, Any],
     validation: ValidationBlock,
@@ -751,8 +758,10 @@ def _build_assertions(
             timeout_ms=wf_timeout,
             required=True,
         ))
-    elif classified_effect == "dialog_closed" and post_condition.get("document") != "left":
-        # (A page that was left took the box with it, and the next one may keep a hidden box of the same kind: EZ-95.)
+    elif classified_effect == "dialog_closed" and not (
+        # A move to another address took the box with it, and that page may keep its own box of the same kind (EZ-95).
+        post_condition.get("document") == "left" and _address_moved(post_condition.get("url_delta"))
+    ):
         # The click closed a box: it must be gone (the runtime only counts this as proof when it was there before).
         closed_sig = str((ev.get("dialog_context") or {}).get("container_signal") or "")
         if closed_sig:

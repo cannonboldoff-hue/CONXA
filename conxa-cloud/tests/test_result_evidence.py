@@ -184,6 +184,15 @@ def test_an_enter_that_closed_a_box_and_left_the_page_is_not_proven_by_the_box_b
     before, after = (capture_state_snapshot(events[0], before=b) for b in (True, False))
     validation = _build_validation(events[0], compare_state(before, after), {})
     checks = _build_assertions(events[0], validation, {}, {})
-    assert not any(a.type == "selector_absent" for a in checks)
-    # Where the page went is the proof, when the address moved.
-    assert [a.type for a in checks if a.required] == (["url_changed"] if moved else [])
+    # Where the page went is the proof, when the address moved. At the same address (an "OK" that reloads it) the box
+    # being gone is all there is: the runtime counts only visible boxes, so the hidden one does not fail it.
+    assert [a.type for a in checks if a.required] == (["url_changed"] if moved else ["selector_absent"])
+
+
+def test_a_box_closed_by_a_move_to_another_address_gets_no_box_check():
+    """The recorder saw the address change but called the step "box closed": the next page's own box is not this one."""
+    ok = _rec(1, "click", "A", dialog_context={"container_signal": '[role="dialog"]'}, post_condition={
+        "classified_effect": "dialog_closed", "document": "left",
+        "url_delta": {"before": "https://shop.test/a", "after": "https://shop.test/b"}})
+    validation = _build_validation(ok, compare_state(capture_state_snapshot(ok, before=True), capture_state_snapshot(ok, before=False)), {})
+    assert not any(a.type == "selector_absent" for a in _build_assertions(ok, validation, {}, {}))

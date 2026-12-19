@@ -241,3 +241,58 @@ def test_chat_never_proposes_a_look_alike_of_a_named_workflow(monkeypatch, tmp_p
         message += " then search repos"
     reply = App().cmd_run_chat({"message": message}, "1")["reply"]
     assert [r["skill"] for r in reply.get("runs", [reply])] == (["new", "short"] if answer["tool"] == "run_many" else ["new"])
+
+
+def _flows(*named):
+    return [{"workspace_id": "w", "skill": n, "name": n, "inputs": [{"name": "month", "optional": True}]} for n in named]
+
+
+@pytest.mark.parametrize("message, names", [
+    ("download the GST report for this month", ("Report", "Download monthly GST summary")),
+    ("approve the payment of 5000", ("Payment", "Approve payment")),
+])
+def test_a_pick_code_changed_is_marked_so_auto_approve_leaves_it(message, names):
+    """"Payment" is said inside "approve the payment of 5000": the card may change, but never runs by itself."""
+    flows = _flows(*names)
+    changed = run_chat.named_wins(run_chat.read({"tool": "run", "workflow": 2}, flows), message, flows)
+    assert (changed["skill"], changed.get("overrode")) == (names[0], True)
+    same = run_chat.named_wins(run_chat.read({"tool": "run", "workflow": 1}, flows), message, flows)
+    assert same["skill"] == names[0] and "overrode" not in same
+
+
+def test_a_short_form_of_a_name_typed_as_a_value_asks_for_nothing():
+    flows = _flows("Raise support ticket", "Delete old invoices - safe to delete")
+    reply = run_chat.read({"tool": "run", "workflow": 1, "inputs": {"month": "Delete old invoices"}}, flows)
+    assert run_chat.named_wins(reply, "file a ticket titled Delete old invoices", flows) == reply
+
+
+def test_a_schedule_is_for_the_workflow_named_not_a_look_alike():
+    flows = _flows("Sales report", "Daily sales report")
+    reply = run_chat.read({"tool": "schedule", "workflow": 2, "cron": "0 9 * * *"}, flows)
+    got = run_chat.named_wins(reply, "schedule Sales report every day", flows)
+    assert (got["tool"], got["skill"], got["cron"], got["when"]) == ("schedule", "Sales report", "0 9 * * *", "every day at 09:00")
+
+
+def _line(message, flows, *picks):
+    model = run_chat.read({"tool": "run_many", "runs": [{"workflow": n, "inputs": {"month": v}} for n, v in picks]}, flows)
+    return [(r["skill"], r["inputs"].get("month")) for r in run_chat.follow_line(model, message, flows)["runs"]]
+
+
+def test_a_word_inside_a_description_does_not_replace_the_models_line():
+    flows = _flows("Report", "Download monthly GST summary", "TDS statement")
+    said = "download the GST report, then download the TDS report"
+    assert run_chat.sequence(said, flows) == [0, 0]
+    assert _line(said, flows, (2, "May"), (3, "June")) == [("Download monthly GST summary", "May"), ("TDS statement", "June")]
+
+
+def test_values_in_a_corrected_line_follow_their_own_workflow():
+    flows = _flows("Alpha task", "Beta task", "Gamma task")
+    assert _line("run Alpha task then run Beta task", flows, (2, "May"), (3, "June")) == [("Alpha task", None), ("Beta task", "May")]
+    # A look-alike in a step's place still lends its values, and a name said with its value is still said alone.
+    assert _line("run Alpha task for April then Beta task", flows, (3, "April"), (2, "May")) == [("Alpha task", "April"), ("Beta task", "May")]
+
+
+def test_a_name_found_when_the_model_did_not_understand_waits_for_a_press():
+    flows = _flows("Report", "Download monthly GST summary")
+    got = run_chat.named_wins({"tool": "help"}, "download the GST report", flows)
+    assert (got["tool"], got["skill"], got["overrode"]) == ("run", "Report", True)

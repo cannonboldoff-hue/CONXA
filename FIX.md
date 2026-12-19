@@ -3,6 +3,18 @@
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
 
+**"Don't run this" no longer runs the task — 2026-12-19**
+
+In a chat opened for one task, a message such as "don't run this" could start it without waiting for you. When the app is not sure what you meant, you now press Run yourself. A hidden box on a web page also no longer makes a good step look failed.
+
+— 2026-12-19
+
+**Chat no longer starts a task on a guess from one word — 2026-12-19**
+
+Asking for "the GST report" could start a different task simply called "Report", without waiting for you. Now, if a task name in your message changes the choice, you press Run yourself, and longer requests keep the right tasks and details. Rarer cases where a press that did nothing could count as done, or two look-alike items be confused, are also fixed.
+
+— 2026-12-19
+
 **The right task from chat, and fewer false stops on GitHub — 2026-12-19**
 
 Naming a task in chat could start another one whose name differed only in the numbers at the end; the name you type now wins. A search test could report a failure although the results were right, and picking a different issue than the one shown could pause for a few seconds. Both are fixed, but not yet tried again on the live sites.

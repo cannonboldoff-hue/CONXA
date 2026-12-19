@@ -86,7 +86,7 @@ export function ChatPage() {
 
   // "Auto approve": what the person's presses would have done. Anything doubtful stays as a card to press.
   const approve = useCallback(async (reply: ChatReply, itemId: string) => {
-    if (reply.tool !== 'run' || reply.ask_first !== false || reply.check?.length) return
+    if (reply.tool !== 'run' || reply.ask_first !== false || reply.check?.length || reply.overrode) return
     const files = reply.files
     if (files && !(files.list || files.read || files.upload)) return
     if (files?.list) {

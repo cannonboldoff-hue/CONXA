@@ -42,7 +42,9 @@ def test_recorder_compiler_and_runtime_describe_the_element_alike(page, case):  
 
     assert _sha(live["_hashPayload"]) == recorded_hash
     # An old pack's hash is still what the runtime computes as the legacy one (or the only one, when nothing was added).
-    assert _sha(live["_legacyHashPayload"] or live["_hashPayload"]) == legacy_hash
+    # A wrapper read as its link carries the wrapper's own hash there instead (EZ-97), so the link's is checked above.
+    old = live["_hashPayload"] if live.get("ownTag") else live["_legacyHashPayload"] or live["_hashPayload"]
+    assert _sha(old) == legacy_hash
 
     named = _accessible_name(ev["target"])
     if named:

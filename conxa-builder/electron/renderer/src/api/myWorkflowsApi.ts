@@ -35,7 +35,7 @@ export type MyRun = { at: number; workspace_id: string; skill: string; name: str
 
 /** Files attached in chat: what code offers to do with them. */
 export type ChatFiles = { paths: string[]; list?: string; rows?: number; read?: boolean; upload?: boolean; goes_to?: string }
-type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; /** Inputs whose value may have been cut short: the person looks first (BUG-48). */ check?: string[]; left_out?: string; files?: ChatFiles }
+type Picked = { workspace_id: string; skill: string; inputs: Record<string, string>; missing: string[]; ask_first?: boolean; /** Inputs whose value may have been cut short: the person looks first (BUG-48). */ check?: string[]; left_out?: string; files?: ChatFiles; /** Code changed the model's pick to the workflow named: never run without a press. */ overrode?: boolean }
 
 /** One step of "run A, then B": the same fields as a single run, plus its name. */
 export type QueuedPick = Picked & { name: string }

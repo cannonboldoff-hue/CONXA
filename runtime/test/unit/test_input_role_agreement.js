@@ -32,3 +32,28 @@ test("a uniquely matched file box recorded as a button resolves", () => {
   const r = resolve([SIG], fp, { queryAll: (s) => (s === SIG.selector ? [node] : []) }, {});
   assert.strictEqual(r.node, node);
 });
+
+// EZ-97 follow-up: a step recorded on the span itself must not lose to a look-alike once the span is read as its link,
+// and a span that is a control of its own is never read as the link.
+test("a recorded span inside a link stays as good a match as its look-alike outside", async () => {
+  const sha = (t) => require("node:crypto").createHash("sha256").update(t).digest("hex");
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<a href="#r"><span id="x" class="w">Quarterly report</span></a><p><span class="w">Quarterly report</span></p>
+      <a href="#o">${["data-test", "data-cy", "onclick", "tabindex"].map((a) => `<span class="own" ${a}="1">Own</span>`).join("")}</a>`);
+    await page.evaluate(() => document.getElementById("x").removeAttribute("id"));
+    const read = async (l) => {
+      const d = await l.evaluate(pageScripts.extractDescriptor);
+      return { ...d, stableHash: sha(d._hashPayload), legacyStableHash: d._legacyHashPayload ? sha(d._legacyHashPayload) : undefined };
+    };
+    const nodes = [await read(page.locator(".w").nth(0)), await read(page.locator(".w").nth(1))];
+    assert.strictEqual(nodes[0].tag, "a");
+    const SIG = { engine: "text", selector: "text=Quarterly report", durability: 0.6 };
+    const fp = { tag: "span", inner_text: "Quarterly report", stable_hash: sha("span||Quarterly report") };
+    assert.strictEqual(resolve([SIG], fp, { queryAll: () => nodes }, {}).ambiguous, true);
+    for (const own of await page.locator(".own").all()) assert.strictEqual((await read(own)).tag, "span");
+  } finally {
+    await browser.close();
+  }
+});

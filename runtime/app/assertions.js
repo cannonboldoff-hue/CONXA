@@ -6,7 +6,7 @@ const { interpolate } = require("./interpolate");
 const { PAGE_LOAD_TIMEOUT_MS, RECHECK_CAP_MS } = require("./run_config");
 const { asObject, asArray, isNonIdempotent } = require("./step_utils");
 const { rootCandidates, resolveStep } = require("./resolution");
-const { withDeadline, evalOn, countOn, EVAL_TIMED_OUT } = require("./page_eval");
+const { withDeadline, evalOn, countOn, EVAL_TIMED_OUT, DEFAULT_EVAL_DEADLINE_MS } = require("./page_eval");
 
 // Phase 8: post-action VERIFY — check compiled post-condition assertions independently of the
 // action's own success. Returns { pass, channel, evidence }. Absent assertions → pass (no-op).
@@ -281,8 +281,16 @@ function textSelector(words) {
 
 // A "this box is gone" check looks at visible boxes only, before the action and after it: many sites keep a hidden
 // dialog on every page (EZ-95). Both sides alike, or a press that did nothing would read as having closed it.
-function anyRootShows(roots, target) {
-  return anyRootHasMatch(roots, `${target} >> visible=true`);
+// Something visible inside counts too: an open dialog's wrapper has no size when all it holds is position:fixed.
+async function anyRootShows(roots, target) {
+  if (await anyRootHasMatch(roots, `${target} >> visible=true`)) return true;
+  for (const root of roots) {
+    try {
+      const shown = () => root.locator(target).evaluateAll(pageScripts.anyBoxHoldsShown);
+      if (await withDeadline(shown, Date.now() + DEFAULT_EVAL_DEADLINE_MS, false)) return true;
+    } catch (_) { /* try next root */ }
+  }
+  return false;
 }
 
 async function anyRootHasMatch(roots, target) {
