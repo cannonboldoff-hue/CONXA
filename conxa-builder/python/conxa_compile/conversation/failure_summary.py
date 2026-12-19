@@ -131,6 +131,7 @@ _SPAN_REASONS = {
     "page_closed": "The page closed while the AI agent was working on this part.",
 }
 
+_NOT_SET = re.compile(r'("[^\n]*?" could not be set to "[^\n]*?so the run stopped before the form was sent\.)')
 _SMALL_WINDOW = re.compile(r"recorded at \d+\s*[x×]\s*\d+; this browser is \d+\s*[x×]\s*\d+", re.I)
 _GENERIC = "Something went wrong at this step."
 
@@ -165,6 +166,8 @@ def summarize(message: str, failure_kind: str | None = None, candidates: list[st
         sentence = "You chose none of these, or to stop, so nothing more was done."
     elif "Stopped at the popup, as you chose" in text:
         sentence = "You chose to stop at the popup, so nothing more was done."
+    elif not_set := _NOT_SET.search(text):   # a pre-filled dropdown's own sentence: it names the dropdown and the value
+        sentence = not_set.group(1)
     elif failure_kind == "not_found" and (asked := re.search(r'\[nothing matched "(.+?)"\]', text)):   # T-UX-26
         sentence = f"Nothing on the page matched “{asked.group(1)}”. Check the spelling, then run it again."
     elif _DOWNLOAD.search(text):

@@ -228,7 +228,7 @@ def test_the_packager_keeps_a_flow_branch_and_probes_each_way_by_its_identity_bu
 
     with tempfile.TemporaryDirectory() as tmp:
         _build_workflow_from_saved_skill(bundle_root=Path(tmp), workflow_slug="wf", saved_skill=out)
-        execution = json.loads((Path(tmp) / "skills" / "wf" / "execution.json").read_text())
+        execution = json.loads((Path(tmp) / "skills" / "wf" / "execution.json").read_text(encoding="utf-8"))
     branch = next(s for s in execution if s["type"] == "wait_for_one_of")
     assert branch["flow"] is True and len(branch["options"]) == 2
     assert all(o["identity_bundle"]["signals"] and o["steps"] for o in branch["options"])

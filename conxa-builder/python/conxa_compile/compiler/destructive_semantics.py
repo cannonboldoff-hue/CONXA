@@ -42,8 +42,8 @@ def undoable_by_effect(ev: Step, policy: dict[str, Any]) -> bool:
     if action_name(ev).lower() != "click":
         return False
     extras = ev.get("extras") or {}
-    if str(extras.get("form_method") or "") == "post":
-        return False
+    if str(extras.get("form_method") or "") == "post" or extras.get("sent_routes"):
+        return False   # the recording saw this press send a data-changing request: the model judges it (EZ-88)
     semantic, target = ev.get("semantic") or {}, ev.get("target") or {}
     words = " ".join(str(v or "") for v in (semantic.get("normalized_text"), target.get("inner_text"), target.get("name"),
                                             target.get("aria_label"), get_effective_intent(semantic))).lower()

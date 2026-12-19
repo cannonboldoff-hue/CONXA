@@ -212,7 +212,7 @@ def derive_lifecycle(
             note = f"Last test ended{f' at “{where}”' if where else ' early'} — not a full pass"
         elif warnings > 0 or _g(wf, "compile_status") == "review_needed":
             stage, substate, glyph = "edit", "recommended", WARN
-            note = f"{warnings} step{'s' if warnings != 1 else ''} less certain" if warnings else "Review recommended"
+            note = f"{warnings} step{'s' if warnings != 1 else ''} less certain" if warnings else "Check the steps before testing"
             actions = ["test", "edit"]
         else:
             stage, substate, glyph, note, actions = "test", "ready", WARN, "Ready to test", ["test", "edit"]

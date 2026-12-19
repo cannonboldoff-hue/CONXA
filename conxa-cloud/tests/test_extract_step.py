@@ -502,3 +502,12 @@ def test_a_search_result_read_on_a_new_build_is_not_tied_to_the_recorded_result(
     _unpin_searched_reads(steps, ["markdown"])
     assert [s.selector for s in steps[0].identity_bundle.signals] == ["//div[4]/h3[1]/a[1]"]
     assert steps[0].target["primary_selector"] == "//div[4]/h3[1]/a[1]"
+
+
+def test_a_list_capture_keeps_the_row_count_the_person_saw_at_the_pick():
+    # EZ-51: the count seen when the list was picked reaches the exported read, so a run that returns fewer can be flagged.
+    marked = _compile([_extract_event(1, "", shape="rows", label="Forecast", recorded_rows=14)])
+    step = next(s for s in marked.skills[0].steps if s.extract)
+    assert step.extract["recorded_rows"] == 14
+    exported = _saved_step_to_execution_step({"action": {"action": "extract"}, "value": "forecast", "extract": step.extract, "target": {"primary_selector": "table"}})
+    assert exported["extract"]["recorded_rows"] == 14 and exported["extract"]["shape"] == "rows"

@@ -91,6 +91,9 @@ def _build_container_selector(parent: dict[str, Any], row_tag: str, row_class_su
 # Text a row keeps out of sight: a tooltip, a popover, a part hidden from screen readers. GitHub's breadcrumb was bound
 # to its tooltip "Switch repository", which only a signed-in page has (EXEC-67).
 _UNSHOWN = '[aria-hidden="true"], [popover], [role="tooltip"]'
+# A dialog nested in a row (GitHub's hidden "Delete <repo>" box inside its Danger Zone row) is its own surface, not row
+# text: its title would name the row on the recorded page, and the visible row at run time never shows it (EZ-69).
+_NOT_ROW_TEXT = 'dialog, [role="dialog"], [role="alertdialog"], template, [hidden]'
 
 
 def _row_text_segments(row_outer_html: str, *, shown_only: bool = False) -> list[str]:
@@ -103,6 +106,8 @@ def _row_text_segments(row_outer_html: str, *, shown_only: bool = False) -> list
     root = soup.find(True)
     if root is None:
         return []
+    for apart in root.select(_NOT_ROW_TEXT):
+        apart.decompose()
     if shown_only:
         for hidden in root.select(_UNSHOWN):
             hidden.decompose()
@@ -341,6 +346,8 @@ def _searched_row_binding(ev: Step, typed_before: list[str], dom_html: str | Non
     if item is not None and ancestors:
         pairs.insert(0, (item, ancestors[0] or {}, 1))
     for row, parent, above in pairs:
+        if row is not item and _is_dialog(row):
+            break  # a button inside a dialog acts on the dialog, wherever the dialog sits (EZ-65, EZ-69)
         row_tag = str(row.get("tag") or "").strip().lower()
         if row is not item and (not row_tag or not _names_a_data_row(row, row_tag)
                                 or str(parent.get("tag") or "").strip().lower() in _HEADER_PARENTS):
@@ -408,6 +415,10 @@ def _outer_role(el: dict[str, Any]) -> str:
 
 
 _PANEL_SEARCH_DEPTH = 8
+
+
+def _is_dialog(el: dict[str, Any]) -> bool:
+    return str(el.get("tag") or "").strip().lower() == "dialog" or _outer_role(el) in ("dialog", "alertdialog")
 
 
 def _stable_selector(el: dict[str, Any]) -> str:
@@ -561,6 +572,8 @@ def _row_binding(
     for i in range(min(len(ancestors) - 1, _MAX_ROW_SEARCH_DEPTH)):
         row = ancestors[i] or {}
         parent = ancestors[i + 1] or {}
+        if _is_dialog(row):
+            break  # a button inside a dialog acts on the dialog, not on a row the dialog happens to sit in (EZ-65)
         row_tag = str(row.get("tag") or "").strip().lower()
         # Only a data row can name a record. Two layout panels side by side are not a list (WF-3 D: ParaBank's menu
         # links were bound to `#bodyPanel > div` "Update Contact Info", the other panel's text).
@@ -615,6 +628,8 @@ def row_action_in_list(ev: Step, *, dom_html: str | None = None) -> bool:
     for i in range(min(len(ancestors) - 1, _MAX_ROW_SEARCH_DEPTH)):
         row = ancestors[i] or {}
         parent = ancestors[i + 1] or {}
+        if _is_dialog(row):
+            break
         row_tag = str(row.get("tag") or "").strip().lower()
         if not row_tag or not _names_a_data_row(row, row_tag)                 or str(parent.get("tag") or "").strip().lower() in _HEADER_PARENTS:
             continue

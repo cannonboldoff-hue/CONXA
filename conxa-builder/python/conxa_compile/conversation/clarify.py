@@ -23,14 +23,17 @@ Everything here is pure (the recorded-event lookup is injected), so it is unit-t
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import re
 from typing import Any, Callable
 
+from conxa_compile.compiler.input_binding import _snake_case
 from conxa_compile.display_text import clean_name
+from conxa_compile.compiler.action_semantics import MIN_JUDGEMENT_CONFIDENCE
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.compiler.identity_bundle import _OPTION_CONTENT_TAGS
-from conxa_compile.editor.step_path import body_address
+from conxa_compile.editor.step_path import body_address, split_body_address
 from conxa_core.config import settings
 from conxa_core.models.step_identity import child_step_lists
 from conxa_core.models.prose_binding import readable as _readable
@@ -41,8 +44,8 @@ MAX_KNOWN_POPUP_QUESTIONS = 2
 _ASSERTION_TYPES = {"text_present", "url_changed", "url_pattern", "state_changed"}
 # done_when sits before confirm_row: locking an irreversible step to a row is refused until the step has an outcome check.
 _PRIORITY = {
-    "human_check": -3, "unsupported": -2, "coverage": -1, "repeat_rows": -0.5, "upload": 0, "fork": 1, "fork_then": 1.2, "known_popup": 1.5, "confirm": 2, "confirm_row": 2.2, "pick_match": 2.3, "chosen_values": 2.5,
-    "dropped_value": 2.6, "position_capture": 2.4, "test_followup": 2.7, "values": 3, "relative_date": 3.1, "skip_when_empty": 3.2, "missing_item": 3.3, "output": 3.5, "popup": 4, "done_when": 2.1,
+    "human_check": -3, "prefilled": 1.9, "unsupported": -2, "coverage": -1, "repeat_rows": -0.5, "upload": 0, "fork": 1, "fork_then": 1.2, "known_popup": 1.5, "confirm": 2, "confirm_row": 2.2, "pick_match": 2.3, "chosen_values": 2.5,
+    "dropped_value": 2.6, "position_capture": 2.4, "test_followup": 2.7, "values": 3, "relative_date": 3.1, "skip_when_empty": 3.2, "missing_item": 3.3, "repeat_typed": 3.4, "output": 3.5, "popup": 4, "done_when": 2.1,
 }
 # Ledger passes whose dropped events live on inside a merged step (their value is kept), so a
 # value on one of them is not "lost" and is never asked about. "not_from_user" is the page's own
@@ -141,12 +144,28 @@ _DISMISS_CLICK = re.compile(
     r"|(necessary|essential) only)[ .!]*$", re.IGNORECASE)   # a cookie or notice banner reads this way too (BUG-06)
 
 
+def _judged_closes_notice(step: dict[str, Any]) -> bool:
+    """The second opinion read this click as closing a tour, welcome notice or banner that may show only once, and a
+    step that can be undone (owner, 2026-12-17). A suggestion to ask, nothing more: only the person's answer makes it
+    optional, and a step that cannot be undone, or that a person called so, is never asked about."""
+    semantic = (step.get("signals") or {}).get("semantic")
+    judgement = semantic.get("effect_judgement") if isinstance(semantic, dict) else None
+    if not isinstance(judgement, dict) or judgement.get("kind") != "closes_notice" or judgement.get("reversible") is not True:
+        return False
+    try:
+        confident = float(judgement.get("confidence")) >= MIN_JUDGEMENT_CONFIDENCE
+    except (TypeError, ValueError):
+        confident = False
+    return confident and judgement.get("person") != "irreversible" and not _is_irreversible(step)
+
+
 def is_dismiss_click(step: dict[str, Any]) -> bool:
-    """A plain click whose own label reads as "close this": a one-time pop-up or banner that a later run may not see."""
+    """A plain click that closes something a later run may not see: its own label reads as "close this", or the second
+    opinion judged it a one-time tour or notice (both only decide whether to ASK)."""
     if _action_name(step) not in ("click", "dblclick") or step.get("branch"):
         return False
     match = re.match(r"^Click “(.+)”$", _action_title(step))
-    return bool(match and _DISMISS_CLICK.match(match.group(1).strip()))
+    return bool(match and _DISMISS_CLICK.match(match.group(1).strip())) or _judged_closes_notice(step)
 
 
 _FINISHES_A_PANEL = re.compile(r"^(done|ok|apply|save|create|confirm|select|set)\b", re.I)
@@ -469,6 +488,19 @@ def _is_irreversible(step: dict[str, Any]) -> bool:
     return step.get("consequence") == "irreversible" or bool(step.get("destructive")) or bool(bundle.get("destructive"))
 
 
+def _must_be_proven(step: dict[str, Any]) -> bool:
+    """Whether a step needs an agreed check before Approve. What a model judged or the person answered beats the flag the
+    button's words set at build time: a click judged to only open a box (GitHub's "Delete this repository") is not asked
+    to prove "was deleted" (EZ-67). The step's own `consequence` (which already reads the judgement) still counts."""
+    from conxa_compile.compiler.action_semantics import judged_irreversible
+    from conxa_compile.editor.step_view import skill_step_for_destructive_check
+
+    judged = judged_irreversible(skill_step_for_destructive_check(step))
+    if judged is False and _action_name(step) != "outcome_fork" and step.get("consequence") != "irreversible" and not step.get("destructive"):
+        return False
+    return _is_irreversible(step)
+
+
 def irreversible_without_proof(doc: dict[str, Any]) -> list[str]:
     """Keys of the steps that cannot be undone and whose completion check nobody has agreed to or tested.
     The "How can we tell it worked?" question cannot be assumed or deferred while this list is not empty, and
@@ -479,9 +511,30 @@ def irreversible_without_proof(doc: dict[str, Any]) -> list[str]:
     steps = _steps(doc)
     if not any(isinstance((s.get("validation") or {}).get("effect"), dict) for s in steps):
         return []
-    keys = step_keys(steps)
-    return [keys[i] for i, s in enumerate(steps)
-            if _is_irreversible(s) and not has_real_proof((s.get("validation") or {}).get("effect"), strict=True)]
+    return [k for k, s in _proof_steps(steps)
+            if _must_be_proven(s) and not has_real_proof((s.get("validation") or {}).get("effect"), strict=True)]
+
+
+def _proof_steps(steps: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    """(key, step) for every top-level step and for each step of a popup option that will run: the approved one (a
+    consequential option only once the author approved it). An option nobody will pick is not something to prove (EZ-70c)."""
+    out: list[tuple[str, dict[str, Any]]] = []
+    for key, step in zip(step_keys(steps), steps):
+        out.append((key, step))
+        fork = step.get("outcome_fork") if isinstance(step.get("outcome_fork"), dict) else {}
+        for s, state in enumerate(fork.get("states") or []):
+            policy = (state.get("policy") or {}) if isinstance(state, dict) else {}
+            if policy.get("mode") != "auto":
+                continue
+            for o, opt in enumerate(state.get("options") or []):
+                if not isinstance(opt, dict) or opt.get("id") != policy.get("option_id"):
+                    continue
+                if opt.get("role") == "consequential" and not policy.get("author_approved"):
+                    continue
+                for j, child in enumerate(opt.get("steps") or []):
+                    if isinstance(child, dict):
+                        out.append((body_address(key, f"outcome_fork.states[{s}].options[{o}].steps[{j}]"), child))
+    return out
 
 
 def proof_question(doc: dict[str, Any]) -> dict[str, Any] | None:
@@ -490,8 +543,7 @@ def proof_question(doc: dict[str, Any]) -> dict[str, Any] | None:
     unproven = irreversible_without_proof(doc)
     if not unproven:
         return None
-    steps = _steps(doc)
-    name = step_name(steps[step_keys(steps).index(unproven[0])])
+    name = step_name(dict(_proof_steps(_steps(doc)))[unproven[0]])
     return _question(
         "done_when", "done_when", "How can we tell it worked?",
         f"\u201c{name}\u201d can\u2019t be undone, and nothing yet shows that it worked. Type a few words you see on the "
@@ -611,6 +663,22 @@ def _before_typing(steps: list[dict[str, Any]], i: int, words: str) -> bool:
     return False
 
 
+def _shown_after_step(doc: dict[str, Any], step: dict[str, Any], where: str, words: str, memo: dict[str, Any]) -> bool:
+    """Whether ``words``, brought up by the step ``where``, are still on the saved page taken after ``step``. Words a box
+    showed after an earlier press and that are gone once a later one closes it ("permanently remove" in GitHub's delete
+    box) are not proof for that later step: the run would never see them (EZ-72, EZ-43). True when this step is the one
+    that brought them up, or when there is no recording or saved page to read (the old offer stays)."""
+    events, texts = memo.get("events"), memo.get("texts") or {}
+    steps = _steps(doc)
+    mine = next((k for k, s in zip(step_keys(steps), steps) if s is step), None)
+    src = step.get("source_event")
+    if not events or mine is None or mine == where or not isinstance(src, int):
+        return True
+    at = next((i for i, e in enumerate(events) if (e.get("extras") or {}).get("sequence") == src), None)
+    page = next((h for e in events[at:] if (h := str((e.get("snapshot") or {}).get("dom_hash") or ""))), "") if at is not None else ""
+    return not page or not texts.get(page) or _words_in(words) in texts[page]
+
+
 def _offerable(doc: dict[str, Any], step: dict[str, Any], a: dict[str, Any], memo: dict[str, Any]) -> bool:
     """Whether a check the compiler wrote may be offered as "it worked". A web-address check on a step the recording saw
     stay on its address can only fail (BUILD-117 (1), the rule second_opinion.py now builds by; a workflow built before
@@ -626,7 +694,10 @@ def _offerable(doc: dict[str, Any], step: dict[str, Any], a: dict[str, Any], mem
             return False
     if a.get("type") == "text_present":
         words = str(a.get("target") or a.get("text") or a.get("value") or "")
-        if words and "{{" not in words and step_where_words_appear(doc, words, memo=memo) in ("", ALREADY_SHOWN):
+        where = step_where_words_appear(doc, words, memo=memo) if words and "{{" not in words else None
+        if where in ("", ALREADY_SHOWN):
+            return False
+        if where and not _shown_after_step(doc, step, where, words, memo):
             return False
         # Words the person typed earlier are their data: another run shows other words (T-BUG-21).
         typed = " ".join(str(s.get("value")) for s in _steps(doc)
@@ -701,7 +772,7 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
                 if recorded is not None and not words:
                     continue  # words nobody saw typed cannot be proven on the screen; no recording given keeps the old offer
                 where = step_where_words_appear(doc, words, memo=memo) if words else None
-                if where == "" or where == ALREADY_SHOWN:
+                if where == "" or where == ALREADY_SHOWN or typed_in_workflow(doc, words, skip=iid):
                     continue
                 choices.append({"id": f"input:{iid}", "label": f"The screen shows what you typed for “{_humanize(iid)}”",
                                 "detail": "Tick this only if the last screen shows it. A form that only says it was received will not.", "selected": False})
@@ -710,7 +781,7 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
 
 # Kinds whose body quotes raw typed values, and choice labels that are page text or value names:
 # those are never sent to a model, never reworded. Everything else may have its wording rewritten.
-_NO_REWORD_KINDS = {"dropped_value", "test_followup", "input_check"}
+_NO_REWORD_KINDS = {"dropped_value", "test_followup", "input_check", "prefilled"}
 _QUOTED = re.compile(r"“[^”]+”")
 
 
@@ -723,6 +794,8 @@ def situation_sig(q: dict[str, Any]) -> str:
     parts: list[Any] = [q.get("kind"), [str(c.get("id")) for c in q.get("choices") or []], list(q.get("step_keys") or [])]
     if q.get("kind") in _NO_REWORD_KINDS:
         parts.append(q.get("body"))
+    if q.get("kind") == "prefilled":   # an old tick must never land on another dropdown after a re-record
+        parts.append([(it.get("label"), it.get("value")) for it in q.get("items") or []])
     return hashlib.sha1(json.dumps(parts, default=str).encode("utf-8")).hexdigest()[:16]
 
 
@@ -1307,6 +1380,29 @@ def generate_questions(
                 step_keys_=[keys[i]], binding=binding,
             ))
 
+    # 3c' ─ EZ-64b: the same words typed into the same box twice, as two separate typings. Only the person decides whether
+    #      the second one stays; a repeated typing is never dropped silently.
+    seen_typing: dict[tuple[str, str], int] = {}
+    typing_asked: set[tuple[str, str]] = set()
+    for i, s in enumerate(steps):
+        value = str(s.get("value") or "")
+        if _action_name(s) not in ("type", "fill") or not value or "{{" in value or not s.get("target"):
+            continue
+        box = json.dumps(s.get("target"), sort_keys=True, default=str)
+        if seen_typing.setdefault((box, value), i) == i or (box, value) in typing_asked:
+            continue
+        typing_asked.add((box, value))  # one question for this repeat, not one for each later typing
+        out.append(_question(
+            "repeat_typed", f"repeat_typed:{keys[i]}", f"You typed “{value}” into the same box twice. Keep both?",
+            "The recording shows the same words typed twice into one box. Every run would type them twice, which can "
+            "leave them doubled up in the box.",
+            [
+                {"id": "both", "label": "Keep both", "detail": "Type it twice on every run, as recorded."},
+                {"id": "one", "label": "Keep one", "detail": "Type it once. This second typing is removed."},
+            ],
+            step_keys_=[keys[i]],
+        ))
+
     # 3d ─ a step acting on a record the run names: what if that record is not on the page? Asked once per record: the
     #      steps on one row (Edit, type, Save) all meet the same missing row, so one answer covers them all.
     missing_seen = 0
@@ -1333,6 +1429,41 @@ def generate_questions(
                 {"id": "fail", "label": "Stop and show an error", "detail": "Treat a missing item as a problem."},
             ],
             step_keys_=[keys[j] for j in row_steps],
+        ))
+
+    # 1a ─ dropdowns a dialog's form had already filled that the person never used (EZ-87): the page may fill in
+    #      something else next time (a last-used space). One question; code adds a step only for what is ticked.
+    #      Named by the recorded send, not by step key, so it still holds when that send is moved into a repeated list.
+    found: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    everywhere = [x for s in steps for x in (s, *(b for _, body in child_step_lists(s) for b in body if isinstance(b, dict)))]
+    have = {str((h.get("choice") or {}).get("group_label")) for s in everywhere
+            if isinstance(h := s.get("handler_hints"), dict) and (h.get("choice") or {}).get("kind") == "shown"}
+    for s in everywhere:
+        event = s.get("source_event")
+        seen = (look(s) or {}).get("extras") or {}
+        # Without the box's name a step cannot be placed before the person's own picks, so it is not asked.
+        for p in ((seen.get("dialog_pickers") or []) if seen.get("dialog_ref") else []):
+            if not (isinstance(p, dict) and p.get("element") and not p.get("engaged") and event is not None):
+                continue
+            label = str(p.get("label") or "").strip(" *:\u2009\u00a0")
+            value = str(p.get("value") or "")
+            if label and value and label not in have:
+                found.setdefault((label, value), []).append(
+                    {"event": event, "picker": {"label": label, "value": value, "element": p["element"],
+                                                **({"button": True} if p.get("kind") == "button" else {})}})
+    if found:
+        items = [{"ref": str(n), "label": label, "value": value, "at": at}
+                 for n, ((label, value), at) in enumerate(found.items())]
+        out.append(_question(
+            "prefilled", "prefilled", "The page had already filled these in. Which must be set every time?",
+            "You didn\u2019t pick them yourself, and next time the page may fill in something else, such as the one used last. "
+            "Tick each one that must be what you see here. Leave them all unticked if none.",
+            [c for it in items for c in (
+                {"id": it["ref"], "label": f"{it['label']}: always {_quoted(it['value'])}",
+                 "detail": "Checked and set before the form is sent. If it can\u2019t be set, the run stops."},
+                {"id": f"ask:{it['ref']}", "label": f"{it['label']}: different each time",
+                 "detail": "Whoever runs it says which one."})],
+            multi=True, items=items, event_ids=sorted({a["event"] for it in items for a in it["at"]}),
         ))
 
     # 1b ─ popups that need a decision (outcome forks): never answered silently.
@@ -1365,17 +1496,21 @@ def generate_questions(
     # 4 ─ pop-ups the recorder saw but only a person can classify.
     for i, s in enumerate(steps):
         seen = isinstance(s.get("optional_hint"), dict) and s["optional_hint"]
-        if (seen or is_dismiss_click(s)) and not is_own_panel(steps, i):
+        dismiss = is_dismiss_click(s)
+        if (seen or dismiss) and not is_own_panel(steps, i):
             name = step_name(s)
+            seen = seen and not dismiss  # a "close it" click is always asked "every time, or only sometimes?" (EZ-76)
             out.append(_question(
                 "popup", f"popup:{keys[i]}",
                 f"A small window popped up at “{name}”. Should it be closed whenever it shows up?" if seen
-                else f"“{name}” closes something. Should it be skipped when that is not there?",
+                else f"Does “{name}” appear every time, or only sometimes?",
                 "You saw it while recording. Only you know if it appears every time or only sometimes." if seen
-                else "A pop-up or banner often shows only the first time. If it is missing next time and this step is required, the run fails.",
+                else "A pop-up, tour or banner often shows only the first time. If it is missing next time and this step is required, the run fails.",
                 [
-                    {"id": "dismiss", "label": "Yes, close it if it shows up", "detail": "If it’s there it gets closed. If not, it carries on."},
-                    {"id": "once", "label": "No, that only happened once", "detail": "Keep it as a normal step."},
+                    {"id": "dismiss", "label": "Yes, close it if it shows up" if seen else "Only sometimes",
+                     "detail": "If it’s there it gets closed. If not, it carries on."},
+                    {"id": "once", "label": "No, that only happened once" if seen else "Every time",
+                     "detail": "Keep it as a normal step."},
                 ],
                 step_keys_=[keys[i]],
             ))
@@ -1459,6 +1594,21 @@ def _words_in(text: str) -> str:
 
 
 ALREADY_SHOWN = "already-shown"  # never a step key (those are a hash and #n)
+
+
+def typed_in_workflow(doc: dict[str, Any], words: str, skip: str | None = None) -> bool:
+    """Whether ``words`` sit whole inside something the workflow types that is not their own source: another input's
+    recorded value or a fixed typed text. A value that is exactly ``words`` is their own source (the search term "acme"
+    shown as "Acme Corp" is real proof) and never counts. Seeing them after the step says nothing about whether it worked
+    when another value holds them: the label "QA-EZ" is inside the ticket title "QA-EZ-F-W8b ...", so a ticket with no
+    label still shows it (EZ-64). ``skip`` is the input being checked. A file path or a web address is never page text."""
+    needle = _words_in(words)
+    if not needle:
+        return False
+    typed = [str(i.get("default") or "") for i in doc.get("inputs") or []
+             if isinstance(i, dict) and str(i.get("id")) not in (skip, "file_path") and not re.match(r"\s*https?://", str(i.get("default") or ""))]
+    typed += [str(s.get("value") or "") for s in _steps(doc) if _action_name(s) in ("fill", "type") and "{{" not in str(s.get("value") or "{{")]
+    return any(_words_in(t) != needle and re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", _words_in(t)) for t in typed)
 
 
 def _press_time_text(ev: dict[str, Any]) -> str:
@@ -1945,6 +2095,17 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                 ops.append({"op": "patch", "step_key": keys[0], "patch": {"value": token}})
         return ops, "Whoever uses it still fills it in"
 
+    if kind == "repeat_typed":
+        # EZ-64b: the second typing (and the click just before it, when there is one) goes only on the person's "Keep one".
+        if answer.get("choice") == "one":
+            order = step_keys(_steps(doc))
+            if keys[0] in order:
+                i = order.index(keys[0])
+                # Only the typing: the click before it may have done something else, and a spare click is harmless.
+                ops.append({"op": "delete_step", "step_key": keys[0]})
+            return ops, "Types it once, the first time"
+        return ops, "Types it every time, as recorded"
+
     if kind == "skip_when_empty":
         if answer.get("choice") == "skip":
             ops.append({"op": "patch", "step_key": keys[0], "patch": {"run_if": {"input": question["binding"], "op": "not_empty"}}})
@@ -1990,6 +2151,33 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                         "message": "Please do the robot check (for example tick “I’m not a robot”), then continue."})
             return ops, "A person does the robot check each time"
         return ops, "Left out: the workflow skips the robot check"
+
+    if kind == "prefilled":
+        selected = set(answer.get("selected") or [])
+        # A name another input already has would silently share its value: each ticked dropdown gets a free one.
+        taken = {str(r.get("id") or "").lower() for r in doc.get("inputs") or [] if isinstance(r, dict)}
+        taken |= {m.lower() for m in re.findall(r"\{\{(\w+)\}\}", json.dumps(_steps(doc), default=str))}
+        at: dict[Any, list[dict[str, Any]]] = {}
+        said = []
+        for it in question.get("items") or []:
+            each_run = f"ask:{it['ref']}" in selected      # beats "always" when both are ticked
+            if not (each_run or it["ref"] in selected):
+                continue
+            said.append(f"Asks for {it['label']} each time" if each_run
+                        else f"Always sets {it['label']} to {_quoted(it['value'])}")
+            extra: dict[str, Any] = {}
+            if each_run:
+                base = name = _snake_case(it["label"]) or "choice"
+                n = 2
+                while name in taken:
+                    name, n = f"{base}_{n}", n + 1
+                taken.add(name)
+                extra = {"input": name}
+            for a in it["at"]:
+                at.setdefault(a["event"], []).append({**a["picker"], **extra})
+        if at:
+            ops.append({"op": "add_shown_values", "at": [{"event": e, "pickers": p} for e, p in at.items()]})
+        return ops, "; ".join(said) or "Left to the page"
 
     if kind == "chosen_values":
         selected = set(answer.get("selected") or [])
@@ -2137,6 +2325,7 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         by_step: dict[str, dict[int, bool]] = {}
         # New text checks for ticked inputs: (step key the words appeared after, or None to put it at the end, check).
         pending: list[tuple[str | None, dict[str, Any]]] = []
+        not_proof: list[str] = []  # ticked inputs whose words the workflow types elsewhere too (EZ-64)
         for cid in sorted(selected):
             if cid.startswith("effect:"):
                 # Agreeing to the completion checks the compiler built from the recording (Proof of Done).
@@ -2148,6 +2337,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                 # Fixed by a later answer: check the recorded words. An input that no longer exists would be required
                 # by the built workflow while the person is told it has none (WF-3 A: {{search_term_2}}).
                 target = "{{" + iid + "}}" if iid in declared else str((question.get("recorded") or {}).get(iid) or "")
+                if target and typed_in_workflow(doc, str((question.get("recorded") or {}).get(iid) or ""), skip=iid):
+                    not_proof.append(iid)
+                    target = ""
                 if target:
                     # The words belong on the step that brought them up (a modal's values are gone by the last
                     # click that closes it); the end only when there is no recording to read.
@@ -2183,7 +2375,7 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         # Typed words go on the step that brought them up on screen while recording; only words no saved page shows
         # are checked at the end, and the receipt says so.
         custom_key = (step_where_words_appear(doc, custom) if custom else None)
-        already = custom_key == ALREADY_SHOWN
+        already = custom_key == ALREADY_SHOWN or (bool(custom) and typed_in_workflow(doc, custom))
         custom_key = None if already else custom_key
         custom_unseen = custom_key == ""
         custom_key = custom_key or end_key
@@ -2248,18 +2440,33 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
             # Typed words are how the person knows a step that cannot be undone worked: that is its proof (owner, 2026-12-11).
             words = re.findall(r"[^\W_]+", re.sub(r"\{\{\w+\}\}", " ", custom).lower())
             if words:
-                ops.extend({"op": "add_typed_proof", "step_key": k, "words": words} for k in irreversible_without_proof(doc))
-        labels = [c["label"] for c in question.get("choices") or [] if c["id"] in selected]
+                # Only the last step that cannot be undone, up to where the words showed: the words are what the screen says once
+                # everything has worked, so an earlier opener (a box that asks "are you sure?") can never show them (EZ-67).
+                unproven = irreversible_without_proof(doc)
+                shown = order.index(custom_key) if custom_key in order else len(order)
+                # A body address (EZ-70c) sits where its parent top-level step sits in the order.
+                pos = {k: order.index(split_body_address(k)[0]) for k in unproven if split_body_address(k)[0] in order}
+                before = [k for k in unproven if k in pos and pos[k] <= shown]
+                # EZ-84: a ticked recorded check already counts as agreed proof, so nothing is "unproven"; the typed words must
+                # still become a check, or the Create step is judged only by the recording's own (longer) toast words.
+                agreed = [k for k in order[:shown + 1] if k in keyed and _must_be_proven(keyed[k])]
+                # A rebuild may judge that step undoable: the step whose recorded check the person ticked still takes the words.
+                ticked_steps = [k for k in order if f"effect:{k}" in selected]
+                target = (before or unproven or agreed or ticked_steps or [None])[-1]
+                if target:
+                    ops.append({"op": "add_typed_proof", "step_key": target, "words": words})
+        labels = [c["label"] for c in question.get("choices") or [] if c["id"] in selected and c["id"][len("input:"):] not in not_proof]
+        labels.extend(f"I didn’t add a check for {_humanize(i)}: its words are also inside something else you typed, so seeing "
+                      "them can’t tell whether it worked. Tell me words that only show once it’s done" for i in not_proof)
         if already:
-            labels.append(f"I didn’t add “{custom}” as a check: it was already on the screen before that part ran, so "
+            labels.append(f"I didn’t add “{custom}” as a check: it was already on the screen before that part ran or is part of what you typed, so "
                           "seeing it can’t tell whether it worked. Tell me words that only show once it’s done")
         elif after_fork:
             labels.append(f"I can’t check “{custom}” yet: it shows after the answer to the popup at the end, and a "
                           "check can’t go there. A test will show whether it appears")
         elif custom and custom_unseen:
-            labels.append(f"Added: you see “{custom}” on the screen at the very end. I didn’t see these words while you "
-                          "recorded (the recording may have stopped before they showed), so the first test will tell. "
-                          "If they show up earlier, tell me after which step")
+            labels.append(f"Added: you see “{custom}” on the screen at the very end. I couldn’t find these words on the pages "
+                          "saved while you recorded, so the first test will tell. If they show up earlier, tell me after which step")
         elif custom:
             where = step_name(keyed[custom_key]) if custom_key and custom_key != end_key else ""
             labels.append(f"You see “{custom}” on the screen" + (f" after “{where}”" if where else ""))

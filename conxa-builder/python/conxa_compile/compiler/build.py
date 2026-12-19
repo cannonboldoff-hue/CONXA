@@ -65,6 +65,8 @@ from conxa_compile.compiler.stable_hash import compute_stable_hash, stable_hash_
 from conxa_compile.llm import model_ledger
 from conxa_compile.compiler.second_opinion import (
     apply_effect_judgements,
+    check_effects,
+    popup_option_steps,
     apply_second_opinion,
     archive_flagged_steps,
     rename_binding_in_step,
@@ -749,7 +751,8 @@ def _build_assertions(
             timeout_ms=wf_timeout,
             required=True,
         ))
-    elif classified_effect == "dialog_closed":
+    elif classified_effect == "dialog_closed" and post_condition.get("document") != "left":
+        # (A page that was left took the box with it, and the next one may keep a hidden box of the same kind: EZ-95.)
         # The click closed a box: it must be gone (the runtime only counts this as proof when it was there before).
         closed_sig = str((ev.get("dialog_context") or {}).get("container_signal") or "")
         if closed_sig:
@@ -1545,7 +1548,8 @@ def _build_step(
     pipeline_candidate = str(semantic.get("llm_intent") or "").strip()
     if pipeline_candidate and pipeline_candidate != intent:
         semantic["intent_candidate"] = pipeline_candidate
-    if str((ev.get("extras") or {}).get("form_method") or "") == "get":
+    # Not when the recording saw it send a change: a page's script can create something from a form marked "get" (EZ-86).
+    if _only_changes_address(ev):
         semantic["get_form_submit"] = True   # a GET form only changes the address, so it can be undone (owner, 2026-12-11)
     if undoable_by_effect(ev, policy):
         semantic["undoable_effect"] = True   # a download, plain link or menu opener (owner, 2026-12-13)
@@ -1618,6 +1622,9 @@ def _build_step(
     # outlives compilation.
     if isinstance(ev.get("dialog_context"), dict):
         signals = {**signals, "dialog_context": ev["dialog_context"]}
+    facts = _click_facts(ev)
+    if facts:
+        signals = {**signals, "click_facts": facts}
     value, input_binding = _derive_input_binding(ev, policy)
     # Multiple-choice controls (radio/select/ARIA radiogroup/listbox -- checkbox groups are
     # handled separately by collapse_choice_group_runs, a post-pass below since one group spans
@@ -2195,14 +2202,32 @@ def bind_suggestion_picks(steps: list[SkillStep], events: list[dict[str, Any]]) 
     by_seq = {(e.get("extras") or {}).get("sequence"): e for e in events}
     bound = {s.source_event: s.input_binding for s in steps
              if s.input_binding and s.value == "{{" + s.input_binding + "}}"}
+
+    def fixed_words_ok(seq: Any) -> bool:
+        """The box was typed in with a fixed text the pick can follow: at least 3 letters (the recorder's own minimum), not
+        a secret, not an email address that can belong to someone."""
+        from conxa_compile.compiler.selector_filters import has_personal_email
+
+        typed = by_seq.get(seq) or {}
+        raw = (typed.get("action") or {}).get("value")
+        secret = "REDACTED" in str(raw) or str((typed.get("semantic") or {}).get("input_type") or "").lower() == "password"
+        return isinstance(raw, str) and len(raw.strip()) >= 3 and not secret and not has_personal_email(raw)
+
     for i, step in enumerate(steps):
         ev = by_seq.get(step.source_event) or {}
         extras = ev.get("extras") or {}
         name = bound.get(extras.get("suggestion_of"))
         if name and _step_action_name(step) == "click" and "{{" not in json.dumps(step.identity_bundle.model_dump(mode="json")):
             step.handler_hints.suggestion_input = name
-        elif i and bound.get(steps[i - 1].source_event) and _enter_picks_suggestion(ev, by_seq.get(steps[i - 1].source_event) or {}, step):
-            step.handler_hints.suggestion_input = bound[steps[i - 1].source_event]
+        elif i and _enter_picks_suggestion(ev, by_seq.get(steps[i - 1].source_event) or {}, step):
+            # A bare Enter sent before the list loads picks nothing (EZ-74), whether the typed words are an input or a fixed
+            # text. Only a flag is kept: the words are read from the typing step when the package is built, so they never
+            # go stale and a typed value is never copied here.
+            before = steps[i - 1]
+            name = bound.get(before.source_event)
+            if name or fixed_words_ok(before.source_event):
+                step.handler_hints.suggestion_input = name or ""
+                step.handler_hints.suggestion_after_typed = True
 
 
 def _enter_picks_suggestion(ev: dict[str, Any], typed_ev: dict[str, Any], step: SkillStep) -> bool:
@@ -2337,6 +2362,32 @@ def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]])
     return done
 
 
+def _only_changes_address(ev: dict[str, Any]) -> bool:
+    extras = ev.get("extras") or {}
+    return str(extras.get("form_method") or "") == "get" and not extras.get("sent_routes")
+
+
+def _is_practice(page_urls: list[str]) -> bool:
+    from conxa_compile.practice import replay  # noqa: PLC0415
+
+    return not replay.capturing() and any(replay.demo_for(u) for u in page_urls)
+
+
+def _click_facts(ev: dict[str, Any]) -> dict[str, Any]:
+    """What the recording saw about a press, for the model that judges whether it can be undone: the form it submits,
+    the data-changing requests it sent and the box it sat in (title and button names only, never the message)."""
+    extras, box = ev.get("extras") or {}, ev.get("dialog_context") or {}
+    facts: dict[str, Any] = {}
+    if extras.get("form_method") in ("get", "post"):
+        facts["form_method"] = extras["form_method"]
+    if extras.get("sent_routes"):
+        facts["requests_sent"] = extras["sent_routes"]
+    if box:
+        buttons = [str(b.get("name") or "")[:60] for b in box.get("buttons") or [] if isinstance(b, dict)]
+        facts["box"] = {"title": str(box.get("title") or "")[:80], "buttons": [b for b in buttons if b][:8]}
+    return facts
+
+
 def _mark_choose_file_presses(events: list[dict[str, Any]], session_root: Path) -> None:
     """Mark each file pick that sent nothing and the later press that sent its files (effects.choose_file_presses), so
     the pick is built as "choose the files" and the press carries the upload's checklist. Reads the recorder's request
@@ -2355,6 +2406,10 @@ def _mark_choose_file_presses(events: list[dict[str, Any]], session_root: Path) 
             seen = sent_in(i)
             if seen is not None:
                 ev["extras"] = {**(ev.get("extras") or {}), "sent_mutating_request": seen}
+    from conxa_compile.compiler.effects import click_routes
+
+    for i, routes in click_routes(events, log).items():
+        events[i]["extras"] = {**(events[i].get("extras") or {}), "sent_routes": routes}
     pairs = choose_file_presses(events, log)
     for ev in events:
         seq = (ev.get("extras") or {}).get("sequence")
@@ -2901,6 +2956,7 @@ def _review_inputs(
         line = (understanding_ctx or {}).get("summary_by_event", {}).get(str(step.source_event))
         if line:
             item["summary"] = line
+        item.update(step.signals.get("click_facts") or {})
         causes = _next_effect_cause(steps, i)
         if causes:
             item["causes"] = causes
@@ -3010,6 +3066,8 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         rows = raw.get("shape") == "rows"   # a whole table or list, not one value
         if rows:
             spec = {"source": "text", "shape": "rows", "max_rows": 50}
+            if isinstance(raw.get("recorded_rows"), int) and raw["recorded_rows"] > 0:
+                spec["recorded_rows"] = raw["recorded_rows"]   # the count at the pick; a run that reads fewer is flagged (EZ-51)
             # Link-buttons the person pressed while picking the list (Read, Borrow): the read keeps those columns (EZ-53).
             marked = [str(t)[:60] for t in (raw.get("button_classes") or []) if isinstance(t, str) and t.strip()][:4]
             if marked:
@@ -3357,7 +3415,9 @@ def _apply_second_opinion(
         # Joining changes the number of steps, so the caller does it with the recorded events beside it (BUILD-25 f).
         if extras_out is not None:
             extras_out["date_groups"] = [f for f in findings if f.get("kind") == "group_steps"]
-        if apply_effect_judgements(steps, (extras_out or {}).get("effects") or []):
+        judged = apply_effect_judgements(steps, (extras_out or {}).get("effects") or [])
+        # A practice demo never calls a model: an unanswered second question would mark its presses irreversible.
+        if (0 if _is_practice(page_urls) else check_effects(steps)) or judged:
             # `consequence` was set per step before the model judged anything; read the judgement into it now so
             # the editor, the questions and the dry run all see what the model decided. Never the address.
             from conxa_compile.editor.step_view import skill_step_for_destructive_check  # noqa: PLC0415
@@ -3366,6 +3426,9 @@ def _apply_second_opinion(
             for step in steps:
                 if isinstance(step.signals, dict) and isinstance((step.signals.get("semantic") or {}).get("effect_judgement"), dict):
                     step.consequence = classify_consequence(skill_step_for_destructive_check(step.model_dump(mode="json")), policy)
+                for body in popup_option_steps(step):
+                    if isinstance((body.get("signals") or {}).get("semantic"), dict) and body["signals"]["semantic"].get("effect_judgement"):
+                        body["consequence"] = classify_consequence(skill_step_for_destructive_check(body), policy)
             if rejudge is not None:
                 rejudged = rejudge(steps)
         # A click that is part of choosing a date is not also an optional popup or noise: turning it into one first

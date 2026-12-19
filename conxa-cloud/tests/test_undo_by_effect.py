@@ -120,3 +120,9 @@ def test_today_at_eleven_is_one_run_on_today():
     once = run_chat.once_if_asked(reply, "schedule Date for 01/20/2026 today at 11:00 AM", now)
     assert once["cron"] == "0 11 13 12 *" and once["when"] == "once, on 13 December 2026 at 11:00"
     assert run_chat.once_if_asked(reply, "every day at 11, starting today", now) is reply
+
+
+def test_a_press_that_sent_a_change_is_judged_by_the_model_not_the_rule_ez88():
+    # EZ-88: a box or menu opener, or a download, that the recording saw send a data-changing request is not "undoable by effect".
+    assert undoable_by_effect(_click("Show actions", "expansion", tag="button", sent_routes=["POST /items"]), POLICY) is False
+    assert undoable_by_effect(_click("CSV (.zip)", caused_download=True, sent_routes=["POST /export"]), POLICY) is False

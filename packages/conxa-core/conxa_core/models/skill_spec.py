@@ -310,6 +310,9 @@ class HandlerHints(BaseModel):
     repeat_count: int = 1
     # A click on a suggestion shown right after typing: at run time, the one option containing this input's value.
     suggestion_input: str = ""
+    # An Enter that picked an offered option right after typing (EZ-74): the pick words are whatever the step just before it
+    # types, read when the package is built (skill_package_builder_saved_skill._follow_typed_pick). Nothing typed is stored here.
+    suggestion_after_typed: bool = False
     # Dispatch-by-control-kind seam (03-replay-algorithm.md §5): "" means the handler dispatches
     # purely by action type, as every action does today. "date_picker" was the first populated
     # value — set by compiler/date_picker.py when a click run collapses into a date_pick step

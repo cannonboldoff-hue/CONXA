@@ -34,10 +34,18 @@ _APPLY_STALE_S = 60.0
 _ASKED_BEFORE_COMPILE = {"upload", "chosen_values"}
 # Kinds an earlier answer is replayed onto: built from the document as compiled, before replay changes it.
 # Safety questions whose answer is kept across "Build again" while the question is the same one about the same step.
-_CARRIED_SAFETY = frozenset({"confirm", "confirm_row"})
+_CARRIED_SAFETY = frozenset({"confirm", "confirm_row", "prefilled"})
 _REPLAY_KINDS = frozenset({"upload", "confirm", "popup", "fork", "fork_then", "known_popup"})
 # Kinds built afterwards from the document replay left, so their bindings and step keys are current.
-_REOPENED_KINDS = frozenset({"repeat_rows", "confirm_row", "pick_match", "values", "relative_date", "skip_when_empty", "missing_item", "output", "done_when", "dropped_value", "coverage", "unsupported", "human_check"})
+_REOPENED_KINDS = frozenset({"repeat_rows", "confirm_row", "pick_match", "values", "relative_date", "skip_when_empty", "missing_item", "output", "done_when", "dropped_value", "coverage", "unsupported", "human_check", "prefilled"})
+
+
+def _step_count(doc: dict[str, Any]) -> int:
+    """Every step, repeated lists' bodies included."""
+    from conxa_core.models.step_identity import child_step_lists
+
+    steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    return len(steps) + sum(len(body) for s in steps for _, body in child_step_lists(s))
 
 
 def _thread(workflow_id: str) -> str:
@@ -567,7 +575,9 @@ class CompileFlowMixin:
             # What the workflow does with tabs, counted from its own steps: the recap may not talk about a tab it never opens.
             "tabs": {"opened": sum(1 for s in steps if clarify._action_name(s) == "tab_open"),
                      "switched": sum(1 for s in steps if clarify._action_name(s) == "tab_switch")},
-            "unsure_steps": [f"“{n}”" for n in uncertain_names],
+            # A name that already ends in a quote ("Choose in “Team-managed…”") is not wrapped again: the doubled quote
+            # made every recap answer fail the plain-words check (EZ-77).
+            "unsure_steps": [n if n.endswith("”") else f"“{n}”" for n in uncertain_names],
             "similar_not_asked": sum(limits.values()) if limits else 0,
             "assumed": [str(a.get("title")) for a in assumptions if isinstance(a, dict) and a.get("title")][:3],
             "coverage_gap": str(coverage.get("note") or "") if coverage.get("ok") is False else "",
@@ -1144,9 +1154,11 @@ class CompileFlowMixin:
         if doc is None:
             raise _CommandError("skill_not_found", "Compile this workflow first.")
         typed_words = answer.get("custom_text") if question["kind"] == "done_when" else None
-        if typed_words and clarify.step_where_words_appear(doc, typed_words) == clarify.ALREADY_SHOWN:
-            # A refused answer is no answer: the question stays open for other words (EZ-04).
-            why = (f"“{typed_words}” was already on the screen before that part ran, so it can’t tell whether it "
+        if typed_words and (clarify.step_where_words_appear(doc, typed_words) == clarify.ALREADY_SHOWN
+                            or clarify.typed_in_workflow(doc, typed_words)):
+            # A refused answer is no answer: the question stays open for other words (EZ-04). Words inside what the
+            # workflow types itself (a title) are on the screen whether or not the step worked (EZ-64).
+            why = (f"“{typed_words}” was already on the screen before that part ran or is part of what you typed, so it can’t tell whether it "
                    "worked. Type words that only show once it’s done"
                    + ("." if question.get("needs_proof") else ", or leave the box empty."))
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
@@ -1645,6 +1657,21 @@ class CompileFlowMixin:
                                      "patch": {"value": op["message"], "semantic_description": "A person does the robot check"}}, rid)
                 self._log_edit("insert_step", skill_id, before, source="clarify", proposal_id=None)
                 added += 1
+            elif kind == "add_shown_values":
+                # No command door of its own: only the person's ticks on "The page had already filled these in" get here.
+                import copy
+
+                from conxa_compile.editor.workflow_mutations import add_shown_value_steps
+
+                doc = read_skill(skill_id) or {}
+                self._push_undo(skill_id, copy.deepcopy(doc))
+                try:
+                    new_doc = add_shown_value_steps(doc, op["at"])
+                except ValueError as exc:
+                    raise _CommandError(str(exc), "That dropdown could not be set up. Record the form again and pick it yourself.") from exc
+                added += _step_count(new_doc) - _step_count(doc)
+                write_skill(skill_id, new_doc)
+                self._log_edit("add_shown_values", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "set_fork_policy":
                 self.cmd_set_fork_policy(
                     {"skill_id": skill_id, "step_index": index_of(op["step_key"]), "state_id": op["state_id"],
@@ -1666,12 +1693,15 @@ class CompileFlowMixin:
                 # No command door of its own: only the words the person typed under "How can we tell it worked?" get here.
                 import copy
 
+                from conxa_compile.editor.step_path import split_body_address
                 from conxa_compile.editor.workflow_mutations import add_typed_proof
 
                 doc = read_skill(skill_id) or {}
                 self._push_undo(skill_id, copy.deepcopy(doc))
                 try:
-                    write_skill(skill_id, add_typed_proof(doc, index_of(op["step_key"]), list(op.get("words") or [])))
+                    # A step inside a popup choice is addressed as its parent plus the way down to it (EZ-70c).
+                    parent, body = split_body_address(op["step_key"])
+                    write_skill(skill_id, add_typed_proof(doc, index_of(parent), list(op.get("words") or []), body_path=body))
                 except ValueError as exc:
                     raise _CommandError(str(exc), "The step changed since this was asked, so its check could not be set.") from exc
                 self._log_edit("add_typed_proof", skill_id, before, source="clarify", proposal_id=None)

@@ -3,7 +3,10 @@ label is offered but never pre-ticked, and a step that left the page derives not
 
 from __future__ import annotations
 
-from conxa_compile.compiler.state_validation import merge_dom_diff_evidence
+import pytest
+
+from conxa_compile.compiler.build import _build_assertions, _build_validation
+from conxa_compile.compiler.state_validation import capture_state_snapshot, compare_state, merge_dom_diff_evidence
 from conxa_compile.conversation.clarify import _done_when_choices
 
 
@@ -169,3 +172,18 @@ def test_the_pages_are_read_once_for_every_input(monkeypatch):
     for words in ("Asha", "asha@x.test", "Verma"):
         step_where_words_appear(doc, words, memo)
     assert sorted(reads) == ["p1", "p2"]
+
+
+@pytest.mark.parametrize("landed", ["https://shop.test/search?q=selenium", "https://shop.test/a"])
+def test_an_enter_that_closed_a_box_and_left_the_page_is_not_proven_by_the_box_being_gone(landed):
+    """EZ-95: the recorder saw the box close but not the next page arrive, and that page keeps a hidden box of its own."""
+    enter = _rec(1, "keyboard_shortcut", "A", post_condition={"classified_effect": "dialog_closed"},
+                 dialog_context={"container_signal": '[role="dialog"]'})
+    events = mark_document_changes([enter, _rec(2, "extract", "B", page={"url": landed})])
+    moved = landed != events[0]["page"]["url"]
+    before, after = (capture_state_snapshot(events[0], before=b) for b in (True, False))
+    validation = _build_validation(events[0], compare_state(before, after), {})
+    checks = _build_assertions(events[0], validation, {}, {})
+    assert not any(a.type == "selector_absent" for a in checks)
+    # Where the page went is the proof, when the address moved.
+    assert [a.type for a in checks if a.required] == (["url_changed"] if moved else [])

@@ -138,11 +138,23 @@ def document_after(events: list[Step], i: int) -> str:
 
 def mark_document_changes(events: list[Step]) -> list[Step]:
     """Stamp each step with ``post_condition.document`` ("same" / "left") where the recording can tell (``document_after``),
-    so a step's own evidence says whether its page diff is the page it left. Returns the same list."""
+    so a step's own evidence says whether its page diff is the page it left. Returns the same list.
+
+    A step that closed a box AND left the page, whose landing the recorder missed, is given it here from the page the
+    next step ran on (EZ-95): the move is its result, not the box being gone."""
     for i, ev in enumerate(events):
         found = document_after(events, i)
-        if found:
-            ev["post_condition"] = {**(ev.get("post_condition") or {}), "document": found}
+        if not found:
+            continue
+        pc = {**(ev.get("post_condition") or {}), "document": found}
+        if found == "left" and pc.get("classified_effect") == "dialog_closed" and not (pc.get("url_delta") or {}).get("after"):
+            tab = str((ev.get("tab") or {}).get("id") or "")
+            later = next(e for e in events[i + 1:] if str((e.get("tab") or {}).get("id") or "") == tab and e.get("doc_id")
+                         and not (e.get("frame") or {}).get("chain"))
+            before, after = (str((e.get("page") or {}).get("url") or "") for e in (ev, later))
+            if before.split("#", 1)[0] != after.split("#", 1)[0]:
+                pc.update(classified_effect="navigation", url_delta={"before": before, "after": after})
+        ev["post_condition"] = pc
     return events
 
 

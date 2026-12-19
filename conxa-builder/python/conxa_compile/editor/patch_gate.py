@@ -9,7 +9,7 @@ from typing import Any
 from conxa_compile.compiler.action_semantics import action_name, commit_intent_hit, is_editable_field_click
 from conxa_compile.compiler.destructive_semantics import destructive_compiler_step
 from conxa_compile.compiler.intent_access import get_effective_intent_from_skill_step
-from conxa_compile.compiler.patch import deep_merge
+from conxa_compile.compiler.patch import deep_merge, record_effect_answer
 from conxa_compile.compiler.selector_filters import selector_passes_filters
 from conxa_compile.compiler.wait_for_shape import destructive_wait_for_is_non_none
 from conxa_compile.editor.action_registry import action_spec, is_supported_action
@@ -596,6 +596,11 @@ def validate_editor_patch(
             raise ValueError("on_missing_needs_a_bound_record")
 
     merged = _merge_step_shell(step, patch)
+    # "Can be undone" is judged by the answer being written, not by the one it replaces: a step the person had marked
+    # "cannot be undone" kept the old answer here, was held to every irreversible-step rule, and chat could not switch
+    # it back (EZ-71). The other direction is left to those rules' own later checks (Approve still blocks it).
+    if patch.get("consequence") in ("reversible", "read_only"):
+        record_effect_answer(merged, False)
 
     if "intent" in patch:
         raw = str(patch.get("intent") or "").strip()

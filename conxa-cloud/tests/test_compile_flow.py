@@ -53,6 +53,10 @@ def _doc(skill_id):
 
 @pytest.fixture()
 def env(monkeypatch, tmp_path):
+    # compile_recap binds `call_llm` when first imported; a test that patches `llm.client.call_llm` first would make it
+    # bind the patch, so these tests passed or failed by import order (and failed when run alone).
+    import conxa_compile.llm.compile_recap  # noqa: F401
+
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
     runtime_state.clear_all()
@@ -1047,6 +1051,27 @@ def test_the_ready_message_uses_the_models_wording_when_it_checks_out(env, monke
     assert "target" not in json.dumps(seen["left_out"])  # kinds and counts only, never page text
 
 
+def test_an_unsure_step_whose_name_ends_in_a_quote_is_not_wrapped_in_a_second_quote(env, monkeypatch):
+    """EZ-77: 'Choose in “Team managed”' wrapped again became '““…””', which the plain-words check refused every time."""
+    def doc_fn(skill_id):
+        doc = _doc(skill_id)
+        doc["skills"][0]["steps"][3] = _step("select_option", "choose_team_managed", identity_bundle={"fingerprint": {"aria_label": "Team managed"}})
+        return doc
+
+    seen = {}
+
+    def fake(task, payload, timeout_ms, **k):
+        seen.update(json.loads(payload["user_text"]))
+        return {"message": f"Your workflow has {seen['step_count']} steps. I'm not sure about " + " and ".join(seen["unsure_steps"]) + ". Please check it."}
+
+    b, wf, _out = env
+    monkeypatch.setattr("conxa_compile.llm.compile_recap.call_llm", fake)
+    _fake_compile(b, wf, doc_fn=doc_fn)
+    assert b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")["ok"]
+    assert seen["unsure_steps"] == ["Choose in “Team managed”"]
+    assert _texts(wf.id, "assistant_message")[0].startswith("Your workflow has 4 steps.")
+
+
 def test_a_recap_that_drops_a_fact_is_retried_with_the_reason(env, monkeypatch):
     calls = []
 
@@ -1658,3 +1683,33 @@ def test_approve_first_is_kept_when_a_rebuild_judges_the_step_undoable_and_no_lo
     monkeypatch.setattr(clarify, "generate_questions", lambda *a, **k: [q for q in real(*a, **k) if q["kind"] != "confirm"])
     b.cmd_flow_compile({"workflow_id": wf.id}, "rid2")
     guarded_step()
+
+
+def test_typed_proof_words_inside_another_typed_value_are_refused_but_an_inputs_own_value_is_not(env):
+    """EZ-64: "QA-EZ" is inside the title the workflow types, so it proves nothing; the search term itself is real proof."""
+    from conxa_compile.conversation import harness
+    from conxa_core.storage.json_store import read_skill, write_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    b, wf, _out = env
+    _fake_compile(b, wf)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
+    sid = get_workflow(wf.id).skill_id
+    doc = read_skill(sid)
+    doc["inputs"] = [{"id": "summary", "default": "QA-EZ-F-W8b rec ticket"}, {"id": "labels", "default": "QA-EZ"}]
+    write_skill(sid, doc)
+    q = {"id": "done_when", "kind": "done_when", "multi": True, "title": "How can we tell it worked?", "choices": [],
+         "step_keys": [], "status": "open", "answer": None, "receipt": ""}
+    clarify_store.mutate(wf.id, lambda d: d["questions"].append(dict(q)))
+    card = harness.post_card(f"wf:{wf.id}", "clarify_question", "open", sink=None, refs={"question_id": "done_when"},
+                             question_id="done_when", choices=[], actions=["choose"])
+    pick = lambda t: b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": card["card_id"], "action": "choose",  # noqa: E731
+                                        "payload": {"selected": [], "custom_text": t}}, "r")
+    r = pick("QA-EZ")
+    assert r["ok"] is False and r["code"] == "answer_already_shown"
+    assert "part of what you typed" in r["message"]
+    assert clarify_store.get_question(wf.id, "done_when")["status"] == "open"
+    doc["inputs"] = [{"id": "query", "default": "acme"}]
+    write_skill(sid, doc)
+    assert pick("Acme").get("code") != "answer_already_shown"
+

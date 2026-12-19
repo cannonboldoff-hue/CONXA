@@ -329,7 +329,7 @@ def test_done_when_offers_inputs_and_takes_a_typed_check_and_reads_the_current_d
     assert {"input:po_number", "input:description"} <= {c["id"] for c in q["choices"]}
     assert "input:file_path" not in {c["id"] for c in q["choices"]}
     ops, receipt = plan_answer(q, {"selected": ["input:po_number"], "custom_text": "Saved"}, doc)
-    (op,) = ops
+    (op,) = [o for o in ops if o["op"] == "patch"]  # the typed words also become a check (EZ-84)
     assert op["step_key"] == keys[5]
     added = op["patch"]["validation"]["assertions"][-2:]
     assert added == [{"type": "text_present", "target": "{{po_number}}", "required": True, "goal": True},
@@ -352,7 +352,7 @@ def test_a_typed_check_skips_trailing_steps_that_cannot_hold_one():
     steps.append({"action": {"action": "scroll", "delta_y": 400}, "intent": "scroll_down"})
     keys = step_keys(steps)
     ops, _ = plan_answer(_q(doc, "done_when"), {"selected": [], "custom_text": "Saved"}, doc)
-    (op,) = ops
+    (op,) = [o for o in ops if o["op"] == "patch"]
     assert op["step_key"] == keys[5]
     validate_editor_patch(steps[5], op["patch"], get_policy_bundle().data)  # the gate accepts it
 
@@ -830,7 +830,7 @@ def test_typed_words_go_on_the_step_that_brought_them_up(monkeypatch):
         {"type": "text_present", "target": "Thank you for your order", "required": True}]
     # Words no saved page shows stay at the end, and the receipt says they were not seen.
     ops, receipt = plan_answer(q, {"selected": [], "custom_text": "See you soon"}, doc)
-    assert [o["step_key"] for o in ops] == [keys[3]] and "didn’t see these words" in receipt
+    assert [o["step_key"] for o in ops] == [keys[3]] and "couldn’t find these words" in receipt
 
 
 @pytest.mark.parametrize("copies, want", [

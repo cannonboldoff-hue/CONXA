@@ -2594,6 +2594,14 @@ class RecordingSession:
                 extras["extract"]["label"] = str(payload["extract"].get("label") or "")[:60]
                 if isinstance(payload["extract"].get("button_classes"), list):
                     extras["extract"]["button_classes"] = payload["extract"]["button_classes"]   # EZ-53: cleaned at compile
+                if isinstance(payload["extract"].get("recorded_rows"), int):
+                    extras["extract"]["recorded_rows"] = payload["extract"]["recorded_rows"]   # EZ-51: rows seen at the pick
+        # EZ-87: the pickers a dialog's form showed when it was submitted (bridge.js buildDialogPickers). Kept in extras,
+        # the one open field, so RecordedEvent keeps it.
+        if isinstance(payload.get("dialog_pickers"), list) and payload["dialog_pickers"]:
+            extras["dialog_pickers"] = payload["dialog_pickers"]
+        if payload.get("dialog_ref"):
+            extras["dialog_ref"] = str(payload["dialog_ref"])[:40]
         if action_name == "upload_intent" and self._pending_file_pick:
             extras["file_pick"] = self._pending_file_pick
             self._pending_file_pick = None

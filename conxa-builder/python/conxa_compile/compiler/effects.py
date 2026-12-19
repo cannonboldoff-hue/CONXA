@@ -306,6 +306,31 @@ def request_evidence(events: list[dict[str, Any]], requests: dict[str, Any] | No
     return sent_in
 
 
+def click_routes(events: list[dict[str, Any]], requests: dict[str, Any] | None) -> dict[int, list[str]]:
+    """``{event index: ["POST /rest/x/:id/project", ...]}``: the data-changing addresses the app answered with success
+    after that event, told to the model that judges whether the step can be undone. An address also used before the
+    person's first action or after another one is the page's own background traffic and is left out, as is one holding
+    a value the person typed."""
+    sent_in = request_evidence(events, requests)
+    if sent_in is None:
+        return {}
+    times = [_ms(e) for e in events]
+    seen_in: dict[str, set[int]] = {}
+    for r in requests["mutating"]:
+        if not (isinstance(r, dict) and r.get("route") and isinstance(r.get("t"), (int, float))
+                and 200 <= int(r.get("status") or 0) < 300):
+            continue
+        before = [i for i, t0 in enumerate(times) if t0 is not None and t0 <= float(r["t"])]
+        at = before[-1] if before else -1
+        seen_in.setdefault(f"{r['method']} {r['route']}", set()).add(at if at < 0 or float(r["t"]) - times[at] < 10_000 else -1)
+    typed = {v for e in events if len(v := str((e.get("action") or {}).get("value") or "").strip().casefold()) >= 3}
+    out: dict[int, list[str]] = {}
+    for key, at in seen_in.items():
+        if len(at) == 1 and (i := next(iter(at))) >= 0 and not any(v in key.casefold() for v in typed):
+            out.setdefault(i, []).append(key)
+    return {i: sorted(keys)[:5] for i, keys in out.items()}
+
+
 def sent_routes(events: list[dict[str, Any]], requests: dict[str, Any] | None) -> dict[int, str]:
     """``{event index: "POST /files/:id"}``: the one data-changing address the app answered with success after that
     event. Left out, so the check stays "any request was answered", when an event has several, when the same address

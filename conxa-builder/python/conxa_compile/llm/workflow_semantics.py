@@ -298,7 +298,7 @@ def _validate_findings(
 # A MEANING label the model writes from what a step does in the workflow (never from a word on a button). Code only
 # enforces what follows from it (compiler/action_semantics.py::judged_irreversible), and treats a missing or unsure
 # answer as "cannot be undone", so the person is asked.
-_EFFECT_KINDS = frozenset({"moves_forward", "opens", "edits_field", "saves", "sends", "pays", "deletes", "other"})
+_EFFECT_KINDS = frozenset({"moves_forward", "opens", "edits_field", "saves", "sends", "pays", "deletes", "closes_notice", "other"})
 _JUDGED_ACTIONS = frozenset({"click", "dblclick", "double_click", "select", "select_option", "set_checkbox", "set_radio",
                              "upload", "date_pick", "dialog_accept", "outcome_fork"})
 

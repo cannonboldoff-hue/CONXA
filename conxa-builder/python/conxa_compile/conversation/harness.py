@@ -409,6 +409,7 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
     # exactly the changes that are on offer instead of promising ones no card carries.
     proposals: list[dict[str, Any]] = []
     editor_hints: list[dict[str, Any]] = []
+    not_removed: list[str] = []
     if kind == "wf" and skill_id and gate_proposals is not None and wants_proposals(
         message, has_skill=True, anchor=anchor, last_test_failed=last_test_failed
     ):
@@ -416,12 +417,15 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
 
         proposals = _propose(message=message, base_pack=pack, digest=digest, skill_id=skill_id,
                              gate_proposals=gate_proposals, cancel=cancel, with_failure_image=last_test_failed,
-                             editor_hints=editor_hints)
+                             editor_hints=editor_hints, not_removed=not_removed)
         if cancel.is_set():
             return {"turn_id": turn_id, "status": "cancelled", "reply": "", "items": new_items}
         offered = "\n".join(f"- {proposal_summary(p)}" for p in proposals)
         if editor_hints:
             offered += ("\n" if offered else "") + "- (a button under your reply that opens the step in Human Edit; it is a button, not a card)"
+        if not_removed:
+            offered += (f"\n- ({len(not_removed)} removal(s) could not be matched to a step, so no card removes them. "
+                        "Tell the person which ones were not removed.)")
         offered = offered or ("(none could be prepared. Do not offer, promise or describe any change. Say plainly that no change "
                               "could be prepared for this, and that the person can open the step in Human Edit, "
                               "the “Edit the steps myself” button.)")
@@ -678,7 +682,8 @@ def map_free_text_to_choice(card: dict[str, Any], text: str) -> str | list[str] 
 
 def _propose(*, message: str, base_pack: Any, digest: dict[str, Any] | None, skill_id: str,
              gate_proposals: Any, cancel: threading.Event, with_failure_image: bool = False,
-             editor_hints: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+             editor_hints: list[dict[str, Any]] | None = None,
+             not_removed: list[str] | None = None) -> list[dict[str, Any]]:
     """One ``copilot_diagnose`` call (with the existing bounded need[] retrieval), then every
     proposal through the gates. The reply it also returns is ignored — the streamed one is shown."""
     from conxa_compile.llm.copilot import _capability_manifest_text, copilot_turn
@@ -698,6 +703,11 @@ def _propose(*, message: str, base_pack: Any, digest: dict[str, Any] | None, ski
     raw = [p for p in result.get("proposals") or [] if isinstance(p, dict)]
     if editor_hints is not None:
         editor_hints.extend(n for n in result.get("needs_editor") or [] if isinstance(n, dict))
+    if not_removed is not None:
+        from conxa_compile.editor.copilot_proposals import unmatched_removals
+        from conxa_core.storage.json_store import read_skill
+
+        not_removed.extend(unmatched_removals(read_skill(skill_id) or {}, raw))
     return gate_proposals(raw)
 
 

@@ -50,6 +50,10 @@ def execution_capabilities(steps: list[Any]) -> list[str]:
                 need.add("date_offset")
             if hints.get("suggestion_input"):
                 need.add("suggestion_pick")
+            if hints.get("suggestion_text"):
+                need.add("suggestion_text")
+            if (hints.get("choice") or {}).get("kind") == "shown":
+                need.add("shown_value")
             if s.get("on_missing") == "ask":
                 need.add("ask_missing")
             if s.get("type") == "wait_for_one_of" and s.get("flow"):
@@ -159,7 +163,7 @@ def _write_skill_packs_format(
     tracking_base = os.environ.get("CONXA_TRACKING_API_URL", api_base).rstrip("/")
     tracking_events_url = os.environ.get("CONXA_TRACKING_EVENTS_URL", "").strip()
     if not tracking_events_url:
-        tracking_events_url = f"{tracking_base}/api/tracking/{company}/events"
+        tracking_events_url = f"{tracking_base}/api/v1/tracking/{company}/events"
     skill_packs  = settings.data_dir / "skill-packs" / company
 
     skill_packs.mkdir(parents=True, exist_ok=True)

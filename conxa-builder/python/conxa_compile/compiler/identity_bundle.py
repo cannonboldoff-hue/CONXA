@@ -54,11 +54,16 @@ _SHORTCUT_TAIL_RE = re.compile(
     r"\s*$",
     re.IGNORECASE,
 )
+# GitHub adds a bracketed key hint: "Create ( control ⌃ enter ⏎ )". Only a bracket made of key names or key
+# symbols counts, so "(optional)" and "(2)" stay. Mirrored in runtime/app/accessible_name.js (same list).
+_KEY_TOKEN = r"(?:ctrl|control|alt|option|opt|shift|cmd|command|meta|win|windows|enter|return|esc|escape|tab|backspace|f(?:[1-9]|1[0-9]|2[0-4])|[⌃⌥⇧⌘⏎↵⎋⇥⌫⌦↑↓←→⎵⇪])"
+_KEY_BODY = _KEY_TOKEN + r"(?:\s*\+\s*(?:" + _KEY_TOKEN + r"|[A-Za-z0-9])|\s+" + _KEY_TOKEN + r")*"   # a letter only after "+"
+_KEY_HINT_TAIL_RE = re.compile(r"\s+(?:\(\s*" + _KEY_BODY + r"\s*\)|\[\s*" + _KEY_BODY + r"\s*\])\s*$", re.IGNORECASE)
 
 
 def strip_keyboard_shortcut_tail(text: str) -> str:
-    """Drop a trailing accelerator hint; leave ordinary names untouched."""
-    return _SHORTCUT_TAIL_RE.sub("", text).strip()
+    """Drop a trailing accelerator hint or bracketed key hint; leave ordinary names untouched."""
+    return _KEY_HINT_TAIL_RE.sub("", _SHORTCUT_TAIL_RE.sub("", text)).strip()
 
 
 def _file_input_selector(target: dict[str, Any]) -> str:

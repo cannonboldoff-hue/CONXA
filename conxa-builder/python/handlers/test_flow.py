@@ -148,7 +148,8 @@ def _sign_in_changed_since_build(workflow: Any) -> bool:
 
 
 
-_DELIBERATE_KINDS = frozenset({"decision_needed", "left_open_unclassified", "couldnt_confirm", "bad_input", "tab_not_found"})
+_DELIBERATE_KINDS = frozenset({"decision_needed", "left_open_unclassified", "couldnt_confirm", "bad_input", "tab_not_found",
+                               "dropdown_not_set", "dropdown_needs_choice"})
 
 
 def rows_to_text(value: Any, columns: list[str]) -> str:
@@ -298,6 +299,19 @@ def _understood_names(workflow: Any) -> dict[str, str]:
     except (OSError, ValueError, AttributeError):
         return {}
     return {k: next(iter(names)) for k, names in found.items() if len(names) == 1}
+
+
+def _run_warnings(message: str) -> list[str]:
+    """The "Warning:" lines a test run printed under its result (each indented two spaces)."""
+    lines = message.splitlines()
+    if "Warning:" not in lines:
+        return []
+    out: list[str] = []
+    for row in lines[lines.index("Warning:") + 1:]:
+        if not row.startswith("  "):
+            break
+        out.append(row.strip())
+    return out[:10]
 
 
 def _input_label(better: dict[str, str], from_recording: dict[str, str], input_id: str) -> str:
@@ -717,9 +731,11 @@ class TestFlowMixin:
                            for s in result.get("proof_steps") or []]
             from handlers.workflows import unproven_steps
 
+            # The run's own "Warning:" lines (EZ-74b: a box left empty so a list pick did nothing) stay on the card.
+            warnings = _run_warnings(str(result.get("message") or ""))
             push(state="passed", seconds=elapsed, steps_ran=len(rows), irreversible_ran=ran_destructive,
                  outputs=outputs, saved_files=result.get("saved_files") or [], actions=["approve", "test_again"],
-                 outcome=outcome, notes=notes, proof_steps=proof_steps,
+                 outcome=outcome, notes=notes, warnings=warnings, proof_steps=proof_steps,
                  unproven_steps=unproven_steps(proof_steps, notes) if outcome in ("submitted", "done_please_check") else [])
             if outcome == "done_please_check":
                 text = ("It ran to the end, but I couldn’t confirm everything" + (": " + " ".join(notes) if notes else ".")

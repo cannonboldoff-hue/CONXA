@@ -363,6 +363,8 @@ def capabilities_needed(steps: list[Any]) -> set[str]:
                 need.add("date_offset")
             if hints.get("suggestion_input"):
                 need.add("suggestion_pick")
+            if hints.get("suggestion_text") or hints.get("suggestion_after_typed"):
+                need.add("suggestion_text")
             if s.get("on_missing") == "ask":
                 need.add("ask_missing")
             if act == "wait_for_one_of" and isinstance(s.get("branch"), dict) and s["branch"].get("flow"):
@@ -604,14 +606,30 @@ def _cancel_active_test_run(workflow_id: str) -> None:
 _TEST_RUN_ENV = {"CONXA_RECOVERY_PARK_TTL_MS": "900000", "CONXA_HANDOVER_INCALL_MS": "600000", "CONXA_HANDOVER_NO_PARK": "1"}
 
 
+def _no_demo_tracking(workflow: Any, pack_path: Path) -> None:
+    """A practice demo never reaches the cloud: its test copy reports no runs."""
+    from conxa_compile.practice import replay
+
+    if workflow is None or not replay.is_demo(workflow) or not pack_path.is_file():
+        return
+    pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    pack["tracking"] = {"enabled": False}
+    pack_path.write_text(json.dumps(pack), encoding="utf-8")
+
+
 class WorkflowsMixin:
     @staticmethod
     def _local_name_taken(name: str, exclude_id: str) -> bool:
+        from conxa_compile.conversation import runtime_state
         from conxa_core.slugs import name_key
         from conxa_core.storage.workflow_store import list_workflows as _list
 
+        def holds_name(w) -> bool:
+            # A recording discarded before anything was saved gives its name back (EZ-85); the card stays for "Record again".
+            return bool(w.skill_id) or not runtime_state.get_flags(w.id).get("recording_discarded")
+
         key = name_key(name)
-        return bool(key) and any(w.id != exclude_id and name_key(w.name) == key for w in _list())
+        return bool(key) and any(w.id != exclude_id and name_key(w.name) == key and holds_name(w) for w in _list())
 
     def cmd_workflow_marks(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import workflow_marks
@@ -1191,7 +1209,8 @@ class WorkflowsMixin:
                 return
             with _test_run_lock:
                 tracked = _active_test_runs.get(workflow_id)
-                if tracked is None or tracked.get("run_id") is not None:
+                # A resume after a pause is a new run; the failure is filed under the latest one.
+                if tracked is None or tracked.get("run_id") == run_id:
                     return
                 tracked["run_id"] = run_id
                 pending_cancel = tracked.get("cancel_requested", False)
@@ -1302,6 +1321,7 @@ class WorkflowsMixin:
 
             _mark("Staging skill pack for the runtime…")
             sync_skill_pack(company, source_dir, conxa_dir, data_dir=test_data_dir)
+            _no_demo_tracking(workflow, conxa_dir / "skill-packs" / company / "pack.json")
             # A Run Test signs in with the builder bucket. An engine that predates the buckets gets one file per app.
             bucketed = _app_layer_supports(conxa_dir, "session_buckets")
             _stage_runtime_auth(workflow, company, test_data_dir, bucketed=bucketed)

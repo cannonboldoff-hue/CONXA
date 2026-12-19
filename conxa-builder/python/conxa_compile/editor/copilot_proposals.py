@@ -85,6 +85,21 @@ def _current_value(step: dict[str, Any], field: str) -> Any:
     return cur
 
 
+_STAND_IN_CHECKS = ("state_changed", "url_changed")   # the compiler's "the page changes" stand-in (EZ-52)
+
+
+def _drop_swapped_check(step: dict[str, Any], field: str, value: Any) -> Any:
+    """A fix for a failing "page changes" check on a step that can be undone removes that stand-in and adds no other check
+    in its place: a proposal that swaps it for a new one (EZ-52) keeps only the removal."""
+    from conxa_compile.compiler.action_semantics import judged_irreversible
+
+    if field != "validation.assertions" or not isinstance(value, list) or judged_irreversible(step) is not False:
+        return value
+    current = [a for a in _current_value(step, field) or [] if isinstance(a, dict)]
+    removed = [a for a in current if a.get("type") in _STAND_IN_CHECKS and a not in value]
+    return [a for a in value if a in current] if removed else value
+
+
 def _patch_for(field: str, value: Any) -> dict[str, Any]:
     """The LLM names one dotted field (e.g. "validation.assertions"); cmd_patch_step wants a
     nested patch dict ({"validation": {"assertions": value}})."""
@@ -126,7 +141,7 @@ def gate_proposals(doc: dict[str, Any], raw_proposals: list[Any]) -> list[dict[s
                 continue
             in_branch_body = bool(nested_path) and is_best_effort_body(step, nested_path)
         kind = action_name(target_step).lower()
-        value = raw.get("patch")
+        value = _drop_swapped_check(target_step, field, raw.get("patch"))
         if value == _current_value(target_step, field):
             continue   # changes nothing: a card for it told the person a check was going when none was (EZ-20)
         patch = _patch_for(field, value)
@@ -232,6 +247,18 @@ def gate_all(
             for _ in range(max(0, n - taken.get(kind, 0))):
                 _log(report, "safety", "gate_refused", kind)
     return accepted
+
+
+def unmatched_removals(doc: dict[str, Any], raw_proposals: list[Any]) -> list[str]:
+    """Step keys a chat "remove" named that this workflow does not have. The gate drops them without a card (EZ-64b),
+    so the chat reply must say which ones were not removed; returns the keys (empty string for a missing key)."""
+    out: list[str] = []
+    for raw in raw_proposals if isinstance(raw_proposals, list) else []:
+        if isinstance(raw, dict) and raw.get("op") == "delete_step":
+            key = str(raw.get("step_key") or "").strip()
+            if not key or _resolve_step(doc, key) is None:
+                out.append(key)
+    return out
 
 
 def _evidence_refs(raw: dict[str, Any]) -> list[str]:

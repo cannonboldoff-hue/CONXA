@@ -259,6 +259,52 @@ def _bind_downloads_to_uploads(export_steps: list[dict[str, Any]]) -> None:
     apply_bindings_to_export_steps(export_steps)
 
 
+def _follow_typed_pick(export_steps: list[dict[str, Any]]) -> None:
+    """An Enter that picks an offered option after typing (``handler_hints.suggestion_after_typed``, EZ-74) picks the option
+    holding what the step just before it types, as that step is NOW: an input if it types ``{{name}}``, else its fixed text.
+    Read here, never stored, so an edit or "nothing changes" answer cannot leave stale words, and nothing typed is copied.
+    Walks nested bodies too. When no words can be found (another step in between, a value too short, mixed or personal) the
+    stale words are cleared and the flag stays: the runtime then fails that step instead of pressing a bare Enter."""
+    from conxa_compile.compiler.selector_filters import has_personal_email
+    from conxa_compile.editor.placeholder_grammar import FULL_PLACEHOLDER_RE, PLACEHOLDER_RE
+
+    for i, step in enumerate(export_steps):
+        if not isinstance(step, dict):
+            continue
+        for body in (step.get("branch"), step.get("for_each")):
+            if isinstance(body, dict):
+                _follow_typed_pick(body.get("steps") or [])
+        fork = step.get("outcome_fork") if isinstance(step.get("outcome_fork"), dict) else {}
+        for state in fork.get("states") or []:
+            for option in (state.get("options") if isinstance(state, dict) else None) or []:
+                if isinstance(option, dict):
+                    _follow_typed_pick(option.get("steps") or [])
+        hints = step.get("handler_hints")
+        if not (isinstance(hints, dict) and hints.get("suggestion_after_typed")):
+            continue
+        prev = export_steps[i - 1] if i and isinstance(export_steps[i - 1], dict) else {}
+        act = prev.get("action")
+        value = str(prev.get("value") or "").strip() if str(act.get("action") if isinstance(act, dict) else act or "").lower() in ("type", "fill") else ""
+        whole = FULL_PLACEHOLDER_RE.match(value)
+        if whole:
+            found = {"suggestion_input": whole.group(1), "suggestion_text": ""}
+        elif len(value) >= 3 and not PLACEHOLDER_RE.search(value) and not has_personal_email(value):
+            found = {"suggestion_input": "", "suggestion_text": value}
+        else:
+            found = {"suggestion_input": "", "suggestion_text": ""}
+        step["handler_hints"] = {**hints, **found}
+
+
+def _click_label(step: dict[str, Any]) -> str:
+    """The Builder's own name for a click nothing described, so the run card does not read "Clicking a button".
+    Clicks only: the name of a typing step could carry what was typed."""
+    if _step_action_name(step) != "click":
+        return ""
+    from conxa_compile.conversation.clarify import _action_title  # late: clarify is a heavy module
+
+    return _action_title(step)  # "" when the recording saw no name
+
+
 def _mark_unclassified_click(raw: dict[str, Any], converted: dict[str, Any]) -> None:
     """A click nobody classified (a step added by hand has no recorded evidence to classify from) has an unknown
     consequence, and a dry run withholds it: "I could not tell" must never read as "harmless". Top-level steps only: a
@@ -313,15 +359,20 @@ def _copy_saved_common(step: dict[str, Any], out: dict[str, Any]) -> dict[str, A
     # The runtime tells a person which step it could not confirm; it has no way to write that in plain words
     # itself, so the compiler's own description travels with the step (never the bare intent token).
     label = str(step.get("semantic_description") or "").strip()
-    if label and label != str(step.get("intent") or "").strip():
+    if label == str(step.get("intent") or "").strip():
+        label = ""
+    label = label or _click_label(step)
+    if label:
         out["label"] = label[:120]
     bundle = step.get("identity_bundle")
-    if isinstance(bundle, dict) and bundle.get("destructive"):
-        out["destructive"] = True
     # A model's "cannot be undone" (or "could not tell") is recorded as meaning only, never written into the
     # address above; the runtime reads it here so a failed check on such a step is never answered by clicking again.
+    # What was judged (or the person answered) beats the flag the button's words set at build time: a click judged to only
+    # open a box is not asked to prove "was deleted" (EZ-67).
     signals = step.get("signals") if isinstance(step.get("signals"), dict) else {}
-    if judged_irreversible({"semantic": signals.get("semantic"), "action": step.get("action")}) is True:
+    judged = judged_irreversible({"semantic": signals.get("semantic"), "action": step.get("action"), "target": step.get("target")})
+    fork = (step.get("action") or {}).get("action") == "outcome_fork" if isinstance(step.get("action"), dict) else step.get("action") == "outcome_fork"
+    if judged is True or ((judged is None or fork) and isinstance(bundle, dict) and bundle.get("destructive")):
         out["destructive"] = True
 
     eb = step.get("entity_binding")
@@ -640,6 +691,8 @@ def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None
         if spec.get("shape") == "rows":
             read["shape"] = "rows"
             read["max_rows"] = int(spec.get("max_rows") or 50)
+            if spec.get("recorded_rows"):
+                read["recorded_rows"] = int(spec["recorded_rows"])   # the count the person saw at the pick (EZ-51)
             if isinstance(spec.get("button_classes"), list) and spec["button_classes"]:
                 read["button_classes"] = [str(t)[:60] for t in spec["button_classes"][:4]]   # link-buttons the person marked (EZ-53)
             if spec.get("below_heading") is True:
@@ -1588,6 +1641,7 @@ def _build_workflow_from_saved_skill(
     # upload step's value becomes {{downloaded_file...}} instead of the generic {{file_path}}
     # _saved_step_to_execution_step would otherwise fall back to.
     _bind_downloads_to_uploads(export_steps)
+    _follow_typed_pick(export_steps)
     # The runtime numbers the steps it runs, and this pass can drop some, so a test result cannot be
     # mapped back to the document by position: each step carries the document's own key for it.
     from conxa_compile.compiler.step_key import step_keys

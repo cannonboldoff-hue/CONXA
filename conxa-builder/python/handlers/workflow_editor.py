@@ -567,6 +567,44 @@ class WorkflowEditorMixin:
         result.update(self._history_flags(skill_id))
         return result
 
+    def cmd_left_out_steps(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """The actions the build left out that Human Edit can put back (EZ-16), named in plain words."""
+        from conxa_core.storage.json_store import read_skill
+        from conxa_compile.conversation.clarify import step_name
+
+        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
+        doc = read_skill(skill_id)
+        if doc is None:
+            raise _CommandError("skill_not_found", f"No skill {skill_id}")
+        report = doc.get("compile_report") if isinstance(doc.get("compile_report"), dict) else {}
+        # Only the ones restore_archived_step can put back (it needs where the step was recorded).
+        items = [
+            {"step_key": str(a.get("step_key") or ""), "title": step_name(a.get("step") or {})}
+            for a in report.get("archived_steps") or []
+            if isinstance(a, dict) and a.get("step_key") and isinstance((a.get("step") or {}).get("source_event"), int)
+        ]
+        return {"steps": items}
+
+    def cmd_restore_left_out_step(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        import copy
+        from conxa_core.storage.json_store import read_skill, write_skill
+        from conxa_compile.editor.workflow_mutations import restore_archived_step
+
+        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
+        doc = read_skill(skill_id)
+        if doc is None:
+            raise _CommandError("skill_not_found", f"No skill {skill_id}")
+        snapshot = copy.deepcopy(doc)
+        try:
+            doc = restore_archived_step(doc, str(payload.get("step_key") or ""))
+        except ValueError as exc:
+            raise _structural_refusal(exc, "That step couldn't be put back. Please try again.") from exc
+        self._push_undo(skill_id, snapshot)
+        write_skill(skill_id, doc)
+        result = _skill_response(skill_id, doc)
+        result.update(self._history_flags(skill_id))
+        return result
+
     def cmd_update_workflow_inputs(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill

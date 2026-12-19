@@ -1142,6 +1142,29 @@ def test_popup_listbox_records_the_control_that_opens_it(page: Page) -> None:
     assert cc["opener_selector"] == "#combo"
 
 
+def test_unnamed_listbox_takes_the_visible_label_of_its_opener(page: Page) -> None:
+    # EZ-46: the listbox has only a generated id, so the choice must be named by the box's visible label, not that id.
+    _install_bridge(
+        page,
+        """
+        <label for="react-select-3-input">Management type</label>
+        <div>
+          <input id="react-select-3-input" role="combobox" aria-controls="react-select-3-listbox" aria-expanded="true" />
+          <div id="react-select-3-listbox" role="listbox">
+            <div role="option" id="o0">Private company</div>
+            <div role="option" id="o1">Public company</div>
+          </div>
+        </div>
+        """,
+    )
+    page.click("#o0")
+    page.wait_for_timeout(150)
+
+    events = _action_events(page, "select_option")
+    assert events, "aria listbox click was not recorded as select_option"
+    assert events[0]["choice_context"]["group_label"] == "Management type"
+
+
 def test_long_option_words_are_recorded_whole(page: Page) -> None:
     # EZ-36: an option cut at 120 characters never equals the option's text on the page, so it could not be picked.
     long = "Team-managed Last created For teams who want to control their own working processes and practices in a self-contained space."
@@ -2472,3 +2495,113 @@ def test_a_click_on_a_table_column_title_is_recorded_even_with_nothing_to_mark_i
 
     clicks = _action_events(page, "click")
     assert [c["target"]["tag"] for c in clicks] == ["th"]
+
+
+def test_submit_in_a_dialog_records_the_pickers_its_form_shows_with_engagement(page: Page) -> None:
+    # EZ-87: the page filled the space picker itself (last space used); the person only pressed Create.
+    _install_bridge(
+        page,
+        """
+        <div role="dialog" aria-modal="true"><form onsubmit="return false">
+          <label for="sp">Space</label>
+          <select id="sp"><option value="">Pick</option><option value="SAM1">SAM1</option><option value="TEAM">Team Astro</option></select>
+          <label for="ti">Summary</label><input id="ti" type="text">
+          <button id="go" type="submit">Create</button>
+        </form></div>
+        """,
+    )
+    page.evaluate("() => { document.getElementById('sp').value = 'TEAM'; }")
+    page.click("#go")
+    page.wait_for_timeout(30)
+
+    submits = [c for c in _action_events(page, "click") if c["target"]["id"] == "go"]
+    assert submits, "the submit press was not recorded"
+    pickers = submits[-1].get("dialog_pickers")
+    element = pickers[0].pop("element")
+    assert pickers == [{"kind": "select", "label": "Space", "value": "Team Astro", "engaged": False}]
+    # The untouched picker carries its own description, in the form every event uses (a step can be built from it).
+    assert element["target"]["id"] == "sp" and element["target"]["label_text"] == "Space"
+    assert element["selectors"]["css"] and element["semantic"]["role"]
+
+
+_DRAWN_PICKER = (Path(__file__).parents[2] / "runtime/test/fixtures/react_select_picker.html").read_text(encoding="utf-8")
+
+
+def _drawn_pickers(page: Page) -> dict:
+    page.click("#go")
+    page.wait_for_timeout(30)
+    submits = [c for c in _action_events(page, "click") if c["target"]["id"] == "go"]
+    assert submits, "the submit press was not recorded"
+    return {p["label"].rstrip("*"): p for p in submits[-1]["dialog_pickers"]}
+
+
+def test_a_drawn_dropdowns_words_are_read_beside_its_empty_input(page: Page) -> None:
+    # EZ-87: react-select keeps the input empty; the choice sits in a sibling, a placeholder is not a choice.
+    _install_bridge(page, _DRAWN_PICKER)
+    seen = _drawn_pickers(page)
+    assert seen["Space"]["value"] == "Last Used Space" and not seen["Space"]["engaged"]
+    assert seen["Space"]["element"]["target"]["id"] == "sp"
+    assert seen["Priority"]["value"] == "" and "element" not in seen["Priority"]
+    # A list button outside the form, named "Caption: value".
+    assert seen["Team"]["value"] == "Last Team (LT)" and seen["Team"]["kind"] == "button" and seen["Team"]["element"]
+
+
+def test_a_drawn_dropdown_picked_by_pressing_it_counts_as_used(page: Page) -> None:
+    _install_bridge(page, _DRAWN_PICKER)
+    page.click("#sp-control", position={"x": 3, "y": 3})
+    page.click("[role=option]:has-text('Demo Space Two')")
+    seen = _drawn_pickers(page)
+    assert seen["Space"]["engaged"] and seen["Space"]["value"] == "Demo Space Two"
+
+
+def test_a_pick_that_starts_on_the_dropdowns_arrow_counts_as_used(page: Page) -> None:
+    _install_bridge(page, _DRAWN_PICKER)
+    page.click("#sp-control svg")
+    page.click("[role=option]:has-text('Demo Space Two')")
+    assert _drawn_pickers(page)["Space"]["engaged"]
+
+
+def test_every_action_in_a_dialog_box_names_the_same_box(page: Page) -> None:
+    # The pre-filled steps go before the first of these (workflow_mutations.add_shown_value_steps).
+    _install_bridge(page, _DRAWN_PICKER)
+    page.fill("#sum", "Broken printer")
+    page.click("#go")
+    page.wait_for_timeout(100)
+    refs = {c.get("dialog_ref") for c in _action_events(page, "click") + _type_events(page)}
+    assert len(refs) == 1 and None not in refs and len(_type_events(page)) == 1
+
+
+def test_toolbar_and_dialog_buttons_are_not_dropdowns(page: Page) -> None:
+    _install_bridge(page, _DRAWN_PICKER)
+    assert set(_drawn_pickers(page)) == {"Space", "Priority", "Team"}
+
+
+def test_opening_or_tabbing_past_a_dropdown_without_changing_it_is_not_using_it(page: Page) -> None:
+    _install_bridge(page, _DRAWN_PICKER)
+    page.click("#sp-control", position={"x": 3, "y": 3})
+    page.focus("#sp")
+    page.keyboard.press("Escape")
+    page.keyboard.press("Tab")
+    page.click("#team")
+    page.click("#team")
+    seen = _drawn_pickers(page)
+    assert not seen["Space"]["engaged"] and seen["Space"]["element"]
+    assert not seen["Team"]["engaged"]
+
+
+def test_submit_outside_a_dialog_records_no_pickers(page: Page) -> None:
+    _install_bridge(
+        page,
+        """
+        <form onsubmit="return false">
+          <label for="sp">Space</label>
+          <select id="sp"><option value="SAM1">SAM1</option></select>
+          <button id="go" type="submit">Create</button>
+        </form>
+        """,
+    )
+    page.click("#go")
+    page.wait_for_timeout(30)
+
+    submits = [c for c in _action_events(page, "click") if c["target"]["id"] == "go"]
+    assert submits and not submits[-1].get("dialog_pickers")

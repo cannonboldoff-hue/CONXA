@@ -3,6 +3,8 @@ bare key before the list loads it picks nothing, so the step names the typed inp
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from conxa_compile.editor.copilot_proposals import proposal_summary
@@ -37,6 +39,91 @@ def _enter_step(raw: list[dict]) -> dict:
 def test_enter_after_typing_in_a_suggestion_box_picks_the_option_holding_the_input():
     step = _enter_step([_boxed(_typed("QA-EZ", 1)), _enter()])
     assert step["handler_hints"]["suggestion_input"]
+    assert step["handler_hints"]["suggestion_after_typed"] is True
+    assert "QA-EZ" not in json.dumps(step["handler_hints"])   # an input's recorded value is never copied into the step
+
+
+def _fixed_text_hints(typed_value: str, *, password: bool = False) -> dict:
+    """The Enter step's hints when the typed words were fixed text (what an answer of "nothing changes" leaves)."""
+    from unittest.mock import patch
+
+    from conxa_compile.compiler import build
+
+    real = build.bind_suggestion_picks
+
+    def as_fixed_text(steps, events):
+        for st in steps:
+            if st.input_binding and st.value == "{{" + st.input_binding + "}}":
+                st.value, st.input_binding = typed_value, None
+        real(steps, events)
+
+    typed = _boxed(_typed(typed_value, 1))
+    if password:
+        typed["semantic"] = {**typed["semantic"], "input_type": "password"}
+    doc = _compile_doc([typed, _enter()], patch.object(build, "bind_suggestion_picks", side_effect=as_fixed_text))
+    return next(s for s in doc["skills"][0]["steps"] if s.get("value") == "Enter")["handler_hints"]
+
+
+def test_enter_after_a_fixed_typed_text_also_follows_the_typing_step():
+    """EZ-74: the typed label is fixed text (not an input); a bare Enter sent before the list loads picked nothing."""
+    hints = _fixed_text_hints("QA-EZ-F2")
+    assert hints["suggestion_after_typed"] is True and not hints["suggestion_input"]
+    assert "QA-EZ-F2" not in json.dumps(hints)   # only a flag is kept; the words are read when the package is built
+
+
+@pytest.mark.parametrize("typed", ["ab", "someone@gmail.com", "pick me or someone@gmail.com"])
+def test_words_too_short_or_a_personal_email_never_make_a_fixed_text_pick(typed):
+    assert not _fixed_text_hints(typed).get("suggestion_after_typed")
+
+
+def test_a_secret_typed_before_enter_never_makes_a_pick():
+    assert not _fixed_text_hints("hunter2", password=True).get("suggestion_after_typed")
+
+
+def _pair(typed_value, **hints):
+    return [{"action": "type", "value": typed_value},
+            {"action": "keyboard_shortcut", "value": "Enter", "handler_hints": {"suggestion_after_typed": True, **hints}}]
+
+
+@pytest.mark.parametrize("typed, want", [
+    ("{{label}}", {"suggestion_input": "label", "suggestion_text": ""}),                 # typed as an input (also after an edit)
+    ("QA-EZ-F2", {"suggestion_input": "", "suggestion_text": "QA-EZ-F2"}),               # fixed text, as it is NOW
+    ("renamed words", {"suggestion_input": "", "suggestion_text": "renamed words"}),     # edited later: never the old words
+])
+def test_the_pick_words_are_read_from_the_typing_step_when_the_package_is_built(typed, want):
+    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+
+    steps = _pair(typed, suggestion_input="old_input")
+    _follow_typed_pick(steps)
+    assert {k: steps[1]["handler_hints"][k] for k in want} == want
+
+
+@pytest.mark.parametrize("typed", ["someone@gmail.com", "ab", "start {{label}} end", ""])
+def test_an_edited_typing_step_that_cannot_be_followed_clears_the_stale_words_and_keeps_the_flag(typed):
+    """The runtime then fails the step (never a bare Enter, never a silent pass)."""
+    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+
+    steps = _pair(typed, suggestion_input="old_input", suggestion_text="old words")
+    _follow_typed_pick(steps)
+    assert steps[1]["handler_hints"] == {"suggestion_after_typed": True, "suggestion_input": "", "suggestion_text": ""}
+
+
+def test_a_step_between_the_typing_and_the_enter_leaves_no_words_to_pick():
+    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+
+    steps = [_pair("QA-EZ-F2")[0], {"action": "wait"}, _pair("x", suggestion_input="old")[1]]
+    _follow_typed_pick(steps)
+    assert steps[2]["handler_hints"]["suggestion_input"] == "" and not steps[2]["handler_hints"]["suggestion_text"]
+
+
+def test_a_pair_inside_a_loop_or_branch_body_is_followed_too():
+    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+
+    looped, branched = _pair("{{label}}"), _pair("QA-EZ-F2")
+    steps = [{"action": "for_each", "for_each": {"steps": looped}}, {"action": "if_present", "branch": {"steps": branched}}]
+    _follow_typed_pick(steps)
+    assert looped[1]["handler_hints"]["suggestion_input"] == "label"
+    assert branched[1]["handler_hints"]["suggestion_text"] == "QA-EZ-F2"
 
 
 @pytest.mark.parametrize("raw", [

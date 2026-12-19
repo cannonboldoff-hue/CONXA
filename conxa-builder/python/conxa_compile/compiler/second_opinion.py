@@ -8,7 +8,7 @@ finished work rather than a list of chips to approve.
   rename_binding        {{email_2}}          -> {{sender_email}}
   parameterize_literal  "INV-2024-0891"      -> {{reference_number}}
   label_phase           step.phase           -> login|navigate|act|verify|cleanup
-  suggest_optional      a required step      -> a try_dismiss branch
+  suggest_optional      (suggestion only; the person's answer decides, see below)
   suggest_assertion     (nothing)            -> an advisory validation.assertions entry
   flag_noise            a no-op step         -> removed from `steps`, archived (see below)
 
@@ -25,13 +25,11 @@ Human Review is the gate. Every field written here is one a reviewer can edit
 in Human Edit, and nothing marks it as machine-written — an applied rename is
 indistinguishable from one the fixed rules produced, by design.
 
-Applying `suggest_optional` at compile time retires the older "branch steps
-compile only from observed states + human confirmation" rule: the hint is still
-an observed state (the recorder saw the step behave non-deterministically), but
-the confirmation is now after the fact, in Human Review, instead of before.
-editor/workflow_mutations.py::confirm_optional_interstitial remains for hints
-this pass left alone, and shares build_try_dismiss_from_hint below so the two
-paths cannot drift.
+`suggest_optional` is NOT applied here: a branch step compiles only from an
+observed state plus the person's own answer (EZ-76). The model's suggestion is
+dropped, the recorder's hint stays, and the build asks "does it appear every
+time, or only sometimes?"; editor/workflow_mutations.py::confirm_optional_interstitial
+then builds the branch through build_try_dismiss_from_hint below.
 """
 
 from __future__ import annotations
@@ -40,7 +38,7 @@ import json
 import re
 from typing import Any
 
-from conxa_core.models.skill_spec import Assertion, RecoveryBlock, SkillStep
+from conxa_core.models.skill_spec import Assertion, SkillStep
 
 from conxa_compile.compiler.action_policy import no_recovery_block
 from conxa_compile.compiler.step_key import step_keys
@@ -139,22 +137,10 @@ def _apply_one(step: SkillStep, kind: str, current: str, proposed: str) -> bool:
         step.phase = proposed
         return True
 
-    if kind == "suggest_optional":
-        hint = step.optional_hint if isinstance(step.optional_hint, dict) else None
-        if not hint or proposed.strip().lower() != "true":
-            return False  # a "false" verdict means leave the step as recorded
-        built = build_try_dismiss_from_hint(
-            str((step.target or {}).get("primary_selector") or ""),
-            str(hint.get("container_signal") or ""),
-        )
-        action = dict(step.action) if isinstance(step.action, dict) else {"action": step.action}
-        action["action"] = "try_dismiss"
-        step.action = action
-        step.intent = built["intent"]
-        step.branch = built["branch"]
-        step.recovery = RecoveryBlock(**built["recovery"])
-        step.optional_hint = None  # consumed by this conversion
-        return True
+    # `suggest_optional` is deliberately not applied (owner, 2026-12-17, EZ-76): the model only suggests, and only the
+    # person's answer to "does it appear every time, or only sometimes?" makes a step optional
+    # (editor/workflow_mutations.py::confirm_optional_interstitial). The recorder's hint stays on the step so that
+    # question is asked (conversation/clarify.py, "popup").
 
     if kind == "suggest_assertion":
         try:
@@ -230,6 +216,62 @@ def apply_effect_judgements(steps: list[SkillStep], effects: list[dict[str, Any]
         if previous.get("person"):
             judgement["person"] = previous["person"]  # a person's answer is never replaced by a rebuild's judgement
         semantic["effect_judgement"] = judgement
+        written += 1
+    return written
+
+
+def popup_option_steps(step: SkillStep) -> list[dict[str, Any]]:
+    """The presses inside a popup step's options (plain dicts: outcome_fork.py dumps them)."""
+    fork = step.outcome_fork if isinstance(step.outcome_fork, dict) else {}
+    return [s for state in fork.get("states") or [] for o in state.get("options") or [] for s in o.get("steps") or []
+            if isinstance(s, dict)]
+
+
+_CHECKED_ACTIONS = frozenset({"click", "dblclick", "dialog_accept", "keyboard_shortcut"})
+
+
+def _name(step: dict[str, Any]) -> str:
+    action = step.get("action")
+    return str((action.get("action") if isinstance(action, dict) else action) or "")
+
+
+def check_effects(steps: list[SkillStep]) -> int:
+    """A second, narrow question to the model (owner, 2026-12-17): "does this press create, send, pay, delete or save
+    anything?" Asked about a press it first judged undoable although the recording shows a form post, a request or a
+    box, and about every press inside a popup's options, which the first pass never sees. A yes, "unsure" or no answer
+    means it cannot be undone. Meaning only; a person's own answer is never touched. Returns how many were written."""
+    asked: list[tuple[dict[str, Any], dict[str, Any], bool]] = []  # (signals, what is sent, first judged undoable)
+    for step in steps:
+        for body, popup in [(None, False), *((b, True) for b in popup_option_steps(step))]:
+            signals = body.setdefault("signals", {}) if popup else step.signals
+            if not isinstance(signals, dict) or _name(body if popup else {"action": step.action}) not in _CHECKED_ACTIONS:
+                continue
+            semantic = signals.get("semantic") or {}
+            judgement = semantic.get("effect_judgement") or {}
+            facts = signals.get("click_facts") or {}
+            if judgement.get("person") or (not popup and (judgement.get("reversible") is not True or not facts)):
+                continue
+            fp = (body.get("identity_bundle") or {}).get("fingerprint") or {} if popup else step.identity_bundle.fingerprint
+            text = fp.get("inner_text") or fp.get("aria_label") if popup else fp.inner_text or fp.aria_label
+            item = {"ref": str(len(asked)), "button": str(text or "")[:120],
+                    "intent": str((body if popup else {"intent": step.intent}).get("intent") or ""), **facts}
+            asked.append((signals, item, not popup))
+    if not asked:
+        return 0
+    from conxa_compile.llm.openapi_client import check_step_effects
+
+    answers = check_step_effects([item for _, item, _ in asked])
+    written = 0
+    for signals, item, was_judged in asked:
+        answer = answers.get(item["ref"]) or {}
+        undoable = answer.get("changes") == "no"
+        if not was_judged and not answer:
+            continue  # nothing came back and no one judged it: the word rules for unjudged steps still hold
+        if was_judged and undoable:
+            continue  # the first judgement stands
+        semantic = signals.setdefault("semantic", {})
+        semantic["effect_judgement"] = {"reversible": undoable, "kind": "other", "confidence": 0.9,
+                                        "reason": str(answer.get("reason") or "could not be checked")[:200]}
         written += 1
     return written
 
@@ -352,16 +394,14 @@ if __name__ == "__main__":
             {"step_key": "not-a-real-key#1", "kind": "label_phase", "current": "", "proposed": "act"},
         ],
     )
-    assert len(applied) == 4, applied
+    assert len(applied) == 3, applied   # suggest_optional is a suggestion only (EZ-76)
     assert rename.input_binding == "sender_email" and rename.value == "{{sender_email}}"
     assert literal.input_binding == "reference_number" and literal.value == "{{reference_number}}"
     assert phase.phase == "login"
-    assert optional.action["action"] == "try_dismiss"
-    assert optional.branch["candidates"] == ["#cookie-ok", ".cookie-banner"]
-    assert optional.optional_hint is None
-    assert optional.recovery.max_attempts == 0
+    assert optional.action["action"] != "try_dismiss" and not optional.branch
+    assert optional.optional_hint == {"container_signal": ".cookie-banner"}   # kept: the person is asked
 
-    # Shape guards: nothing to rename, and a hint already consumed.
+    # Shape guard: nothing to rename; a suggestion never applies.
     leftovers = step_keys([phase, optional])
     assert (
         apply_second_opinion(

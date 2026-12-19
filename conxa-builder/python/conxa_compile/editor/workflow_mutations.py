@@ -8,6 +8,7 @@ structural mutations. Calls into workflow_dto.py for revalidation
 from __future__ import annotations
 
 import copy
+import json
 import re
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
@@ -27,7 +28,9 @@ from conxa_compile.confidence.uncertainty import audit_reference
 from conxa_compile.editor.action_registry import action_spec, default_action_value, is_supported_action
 from conxa_compile.editor.dto import SkillInputVariable
 from conxa_compile.editor.placeholder_grammar import FULL_PLACEHOLDER_RE, PLACEHOLDER_RE
-from conxa_compile.editor.step_path import walk_steps
+from conxa_compile.editor.step_path import (
+    StepPathError, get_nested_step, parse_nested_step_path, walk_steps, with_nested_step,
+)
 from conxa_compile.editor.workflow_dto import _build_reference_for_audit, collect_suggestions
 from conxa_compile.policy.bundle import get_policy_bundle
 from conxa_core.popup_answers import with_answer
@@ -290,22 +293,7 @@ def confirm_effect(document: dict[str, Any], step_index: int) -> dict[str, Any]:
     return doc
 
 
-def add_typed_proof(document: dict[str, Any], step_index: int, words: list[str]) -> dict[str, Any]:
-    """The author typed words they see on the screen once a step that cannot be undone has worked ("Created Task").
-    Built by code from those words alone (owner, 2026-12-11): a ``new_text`` completion check the author has agreed to
-    (``confirmed``), so the step's proof is no longer a guess. No model, no selector. Words already checked are not added twice."""
-    clean = [w for w in dict.fromkeys(str(w).lower() for w in words) if w][:12]
-    if not clean:
-        raise ValueError("no_words")
-    doc = dict(document)
-    skills = list(doc.get("skills") or [])
-    if not skills:
-        raise ValueError("no_skills_block")
-    block = dict(skills[0])
-    steps = list(block.get("steps") or [])
-    if step_index < 0 or step_index >= len(steps):
-        raise ValueError("step_index_out_of_range")
-    step = dict(steps[step_index])
+def _with_typed_check(step: dict[str, Any], clean: list[str]) -> dict[str, Any]:
     validation = dict(step.get("validation") or {})
     effect = dict(validation.get("effect") or {})
     checks = [dict(c) for c in effect.get("checks") or []]
@@ -321,6 +309,37 @@ def add_typed_proof(document: dict[str, Any], step_index: int, words: list[str])
                            "confirmed": True, "source": "typed"})
     validation["effect"] = {**effect, "checks": checks}
     step["validation"] = validation
+    return step
+
+
+def add_typed_proof(document: dict[str, Any], step_index: int, words: list[str], body_path: str | None = None) -> dict[str, Any]:
+    """The author typed words they see on the screen once a step that cannot be undone has worked ("Created Task").
+    Built by code from those words alone (owner, 2026-12-11): a ``new_text`` completion check the author has agreed to
+    (``confirmed``), so the step's proof is no longer a guess. No model, no selector. Words already checked are not added twice.
+    ``body_path`` (a step_path body route, e.g. ``outcome_fork.states[0].options[1].steps[0]``) puts the check on a step
+    inside a popup option or loop body (EZ-70c); None puts it on the top-level step."""
+    clean = [w for w in dict.fromkeys(str(w).lower() for w in words) if w][:12]
+    if not clean:
+        raise ValueError("no_words")
+    doc = dict(document)
+    skills = list(doc.get("skills") or [])
+    if not skills:
+        raise ValueError("no_skills_block")
+    block = dict(skills[0])
+    steps = list(block.get("steps") or [])
+    if step_index < 0 or step_index >= len(steps):
+        raise ValueError("step_index_out_of_range")
+    step = dict(steps[step_index])
+    if body_path:
+        try:
+            nested = parse_nested_step_path(body_path)
+            if nested is None:
+                raise ValueError("step_not_found")
+            step = with_nested_step(step, nested, _with_typed_check(get_nested_step(step, nested), clean))
+        except StepPathError as exc:
+            raise ValueError(exc.code) from exc
+    else:
+        step = _with_typed_check(step, clean)
     steps[step_index] = step
     block["steps"] = steps
     skills[0] = block
@@ -709,10 +728,8 @@ def confirm_optional_interstitial(
     """Human-gated resolution of a recorder-flagged optional interstitial (recording-next-steps.md
     Priority 2; SkillStep.optional_hint).
 
-    This is the review-time half of the conversion. The compiler's second-opinion pass
-    (compiler/second_opinion.py) converts the hints it is confident about at compile time; this
-    handles the ones it left alone, when a reviewer decides the step really is optional. Both
-    call build_try_dismiss_from_hint so the two paths cannot produce different branch shapes.
+    The only conversion of a hint into a branch: the person's answer "only sometimes". The compiler's
+    second-opinion pass never converts one by itself (EZ-76); it only suggests.
 
     keep_as_step=True is the reviewer's "No" answer (mandatory Human Edit review questions): the
     hint is cleared without converting the step, so it never resurfaces as a pending question,
@@ -990,6 +1007,108 @@ def insert_step_after(
     meta["version"] = int(meta.get("version", 1)) + 1
     doc["meta"] = meta
     return doc
+
+
+def add_shown_value_steps(document: dict[str, Any], at: list[dict[str, Any]]) -> dict[str, Any]:
+    """Steps that make each dropdown show the value it showed when the form was sent (EZ-87). The one exception to "a
+    step comes only from something the person did": they exist only because the person ticked them (owner, 2026-12-18).
+
+    ``at`` is ``[{"event": <recorded send>, "pickers": [...]}]``; the send is found by its recorded event, at the top or
+    inside a repeated list. The setting steps go before the first thing done in that dialog box since its last send, so a
+    pick the person made afterwards is not reset by them. Right before the send, steps that only check (they never set)
+    stop the run if any ticked dropdown shows something else. Addresses are built by the compiler's own code."""
+    doc = copy.deepcopy(document)
+    done = [_add_shown_at(doc, a.get("event"), a.get("pickers") or []) for a in at]
+    if not any(done):     # a send that became part of a repeated list is gone; its one kept copy is enough
+        raise ValueError("step_gone")
+    _invalidate_compile_report(doc)
+    meta = dict(doc.get("meta") or {})
+    meta["version"] = int(meta.get("version", 1)) + 1
+    doc["meta"] = meta
+    return doc
+
+
+def _sent_sequences(session_id: str) -> set[Any]:
+    """Recorded actions after which the app answered a data-changing request (the compiler's own reading of the log)."""
+    from conxa_compile.compiler.effects import click_routes  # noqa: PLC0415
+    from conxa_core.config import settings  # noqa: PLC0415
+    from conxa_core.storage.session_events import read_session_events  # noqa: PLC0415
+
+    try:
+        log = json.loads((settings.data_dir / "sessions" / session_id / "requests.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    events = [e for e in read_session_events(session_id) if e.get("origin") != "script"]
+    return {(events[i].get("extras") or {}).get("sequence") for i in click_routes(events, log)}
+
+
+def _add_shown_at(doc: dict[str, Any], event_seq: Any, pickers: list[dict[str, Any]]) -> bool:
+    """``add_shown_value_steps`` for one send; changes ``doc`` in place. False when no step came from that event."""
+    from conxa_compile.compiler.build import _build_identity_bundle, _build_target, _load_step_snapshot  # noqa: PLC0415
+    from conxa_compile.editor.source_event import find_source_event  # noqa: PLC0415
+    from conxa_core.models.skill_spec import HandlerHints, SkillStep  # noqa: PLC0415
+    from conxa_core.models.step_identity import child_step_lists  # noqa: PLC0415
+
+    top = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    lists = [top, *(body for s in top for _, body in child_step_lists(s))]
+    steps, send = next(((lst, i) for lst in lists for i, s in enumerate(lst)
+                        if event_seq is not None and s.get("source_event") == event_seq), (None, -1))
+    if steps is None or not pickers:
+        return False
+    submit = steps[send]
+    event = find_source_event(submit, doc)
+    if event is None:
+        raise ValueError("recording_missing")
+    dom_html, a11y_tree = _load_step_snapshot(event, str((doc.get("meta") or {}).get("source_session_id") or ""))
+    built: list[dict[str, Any]] = []
+    checks: list[dict[str, Any]] = []
+    for p in pickers:
+        # The dropdown's own description; only where it was (page, frame, tab, saved copy) comes from the submit press.
+        element = p.get("element") or {}
+        seen = {**{k: event[k] for k in ("page", "frame", "tab", "snapshot") if k in event}, **element,
+                "action": {"action": "select_option"}, "extras": {"section_heading": element.get("section_heading")}}
+        bundle = _build_identity_bundle(seen, dom_html=dom_html, a11y_tree=a11y_tree)
+        if not bundle.signals:
+            raise ValueError("no_address")
+        name = p.get("input")
+        if name and not any(isinstance(r, dict) and r.get("id") == name for r in doc.get("inputs") or []):
+            doc["inputs"] = [*(doc.get("inputs") or []), {"id": name, "type": "text", "default": p["value"], "options": []}]
+        step = SkillStep(
+            action="select_option", intent="set_shown_value", consequence="reversible",
+            value="{{%s}}" % name if name else p["value"], input_binding=name or None,
+            semantic_description=f"Set {p['label']} to the one asked for" if name else f"Make sure {p['label']} is “{p['value']}”",
+            frame=submit.get("frame") or {}, tab=submit.get("tab") or {}, identity_bundle=bundle,
+            target=_build_target(seen, get_policy_bundle().data, identity_bundle=bundle, dom_html=dom_html),
+            handler_hints=HandlerHints(control_kind="choice", choice={"kind": "shown", "group_label": p["label"],
+                                                                     **({"button": True} if p.get("button") else {})}),
+        ).model_dump(mode="json")
+        built.append(step)
+        check = copy.deepcopy(step)
+        check["handler_hints"]["choice"]["check"] = True
+        check["semantic_description"] = f"Check {p['label']} is still " + ("the one asked for" if name else f"“{p['value']}”")
+        checks.append(check)
+
+    def extras(ev: dict[str, Any] | None) -> dict[str, Any]:
+        return (ev or {}).get("extras") or {}
+
+    dialog = extras(event).get("dialog_ref")     # the same dialog box, however deep the element sits in it
+    before = [extras(find_source_event(s, doc)) for s in steps[:send]]
+    inside = [bool(dialog) and x.get("dialog_ref") == dialog for x in before]
+    # Never back past an earlier send of the same box ("create another"): what was picked for it stays. A send is a press
+    # that can't be undone or that the app was seen to take; a plain "More fields" press is not one.
+    sent = _sent_sequences(str((doc.get("meta") or {}).get("source_session_id") or ""))
+    since = max((j + 1 for j, x in enumerate(before)
+                 if inside[j] and (x.get("sequence") in sent or steps[j].get("consequence") == "irreversible")), default=0)
+    # From the first thing done in the box: a pick's own list is often drawn outside it, so not "the unbroken run".
+    at = next((j for j in range(since, send) if inside[j]), send)
+    if at == send and len(built) == 1:
+        checks = []          # nothing comes between setting it and the send
+    old = len(steps)
+    steps[at:send] = built + steps[at:send] + checks
+    if steps is top:
+        doc.update(_remap_intent_graph_indices(doc, {
+            i: i + (len(built) if i >= at else 0) + (len(checks) if i >= send else 0) for i in range(old)}))
+    return True
 
 
 def apply_for_each_loop_suggestion(

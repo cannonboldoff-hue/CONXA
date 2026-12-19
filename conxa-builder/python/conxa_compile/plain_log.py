@@ -27,6 +27,8 @@ def line_for(entry: dict[str, Any]) -> dict[str, Any] | None:
         return None
     parts = phase.split("_")
     kind = parts[2] if len(parts) >= 4 else "step"
+    if kind == "handover":
+        return {"step": int(entry["step"]), "text": "Waiting for you: do your part in the window on the right, then press Done there.", "state": "needs_you"}
     text = _GENERIC.get(kind) or _step_label(entry) or (humanize(entry.get("intent")) if entry.get("intent") else "Clicking a button")
     return {"step": int(entry["step"]), "text": text, "state": "running"}
 
@@ -44,11 +46,11 @@ class PlainLog:
             return []
         changed = []
         for r in self.rows:
-            if r["state"] == "running" and r["step"] != row["step"]:
+            if r["state"] in ("running", "needs_you") and r["step"] != row["step"]:
                 r["state"] = "done"
                 changed.append(dict(r))
         if self.rows and self.rows[-1]["step"] == row["step"]:  # a resume starts the same step again
-            self.rows[-1]["state"] = "running"
+            self.rows[-1]["state"] = row["state"]
             return changed + [dict(self.rows[-1])]
         self.rows.append(row)
         return changed + [dict(row)]
@@ -57,7 +59,7 @@ class PlainLog:
         """The run ended: the last running row takes the end state (done, failed or needs_you)."""
         out = []
         for r in self.rows:
-            if r["state"] == "running":
+            if r["state"] in ("running", "needs_you"):
                 r["state"] = state
                 out.append(dict(r))
         return out

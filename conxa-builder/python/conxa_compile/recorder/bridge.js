@@ -1650,6 +1650,16 @@
     return null;
   }
 
+  // The visible caption of the box that opens this listbox (its combobox), or "" when none.
+  function _openerLabel(group) {
+    try {
+      const owner = group.id && document.querySelector(`[role="combobox"][aria-controls="${CSS.escape(group.id)}"]`);
+      return owner ? captureAssociatedLabel(owner) || "" : "";
+    } catch (_e) {
+      return "";
+    }
+  }
+
   function _nativeGroupMembers(el, type) {
     const name = el.getAttribute("name");
     if (!name) return [el];
@@ -1722,7 +1732,8 @@
         kind,
         multi: false,
         group_key: groupSelector.id || "",
-        group_label: _ariaGroupLabel(groupSelector) || "",
+        // A listbox with no name of its own (react-select's is its generated id) is named by the control that opens it (EZ-46).
+        group_label: _ariaGroupLabel(groupSelector) || _openerLabel(groupSelector),
         group_selector: _selectorForElement(groupSelector),
         opener_selector: _choiceOpenerSelector(groupSelector),
         options: members.slice(0, _CHOICE_OPTIONS_MAX).map((m) => ({
@@ -1802,6 +1813,8 @@
     try { branchHint = buildBranchHint(el); } catch (_e) {}
     let dialogContext = null;
     try { dialogContext = buildDialogContext(el); } catch (_e) {}
+    let dialogPickers = null;
+    try { dialogPickers = buildDialogPickers(el); } catch (_e) {}
     // Custom date-picker detection (only meaningful on click/select — see buildDateContext).
     let dateContext = null;
     if (actionKind === "click" || actionKind === "select") {
@@ -1872,6 +1885,9 @@
       date_context: dateContext,
       choice_context: choiceContext,
       dialog_context: dialogContext,
+      dialog_pickers: dialogPickers,
+      // EZ-87: which dialog box (the same node, same token) this action was made in, however deep.
+      dialog_ref: _dialogOf(el) ? elementRef(_dialogOf(el)) : null,
       // Evidence for post-condition classification at finalize (finalizeStateWithAfter) — never
       // serialized: state_probe (including the raw `el` ref) is deleted before report().
       state_probe: {
@@ -2496,6 +2512,121 @@
     return null;
   }
 
+  // EZ-87: the words a dropdown shows. A drawn one (react-select) keeps its input empty and writes the choice beside it;
+  // its placeholder is what aria-describedby names. The runtime reads it the same way (page_scripts.js::shownValue):
+  // change both together (runtime/test/fixtures/react_select_picker.html).
+  function _shownValue(el) {
+    const clean = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    const tag = el.tagName.toLowerCase();
+    if (tag === "select") {
+      return el.multiple || !el.value || !el.selectedOptions[0] ? "" : clean(el.selectedOptions[0].textContent);
+    }
+    if (el.hasAttribute("data-placeholder")) return "";
+    // A button that opens a list and is named "Caption: value" shows the value in its name.
+    if (tag === "button" && el.getAttribute("role") !== "combobox") {
+      const named = /^[^:]{1,40}:\s+(.+)$/.exec(el.getAttribute("aria-label") || "");
+      return named ? clean(named[1]) : "";
+    }
+    if (tag === "input" && el.value) return clean(el.value);
+    const skip = new Set(String(el.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+    const unread = 'label,input,button,svg,script,style,[aria-hidden="true"],[aria-live],[role="log"],[role="status"],[role="listbox"]';
+    const read = (node) => {
+      let out = "";
+      for (const c of node.childNodes) {
+        if (c.nodeType === 3) out += c.nodeValue;
+        else if (c.nodeType === 1 && !skip.has(c.id) && !c.matches(unread) && getComputedStyle(c).display !== "none") out += " " + read(c);
+      }
+      return out;
+    };
+    if (tag !== "input") return clean(read(el));
+    let node = el.parentElement;
+    for (let depth = 0; node && depth < 3; depth++, node = node.parentElement) {
+      const fields = node.querySelectorAll('input:not([type="hidden"]):not([aria-hidden="true"]),select,textarea,[role="combobox"]');
+      if (node.matches('form,label,[role="dialog"]') || fields.length > 1) return "";
+      const text = clean(read(node));
+      if (text) return text;
+    }
+    return "";
+  }
+
+  // The outermost one: a form's own inner dialog and the footer beside it are one box.
+  function _dialogOf(node) {
+    let found = null;
+    for (let cur = node; cur && cur.nodeType === 1; cur = cur.parentElement) {
+      if (_optionalContainerStrength(cur) === "dialog") found = cur;
+    }
+    return found;
+  }
+
+  // Dropdowns the person changed: what one showed when they first pressed it or typed at it is kept, and it counts as
+  // used only if it shows something else at the send. Opening one to look is not using it.
+  const _PICKERS = 'select,[role="combobox"],button[aria-haspopup]';
+  const _firstShown = new Map();
+  // A list button is often drawn anew after a pick, so it is known by its caption in its dialog, not by its node.
+  function _pickerKey(box) {
+    if (box.tagName !== "BUTTON" || box.getAttribute("role") === "combobox") return box;
+    const dialog = _dialogOf(box);
+    return `${dialog ? elementRef(dialog) : ""}|${String(box.getAttribute("aria-label") || "").split(":")[0]}`;
+  }
+  function _pickerAt(node) {
+    const el = node && node.closest ? node : node && node.parentElement;
+    if (!el) return null;
+    const own = el.closest(_PICKERS);
+    if (own) return own;
+    if (el.closest("button,a,input,textarea")) return null;
+    // A drawn dropdown is pressed on the box around its input.
+    for (let cur = el, depth = 0; cur && depth < 6 && !cur.matches('form,[role="dialog"],body'); depth++, cur = cur.parentElement) {
+      const boxes = cur.querySelectorAll('[role="combobox"]');
+      if (boxes.length) return boxes.length === 1 ? boxes[0] : null;
+    }
+    return null;
+  }
+  for (const type of ["pointerdown", "keydown"]) {
+    onDoc(type, (ev) => {
+      if (!ev.isTrusted) return;
+      const box = _pickerAt(eventTargetFromPath(ev));
+      if (box && !_firstShown.has(_pickerKey(box))) _firstShown.set(_pickerKey(box), _shownValue(box));
+    }, true);
+  }
+
+  /** EZ-87: a submit press of a form inside a dialog records the dropdowns that dialog shows (select, combobox, or a
+   * list button named "Caption: value"; they can sit outside the form): the value shown, the visible label, and whether
+   * the person changed it. The page may have filled it on its own (a last-used space), so the compiler asks about the
+   * unchanged ones, and those carry their own element description so a step can be built for them. Never text or
+   * password boxes. */
+  function buildDialogPickers(el) {
+    const tag = el.tagName ? el.tagName.toLowerCase() : "";
+    const type = (el.getAttribute("type") || "").toLowerCase();
+    const isSubmit = (tag === "button" && (type === "" || type === "submit")) || (tag === "input" && (type === "submit" || type === "image"));
+    const form = isSubmit ? (el.form || (el.closest ? el.closest("form") : null)) : null;
+    if (!form) return null;
+    const dialog = _dialogOf(form);
+    if (!dialog) return null;
+    const pickers = Array.from(dialog.querySelectorAll(_PICKERS)).filter((p) => isVisibleElement(p)
+      && (p.tagName !== "BUTTON" || p.getAttribute("role") === "combobox"
+        || (/^(true|listbox|menu)$/.test(p.getAttribute("aria-haspopup")) && !p.closest('[role="toolbar"],[role="menubar"]') && _shownValue(p)))).slice(0, 8);
+    if (!pickers.length) return null;
+    return pickers.map((p) => {
+      const button = p.tagName === "BUTTON" && p.getAttribute("role") !== "combobox";
+      const entry = {
+        kind: button ? "button" : p.tagName === "SELECT" ? "select" : "combobox",
+        label: button ? p.getAttribute("aria-label").split(":")[0].trim()
+          : captureAssociatedLabel(p) || p.getAttribute("aria-label") || "",
+        value: _shownValue(p),
+        engaged: _firstShown.has(_pickerKey(p)) && _firstShown.get(_pickerKey(p)) !== _shownValue(p),
+      };
+      // A "label" that is just the shown words is the value read as its own caption: not a name.
+      if (!entry.engaged && entry.value && entry.label && entry.label !== entry.value) {
+        const d = serializeTarget(p, "observe", null);
+        entry.element = {
+          target: d.target, selectors: d.selectors, semantic: d.semantic, anchors: d.anchors, context: d.context,
+          section_heading: d.section_heading, shadow_path: d.shadow_path, visual: d.visual_placeholder,
+        };
+      }
+      return entry;
+    });
+  }
+
   /** Full picture of the dialog `el` sits inside: title, message and EVERY visible button, with the
    * clicked one marked. Observation only. Lets the compiler tell a decision ("Replace / Keep both /
    * Cancel") from a dismissable popup instead of seeing just the one winning click. Null when `el`
@@ -2907,6 +3038,7 @@
           // Shown in the live list only, so the person sees what will be read before finishing (T-UX-27).
           const items = Array.from((container.querySelector("tbody") || container).children).map((c) => String(c.innerText || "").replace(/\s+/g, " ").trim()).filter(Boolean);
           p.capture_preview = `${items.length} rows, first: ${String(items[0] || "").slice(0, 60)}`;
+          p.extract.recorded_rows = items.length;   // what the person saw picked: a run that reads fewer is flagged (EZ-51)
         }
         finalizeState(p);
         return;

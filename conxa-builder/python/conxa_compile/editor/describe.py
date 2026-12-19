@@ -117,6 +117,8 @@ def _choice_description(step: dict[str, Any], n: int) -> str | None:
     if hints.get("control_kind") != "choice":
         return None
     choice = hints.get("choice") if isinstance(hints.get("choice"), dict) else {}
+    if choice.get("kind") == "shown":   # EZ-87: its own sentence names the value
+        return f"Step {n}: {step.get('semantic_description')}"
     options = [
         str(o.get("label") or o.get("value") or "")
         for o in (choice.get("options") or [])

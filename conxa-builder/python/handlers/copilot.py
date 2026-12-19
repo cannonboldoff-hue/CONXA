@@ -79,6 +79,7 @@ def _restore_address_keys(step: dict[str, Any], old: dict[str, Any], guarded_key
     import copy
 
     changed = False
+    answered = _effect_answer(step)
     for k in guarded_keys:
         if step.get(k) == old.get(k) or (k == "url" and _templated_from(old.get(k), step.get(k))):
             continue
@@ -87,6 +88,12 @@ def _restore_address_keys(step: dict[str, Any], old: dict[str, Any], guarded_key
             step[k] = copy.deepcopy(old[k])
         else:
             step.pop(k, None)
+    # The person's "can / cannot be undone" lives inside two address keys (`signals.semantic`, `identity_bundle`); it is
+    # not an address and must survive the restore, or the chat card says Applied and nothing changes (EZ-70).
+    if answered and answered != _effect_answer(old):
+        from conxa_compile.compiler.patch import record_effect_answer
+
+        record_effect_answer(step, answered == "irreversible")
     if step.get("url") != old.get("url"):
         if isinstance(step.get("action"), dict) and "url" in step["action"]:
             step["action"]["url"] = step.get("url")
@@ -103,6 +110,13 @@ def _restore_address_keys(step: dict[str, Any], old: dict[str, Any], guarded_key
             if isinstance(sem, dict) and f in sem:
                 sem[f] = step.get("intent")
     return changed
+
+
+def _effect_answer(step: dict[str, Any]) -> str | None:
+    semantic = (step.get("signals") or {}).get("semantic") if isinstance(step.get("signals"), dict) else None
+    judgement = semantic.get("effect_judgement") if isinstance(semantic, dict) else None
+    person = judgement.get("person") if isinstance(judgement, dict) else None
+    return person if person in ("irreversible", "reversible") else None
 
 
 def _templated_from(old: Any, new: Any) -> bool:

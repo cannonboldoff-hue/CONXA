@@ -279,10 +279,12 @@ class SecondOpinionCompileTests(unittest.TestCase):
         self.assertEqual(no_consequence(said_yes), no_consequence(said_no))
         self.assertEqual(no_consequence(said_yes), no_consequence(declined))
 
+        # A "true" suggestion is no longer applied (EZ-76): the step stays a plain click with its hint, to be asked about.
         confirmed_steps = dumps(confirmed)
-        self.assertEqual(confirmed_steps[-1]["action"]["action"], "try_dismiss")
+        self.assertNotIn("try_dismiss", str(confirmed_steps[-1]["action"]))
+        self.assertTrue(confirmed.skills[0].steps[-1].optional_hint)
         for base, got in zip(dumps(baseline), confirmed_steps):
-            for k in ADDRESS_KEYS - {"action", "branch", "recovery"}:
+            for k in ADDRESS_KEYS:
                 self.assertEqual(base.get(k), got.get(k), k)
         for k in ("tab", "frame", "signals", "target", "identity_bundle", "compiled_selectors"):
             self.assertEqual(dumps(baseline)[-1].get(k), confirmed_steps[-1].get(k), k)
@@ -404,19 +406,20 @@ class ApplySecondOpinionTests(unittest.TestCase):
         apply_second_opinion([step], [{"step_key": keys[0], "kind": "label_phase", "current": "", "proposed": "login"}])
         self.assertEqual(step.phase, "login")
 
-    def test_suggest_optional_builds_a_try_dismiss_branch(self) -> None:
+    def test_suggest_optional_true_only_suggests_the_person_decides(self) -> None:
+        """EZ-76 (owner, 2026-12-17): the model's "make it optional" never builds the branch; the hint stays so the
+        build asks "every time, or only sometimes?" and only that answer (confirm_optional_interstitial) converts."""
         step = _type_step(
             target={"primary_selector": "#cookie-ok"},
             optional_hint={"container_signal": ".cookie-banner"},
         )
+        before = (dict(step.action), dict(step.branch), step.recovery.model_dump())
         keys = step_keys([step])
-        apply_second_opinion([step], [{"step_key": keys[0], "kind": "suggest_optional", "current": "", "proposed": "true"}])
-        self.assertEqual(step.action["action"], "try_dismiss")
-        self.assertEqual(step.intent, "try_dismiss_interstitial")
-        self.assertEqual(step.branch["candidates"], ["#cookie-ok", ".cookie-banner"])
-        self.assertIsNone(step.optional_hint)
-        # try_dismiss bodies never enter the recovery cascade.
-        self.assertEqual(step.recovery.max_attempts, 0)
+        self.assertEqual(
+            apply_second_opinion([step], [{"step_key": keys[0], "kind": "suggest_optional", "current": "", "proposed": "true"}]), []
+        )
+        self.assertEqual((dict(step.action), dict(step.branch), step.recovery.model_dump()), before)
+        self.assertEqual(step.optional_hint, {"container_signal": ".cookie-banner"})
 
     def test_suggest_optional_false_applies_nothing(self) -> None:
         step = _type_step(

@@ -28,14 +28,14 @@ ACTION_KINDS = ["click", "type", "select", "navigate", "scroll", "upload", "down
 
 SEGMENT_DEFINITION = {
     "id": "ui_action",
-    "description": "One thing the person did on screen, or one thing the screen did by itself",
+    "description": "One thing the person did on screen, or one thing the screen did by itself. One segment per action, in time order",
     "fields": [
         {"name": "action_kind", "type": "string", "description": "One of: " + ", ".join(ACTION_KINDS)},
-        {"name": "visible_target", "type": "string", "description": "The control or area acted on, as a person would describe it"},
-        {"name": "intent", "type": "string", "description": "What the person was trying to do, in a short verb phrase"},
-        {"name": "purpose", "type": "string", "description": "Why this step matters to the task"},
-        {"name": "screen_before", "type": "string", "description": "What the screen showed just before"},
-        {"name": "screen_after", "type": "string", "description": "What the screen showed just after"},
+        {"name": "visible_target", "type": "string", "description": "The control or area acted on, named by its visible words as a person would describe it, e.g. the blue Save button"},
+        {"name": "intent", "type": "string", "description": "What the person was trying to do, as a short verb phrase, e.g. download the invoice"},
+        {"name": "purpose", "type": "string", "description": "Why this action matters to the whole task, in one short sentence"},
+        {"name": "screen_before", "type": "string", "description": "What the screen showed just before, in one short sentence"},
+        {"name": "screen_after", "type": "string", "description": "What changed on screen just after (a new page, a popup, a message, a download), in one short sentence"},
         {"name": "outside_page", "type": "boolean", "description": "True when it happened outside the web page, e.g. a native dialog or the browser download bar"},
     ],
 }

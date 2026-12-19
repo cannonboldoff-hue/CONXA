@@ -166,6 +166,25 @@ def test_the_compiled_step_reads_the_models_judgement_into_its_consequence():
     assert _compile_with_effects(reversible).consequence == "reversible"
 
 
+def test_the_destructive_flag_follows_the_judgement_not_the_words_of_the_button():
+    """EZ-67: a click judged "only opens a box" kept `identity_bundle.destructive` from its words, so the run and the proof question
+    still treated it as cannot-be-undone. The address block is never touched; what is read follows the judgement."""
+    from conxa_compile.conversation.clarify import _must_be_proven
+    from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+
+    def step(**judgement):
+        st = _step("click", "Delete this repository")
+        st.identity_bundle.destructive = True  # set from the button's words at build time
+        _judge(st, **judgement)
+        st.consequence = classify_consequence(_view(st), POLICY)  # what compile does after the judgement
+        return st.model_dump(mode="json")
+
+    opens = step(reversible=True, kind="opens", confidence=0.9, reason="opens a box")
+    assert not _must_be_proven(opens) and "destructive" not in _copy_saved_common(opens, {})
+    for gone in (step(reversible=False, kind="deletes", confidence=0.9, reason=""), step(reversible=None, kind="other", confidence=0.0, reason="")):
+        assert _must_be_proven(gone) and _copy_saved_common(gone, {}).get("destructive") is True
+
+
 def test_an_unanswered_field_fill_is_not_called_irreversible_but_a_click_still_is():
     ctx = [{"key": f"{a}#0", "action": a} for a in ("set_radio", "set_checkbox", "select", "select_option", "click")]
     assert [e["step_key"] for e in _validate_effects([], steps_context=ctx)] == ["click#0"]
