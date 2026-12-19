@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { runBlock, runChatNote, runOutputs, type MyWorkflow } from '@/api/myWorkflowsApi'
+import { runBlock, runChatNote, runOutputs, type MyWorkflow, type RunOutput } from '@/api/myWorkflowsApi'
 import { holdsTurn, nextStep } from '@/lib/runQueue'
 import { markRun } from '@/lib/runMarks'
 import { givenInputs, runSummary } from '@/lib/runLog'
@@ -48,8 +48,8 @@ const mark = (q: Queue, index: number, change: Partial<QueueItem>): Queue => ({
   items: q.items.map((it, i) => (i === index ? { ...it, ...change } : it)),
 })
 
-async function say(chatId: string, text: string, forItem: string) {
-  await runChatNote(chatId, text, forItem).catch(() => undefined)
+async function say(chatId: string, text: string, forItem: string, outputs?: RunOutput[]) {
+  await runChatNote(chatId, text, forItem, outputs).catch(() => undefined)
   await useThreadStore.getState().load(`chat:${chatId}`)
 }
 
@@ -82,7 +82,7 @@ function pump(itemId: string) {
   const onSuccess = async ({ message }: { message: string }) => {
     await closeRun(itemId)
     // Its own line, linked to the step: the card stays until the whole line is done.
-    await say(q.chatId, runSummary(item.workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message), givenInputs(item.workflow.inputs, item.inputs)), noteFor(itemId, q, index))
+    await say(q.chatId, runSummary(item.workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), givenInputs(item.workflow.inputs, item.inputs)), noteFor(itemId, q, index), runOutputs(message))
     patch(itemId, (x) => mark(x, index, { state: 'done' }))
     pump(itemId)
   }

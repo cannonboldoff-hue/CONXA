@@ -5,7 +5,8 @@ import { AssistantMessage, ConversationDivider, EventRow, ThreadSkeleton, UserMe
 import { cardComponent } from '@/components/conversation/cards'
 import { RunReply } from '@/components/conversation/RunReply'
 import { SavedFile, splitSavedFiles } from '@/components/myWorkflows/SavedFile'
-import type { ChatReply } from '@/api/myWorkflowsApi'
+import { OutputsView } from '@/components/myWorkflows/RunOutputs'
+import type { ChatReply, RunOutput } from '@/api/myWorkflowsApi'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { editableMessageId, visibleItems, type ThreadItem } from '@/lib/thread'
 import { useConnectionStore } from '@/store/connectionStore'
@@ -19,7 +20,7 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
       return <ConversationDivider ts={item.ts} />
     case 'assistant_message':
       if (item.reply) return <RunReply itemId={item.id} reply={item.reply as ChatReply} ts={item.ts} />
-      return <SavedFilesNote text={String(item.text ?? '')} ts={item.ts} />
+      return <SavedFilesNote text={String(item.text ?? '')} outputs={item.outputs as RunOutput[] | undefined} ts={item.ts} />
     case 'event':
       return <EventRow item={item} />
     case 'card': {
@@ -31,12 +32,13 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
   }
 }
 
-/** A message that may hold "Saved file:" lines from a run: names in the text, a Show in folder button each. */
-function SavedFilesNote({ text, ts }: { text: string; ts?: string }) {
+/** A message that may hold what a run read (as a table) and "Saved file:" lines: names in the text, a Show in folder button each. */
+function SavedFilesNote({ text, outputs, ts }: { text: string; outputs?: RunOutput[]; ts?: string }) {
   const { text: shown, paths } = splitSavedFiles(text)
   return (
     <div className="space-y-1.5">
       <AssistantMessage text={shown} ts={ts} />
+      {outputs && <div className="ml-9"><OutputsView outputs={outputs} /></div>}
       {paths.map((p) => <div key={p} className="ml-9"><SavedFile path={p} label={false} /></div>)}
     </div>
   )

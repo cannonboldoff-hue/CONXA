@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upsertLine, settleLines, runSummary, outputCsv, plainValue, isStructuralLine, outputLines, repeatsLabel } from '../renderer/src/lib/runLog.ts'
+import { upsertLine, settleLines, runSummary, outputCsv, plainValue, isStructuralLine, repeatsLabel } from '../renderer/src/lib/runLog.ts'
 
 test('a later event for the same step replaces it in place', () => {
   let l = upsertLine([], 0, 1, 'Opening the page', 'running')
@@ -26,15 +26,9 @@ test('the summary names the workflow, its files and its warnings', () => {
   assert.equal(runSummary('A', ['x.pdf'], ['w']), 'A finished.\nSaved file: x.pdf\nNote: w')
 })
 
-test('what a run read is kept in the chat note: a value as a line, a table as short rows', () => {
-  assert.equal(runSummary('A', [], [], [{ name: 'extended_forecast_for', value: 'Mon 54F' }]), 'A finished.\nExtended forecast for: Mon 54F')
-  const rows = [{ Day: 'Mon', High: '54' }, { Day: 'Tue', High: '51' }]
-  assert.equal(runSummary('A', [], [], [{ name: 'forecast', value: rows }]), 'A finished.\nForecast (2 rows):\n  - Mon · 54\n  - Tue · 51')
-})
-
 test('an object result reads as words, never raw braces', () => {
   assert.equal(plainValue({ confirmed: true }), 'Confirmed true')
-  assert.equal(runSummary('A', [], [], [{ name: 'x', value: { a: 'one', b: 2 } }]), 'A finished.\nX: A one, B 2')
+  assert.equal(plainValue({ a: 'one', b: 2 }), 'A one, B 2')
 })
 
 test('a table becomes spreadsheet text, quoting cells that hold commas or quotes', () => {
@@ -48,14 +42,9 @@ test('isStructuralLine hides tab and popup placeholders unless they fail', () =>
   assert.equal(isStructuralLine('Click Save', 'done'), false)
 })
 
-test('outputLines shows a value that equals its own name once', () => {
-  assert.deepEqual(outputLines([{ name: 'displays_an_ad_on_page_load', value: 'Displays an ad on page load' }]), ['Displays an ad on page load'])
-})
-
 test('a result that only says its own name again reads once, whatever its full stop or capitals (UX-26, UX-51)', () => {
   assert.equal(repeatsLabel('Your response has been recorded.', 'your_response_has_been_recorded'), true)
   assert.equal(repeatsLabel('Displays an ad on page load', 'displays_an_ad_on_page_load'), true)
   assert.equal(repeatsLabel('Hello World!', 'hello_world'), true)
   assert.equal(repeatsLabel('Getting started with GitHub Team', 'heading'), false)
-  assert.deepEqual(outputLines([{ name: 'your_response_has_been_recorded', value: 'Your response has been recorded.' }]), ['Your response has been recorded.'])
 })

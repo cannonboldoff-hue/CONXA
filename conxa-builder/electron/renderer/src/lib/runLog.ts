@@ -60,23 +60,6 @@ export function plainValue(value: unknown): string {
   return String(value ?? '')
 }
 
-/** What the run read, as lines for the chat note: one line for a value, a short list for a table. */
-export function outputLines(outputs: { name: string; value: unknown }[]): string[] {
-  return outputs.flatMap(({ name, value }) => {
-    const rows = outputRows(value)
-    if (!rows) {
-      const said = plainValue(value)
-      // A value that is only its own name ("Displays an ad on page load: Displays an ad on page load") reads once (UX-26).
-      return [repeatsLabel(said, name) ? said : `${outputLabel(name)}: ${said}`]
-    }
-    return [
-      `${outputLabel(name)} (${rows.length} row${rows.length === 1 ? '' : 's'}):`,
-      ...rows.slice(0, 10).map((r) => `  - ${Object.values(r).map((v) => String(v ?? '')).filter((v) => v.trim()).join(' · ')}`),
-      ...(rows.length > 10 ? [`  …and ${rows.length - 10} more`] : []),
-    ]
-  })
-}
-
 /** What a run was given, in the person's own words: a password never shows, a long value is cut (UX-19). */
 export function givenInputs(
   fields: { name: string; label?: string; sensitive?: boolean }[],
@@ -87,13 +70,13 @@ export function givenInputs(
     .map((i) => `${i.label || i.name.replace(/_/g, ' ')}: ${values[i.name].trim().slice(0, 80)}`)
 }
 
-/** What the chat keeps after a run that worked. Built from the run's own reply, never by a model. */
+/** What the chat keeps after a run that worked. Built from the run's own reply, never by a model. What the run read is kept
+ *  beside it as data, so the chat draws the same table as a test. */
 export function runSummary(
   name: string,
   files: string[],
   warnings: string[],
-  outputs: { name: string; value: unknown }[] = [],
   used: string[] = [],
 ): string {
-  return [`${name} finished.`, ...(used.length ? [`Used — ${used.join(' · ')}`] : []), ...outputLines(outputs), ...files.map((f) => `Saved file: ${f}`), ...warnings.map((w) => `Note: ${w}`)].join('\n')
+  return [`${name} finished.`, ...(used.length ? [`Used — ${used.join(' · ')}`] : []), ...files.map((f) => `Saved file: ${f}`), ...warnings.map((w) => `Note: ${w}`)].join('\n')
 }

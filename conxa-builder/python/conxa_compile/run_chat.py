@@ -148,20 +148,35 @@ def asks_to_run(message: str) -> bool:
     return not _SCHEDULE_WORDS.search(said) and bool(re.search(r" (run|start|this|each row) ", said))
 
 
-def match_name(message: str, workflows: list[dict[str, Any]]) -> int | None:
-    """The one workflow whose whole name is in the message (its place in the list), for the turn the model gave no
-    usable answer to. Code only: a name said exactly is not left to the model's mood (BUG-22). A message about a
-    schedule is never read as a run, and a name that sits inside a longer name that is also said does not count."""
+def match_name(message: str, workflows: list[dict[str, Any]], *, running: bool = False) -> int | None:
+    """The one workflow whose whole name is in the message (its place in the list). Code only: a name said exactly is not
+    left to the model's mood (BUG-22). Unless the model already read the message as a run (``running``), a message about
+    a schedule is never read as one. A name that sits inside a longer name that is also said does not count."""
     said = f" {_words(message)} "
-    if _SCHEDULE_WORDS.search(said):
+    if not running and _SCHEDULE_WORDS.search(said):
         return None
     names = [_words(w.get("name") or "") for w in workflows]
     # A name said without its note after a dash ("… - safe to delete") is still that name, when no other shares it.
     stems = [_words(str(w.get("name") or "").split(" - ")[0]) for w in workflows]
     names = [n if f" {n} " in said or stems.count(stem) != 1 or len(stem) < 8 else stem for n, stem in zip(names, stems)]
     hits = [i for i, n in enumerate(names) if n and f" {n} " in said]
-    hits = [i for i in hits if not any(j != i and names[i] in names[j] for j in hits)]
+    hits = [i for i in hits if not any(j != i and f" {names[i]} " in f" {names[j]} " for j in hits)]
     return hits[0] if len(hits) == 1 else None
+
+
+def named_wins(reply: dict[str, Any], message: str, workflows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The model's answer, unless the message says a workflow by its whole name and the model picked another one, or
+    none: then that one, so a look-alike is never run in its place (EZ-94)."""
+    if reply["tool"] not in ("help", "run"):
+        return reply
+    said = match_name(message, workflows, running=reply["tool"] == "run")
+    if said is None:
+        return reply
+    inputs = reply.get("inputs") or {}
+    name = _words(workflows[said]["name"])
+    if any(f" {name} " in f" {_words(v)} " for v in inputs.values()):   # a name typed as a value asks for nothing
+        return reply
+    return read({"tool": "run", "workflow": said + 1, "inputs": inputs}, workflows)
 
 
 def _pick(entry: Any, workflows: list[dict[str, Any]]) -> dict[str, Any] | None:

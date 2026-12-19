@@ -175,6 +175,9 @@ def test_run_chat_note_is_kept_in_the_chat(monkeypatch):
     app.cmd_run_chat_note({"chat_id": chat["id"], "text": "Raise issue finished."}, "1")
     items = ts.read_raw(f"chat:{chat['id']}")
     assert [(i["kind"], i["text"]) for i in items] == [("assistant_message", "Raise issue finished.")]
+    rows = [{"name": "forecast", "value": [{"Day": "Mon"}]}]
+    app.cmd_run_chat_note({"chat_id": chat["id"], "text": "A finished.", "outputs": rows}, "2")
+    assert ts.read_raw(f"chat:{chat['id']}")[-1]["outputs"] == rows
 
 
 def test_a_message_is_kept_when_conxa_closes_before_the_ai_answers(monkeypatch):

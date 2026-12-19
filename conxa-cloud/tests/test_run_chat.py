@@ -188,3 +188,56 @@ def test_every_date_in_a_file_is_a_list_not_a_timetable():
     flows = [{"name": "QA r6 Date"}]
     assert run_chat.match_name("Run QA r6 Date for every date in this file", flows) == 0
     assert run_chat.match_name("Run QA r6 Date every Monday", flows) is None
+
+
+# EZ-94: a name said in full is that workflow, whatever the model picked
+_TWINS = [{"workspace_id": "w", "skill": s, "name": n, "inputs": []} for s, n in (
+    ("old", "QA-EZ-W1 latest release file 20261218204745"), ("new", "QA-EZ-W1 latest release file 20261218205023"),
+    ("short", "Search repos"), ("long", "Search repos and read top names"))]
+
+
+@pytest.mark.parametrize("message, model, want", [
+    ("Run QA-EZ-W1 latest release file 20261218205023", 1, "new"),    # differs only in the digits
+    ("Run QA-EZ-W1 latest release file 20261218204745", 2, "old"),
+    ("run search repos", 4, "short"),                                  # a prefix of another name
+    ("run search repos and read top names", 3, "long"),
+    ("run the latest release one", 1, "old"),                          # no exact name: the model's pick
+    ("run search repos every day now", 4, "short"),                    # the model already read it as a run
+])
+def test_a_name_said_exactly_beats_the_models_pick(message, model, want):
+    reply = run_chat.read({"tool": "run", "workflow": model}, _TWINS)
+    assert run_chat.named_wins(reply, message, _TWINS)["skill"] == want
+
+
+def test_a_name_typed_as_a_value_is_not_a_request_for_that_workflow():
+    flows = [{"workspace_id": "w", "skill": "ticket", "name": "Create ticket", "inputs": [{"name": "title"}]}, _TWINS[2]]
+    reply = run_chat.read({"tool": "run", "workflow": 1, "inputs": {"title": "Search repos"}}, flows)
+    assert run_chat.named_wins(reply, "file a ticket titled Search repos", flows) == reply
+
+
+@pytest.mark.parametrize("answer", [
+    {"tool": "run", "workflow": 1},
+    {"tool": "run_many", "runs": [{"workflow": 1}, {"workflow": 3}]},   # a line of work with a look-alike in it
+])
+def test_chat_never_proposes_a_look_alike_of_a_named_workflow(monkeypatch, tmp_path, answer):
+    from conxa_compile import computer_runtime as cr
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: _TWINS)
+
+    class App(MyWorkflowsMixin):
+        def _ask_running_ai(self, payload):
+            return answer
+
+        def _running_ai(self):
+            return None
+
+        def _chat_is_local(self):
+            return False
+
+    message = "Run QA-EZ-W1 latest release file 20261218205023"
+    if answer["tool"] == "run_many":
+        message += " then search repos"
+    reply = App().cmd_run_chat({"message": message}, "1")["reply"]
+    assert [r["skill"] for r in reply.get("runs", [reply])] == (["new", "short"] if answer["tool"] == "run_many" else ["new"])

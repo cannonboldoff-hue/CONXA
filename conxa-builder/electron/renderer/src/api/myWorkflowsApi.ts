@@ -48,7 +48,7 @@ export type ChatReply =
   | { tool: 'run_many'; runs: QueuedPick[]; attached?: string[] }
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
-export const runChatNote = (chatId: string, text: string, forItem: string) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem })
+export const runChatNote = (chatId: string, text: string, forItem: string, outputs?: RunOutput[]) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem, outputs })
 export const openRunChat = (w: { workspace_id: string; skill: string }) =>
   cmd<{ chat_id: string }>('run_chat_open', { workspace_id: w.workspace_id, skill: w.skill })
 export const runChatInfo = () => cmd<{ goes_to: string; local: string }>('run_chat_info')

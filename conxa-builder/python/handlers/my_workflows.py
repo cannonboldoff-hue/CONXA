@@ -342,19 +342,22 @@ class MyWorkflowsMixin:
             said = "The AI could not be used just now. The forms below still work."
             answered(None, said)
             raise _CommandError("ai_unavailable", said) from exc
-        reply = run_chat.read(answer, flows)
-        if reply["tool"] == "help" and (said := run_chat.match_name(message, flows)) is not None:
-            reply = run_chat.read({"tool": "run", "workflow": said + 1}, flows)   # an exact name is never "I did not catch" (BUG-22)
+        # A name said exactly is never "I did not catch" (BUG-22) and never another workflow (EZ-94).
+        reply = run_chat.named_wins(run_chat.read(answer, flows), message, flows)
         # A chat opened for one workflow ("Run" in My workflows) knows which one "run this" means (T-BUG-40).
         if reply["tool"] == "help" and (mine := self._chat_workflow(payload.get("chat_id"), flows)) is not None \
                 and run_chat.asks_to_run(message):
             reply = run_chat.read({"tool": "run", "workflow": mine + 1}, flows)
         reply = run_chat.once_if_asked(reply, message)
         line = run_chat.sequence(message, flows)   # "run A, then B": code sees every named step, whatever the model kept (BUG-46)
-        if line and not (reply["tool"] == "run_many" and len(reply["runs"]) == len(line)) and reply["tool"] in ("help", "run", "run_many"):
+        given = reply["runs"] if reply["tool"] == "run_many" else [reply] if reply["tool"] == "run" else []
+        keys = [(flows[i]["workspace_id"], flows[i]["skill"]) for i in line]
+        if line and reply["tool"] in ("help", "run", "run_many") \
+                and sorted((r["workspace_id"], r["skill"]) for r in given) != sorted(keys):   # a step short, or a look-alike
             first = reply if reply["tool"] == "run" else {}
             reply = run_chat.read({"tool": "run_many", "runs": [
-                {"workflow": i + 1, "inputs": first.get("inputs") if (first.get("skill"), first.get("workspace_id")) == (flows[i]["skill"], flows[i]["workspace_id"]) and n == line.index(i) else {}}
+                {"workflow": i + 1, "inputs": given[n]["inputs"] if len(given) == len(line)
+                 else first.get("inputs") if (first.get("workspace_id"), first.get("skill")) == keys[n] and n == line.index(i) else {}}
                 for n, i in enumerate(line)]}, flows)
         files = _attached(payload.get("files"))
         for one in (reply["runs"] if reply["tool"] == "run_many" else [reply] if reply["tool"] == "run" else []):
@@ -394,7 +397,10 @@ class MyWorkflowsMixin:
         thread = f"chat:{payload.get('chat_id')}"
         ts.parse_thread_id(thread)
         if text and any(c.get("id") == payload.get("chat_id") for c in ts.list_chats()):
-            ts.append(thread, "assistant_message", text=text, **({"for": str(payload["for"])} if payload.get("for") else {}))
+            extra: dict[str, Any] = {"for": str(payload["for"])} if payload.get("for") else {}
+            if isinstance(payload.get("outputs"), list) and payload["outputs"]:
+                extra["outputs"] = payload["outputs"]   # what the run read, drawn as a table; stays on this computer
+            ts.append(thread, "assistant_message", text=text, **extra)
         return {}
 
     def cmd_run_chat_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
@@ -742,7 +748,8 @@ class MyWorkflowsMixin:
         try:
             batch = run_list.open_batch(cr.home() / "lists", str(payload.get("path")), flow["workspace_id"],
                                         flow["skill"], match, restart=bool(payload.get("restart")), readings=readings,
-                                        inputs=flow["inputs"], skip=skip, overrides=overrides)
+                                        inputs=flow["inputs"], skip=skip, overrides=overrides,
+                                        results_dir=cr.saved_files_folder(flow["name"]))
         except (run_list.ListError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
         saved = _saved_matches()

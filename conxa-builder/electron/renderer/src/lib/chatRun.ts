@@ -11,7 +11,7 @@ export function startChatRun(qc: QueryClient, chatId: string, itemId: string, wo
     // The summary goes into the chat first: put away before it, the card showed a live "Run now" for a moment and a press
     // there ran the request a second time (EZ-58). The run keeps its turn until its chat has the result (BUG-54).
     try {
-      await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), runOutputs(message), givenInputs(workflow.inputs, inputs)), itemId)
+      await runChatNote(chatId, runSummary(workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), givenInputs(workflow.inputs, inputs)), itemId, runOutputs(message))
       await useThreadStore.getState().load(`chat:${chatId}`)
     } finally {
       await finishRun()
