@@ -6,7 +6,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 97 | BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), RETEST-R4 (2026-12-11) |
+| BUILD — Build Studio | 104 | EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), RETEST-R4 (2026-12-11) |
 | EXEC — Execution & Recovery | 42 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29), 21 (built parts, 2026-12-06), 44 (built parts, 2026-12-06), 49 (built parts, 2026-12-06) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
 | RT — Runtime | 17 | RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29), 10 (built parts, 2026-12-06) |
@@ -24,11 +24,11 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | PROOF — Proof of Done | 1 | PROOF-1 (stages 1–5, proof picker) |
 | APP — App sign-ins | 2 | APP-1, 2 |
 | DASH — Dashboard | 4 | DASH-1, 2, 3, 4 |
-| **Total** | **228** | |
+| **Total** | **235** | |
 
 ---
 
-## BUILD — Build Studio (97 done)
+## BUILD — Build Studio (104 done)
 
 ### BUILD-4 — Wire the "Current identity" summary into Pick Element; show pruned signals in Review Selectors — **Resolved 2026-07-10 (partially by design)
 **Resolved:** 2026-07-10 (partially by design)
@@ -1139,6 +1139,50 @@ A rejected form names the box; an empty extracted value says "holds no value to 
 ### RETEST-R5 follow-ups (BUG-43, UX-37, UX-39, UX-41, UX-43, UX-28, BUG-48, BUG-09, run queue test)
 **Resolved:** 2026-12-12 — BUG-43: a read of text beside a searched result no longer keeps the recorded words in its primary address or fallbacks (`content_free_identity.strip_value_from_identity`) or the searched word in its section heading and nearby words (`workflow_mutations._unpin_reads`). UX-37: a long read is named `text`, not the heading above it (`build._extract_label`). UX-43: the build summary says an input name with underscores as words before the check (`compile_recap.write_recap`). UX-41: person, workflow and group usage leave compile out, as the allowance meter does (`usage_reports.record`, `breakdown`; By app labels Compiling "not counted"). UX-39: two identical needs-answer cards in a row read as one (`lib/thread.ts::visibleItems`). UX-28: the sidebar stays beside the browser on chat and My workflows pages (`browserStore.keepsNav`). BUG-48: a value the message goes on after (comma, then more words) sets `check` on the chat reply; the card says which value to look at and Auto approve leaves it (`run_chat.cut_values`, `ChatPage.approve`). Run queue: the choice of what starts next is a pure function (`lib/runQueue.ts::nextStep`) with `test/runQueue.test.mjs`. BUG-09: not a bug, two sign-ins (owner, 2026-12-12). UX-42: kept as the site rule (owner, 2026-12-12), no code. BUG-38: not a bug, the recording window (the Builder's saved sign-in) and a run (the runtime's own store) are two separate session stores by decision (owner, 2026-12-12). BUG-47: not a bug, seen in the dev app 2026-12-12: a guessed column waits for "Looks right" and a list starts by itself only once the person's pick is saved.
 **Tests:** `test_round5_findings_1212.py`, `test_ai_usage.py`, `electron/test/{runQueue,thread,browserOwner}.test.mjs`.
+
+### EZ-86 — The click that creates a Jira space was judged undoable
+
+**[Teach]** Found 2026-12-18 on QA-EZ-F2-R6: the second "Next" sends the create request and the model called it "moving to the next step".
+
+**Resolved:** 2026-12-18 — the model is told what the recording saw, and a search-type form no longer overrides it when the click sent a change.
+
+### EZ-67b — Clicks inside a popup were never judged "can this be undone?"
+
+**[Build]** The model judged only top-level steps, so a click absorbed into a popup choice stayed on the word list.
+
+**Resolved:** 2026-12-18 — every press inside a popup choice is now asked whether it changes anything.
+
+---
+
+### EZ-88 — "It opened a box" beat the AI even when the press sent a change
+
+**Resolved:** 2026-12-18 — a press that sent a data-changing request is now judged by the AI (unit test).
+
+---
+
+### EZ-89 — Test runs posted their records to a wrong address
+
+**Resolved:** 2026-12-18 — the address now matches the cloud's; practice demos send nothing (unit test).
+
+---
+
+### EZ-63 — A button whose text includes a keyboard hint had no name-based fallback
+
+**Resolved:** 2026-12-18 — a bracketed key hint is now dropped from the name (shared fixture; not tried on GitHub).
+
+---
+
+### EZ-70c — Approve never looked inside a popup choice
+
+**Resolved:** 2026-12-18 — popup steps that will run now need proof too, and the typed words attach to them (unit test).
+
+---
+
+### EZ-51 — A list that read far fewer rows than recorded still said "finished"
+
+**Resolved:** 2026-12-18 — the run now warns when it reads under half (unit test).
+
+---
 
 ## EXEC — Execution & Recovery (42 done)
 
