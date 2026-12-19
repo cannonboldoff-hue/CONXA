@@ -17,6 +17,21 @@ def _pack(root, slug, version):
         encoding="utf-8")
 
 
+def test_approving_never_copies_builder_sign_ins_to_the_runs(tmp_path, monkeypatch):
+    from handlers.test_flow import TestFlowMixin
+
+    saved = tmp_path / "builder.json"
+    saved.write_text(json.dumps({"cookies": [{"name": "sid", "domain": "a.example", "path": "/"}], "origins": []}), encoding="utf-8")
+    group = SimpleNamespace(apps=[SimpleNamespace(id="a1", storage_state_path=str(saved))])
+    monkeypatch.setattr("conxa_core.storage.group_store.get_group", lambda _gid: group)
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
+    monkeypatch.setattr(own_copies, "workspace", lambda: "org_1")
+    monkeypatch.setattr(own_copies, "save", lambda *_a: "org_1")
+
+    assert TestFlowMixin._tf_keep_own_copy(SimpleNamespace(), SimpleNamespace(slug="one", group_id="g1"))
+    assert not list((tmp_path / "computer").rglob("*state.json"))
+
+
 def test_the_approved_copy_is_installed_in_the_companys_own_pack(tmp_path, monkeypatch):
     monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
     for slug in ("one", "two"):

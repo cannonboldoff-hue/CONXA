@@ -1226,16 +1226,13 @@ class TestFlowMixin:
         from conxa_compile import own_copies
         from conxa_core.config import settings
         from conxa_core.workspace import LOCAL_WORKSPACE_ID, workspace_dir_slug
-        from handlers.protocol import _stage_runtime_auth
 
         try:
             if not own_copies.workspace():  # this computer has not signed in to run anything yet
                 cr.sign_in(self._cloud_json, cr.home() / ".conxa", cr.home() / "data")
             built = settings.data_dir / "skill-packs" / workspace_dir_slug(LOCAL_WORKSPACE_ID)
-            company = own_copies.save(workflow, built)
-            if company:  # the author's own sign-ins, where a normal run looks for them
-                _stage_runtime_auth(workflow, company, cr.home() / "data", bucket="chat")
-            return bool(company)
+            # No sign-ins go with it: a run has its own, and asks for one the first time (builder and chat stay apart).
+            return bool(own_copies.save(workflow, built))
         except Exception:  # noqa: BLE001 — the approval stands; only the early run from chat is missing
             import traceback
 
