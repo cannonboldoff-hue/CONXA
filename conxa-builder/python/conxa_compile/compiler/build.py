@@ -2462,6 +2462,18 @@ def compile_skill_package(
         {"phase": "compiler_prepare", "event_count": len(events), "session_id": sid},
     )
     drop_ledger: list[dict[str, Any]] = _read_login_drops_sidecar(session_root) + list(pipeline_drops or [])
+    from conxa_compile.before_task import chosen_start, drop_before_task, refusal  # noqa: PLC0415
+    from conxa_compile.compiler.input_binding import sign_in_entries  # noqa: PLC0415
+
+    signing_in = sign_in_entries(events)
+    start = chosen_start(session_root)
+    if start is not None:   # the person agreed the task starts later than the recording does
+        task_events = drop_before_task(events, start)
+        _record_drops(drop_ledger, events, task_events, "before_task")
+        if task_events is events:
+            _compile_log("compile_phase", "The earlier clicks could not be left out: " + refusal(events, start),
+                         {"phase": "before_task_refused", "session_id": sid})
+        events = task_events
     cleaned_events = prepare_compile_events(events, pol, drop_ledger)
     _compile_log(
         "compile_phase",
@@ -2479,6 +2491,9 @@ def compile_skill_package(
     # module docstring for the quality trade this accepts.
     page_urls = sorted({(ev.get("page") or {}).get("url") or "" for ev in cleaned_events} - {""})
     _mark_choose_file_presses(cleaned_events, session_root)
+    for e in cleaned_events:   # read before the cuts above, which can drop the password while keeping the email
+        if (e.get("extras") or {}).get("sequence") in signing_in:
+            e["extras"] = {**(e.get("extras") or {}), "signing_in": True}
     # What was typed before each step names the row a search (or a new entry) produced; text the workflow types over
     # never names a row (compiler/entity_binding.py).
     edited = edited_values(cleaned_events)

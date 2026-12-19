@@ -143,6 +143,7 @@ class GroupSignInMixin:
             raise _CommandError("card_action_unsupported", f"A sign-in question can’t “{action}”.")
         refs = card.get("refs") or {}
         if action == "no":
-            remove_app(str(refs.get("group_id") or ""), str(refs.get("app_id") or ""))
+            for app_id in refs.get("app_ids") or [refs.get("app_id")]:   # app_id: a card posted by an earlier version
+                remove_app(str(refs.get("group_id") or ""), str(app_id or ""))
         harness.update_card(thread_id, card["card_id"], sink=sink, state="kept" if action == "yes" else "removed", actions=[])
         return {"ok": True}

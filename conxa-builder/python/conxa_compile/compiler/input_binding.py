@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import urlsplit
 
 from conxa_compile.display_text import clean_name
+from conxa_core.site import site_of
 from typing import Any
 
 _EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
@@ -105,6 +107,29 @@ def parse_keyboard_event_value(value: Any) -> str | None:
     return "+".join([*held, key.upper() if len(key) == 1 else key])
 
 
+def sign_in_entries(events: list[dict[str, Any]]) -> set[Any]:
+    """The recorder numbers (``extras.sequence``) of what was typed while signing in, decided by the password box, never
+    by the words in an address: every box filled on the page where a password was typed, and the box filled just before
+    the password on the same tab and site (an email asked for on its own page first: email, Next, password)."""
+    def seq(e: dict[str, Any]) -> Any:
+        return (e.get("extras") or {}).get("sequence")
+
+    def page(e: dict[str, Any]) -> tuple[str, str, str]:
+        parts = urlsplit(str((e.get("page") or {}).get("url") or ""))
+        return str((e.get("tab") or {}).get("id") or ""), parts.hostname or "", parts.path
+
+    entries = [e for e in events if str((e.get("action") or {}).get("action") or "") in ("type", "fill")]
+    out: set[Any] = set()
+    for i, pw in enumerate(entries):
+        if str((pw.get("semantic") or {}).get("input_type") or "").lower() != "password":
+            continue
+        out |= {seq(e) for e in entries if page(e) == page(pw)}
+        prev = entries[i - 1] if i else None
+        if prev is not None and page(prev)[0] == page(pw)[0] and site_of(page(prev)[1]) == site_of(page(pw)[1]):
+            out.add(seq(prev))
+    return out - {None}
+
+
 def derive_input_binding(
     ev: dict[str, Any],
     policy: dict[str, Any],
@@ -147,7 +172,13 @@ def derive_input_binding(
     sig = policy.get("signals") if isinstance(policy.get("signals"), dict) else {}
     cred = sig.get("credential_bindings") if isinstance(sig.get("credential_bindings"), dict) else {}
 
+    # "Email" is the person's own sign-in email only where they were signing in (sign_in_entries). Anywhere else it is
+    # somebody's address (a new contact's, HubSpot 2026-12-19). A password is always the sign-in one.
+    signing_in = bool((ev.get("extras") or {}).get("signing_in"))
+
     def _credential(name: str) -> tuple[str, str] | None:
+        if name != "password" and not signing_in:
+            return None
         # The policy template names the input ("email" -> "{{user_email}}"). The binding is that same name: a
         # value and binding that disagree ({{user_email}} bound as "email") made one input look like two, so it
         # was never offered as a "changes each time" value and its test box came up without the recorded value.

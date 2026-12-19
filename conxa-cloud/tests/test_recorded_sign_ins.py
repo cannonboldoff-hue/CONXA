@@ -45,3 +45,24 @@ def test_save_keeps_the_sliced_sign_in_and_marks_the_app(tmp_path: Path, monkeyp
 
     assert "user_session" in calls["slice"] and "SID" not in calls["slice"]
     assert calls["auth"][:2] == ("g1", "github-com") and calls["confirmed"] == "github-com" and "definition" not in calls
+
+
+def test_a_group_app_with_no_sign_in_is_connected_not_added_again(tmp_path: Path, monkeypatch):
+    from conxa_compile.recorded_sign_ins import add_and_learn
+    from conxa_core.config import settings
+    from conxa_core.storage.group_store import add_app, create_group, get_group, set_group_app_auth
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    group = create_group("Sales", workspace_id="wrk_local")
+    add_app(group.id, "Google", "https://accounts.google.com/")
+    add_app(group.id, "HubSpot", "https://app.hubspot.com/login")
+    done = add_app(group.id, "Render", "https://render.test/login").apps[-1]
+    set_group_app_auth(group.id, done.id, str(tmp_path / "bucket.json"))
+    before = [a.id for a in get_group(group.id).apps]
+    drops = [{"url": "https://accounts.google.com/signin"}, {"url": "https://app.hubspot.com/login/password"},
+             {"url": "https://render.test/login"}]
+
+    learned = add_and_learn(group.id, drops, type("S", (), {"browser_open": False})(), run=None)
+
+    assert [(i["app_id"], i["existing"]) for i in learned] == [(before[1], True)]
+    assert [a.id for a in get_group(group.id).apps] == before

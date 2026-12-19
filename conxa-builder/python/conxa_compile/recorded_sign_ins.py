@@ -15,8 +15,11 @@ log = logging.getLogger(__name__)
 
 
 def _site(host: str) -> str:
-    # shortcut: last two labels stand in for the registrable domain (same as new_sign_ins); a co.uk style suffix over-matches
-    return ".".join(str(host or "").lower().lstrip(".").split(".")[-2:])
+    """The registrable domain (Public Suffix List): two portals under gov.in are two sites. A cookie domain's leading dot
+    is dropped first."""
+    from conxa_core.site import site_of
+
+    return site_of(str(host or "").lstrip("."))
 
 
 def slice_state(state: dict[str, Any], host: str) -> dict[str, Any]:
@@ -31,7 +34,8 @@ def slice_state(state: dict[str, Any], host: str) -> dict[str, Any]:
 
 
 def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Callable[[Any], Any]) -> list[dict[str, Any]]:
-    """Add each new signed-in site to the group and learn its check while the browser is open.
+    """Add each new signed-in site to the group and learn its check while the browser is open. An app the group already
+    lists but never connected (or whose sign-in expired) is returned too, so this sign-in connects it (``existing``).
     ``run`` runs a coroutine to its end (the backend's loop). One site failing never stops the others."""
     from urllib.parse import urlsplit
 
@@ -41,19 +45,35 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
     group = get_group(group_id)
     if group is None:
         return []
-    out: list[dict[str, Any]] = []
+    # Google is left out, as in new_sign_ins: a "Sign in with Google" step is not the person connecting that app.
+    signed_in = {_site(urlsplit(s["login_url"]).hostname or "") for s in new_sign_ins(drops, [])}
+    apps = [(a, True) for a in group.apps
+            if (not a.captured_at or not a.storage_state_path or a.last_error)
+            and _site(urlsplit(a.login_url or "").hostname or "") in signed_in]
     for site in new_sign_ins(drops, group.apps):
         made = add_app(group_id, site["name"], site["login_url"])
         if made is None:
             break
-        app = made.apps[-1]
-        definition = None
-        if getattr(sess, "browser_open", False):
+        apps.append((made.apps[-1], False))
+    out: list[dict[str, Any]] = []
+    for app, existing in apps:
+        definition = app.auth_definition
+        if definition is None and getattr(sess, "browser_open", False):
             try:
-                definition, _why = run(sess.learn_auth(app.login_url, None, ""))
+                definition, _why = run(sess.learn_auth(app.login_url, None, app.success_url))
             except Exception as exc:  # noqa: BLE001 -- no check learned: the person's own sign-in stands in below
                 log.warning("sign-in check not learned for %s: %s", app.name, exc)
-        out.append({"app_id": app.id, "name": app.name, "host": urlsplit(app.login_url).hostname or "", "definition": definition})
+        out.append({"app_id": app.id, "name": app.name, "host": urlsplit(app.login_url).hostname or "", "definition": definition,
+                    "existing": existing})
+    return out
+
+
+def by_site(learned: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """``learned`` grouped by site, so one product on two hosts (app. and app-na2.) is named and asked about once.
+    Two portals under gov.in stay two questions, and "No" removes only one."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    for item in learned:
+        out.setdefault(_site(item["host"]), []).append(item)
     return out
 
 

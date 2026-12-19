@@ -564,3 +564,39 @@ def test_done_holds_the_recorder_until_the_check_ends(monkeypatch):
     assert h.cmd_finish_group_app_auth({"session_id": "s1"}, "rid") == {"confirmed": True}
     assert seen == [(True, "s1", [])]
     assert not sess.finishing and h._active_recording is None and popped == ["s1"]
+
+
+def test_the_write_back_keeps_a_sign_in_saved_while_it_was_checking(isolated_data_dir, monkeypatch):
+    """The check runs on a thread and finishes after the recorded sign-in joined the bucket: that sign-in stays."""
+    from conxa_compile.recorded_sign_ins import save_sign_ins
+    from conxa_compile.saved_session import write_state
+    from conxa_core.storage.group_store import builder_bucket_path
+
+    later = []
+    monkeypatch.setattr(session_module, "_in_background", later.append)
+    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync",
+                        lambda targets, _apps, **_kw: {a.id: "ready" for a in targets})
+    google = {"name": "SID", "domain": ".google.com", "path": "/", "value": "old"}
+    bucket = builder_bucket_path()
+    bucket.parent.mkdir(parents=True, exist_ok=True)
+    write_state(bucket, {"cookies": [google], "origins": []})
+    group = create_group("Ops", workspace_id="wrk_local")
+    google_id = add_app(group.id, "Google", "https://accounts.google.com/").apps[-1].id
+    set_group_app_auth(group.id, google_id, str(bucket))
+    hub_id = add_app(group.id, "HubSpot", "https://app.hubspot.com/login").apps[-1].id
+    workflow = create_workflow("Add a contact", "https://app.hubspot.com/contacts", group_id=group.id)
+    merged = isolated_data_dir / "workflows" / workflow.id / "merged_group_state.json"
+    merged.parent.mkdir(parents=True)
+    write_state(merged, {"cookies": [{**google, "value": "new"},
+                                     {"name": "hubspotapi", "domain": ".hubspot.com", "path": "/", "value": "h"}], "origins": []})
+
+    _refresh_group_app_sessions(workflow.id)
+    save_sign_ins(group.id, [{"app_id": hub_id, "host": "app.hubspot.com", "definition": None}], merged)
+    assert len(later) == 1
+    later[0]()
+
+    saved = {c["domain"]: c["value"] for c in read_state(bucket)["cookies"]}
+    assert saved == {".google.com": "new", ".hubspot.com": "h"}
+    hub = next(a for a in get_group(group.id).apps if a.id == hub_id)
+    assert hub.captured_at and hub.person_confirmed_at and hub.last_error == ""
+    assert hub.storage_state_path == str(bucket)

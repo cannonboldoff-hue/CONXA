@@ -49,6 +49,10 @@ def recording_chat(workflow_id: str, limit: int = 600) -> str:
     return " | ".join(s for s in said if s)[-limit:]
 
 
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
 def limits_sentence(limits: Any) -> str:
     """One plain sentence for what the understanding call was not shown, or "" when it saw everything."""
     if not isinstance(limits, dict):
@@ -56,13 +60,14 @@ def limits_sentence(limits: Any) -> str:
     parts = []
     rows = limits.get("rows") or {}
     if rows.get("omitted"):
-        parts.append(f"I could only read the first {int(rows['total']) - int(rows['omitted'])} of {rows['total']} steps")
-    left_out = sum(int(n) for n in (limits.get("candidates") or {}).values())
-    if left_out:
+        parts.append(f"I could only read the first {int(rows['total']) - int(rows['omitted'])} of {rows['total']} steps. "
+                     "Check the end of the workflow carefully.")
+    unasked = sum(int(n) for n in (limits.get("candidates") or {}).values())
+    if unasked:
         named = ", ".join(f"“{n}”" for n in (limits.get("left_out") or [])[:5] if n)
-        parts.append(f"{left_out} more value{'s' if left_out != 1 else ''} to check {'were' if left_out != 1 else 'was'} left out"
-                     + (f" ({named})" if named else ""))
-    return (" and ".join(parts) + ". Check the end of the workflow carefully.") if parts else ""
+        parts.append(f"I didn’t ask whether {unasked} more thing{'s' if unasked != 1 else ''} you clicked or typed should "
+                     f"change each time{f' ({named})' if named else ''}: {'they stay' if unasked != 1 else 'it stays'} as recorded.")
+    return " ".join(parts)
 
 
 class UnderstandFlowMixin:
@@ -217,12 +222,13 @@ class UnderstandFlowMixin:
         taken = {str(i.get("id")) for i in (prior or {}).get("inputs") or [] if isinstance(i, dict) and i.get("id")}
         und = tu.understand_timeline(merged, workflow.task_description, recording_chat(workflow_id),
                                      existing_inputs=taken or None, hints=hints.load(workflow.session_id).get("varies"))
-        (session_dir / "understanding.json").write_text(_dumps(und), encoding="utf-8")
         from conxa_compile.conversation import question_plan
 
         questions, ledger_report = question_plan.review(tu.questions_from_understanding(und, merged), doc=None,
                                                         event_id_of_step_key=None, found_at="pre_compile")
         questions, _ = question_plan.apply_scoring(questions, None, "pre_compile")      # shadow: records, never acts
+        questions = self._leave_out_sign_in(session_dir, workflow.session_id, merged, und, questions)
+        (session_dir / "understanding.json").write_text(_dumps(und), encoding="utf-8")
         clarify_store.save(workflow_id, {
             "stage": "understand", "skill_id": None, "questions": questions,
             **({"ledger_report": ledger_report} if ledger_report else {}),
@@ -235,6 +241,30 @@ class UnderstandFlowMixin:
         harness.update_card(thread, card_id, sink=sink, state="done", elapsed_s=0, reason="", actions=[])
         self._flow_say(workflow_id, self._understood_message(und, bool(questions)), sink)
         self._flow_post_next_question(workflow_id, sink)   # builds straight away when there is nothing to ask
+
+    @staticmethod
+    def _leave_out_sign_in(session_dir: Any, session_id: str, merged: list[dict[str, Any]], und: dict[str, Any],
+                           questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Every run starts signed in, so what was recorded before the task is left out without asking, with whatever
+        was asked or assumed about it. Returns the questions that are still about the workflow."""
+        from conxa_compile import before_task
+        from conxa_core.storage.session_events import read_session_events
+
+        row = und.get("task_starts_at")
+        start = before_task.start_of(read_session_events(session_id), merged, row) if row else None
+        before_task.remember_start(session_dir, start[0] if start else None)
+        if start is None:
+            return questions
+        first = int(row.lstrip("r"))
+
+        def kept(ref: Any) -> bool:
+            number = str(ref or "").lstrip("r")
+            return not number.isdigit() or int(number) >= first
+
+        und["left_out_clicks"] = start[1]
+        und["decided"] = [d for d in und.get("decided") or [] if kept(d.get("row"))]
+        und["questions"] = [q for q in und.get("questions") or [] if kept(q.get("row"))]
+        return [q for q in questions if kept(q.get("row_ref"))]
 
     @staticmethod
     def _understood_message(und: dict[str, Any], has_questions: bool) -> str:
@@ -259,7 +289,10 @@ class UnderstandFlowMixin:
         summary = und.get("short_summary") or und.get("goal")
         head = f"I watched your recording. {summary}" if summary else "I watched your recording."
         cut = limits_sentence(und.get("limits"))
-        return "\n\n".join([head, *(["I’ll assume:\n" + "\n".join(extra)] if extra else []), *([cut] if cut else []), closing])
+        n_left = int(und.get("left_out_clicks") or 0)
+        starts = ([f"It will start on the page you reached after signing in, so the {plural(n_left, 'click')} before "
+                   "that are not repeated."] if n_left else [])
+        return "\n\n".join([head, *starts, *(["I’ll assume:\n" + "\n".join(extra)] if extra else []), *([cut] if cut else []), closing])
 
     @staticmethod
     def _video_blocked_message(code: str) -> str:
@@ -366,6 +399,12 @@ class UnderstandFlowMixin:
         from conxa_core.config import settings
 
         try:
+            said_cut = any(d.get("kind") == "task_start" and d.get("choice") == "cut"
+                           for d in decisions.load(settings.data_dir / "sessions" / str(workflow.session_id)))
+            dropped = (doc.get("compile_report") or {}).get("dropped") or []
+            if said_cut and not any(d.get("pass") == "before_task" for d in dropped):
+                self._flow_say(workflow.id, "I couldn’t leave out the clicks before your task after all, so all of them "
+                                            "are kept. Check the start of the workflow.", sink)
             stored = decisions.load(settings.data_dir / "sessions" / str(workflow.session_id))
             if not stored:
                 return 0

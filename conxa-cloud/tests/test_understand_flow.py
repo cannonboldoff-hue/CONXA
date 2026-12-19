@@ -676,3 +676,26 @@ def test_a_company_on_its_own_ai_decides_whether_the_video_is_watched(flow, monk
     b._flow_understand(wf.id, "r1")
     assert seen == [sent_nowhere]
 
+
+
+def test_what_came_before_signing_in_ended_is_left_out_without_asking(flow, monkeypatch):
+    """HubSpot "new contact", 2026-12-19: the sign-up was kept as steps, then the person was asked how it signs in."""
+    b, wf, _compiled = flow
+    start = _event(3, "click", "Contacts", url="https://app.crm.example/home")
+    timed = [{"ev": _event(1, "click", "Log in", url="https://crm.example/"), "tab": "tab_0", "wall": 100_500},
+             {"ev": _event(2, "click", "Continue", url="https://app.crm.example/signup?step=1"), "tab": "tab_0", "wall": 101_000},
+             {"ev": start, "tab": "tab_0", "wall": 102_000}]
+    monkeypatch.setattr(track_b, "run_track_b", lambda d: timed)
+    monkeypatch.setattr("conxa_core.storage.session_events.read_session_events", lambda s: [t["ev"] for t in timed])
+    monkeypatch.setattr(tu, "_default_call", lambda task, payload, ms: {
+        "goal": "Add a contact", "short_summary": "You added a contact.", "values": [], "task_starts_at": "r3",
+        "decided": [{"row": "r2", "text": "You sign in with your work account", "reason": "x"}],
+        "questions": [{"kind": "note", "row": "r2", "prompt": "Will you already be signed in each time?",
+                       "choices": [{"label": "Yes"}, {"label": "No"}], "cost_rank": 1}]})
+    b._flow_understand(wf.id, "rid")
+    assert clarify_store.load(wf.id)["questions"] == [] and not _open_cards(wf)
+    assert "start on the page you reached after signing in, so the 2 clicks" in " ".join(_texts(wf.id, "assistant_message"))
+    from conxa_compile import before_task
+    assert before_task.chosen_start(settings.data_dir / "sessions" / "sess1") == 3
+    saved = json.loads((settings.data_dir / "sessions" / "sess1" / "understanding.json").read_text(encoding="utf-8"))
+    assert saved["questions"] == [] and not any(d.get("row") == "r2" for d in saved["decided"])

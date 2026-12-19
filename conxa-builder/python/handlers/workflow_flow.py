@@ -87,20 +87,23 @@ class WorkflowFlowMixin:
     def _flow_save_recorded_sign_ins(self, workflow: Any, learned: list[dict[str, Any]], sink: Any) -> None:
         from pathlib import Path
 
-        from conxa_compile.recorded_sign_ins import save_sign_ins
+        from conxa_compile.recorded_sign_ins import by_site, save_sign_ins
         from conxa_core.config import settings
 
         if not learned:
             return
         save_sign_ins(workflow.group_id, learned, Path(settings.data_dir) / "workflows" / workflow.id / "merged_group_state.json")
-        names = ", ".join(i["host"].removeprefix("www.") for i in learned)
-        self._flow_say(workflow.id, f"I saved your sign-in to {names} on this computer, so you can test right away.", sink)
+        sites = by_site(learned)
+        # "No" on the card removes the app, so only an app this recording added is asked about, never one the group had.
+        unchecked = {site: ids for site, items in sites.items()
+                     if (ids := [i["app_id"] for i in items if i["definition"] is None and not i["existing"]])}
+        after = "Tell me below if you didn’t sign in while recording." if unchecked else "You can test right away."
+        self._flow_say(workflow.id, f"I kept your sign-in to {', '.join(sites)} on this computer. {after}", sink)
         from conxa_compile.conversation import harness
 
-        for item in learned:  # no check could be learned for this site: ask, and keep the person's word meanwhile
-            if item["definition"] is None:
-                harness.post_card(_thread(workflow.id), "sign_in_check", "asking", sink=sink, app_name=item["name"],
-                                  refs={"group_id": workflow.group_id, "app_id": item["app_id"]}, actions=["yes", "no"])
+        for site, ids in unchecked.items():  # no check could be learned: ask once per site, keep the person's word meanwhile
+            harness.post_card(_thread(workflow.id), "sign_in_check", "asking", sink=sink, app_name=site,
+                              refs={"group_id": workflow.group_id, "app_ids": ids}, actions=["yes", "no"])
 
     def _flow_say(self, workflow_id: str, text: str, sink: Any) -> None:
         from conxa_compile.conversation import harness, thread_store as ts

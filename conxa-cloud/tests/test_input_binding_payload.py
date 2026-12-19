@@ -24,10 +24,11 @@ def test_a_known_credential_field_has_one_name_for_its_value_and_its_binding():
     from conxa_compile.policy.bundle import get_policy_bundle
 
     policy = get_policy_bundle().data
+    signing_in = {"signing_in": True}   # typed beside a password box (input_binding.sign_in_entries)
     for ev in (
-        {"action": {"action": "type", "value": "a@b.io"}, "target": {"label_text": "Email"}},
-        {"action": {"action": "type", "value": "a@b.io"}, "target": {"placeholder": "Email"}},
-        {"action": {"action": "type", "value": "a@b.io"}, "target": {}},
+        {"action": {"action": "type", "value": "a@b.io"}, "target": {"label_text": "Email"}, "extras": signing_in},
+        {"action": {"action": "type", "value": "a@b.io"}, "target": {"placeholder": "Email"}, "extras": signing_in},
+        {"action": {"action": "type", "value": "a@b.io"}, "target": {}, "extras": signing_in},
         {"action": {"action": "type", "value": "hunter2"}, "target": {"label_text": "Password"}},
     ):
         value, binding = derive_input_binding(ev, policy)

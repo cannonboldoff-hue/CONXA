@@ -18,8 +18,10 @@ def _host(url: str) -> str:
 
 
 def _same_site(a: str, b: str) -> bool:
-    # shortcut: last two labels stand in for the registrable domain; a co.uk style suffix over-matches, so the person is asked less
-    return bool(a) and bool(b) and a.split(".")[-2:] == b.split(".")[-2:]
+    """Same registrable domain (Public Suffix List): a GST sign-in never covers the Income Tax portal."""
+    from conxa_core.site import site_of
+
+    return bool(a) and bool(b) and site_of(a) == site_of(b)
 
 
 def new_sign_ins(drops: list[dict[str, Any]], group_apps: list[Any]) -> list[dict[str, str]]:

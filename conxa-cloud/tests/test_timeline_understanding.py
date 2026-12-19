@@ -838,7 +838,7 @@ def test_values_left_out_by_the_caps_are_named_in_the_note():
     TU.candidates_from_timeline(merged, cuts, labels)
     assert labels == [f"Item {TU.MAX_CLICK_CANDIDATES + 1}", f"Item {TU.MAX_CLICK_CANDIDATES + 2}"]
     said = limits_sentence({"candidates": cuts, "left_out": labels})
-    assert said.startswith("2 more values to check were left out (“Item 7”, “Item 8”)")
+    assert "2 more things" in said and "(“Item 7”, “Item 8”)" in said and said.endswith("they stay as recorded.")
 
 
 def test_the_prompt_names_every_note_facet_the_reader_accepts():

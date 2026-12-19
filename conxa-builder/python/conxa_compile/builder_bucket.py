@@ -8,6 +8,7 @@ changes the bucket (the same rule the per-app files had)."""
 from __future__ import annotations
 
 import logging
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,9 @@ from conxa_core.storage.storage_state import merge_storage_states
 from conxa_compile.saved_session import read_state, write_state
 
 log = logging.getLogger(__name__)
+
+# Held around every read-then-write of the bucket: commands and the sign-in write-back thread run side by side.
+BUCKET_LOCK = threading.Lock()
 
 # What a "Sign in with Google" button needs. Seeded into another app's sign-in so it is one click, never into
 # Google's own (a Google re-sign-in must start clean, or it could not tell signed in from signed out).
@@ -47,9 +51,10 @@ def merge_into_bucket(pending: Path) -> Path:
     A bucket that cannot be read here (made on another computer, damaged) is never overwritten: ValueError."""
     bucket = builder_bucket_path()
     states = [read_state(pending)]
-    if bucket.is_file():
-        states.append(read_state(bucket))
-    write_state(bucket, merge_storage_states(states))
+    with BUCKET_LOCK:
+        if bucket.is_file():
+            states.append(read_state(bucket))
+        write_state(bucket, merge_storage_states(states))
     pending.unlink(missing_ok=True)
     return bucket
 
@@ -72,9 +77,10 @@ def migrate_group_sign_ins() -> int:
         files = {p.resolve(): p for p, _ in old}
         ordered = sorted(files.values(), key=lambda p: p.stat().st_mtime, reverse=True)
         states = [read_state(p) for p in ordered]
-        if bucket.is_file():
-            states.append(read_state(bucket))
-        write_state(bucket, merge_storage_states(states))
+        with BUCKET_LOCK:
+            if bucket.is_file():
+                states.append(read_state(bucket))
+            write_state(bucket, merge_storage_states(states))
         for group in groups:
             fresh = get_group(group.id) or group
             changed = False

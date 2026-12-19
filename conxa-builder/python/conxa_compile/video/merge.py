@@ -49,6 +49,12 @@ def _split_rows(rows: list[dict[str, Any]], splice: list[dict[str, Any]]) -> lis
             if e > s:
                 base = p["wall_start_ms"] - p["out_start_ms"]
                 subs.append({"row": idx, "tab": p["tab_id"], "ws": s + base, "we": e + base})
+    # Only a row's longest part has to be explained by an event; a leftover part may go unpaired for free.
+    longest: dict[int, float] = {}
+    for sub in subs:
+        longest[sub["row"]] = max(longest.get(sub["row"], 0), sub["we"] - sub["ws"])
+    for sub in subs:
+        sub["leftover"] = sub["we"] - sub["ws"] < longest[sub["row"]]
     return subs
 
 
@@ -58,6 +64,10 @@ def _pair_cost(event: dict[str, Any], sub: dict[str, Any], rows: list[dict[str, 
     wall = event["wall"]
     outside = max(sub["ws"] - SLACK_MS - wall, wall - (sub["we"] + SLACK_MS), 0)
     cost = outside / 1000.0
+    # A leftover part ends at an exact cut, so it gets no slack. An idle cut leaves a sliver of a row just before the
+    # next one; inside the slack it took that next row's action and every description slid one step early (2026-12-19).
+    if sub.get("leftover") and not sub["ws"] <= wall <= sub["we"]:
+        return _INF
     kind = _KIND_OF_ACTION.get(str((event["ev"].get("action") or {}).get("action") or ""))
     row = rows[sub["row"]]
     row_kind = row["action_kind"]
@@ -84,8 +94,9 @@ def align(events: list[dict[str, Any]], subs: list[dict[str, Any]], rows: list[d
             best, how = _INF, None
             if i and dp[i - 1][j] + UNPAIRED_EVENT_COST < best:
                 best, how = dp[i - 1][j] + UNPAIRED_EVENT_COST, "e"
-            if j and dp[i][j - 1] + UNPAIRED_SEGMENT_COST < best:
-                best, how = dp[i][j - 1] + UNPAIRED_SEGMENT_COST, "s"
+            skip = 0.0 if j and subs[j - 1].get("leftover") else UNPAIRED_SEGMENT_COST
+            if j and dp[i][j - 1] + skip < best:
+                best, how = dp[i][j - 1] + skip, "s"
             if i and j:
                 cost = _pair_cost(events[i - 1], subs[j - 1], rows)
                 if cost < _INF:

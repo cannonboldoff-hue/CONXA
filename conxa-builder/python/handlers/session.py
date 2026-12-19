@@ -165,9 +165,11 @@ def _adopt_signed_in_sessions(group_id: str, candidates: list[tuple[Any, Path, d
     """Each candidate app's state from the recording replaces its saved session only when the headless sign-in
     check (the one behind "Check now") answers "ready" for it. "expired" or "unverified" (a site Conxa cannot
     check) keeps the saved session: picking up a rotated cookie is not worth risking a signed-out one."""
+    from conxa_compile.builder_bucket import BUCKET_LOCK
     from conxa_compile.recorder.session import check_group_sessions_sync
-    from conxa_compile.saved_session import write_state
+    from conxa_compile.saved_session import read_state, write_state
     from conxa_core.storage.group_store import get_group, set_group_app_checked
+    from conxa_core.storage.storage_state import merge_storage_states
 
     group = get_group(group_id)
     if group is None:
@@ -182,7 +184,16 @@ def _adopt_signed_in_sessions(group_id: str, candidates: list[tuple[Any, Path, d
             if verdict != "ready":
                 continue
             write_state(state_path.with_name(state_path.name + ".bak"), previous)
-            write_state(state_path, refreshed)
+            # The check took seconds: keep whatever was saved since `previous` was read (the sign-in just recorded).
+            old_c = {(c.get("name"), c.get("domain"), c.get("path")) for c in previous.get("cookies") or []}
+            old_o = {o.get("origin") for o in previous.get("origins") or []}
+            with BUCKET_LOCK:
+                now = read_state(state_path)
+                added = {
+                    "cookies": [c for c in now.get("cookies") or [] if (c.get("name"), c.get("domain"), c.get("path")) not in old_c],
+                    "origins": [o for o in now.get("origins") or [] if o.get("origin") not in old_o],
+                }
+                write_state(state_path, merge_storage_states([refreshed, added]))
             set_group_app_checked(group.id, app.id, "ready")
         except Exception:  # noqa: BLE001 — a failed write-back keeps the saved session, as before
             continue

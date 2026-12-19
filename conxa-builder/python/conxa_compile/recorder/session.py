@@ -52,6 +52,7 @@ from conxa_compile.recorder.frame_utils import (
     format_startup_error,
     is_blank_url,
     LoginFlowTracker,
+    looks_like_login_page,
 )
 from conxa_compile.recorder.screencast_video import ScreencastVideo
 
@@ -2467,6 +2468,22 @@ class RecordingSession:
             return None
         return {"aria_snapshot": snapshot}
 
+    def _save_final_page_sync(self) -> None:
+        """The page as it is at Finish. The last step's own copy is taken a moment after it, often while the result is
+        still loading (HubSpot's new contact, 2026-12-19), so what the person saw before Finish was never kept. Held
+        beside the steps, never on one: it only answers "did these words show up?". Never raises."""
+        if self.auth_mode or not settings.snapshot_dedup_enabled:
+            return
+        try:
+            page = self._active_page_sync()
+            if page is None or page.is_closed() or looks_like_login_page(page.url):
+                return
+            h, _ = snapshot_store.save_dom_snapshot(self.session_id, page.content() or "")
+            folder = self.data_root / "sessions" / self.session_id
+            (folder / "final_page.json").write_text(json.dumps({"dom_hash": h}), encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001 — a page that is gone or busy: the steps' own copies stand
+            self.binding_errors.append(f"final_page_error: {exc!s}")
+
     def _capture_dom_snapshot_sync(self, page: Any, dom_sig_short: str) -> dict[str, Any]:
         """Capture (and dedupe) the full DOM + a11y tree for the current page.
 
@@ -3775,6 +3792,7 @@ class RecordingSession:
                 )
 
             self._final_drain_sync()
+            self._save_final_page_sync()
             self._autosave_storage_state_sync(force=True)
         except Exception as exc:  # noqa: BLE001
             self._startup_error = format_startup_error(exc)

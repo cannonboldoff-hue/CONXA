@@ -848,8 +848,12 @@ def validate(raw: Any, merged: list[dict[str, Any]], candidates: list[dict[str, 
     goal, summary = _text(raw.get("goal"), 200), _text(raw.get("short_summary"), 300)
     summary = summary if readable(summary, "short_summary") else ""
     goal = goal if readable(goal, "goal") else ""
+    start = str(raw.get("task_starts_at") or "").strip()
+    if start and start not in rows:
+        _log(report, "reference", "unknown_row", start)
+        start = ""
     return {
-        "goal": goal, "values": values, "gaps": gaps,
+        "goal": goal, "values": values, "gaps": gaps, "task_starts_at": start,
         "short_summary": summary, "detailed_summary": detailed,
         "decided": decided, "questions": questions, "validation_report": report,
     }
@@ -1024,7 +1028,8 @@ def understand_timeline(
     cut_labels: list[str] = []
     candidates = candidates_from_timeline(merged, cuts, cut_labels)
     result: dict[str, Any] = {"source": "none", "candidates": candidates, "goal": "", "values": {},
-                              "gaps": [], "short_summary": "", "detailed_summary": [], "decided": [], "questions": []}
+                              "gaps": [], "short_summary": "", "detailed_summary": [], "decided": [], "questions": [],
+                              "task_starts_at": ""}
     if not _events(merged):
         return result
     result["prompt_version"] = TIMELINE_UNDERSTANDING_PROMPT_VERSION

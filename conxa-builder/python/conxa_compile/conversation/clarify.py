@@ -51,7 +51,7 @@ _PRIORITY = {
 # value on one of them is not "lost" and is never asked about. "not_from_user" is the page's own
 # script (recorder `origin`), which the person never typed or chose, so it is never asked about either.
 # "typed_over" is text the person replaced in the same box (compiler/build.py::_mark_typed_over): the final value stands.
-_MERGE_PASSES = frozenset({"choice_collapsed", "date_collapsed", "not_from_user", "login_page", "typed_over", "search_hop"})
+_MERGE_PASSES = frozenset({"choice_collapsed", "date_collapsed", "not_from_user", "login_page", "typed_over", "search_hop", "before_task"})
 SourceLookup = Callable[[dict[str, Any]], "dict[str, Any] | None"]
 
 
@@ -552,15 +552,26 @@ def proof_question(doc: dict[str, Any]) -> dict[str, Any] | None:
     )
 
 
-def proof_still_missing(question: dict[str, Any], answer: dict[str, Any], doc: dict[str, Any]) -> bool:
+def proof_still_missing(question: dict[str, Any], answer: dict[str, Any], doc: dict[str, Any]) -> list[str]:
     """Whether an answer to a "How can we tell it worked?" question that must prove a step leaves a step that cannot be
     undone with no agreed check: nothing typed, and no ticked "this is how I know it worked" covering that step. A ticked
     web-address or "shows what you typed" option is only a test, never the agreed proof, so it is said at once instead of
     asking again at Approve (EZ-59)."""
     if not question.get("needs_proof") or answer.get("assume") or str(answer.get("custom_text") or "").strip():
-        return False
+        return []
     covered = {str(c)[len("effect:"):] for c in answer.get("selected") or [] if str(c).startswith("effect:")}
-    return any(k not in covered for k in irreversible_without_proof(doc))
+    return [k for k in irreversible_without_proof(doc) if k not in covered]
+
+
+def proof_needed_sentence(question: dict[str, Any], missing: list[str], doc: dict[str, Any]) -> str:
+    """Why the answer is not enough, naming each step that still has no agreed check and what gives it one. Said
+    without names, a person who had ticked one step's option read it as that tick not counting (2026-12-19)."""
+    steps = dict(_proof_steps(_steps(doc)))
+    offered = {c.get("id") for c in question.get("choices") or []}
+    names = ", ".join(f"\u201c{step_name(steps[k])[:60].rstrip(' .,;:')}\u201d" for k in missing if k in steps)
+    tick = "tick its option, or " if all(f"effect:{k}" in offered for k in missing) else ""
+    return (f"{names or 'One step'} can\u2019t be undone and nothing shows yet that it worked: {tick}type a few words you "
+            "see on the screen once it has, like a heading or a message.")
 
 
 def _entry_never_shown(doc: dict[str, Any], effect: dict[str, Any] | None, recorded: dict[str, Any] | None,
@@ -946,12 +957,12 @@ def generate_questions(
         cols = ", ".join(_humanize(c["name"]).lower() for c in repeat["columns"])
         out.append(_question(
             "repeat_rows", f"repeat_rows:{repeat['start_key']}",
-            f"You entered {n} items the same way, each with a different {cols}. Each time this runs, should it enter a list it is given?",
-            f"It can repeat the same steps for every row of a list. The list starts with the {n} you entered.",
+            f"You did the same thing {n} times, with a different {cols} each time. Should it work for a whole list?",
+            "With a list, it does this once for each line you give it.",
             [
-                {"id": "list", "label": "Yes, enter each row of a list it is given",
-                 "detail": f"Whoever uses it can change the list. It starts with your {n}."},
-                {"id": "same", "label": f"No, always enter these same {n}", "detail": "It repeats exactly what you recorded."},
+                {"id": "list", "label": "Yes, for any list I give it",
+                 "detail": f"Your {n} are filled in to start. You can change them each time."},
+                {"id": "same", "label": f"No, only these {n}", "detail": f"Every time, it does the same {n} again."},
             ],
             step_keys_=[repeat["start_key"]], suggestion=repeat,
         ))
@@ -1529,7 +1540,7 @@ def generate_questions(
             "At the end of your recording I noticed these. Tick the ones that should be true when it works. If a ticked one is not true, it counts as failed. "
             "What should be on the screen at the end is also checked again once the whole run has finished. "
             "You can also type your own words in the box under the options."
-            + (" One step can\u2019t be undone, so type a few words you see once it has worked: ticking alone is not enough for it."
+            + (" Anything that can\u2019t be undone needs its own \u201capp confirms\u201d tick, or words you type."
                if irreversible_without_proof(doc) else ""),
             done_choices, multi=True, step_keys_=done_keys, needs_proof=bool(irreversible_without_proof(doc)),
             # What each input was when recorded: if a later answer fixes it ("nothing changes"), a ticked
@@ -1710,6 +1721,18 @@ def words_in_one_run(doc: dict[str, Any], words: str, memo: dict[str, Any]) -> b
     return False
 
 
+def _final_page_text(session: str) -> str:
+    """The words on the page as the person pressed Finish (recorder ``final_page.json``); "" for an older recording."""
+    from conxa_core.config import settings
+    from conxa_core.storage.snapshots import read_dom_snapshot
+
+    try:
+        h = json.loads((settings.data_dir / "sessions" / session / "final_page.json").read_text(encoding="utf-8"))["dom_hash"]
+        return _visible_text(read_dom_snapshot(session, str(h)) or "")
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
 def words_on_final_page(doc: dict[str, Any], words: str) -> bool:
     """Whether the last page the recording saved shows ``words``. False when there is nothing to read."""
     from conxa_core.storage.session_events import read_session_events
@@ -1723,6 +1746,8 @@ def words_on_final_page(doc: dict[str, Any], words: str) -> bool:
         events = read_session_events(session)
     except Exception:  # noqa: BLE001 — no recording to read
         return False
+    if needle in _final_page_text(session):
+        return True
     last = next((h for e in reversed(events) if (h := str((e.get("snapshot") or {}).get("dom_hash") or ""))), "")
     return bool(last) and needle in _visible_text(read_dom_snapshot(session, last) or "")
 
@@ -1791,6 +1816,19 @@ def step_where_words_appear(doc: dict[str, Any], words: str, memo: dict[str, Any
         # No saved page shows them: the recording may have ended on the step that brought them up (BUILD-111 (9): a
         # practice form recorded up to Submit, whose thank-you box no saved copy holds). That step recorded them itself.
         cause = next((i for i in range(len(events)) if _shown_after(events, i, needle)), None)
+        if cause is None and needle in _final_page_text(session):
+            # They came up after the last copy. Of the presses after the last thing entered, the last that sent the app a
+            # change (a Close after Create sent nothing); the last press when none did or the recording saw no requests.
+            from conxa_compile.editor.workflow_mutations import _sent_sequences  # noqa: PLC0415
+
+            sent = _sent_sequences(session)
+            entered = max((i for i in range(len(events)) if action(i) in ("type", "fill", "select", "select_option",
+                                                                          "set_checkbox", "set_radio", "date_pick",
+                                                                          "upload", "upload_intent")), default=-1)
+            pressed = [i for i in range(len(events)) if action(i) in ("click", "dblclick", "keyboard_shortcut", "submit")]
+            presses = [i for i in pressed if i > entered] or pressed
+            sending = [i for i in presses if (events[i].get("extras") or {}).get("sequence") in sent]
+            cause = (sending or presses or [None])[-1]
         if cause is None:
             return "" if shows else None
     else:

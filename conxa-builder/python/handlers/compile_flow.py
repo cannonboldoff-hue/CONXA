@@ -536,6 +536,7 @@ class CompileFlowMixin:
         passes = {d.get("pass") for d in dropped}
         why = {"not_from_user": "the page did them on its own, not the person",
                "login_page": "they happened on a sign-in page, which is saved separately",
+               "before_task": "they came before your task started, while getting to the site and signing in",
                "upstream_dedupe": "they were repeats"}.get(
             next(iter(passes)) if len(passes) == 1 else None, "they added nothing to the task")
         left_out = [{"kind": k, "count": n, "reason": why} for k, n in counts.items()]
@@ -1163,9 +1164,9 @@ class CompileFlowMixin:
                    + ("." if question.get("needs_proof") else ", or leave the box empty."))
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
             return {"ok": False, "code": "answer_already_shown", "message": why}
-        if question["kind"] == "done_when" and clarify.proof_still_missing(question, answer, doc):
-            # A step that cannot be undone needs words the person types: ticks alone would only bring this question back at Approve (EZ-59).
-            why = "This step can’t be undone, so type a few words you see on the screen once it has worked, like a heading or a message. Ticking the options alone is not enough."
+        if question["kind"] == "done_when" and (missing := clarify.proof_still_missing(question, answer, doc)):
+            # A step that cannot be undone needs its own tick or typed words, or this question only comes back at Approve (EZ-59).
+            why = clarify.proof_needed_sentence(question, missing, doc)
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
             return {"ok": False, "code": "answer_needs_words", "message": why}
         ops, receipt = clarify.plan_answer(question, answer, doc)

@@ -374,6 +374,16 @@ def _truncate_after_terminal_submit(policy: dict[str, Any]) -> bool:
     return bool(wf.get("truncate_after_terminal_submit", False))
 
 
+def _moves_between_boxes(step: Step) -> bool:
+    """Filling another box of the same form, or clicking into one: nothing here could have saved an earlier value. A
+    box's name (its ``label``) counts: clicking it only puts the cursor in the box (HubSpot, 2026-12-19, where a typo
+    fixed after such a click was taken for a second contact)."""
+    action = action_name(step)
+    if action in {"click", "focus"} and str((step.get("target") or {}).get("tag") or "").lower() == "label":
+        return True
+    return action in {"click", "focus", *_VALUE_SET_ACTIONS} and is_editable_target(step)
+
+
 def clean_steps(steps: list[Step], policy: dict[str, Any] | None = None) -> list[Step]:
     """Strict step cleanup for recorded workflows."""
     pol = policy or get_policy_bundle().data
@@ -516,8 +526,7 @@ def clean_steps(steps: list[Step], policy: dict[str, Any] | None = None) -> list
                 # added, then the search typed again) makes the later typing its own moment; merging moved it back
                 # to the start of the workflow.
                 in_between = [s for s in cleaned[old_idx + 1:] if s is not None]
-                still_there = all(_target_key(s) == key or (action_name(s) in {"click", "focus", *_VALUE_SET_ACTIONS}
-                                                            and is_editable_target(s)) for s in in_between)
+                still_there = all(_target_key(s) == key or _moves_between_boxes(s) for s in in_between)
                 cleared = _event_value(step) == "" and _event_value(old_step) != ""
                 if action_name(old_step) == "type" and _target_key(old_step) == key and not another_box and still_there and not cleared:
                     # The later event replaces the earlier one in its place, not only its value: everything after
