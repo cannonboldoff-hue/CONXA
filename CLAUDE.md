@@ -56,6 +56,7 @@ Three roles use Conxa inside a company: the **admin** (usually one; an admin can
 6. **"Answer me" means explain everything in detail, in easy language.** When the user says "answer me", drop any terse or compressed style (caveman, ponytail brevity, etc.) for that reply. Explain the full picture step by step: what it is, why it works that way, and what it means for them. Use simple everyday words, short sentences, and an analogy where it helps. Define any technical term the first time you use it. Do not skip steps or assume background knowledge.
 7. **Never commit or push until the user tells you to.** Leave all changes uncommitted in the working tree. Only run `git commit` or `git push` after the user explicitly asks, and only for what they asked. Earlier approval does not carry over to later changes.
 8. **No advisor on Opus.** When the main agent is running on Opus, do not call the `advisor` tool.
+9. **Advisor only when it is difficult.** Do not call the `advisor` tool on every prompt. Call it only where you judge the task difficult. Rule 8 still applies on Opus.
 
 - Don't read files over ~25 KB whole; use offset/limit or grep. Session artifacts under `data/sessions/` are huge — always scope reads.
 - When asked to create an artifact, also save a copy in `docs/artifacts/<artifact_name>`.
