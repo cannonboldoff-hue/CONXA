@@ -10,11 +10,11 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 7 |
 | PILOT — P1 · Should fix | Before pilot | 30 |
-| PILOT — P2 · Verify live & polish | Before pilot | 17 |
+| PILOT — P2 · Verify live & polish | Before pilot | 18 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 20 |
-| **Total** | | **99** |
+| **Total** | | **100** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -125,9 +125,11 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (17 items)
+## PILOT — P2: Verify live and polish (18 items)
 
 Checks that need one live run, wording and ordering fixes, and test hygiene. Run them as one batch during pilot prep.
+
+- **[Teach] BUILD-129 live check: the workflow starts after sign-in (2026-12-19).** S. Code and tests done, never run live. Restart the dev cloud and app, record the HubSpot "new contact" task again (the old recording's answers were made with the old prompt, and it has no copy of the page at Finish). **Done when:** no question about signing in is asked, the chat says the workflow starts after sign-in, about 10 steps remain, one sign-in card shows, the Create option comes ticked, there is no "can't be undone" question about the opening step, and a test adds a contact.
 
 - **[Run] Live-test 2026-12-11 follow-ups (`docs/Easy-Level-Live-Test-Findings-2026-12-11.md`).** Code fixes for BUG-01..18 and UX-01..13 are in the tree, uncommitted; hand-verify them in a live re-run of WF-E1b, E2b, E2c, E3a, E3b, RC-E3b. Still open: BUG-01 (window closed or minimised when a run is driven in the background: repeat by hand with the window behind another app); BUG-03/04 (a read that takes a heading instead of the table: existing workflows need a rebuild and the "table or list under it" answer); BUG-05 only helps when the recorded click carries a row binding; BUG-17 has no "Try again" button; UX-08 has no per-app timeout on the sign-in check (up to 15 minutes); the dashboard's "Healthy" word still ignores runs that left no end line.
 

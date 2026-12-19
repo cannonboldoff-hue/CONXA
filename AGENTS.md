@@ -11,7 +11,7 @@ Conxa learns a browser task by watching a person do it once, then does it the sa
 Promise: *"Show it once. It runs on your computer, the same way, every time."*
 
 - **One app, called Conxa, for everyone** (Windows; Mac built, never tested on a real Mac). A person builds and runs workflows in it; what they see depends on their role and groups. There is no separate run-only app, no per-company installer, and no link to outside AI apps.
-- **Three roles:** the **admin** (one per company: access, approval, AI choice, audit trail), **authors** (teach and test workflows) and **staff** (run them by button, form, spreadsheet, chat or schedule).
+- **Three roles:** the **admin** (usually one; an admin can make more: access, approval, AI choice, audit trail), **authors** (teach and test workflows) and **staff** (run them by button, form, spreadsheet, chat or schedule).
 - **Flow:** an author records a workflow, answers every question Conxa asks, tests it and submits it. The admin approves it and releases it to groups. Every computer in those groups gets it automatically.
 - **The cloud coordinates** (sign-in, approval, sync, audit, billing, AI proxy). It never records, compiles or executes.
 
@@ -69,6 +69,7 @@ The `docs/` folder is the source of truth. Before non-trivial changes, read the 
 3. **Surgical changes.** Touch only what the task requires. Don't refactor unrelated code; mention issues rather than fixing them. Match existing style. Every changed line must trace to the task. If your changes leave unused code, remove only what *you* introduced.
 4. **Goal-driven.** Define success → implement → verify. Bug → reproduce → fix → verify. Refactor → ensure no behavior change.
 5. **Never commit or push until the user tells you to.** Leave changes uncommitted. Earlier approval does not carry over to later changes.
+6. **No advisor on Opus.** When the main agent is running on Opus, do not call the `advisor` tool.
 
 ### Token and file constraints
 
@@ -140,7 +141,7 @@ docs/                       See the table above
 ```bash
 .\scripts\setup.ps1                                   # first-time setup (Windows); ./scripts/setup.sh on macOS/Linux
 cd conxa-builder/electron && npm run dev              # the Conxa app
-cd conxa-cloud && pytest -q tests                     # Python tests (core + compile + cloud)
+cd conxa-cloud && pytest -q -n auto tests             # Python tests (core + compile + cloud), always in parallel (pytest-xdist)
 cd conxa-cloud/backend && uvicorn app.main:app --reload --port 8000
 cd conxa-cloud/frontend && npm run dev | npm run lint | npm run build
 cd runtime && npm test | npm run build:win | npm run build:mac
@@ -217,4 +218,4 @@ After significant changes, update the matching doc: architecture, auth or recove
 
 **TODO.md:** when an item is done, cut it out of `TODO.md` and file it in `Done.md` under its area (BUILD, EXEC, RT…) in ID order, with a `**Resolved:** YYYY-MM-DD` line and one line on the fix; update the summary table and any cross-references. Add newly found open work to `TODO.md`.
 
-**FIX.md:** after every prompt, add an entry a non-technical person understands on first read: a bold title ending in ` — YYYY-MM-DD`, then 2–4 short plain sentences (the problem, what changed, why it matters), no code names or jargon, ending with a line `— YYYY-MM-DD`. When `FIX.md` spans more than one day, move older entries into `docs/archive/fix-log/FIX-<YYYY-MM-DD>.md`, add a row to that folder's `INDEX.md`, and keep only today's entries live.
+**FIX.md:** after every prompt that changes code, docs or product behavior, add an entry a non-technical person understands on first read: a bold title ending in ` — YYYY-MM-DD`, then 2–4 short plain sentences (the problem, what changed, why it matters), no code names or jargon, ending with a line `— YYYY-MM-DD`. When `FIX.md` spans more than one day, move older entries into `docs/archive/fix-log/FIX-<YYYY-MM-DD>.md`, add a row to that folder's `INDEX.md`, and keep only today's entries live.
