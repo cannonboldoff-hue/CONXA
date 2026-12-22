@@ -4,6 +4,8 @@ conxa_compile/recorder/session.py::_register_new_pages_sync / _tab_context_for_p
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from conxa_compile.recorder.session import RecordingSession
@@ -272,3 +274,54 @@ def test_a_popup_whose_tab_never_registers_goes_with_the_opener_after_the_wait_a
     assert sess._next_payload_sync(final=True)[0]["_tab_key"] == 333   # shutdown never waits
     with pytest.raises(Empty):
         sess._next_payload_sync()
+
+
+def test_a_tab_opened_by_a_new_tab_press_on_a_link_is_site_opened_without_an_opener() -> None:
+    """MD-11: the app's browser panel makes the Ctrl+click tab itself, so page.opener() is None."""
+    sess = RecordingSession(session_id="tab-ctrl-click")
+    initial = FakePage()
+    sess._context = FakeContext([initial])
+    sess._register_new_pages_sync()
+
+    sess._binding_sink_sync({"page": initial}, {"new_tab": True, "action": {"action": "click"}})
+    clicked = FakePage(opener=None)
+    by_hand = FakePage(opener=None)
+    sess._context.pages = [initial, clicked, by_hand]
+    sess._register_new_pages_sync()
+
+    assert sess._tab_meta["tab_1"]["opened_by"] == "site"
+    assert sess._tab_meta["tab_1"]["opener_tab"] == "tab_0"
+    assert sess._tab_meta["tab_2"]["opened_by"] == "user"  # one press opens one tab
+
+
+def test_a_press_the_page_cancelled_opened_no_tab_so_the_next_one_is_the_persons_own() -> None:
+    sess = RecordingSession(session_id="tab-cancelled-press")
+    initial = FakePage()
+    sess._context = FakeContext([initial])
+    sess._register_new_pages_sync()
+
+    sess._binding_sink_sync({"page": initial}, {"new_tab": True, "action": {"action": "click"}})
+    sess._binding_sink_sync({"page": initial}, {"_no_tab": True})
+    sess._context.pages = [initial, FakePage(opener=None)]
+    sess._register_new_pages_sync()
+
+    assert sess._tab_meta["tab_1"]["opened_by"] == "user"
+
+
+def test_md_05_half_typed_years_in_a_date_box_become_one_date() -> None:
+    """Chrome reports 0002, 0020, 0202, 2026 while the year of one date box is typed."""
+    sess = RecordingSession(session_id="date-typing")
+
+    def event(value: str, box: str, action: str = "date_pick", origin: str | None = None) -> SimpleNamespace:
+        return SimpleNamespace(
+            action=SimpleNamespace(action=action, value=value), origin=origin, tab=SimpleNamespace(id="tab_0"), frame=None,
+            selectors=SimpleNamespace(css=f"#{box}", xpath=""), semantic=SimpleNamespace(input_type="date"),
+            page=SimpleNamespace(url="https://x.test/"),
+        )
+
+    first = event("0002-11-02", "from")
+    assert sess._should_merge_typing(first, event("2026-11-02", "from"))
+    assert not sess._should_merge_typing(first, event("2026-11-13", "to"))
+    assert not sess._should_merge_typing(first, event("2026-11-02", "from", action="type"))
+    # The page's own "change" right after the pick: merged, the compiler would drop the person's date with it.
+    assert not sess._should_merge_typing(first, event("2026-11-02", "from", origin="script"))

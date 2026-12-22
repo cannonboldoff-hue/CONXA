@@ -526,6 +526,13 @@ test("a test run covers its page with a transparent shield the same size as the 
   assert.ok(!shield.webContents.focused, "laying the page out takes the keyboard from nobody (BUG-50)");
 });
 
+test("a test run's own Ctrl+click opens a tab of the run, under the shield, not the person's (MD-11)", () => {
+  const { tabId } = panel.newView("sh-ctrl");
+  panel.setActiveBounds("sh-ctrl", tabId, RECT);
+  lastPage().webContents.openHandler({ url: "http://app.test/next", disposition: "background-tab" }).createWindow({});
+  assert.notStrictEqual(last.tabs.find((t) => t.id !== tabId).openedBy, "person");
+});
+
 test("a page the run is driving gives the keyboard straight back to Conxa's window", async () => {
   const { tabId } = panel.newView("sh-keys");
   const tabView = lastPage();

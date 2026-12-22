@@ -100,3 +100,13 @@ test("a click inside a web component counts as received even though the window s
   assert.strictEqual(pageScripts.readClickWitness().state, "received");
   delete global.window;
 });
+
+test("a click recorded as opened in a new tab is pressed the same way", async () => {
+  const fp = fakePage("target");
+  let pressed;
+  const click = fp.locator.click;
+  fp.locator.click = async (options) => { pressed = options; await click(); };
+  await clickWithWitness(fp.locator, { modifiers: ["ControlOrMeta"] });
+  assert.deepStrictEqual(pressed.modifiers, ["ControlOrMeta"]);
+  delete global.window;
+});

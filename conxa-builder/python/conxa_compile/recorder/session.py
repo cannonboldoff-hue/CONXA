@@ -661,6 +661,8 @@ class RecordingSession:
     _tab_pages: dict[str, Any] = field(default_factory=dict)
     _tab_meta: dict[str, dict[str, Any]] = field(default_factory=dict)
     _tab_seq: int = 0
+    # (when, page) of each new-tab press on a link not yet matched to the tab it opened (bridge.js recordNewTabPress).
+    _new_tab_presses: list[tuple[float, Any]] = field(default_factory=list)
     # Pages seen via context "page" event but not yet registered by the pump loop
     # (Playwright calls on them must wait for the pump thread).
     _unregistered_pages: list[Any] = field(default_factory=list)
@@ -1370,6 +1372,13 @@ class RecordingSession:
                     opener = page.opener()
                 except Exception:  # noqa: BLE001
                     opener = None
+                # The app's browser panel makes a Ctrl+click tab itself, with no opener: the press on the link says
+                # it was opened by the page, not by hand. A press that opened nothing is forgotten after 10 s.
+                now = time.monotonic()
+                self._new_tab_presses = [x for x in self._new_tab_presses if now - x[0] <= self._NAV_RENDERER_INITIATED_TTL_S]
+                if self._new_tab_presses:
+                    pressed_on = self._new_tab_presses.pop(0)[1]
+                    opener = opener or pressed_on
                 if opener is not None:
                     opened_by = "site"
                     opener_tab = self._tab_ids.get(id(opener))
@@ -1995,6 +2004,10 @@ class RecordingSession:
                 return
             src_page = source.get("page") if isinstance(source, dict) else None
             src_frame = source.get("frame") if isinstance(source, dict) else None
+            if payload_copy.get("_no_tab"):
+                # The page cancelled that new-tab press (bridge.js recordNewTabPress): no tab is coming for it.
+                self._new_tab_presses = [x for x in self._new_tab_presses if x[1] is not src_page]
+                return
             # Do NOT call _frame_context_and_offset_sync (or any other Playwright sync-API
             # call) here — this callback is invoked by Playwright's dispatcher while
             # delivering an expose_binding call, and a nested blocking call to the same
@@ -2010,6 +2023,8 @@ class RecordingSession:
                 payload_copy["_paused"] = True
             self._pending_payloads.put((payload_copy, src_page, src_frame))
             self._last_enqueue_at = time.monotonic()
+            if payload_copy.get("new_tab") and src_page is not None and not payload_copy.get("_paused"):
+                self._new_tab_presses.append((self._last_enqueue_at, src_page))
             if src_page is not None and str((payload_copy.get("action") or {}).get("action") or "") in self._INTERACTION_ACTIONS:
                 self._last_interaction_at[id(src_page)] = self._last_enqueue_at
         except Exception as exc:  # noqa: BLE001 — recorder must never crash from page callback
@@ -2130,9 +2145,11 @@ class RecordingSession:
         self._write_diagnostics_sync(session_dir)
 
     def _should_merge_typing(self, prev: RecordedEvent, curr: RecordedEvent) -> bool:
-        if prev.action.action != "type" or curr.action.action != "type":
+        # A date box reports each half-typed year (0002, 0020, 0202, 2026): the last one is the date (MD-05).
+        if prev.action.action != curr.action.action or curr.action.action not in ("type", "date_pick"):
             return False
-        if prev.tab.id != curr.tab.id:
+        # A page's own event never takes a person's place: the compiler drops it, and the value would go with it.
+        if prev.tab.id != curr.tab.id or prev.origin != curr.origin:
             return False
         return _typing_target_key(prev) == _typing_target_key(curr)
 
@@ -2614,7 +2631,7 @@ class RecordingSession:
         extras: dict[str, Any] = {"sequence": seq, "session_id": self.session_id}
         if action_name == "extract" and isinstance(payload.get("extract"), dict):
             # What to read off the element (text / an input's value); compile turns it into an extract step.
-            extras["extract"] = {k: payload["extract"][k] for k in ("source", "attribute", "pattern") if payload["extract"].get(k)}
+            extras["extract"] = {k: payload["extract"][k] for k in ("source", "attribute", "pattern", "caption") if payload["extract"].get(k)}
             if payload["extract"].get("shape") == "rows":
                 # "Capture a table or list": the compiler reads every row. Dropped here, the capture became one value read and
                 # the whole list was lumped into one row (EZ-49).
@@ -2636,6 +2653,8 @@ class RecordingSession:
         # BUILD-80: names this step so the page's later amendment (see _apply_amend_sync) finds it.
         if payload.get("element_ref"):
             extras["element_ref"] = str(payload["element_ref"])  # the same DOM node, however the page changed it
+        if payload.get("new_tab") is True:
+            extras["new_tab"] = True  # a Ctrl/Cmd or middle click on a link (bridge.js recordNewTabPress)
         if payload.get("options_open"):
             extras["options_open"] = True  # an option list was open when Enter was pressed (bridge.js keydown)
         if payload.get("stands_in_for"):

@@ -126,6 +126,14 @@ def fold_action_caused_navigations(events: list[dict[str, Any]]) -> list[dict[st
         if _is_site_redirect(ev, nav, out):
             continue
         cause = _last_interaction(out, _tab_id(ev))
+        # A tab a click opened, before anything was done on it: it is still arriving where that click sent it, so the
+        # address is never a step (it would open the recorded record whatever the run asks for, MD-11). An address the
+        # browser says the person typed stays, unless the tab was still blank: the app's panel loads its own Ctrl+click
+        # tab the way a typed address loads.
+        if cause is None and str((ev.get("tab") or {}).get("opened_by") or "") == "site" \
+                and (str(nav.get("from_url") or "") in ("", "about:blank")
+                     or (nav.get("cause"), nav.get("cause_source")) != ("user", "browser")):
+            continue
         if not _is_action_caused(ev, nav, cause):
             # An arrival on a sign-in page (recorder: `to_sign_in`) is kept only as a click's result; on its own it
             # is never a step, since signing in is never part of a workflow.

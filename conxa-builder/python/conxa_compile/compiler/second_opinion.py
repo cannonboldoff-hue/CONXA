@@ -350,6 +350,7 @@ def archive_flagged_steps(
         # An outcome fork has no page effect of its own to observe (its job is the branch it
         # takes), which is exactly what flag_noise reads as "did nothing". Never archive one.
         is_fork = (step.action.get("action") if isinstance(step.action, dict) else step.action) == "outcome_fork"
+        is_fork = is_fork or step.handler_hints.new_tab  # its effect is on the tab it opens, which this page never shows
         # A step that changed the element a later step acts on (build.py::_element_changing_sequences) is what
         # makes that later step findable on a replay: never noise.
         changes_later = step.source_event is not None and step.source_event in (keep_sequences or set())

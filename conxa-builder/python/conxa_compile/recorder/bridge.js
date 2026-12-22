@@ -316,6 +316,103 @@
     }
   }
 
+  // The words that stay beside a value when it changes ("stars", "Phone number"): what is left of the smallest box that
+  // holds more than the value. The same rule finds the value on replay (runtime page_scripts.js::elementsCaptioned).
+  function captionText(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+  // What a node draws from: its shadow tree, what is slotted into it, or its own children.
+  function captionKids(n) {
+    var slotted = n.assignedNodes ? n.assignedNodes() : [];
+    return n.shadowRoot ? n.shadowRoot.childNodes : slotted.length ? slotted : n.childNodes;
+  }
+  function captionShown(n) {
+    if (n.nodeType !== 1 || /^(script|style|template|noscript|svg)$/i.test(n.tagName)) return false;
+    var css = getComputedStyle(n);
+    return css.display !== "none" && css.visibility !== "hidden";
+  }
+  // The separate runs of words shown in and under a node (two are enough: more than one is a box, not a label). A
+  // button's words are not a caption.
+  function captionRuns(n, top, out) {
+    if (out.length > 1) return out;
+    if (n.nodeType === 3) {
+      if (/[\p{L}\p{N}]/u.test(n.nodeValue)) out.push(captionText(n.nodeValue));
+      return out;
+    }
+    if (!captionShown(n) || (!top && (/^button$/i.test(n.tagName) || n.getAttribute("role") === "button"))) return out;
+    var kids = captionKids(n);
+    for (var i = 0; i < kids.length; i++) captionRuns(kids[i], false, out);
+    return out;
+  }
+  // The one run of words right beside the value: before it, else after it. Never a box holding more than that run.
+  function captionOf(el) {
+    if (!captionRuns(el, true, []).length) return "";
+    var up = function (n) { return n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null; };
+    for (var n = el, p = up(el), hops = 0; p && hops < 8; n = p, p = up(p), hops++) {
+      if (/^(body|html|h[1-6])$/i.test(p.tagName)) return "";
+      var kids = Array.prototype.slice.call(captionKids(p));
+      var at = kids.indexOf(n);
+      if (at < 0) return "";
+      var beside = [];
+      for (var side = -1; side <= 1; side += 2) {
+        for (var i = at + side; i >= 0 && i < kids.length; i += side) {
+          var sib = kids[i];
+          var runs = captionRuns(sib, false, []);
+          if (runs.length) { beside.push([sib, runs]); break; }
+          // An empty box like the value's own is an empty field: the words past it belong to it, not to this value.
+          if (side < 0 && (sib.tagName === n.tagName || sib.tagName === el.tagName) && captionShown(sib)) return "";
+        }
+      }
+      if (!beside.length) continue; // a wrapper that adds nothing
+      for (var b = 0; b < beside.length; b++) {
+        var words = beside[b][1][0];
+        if (beside[b][1].length === 1 && !/^h[1-6]$/i.test(beside[b][0].tagName) && words.length <= 40
+            && words.split(" ").length <= 4 && /\p{L}/u.test(words) && !/\d/.test(words)) return words;
+      }
+      return "";
+    }
+    return "";
+  }
+  // How often the words stand on their own on the page, titles and buttons aside. A field can be empty here while another
+  // record's same field is not, so words that are there twice name nothing. A page too big to read counts as many.
+  function captionCount(want) {
+    var hits = 0, seen = 0;
+    var walk = function (n) {
+      if (++seen > 20000) return;
+      if (n.nodeType === 3) {
+        if (captionText(n.nodeValue).toLowerCase() === want) hits++;
+        return;
+      }
+      if (!captionShown(n) || /^(button|h[1-6])$/i.test(n.tagName) || n.getAttribute("role") === "button") return;
+      var kids = captionKids(n);
+      for (var i = 0; i < kids.length; i++) walk(kids[i]);
+    };
+    walk(document.documentElement);
+    return seen > 20000 ? Infinity : hits;
+  }
+
+  // The caption of a picked value, only when it names this value and no other of its kind on the page, and is not the
+  // page's own name (MD-12, MD-14).
+  function valueCaption(el) {
+    try {
+      const words = captionOf(el);
+      const want = words.toLowerCase();
+      if (!want || (document.title || "").toLowerCase().includes(want) || captionCount(want) !== 1) return "";
+      let hits = 0, seen = 0;
+      const walk = (root) => {
+        for (const x of root.querySelectorAll("*")) {
+          if (x.shadowRoot) walk(x.shadowRoot);
+          if (x.tagName === el.tagName && x.getClientRects().length && getComputedStyle(x).visibility !== "hidden") {
+            seen++;
+            if (captionOf(x).toLowerCase() === want) hits++;
+          }
+        }
+      };
+      walk(document);
+      return hits === 1 && seen <= 2000 ? words : "";
+    } catch (_e) {
+      return "";
+    }
+  }
+
   function nodeAsElement(node) {
     if (!node) return null;
     if (node.nodeType === 1) return node;
@@ -820,8 +917,12 @@
   // false when it was only guessed from a <label> or text near the box (captureAssociatedLabel rules 4-6).
   function labelIsExplicit(el) {
     try {
-      if (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) return true;
-      if (el.closest("label") || el.getAttribute("aria-labelledby")) return true;
+      // The runtime's own rule (page_scripts.js extractDescriptor). el.labels sees a label inside the box's own shadow
+      // root, which document.querySelector does not (MD-15). An aria-labelledby that finds no words ties nothing.
+      if (el.labels && el.labels.length) return true;
+      const root = el.getRootNode();
+      return (el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean)
+        .some(id => safeText((root.getElementById ? root : document).getElementById(id), 80));
     } catch (_) {}
     return false;
   }
@@ -838,12 +939,10 @@
       }
     } catch (_) {}
     // 1. Standard: <label for="id">
-    if (el.id) {
-      try {
-        const lab = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-        if (lab) return safeText(lab, 80);
-      } catch (_) {}
-    }
+    try {
+      const lab = (el.id && el.getRootNode().querySelector(`label[for="${CSS.escape(el.id)}"]`)) || (el.labels && el.labels[0]);
+      if (lab) return safeText(lab, 80);
+    } catch (_) {}
     // 2. Element nested inside <label>
     const ancestor = el.closest("label");
     if (ancestor) return safeText(ancestor, 80);
@@ -851,7 +950,8 @@
     const labelledBy = el.getAttribute("aria-labelledby");
     if (labelledBy) {
       // A list of ids names the control by all of them, in order.
-      const refs = labelledBy.split(/\s+/).map(id => document.getElementById(id)).filter(Boolean);
+      const root = el.getRootNode();
+      const refs = labelledBy.split(/\s+/).map(id => (root.getElementById ? root : document).getElementById(id)).filter(Boolean);
       const txt = refs.map(r => safeText(r, 80)).filter(Boolean).join(" ").slice(0, 80);
       if (txt) return txt;
     }
@@ -874,6 +974,10 @@
     // Only a form control has a caption beside it. A link, a button or a card is named by its own text, and a
     // neighbouring paragraph is not its name ("Clicked Pull requests" for the first pull request in a list).
     if (!_isCaptionedControl(el)) return null;
+    // Nearby text that repeats what the box holds is a readout of it (a number "pill" beside its box), not a caption,
+    // and whatever lies further off belongs to another field: stop guessing (MD-16).
+    const held = /^(input|textarea)$/i.test(el.tagName) && !/^(radio|checkbox)$/i.test(el.getAttribute("type") || "")
+      ? String(el.value || "").replace(/\s+/g, " ").trim() : "";
     // A caption written as bare text right before the box ("to account # <select>") is not an element, so the walk
     // below never sees it. Not for a tick box or radio: its caption comes after it, and the text before it is the
     // previous option's ("<radio> Male <radio> Female").
@@ -881,6 +985,7 @@
     while (prevNode && prevNode.nodeType === 3 && !prevNode.textContent.trim()) prevNode = prevNode.previousSibling;
     if (prevNode && prevNode.nodeType === 3) {
       const txt = prevNode.textContent.replace(/\s+/g, " ").trim();
+      if (held && txt === held) return null;
       if (txt.length >= 2 && txt.length <= 60) return txt;
     }
     // Earlier siblings first (a caption sits before its box). A caption drawn after the box is read in a second
@@ -920,6 +1025,7 @@
         // to one), and it re-renders as the user interacts, so a captured label like
         // "august_2026" would even change mid-interaction. Skip it and keep walking.
         if (txt && _MONTH_YEAR_EXACT_RE.test(txt.trim())) continue;
+        if (held && txt.trim() === held) return null;
         if (txt && txt.length >= 2 && txt.length <= 60) return txt;
       }
       // A field's caption is inside its own form: above it is the page's banner (ParaBank's tagline
@@ -1592,9 +1698,17 @@
   // describes what it saw. Requires >= 2 members for radio/checkbox groups so a lone standalone
   // checkbox ("I agree") stays an ordinary set_checkbox, never a one-option "choice".
   const _CHOICE_GROUP_MIN = 2;
-  const _CHOICE_OPTIONS_MAX = 60;
+  // shortcut: a longer list keeps its first 500 choices and the chosen ones, so it offers no others; raise or leave the
+  // list open-ended when a real app needs more.
+  const _CHOICE_OPTIONS_MAX = 500;
   // An option's words are kept whole: a cut label never equals the option's text on the page (EZ-36).
   const _CHOICE_LABEL_MAX = 400;
+
+  // The choice picked is kept wherever it sits in the list (MD-03).
+  function _choices(all, chosen) {
+    const list = Array.from(all);
+    return list.slice(0, _CHOICE_OPTIONS_MAX).concat(list.slice(_CHOICE_OPTIONS_MAX).filter(chosen));
+  }
 
   function _choiceOptionLabel(el) {
     return captureAssociatedLabel(el) || safeText(el, _CHOICE_LABEL_MAX) || String(el.value || "");
@@ -1680,7 +1794,7 @@
     const role = nodeRole(el);
 
     if (tag === "select") {
-      const options = Array.from(el.options || []).slice(0, _CHOICE_OPTIONS_MAX).map((opt) => ({
+      const options = _choices(el.options || [], (opt) => opt.selected).map((opt) => ({
         value: String(opt.value),
         label: safeText(opt, _CHOICE_LABEL_MAX) || String(opt.value),
         selector: "",
@@ -1712,7 +1826,7 @@
         group_key: el.getAttribute("name") || "",
         group_label: groupLabel,
         group_selector: fs ? _selectorForElement(fs) : "",
-        options: members.slice(0, _CHOICE_OPTIONS_MAX).map((m) => ({
+        options: _choices(members, (m) => m.checked || m === el).map((m) => ({
           value: String(m.value),
           label: _choiceOptionLabel(m),
           selector: _selectorForElement(m),
@@ -1736,7 +1850,7 @@
         group_label: _ariaGroupLabel(groupSelector) || _openerLabel(groupSelector),
         group_selector: _selectorForElement(groupSelector),
         opener_selector: _choiceOpenerSelector(groupSelector),
-        options: members.slice(0, _CHOICE_OPTIONS_MAX).map((m) => ({
+        options: _choices(members, (m) => m === el || m.contains(el)).map((m) => ({
           value: m.getAttribute("data-value") || safeText(m, _CHOICE_LABEL_MAX) || "",
           label: safeText(m, _CHOICE_LABEL_MAX) || m.getAttribute("aria-label") || "",
           selector: _selectorForElement(m),
@@ -2729,13 +2843,36 @@
   // with no such event is the page filling it in (a pre-filled search, EZ-33), not typing: the "changed without typing
   // events" fallbacks below skip it.
   const _engagedByPerson = new WeakSet();
-  for (const type of ["pointerdown", "keydown", "input"]) {
+  // MD-01: once the person has acted elsewhere, a box they have not edited since holds what the page wrote into it (a
+  // picked suggestion or calendar day). `_lastAct` is what they last pressed or edited ("key": a recorded key press);
+  // `_unsentEdit` holds the boxes with an edit of theirs not sent yet (one autofill edits several).
+  let _lastAct = null;
+  const _unsentEdit = new WeakSet();
+  // A key that can change a box's text: a character (AltGr counts), an erase key, paste, cut, undo or redo. Alt, Shift,
+  // Tab and the like engage nothing (the page's pre-fill stays its own).
+  const _editsText = (ev) => ["Backspace", "Delete", "Insert", "Process", "Unidentified"].includes(ev.key)
+    || ((ev.ctrlKey || ev.metaKey) && !ev.altKey
+      ? "vxzy".includes(ev.key.toLowerCase()) || /^Key[VXZY]$/.test(ev.code)
+      : ev.key.length === 1);
+  // A page that does the paste, cut or drop itself cancels it, and then no "beforeinput" comes.
+  for (const type of ["pointerdown", "keydown", "beforeinput", "input", "paste", "cut", "drop"]) {
     onDoc(type, (ev) => {
-      if (!ev.isTrusted) return;
+      if (!ev.isTrusted || (type === "keydown" && !_editsText(ev))) return;
       const box = type === "keydown" ? activeEditableTarget() : resolveEditableTarget(eventTargetFromPath(ev));
-      if (box) _engagedByPerson.add(box);
+      if (!box) return;
+      // Enter in a one-line box raises a "beforeinput" too; it writes nothing there.
+      if (ev.inputType === "insertLineBreak" && box.tagName === "INPUT") return;
+      _engagedByPerson.add(box);
+      if (type !== "pointerdown") { _lastAct = box; _unsentEdit.add(box); }
     }, true);
   }
+  function _pageWrote(box) {
+    const edited = _unsentEdit.delete(box);
+    if (edited || !_lastAct) return false;
+    return !(_lastAct.nodeType === 1 && (_lastAct.contains(box) || box.contains(_lastAct)));
+  }
+  // Recorded by their "change" event only.
+  const _DATE_TYPES = ["date", "datetime-local", "time", "month", "week"];
   // Custom date-picker detection: the field that last held focus, used to identify which
   // input/combobox a custom calendar grid belongs to when no aria-owns/aria-controls link
   // exists (see buildDateContext below).
@@ -2749,12 +2886,15 @@
     if (!_engagedByPerson.has(target)) return;
     // A native list is recorded by its "change" event only. Its keyboard and input echoes are the same pick, not typing.
     if (target.tagName && target.tagName.toLowerCase() === "select") return;
+    // Nor is a date box: typing its year passes through 0002, 0020, 0202 (MD-05).
+    if (target.tagName === "INPUT" && _DATE_TYPES.indexOf(inputTypeOf(target)) >= 0) return;
     // A box nobody can see (a page's own hidden copy, a signature field) is filled by the page, not typed (T-BUG-25).
     if (target !== deepActiveElement(document) && !isRenderedElement(target)) return;
     const compareValue = editableComparisonValue(target);
     const previous = lastEditableValueByElement.get(target);
     if (!force && previous === compareValue) return;
     lastEditableValueByElement.set(target, compareValue);
+    if (_pageWrote(target)) return;
     // BUILD-117 (7): an empty box is typing only when it held text before (the person cleared it). One first seen
     // empty (a key released on the next page, a focus this bridge never saw) was never typed in: not a step.
     const empty = readEditableValue(target) === "";
@@ -2977,6 +3117,7 @@
         emitEditableChange(focused, false);
       }
       _pressing = resolved;
+      _lastAct = resolved;
       try { _pressed = { el: resolved, at: Date.now(), payload: serializeTarget(resolved, "click", null) }; } catch (_e) { _pressed = null; }
     },
     true
@@ -3006,6 +3147,35 @@
     return p.el === resolved || !p.el.isConnected ? p.payload : null;
   }
 
+  // Ctrl/Cmd-click or middle-click on a link: the step that opens the new tab, marked so a run presses it the same way
+  // (in the same tab it would replay wrongly, T-BUG-49; left out, only the recorded record's address remains, MD-11).
+  // Sent at once: this page does not change, and the recorder must have it before the new tab shows up.
+  function recordNewTabPress(el, ev) {
+    const resolved = resolveMeaningfulTarget(el) || el;
+    flushPendingInput();
+    flushPendingHoverBeforeClick(resolved);
+    const p = pressedPayloadFor(resolved) || serializeTarget(resolved, "click", null);
+    p.new_tab = true;
+    finalizeState(p);
+    // The page handled the press itself, so no tab is coming: the next one opened by hand must not be given to it.
+    setTimeout(() => { if (ev.defaultPrevented) report({ _no_tab: true }); }, 0);
+  }
+  // A link such a press opens a tab for: a web page, never a download, mail or phone link (no tab comes for those).
+  function newTabLink(el) {
+    try {
+      const a = el.closest && el.closest("a[href]");
+      return !!a && !a.hasAttribute("download") && /^https?:$/.test(new URL(a.getAttribute("href"), document.baseURI).protocol);
+    } catch (_e) { return false; }
+  }
+  onDoc(
+    "auxclick",
+    (ev) => {
+      const el = eventTargetFromPath(ev);
+      if (ev.button === 1 && !_captureNext && el && el.nodeType === 1 && newTabLink(el)) recordNewTabPress(el, ev);
+    },
+    true
+  );
+
   onDoc(
     "click",
     (ev) => {
@@ -3028,6 +3198,8 @@
         window.__conxaCapture(false);
         const p = serializeTarget(picked, "extract", null);
         p.extract = container ? { source: "text", shape: "rows", label: _captureLabel(container) } : { source: _captureSource(picked) };
+        const caption = !container && p.extract.source === "text" ? valueCaption(picked) : "";
+        if (caption) p.extract.caption = caption;
         if (container) {
           // Pressing a link drawn as a button (Read, Borrow) while picking the list says that column is wanted: the read
           // keeps links with that button class, which it otherwise leaves out (EZ-53). The press itself does nothing.
@@ -3050,10 +3222,9 @@
         _pressed = null;
         return;
       }
-      // Ctrl/Cmd-click on a link opens it in a new tab, recorded as that tab; a plain click step here would
-      // replay into the same tab (T-BUG-49).
-      if ((ev.ctrlKey || ev.metaKey) && el.closest && el.closest("a[href]")) { _pressed = null; return; }
+      if ((ev.ctrlKey || ev.metaKey) && newTabLink(el)) { recordNewTabPress(el, ev); return; }
       const resolved = resolveMeaningfulTarget(el);
+      if (resolved && ev.isTrusted) _lastAct = resolved; // a press on a label clicks its box
       // A real click that matched nothing we know how to record. Say so (tag and role only, no text) so a
       // step that never became a row is counted instead of vanishing.
       if (!resolved && ev.isTrusted === true) {
@@ -3121,7 +3292,7 @@
           finalizeState(p);
           return;
         }
-        if (["date", "datetime-local", "time", "month", "week"].indexOf(inputType) >= 0) {
+        if (_DATE_TYPES.indexOf(inputType) >= 0) {
           const p = serializeTarget(target, "date_pick", target.value);
           finalizeState(p);
           return;
@@ -3844,6 +4015,10 @@
       // "change". Replayed, an arrow would move the choice again.
       if (!hasModifier && ev.key !== "Tab" && el.tagName && el.tagName.toLowerCase() === "select") return;
       flushPendingInput();
+      // As at a press: a value set in the box with no typing events is sent before the key acts on it.
+      const box = activeEditableTarget();
+      if (box && lastEditableValueByElement.has(box) && _engagedByPerson.has(box)) emitEditableChange(box, false);
+      _lastAct = box && _editsText(ev) ? box : "key"; // Ctrl+V is recorded as a key, and still edits its box
       const p = serializeTarget(el, "keyboard_shortcut", val);
       // An Enter while a list of options is open may pick one (build.py::_enter_picks_suggestion); read before the page reacts.
       if (ev.key === "Enter" && !hasModifier && ((el.getAttribute && el.getAttribute("aria-expanded") === "true")

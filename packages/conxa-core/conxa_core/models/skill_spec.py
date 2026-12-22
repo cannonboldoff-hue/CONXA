@@ -225,6 +225,7 @@ class ElementFingerprint(BaseModel):
     name: str = ""
     placeholder: str = ""
     label_text: str = ""
+    label_tied: bool = False   # label_text is tied to the control by markup, so it is its name before any placeholder
     alt: str = ""              # <img> accessible name — the only name a bare image has
     title: str = ""            # generic accessible-name fallback for any element
     value_label: str = ""      # caption of <input type=submit|button|reset>: its value attribute
@@ -308,6 +309,9 @@ class HandlerHints(BaseModel):
     # that runs this many times. Packaged as the runtime-only step type `repeat_click`, so an older runtime that does
     # not know it refuses the step instead of clicking once and reporting Done.
     repeat_count: int = 1
+    # The person opened this link in a new tab (Ctrl/Cmd or middle click): the run presses it the same way, so the
+    # steps recorded on that tab find it.
+    new_tab: bool = False
     # A click on a suggestion shown right after typing: at run time, the one option containing this input's value.
     suggestion_input: str = ""
     # An Enter that picked an offered option right after typing (EZ-74): the pick words are whatever the step just before it

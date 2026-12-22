@@ -55,7 +55,8 @@ def undoable_by_effect(ev: Step, policy: dict[str, Any]) -> bool:
     effect = str((ev.get("post_condition") or {}).get("classified_effect") or "")
     if extras.get("caused_download"):
         return True
-    if extras.get("link_get") and effect in ("navigation", ""):
+    # Opened in a new tab, the link's page change is in that tab, so this page records none.
+    if extras.get("link_get") and effect in (("", "none") if extras.get("new_tab") else ("navigation", "")):
         return True
     # A menu or search-box opener (recorder: it sits in an aria-haspopup / menu / tab) can also leave no mark the
     # classifier saw ("none"): two recordings of the same click then got different model judgements (EZ-52).

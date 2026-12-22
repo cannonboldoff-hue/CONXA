@@ -355,7 +355,8 @@ function _addTab(run, runId, view, { label, background = false, marker = true, o
       // `undefined`. The guest's preferences were already set by Chromium; this object is only the constructor's.
       const prefs = options && options.webPreferences && typeof options.webPreferences === "object" ? options.webPreferences : {};
       // Opened in the background by the person, as in Chrome: it stays behind the current tab.
-      const byPerson = details && details.disposition === "background-tab";
+      // A run's own Ctrl+click is the one on a shielded tab (no person's mouse reaches it): that tab is the run's.
+      const byPerson = details && details.disposition === "background-tab" && !_shieldCovers(run, tab);
       try {
         // Ctrl-click and middle-click can arrive with no page to adopt: one is made and sent to the link (T-BUG-49).
         const own = !guest && /^https?:/i.test((details && details.url) || "");

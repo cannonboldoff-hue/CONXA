@@ -2605,3 +2605,284 @@ def test_submit_outside_a_dialog_records_no_pickers(page: Page) -> None:
 
     submits = [c for c in _action_events(page, "click") if c["target"]["id"] == "go"]
     assert submits and not submits[-1].get("dialog_pickers")
+
+
+@pytest.mark.parametrize("press", [{"modifiers": ["Control"]}, {"button": "middle"}])
+def test_opening_a_link_in_a_new_tab_is_recorded_as_a_click(page: Page, press: dict) -> None:
+    """MD-11: the press is the step that opens the tab; without it only the new tab's address is left to replay."""
+    _install_bridge(page, '<base href="https://shop.test/"><table><tr><td><a href="/record/1">QA13 Beta</a></td></tr></table>')
+    page.click("a", **press)
+    page.wait_for_function("window.__events.length > 0", timeout=5000)
+    events = page.evaluate("window.__events")
+    assert [(e["action"]["action"], e.get("new_tab"), e["target"]["inner_text"]) for e in events] == [
+        ("click", True, "QA13 Beta")
+    ]
+
+
+@pytest.mark.parametrize("link", ['href="mailto:a@shop.test"', 'href="tel:+911234"', 'href="https://shop.test/f.csv" download'])
+def test_a_modified_click_on_a_link_that_opens_no_tab_is_an_ordinary_click(page: Page, link: str) -> None:
+    _install_bridge(page, f"<a {link}>Get it</a>")
+    page.evaluate("document.addEventListener('click', (e) => e.preventDefault())")
+    page.click("a", modifiers=["Control"])
+    page.wait_for_function("window.__events.length > 0", timeout=5000)
+    assert [(e["action"]["action"], e.get("new_tab")) for e in page.evaluate("window.__events")] == [("click", None)]
+
+
+def test_a_new_tab_press_the_page_cancels_is_reported_as_opening_nothing(page: Page) -> None:
+    _install_bridge(page, '<a href="https://shop.test/record/1">QA13 Beta</a>')
+    page.evaluate("document.querySelector('a').addEventListener('click', (e) => e.preventDefault())")
+    page.click("a", modifiers=["Control"])
+    page.wait_for_function("window.__raw.some((p) => p._no_tab)", timeout=5000)
+
+
+# ── MD-01: a value the page writes after the person acted elsewhere is not typing ────────────
+
+
+def _typed_values(page: Page) -> list[str]:
+    """What the recording keeps: back-to-back typing into one box is one row (session.py merges it), so a send that
+    fired between two key presses on a loaded machine does not show as a second value."""
+    rows: list[dict] = []
+    for event in _events(page):
+        same_box = rows and event["action"]["action"] == "type" == rows[-1]["action"]["action"] \
+            and event.get("element_ref") == rows[-1].get("element_ref")
+        rows[-1 if same_box else len(rows):] = [event]
+    return [e["action"]["value"] for e in rows if e["action"]["action"] == "type"]
+
+
+_SUGGEST = """
+<input id="from" aria-label="Where from" />
+<div id="pop" hidden><input id="q" role="combobox" aria-label="Where else" />
+  <ul role="listbox"><li id="opt" role="option">Mumbai, Maharashtra</li></ul></div>
+<button id="next">Next</button>
+<script>
+  from.addEventListener('click', () => { pop.hidden = false; q.focus(); });
+  opt.addEventListener('mousedown', (e) => e.preventDefault());
+  opt.addEventListener('click', () => {
+    q.value = 'Mumbai, Maharashtra'; q.dispatchEvent(new Event('input', {bubbles: true}));
+    from.focus(); from.value = 'Mumbai'; pop.hidden = true;
+  });
+</script>
+"""
+
+
+def test_md_01_a_picked_suggestion_written_into_the_boxes_is_not_typing(page: Page) -> None:
+    _install_bridge(page, _SUGGEST)
+    page.click("#from")
+    page.keyboard.type("Mumbai")
+    page.wait_for_timeout(80)
+    page.click("#opt")
+    page.wait_for_timeout(80)
+    page.keyboard.press("Alt")  # any later key release re-reads the focused box
+    page.wait_for_timeout(80)
+    page.click("#next")
+    page.wait_for_timeout(80)
+
+    assert _typed_values(page) == ["Mumbai"]
+
+
+def test_md_01_a_query_the_page_rewrites_after_enter_is_not_typed_again(page: Page) -> None:
+    _install_bridge(page, """<input id="q" /><script>
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') setTimeout(() => { q.value += ' '; }, 0); });
+    </script>""")
+    page.click("#q")
+    page.keyboard.type("print dialog")
+    page.wait_for_timeout(80)
+    page.keyboard.down("Enter")
+    page.wait_for_timeout(60)
+    page.keyboard.up("Enter")
+    page.wait_for_timeout(80)
+
+    assert _typed_values(page) == ["print dialog"]
+
+
+@pytest.mark.parametrize("key", ["Alt", "Control", "Shift", "Tab"])
+def test_md_01_a_key_that_edits_nothing_does_not_record_the_pages_prefill(page: Page, key: str) -> None:
+    page.set_content('<input id="q" value="is:issue state:open" autofocus /><a href="#x">Open</a>')
+    page.focus("#q")  # focused before the bridge is there, as a page's own autofocus is
+    page.evaluate("() => { window.__events = []; window.__skillReport = (p) => { if (p.action) window.__events.push(p); }; }")
+    page.evaluate(BRIDGE_JS)
+    page.keyboard.press(key)
+    page.wait_for_timeout(500)
+
+    assert _typed_values(page) == []
+
+
+def test_md_01_text_inserted_without_key_presses_is_still_typing(page: Page) -> None:
+    """Paste, an input method and a browser autofill raise trusted input events and no key presses."""
+    _install_bridge(page, '<input id="a" /><input id="b" /><button id="next">Next</button>')
+    page.click("#next")
+    page.focus("#a")
+    page.keyboard.insert_text("from the clipboard")
+    page.wait_for_timeout(80)
+    cdp = page.context.new_cdp_session(page)
+    page.focus("#b")
+    cdp.send("Input.imeSetComposition", {"text": "にほ", "selectionStart": 2, "selectionEnd": 2})
+    cdp.send("Input.insertText", {"text": "日本"})
+    page.wait_for_timeout(80)
+
+    assert _typed_values(page)[0] == "from the clipboard"
+    assert _typed_values(page)[-1] == "日本"
+
+
+def test_md_01_an_editor_that_writes_the_text_itself_is_still_typing(page: Page) -> None:
+    _install_bridge(page, """<div id="ed" contenteditable="true"></div><script>
+      ed.addEventListener('beforeinput', (e) => { e.preventDefault(); ed.textContent += e.data || ''; });
+    </script>""")
+    page.click("#ed")
+    page.keyboard.type("hello")
+    page.wait_for_timeout(120)
+
+    assert _typed_values(page)[-1] == "hello"
+
+
+def test_md_01_a_box_edited_together_with_another_keeps_its_value(page: Page) -> None:
+    """One edit reaching two boxes (a browser autofill): the first is still the person's when it is left."""
+    _install_bridge(page, '<input id="name" /><input id="city" /><button id="next">Next</button>')
+    page.click("#name")
+    page.evaluate("""() => {
+        const other = document.getElementById('city');
+        document.getElementById('name').addEventListener('input', () => other.focus(), {once: true});
+    }""")
+    page.keyboard.insert_text("Asha")
+    page.keyboard.insert_text("Pune")
+    page.wait_for_timeout(120)
+
+    assert _typed_values(page) == ["Asha", "Pune"]
+
+
+# ── MD-05: a date box is recorded by its change event, never as typed text ───────────────────
+
+
+def test_md_05_a_date_typed_into_a_date_box_leaves_no_typed_step(page: Page) -> None:
+    _install_bridge(page, '<input id="d" type="date" /><button id="go">Go</button>')
+    page.click("#d", position={"x": 12, "y": 8})
+    page.keyboard.type("02022026")
+    page.wait_for_timeout(120)
+    page.click("#go")
+    page.wait_for_timeout(120)
+
+    assert _type_events(page) == []
+    assert _action_events(page, "date_pick")[-1]["action"]["value"] == "2026-02-02"
+
+
+# ── MD-03: a long list keeps every choice ────────────────────────────────────────────────────
+
+
+def _times() -> list[str]:
+    return [f"{(h % 12) or 12}:{m:02d}{'am' if h < 12 else 'pm'}" for h in range(24) for m in (0, 15, 30, 45)]
+
+
+def test_md_03_a_long_listbox_keeps_every_choice_and_the_one_picked(page: Page) -> None:
+    items = "".join(f'<div role="option" tabindex="-1">{t}</div>' for t in _times())
+    _install_bridge(page, f'<div role="listbox" aria-label="Start time" style="height:200px;overflow:auto">{items}</div>')
+    page.click("text='3:00pm'")
+    page.wait_for_timeout(300)
+
+    event = _action_events(page, "select_option")[0]
+    assert event["action"]["value"] == "3:00pm"
+    assert [o["label"] for o in event["choice_context"]["options"]] == _times()
+
+
+def test_md_03_a_long_native_list_keeps_every_choice(page: Page) -> None:
+    items = "".join(f"<option>{t}</option>" for t in _times())
+    _install_bridge(page, f"<select id='s' aria-label='Start time'>{items}</select>")
+    page.select_option("#s", "3:00pm")
+    page.wait_for_timeout(120)
+
+    event = _action_events(page, "select")[0]
+    assert [o["value"] for o in event["choice_context"]["options"]] == _times()
+
+
+def test_md_03_a_choice_past_the_cap_is_still_kept(page: Page) -> None:
+    items = "".join(f"<option>n{i}</option>" for i in range(1100))
+    _install_bridge(page, f"<select id='s'>{items}</select>")
+    page.select_option("#s", "n1050")
+    page.wait_for_timeout(120)
+
+    options = _action_events(page, "select")[0]["choice_context"]["options"]
+    assert options[-1]["value"] == "n1050" and options[-1]["checked"]
+
+
+def test_md_01_a_value_set_with_no_typing_events_is_kept_when_a_key_leaves_the_box(page: Page) -> None:
+    _install_bridge(page, '<input id="name" /><button id="next">Next</button>')
+    page.click("#name")
+    page.eval_on_selector("#name", "el => { el.value = 'Programmatic change'; }")
+    page.keyboard.press("Tab")
+    page.wait_for_timeout(120)
+
+    assert _typed_values(page) == ["Programmatic change"]
+
+
+def test_md_15_a_label_inside_a_shadow_root_is_the_tied_caption_not_a_guess(page: Page) -> None:
+    _install_bridge(page, "<div id='host'></div>")
+    page.evaluate(
+        """() => { document.getElementById('host').attachShadow({mode:'open'}).innerHTML =
+             '<div><label for="e">Email</label><div><input id="e" name="Email" placeholder="name@example.com"></div></div>'; }"""
+    )
+    page.locator("#e").fill("a@b.co")
+    page.wait_for_timeout(120)
+
+    target = _action_events(page, "type")[0]["target"]
+    assert target["label_text"] == "Email" and target["label_nearby"] is False
+
+
+@pytest.mark.parametrize("typed", ["92323", "5"])
+def test_md_16_a_box_is_never_captioned_by_its_own_value(page: Page, typed: str) -> None:
+    _install_bridge(page, "<div><div><span>Medium</span></div><div><div><span id='pill'></span></div><div><input type='number' id='n'></div></div></div>")
+    page.eval_on_selector("#n", "el => el.addEventListener('input', () => document.getElementById('pill').textContent = el.value)")
+    page.locator("#n").fill(typed)
+    page.wait_for_timeout(120)
+
+    assert not _action_events(page, "type")[0]["target"]["label_text"]
+
+
+# A page that handles the edit itself cancels it, so the browser raises no "beforeinput" for it.
+_MASK = """<input id="pan" aria-label="PAN" value="x" /><button id="next">Next</button><script>
+  const write = () => setTimeout(() => { pan.value = 'ABCDE1234F'; pan.dispatchEvent(new Event('input', {bubbles: true})); }, 0);
+  for (const type of ['paste', 'cut', 'drop']) pan.addEventListener(type, (e) => { e.preventDefault(); write(); });
+  pan.addEventListener('dragover', (e) => e.preventDefault());
+  pan.addEventListener('keydown', (e) => {
+    if (window.ownKeys && (e.ctrlKey || e.shiftKey) && e.key !== 'Control' && e.key !== 'Shift') { e.preventDefault(); write(); }
+  });
+</script>"""
+
+
+@pytest.mark.parametrize("keys", ["Control+v", "Control+x", "Control+z", "Control+y", "Shift+Insert"])
+@pytest.mark.parametrize("reach", ["click", "focus"])
+def test_md_01_an_edit_key_the_page_handles_itself_is_still_typing(page: Page, keys: str, reach: str) -> None:
+    _install_bridge(page, _MASK)
+    page.evaluate("window.ownKeys = true")
+    getattr(page, reach)("#pan")
+    page.keyboard.press(keys)
+    page.wait_for_timeout(80)
+    page.click("#next")
+    page.wait_for_timeout(80)
+
+    assert _typed_values(page) == ["ABCDE1234F"]
+
+
+@pytest.mark.parametrize("command", ["paste", "cut"])
+def test_md_01_a_menu_paste_or_cut_the_page_handles_itself_is_still_typing(page: Page, command: str) -> None:
+    """The right-click menu: no key is pressed in the page, only the paste or cut event."""
+    _install_bridge(page, _MASK)
+    page.click("#next")  # the person has acted elsewhere
+    page.focus("#pan")
+    page.evaluate("document.getElementById('pan').select()")
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchKeyEvent", {"type": "rawKeyDown", "commands": [command]})
+    page.wait_for_timeout(80)
+    page.click("#next")
+    page.wait_for_timeout(80)
+
+    assert _typed_values(page) == ["ABCDE1234F"]
+
+
+def test_md_01_a_drop_the_page_handles_itself_is_still_typing(page: Page) -> None:
+    _install_bridge(page, '<div id="from" draggable="true">drag me</div>' + _MASK)
+    page.click("#next")  # the person has acted elsewhere
+    page.drag_and_drop("#from", "#pan")
+    page.wait_for_timeout(80)
+    page.click("#next")
+    page.wait_for_timeout(80)
+
+    assert _typed_values(page) == ["ABCDE1234F"]
