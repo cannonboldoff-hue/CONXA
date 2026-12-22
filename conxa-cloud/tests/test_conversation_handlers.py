@@ -238,3 +238,23 @@ def test_approval_is_revoked_by_a_skill_write(b):
     after = get_workflow(wf["id"])
     assert after.signed_off is False and after.last_test_status == "never"
     assert b.cmd_get_lifecycle({"workflow_id": wf["id"]}, "r")["lifecycle"]["stage"] in ("test", "edit")
+
+
+def test_md_02_the_screen_is_told_again_once_the_replying_flag_is_cleared(b, monkeypatch):
+    """The turn's own "finished" goes out while the reply flag is still set, so a screen that read the lifecycle then keeps
+    "Run test" off. A last event after the flag clears lets it read the lifecycle again."""
+    import handlers.conversation as hc
+    from conxa_compile.conversation import harness
+
+    g, gid = _group_and_workflow()
+    wf = b.cmd_create_workflow({"name": "Create invoice", "group_id": gid, "target_url": "https://billing.example.test/new"}, "r1")["workflow"]
+    seen: list[tuple] = []
+
+    def sink_for(rid):
+        return lambda ev: seen.append((ev.get("phase"), ev.get("status"), runtime_state.get_flags(wf["id"]).get("replying")))
+
+    monkeypatch.setattr(hc, "_event_sink", sink_for)
+    monkeypatch.setattr(harness, "run_turn", lambda **k: (k["sink"]({"phase": "thread_turn", "status": "finished"}), {"status": "done"})[1])
+    b.cmd_thread_turn({"thread_id": f"wf:{wf['id']}", "message": "hello"}, "r2")
+    turn_events = [e for e in seen if e[0] == "thread_turn"]
+    assert turn_events == [("thread_turn", "finished", True), ("thread_turn", "settled", None)]

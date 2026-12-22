@@ -410,7 +410,7 @@ class UnderstandFlowMixin:
                 return 0
             steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
             seq_by_key = {k: ((look(s) or {}).get("extras") or {}).get("sequence") for k, s in zip(step_keys(steps), steps)}
-            plan = replay.plan(stored, doc, questions, lambda key: seq_by_key.get(key))
+            plan = replay.plan(stored, doc, questions, lambda key: seq_by_key.get(key), look)
         except Exception:  # noqa: BLE001
             import traceback
 

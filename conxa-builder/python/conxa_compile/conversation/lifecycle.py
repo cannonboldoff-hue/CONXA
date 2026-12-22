@@ -229,6 +229,8 @@ def derive_lifecycle(
     # A typed message is still being answered: it may come back as a change card, so nothing may offer
     # a test (or an approval of the version it would change) until the reply and its card are in.
     if rt.get("replying"):
+        if any(a in ("test", "approve") for a in actions):
+            note = "the reply is still being written and may suggest a change"   # said beside the button and in the refusal (MD-02)
         actions = [a for a in actions if a not in ("test", "approve")]
     # An unanswered question blocks test, approval and publish in every state (a sign-in that expired too).
     if open_q > 0:

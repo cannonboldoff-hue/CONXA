@@ -48,6 +48,20 @@ def _step_count(doc: dict[str, Any]) -> int:
     return len(steps) + sum(len(body) for s in steps for _, body in child_step_lists(s))
 
 
+def _prose_with(node: Any, words: dict[str, str]) -> Any:
+    """``node`` with each input token in a step's description replaced by its words. A description is wording, not a use:
+    it never keeps an input alive (MD-07; every save writes the input's name back into it, prose_binding.bind_prose)."""
+    if isinstance(node, list):
+        return [_prose_with(v, words) for v in node]
+    if not isinstance(node, dict):
+        return node
+    out = {k: _prose_with(v, words) for k, v in node.items()}
+    if isinstance(out.get("semantic_description"), str):
+        for input_id, said in words.items():
+            out["semantic_description"] = out["semantic_description"].replace("{{" + input_id + "}}", said)
+    return out
+
+
 def _thread(workflow_id: str) -> str:
     return f"wf:{workflow_id}"
 
@@ -1792,13 +1806,21 @@ class CompileFlowMixin:
                         if "{{" not in ident:
                             eb["source"] = "literal"
                         restored = True
-                if restored:
-                    write_skill(skill_id, doc)
+                defaults = {str(i.get("id")): i.get("default") for i in doc.get("inputs") or [] if isinstance(i, dict)}
+                words = {str(i): str(literals.get(i) or defaults.get(str(i)) or str(i).replace("_", " ")) for i in op["ids"]}
                 referenced: set[str] = set()
                 for s in ((doc.get("skills") or [{}])[0] or {}).get("steps") or []:
                     if isinstance(s, dict):
-                        _scan_placeholder_ids(s, referenced)
-                drop = {str(i) for i in op["ids"]} - referenced
+                        _scan_placeholder_ids(_prose_with(s, words), referenced)
+                drop = set(words) - referenced
+                unsaid = _prose_with(doc.get("skills") or [], {i: words[i] for i in drop})
+                if unsaid != (doc.get("skills") or []):
+                    doc["skills"], restored = unsaid, True
+                    for s in (doc.get("intent_graph") or {}).get("steps") or []:
+                        for i in drop:
+                            s["intent"] = str(s.get("intent") or "").replace("{{" + i + "}}", words[i])
+                if restored:
+                    write_skill(skill_id, doc)
                 kept = [i for i in doc.get("inputs") or [] if not (isinstance(i, dict) and str(i.get("id")) in drop)]
                 if len(kept) != len(doc.get("inputs") or []):
                     self.cmd_update_workflow_inputs({"skill_id": skill_id, "inputs": kept}, rid)

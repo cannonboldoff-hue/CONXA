@@ -87,6 +87,10 @@ export function TestInputsCard({ threadId, item }: CardProps) {
   }
   const state = String(item.state)
   const missing = specs.filter((s) => s.required && !(values[s.id] ?? '').trim())
+  // The backend refuses a test while a reply is still being written (it may suggest a change). Say so on the card instead
+  // of a button that looks ready and a refusal that only flashes by (MD-02).
+  const lifecycleQ = useQuery({ queryKey: ['lifecycle', wf], queryFn: () => getLifecycle(wf), retry: false })
+  const notYet = lifecycleQ.data && !lifecycleQ.data.lifecycle.allowed_actions.includes('test') ? lifecycleQ.data.lifecycle.note : ''
 
   if (state !== 'open') {
     return (
@@ -108,7 +112,7 @@ export function TestInputsCard({ threadId, item }: CardProps) {
             variant="brand"
             size="sm"
             data-tour="test-run"
-            disabled={busy}
+            disabled={busy || Boolean(notYet)}
             onClick={() => {
               if (!missing.length) return void run(() => flowTestRun(wf, String(item.card_id), values, guard, showBrowser, aiSteps > 0))
               setTried(true)
@@ -117,8 +121,8 @@ export function TestInputsCard({ threadId, item }: CardProps) {
           >
             Run test
           </Button>
-          <span className="text-xs text-[var(--text-meta)]">
-            {Number(item.irreversible_count) > 0
+          <span className="text-xs text-[var(--text-meta)]" role={notYet ? 'status' : undefined}>
+            {notYet ? `Not yet: ${notYet}.` : Number(item.irreversible_count) > 0
               ? `Builds a fresh test copy first (a few seconds). This test can really do something that can’t be undone${guard ? ', and you’ll be asked before it happens.' : ' and will not ask first.'}`
               : 'Builds a fresh test copy first (a few seconds). Tests don’t publish anything.'}
           </span>

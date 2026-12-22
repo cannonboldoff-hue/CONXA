@@ -29,7 +29,7 @@ from conxa_compile.editor.action_registry import action_spec, default_action_val
 from conxa_compile.editor.dto import SkillInputVariable
 from conxa_compile.editor.placeholder_grammar import FULL_PLACEHOLDER_RE, PLACEHOLDER_RE
 from conxa_compile.editor.step_path import (
-    StepPathError, get_nested_step, parse_nested_step_path, walk_steps, with_nested_step,
+    StepPathError, get_nested_step, parse_nested_step_path, steps_of, walk_steps, with_nested_step,
 )
 from conxa_compile.editor.workflow_dto import _build_reference_for_audit, collect_suggestions
 from conxa_compile.policy.bundle import get_policy_bundle
@@ -1563,9 +1563,62 @@ def _remap_intent_graph_indices(
     return doc
 
 
+def _fix_picks_of_dropped_inputs(doc: dict[str, Any], gone: dict[str, str]) -> None:
+    """A click that picks a suggestion named an input; once that input is gone the pick never refers to it again (MD-22).
+    Straight after the typing step it takes "the words that step types now" (``suggestion_after_typed``, read when the
+    package is built, as for EZ-74), so a later edit of the typed text is followed. With another step between them it
+    keeps the typing step's fixed text, else the input's old default. In place. Only the nearest typing step before the pick
+    counts: one that types another input or a mixed text clears what was read, so a text typed in another box never leaks
+    into this pick, and each body (branch, loop, popup option) starts with nothing read. A pick whose nearest typing step still
+    says ``{{input}}`` is left alone: that input is still in use."""
+    from conxa_core.models.step_identity import child_step_lists  # noqa: PLC0415
+
+    def typed_now(step: dict[str, Any]) -> tuple[str, str] | None:
+        """(text, binding) of a typing step, else None."""
+        if action_name(step).lower() not in ("type", "fill"):
+            return None
+        return str(step.get("value") or "").strip(), str(step.get("input_binding") or "")
+
+    def fix(steps: list[Any]) -> None:
+        prev: dict[str, Any] | None = None
+        nearest: tuple[str, str] | None = None   # the nearest typing step before this point, in this body
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            hints = step.get("handler_hints")
+            name = str(hints.get("suggestion_input") or "") if isinstance(hints, dict) else ""
+            if name in gone and not (nearest and "{{" + name + "}}" in nearest[0]):
+                # A fixed text this input's own typing step types now. "Nothing changes" puts the text back and drops the
+                # step's input_binding first, so an unbound fixed text counts as the input's own.
+                fixed = nearest[0] if nearest and nearest[1] in ("", name) and nearest[0] and "{{" not in nearest[0] else ""
+                prev_typing = prev is not None and typed_now(prev) is not None
+                if prev_typing and fixed:
+                    new = {"suggestion_after_typed": True, "suggestion_text": ""}
+                else:
+                    words = fixed or gone[name]
+                    # Never both empty without the flag: the build then refuses a pick that has no words to look for.
+                    new = {"suggestion_text": words} if words else {"suggestion_after_typed": True, "suggestion_text": ""}
+                step["handler_hints"] = {**hints, "suggestion_input": "", **new}
+            typed = typed_now(step)
+            if typed is not None:
+                nearest = typed
+            for _suffix, body in child_step_lists(step):
+                fix(body)
+            prev = step
+
+    fix(steps_of(doc))
+
+
 def merge_skill_inputs(document: dict[str, Any], inputs: list[dict[str, Any]], title: str | None) -> dict[str, Any]:
     _validate_skill_inputs(inputs)
     doc = dict(document)
+    kept = {str(i.get("id")) for i in inputs if isinstance(i, dict)}
+    gone = {str(i.get("id")): str(i.get("default") or "").strip() for i in document.get("inputs") or []
+            if isinstance(i, dict) and str(i.get("id")) not in kept}
+    if gone and any(isinstance(s.get("handler_hints"), dict) and s["handler_hints"].get("suggestion_input") in gone
+                    for s in walk_steps(steps_of(document))):
+        doc["skills"] = copy.deepcopy(document.get("skills"))   # the caller's own document is left as it was
+        _fix_picks_of_dropped_inputs(doc, gone)
     doc["inputs"] = list(inputs)
     if title is not None:
         meta = dict(doc.get("meta") or {})
@@ -1933,6 +1986,8 @@ def _address_step(step: dict[str, Any], literal: str, token: str) -> dict[str, A
 
     if action_name(step).lower() != "click" or judged_irreversible(step):
         return None
+    if (step.get("handler_hints") or {}).get("new_tab"):
+        return None   # later steps run on the tab this click opens; an address in this tab would open none
     fp = (step.get("identity_bundle") or {}).get("fingerprint") or {}
     if str(fp.get("role") or "").lower() != "link" and str(fp.get("tag") or "").lower() != "a":
         return None

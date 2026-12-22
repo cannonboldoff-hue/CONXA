@@ -1409,6 +1409,46 @@ def test_dropping_an_input_names_its_row_by_the_recorded_value_and_removes_the_i
     assert not any(i.get("id") == "search_by_name" for i in after.get("inputs") or [])
 
 
+def _nothing_changes_for_a_pick(env, *, between=False, typed="SBI"):
+    """MD-22 through the real path: the question "Which of these change each time?" answered "Nothing changes" (plan_answer),
+    its ops run by the handler (_apply_clarify_ops). Returns the pick step as saved."""
+    from conxa_compile.compiler.step_key import step_keys
+    from conxa_compile.conversation.clarify import plan_answer
+    from conxa_core.storage.json_store import read_skill, write_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    b, wf, _out = env
+    _fake_compile(b, wf)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
+    skill_id = get_workflow(wf.id).skill_id
+    doc = read_skill(skill_id)
+    doc["inputs"] = [{"id": "select_mutual_fund", "type": "text", "default": typed}]
+    typing = {"action": {"action": "type"}, "intent": "Type the fund house", "value": "{{select_mutual_fund}}", "input_binding": "select_mutual_fund"}
+    pick = {"action": {"action": "click"}, "intent": "Pick the fund house", "handler_hints": {"suggestion_input": "select_mutual_fund"}}
+    doc["skills"][0]["steps"] = [typing, *([{"action": {"action": "wait"}, "intent": "Wait"}] if between else []), pick]
+    write_skill(skill_id, doc)
+    keys = step_keys(doc["skills"][0]["steps"])
+    question = {"kind": "values", "step_keys": keys[:1], "choices": [{"id": "select_mutual_fund", "label": "Fund"}], "recorded": {"select_mutual_fund": typed}}
+    ops, _receipt = plan_answer(question, {"selected": []}, read_skill(skill_id))
+    b._apply_clarify_ops(skill_id, ops, "rid2")
+    after = read_skill(skill_id)
+    assert not any(i.get("id") == "select_mutual_fund" for i in after.get("inputs") or [])
+    return after["skills"][0]["steps"][-1], after["skills"][0]["steps"][0]
+
+
+def test_md_22_nothing_changes_leaves_the_pick_reading_the_typing_step_as_it_is_built(env):
+    pick, typing = _nothing_changes_for_a_pick(env)
+    assert typing["value"] == "SBI"
+    hints = pick["handler_hints"]
+    assert hints["suggestion_input"] == "" and hints["suggestion_after_typed"] is True
+
+
+def test_md_22_nothing_changes_with_a_step_between_keeps_the_typing_steps_own_words(env):
+    pick, _typing = _nothing_changes_for_a_pick(env, between=True, typed="HDFC")
+    hints = pick["handler_hints"]
+    assert hints["suggestion_input"] == "" and hints["suggestion_text"] == "HDFC"
+
+
 def test_the_robot_check_answer_inserts_a_hand_over_step_by_code(env):
     """WF-8 8.13: "Add a hand-over step" puts one where the robot check was, worded for the person who does it."""
     from conxa_compile.compiler.step_key import step_keys

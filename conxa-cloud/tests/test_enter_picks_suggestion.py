@@ -98,7 +98,7 @@ def test_the_pick_words_are_read_from_the_typing_step_when_the_package_is_built(
     assert {k: steps[1]["handler_hints"][k] for k in want} == want
 
 
-@pytest.mark.parametrize("typed", ["someone@gmail.com", "ab", "start {{label}} end", ""])
+@pytest.mark.parametrize("typed", ["start {{label}} end", ""])
 def test_an_edited_typing_step_that_cannot_be_followed_clears_the_stale_words_and_keeps_the_flag(typed):
     """The runtime then fails the step (never a bare Enter, never a silent pass)."""
     from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
@@ -106,6 +106,26 @@ def test_an_edited_typing_step_that_cannot_be_followed_clears_the_stale_words_an
     steps = _pair(typed, suggestion_input="old_input", suggestion_text="old words")
     _follow_typed_pick(steps)
     assert steps[1]["handler_hints"] == {"suggestion_after_typed": True, "suggestion_input": "", "suggestion_text": ""}
+
+
+@pytest.mark.parametrize("typed", ["someone@gmail.com", "ab"])
+def test_md_22_a_short_text_or_an_email_address_is_picked_by_exactly_one_match(typed):
+    """The typing step already carries the text, and the run needs exactly one option holding it: no reason to refuse."""
+    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+
+    steps = [{"action": "type", "value": typed}, {"action": "click", "handler_hints": {"suggestion_after_typed": True}}]
+    _follow_typed_pick(steps)
+    assert steps[1]["handler_hints"]["suggestion_text"] == typed and not steps[1]["handler_hints"]["suggestion_input"]
+
+
+@pytest.mark.parametrize("typed", ["start {{label}} end", ""])
+def test_md_22_a_click_pick_that_has_no_words_is_refused_when_the_package_is_built(typed):
+    """On a runtime from before the click check, such a step would press the recorded option and pass."""
+    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+
+    steps = [{"action": "type", "value": typed}, {"action": "click", "handler_hints": {"suggestion_after_typed": True}}]
+    with pytest.raises(ValueError, match="picks from a list"):
+        _follow_typed_pick(steps)
 
 
 def test_a_step_between_the_typing_and_the_enter_leaves_no_words_to_pick():

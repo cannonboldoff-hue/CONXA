@@ -197,6 +197,10 @@ class ConversationMixin:
         finally:
             if replying:
                 runtime_state.set_flags(ident, replying=False)
+                # "finished" went out before this flag cleared, so a screen that read the lifecycle then still shows "reply
+                # being written": tell it once more, now that the test is allowed again (MD-02). Same event, so the
+                # renderer refreshes the lifecycle as it does for any turn event.
+                sink({"phase": "thread_turn", "thread_id": thread_id, "turn_id": str(payload.get("turn_id") or ""), "status": "settled"})
 
     def cmd_thread_new_conversation(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """"New conversation": a divider the model reads nothing above. Nothing is removed, and cards

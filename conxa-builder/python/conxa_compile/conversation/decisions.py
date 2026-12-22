@@ -53,6 +53,10 @@ def decision_from_answer(question: dict[str, Any], answer: dict[str, Any] | None
              "event_ids": i.get("event_ids") or []}
             for i in question.get("items") or [] if choice == ("fixed" if i.get("kind") == "control" else "varies")
         ]
+        # A pressed label and the button it sets are two recorded events: replay.py fixes the second one too (MD-07).
+        if choice == "fixed":
+            decision["fixed_clicks"] = [{"literal": i["literal"], "event_ids": i.get("event_ids") or []}
+                                        for i in question.get("items") or [] if i.get("kind") == "click"]
         if choice == "newest":  # no input: compile/build.py follows the newest one by the shape of its name
             decision["newest"] = [str(i.get("literal") or "") for i in question.get("items") or []]
     if question["kind"] == "note" and decision.get("choice"):

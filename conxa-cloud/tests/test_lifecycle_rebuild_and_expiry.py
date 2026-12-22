@@ -74,3 +74,11 @@ def test_a_recording_card_left_by_a_closed_app_is_ended_and_a_live_one_is_not(mo
     assert revised == []
     end_dead_recordings("w1", {}, items)
     assert revised == [("recording", "discarded"), ("paused", "discarded")]
+
+
+def test_md_02_a_refusal_during_a_reply_says_so_not_ready_to_test():
+    """The press was refused as "Not yet — ready to test." while a reply was being written: nothing said why (MD-02)."""
+    idle = derive_lifecycle(COMPILED)
+    busy = derive_lifecycle(COMPILED, runtime={"replying": True})
+    assert "test" in idle["allowed_actions"] and "test" not in busy["allowed_actions"]
+    assert "reply" in busy["note"] and busy["note"] != idle["note"]
