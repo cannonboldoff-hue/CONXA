@@ -1,5 +1,5 @@
-"""cmd_start_recording gates on the app the recording starts on being connected and not
-expired (owner decision 2026-12-05: one forgotten sign-in elsewhere in the group stops nothing), and a workflow recording writes an app's refreshed session back to its own
+"""cmd_start_recording gates on the group's Google being connected and not
+expired, and on nothing else (owner decisions 2026-12-05 and 2026-12-22: any other app is signed in to inside the recording), and a workflow recording writes an app's refreshed session back to its own
 saved file only when the app's sign-in check confirms it is still signed in (2026-11-16)."""
 
 from __future__ import annotations
@@ -134,16 +134,16 @@ def test_recording_starts_once_every_group_app_is_signed_in(isolated_data_dir, m
     assert "warnings" not in result
 
 
-def test_missing_required_app_still_gates_recording(isolated_data_dir, monkeypatch):
+def test_missing_google_gates_recording(isolated_data_dir, monkeypatch):
     group = create_group("Sales", workspace_id="wrk_local")
-    group = add_app(group.id, "Render", "https://render.test/login", "https://render.test/")
+    group = add_app(group.id, "Google", "https://accounts.google.com/", "https://myaccount.google.com/")
     workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
 
     h = _Harness()
     with pytest.raises(_CommandError) as exc_info:
         h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
     assert exc_info.value.code == "auth_required"
-    assert "Render" in exc_info.value.message
+    assert "Google" in exc_info.value.message
 
 
 def test_workflow_on_an_unmatched_site_needs_no_sign_in(isolated_data_dir, monkeypatch):
@@ -235,10 +235,10 @@ def test_refresh_is_a_noop_when_no_recording_ever_happened(isolated_data_dir):
     assert saved == {"cookies": [], "origins": []}
 
 
-def test_expired_required_app_blocks_recording(isolated_data_dir, monkeypatch):
+def test_expired_google_blocks_recording(isolated_data_dir, monkeypatch):
     group = create_group("Sales", workspace_id="wrk_local")
     group, render_id = _captured_app(
-        isolated_data_dir, group.id, "Render", "https://render.test/login", "https://render.test/", '{"cookies": [], "origins": []}'
+        isolated_data_dir, group.id, "Google", "https://accounts.google.com/", "https://myaccount.google.com/", '{"cookies": [], "origins": []}'
     )
     _age_checked_at(group.id, render_id, 700)  # past the gate's probe TTL, so it re-checks
     workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
@@ -249,15 +249,15 @@ def test_expired_required_app_blocks_recording(isolated_data_dir, monkeypatch):
     with pytest.raises(_CommandError) as exc_info:
         h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
     assert exc_info.value.code == "auth_required"
-    assert "Render" in exc_info.value.message
+    assert "Google" in exc_info.value.message
     assert "expired" in exc_info.value.message
 
 
-def test_unconfirmed_session_blocks_recording(isolated_data_dir, monkeypatch):
+def test_unconfirmed_google_session_blocks_recording(isolated_data_dir, monkeypatch):
     """A saved session whose probe could not tell is not proof of sign-in: the browser must not open."""
     group = create_group("Sales", workspace_id="wrk_local")
     group, render_id = _captured_app(
-        isolated_data_dir, group.id, "Render", "https://render.test/login", "https://render.test/", '{"cookies": [], "origins": []}'
+        isolated_data_dir, group.id, "Google", "https://accounts.google.com/", "https://myaccount.google.com/", '{"cookies": [], "origins": []}'
     )
     _age_checked_at(group.id, render_id, 700)
     workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
@@ -269,7 +269,7 @@ def test_unconfirmed_session_blocks_recording(isolated_data_dir, monkeypatch):
     with pytest.raises(_CommandError) as exc_info:
         h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
     assert exc_info.value.code == "auth_required"
-    assert "Render" in exc_info.value.message
+    assert "Google" in exc_info.value.message
     assert "confirmed" in exc_info.value.message
     assert created == []
 
@@ -301,7 +301,7 @@ def test_a_discarded_recording_does_not_clear_an_expired_verdict(isolated_data_d
     verified, so the next record click skipped the check and opened signed out."""
     group = create_group("Sales", workspace_id="wrk_local")
     group, slack_id = _captured_app(
-        isolated_data_dir, group.id, "Slack", "https://slack.test/login", "https://slack.test/",
+        isolated_data_dir, group.id, "Google", "https://slack.test/login", "https://slack.test/",
         json.dumps({"cookies": [{"name": "s", "domain": "slack.test", "path": "/", "value": "dead"}], "origins": []}),
     )
     _age_checked_at(group.id, slack_id, 700)
@@ -322,7 +322,7 @@ def test_a_discarded_recording_does_not_clear_an_expired_verdict(isolated_data_d
 
     with pytest.raises(_CommandError) as exc_info:
         h.cmd_start_recording({"workflow_id": workflow.id}, "rid")
-    assert "Slack" in exc_info.value.message
+    assert "Google" in exc_info.value.message
 
 
 def test_recently_checked_app_is_not_reprobed(isolated_data_dir, monkeypatch):
@@ -471,11 +471,16 @@ def test_cancel_recording_never_writes_sessions_back(isolated_data_dir, monkeypa
 
 
 class _LoginLandingSess(_FakeSess):
-    current_url = "https://render.test/login?return_to=https%3A%2F%2Frender.test%2Fapp"
+    current_url = "https://accounts.google.com/signin?continue=https%3A%2F%2Fwww.google.com%2F"
 
 
-def test_recording_that_lands_on_sign_in_is_rejected_then_loops_stop(isolated_data_dir, monkeypatch):
-    group, app_id, workflow, _merged = _group_with_session(isolated_data_dir, [])
+def test_recording_that_lands_on_googles_sign_in_is_rejected_then_loops_stop(isolated_data_dir, monkeypatch):
+    """Only Google's sign-in is asked for before the browser opens (owner, 2026-12-22): another app's sign-in page is
+    signed in to inside the recording (test_record_needs_only_google.py)."""
+    group = create_group("Sales", workspace_id="wrk_local")
+    group, app_id = _captured_app(isolated_data_dir, group.id, "Google", "https://accounts.google.com/", "https://myaccount.google.com/",
+                                  '{"cookies": [], "origins": []}')
+    workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
     monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: _LoginLandingSess())
     monkeypatch.setattr(session_module._recorder_registry, "pop", lambda _sid: None)
     h = _Harness()

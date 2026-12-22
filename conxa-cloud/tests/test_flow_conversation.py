@@ -57,7 +57,7 @@ def env(monkeypatch, tmp_path):
     from conxa_core.storage.workflow_store import create_workflow
 
     group = create_group("Finance Ops")
-    group = add_app(group.id, "Billing Portal", "https://billing.example.test/login", "https://billing.example.test/home")
+    group = add_app(group.id, "Google", "https://billing.example.test/login", "https://billing.example.test/home")
     wf = create_workflow("Create invoice", "https://billing.example.test/invoices/new", group_id=group.id)
     calls: list[tuple] = []
 
@@ -140,7 +140,7 @@ def test_begin_with_an_expired_sign_in_asks_for_it_again_before_recording(env, m
     res = b.cmd_flow_begin({"workflow_id": wf.id}, "r")
     assert res["next"] == "sign_in"
     assert [c[0] for c in calls] == ["start_auth"]  # no recording started
-    assert "Billing Portal sign-in expired — opened its sign-in page" in _events(wf.id)
+    assert "Google sign-in expired — opened its sign-in page" in _events(wf.id)
 
 
 def test_begin_does_not_ask_for_an_app_the_start_url_is_not_on(env):
@@ -159,8 +159,8 @@ def test_begin_with_no_saved_sign_in_opens_the_sign_in_page_and_records_nothing(
     assert res["next"] == "sign_in"
     assert [c[0] for c in calls] == ["start_auth"]  # no recording started
     card = _cards(wf.id, "sign_in")[0]
-    assert card["state"] == "waiting" and card["app_name"] == "Billing Portal" and card["actions"] == ["done", "cancel"]
-    assert "Billing Portal needs sign-in — opened its sign-in page" in _events(wf.id)
+    assert card["state"] == "waiting" and card["app_name"] == "Google" and card["actions"] == ["done", "cancel"]
+    assert "Google needs sign-in — opened its sign-in page" in _events(wf.id)
     lc = lifecycle_for_workflow(__import__("conxa_core.storage.workflow_store", fromlist=["x"]).get_workflow(wf.id))
     assert (lc["stage"], lc["substate"]) == ("configure", "signing_in")
     # a second call reports instead of opening a second window
@@ -207,7 +207,7 @@ def test_confirming_sign_in_saves_it_then_goes_straight_on_to_recording(env):
     assert res["next"] == "record"
     assert _cards(wf.id, "sign_in")[0]["state"] == "saved"
     assert _cards(wf.id, "recording")[0]["state"] == "recording"
-    assert _events(wf.id)[-2:] == ["Signed in to Billing Portal", "Recording started"]
+    assert _events(wf.id)[-2:] == ["Signed in to Google", "Recording started"]
     assert [c[0] for c in calls][-1] == "start_rec"
 
 
@@ -343,7 +343,7 @@ def test_signing_in_is_detected_without_pressing_the_button(env, monkeypatch):
     sess.current_url = "https://billing.example.test/home"
     assert _wait_for(lambda: _cards(wf.id, "sign_in")[0]["state"] == "saved")
     assert _wait_for(lambda: bool(_cards(wf.id, "recording")))
-    assert "Signed in to Billing Portal — detected automatically" in _events(wf.id)
+    assert "Signed in to Google — detected automatically" in _events(wf.id)
     assert [c[0] for c in calls].count("finish_auth") == 1
 
 
@@ -392,3 +392,28 @@ def test_a_sign_in_closed_by_something_else_stops_waiting(env, monkeypatch):
         time.sleep(0.02)
     assert _cards(wf.id, "sign_in")[0]["state"] == "cancelled"
     assert not runtime_state.get_flags(wf.id).get("signing_in")
+
+
+def test_a_record_click_needs_only_google_so_a_missing_start_app_does_not_ask_first(env):
+    """Owner, 2026-12-22: the app the start address is on is signed in to inside the recording, not before it."""
+    b, _reg, group, wf, calls, _st, _out = env
+    from conxa_core.storage.group_store import add_app
+
+    _mark_signed_in(group)
+    add_app(group.id, "Billing", "https://billing.example.test/other-login", "https://billing.example.test/")  # never connected
+    res = b.cmd_flow_begin({"workflow_id": wf.id}, "r")
+    assert res["next"] == "record" and not _cards(wf.id, "sign_in")
+    assert [c[0] for c in calls] == ["start_rec"]
+
+
+def test_a_recording_that_ends_with_a_used_app_still_not_signed_in_says_so_plainly(env):
+    b, _reg, group, wf, calls, _st, _out = env
+    from conxa_core.storage.group_store import add_app
+
+    _mark_signed_in(group)
+    add_app(group.id, "Billing", "https://billing.example.test/other-login", "https://billing.example.test/")
+    b.cmd_flow_begin({"workflow_id": wf.id}, "r")
+    card = _cards(wf.id, "recording")[0]
+    b.cmd_flow_finish_recording({"workflow_id": wf.id, "card_id": card["card_id"]}, "r")
+    said = [i["text"] for i in ts.load(f"wf:{wf.id}", limit=100)["items"] if i["kind"] == "assistant_message"]
+    assert any("Not signed in yet on this computer: Billing" in t and "asks you to sign in first" in t for t in said)

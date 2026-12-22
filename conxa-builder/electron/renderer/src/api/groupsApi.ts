@@ -80,7 +80,11 @@ export type GroupAuthStatus = {
   /** Ready AND recently confirmed by a live probe — the only count that may read as "signed in". */
   apps_verified: number
   ready: boolean
+  /** All a record click needs: the group's Google sign-in (true when the group has no Google app). Any other app is signed in to inside the recording. */
+  start_ready: boolean
   first_missing_app_id: string | null
+  /** The company shares this group: only the admin can remove one of its applications. */
+  shared: boolean
 }
 
 export function fetchGroups(): Promise<{ groups: GroupSummary[] }> {

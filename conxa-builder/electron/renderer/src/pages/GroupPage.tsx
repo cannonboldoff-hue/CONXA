@@ -452,7 +452,7 @@ export function GroupPage() {
           groupReviewLabel(group),
           `${auth.apps_verified} of ${auth.apps_total} app${auth.apps_total === 1 ? '' : 's'} signed in`,
           `${workflows.length} workflow${workflows.length === 1 ? '' : 's'}`,
-          auth.ready ? null : 'sign in to start recording',
+          auth.start_ready ? null : 'sign in to Google to start recording',
         ]
           .filter(Boolean)
           .join(' · ')}
@@ -541,11 +541,11 @@ export function GroupPage() {
               </div>
               <div>
                 <p className="text-sm font-medium text-zinc-400">
-                  {group.apps.length > 0 && !auth.ready ? `Sign in to ${group.apps.length === 1 ? group.apps[0]!.name : 'your apps'} first` : 'No workflows yet'}
+                  {!auth.start_ready ? 'Sign in to Google first' : 'No workflows yet'}
                 </p>
                 <p className="mt-1 max-w-sm text-xs text-zinc-600">
-                  {group.apps.length > 0 && !auth.ready
-                    ? `Workflows in ${group.name} need a signed-in session before you can record them.`
+                  {!auth.start_ready
+                    ? `Recording in ${group.name} needs your Google sign-in. Any other app can be signed in to while you record.`
                     : 'Create a workflow in this group to start automating.'}
                 </p>
               </div>
@@ -575,10 +575,10 @@ export function GroupPage() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-[#e8e6e3]">Record a workflow</p>
               <p className="mt-0.5 text-xs text-[#a3a3a3]">
-                {group.apps.length > 0 && !auth.ready ? 'Finish signing in above first.' : 'Uses the sessions signed in above.'}
+                {!auth.start_ready ? 'Sign in to Google above first.' : 'Uses the sessions signed in above. Another app that needs signing in can be signed in to while you record.'}
               </p>
             </div>
-            <NewWorkflowButton groupId={group.id} groupName={group.name} ready={auth.ready || group.apps.length === 0} />
+            <NewWorkflowButton groupId={group.id} groupName={group.name} ready={auth.start_ready} />
           </div>
         </div>
       </div>

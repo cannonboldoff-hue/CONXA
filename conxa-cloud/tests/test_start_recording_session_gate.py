@@ -1,5 +1,5 @@
 """cmd_start_recording must fail fast (not hang) when a group app's saved
-session has expired, and must record why — see FIX.md 2026-08-15: the same
+session has expired, and must record why (a record click gates on the group's Google sign-in only, owner 2026-12-22) — see FIX.md 2026-08-15: the same
 probe used to run unbounded and could wedge the whole backend."""
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def isolated_data_dir(tmp_path, monkeypatch):
 
 def _group_with_captured_app(isolated_data_dir, state_body: str):
     group = create_group("Sales", workspace_id="wrk_local")
-    group = add_app(group.id, "Render", "https://x.test/login", "https://x.test/")
+    group = add_app(group.id, "Google", "https://accounts.google.com/", "https://myaccount.google.com/")
     app = group.apps[0]
     state_path = isolated_data_dir / "state.json"
     state_path.write_text(state_body, encoding="utf-8")
@@ -70,7 +70,7 @@ def test_expired_app_session_fails_fast_and_records_why(isolated_data_dir, monke
     elapsed = time.monotonic() - started
 
     assert exc_info.value.code == "auth_required"
-    assert "Render" in exc_info.value.message
+    assert "Google" in exc_info.value.message
     assert elapsed < 5, f"gate should fail fast, took {elapsed:.2f}s"
 
     reloaded = get_group(group.id)

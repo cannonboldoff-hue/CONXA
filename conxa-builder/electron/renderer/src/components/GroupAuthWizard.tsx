@@ -544,9 +544,13 @@ export function GroupAuthWizard({
                       <MenuItem icon={<Pencil />} onSelect={() => { setMenuAppId(null); setEditingAppId(app.id) }}>
                         Edit
                       </MenuItem>
-                      <MenuItem icon={<Trash2 />} danger onSelect={() => { setMenuAppId(null); setRemovingAppId(app.id) }}>
-                        Remove
-                      </MenuItem>
+                      {statusQ.data?.shared ? (
+                        <p className="px-2.5 py-1.5 text-xs text-[#8e8e8e]">Only your admin can remove this application.</p>
+                      ) : (
+                        <MenuItem icon={<Trash2 />} danger onSelect={() => { setMenuAppId(null); setRemovingAppId(app.id) }}>
+                          Remove
+                        </MenuItem>
+                      )}
                     </PopoverContent>
                   </Popover>
                 )}

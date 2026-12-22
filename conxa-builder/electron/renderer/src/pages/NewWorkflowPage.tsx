@@ -195,9 +195,10 @@ function NewWorkflowForm() {
 
   const create = useMutation({
     mutationFn: async () => {
-      // Every app of the group (Google first) must be signed in before a recording starts. Unreadable status never blocks.
+      // Only the group's Google sign-in must be ready before a recording starts; any other app that is missing or expired
+      // is signed in to inside the recording. Unreadable status never blocks.
       const auth = tourActive(useTourStore.getState()) ? null : await getGroupAuthStatus(groupId).catch(() => null)   // the practice tour has its own demo sign-in
-      if (auth && !auth.ready) return null
+      if (auth && !auth.start_ready) return null
       return createWorkflow({ name: name.trim(), target_url: url.trim(), group_id: groupId })
     },
     onSuccess: (made) => {
@@ -230,9 +231,9 @@ function NewWorkflowForm() {
       <AlertDialog open={signInFirst} onOpenChange={setSignInFirst}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>First sign in in the group</AlertDialogTitle>
+            <AlertDialogTitle>Sign in to Google first</AlertDialogTitle>
             <AlertDialogDescription>
-              Conxa records with the same sign-ins it will use to run. Sign in to Google and to each app of this group once, then come back and start your workflow.
+              Sign in to Google in this group once, then come back and start your workflow. If another app of the group needs signing in, you can do it inside the recording.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

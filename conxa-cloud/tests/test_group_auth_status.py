@@ -9,11 +9,13 @@ import sys
 import time
 from types import SimpleNamespace
 
+import pytest
+
 _PY_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "conxa-builder", "python")
 sys.path.insert(0, os.path.abspath(_PY_DIR))
 
 from conxa_core.models.workflow import GroupApp  # noqa: E402
-from handlers.groups import _detect_warning, group_auth_status  # noqa: E402
+from handlers.groups import GroupsMixin, _CommandError, _detect_warning, group_auth_status  # noqa: E402
 
 
 def _group(*apps: GroupApp) -> SimpleNamespace:
@@ -197,3 +199,24 @@ def test_a_learned_success_url_on_another_host_needs_the_sign_in_to_have_led_the
                                 ["login.example.com", "org1.app.example.net"]) == ""
     set_already = GroupApp(id="a", name="A", login_url="https://x.test/login", success_url="https://x.test/home")
     assert _learned_success_url("https://x.test/app", set_already) == ""
+
+
+@pytest.mark.parametrize("cloud_status, shared", [("approved", True), ("", False)])
+def test_only_a_group_on_this_computer_alone_lets_an_application_be_removed(monkeypatch, cloud_status, shared) -> None:
+    """MD-08: the cloud refuses the removal from a shared group, so the next sync brought the application back."""
+    from conxa_core.storage import group_store
+
+    group = SimpleNamespace(id="grp", apps=[], cloud_status=cloud_status, model_dump=lambda **_: {})
+    removed: list[str] = []
+    monkeypatch.setattr(group_store, "get_group", lambda _gid: group)
+    monkeypatch.setattr(group_store, "remove_app", lambda _gid, app_id: removed.append(app_id) or group)
+
+    assert group_auth_status(group)["shared"] is shared
+    if shared:
+        with pytest.raises(_CommandError, match="only your admin"):
+            GroupsMixin().cmd_remove_group_app({"group_id": "grp", "app_id": "a"}, "r")
+        assert removed == []
+    else:
+        GroupsMixin().cmd_remove_group_app({"group_id": "grp", "app_id": "a"}, "r")
+        assert removed == ["a"]
+

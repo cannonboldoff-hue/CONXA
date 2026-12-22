@@ -65,16 +65,16 @@ class WorkflowFlowMixin:
             raise _CommandError("workflow_not_found", "No such workflow.")
         return workflow
 
-    def _flow_missing_apps(self, workflow: Any) -> list[Any]:
-        """Apps in the workflow's group that must be signed in before recording — never connected,
-        or a saved sign-in that has expired. The same check the record command gates on."""
+    def _flow_missing_apps(self, workflow: Any, *, for_recording: bool = False) -> list[Any]:
+        """Apps that must be signed in first — never connected, or a saved sign-in that has expired.
+        To record: only the group's Google (the record command's own gate). To test again: every app the workflow uses."""
         from conxa_core.storage.group_store import get_group
-        from handlers.session import group_apps_needing_sign_in
+        from handlers.session import google_needing_sign_in, group_apps_needing_sign_in
 
         group = get_group(workflow.group_id) if workflow.group_id else None
         if group is None:
             return []
-        return group_apps_needing_sign_in(group, workflow)
+        return google_needing_sign_in(group) if for_recording else group_apps_needing_sign_in(group, workflow)
 
     def _flow_add_recorded_sign_ins(self, workflow: Any, sess: Any) -> list[dict[str, Any]]:
         from conxa_compile.recorded_sign_ins import add_and_learn
@@ -115,12 +115,29 @@ class WorkflowFlowMixin:
         unchecked = {site: ids for site, items in sites.items()
                      if (ids := [i["app_id"] for i in items if i["definition"] is None and not i["existing"]])}
         after = "Tell me below if you didn’t sign in while recording." if unchecked else "You can test right away."
-        self._flow_say(workflow.id, f"I kept your sign-in to {', '.join(sites)} on this computer. {after}", sink)
+        self._flow_say(workflow.id, f"I kept your sign-in to {', '.join(sites)} on this computer. {after} "
+                       "When this workflow runs on a computer, it asks for the sign-in once the first time.", sink)
         from conxa_compile.conversation import harness
 
         for site, ids in unchecked.items():  # no check could be learned: ask once per site, keep the person's word meanwhile
             harness.post_card(_thread(workflow.id), "sign_in_check", "asking", sink=sink, app_name=site,
                               refs={"group_id": workflow.group_id, "app_ids": ids}, actions=["yes", "no"])
+
+    def _flow_say_unsigned_apps(self, workflow: Any, sink: Any) -> None:
+        """An app this recording used that is still not signed in (it was missing or expired and the person did not sign in
+        to it while recording): say so plainly, so a later test or run asking for the sign-in is no surprise."""
+        from conxa_core.storage.group_store import apps_for_workflow, get_group
+        from conxa_core.storage.workflow_store import get_workflow
+
+        wf = get_workflow(workflow.id)
+        group = get_group(workflow.group_id) if workflow.group_id else None
+        if wf is None or group is None:
+            return
+        used = apps_for_workflow(group.apps, wf.target_url, wf.protected_url, *wf.visited_hosts)
+        names = [a.name for a in used if not a.captured_at or not a.storage_state_path or a.last_error]
+        if names:
+            self._flow_say(workflow.id, f"Not signed in yet on this computer: {', '.join(names)}. You did not sign in while recording. "
+                           "When you test or run this workflow, Conxa asks you to sign in first.", sink)
 
     def _flow_say(self, workflow_id: str, text: str, sink: Any) -> None:
         from conxa_compile.conversation import harness, thread_store as ts
@@ -149,7 +166,7 @@ class WorkflowFlowMixin:
             return {"next": "record", "already": True}
         if flags.get("signing_in"):
             return {"next": "sign_in", "already": True}
-        missing = self._flow_missing_apps(workflow)
+        missing = self._flow_missing_apps(workflow, for_recording=True)
         if missing:
             return self._flow_open_sign_in(workflow, missing[0], rid, sink)
         return self._flow_open_recording(workflow, rid, sink)
@@ -365,7 +382,7 @@ class WorkflowFlowMixin:
             }, rid)
         except _CommandError as exc:
             if exc.code == "auth_required":
-                missing = self._flow_missing_apps(workflow)
+                missing = self._flow_missing_apps(workflow, for_recording=True)
                 if missing:
                     return self._flow_open_sign_in(workflow, missing[0], rid, sink)
             raise
@@ -552,6 +569,7 @@ class WorkflowFlowMixin:
             raise
         runtime_state.set_flags(workflow.id, recording=False, recording_paused=False)
         self._flow_save_recorded_sign_ins(workflow, learned, sink)
+        self._flow_say_unsigned_apps(workflow, sink)
         saved = get_workflow(workflow.id)
         seconds = int(getattr(saved, "recording_duration_seconds", 0) or 0)
         count = int(result.get("action_count", result.get("event_count")) or 0)

@@ -159,7 +159,9 @@ def group_auth_status(group) -> dict[str, Any]:
     check, the recording gate (handlers/session.py) or "Check"
     (cmd_check_group_app_auth below). The answer does not age: it stays until
     the next check, like "My applications" (the recording gate keeps its own
-    freshness limit)."""
+    freshness limit).
+
+    "ready" means every app is signed in; "start_ready" is only Google (the one thing a record click needs)."""
     apps = []
     first_missing = None
     for app in group.apps:
@@ -197,7 +199,12 @@ def group_auth_status(group) -> dict[str, Any]:
         # may be shown as "signed in" — a session file on disk is not evidence of a session.
         "apps_verified": sum(1 for a in apps if a["state"] == "ready" and a["verified"]),
         "ready": first_missing is None,
+        # What a record click needs (owner, 2026-12-22): the group's Google sign-in only. Another app that is missing
+        # or expired is signed in to inside the recording. No Google app means nothing to wait for.
+        "start_ready": all(a["state"] == "ready" for a in apps if a["id"] == "google"),
         "first_missing_app_id": first_missing,
+        # The company shares this group: only the admin can remove one of its applications.
+        "shared": getattr(group, "cloud_status", "") == "approved",
     }
 
 
@@ -371,10 +378,14 @@ class GroupsMixin:
         return {"group": group.model_dump(mode="json")}
 
     def cmd_remove_group_app(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_core.storage.group_store import remove_app
+        from conxa_core.storage.group_store import get_group, remove_app
 
         group_id = _safe_id(payload.get("group_id"), "group_id")
         app_id = _safe_id(payload.get("app_id"), "app_id")
+        current = get_group(group_id)
+        # The cloud keeps a shared group's list and lets only the admin shorten it: a local removal would come back.
+        if current is not None and current.cloud_status == "approved":
+            raise _CommandError("admin_only_remove", "Your company shares this group, so only your admin can remove an application from it.")
         group = remove_app(group_id, app_id)
         if group is None:
             raise _CommandError("group_not_found", f"No group {group_id}")

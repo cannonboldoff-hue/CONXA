@@ -234,12 +234,26 @@ def group_apps_needing_sign_in(group: Any, workflow: Any) -> list[Any]:
     sessions (capped at 30s, see check_group_sessions_sync), so N apps cost one wait. Returns the
     apps in group order."""
     from conxa_compile.search_hop import is_search_page
-    from conxa_core.storage.group_store import apps_for_workflow, get_group, set_group_app_checked
+    from conxa_core.storage.group_store import apps_for_workflow
 
     # A workflow that starts on the search page signs in while recording; nothing is needed first.
     if is_search_page(workflow.target_url or "") and not workflow.protected_url:
         return []
-    wanted = {a.id for a in apps_for_workflow(group.apps, workflow.target_url, workflow.protected_url)}
+    return _unready_apps(group, {a.id for a in apps_for_workflow(group.apps, workflow.target_url, workflow.protected_url)})
+
+
+def google_needing_sign_in(group: Any) -> list[Any]:
+    """What a record click needs (owner, 2026-12-22): the group's Google sign-in, and nothing else. A group with no
+    Google app has no start gate. Any other app that is missing or expired is signed in to inside the recording
+    browser (recorded_sign_ins.py keeps that sign-in for the app)."""
+    from conxa_compile.shared_google import GOOGLE_ID
+
+    return _unready_apps(group, {GOOGLE_ID}) if any(a.id == GOOGLE_ID for a in group.apps) else []
+
+
+def _unready_apps(group: Any, wanted: set[str]) -> list[Any]:
+    from conxa_core.storage.group_store import get_group, set_group_app_checked
+
     now = time.time()
     to_probe = [
         a for a in group.apps
@@ -516,13 +530,13 @@ class SessionMixin:
                 if group is None:
                     raise _CommandError("auth_required", "Authenticate every app in this workflow's group before recording.")
 
-                # The app the recording starts on must be signed in before the browser opens.
-                needs = group_apps_needing_sign_in(group, workflow)
+                # Only the group's Google sign-in must be ready before the browser opens (owner, 2026-12-22).
+                # Any other app that is missing or expired is signed in to inside the recording.
+                needs = google_needing_sign_in(group)
                 if needs:
                     raise _CommandError("auth_required", describe_sign_in_gap(needs))
 
-                # Seed the recording from every app in the group — all of them were just
-                # confirmed signed in above.
+                # Seed the recording from every app of the group that has a saved sign-in.
                 from conxa_compile.saved_session import UNREADABLE, read_state, write_state
 
                 states = []
@@ -534,7 +548,9 @@ class SessionMixin:
                             from conxa_core.storage.group_store import set_group_app_error
 
                             set_group_app_error(group.id, app.id, UNREADABLE)
-                            raise _CommandError("auth_required", f"{app.name}: {UNREADABLE}") from exc
+                            if app.id == "google":
+                                raise _CommandError("auth_required", f"{app.name}: {UNREADABLE}") from exc
+                            # Any other app is signed in to inside the recording; it now reads as expired.
                 merged = merge_storage_states(states)
                 # Practice demo: switch on the practice site's step-by-step guide for this recording only.
                 from conxa_compile.practice import replay as _practice
@@ -645,10 +661,16 @@ class SessionMixin:
             # The probe ran in another browser; only this one shows whether the saved session is
             # honoured. Landing on an app's sign-in page means it was not.
             signed_out = _app_on_login_page(group, str(getattr(sess, "current_url", "") or ""))
-            if signed_out is not None:
+            if signed_out is not None and signed_out.id == "google":
                 self._loop.run(sess.stop())
                 _recorder_registry.pop(sess.session_id)
                 self._reject_signed_out_start(workflow_id, group, signed_out)
+            elif signed_out is not None:
+                # Another app's saved sign-in was not accepted: the person signs in here, in the recording, and that
+                # sign-in is kept for the app when they finish (recorded_sign_ins.add_and_learn picks up an expired app).
+                from conxa_core.storage.group_store import set_group_app_checked
+
+                set_group_app_checked(group.id, signed_out.id, "expired")
             # embedded = the recording is a view in Studio's browser panel (run id = session_id).
             result: dict[str, Any] = {"session_id": sess.session_id, "start_url": start_url, "embedded": bool(getattr(sess, "embedded", False))}
             nav_errors = [e for e in getattr(sess, "binding_errors", None) or [] if str(e).startswith("navigation_error")]

@@ -66,6 +66,7 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
                and (site in signed_in or (site in visited and not a.learn_note))}
     apps += [(a, True) for a in group.apps if a.id in working]
     out: list[dict[str, Any]] = []
+    pages = getattr(sess, "signed_in_pages", None)
     for app, existing in apps:
         definition = app.auth_definition
         page = reason = ""
@@ -83,9 +84,13 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
             if reason:
                 update_app(group_id, app.id, learn_note=reason)
             continue  # its sign-in already works: nothing else changes
+        site = _site(urlsplit(app.login_url or "").hostname or "")
+        # An expired app's old cookies are still in the recording's session: only getting past its sign-in page counts
+        # as signing in again, never just seeing that page (a fake session has no such record and is taken as it is).
+        got_in = site in signed_in and (existing is False or pages is None or site in pages)
         out.append({"app_id": app.id, "name": app.name, "host": urlsplit(app.login_url).hostname or "", "definition": definition,
                     "existing": existing, "success_url": page if definition is not None else "",
-                    "signed_in": _site(urlsplit(app.login_url or "").hostname or "") in signed_in, "why": reason})
+                    "signed_in": got_in, "why": reason})
     return out
 
 
