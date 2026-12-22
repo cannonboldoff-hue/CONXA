@@ -155,6 +155,20 @@ test("an Enter pick that has lost its words fails the step and presses no Enter 
   } finally { await browser.close(); }
 });
 
+test("a click pick that has lost its words fails the step and never clicks the recorded option (MD-22)", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<div role="listbox"><div role="option" onclick="window.p=(window.p||0)+1">SBI Mutual Fund</div></div>');
+    const step = { type: "click", handler_hints: { suggestion_after_typed: true, suggestion_input: "", suggestion_text: "" },
+      identity_bundle: { signals: [{ engine: "css-structural", selector: "[role=option]", durability: 0.5 }] } };
+    await assert.rejects(() => HANDLERS.click(page, step, {}), /could not be found/);
+    assert.strictEqual(await page.evaluate(() => window.p || 0), 0);
+  } finally { await browser.close(); }
+});
+
 test("a value recorded as a number must read back as a number", async () => {
   const { readExtractValue } = require("../../app/handlers");
   const loc = (t) => ({ innerText: async () => t });

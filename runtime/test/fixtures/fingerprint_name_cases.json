@@ -10,5 +10,7 @@
   {"name": "a label-less input is named by its placeholder", "fingerprint": {"tag": "input", "placeholder": "Search services"}, "expect": "Search services"},
   {"name": "alt names a bare image", "fingerprint": {"tag": "img", "alt": "Company logo"}, "expect": "Company logo"},
   {"name": "a submit input is named by its value", "fingerprint": {"tag": "input", "value_label": "Transfer"}, "expect": "Transfer"},
-  {"name": "a placeholder wins over a submit value", "fingerprint": {"tag": "input", "placeholder": "Amount", "value_label": "Transfer"}, "expect": "Amount"}
+  {"name": "a placeholder wins over a submit value", "fingerprint": {"tag": "input", "placeholder": "Amount", "value_label": "Transfer"}, "expect": "Amount"},
+  {"name": "a label tied to the box beats its placeholder", "fingerprint": {"tag": "input", "placeholder": "Select", "label_text": "Select Scheme", "label_tied": true}, "expect": "Select Scheme"},
+  {"name": "a guessed caption does not", "fingerprint": {"tag": "input", "placeholder": "Search", "label_text": "Add"}, "expect": "Search"}
 ]

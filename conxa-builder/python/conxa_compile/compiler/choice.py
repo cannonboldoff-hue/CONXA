@@ -21,7 +21,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_compile.compiler.input_binding import _snake_case
+from conxa_compile.compiler.input_binding import input_name
+from conxa_compile.compiler.selector_filters import is_framework_id
 from conxa_compile.compiler.step_events import events_for_steps
 
 # Kinds that carry their whole answer in a single event — no run to collapse.
@@ -39,12 +40,12 @@ def _group_name(cc: dict[str, Any]) -> str:
     priority would otherwise name this input after whichever option happened to be recorded."""
     label = str(cc.get("group_label") or "").strip()
     if label:
-        binding = _snake_case(label)
+        binding = input_name(label)
         if binding:
             return binding
     key = str(cc.get("group_key") or "").strip()
-    if key:
-        binding = _snake_case(key)
+    if key and not is_framework_id(key):
+        binding = input_name(key)
         if binding:
             return binding
     return "choice"

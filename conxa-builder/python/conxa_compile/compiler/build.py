@@ -25,6 +25,7 @@ from conxa_compile.conversation import decisions
 from conxa_compile.compiler.entity_binding import (
     _NON_IDENTIFYING_TOKENS,
     _outer_role,
+    row_holds_only_inside,
     unify_panel_scopes,
     collect_input_literal_values,
     detect_entity_binding,
@@ -531,6 +532,7 @@ def _build_element_fingerprint(ev: dict[str, Any]) -> ElementFingerprint:
         name=str(target.get("name") or ""),
         placeholder=str(target.get("placeholder") or ""),
         label_text=str(target.get("label_text") or ""),
+        label_tied=bool(target.get("label_text")) and target.get("label_nearby") is False,
         alt=str(target.get("alt") or ""),
         title=str(target.get("title") or ""),
         value_label=str(target.get("value_label") or ""),
@@ -1649,7 +1651,8 @@ def _build_step(
     # a step whose row isn't in the DOM yet. "" (the common case) means no virtualization hint.
     virtualized_container = detect_virtualized_container(ev)
     repeat = int((ev.get("extras") or {}).get("repeat_count") or 1)
-    handler_hints = HandlerHints(virtualized_container=virtualized_container, repeat_count=min(repeat, 200) if repeat >= 3 else 1)
+    handler_hints = HandlerHints(virtualized_container=virtualized_container, repeat_count=min(repeat, 200) if repeat >= 3 else 1,
+                                 new_tab=(ev.get("extras") or {}).get("new_tab") is True)
     if choice_hints is not None:
         value = choice_hints["value"]
         input_binding = choice_hints["input_binding"]
@@ -2256,20 +2259,30 @@ def _enter_picks_suggestion(ev: dict[str, Any], typed_ev: dict[str, Any], step: 
 
 
 def _follow_searched_row(step: SkillStep, typed: dict[tuple[str, str], tuple[str, str]], tab: str,
-                         rest_steps: list[SkillStep]) -> bool:
+                         rest_steps: list[SkillStep], ev: dict[str, Any] | None = None) -> str:
     """A click inside the result row of the searched item follows the input (owner decision 2026-12-11, BUG-05): "search
     for a book, open its Borrow link" must find the row of the book searched for, not the recorded one. Only a click on
     a row bound to words the person typed earlier on this tab, and never one that cannot be undone. The row becomes "the
-    one row containing the input"; none or several fail at run time (resolution.js::entityRoots). Code only, no model."""
+    one row containing the input"; none or several fail at run time (resolution.js::entityRoots). Code only, no model.
+
+    Returns the typed words the row now follows, "" when it was left as it was."""
     eb = step.entity_binding
-    if eb is None or not eb.identifier or "{{" in eb.identifier or not eb.container_selector:
-        return False
+    if eb is None or not eb.identifier or not eb.container_selector:
+        return ""
     if step.consequence == "irreversible" or step.identity_bundle.destructive:
-        return False
+        return ""
     row = eb.identifier.lower()
-    hits = [(lit, found) for (t, lit), found in typed.items() if t == tab and lit in row]
+    if "{{" in row:
+        # upgrade_entity_binding_identifiers already named the row for its input. A whole-value match still works when
+        # the row shows those words on their own; inside longer ones only "contains" finds the row (MD-09).
+        if eb.match != "whole" or eb.confirmed or ev is None:
+            return ""
+        hits = [(lit, found) for (t, lit), found in typed.items()
+                if t == tab and row == "{{" + found[0].lower() + "}}" and row_holds_only_inside(ev, found[1])]
+    else:
+        hits = [(lit, found) for (t, lit), found in typed.items() if t == tab and lit in row]
     if not hits:
-        return False
+        return ""
     _lit, (name, literal) = max(hits, key=lambda h: len(h[0]))
     token = "{{" + name + "}}"
     step.entity_binding = eb.model_copy(update={"identifier": token, "source": "input", "match": "contains",
@@ -2280,7 +2293,7 @@ def _follow_searched_row(step: SkillStep, typed: dict[tuple[str, str], tuple[str
     _template_assertion_targets(rest, literal, token)   # later checks that name the recorded item follow the input too
     for s, d in zip(rest_steps, rest):
         s.validation = type(s.validation).model_validate(d.get("validation") or {})
-    return True
+    return literal
 
 
 _VERSION_PART = r"\d+(?:\.\d+)+"
@@ -2343,8 +2356,10 @@ def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]])
             continue
         if action == "extract" and not step.optional_hint:
             # A value read inside the searched item's row is read from whichever item was asked for (T-BUG-42).
-            if _follow_searched_row(step, typed, tab, rest_steps=steps[i + 1:]):
-                done.append({"event": step.source_event, "input": step.entity_binding.identifier.strip("{}"), "row": True})
+            followed = _follow_searched_row(step, typed, tab, rest_steps=steps[i + 1:], ev=ev)
+            if followed:
+                done.append({"event": step.source_event, "input": step.entity_binding.identifier.strip("{}"), "row": True,
+                             "literal": followed})   # follow_judgement words the rebuilt checks with it
             continue
         if action not in ("click", "dblclick", "right_click") or step.optional_hint or _is_control_not_result(ev):
             continue
@@ -2352,8 +2367,10 @@ def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]])
         label = " ".join(str(fp.inner_text or fp.aria_label or fp.label_text or fp.title or fp.alt or "").split())
         found = typed.get((tab, label.lower()))
         if found is None:
-            if _follow_searched_row(step, typed, tab, rest_steps=steps[i + 1:]):
-                done.append({"event": step.source_event, "input": step.entity_binding.identifier.strip("{}"), "row": True})
+            followed = _follow_searched_row(step, typed, tab, rest_steps=steps[i + 1:], ev=ev)
+            if followed:
+                done.append({"event": step.source_event, "input": step.entity_binding.identifier.strip("{}"), "row": True,
+                             "literal": followed})   # follow_judgement words the rebuilt checks with it
             continue
         name, literal = found
         token = "{{" + name + "}}"
@@ -2637,6 +2654,7 @@ def compile_skill_package(
     if review_extras.get("date_groups") and settings.compile_pass("collapse_dates"):
         steps, compile_report = _join_date_groups(
             steps, compile_report, cleaned_events, review_extras["date_groups"], pol, drop_ledger)
+    _name_reads_from_intent(steps, cleaned_events)   # after the second opinion, which wrote the intents
     if any(d.get("pass") == "unsupported" for d in drop_ledger):
         _describe_without_left_out_drawing(steps)
     if review_extras.get("understanding"):
@@ -3053,11 +3071,62 @@ def _extract_label(ev: dict[str, Any], target: dict[str, Any]) -> str:
     # A whole paragraph or forecast read under a heading is not "the heading": it named a 7-day forecast "Washington dc" (UX-37).
     if len(own) > 60:
         return "text"
-    heading = str(((ev.get("extras") or {}).get("section_heading")) or "").strip()
+    heading = _section_name(ev.get("extras") or {})
     # A heading that is also the page's title names the page ("New York NY"), not what was read on it (T-UX-01).
     if heading and heading.lower() in str((ev.get("page") or {}).get("title") or "").lower():
         return "result"
     return heading
+
+
+def _section_name(extras: dict[str, Any]) -> str:
+    """The section heading a value sits under, "" for the heading of a menu ("Repository navigation"): it is the page's
+    own furniture and names nothing that was read (MD-10)."""
+    heading = str(extras.get("section_heading") or "").strip()
+    return "" if "navigation" in heading.lower() else heading
+
+
+# Names that say nothing about what was read.
+_EMPTY_NAMES = frozenset({"", "value", "result", "text", "extracted_value"})
+
+
+def _record_words(events: list[dict[str, Any]]) -> list[str]:
+    """What the person typed or clicked: a record's own words (a customer's name), which never find or name a read."""
+    said = (str((e.get("action") or {}).get("value") or "") if str((e.get("action") or {}).get("action") or "") == "type"
+            else str((e.get("target") or {}).get("inner_text") or "") if "click" in str((e.get("action") or {}).get("action") or "")
+            else "" for e in events)
+    return [w for w in (" ".join(t.lower().split()) for t in said) if len(w) >= 3]
+
+
+def _field_words(ev: dict[str, Any], target: dict[str, Any]) -> list[str]:
+    """Words that name the field itself and not the record on it: the section's heading (unless it is the page's own
+    title) and the element's class names, which are the site's code ("issueNumberText")."""
+    heading = _section_name(ev.get("extras") or {})
+    if heading.lower() in str((ev.get("page") or {}).get("title") or "").lower():
+        heading = ""
+    said = " ".join([heading, *(str(c) for c in target.get("classes") or [])])
+    return sorted({w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", said)})
+
+
+def _name_reads_from_intent(steps: list[SkillStep], events: list[dict[str, Any]]) -> None:
+    """A read nothing on the page names takes the name the second opinion gave the step: "read_issue_number" shows as
+    "issue_number" (MD-10). Meaning only, never how the value is found. Only words that name the field are taken
+    (``_field_words``): the model may write a record's own name ("read_john_smith_phone"). A name another step already
+    uses is left alone."""
+    taken = {str(s.value) for s in steps if _step_action_name(s) == "extract"} | {
+        str(s.input_binding) for s in steps if s.input_binding}
+    used = json.dumps([s.model_dump(mode="json") for s in steps])
+    data = [f"_{re.sub(r'[^a-z0-9]+', '_', w).strip('_')}_" for w in _record_words(events)]
+    for step in steps:
+        field_words = (step.signals or {}).get("read_name_words")   # set only on a read nothing on the page names
+        if _step_action_name(step) != "extract" or field_words is None:
+            continue
+        named = re.fullmatch(r"read_([a-z_]{3,40})", str(step.intent or ""))   # no digits: those would be the data
+        name = named.group(1).strip("_") if named else ""
+        if (name in _EMPTY_NAMES or name in _STRUCTURAL_NAMES or name in taken or "{{%s}}" % step.value in used
+                or not set(name.split("_")) <= set(field_words) or any(w in f"_{name}_" for w in data)):
+            continue
+        taken.add(name)
+        step.value = name
 
 
 def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) -> None:
@@ -3075,6 +3144,7 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
     taken = set(inputs)
     typed = [t for e in events if str((e.get("action") or {}).get("action") or "") == "type"
              if len(t := " ".join(str((e.get("action") or {}).get("value") or "").lower().split())) >= 3]
+    record_words = _record_words(events)
     for step, ev in zip(steps, events):
         act = step.action if isinstance(step.action, str) else str((step.action or {}).get("action") or "")
         if act != "extract":
@@ -3097,14 +3167,26 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
             if marked:
                 spec["button_classes"] = marked
         target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
+        column = str(extras.get("column_header") or "").strip()
+        eb = step.entity_binding
+        # The words beside the value ("stars", "Phone number") find it and name it when nothing else does: its own
+        # words are the data and the rest is a place on the page (MD-12, MD-14). Never a row's step, never typed words.
+        caption = " ".join(str(raw.get("caption") or "").split())[:40]
+        if (caption and not rows and spec["source"] == "text" and not column and not (eb and eb.container_selector)
+                and not any(w in caption.lower() for w in record_words) and _found_only_by_place_or_value(step, target)):
+            spec["caption"] = caption
+        labelled = any(str(target.get(f) or "").strip() for f in ("aria_label", "label_text", "placeholder", "name"))
         wanted = str((ev.get("action") or {}).get("value") or "") or (
-            _list_label(raw) or "table" if rows else _extract_label(ev, target))
+            _list_label(raw) or "table" if rows
+            else caption if spec.get("caption") and not labelled else _extract_label(ev, target))
         read_words = " ".join(str(target.get("inner_text") or "").lower().split())
         if not rows and any(t in read_words for t in typed) and not (target.get("aria_label") or extras.get("column_header")):
             wanted = "result"   # the words read are what was searched for: the data, never the value's name (UX-37)
         if wanted.strip().lower() in _STRUCTURAL_NAMES:
             # "Header" names a part of the page, not the value (UX-23): the section's own heading does, else a plain word.
-            wanted = str(extras.get("section_heading") or "").strip() or ("table" if rows else "value")
+            wanted = _section_name(extras) or ("table" if rows else "value")
+        weak = not rows and not labelled and not column and not spec.get("caption") and (
+            wanted.strip().lower() in _EMPTY_NAMES or wanted.strip() == str(extras.get("section_heading") or "").strip())
         base = re.sub(r"[^a-z0-9]+", "_", wanted.lower()).strip("_")[:40].strip("_")
         base = re.sub(r"^[0-9_]+", "", base) or "extracted_value"
         words = [w for w in base.split("_") if w]
@@ -3118,8 +3200,6 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
             name = f"{base}_{n}"
             n += 1
         taken.add(name)
-        column = str(extras.get("column_header") or "").strip()
-        eb = step.entity_binding
         if column and not rows and eb is not None and eb.identifier and eb.container_selector:
             spec["column"] = column[:60]   # the row is found by its words; the cell is the one under this column header (BUG-20)
         if not rows and spec["source"] != "attribute" and _looks_numeric(str(target.get("inner_text") or "")):
@@ -3128,6 +3208,8 @@ def _finish_extract_steps(steps: list[SkillStep], events: list[dict[str, Any]]) 
         # A bold line or a column title is a heading too, whatever its tag (the forecast page's is a <b>, BUG-03).
         title_tags = ("h1", "h2", "h3", "h4", "h5", "h6", "b", "strong", "th", "caption", "legend", "dt")
         heading = str(target.get("tag") or "").lower() in title_tags or str(target.get("role") or "").lower() == "heading"
+        if weak:
+            step.signals["read_name_words"] = _field_words(ev, target)
         if rows:
             step.signals["extract_hint"] = {"rows": True, "label": _list_label(raw)[:60]}
         elif heading or (0 < len(own) < 12 and not re.search(r"\d", own)):
@@ -3172,6 +3254,14 @@ def _unpin_searched_reads(steps: list[SkillStep], literals: Any) -> None:
         doc = step.model_dump()
         if any([_unpin_reads([doc], literal) for literal in literals]):
             steps[i] = SkillStep.model_validate(doc)
+
+
+def _found_only_by_place_or_value(step: SkillStep, target: dict[str, Any]) -> bool:
+    """True when every way the step finds its element counts along the page or names the value itself: neither finds
+    the same field on another record."""
+    own = " ".join(str(target.get("inner_text") or "").lower().split())
+    return all(s.engine in ("xpath", "relational") or (own and own in " ".join(s.selector.lower().split()))
+               for s in step.identity_bundle.signals)
 
 
 def _list_label(raw: dict[str, Any]) -> str:

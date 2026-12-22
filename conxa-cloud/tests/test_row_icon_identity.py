@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from conxa_compile.compiler.identity_bundle import generate_deterministic_signals
 from conxa_compile.compiler.named_attrs import is_identity_attr_key
-from conxa_compile.conversation.clarify import _restore_literal_patch
+from conxa_compile.conversation.clarify import _restore_ops
 
 ICON = {"action": {"action": "click"},
         "target": {"tag": "span", "title": "Delete", "attributes": {"data-toggle": "tooltip"}, "id": "delete-record-3"},
@@ -26,7 +26,7 @@ def test_widget_wiring_is_not_identity():
 def test_restoring_a_value_also_fixes_a_completion_check_that_names_it():
     step = {"value": "{{department_5}}", "input_binding": "department_5",
             "validation": {"assertions": [], "effect": {"checks": [{"probe": {"key": "{{department_5}}"}}]}}}
-    patch = _restore_literal_patch(step, "department_5", "QA")
+    patch = _restore_ops({"skills": [{"steps": [step]}]}, {"department_5": "QA"})[0]["patch"]
     assert patch["value"] == "QA" and patch["validation"]["effect"]["checks"][0]["probe"]["key"] == "QA"
 
 

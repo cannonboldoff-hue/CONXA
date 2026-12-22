@@ -18,5 +18,9 @@
     "name": "words wrapped in spans inside a link are the link",
     "html": "<h3><a href=\"#issue\"><span><span class=\"words\">Login fails on Safari</span></span></a></h3>",
     "selector": ".words"
-  }
+  },
+  {"name": "a label tied to the box beats its placeholder", "html": "<label for=\"a\">Select Mutual Fund</label><input id=\"a\" role=\"combobox\" placeholder=\"Select\"><label for=\"b\">Select Scheme</label><input id=\"b\" role=\"combobox\" placeholder=\"Select\">", "selector": "#a", "twin": "#b"},
+  {"name": "a labelledby that finds no words ties nothing", "html": "<div><span>Find</span><input id=\"q\" aria-labelledby=\"nope\" placeholder=\"Search\"></div>", "selector": "#q"},
+  {"name": "words hidden inside a label are not part of the name", "html": "<label for=\"a\">Amount<span style=\"display:none\"> Enter amount in rupees</span></label><input id=\"a\" placeholder=\"0.00\">", "selector": "#a"},
+  {"name": "a box with its own label and a wrapping one is named by its own", "html": "<label>Work <input id=\"a\" placeholder=\"x\"></label><label for=\"a\">Email</label>", "selector": "#a"}
 ]

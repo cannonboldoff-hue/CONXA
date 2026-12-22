@@ -3,7 +3,7 @@
 // primitives (best-effort by invariant — never enter the recovery cascade),
 // executeStep, recovery embedding, and agent-override injection.
 const pageScripts = require("./page_scripts");
-const { interpolate, leftoverPlaceholders, inputsReferenced } = require("./interpolate");
+const { interpolate, typedText, leftoverPlaceholders, inputsReferenced } = require("./interpolate");
 const { evalOn, countOn, EVAL_TIMED_OUT } = require("./page_eval");
 const { capture } = require("./page_geometry");
 const {
@@ -463,18 +463,24 @@ async function _driveDatePickerGrid(root, parsed, hints, step) {
     // value isn't standardized across libraries (react-datepicker's month value is 0-indexed;
     // others use 1-indexed or the month name itself), but every one of them renders a real
     // English month name / year number as the visible option text.
+    let listsSet = true;
     if (hints.year_select) {
       await root.locator(hints.year_select).first()
         .selectOption({ label: String(parsed.year) }, { timeout: SECONDARY_ACTION_TIMEOUT_MS })
-        .catch(() => {}); // best-effort nav — the day-cell click below is what actually throws on failure
+        .catch(() => { listsSet = false; }); // best-effort nav — the day-cell click below is what actually throws on failure
     }
     if (hints.month_select) {
       const label = monthLabel(parsed.month);
       if (label) {
         await root.locator(hints.month_select).first()
           .selectOption({ label }, { timeout: SECONDARY_ACTION_TIMEOUT_MS })
-          .catch(() => {});
+          .catch(() => { listsSet = false; });
       }
+    }
+    // With no heading to read the month from, a list that could not be set means the day would be clicked in whatever
+    // month shows: stop instead (MD-04 review).
+    if (!listsSet && !hints.header) {
+      throw new Error("The calendar's year or month list could not be set, and nothing on the page shows which month it is on, so no date was set.");
     }
   } else if (hints.header && (hints.next || hints.prev)) {
     for (let i = 0; i < MAX_NAV_CLICKS; i++) {
@@ -605,12 +611,12 @@ const WAIT_UNTIL_MAX_MS = 120000;
 // demonstrably went elsewhere, or nowhere, fails; a reply that cannot be read (the page moved on, the element is gone,
 // the frame is cross-origin) is not a verdict. `clickNotReceived` makes withLocator surface it at once instead of
 // re-clicking: a retry would click the thing in front again.
-async function clickWithWitness(locator) {
+async function clickWithWitness(locator, press = {}) {
   const target = locator.first();
   // A layer of the element's own control in front of it (EZ-40): press where a person would; the control gets the click.
   const own = await evalOn(target, pageScripts.coveredByOwnControl, undefined, 800).catch(() => false);
   const armed = await evalOn(target, pageScripts.armClickWitness, own === true, 800).catch(() => EVAL_TIMED_OUT);
-  await clickFirst(locator, own === true && armed === true ? { timeout: ACTION_TIMEOUT_MS, force: true } : { timeout: ACTION_TIMEOUT_MS });
+  await clickFirst(locator, own === true && armed === true ? { ...press, timeout: ACTION_TIMEOUT_MS, force: true } : { ...press, timeout: ACTION_TIMEOUT_MS });
   if (armed !== true) return;
   const seen = await evalOn(target, pageScripts.readClickWitness, undefined, 800).catch(() => null);
   if (seen && seen.state === "elsewhere") {
@@ -721,14 +727,16 @@ const HANDLERS = {
   },
 
   fill: async (page, step, inputs) => {
+    const text = typedText(step.value, inputs);
     await runLocatorStep(page, step, inputs, locator => {
-      return locator.fill(interpolate(step.value || "", inputs), { timeout: ACTION_TIMEOUT_MS });
+      return locator.fill(text, { timeout: ACTION_TIMEOUT_MS });
     });
   },
 
   type: async (page, step, inputs) => {
+    const text = typedText(step.value, inputs);
     await runLocatorStep(page, step, inputs, locator => {
-      return locator.fill(interpolate(step.value || "", inputs), { timeout: ACTION_TIMEOUT_MS });
+      return locator.fill(text, { timeout: ACTION_TIMEOUT_MS });
     });
   },
 
@@ -746,8 +754,12 @@ const HANDLERS = {
   click: async (page, step, inputs) => {
     const hints = asObject(step.handler_hints);
     if (hints.suggestion_input || hints.suggestion_text) { await pickSuggestion(page, step, inputs, hints.suggestion_input); return; }
+    // A pick that follows the words typed before it, with no words found: never a click on the recorded option (MD-22).
+    if (hints.suggestion_after_typed === true) throw Object.assign(new Error("The words to pick from the list could not be found, so nothing was picked. Build the workflow again."), { badInput: true });
     await walkHoverChain(page, step, inputs);
-    await withLocator(page, step, inputs, PRIMARY, 0, locator => clickWithWitness(locator));
+    // Recorded as opened in a new tab: the same press here, so the steps recorded on that tab find it.
+    const press = hints.new_tab ? { modifiers: ["ControlOrMeta"] } : undefined;
+    await withLocator(page, step, inputs, PRIMARY, 0, locator => clickWithWitness(locator, press));
   },
 
   // Read one value off the page into a named output. The target comes from the recording, like any
@@ -955,7 +967,7 @@ const HANDLERS = {
     // only ever an offset from the day it was recorded, so the date is worked out now, not replayed.
     const value = Number.isInteger(hints.date_offset_days)
       ? dateFromOffset(hints.date_offset_days)
-      : interpolate(step.value || "", inputs);
+      : typedText(step.value, inputs);
     const parsed = parseDateInput(value, hints.display_format);
     const isCustomPicker = asObject(step.handler_hints).control_kind === "date_picker";
     // A plain text field the user typed a date into during recording (compiler/date_picker.py::
@@ -1293,7 +1305,7 @@ const HANDLERS = {
   // failure report or the run's outputs -- see run.js declaredOutputNames), and no error message here
   // ever contains clipboard text.
   clipboard_write: async (page, step, inputs, ctx) => {
-    const text = interpolate(String(step.value ?? ""), inputs);
+    const text = typedText(String(step.value ?? ""), inputs);
     if (!text.trim()) throw clipboardError("there is no text to copy");
     await grantClipboard(page);
     // The first write of a run keeps what the person had copied, to put it back when the run ends (restoreClipboard).

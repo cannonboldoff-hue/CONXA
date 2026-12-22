@@ -380,3 +380,25 @@ test("a span described as its link does not contradict a fingerprint that record
   assert.strictEqual(resolve([TESTID_SIG], fp, asLink({ ownTag: "span" })).trustedContract, true);
   assert.strictEqual(resolve([TESTID_SIG], fp, asLink({})).miss, true);
 });
+
+// MD-06: two lists share the placeholder "Select"; their tied labels tell them apart. A pack built before (no
+// label_tied) still matches the same box by its placeholder.
+test("a tied label tells two same-placeholder boxes apart, and an old pack still matches", () => {
+  const box = (label) => ({ role: "combobox", tag: "input", name: label, unlabelledName: "Select", label, anchorNeighbors: [] });
+  const fp = { tag: "input", role: "combobox", placeholder: "Select", label_text: "Select Scheme" };
+  const tied = { ...fp, label_tied: true };
+  assert.ok(scoreCandidate(box("Select Scheme"), tied) - scoreCandidate(box("Select Mutual Fund"), tied) >= 0.15);
+  assert.strictEqual(scoreCandidate(box("Select Scheme"), fp), 1);
+});
+
+// An answer saved for an old pack was saved under the name of its day (the placeholder), not under the label.
+test("a remembered pick still matches an old pack's look-alikes, and they are shown by that name", () => {
+  const box = (label, was) => ({ role: "textbox", tag: "input", name: label, unlabelledName: was, label, anchorNeighbors: [] });
+  const sig = [{ engine: "css", selector: "input", durability: 0.5 }];
+  const fp = { tag: "input", role: "textbox" };
+  const root = () => mockRoot({ input: [box("Trip A", "From city"), box("Trip B", "To city")] });
+  const picked = resolve(sig, fp, root(), { chosenName: "To city" });
+  assert.ok(picked.chosen);
+  assert.strictEqual(picked.node.unlabelledName, "To city");
+  assert.deepStrictEqual(resolve(sig, fp, root()).tied[0].top.map((c) => c.name), ["From city", "To city"]);
+});

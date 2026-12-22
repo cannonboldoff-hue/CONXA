@@ -263,9 +263,10 @@ def _follow_typed_pick(export_steps: list[dict[str, Any]]) -> None:
     """An Enter that picks an offered option after typing (``handler_hints.suggestion_after_typed``, EZ-74) picks the option
     holding what the step just before it types, as that step is NOW: an input if it types ``{{name}}``, else its fixed text.
     Read here, never stored, so an edit or "nothing changes" answer cannot leave stale words, and nothing typed is copied.
-    Walks nested bodies too. When no words can be found (another step in between, a value too short, mixed or personal) the
-    stale words are cleared and the flag stays: the runtime then fails that step instead of pressing a bare Enter."""
-    from conxa_compile.compiler.selector_filters import has_personal_email
+    Walks nested bodies too. Any fixed text counts, short or an email address too: the typing step already carries it, and
+    the run needs exactly one option holding it. When no words can be found (another step in between, an empty value, one
+    mixed with an input) the stale words are cleared and the flag stays: the runtime then fails that step instead of pressing
+    a bare Enter, and a click is refused here (MD-22)."""
     from conxa_compile.editor.placeholder_grammar import FULL_PLACEHOLDER_RE, PLACEHOLDER_RE
 
     for i, step in enumerate(export_steps):
@@ -288,11 +289,17 @@ def _follow_typed_pick(export_steps: list[dict[str, Any]]) -> None:
         whole = FULL_PLACEHOLDER_RE.match(value)
         if whole:
             found = {"suggestion_input": whole.group(1), "suggestion_text": ""}
-        elif len(value) >= 3 and not PLACEHOLDER_RE.search(value) and not has_personal_email(value):
+        elif value and not PLACEHOLDER_RE.search(value):
             found = {"suggestion_input": "", "suggestion_text": value}
         else:
             found = {"suggestion_input": "", "suggestion_text": ""}
         step["handler_hints"] = {**hints, **found}
+        # A click that follows the typed words with none to follow would, on a runtime from before this check, click the
+        # recorded option and pass. Refused here, so no runtime ever gets it (MD-22).
+        if _step_action_name(step) == "click" and not (found["suggestion_input"] or found["suggestion_text"]):
+            raise ValueError("A step that picks from a list should pick what the step just before it typed, but that step does not "
+                             "type one fixed text or one input (it is empty, it mixes text with an input, or it is not a typing "
+                             "step). Open the workflow and make the step before it type one fixed text or one input.")
 
 
 def _click_label(step: dict[str, Any]) -> str:
@@ -683,7 +690,7 @@ def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None
             return None
         spec = step.get("extract") if isinstance(step.get("extract"), dict) else {}
         read = {"source": str(spec.get("source") or "text")}
-        for key in ("attribute", "pattern", "column"):
+        for key in ("attribute", "pattern", "column", "caption"):
             if spec.get(key):
                 read[key] = str(spec[key])
         if spec.get("heading_ok") is True:

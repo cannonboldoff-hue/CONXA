@@ -84,9 +84,10 @@ _BARE_NUMBER_RE = re.compile(r"^[\d.,\s]+[kKmM]?$")
 
 def strip_volatile_count(name: str) -> str:
     """The name without a trailing live count. Playwright matches a role's name as a substring, so the shorter name still
-    finds the element after the count changes. A name that is only a number is left alone."""
+    finds the element after the count changes. A name that is only a number is left alone: a count trails words, so
+    when no letter is left the digits were the name itself (a phone number "222-0002" became "222-", MD-12)."""
     stripped = _COUNT_TAIL_RE.sub("", name).strip()
-    return stripped if stripped else name
+    return stripped if any(c.isalpha() for c in stripped) else name
 
 
 def _link_href_selector(target: dict[str, Any], selectors: dict[str, Any], dom_html: str | None) -> str | None:
@@ -330,14 +331,18 @@ def _accessible_name(target: dict[str, Any]) -> str:
     # carries -- `role=radio[name="gender"]` matches nothing (Playwright's role selector matches
     # the accessible name "Male", not the group's `name`) or every option in the group, never the
     # one that was recorded. See CLAUDE.md's multiple-choice plan.
+    role_or_tag = {str(target.get("tag") or "").lower(), str(target.get("role") or "").lower()}
+    # As the browser names it, a caption tied to a control by the page's markup beats its title and placeholder ("Select
+    # Scheme", not the two lists' shared "Select"). A recorded target says so with label_nearby, a fingerprint with label_tied.
+    tied = target.get("label_tied") is True or target.get("label_nearby") is False
     candidates = [
         target.get("aria_label"),
+        target.get("label_text") if tied and role_or_tag & _LABELLED_TAGS else "",
         target.get("alt"),
         target.get("title"),
         target.get("placeholder"),
         target.get("value_label"),
     ]
-    role_or_tag = {str(target.get("tag") or "").lower(), str(target.get("role") or "").lower()}
     if role_or_tag & _NAME_FROM_CONTENT_ROLES:
         inner_text = str(target.get("inner_text") or "").strip()
         # No [:80] truncation: a truncated name inside an exact-match [name="…"] selector is a

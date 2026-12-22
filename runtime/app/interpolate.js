@@ -20,6 +20,17 @@ function leftoverPlaceholders(text) {
   return typeof text === "string" ? (text.match(/\{\{[^{}]*\}\}/g) || []) : [];
 }
 
+// The text a typing step puts in its box. A template that is one {{...}} the grammar cannot fill ({{92323}}, from a
+// pack built with a bad input name) would be typed as those very characters into a real record: stop instead. Braces
+// inside longer text stay: they can be a person's own template wording.
+function typedText(template, inputs) {
+  const out = interpolate(template || "", inputs);
+  if (/^\{\{[^{}]*\}\}$/.test(String(template || "")) && leftoverPlaceholders(out).length) {
+    throw Object.assign(new Error(`This step types ${template}, which has no value, so nothing was typed. Build the workflow again.`), { badInput: true });
+  }
+  return out;
+}
+
 // Fields that describe a step to a reader rather than drive it: a {{id}} named there is not
 // something the step's execution depends on.
 const PROSE_KEYS = new Set(["description", "label", "intent", "title", "note", "notes", "why", "_recorded_context", "_anchor_sentence"]);
@@ -62,4 +73,4 @@ function inputsFailingPattern(declared, inputs) {
   return out;
 }
 
-module.exports = { interpolate, leftoverPlaceholders, inputsReferenced, inputsFailingPattern };
+module.exports = { interpolate, typedText, leftoverPlaceholders, inputsReferenced, inputsFailingPattern };

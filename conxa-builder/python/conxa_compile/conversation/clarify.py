@@ -28,7 +28,7 @@ import os
 import re
 from typing import Any, Callable
 
-from conxa_compile.compiler.input_binding import _snake_case
+from conxa_compile.compiler.input_binding import input_name
 from conxa_compile.display_text import clean_name
 from conxa_compile.compiler.action_semantics import MIN_JUDGEMENT_CONFIDENCE
 from conxa_compile.compiler.step_key import step_keys
@@ -907,6 +907,8 @@ _BY_PLACE = re.compile(r"nth-(?:of-type|child)\(|>>\s*nth=|^(?:xpath=)?//?.*\[\d
 
 def _found_by_position(step: dict[str, Any]) -> bool:
     """True when every way the step finds its element counts along the page (the 23rd row)."""
+    if (step.get("extract") or {}).get("caption"):
+        return False   # found by the words beside the value, not by these signals (MD-14)
     signals = [str(x.get("selector") or "") for x in ((step.get("identity_bundle") or {}).get("signals") or [])
                if isinstance(x, dict) and x.get("selector")]
     return bool(signals) and all(_BY_PLACE.search(sel) for sel in signals)
@@ -1271,10 +1273,12 @@ def generate_questions(
             recorded = str(picker.get("recorded_value") or "")
             if not recorded:
                 continue
-        elif control or _action_name(s) not in ("type", "fill"):
+        elif control or _action_name(s) not in ("type", "fill", "date_pick"):
             continue
         else:
-            recorded = str((ev.get("action") or {}).get("value") or "")
+            # A plain date box (or a typed date) is a date_pick with no calendar: unasked, it stayed an input (MD-07).
+            picker = hh.get("date_picker") if isinstance(hh.get("date_picker"), dict) else {}
+            recorded = str(picker.get("recorded_value") or (ev.get("action") or {}).get("value") or "")
             if recorded == "{{REDACTED}}":
                 continue
         if keys[i] in repeat_keys:
@@ -1605,15 +1609,26 @@ def _replace_token(value: Any, token: str, literal: str) -> Any:
     return value
 
 
-def _restore_literal_patch(step: dict[str, Any], binding: str, literal: str) -> dict[str, Any]:
-    """Patch a step typing ``{{binding}}`` back to the recorded words, and every check on it that names the input:
-    plain checks and completion checks alike (WF-3 A: a "the entry shows up" probe kept {{department_5}} alive)."""
-    token = "{{" + binding + "}}"
-    patch: dict[str, Any] = {"value": literal}
-    validation = step.get("validation") if isinstance(step.get("validation"), dict) else {}
-    if token in str(validation):
-        patch["validation"] = _replace_token(validation, token, literal)
-    return patch
+def _restore_ops(doc: dict[str, Any], literals: dict[str, str]) -> list[dict[str, Any]]:
+    """Put the recorded words back wherever a step names an input that stops being one: its value, every check on it
+    (WF-3 A: a "the entry shows up" probe kept {{department_5}} alive) and its description (MD-07). One patch per step,
+    each input's rewrite built on the one before: a check that names three inputs is one field, so three separate
+    patches would each put back only their own (MD-07)."""
+    steps = _steps(doc)
+    ops: list[dict[str, Any]] = []
+    for key, step in zip(step_keys(steps), steps):
+        patch: dict[str, Any] = {}
+        for binding, literal in literals.items():
+            token = "{{" + binding + "}}"
+            now = {**step, **patch}
+            if step.get("input_binding") == binding and step.get("value") == token:
+                patch["value"] = literal
+            for field in ("validation", "semantic_description"):
+                if token in str(now.get(field) or ""):
+                    patch[field] = _replace_token(now[field], token, literal)
+        if patch:
+            ops.append({"op": "patch", "step_key": key, "patch": patch})
+    return ops
 
 
 def _words_in(text: str) -> str:
@@ -2111,15 +2126,7 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                     binding = str(step.get("input_binding") or "")
                     if literal is not None and binding and step.get("value") == "{{" + binding + "}}":
                         literal_of[binding] = str(literal)
-        for key, step in keyed:
-            patch: dict[str, Any] = {}
-            for binding, literal in literal_of.items():
-                one = _restore_literal_patch({**step, **patch}, binding, literal)
-                if not (step.get("input_binding") == binding and step.get("value") == "{{" + binding + "}}"):
-                    one.pop("value")
-                patch.update(one)
-            if patch:
-                ops.append({"op": "patch", "step_key": key, "patch": patch})
+        ops.extend(_restore_ops(doc, literal_of))
         if literal_of:
             ops.append({"op": "drop_inputs", "ids": sorted(literal_of)})
         return ops, f"Always enters these same {suggestion.get('count')}"
@@ -2136,7 +2143,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                 ops.append({"op": "drop_inputs", "ids": [question["binding"]]})
             return ops, "Worked out from the day it is used"
         if answer.get("choice") == "fixed_date":
-            if question.get("recorded_value"):
+            if question.get("binding") and question.get("recorded_value"):
+                ops.extend(_restore_ops(doc, {question["binding"]: question["recorded_value"]}))
+            elif question.get("recorded_value"):
                 ops.append({"op": "patch", "step_key": keys[0], "patch": {"value": question["recorded_value"]}})
             if question.get("binding"):
                 ops.append({"op": "drop_inputs", "ids": [question["binding"]]})
@@ -2176,7 +2185,7 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
 
     if kind == "test_followup":
         if answer.get("choice") == "fixed":
-            ops.append({"op": "patch", "step_key": keys[0], "patch": {"value": question["recorded_value"]}})
+            ops.extend(_restore_ops(doc, {question["binding"]: question["recorded_value"]}))
             ops.append({"op": "drop_inputs", "ids": [question["binding"]]})
             return ops, "Always what you recorded"
         return ops, "Whoever uses it still fills it in"
@@ -2221,7 +2230,7 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
                         else f"Always sets {it['label']} to {_quoted(it['value'])}")
             extra: dict[str, Any] = {}
             if each_run:
-                base = name = _snake_case(it["label"]) or "choice"
+                base = name = input_name(it["label"]) or "choice"
                 n = 2
                 while name in taken:
                     name, n = f"{base}_{n}", n + 1
@@ -2342,25 +2351,16 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         recorded: dict[str, str] = question.get("recorded") or {}
         fixed: list[str] = []
         steps = _steps(doc)
-        keyed = dict(zip(step_keys(steps), steps))
         for choice in question.get("choices") or []:
             binding = choice["id"]
             if binding in selected:
                 continue
-            literal = recorded.get(binding)
-            if not literal:
+            if not recorded.get(binding):
                 continue  # nothing to restore: leave it an input rather than guess a value
-            token = "{{" + binding + "}}"
-            for key, step in keyed.items():
-                # A check written from the input ("the box holds {{tags}}") keeps the input alive: drop_inputs refuses an
-                # id still referenced, so the answer "nothing changes" was silently not applied (WF-2 F). It checks the
-                # recorded value instead.
-                patch = _restore_literal_patch(step, binding, literal)
-                if not (step.get("input_binding") == binding and step.get("value") == token):
-                    patch.pop("value")
-                if patch:
-                    ops.append({"op": "patch", "step_key": key, "patch": patch})
             fixed.append(binding)
+        # A check written from the input ("the box holds {{tags}}") keeps the input alive: drop_inputs refuses an id
+        # still referenced, so the answer "nothing changes" was silently not applied (WF-2 F).
+        ops.extend(_restore_ops(doc, {b: recorded[b] for b in fixed}))
         if fixed:
             drop: dict[str, Any] = {"op": "drop_inputs", "ids": fixed}
             # A row named by the input (compiler/entity_binding.py) is named by the recorded value again.

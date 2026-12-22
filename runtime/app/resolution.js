@@ -3,7 +3,7 @@
 // primary identity-bundle resolution, the pre-action GATE, the agent-override
 // uniqueness gate, and the frame-scoped DOM inventory used by failure payloads.
 const pageScripts = require("./page_scripts");
-const { resolve: resolveSignals, sameName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
+const { resolve: resolveSignals, sameName, liveName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
 const { fingerprintName, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
@@ -384,7 +384,7 @@ function nameDoubt(step, recordedFp, node) {
   // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
   if (String(asObject(step.entity_binding).identifier || "").includes("{{")) return null;
   const recorded = recordedName(step, recordedFp);
-  const live = String(node.name || node.text || "").trim();
+  const live = String(liveName(recordedFp, node)).trim();
   if (!recorded || !live || sameName(recorded, live)) return null;
   const chosen = step._element_answer || step._saved_element;
   if (chosen && sameName(chosen, live)) {
@@ -478,6 +478,28 @@ async function resolveStep(page, step, inputs, scrollState) {
     if (hits.length === 1) return hits[0];
     throw Object.assign(new Error(hits.length ? "Several items on the page have a name like the one recorded" : "No item on the page has a name like the one recorded"),
       hits.length ? { ambiguous: true } : { resolveMiss: true });
+  }
+  // A value with no identity of its own (only a place, or the value itself) is found by the words beside it, which stay
+  // when the value changes (MD-12, MD-14). Exactly one on the page, or nothing: never the recorded place.
+  const caption = String(asObject(step.extract).caption || "");
+  if (caption) {
+    const tag = String(asObject(bundle.fingerprint).tag || "*");
+    const hits = [];
+    let several = false;
+    for (const root of roots) {
+      const all = root.locator(`${tag}:visible`);
+      const at = await withDeadline(() => all.evaluateAll(pageScripts.elementsCaptioned, caption),
+        Date.now() + DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT).catch(() => []);
+      if (Array.isArray(at)) for (const i of at) hits.push(all.nth(i));
+      else if (at === null) several = true; // it cannot be told which value is meant
+    }
+    if (hits.length > 1) several = true;
+    const found = !several && hits.length === 1;
+    appendRecoveryEvent({ event: "resolve", outcome: found ? "found" : several ? "ambiguous" : "miss", signal: "caption", ...frames });
+    if (found) return hits[0];
+    throw Object.assign(new Error(several
+      ? `More than one value on the page sits beside "${caption}"`
+      : `No value on the page sits beside "${caption}"`), several ? { ambiguous: true } : { resolveMiss: true });
   }
   const landmark = step._landmark_recovery === true;
   const recordedFp = bundleFingerprint(bundle, interpolate, inputs);

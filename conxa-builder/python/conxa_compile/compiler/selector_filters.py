@@ -12,6 +12,11 @@ if TYPE_CHECKING:
     from conxa_core.models.skill_spec import IdentitySignal
 
 
+def is_framework_id(value: str) -> bool:
+    """An id React hands out per render (``:r1:``, ``_R_ab1_``, ``«r0»``): never a word a person could be shown (MD-06)."""
+    return bool(re.fullmatch(r":r[0-9a-z]+:|«r[0-9a-z]+»|_r_[0-9a-z]+_", value or "", re.I))
+
+
 def is_dynamic_id(selector: str) -> bool:
     if not selector.startswith("#"):
         return False

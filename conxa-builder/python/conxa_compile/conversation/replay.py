@@ -39,6 +39,7 @@ def plan(
     doc: dict[str, Any],
     questions: list[dict[str, Any]],
     event_id_of_step_key: Callable[[str], Any],
+    source_lookup: Callable[[dict[str, Any]], Any] | None = None,
 ) -> dict[str, Any]:
     """``{"groups": [...], "unapplied": [...]}``. A group is ``{"label", "ops", "receipt",
     "qid" (the compile-time question it answers, or None), "answer", "value" (a chosen value)}``.
@@ -71,12 +72,18 @@ def plan(
 
     name_of_literal: dict[str, str] = {}
     control_fixed: set[Any] = set()      # dropdown / radio / date events the person said are always this option
+    # (event right after an "always this one" press, its words): the radio or option that press set.
+    set_by_press: set[tuple[int, str]] = set()
     for d in decisions:
         if d.get("skipped"):
             continue
         kind = d.get("kind")
         events = {e for e in d.get("event_ids") or [] if e is not None}
         if kind in ("value", "chosen_values"):
+            for c in d.get("fixed_clicks") or []:
+                ids = [e for e in c.get("event_ids") or [] if isinstance(e, int)]
+                if ids:
+                    set_by_press.add((max(ids) + 1, clarify_norm(c.get("literal"))))
             for v in d.get("values") or []:
                 if v.get("kind") == "control":
                     control_fixed |= {e for e in v.get("event_ids") or [] if e is not None}
@@ -132,15 +139,18 @@ def plan(
             for q in questions_for("fork", events):
                 ops, receipt = clarify.plan_answer(q, answer, doc)
                 groups.append({"label": q["title"], "ops": ops, "receipt": receipt, "qid": q["id"], "answer": answer, "value": None})
-    if control_fixed:
+    if control_fixed or set_by_press:
         # The compiler already made each of these an input, so "always this one" is the edit: pin it back to the
         # recorded option through the same `values` answer Q2 would have used (nothing else is un-ticked).
-        asked = clarify.generate_questions(doc, kinds={"values"}, limit=None)
+        asked = clarify.generate_questions(doc, kinds={"values"}, limit=None, source_lookup=source_lookup)
         values_q = next((q for q in asked if q["kind"] == "values"), None)
+        recorded = (values_q or {}).get("recorded") or {}
         pinned = [c["id"] for c, key in zip((values_q or {}).get("choices") or [], (values_q or {}).get("step_keys") or [])
-                  if event_id_of_step_key(key) in control_fixed]
-        if values_q is None or not pinned:
-            unapplied.append({"kind": "value", "choice": "fixed"})
+                  if event_id_of_step_key(key) in control_fixed
+                  or (event_id_of_step_key(key), clarify_norm(recorded.get(c["id"]))) in set_by_press]
+        if not pinned:
+            if control_fixed:
+                unapplied.append({"kind": "value", "choice": "fixed"})
         else:
             answer = {"selected": [c["id"] for c in values_q["choices"] if c["id"] not in pinned]}
             ops, receipt = clarify.plan_answer(values_q, answer, doc)

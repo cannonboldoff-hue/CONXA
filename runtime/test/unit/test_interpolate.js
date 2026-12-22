@@ -58,3 +58,11 @@ test("placeholder grammar: the shared fixture", () => {
 test("interpolate: a row column is looked up under its dotted name", () => {
   assert.strictEqual(interpolate("to={{row.to}}", { "row.to": "a@x.com" }), "to=a@x.com");
 });
+
+// MD-16: a placeholder whose name the grammar does not accept is never typed into a page as text.
+test("typing a placeholder that cannot be filled stops the step", async () => {
+  const { typedText } = require("../../app/interpolate");
+  assert.throws(() => typedText("{{92323}}", {}), (e) => e.badInput === true);
+  assert.strictEqual(typedText("{{city}}", { city: "Pune" }), "Pune");
+  assert.strictEqual(typedText("Dear {{first-name}},", {}), "Dear {{first-name}},");   // a person's own template text
+});

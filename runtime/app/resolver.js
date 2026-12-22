@@ -111,6 +111,12 @@ function withoutLostIds(fp, node) {
   return out;
 }
 
+// The live element's name, made the way the recording's was: a pack built before tied labels named a box by its
+// placeholder, so it is compared by that, not by the label the descriptor now puts first.
+function liveName(fp, node) {
+  return (node && ((!(fp && fp.label_tied) && node.unlabelledName) || node.name || node.text)) || "";
+}
+
 // Weighted agreement between a candidate node and the recorded fingerprint.
 // Returns a score in [0, 1]. Higher = stronger match.
 // How well a live name/text agrees with the recorded one: the same words count fully, words merely contained in
@@ -187,7 +193,7 @@ function scoreCandidate(node, fingerprint, keepNumbers) {
   // A name taken only from label_text may have been read from text beside the box (a <p>, not a <label>); the live
   // box then has no name at all, which is absence, not disagreement (EXEC-10: "Number" on the-internet /inputs).
   const nameFromCaptionOnly = fpName === norm(fp.label_text) && !norm(node.name || node.text);
-  if (fpName && !nameFromCaptionOnly) add(0.25, textCredit(fpName, node.name || node.text, keepNumbers));
+  if (fpName && !nameFromCaptionOnly) add(0.25, textCredit(fpName, liveName(fp, node), keepNumbers));
 
   const isOptionContent = OPTION_CONTENT_TAGS.has(norm(fp.tag)) || OPTION_CONTENT_TAGS.has(norm(fp.role));
   const fpText = norm(isOptionContent ? "" : fp.inner_text);
@@ -247,7 +253,7 @@ function nameWords(s) {
 // name reads as a step that cannot be undone while the old one did not. A nameless icon keeps the landmark-only rule.
 function slightRename(fp, node) {
   const was = str(fp && fp.recorded_name);
-  const now = str(node && (node.name || node.text));
+  const now = str(liveName(fp, node));
   if (isIrreversibleLabel(now) && !isIrreversibleLabel(was)) return false;
   // OD-R2-2: a recorded number that turns into a different one is another item ("Pick item 27" is not "Pick item 3");
   // a count that disappears altogether ("Inbox 3" to "Inbox") still heals.
@@ -328,7 +334,7 @@ function resolve(signals, fingerprint, root, opts) {
     if (scored[0].s < confidenceThreshold) continue;
     // The person named one of the look-alikes (now or on an earlier run): exactly one with that name is taken.
     if (options.chosenName) {
-      const named = scored.filter((x) => sameName(options.chosenName, x.c.name || x.c.text));
+      const named = scored.filter((x) => sameName(options.chosenName, liveName(fingerprint, x.c)));
       if (named.length === 1 && named[0].s >= confidenceThreshold) return { node: named[0].c, score: named[0].s, margin, signalUsed: signal, chosen: true };
     }
     sawAmbiguous = true;
@@ -339,7 +345,7 @@ function resolve(signals, fingerprint, root, opts) {
       matches: candidates.length,
       margin: Number(margin.toFixed(2)),
       top: scored.slice(0, 3).map(x => ({
-        role: x.c.role, name: x.c.name || x.c.text, score: Number(x.s.toFixed(2)),
+        role: x.c.role, name: liveName(fingerprint, x.c), score: Number(x.s.toFixed(2)),
       })),
     });
     // still ambiguous → try next signal
@@ -353,4 +359,4 @@ const sameName = (a, b) => textCredit(a, b) === 1;
 
 // Exported (read-only) so tests can pin the exact gate values — a silent drift
 // here would loosen the "never pick candidate[0]" invariant everywhere at once.
-module.exports = { resolve, sameName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };
+module.exports = { resolve, sameName, liveName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };

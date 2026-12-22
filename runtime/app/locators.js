@@ -58,7 +58,8 @@ async function withLocator(page, step, inputs, selector, timeout, fn) {
   // a fresh locator on each attempt instead of dumping straight into recovery — restoring, for the
   // scored multi-signal path, the auto-wait that string selectors get via waitFor. (Fixes the
   // Tier-1 timing race where step N+1 fired before step N's menu had finished opening.)
-  if (selector === PRIMARY && !step._explicit_selector) {
+  // A read found by its caption is never retried by a selector string: that reads whatever sits in the recorded place.
+  if (selector === PRIMARY && (!step._explicit_selector || (step.extract && step.extract.caption && !step._agent_override))) {
     let deadline = Date.now() + (timeout || ACTION_TIMEOUT_MS);
     // BUILD-30: one plain object per attempt (not module-level state), threaded into
     // resolveStep so a miss can try a bounded scroll pass before giving up — see

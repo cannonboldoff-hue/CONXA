@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from urllib.parse import urlsplit
 
+from conxa_compile.compiler.selector_filters import is_framework_id
 from conxa_compile.display_text import clean_name
 from conxa_core.site import site_of
 from typing import Any
@@ -51,6 +53,16 @@ def _snake_case(text: str) -> str:
     s = re.sub(r"_+", "_", s)
     s = s.strip("_")
     return s
+
+
+def input_name(text: Any) -> str:
+    """``text`` as an input's name, or "" when it cannot be one. An input name is filled in as ``{{name}}``, so it must
+    pass ``placeholder_grammar.PLACEHOLDER_ID_PATTERN``: any other name leaves the braces to be typed into the page."""
+    plain = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode()
+    name = _snake_case(plain)
+    if not re.search(r"[a-z]", name):
+        return ""
+    return name if name[0].isalpha() else f"field_{name.lstrip('_')}"
 
 
 def _classify_value_pattern(value: str) -> str | None:
@@ -195,12 +207,12 @@ def derive_input_binding(
     candidates = (target.get("placeholder"), target.get("aria_label"), target.get("label_text")) if own_first else (
         target.get("label_text"), target.get("placeholder"), target.get("aria_label"))
     for raw in candidates:
-        if raw and not clean_name(raw):
-            continue   # a spinner's "Loading" names nothing (T-UX-28)
+        if raw and (not clean_name(raw) or _classify_value_pattern(str(raw))):
+            continue   # a spinner's "Loading" names nothing (T-UX-28), nor does an example value ("name@example.com")
         # A grey hint is an instruction ("Type your description here"); the input is named by what goes in the box.
         words = re.sub(r"^(?:add|type|enter|write) (?:a|an|your|the) |[\s.…]*\bhere\b[\s.…]*$", "",
                        str(raw or "").strip(), flags=re.IGNORECASE)
-        binding = _snake_case(words.strip() or str(raw or "").strip())
+        binding = input_name(words.strip() or str(raw or "").strip())
         if binding:
             return _credential(binding) or (f"{{{{{binding}}}}}", binding)
 
@@ -224,13 +236,13 @@ def derive_input_binding(
     # Last fallback: use target name or id if available
     name_attr = str(target.get("name") or "").strip()
     if name_attr:
-        binding = _snake_case(name_attr)
+        binding = "" if is_framework_id(name_attr) else input_name(name_attr)
         if binding:
             return f"{{{{{binding}}}}}", binding
 
     id_attr = str(target.get("id") or "").strip()
-    if id_attr and not id_attr.startswith("downshift-"):
-        binding = _snake_case(id_attr)
+    if id_attr and not id_attr.startswith("downshift-") and not is_framework_id(id_attr):
+        binding = input_name(id_attr)
         if binding:
             return f"{{{{{binding}}}}}", binding
 

@@ -182,6 +182,8 @@ class WorkflowEditorMixin:
             # — when the saved selector list actually differs from what was displayed (audit H-4).
             displayed_primary, displayed_fallbacks = compute_merged_display_target(step)
             if primary != displayed_primary or fallbacks != displayed_fallbacks:
+                if (merged.get("extract") or {}).get("caption"):   # re-pointed: look where told, not by the caption
+                    merged["extract"] = {k: v for k, v in merged["extract"].items() if k != "caption"}
                 # Rebuild identity_bundle.signals from the edited target selector list so the
                 # runtime hot path reflects exactly what the editor shows. Editor order = priority.
                 new_signals = rebuild_identity_signals_from_target(merged)

@@ -483,6 +483,22 @@ def _is_suggestion_row(row: dict[str, Any], parent: dict[str, Any], segments: li
                                   for seg in segments)
 
 
+def row_holds_only_inside(ev: Step, value: str) -> bool:
+    """True when the recorded row that shows the typed ``value`` shows it only inside longer words ("[Feature] <value>").
+    The runtime's whole-value match (page_scripts.js::rowsHoldingWholeValue) then finds no row at all, not even on the
+    recorded page (MD-09)."""
+    want = " ".join(value.lower().split())
+    for row in (ev.get("ancestors") or [])[:_MAX_ROW_SEARCH_DEPTH]:
+        row = row or {}
+        tag = str(row.get("tag") or "").strip().lower()
+        if not tag or not _names_a_data_row(row, tag):
+            continue
+        segments = _row_text_segments(str(row.get("outer_html") or ""))
+        if any(_whole_value_in(value, seg) for seg in segments):
+            return not any(" ".join(seg.lower().split()) == want for seg in segments)
+    return False
+
+
 def detect_entity_binding(
     ev: Step, *, dom_html: str | None = None, destructive: bool = False, address_unique: bool = False,
     typed_before: list[str] | None = None, edited: set[str] | frozenset[str] = frozenset(),

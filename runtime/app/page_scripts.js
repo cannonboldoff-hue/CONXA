@@ -183,18 +183,29 @@ function extractDescriptor(el) {
   // then aria-labelledby). Empty for anything else.
   let labelText = "";
   try {
-    const own = el.labels && el.labels.length ? Array.from(el.labels).map(l => l.textContent || "").join(" ") : "";
-    let by = "";
-    const ids = (el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
-    if (!own && ids.length) by = ids.map(i => { const n = document.getElementById(i); return n ? (n.textContent || "") : ""; }).join(" ");
-    labelText = (own || by).replace(/\s+/g, " ").trim().slice(0, 80);
+    // Read as the recorder reads it: the words that show (innerText), of one label only, label[for] before a wrapping one.
+    const words = (n) => String((n && n.innerText) || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const root = el.getRootNode && el.getRootNode();
+    if (el.labels && el.labels.length) {
+      labelText = words((el.id && root.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.labels[0]);
+    } else {
+      const ids = (el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
+      labelText = ids.map(i => words((root && root.getElementById ? root : document).getElementById(i)))
+        .filter(Boolean).join(" ").slice(0, 80);
+    }
   } catch (_) {}
+  // A tied caption names a form control before its title or placeholder, as the browser does. The old order is kept too
+  // (unlabelledName): a pack built before names such a box by its placeholder, and resolver.js compares that one for it.
+  const unlabelledName = (ariaLabel || altAttr || titleAttr || placeholder || valueLabel || shownText || labelText || nameAttr).slice(0, 120);
+  const isControl = ["input", "select", "textarea"].includes(tag)
+    || ["textbox", "searchbox", "combobox", "listbox", "spinbutton", "checkbox", "radio"].includes(role);
   return {
     role,
+    unlabelledName,
     // Same order as the recorder's accessible name (identity_bundle.py::_accessible_name); the form-field
     // `name` attribute comes last, only for an element with nothing else to be called, and is also compared
     // as its own field (nameAttr).
-    name: (ariaLabel || altAttr || titleAttr || placeholder || valueLabel || shownText || labelText || nameAttr).slice(0, 120),
+    name: (ariaLabel || (isControl && labelText) || unlabelledName).slice(0, 120),
     nameAttr,
     elId: el.getAttribute("id") || "",
     inputType: tag === "input" ? (el.getAttribute("type") || "text").toLowerCase() : "",
@@ -1331,6 +1342,88 @@ function rowsContainingValue(rows, wanted) {
   return out;
 }
 
+// The elements (indexes) whose caption is `wanted`: the words that stay beside a value when it changes ("stars",
+// "Phone number"). The rule is the recorder's (recorder/bridge.js::captionOf); change one side and the shared test fails.
+function elementsCaptioned(els, wanted) {
+  function captionText(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
+  // What a node draws from: its shadow tree, what is slotted into it, or its own children.
+  function captionKids(n) {
+    var slotted = n.assignedNodes ? n.assignedNodes() : [];
+    return n.shadowRoot ? n.shadowRoot.childNodes : slotted.length ? slotted : n.childNodes;
+  }
+  function captionShown(n) {
+    if (n.nodeType !== 1 || /^(script|style|template|noscript|svg)$/i.test(n.tagName)) return false;
+    var css = getComputedStyle(n);
+    return css.display !== "none" && css.visibility !== "hidden";
+  }
+  // The separate runs of words shown in and under a node (two are enough: more than one is a box, not a label). A
+  // button's words are not a caption.
+  function captionRuns(n, top, out) {
+    if (out.length > 1) return out;
+    if (n.nodeType === 3) {
+      if (/[\p{L}\p{N}]/u.test(n.nodeValue)) out.push(captionText(n.nodeValue));
+      return out;
+    }
+    if (!captionShown(n) || (!top && (/^button$/i.test(n.tagName) || n.getAttribute("role") === "button"))) return out;
+    var kids = captionKids(n);
+    for (var i = 0; i < kids.length; i++) captionRuns(kids[i], false, out);
+    return out;
+  }
+  // The one run of words right beside the value: before it, else after it. Never a box holding more than that run.
+  function captionOf(el) {
+    if (!captionRuns(el, true, []).length) return "";
+    var up = function (n) { return n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null; };
+    for (var n = el, p = up(el), hops = 0; p && hops < 8; n = p, p = up(p), hops++) {
+      if (/^(body|html|h[1-6])$/i.test(p.tagName)) return "";
+      var kids = Array.prototype.slice.call(captionKids(p));
+      var at = kids.indexOf(n);
+      if (at < 0) return "";
+      var beside = [];
+      for (var side = -1; side <= 1; side += 2) {
+        for (var i = at + side; i >= 0 && i < kids.length; i += side) {
+          var sib = kids[i];
+          var runs = captionRuns(sib, false, []);
+          if (runs.length) { beside.push([sib, runs]); break; }
+          // An empty box like the value's own is an empty field: the words past it belong to it, not to this value.
+          if (side < 0 && (sib.tagName === n.tagName || sib.tagName === el.tagName) && captionShown(sib)) return "";
+        }
+      }
+      if (!beside.length) continue; // a wrapper that adds nothing
+      for (var b = 0; b < beside.length; b++) {
+        var words = beside[b][1][0];
+        if (beside[b][1].length === 1 && !/^h[1-6]$/i.test(beside[b][0].tagName) && words.length <= 40
+            && words.split(" ").length <= 4 && /\p{L}/u.test(words) && !/\d/.test(words)) return words;
+      }
+      return "";
+    }
+    return "";
+  }
+  // How often the words stand on their own on the page, titles and buttons aside. A field can be empty here while another
+  // record's same field is not, so words that are there twice name nothing. A page too big to read counts as many.
+  function captionCount(want) {
+    var hits = 0, seen = 0;
+    var walk = function (n) {
+      if (++seen > 20000) return;
+      if (n.nodeType === 3) {
+        if (captionText(n.nodeValue).toLowerCase() === want) hits++;
+        return;
+      }
+      if (!captionShown(n) || /^(button|h[1-6])$/i.test(n.tagName) || n.getAttribute("role") === "button") return;
+      var kids = captionKids(n);
+      for (var i = 0; i < kids.length; i++) walk(kids[i]);
+    };
+    walk(document.documentElement);
+    return seen > 20000 ? Infinity : hits;
+  }
+  var want = captionText(wanted).toLowerCase();
+  if (!want || !els.length) return [];
+  // null = it cannot be told which: the words are there twice, or there are more elements than can be checked.
+  if (els.length > 2000 || captionCount(want) > 1) return null;
+  var out = [];
+  for (var i = 0; i < els.length; i++) if (captionOf(els[i]).toLowerCase() === want) out.push(i);
+  return out;
+}
+
 // How many lists the rows sit in (distinct parents). A row bound by its place ("always the first result") is taken only
 // from a selector that is exactly one list on the page: two lists would make "the first" a guess.
 function rowListCount(rows) {
@@ -1678,6 +1771,7 @@ module.exports = {
   rowsHoldingWholeValue,
   rowsContainingValue,
   rowListCount,
+  elementsCaptioned,
   elementDepth,
   countTextEnding,
   countTextOccurrences,
