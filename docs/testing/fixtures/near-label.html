@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Near-match fixture</title>
+<style>body{font-family:sans-serif;margin:48px}label,input{display:block;margin:6px 0 16px;font-size:16px}button{padding:10px 24px;font-size:16px}</style>
+<!-- MR1 substitute (SYNTHETIC): the first label comes from near-label.txt, if that file exists, read before the box is drawn. -->
+<form id="f" onsubmit="event.preventDefault(); document.getElementById('done').textContent = 'Sent for ' + a.value + ' of ' + b.value;">
+  <div id="l1">Your name</div>
+  <input id="a" type="text" aria-labelledby="l1" autocomplete="off">
+  <div id="l2">Your city</div>
+  <input id="b" type="text" aria-labelledby="l2" autocomplete="off">
+  <button type="submit">Send</button>
+</form>
+<p id="done"></p>
+<script>
+  const r = new XMLHttpRequest();
+  r.open("GET", "near-label.txt?" + Date.now(), false);
+  r.send();
+  if (r.status === 200 && r.responseText.trim()) document.getElementById("l1").textContent = r.responseText.trim();
+</script>

@@ -16,7 +16,7 @@ public class W { [DllImport("user32.dll")] public static extern bool SetProcessD
 Add-Type -AssemblyName System.Windows.Forms
 # Safety: never type or click into another program. Anything but 'focus'/'move'/'ensure' needs a Studio window in front
 # (its main window, or one of its own pop-ups such as an open select list).
-if ($op -in 'click','rclick','drag','type','key') {
+if ($op -in 'click','ctrlclick','rclick','drag','type','key') {
   $fgPid=0; [W]::GetWindowThreadProcessId([W]::GetForegroundWindow(), [ref]$fgPid) | Out-Null
   $mine=@(Get-Process electron -ErrorAction SilentlyContinue | % { $_.Id })
   if ($mine -notcontains $fgPid) { Write-Output 'ABORT: Studio is not in front'; exit 3 }
@@ -26,6 +26,7 @@ switch ($op) {
  'focus' { $h=(Get-Process electron | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle; [W]::ShowWindow($h,9)|Out-Null; [W]::keybd_event(0x12,0,0,0); [W]::SetForegroundWindow($h)|Out-Null; [W]::keybd_event(0x12,0,2,0) }
  'move' { [W]::SetCursorPos([int]$a,[int]$b) | Out-Null }
  'click' { [W]::SetCursorPos([int]$a,[int]$b) | Out-Null; Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,0); Start-Sleep -Milliseconds 80; [W]::mouse_event(4,0,0,0,0) }
+ 'ctrlclick' { [W]::SetCursorPos([int]$a,[int]$b) | Out-Null; Start-Sleep -Milliseconds 150; [W]::keybd_event(0x11,0,0,0); try { [W]::mouse_event(2,0,0,0,0); Start-Sleep -Milliseconds 80; [W]::mouse_event(4,0,0,0,0); Start-Sleep -Milliseconds 120 } finally { [W]::keybd_event(0x11,0,2,0) } }
  'rclick' { [W]::SetCursorPos([int]$a,[int]$b) | Out-Null; Start-Sleep -Milliseconds 150; [W]::mouse_event(8,0,0,0,0); Start-Sleep -Milliseconds 80; [W]::mouse_event(16,0,0,0,0) }
  'drag' { [W]::SetCursorPos([int]$a,[int]$b) | Out-Null; Start-Sleep -Milliseconds 150; [W]::mouse_event(2,0,0,0,0); foreach($i in 1..8){ [W]::SetCursorPos([int]$a+30*$i,[int]$b+10*$i) | Out-Null; Start-Sleep -Milliseconds 40 }; [W]::mouse_event(4,0,0,0,0) }
  'type' { [System.Windows.Forms.SendKeys]::SendWait(($a -replace '([+^%~(){}\[\]])','{$1}')) }

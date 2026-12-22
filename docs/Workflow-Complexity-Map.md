@@ -33,7 +33,7 @@ Create these once, with a throwaway email address and no real data. The "Account
 | **GitHub** | A throwaway GitHub account and an empty test repository. A second account is needed for D2. | Free |
 | **SF** | A Salesforce Developer Edition org (developer.salesforce.com/signup) | Free |
 | **Jira** | An Atlassian Cloud free site with Jira | Free |
-| **Shopify** | A development store from a Shopify Partner account | Free |
+| **HubSpot** | A free HubSpot CRM account | Free |
 | **Stripe** | A Stripe account, used in **test mode** only | Free |
 | **ServiceNow** | A personal developer instance (developer.servicenow.com); it goes to sleep when idle | Free |
 | **Notion** | A free Notion workspace | Free |
@@ -115,7 +115,7 @@ Two rules apply at every level:
 | **E2** | Search a catalogue by title and read each result's availability | Open Library | None | R0 | One input, read a list |
 | **E3** | Create a repository with a README | GitHub | GitHub | R1 | A few pages, saved sign-in; delete it afterwards |
 | **E3** | Create a ticket with title, description and label | Jira Cloud (free plan) | Jira | R1 | A few pages; the ticket can be closed |
-| **E3** | Create a draft product with title, price and description | Shopify development store | Shopify | R1 | A few pages; saved as a draft |
+| **E3** | Create a contact with name, email and job title | HubSpot free account | HubSpot | R1 | A few pages; one record saved |
 
 ### Medium: the page reacts, and the target depends on data
 

@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>QA session demo: reports</title>
+<script>if (!document.cookie.includes("qa_session=1")) location.replace("login.html");</script>
+<h1>Reports</h1>
+<form onsubmit="event.preventDefault(); document.getElementById('out').textContent = 'Note stored for this report';">
+  <label>Report note <input id="note" name="note" autocomplete="off"></label>
+  <button type="submit">Keep note</button>
+</form>
+<p id="out"></p>

@@ -7,42 +7,324 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 
 - Shopify is removed. HubSpot is used instead.
 - The owner has signed in to many applications. Where a case needs an application that is not signed in, another application that fulfils the same testing purpose is used. Each substitution is written in the table below and in the final report.
+- 2026-12-22: the owner asked that a record click check only the group's Google sign-in. Any other application that is missing or expired is signed in to inside the recording browser, and that sign-in is kept for the application when the recording is finished (built: `google_needing_sign_in`, `start_ready`; a test or run still asks for a sign-in the run bucket does not hold). New workflow and the group page no longer stop on another app. Needs a restart of the dev stack; not yet tried against the live sites.
 
 ## Cases
 
 | Id | Case | Site | Sign-in | Latest | Round | Bug |
 |---|---|---|---|---|---|---|
-| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | not run | | |
-| MW1b | M1 event with pickers and guest suggestions (invite nobody) | Google Calendar | Google | not run | | |
-| MW1c | M1 date range and dependent filters, export | Google Analytics demo account | Google | not run | | |
-| MW2a | M2 find one issue across many pages | GitHub, large public repository | none | not run | | |
-| MW2b | M2 find an account, open in a new tab, copy a field | Salesforce | Salesforce | not run | | |
-| MW2c | M2 find one sender in a long inbox, download attachment | Gmail | Google | not run (sender not agreed) | | |
-| MW3a | M3 one issue per spreadsheet row | GitHub, test repository | GitHub | not run | | |
-| MW3b | M3 one lead per spreadsheet row | Salesforce | Salesforce | not run | | |
-| MW3c | M3 star count of every repository in a list | GitHub, public pages | none | not run | | |
-| MR1a | "Your name" becomes "Your full name" | Google Forms | Google | not run | | |
-| MR1b | "Phone" becomes "Phone number" | Salesforce | Salesforce | not run | | |
-| MR1c | "Story points" becomes "Story point estimate" | Jira Cloud | Jira | not run | | |
-| MR2a | "Yes, definitely" becomes "Yes, absolutely" | Google Forms | Google | not run | | |
-| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | not run | | |
-| MR2c | "good first issue" becomes "good-first-issue", unwatched | GitHub | GitHub | not run | | |
-| MR3a | Session ends mid run | GitHub | GitHub | not run | | |
-| MR3b | Session ends after a short idle | Salesforce | Salesforce | not run | | |
-| MR3c | Signed out by another tab | Google | Google | not run | | |
+| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (test run, round 2: step 13 date, MD-04) | 2 | MD-04, MD-21 |
+| MW1b | M1 event with pickers and suggestions (invite nobody) | Google Calendar | Google | FAIL (test run, round 2: step 4 date, MD-04) | 2 | MD-04 |
+| MW1c | M1 date range and dependent filters, export (substitute: AMFI NAV history) | amfiindia.com | none | FAIL (test run, round 2: step 7 suggestion pick, MD-22) | 2 | MD-22, MD-02 |
+| MW2a | M2 find one issue across many pages | GitHub, large public repository | none | FAIL (test run) | 1 | MD-09, MD-10, MD-01 |
+| MW2b | M2 find an account, open in a new tab, copy a field | Salesforce | Salesforce | FAIL (test run) | 1 | MD-11, MD-12 |
+| MW2c | M2 find one sender in a long inbox, download attachment | Gmail | Google | BLOCKED (sender not agreed; no mail sent or read) | 1 | |
+| MW3a | M3 one issue per spreadsheet row | GitHub, test repository | GitHub | PASS (3 rows run, 1 left out, issues checked and deleted) | 1 | |
+| MW3b | M3 one lead per spreadsheet row | Salesforce | Salesforce | BLOCKED (Salesforce sign-in for runs ended; no list row ran) | 1 | MD-13, MD-15 |
+| MW3c | M3 star count of every repository in a list | GitHub, public pages | none | FAIL (test run) | 1 | MD-14 |
+| MR1a | "Your name" becomes "Your full name" | Google Forms (throwaway form `QA-MD-MR1a`) | Google | BLOCKED (base workflow passed; the rename is the owner's edit) | 1 | |
+| MR1b | "Phone" becomes "Phone number" | Salesforce | Salesforce | BLOCKED (recorded, tested, approved; runs are not signed in; then the owner's rename) | 1 | |
+| MR1c | "Story points" becomes "Story point estimate" (own field `QA-MD Story points`) | Jira Cloud | Jira | FAIL (test run) | 1 | MD-16 |
+| MR2a | "Yes, definitely" becomes "Yes, absolutely" | Google Forms (throwaway form `QA-MD-MR2a`) | Google | BLOCKED (base workflow passed, watched and on a schedule; the rename is the owner's edit) | 1 | MD-18 |
+| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | BLOCKED (recorded, tested, approved; runs are not signed in; then the owner's rename; the unchanged API name may let the run find the option without a near match) | 1 | |
+| MR2c | "good first issue" becomes "good-first-issue", unwatched (own label `QA-MD-good first issue`) | GitHub | GitHub | BLOCKED (base workflow passed, on a schedule and watched; the rename is the owner's edit) | 1 | MD-19, MD-01 |
+| MR3a | Session ends mid run | GitHub | GitHub | BLOCKED (break not run: it signs GitHub out for later runs; to be run last) | 1 | |
+| MR3b | Session ends after a short idle | Salesforce | Salesforce | BLOCKED (the timeout is the owner's admin change; runs are not signed in) | 1 | |
+| MR3c | Signed out by another tab | Google | Google | BLOCKED (break not run, to be run last) | 1 | |
 
 ## Substitutions
 
-None yet.
+- **MW1b, guest suggestions.** The guest box was not used, because its suggestions are the owner's real contacts. The Location box was used instead: it suggests public places as you type and mails nobody.
+- **MW1c, Google Analytics demo account.** The signed-in Google account has no Analytics account: the site opens its "Welcome / Start measuring" setup, which needs terms to be accepted. Nothing was accepted. HubSpot was looked at next and rejected: its export box says "Send to" the owner's address, so every export sends mail. The case uses the NAV History page of the Association of Mutual Funds in India instead (public, no sign-in): the scheme list depends on the chosen fund, there is a from and to date, and the result exports to Excel.
+- **MW2b, sample accounts.** This Salesforce org has no sample accounts: All Accounts holds only four test accounts from earlier testing. The case uses "QA13 Beta", "QA13 Alpha" and "QA13 Alpha West" (the last two share words, which is a harder pick). Nothing in Salesforce was changed.
+- **MR1c, the field to rename.** The Jira site has no "Story points" field. A throwaway number field "QA-MD Story points" was added to the Task work type of space KAN.
+- **MR1, local substitute (SYNTHETIC, `MR1fx`).** The owner's renames are not made yet, so the same rename was run once on a local page (`fixtures/near-label.html`, "Your name" becomes "Your full name"). Both halves were right: the unwatched scheduled run stopped at step 2 with nothing clicked (score 0.56), and the watched run asked "Is this the right one?" with "Your full name" and "None of these"; "None of these" was pressed. No AI. This is not a pass of MR1a, MR1b or MR1c (`evidence/MD-DEV/MR1fx-run2-changed.log`, `QA-MD-MR1fx-watched-ask.png`).
+- **MR2c, the label and the page.** The renamed label is an own one, `QA-MD-good first issue`, so the repository's default label is left alone. The workflow opens it from the side panel of issue #24. Two other routes were tried first: the Labels page (its list did not load in two Studio tests, MD-19) and the chip on the issues list (test and approve passed, but the recording held typing the person never did, MD-01, and the run then needed a recovery step without AI, `dismiss-overlay`; `evidence/MD-DEV/MR2c-run3-run-record.jsonl`).
+
+- **No "yes before it" in MR2a and MR2b (deviation from the case notes).** Every step that cannot be undone should get the person's "Yes, go ahead". Because of MD-18 the MR2a (send the form) and MR2b (Save) builds were answered "No, just do it", so that they can be scheduled. Throwaway data only. `MR1a.mjs` and `MR1b.mjs` were changed the same way and not run since.
+
+## MR3 (lost session)
+
+- **MR3a, what the code does (read, not run).** Deleting cookies in a run's page is not written back to the saved run sign-in: a run's views use their own in-memory storage, and the sign-in file is written only after a person signs in (`browser.js`: `_persistSession` is called by the one-time migration, `saveReAuthState` and `beginInteractiveAuth` only). The recording sign-in is a separate store. Two things would still hurt it. (1) A run that meets a sign-in page marks that saved sign-in expired until the person signs in again (`captureReAuth`, `authCache.markExpired`, read by the pre-run check and by the sign-in status), so every later GitHub run would wait for the owner. (2) A watched run waits on the sign-in page; pressing "Done" there, or that page moving to a non-sign-in address, would save the signed-out page over the good sign-in (`server.js`, sign-in park, `saveReAuthState`). Because of (1) the break was not run. No runtime state file was edited to get round it.
+
+## Round 2 (2026-12-22, new build, all three recorded again from scratch)
+
+| Earlier bug | MW1a | MW1b | MW1c |
+|---|---|---|---|
+| MD-01 page-written text recorded as typing | gone (19 events: type "Mumbai", pick, type "Delhi", pick; no "Mumbai, Maharashtra" or "Wed, Jan 20" typing) | not seen before, none now | gone (no "SBI Mutual Fund" or full scheme typing; 18 events) |
+| MD-03 dropdown cut at 60 | n/a | gone (start-time list has all 96 choices and the recorded 3:00pm) | n/a |
+| MD-05 half-typed years | n/a | n/a | gone (one date pick per box: 2026-11-02, 2026-11-13) |
+| MD-06 two lists both "Select" | n/a | n/a | gone (the box is found as "Select Mutual Fund"; no internal id shown; no input asks for it) |
+| MD-07 "always the same" keeps inputs | n/a | gone (only the title is an input) | gone ("No inputs - runs the same every time") |
+| MD-15/16 box naming | n/a | the title input is named from its label ("add_title") | n/a; the scheme and date boxes are not inputs |
+| MD-04 date step | came back: step 13 (see MD-04) | came back: step 4 | n/a |
+
+Script changes (test tools only): the build wait is 900 s (it was 420 s and one build needed longer); new answer wordings added to `choices` of MW1a ("Always that date", "Same date every time") and MW1b ("The same date every time"); `lib.mjs` presses "Test it" again when the first press opens nothing.
+None of the three scripts has been replayed to the end, because every case failed at its test run.
 
 ## Bugs
 
+### MD-18 A workflow that asks for a yes first cannot be scheduled, and the reason given is about an AI agent
+
+- **Happened:** In MR2a the build asked "Should someone say yes before it happens?" and the answer was yes. Saving a schedule for the approved workflow was refused: '"qa-md-mr2a-attend-option-renamed-..." has a step that an AI agent has to carry out, so it can't run on a schedule. Run it from a chat instead.' The workflow has no AI step: only the yes-or-no question.
+- **Expected:** Either the schedule is saved and the run stops at the question, or the refusal says in plain words that this workflow asks for a yes first. The internal folder name should not be shown.
+- **Evidence:** `evidence/MD-DEV/MR2a-approval-first-cannot-be-scheduled.png`, `MR2a-run1-confirm-first.log`.
+- **Cause (from the code):** the yes-or-no question is built as an agent step, so the manifest says `uses_agent: true`, and `runtime/app/server.js` (`create_schedule`) refuses every such workflow without looking at whether the step only asks for a yes.
+- **Fix:** 2026-12-20. Cause confirmed. The refusal now tells a "yes first" step from a part an AI carries out and names the workflow by its given name, never the folder name: '"<name>" asks for your yes before one of its steps, so someone has to be there when it runs. It can't be put on a schedule. Run it yourself when you want it done.' Which workflows may be scheduled is unchanged (`docs/TRD.md`: every agent step is refused); whether this one should be schedulable is asked in WAITING-FOR-OWNER row 28. Tests: `runtime/test/unit/test_schedule_refusal.js`; also checked once on the real engine with a temporary made-up pack (nothing saved).
+- **Status:** fixed (the wording), not retested in the app. **It also affects MR1a and MR1b:** their approved workflows answered yes (`uses_agent: true` in both manifests), so their unwatched half cannot be scheduled. Before those renames are checked, record them again with "No, just do it" first in the script's `choices`.
+
+### MD-19 GitHub's Labels page does not load its list in a Studio test
+
+- **Happened:** Two separate builds of "open the Labels page, press a label" failed their test with "What this step needs to click or fill wasn't found on the page". The test page showed GitHub's "Oops we could not load the labels". The same page loaded in the recording browser both times, and in the Operations group page's GitHub tab.
+- **Expected:** The page loads in a test as it does while recording.
+- **Evidence:** `evidence/MD-DEV/MR2c-run1-labels-not-loaded.log`, `MR2c-run1-test-failed.png`, `MR2c-run2-labels-not-loaded.log`; dev sandbox `recovery.log`, runs `r_mxvf2w0y_pq07m` and `r_mxvf9bfy_8284i`.
+- **Cause:** not investigated. It may be the site and not Conxa.
+- **Fix:** not made.
+- **Status:** open.
+
+#### MD-01 seen again (MR2c)
+
+On GitHub's issues list the page's own `is:issue state:open` was again recorded as typing and built two extra steps.
+
+### MD-08 (sign-ins) - A removed application comes back
+Happened: the orchestrator removed Shopify from the Operations group with the app's Remove button. The app confirmed it, and a later sync put Shopify back as "Not signed in", which blocks New workflow on the group page.
+Expected: either the app does not offer Remove to someone who may not remove, or it says that only the admin can remove it.
+Evidence: `PUT /groups/{id}/apps` answers 403 `admin_only_remove` for an app sign-in; `shared_google.pull_group_apps` then adds the app again.
+Cause: the app removes the application only on this computer.
+Fix: 2026-12-20. For a group the company shares, the app's "…" menu now says "Only your admin can remove this application." in place of Remove, and the backend refuses the removal too (`admin_only_remove`). The practice group, which is on this computer only, still allows Remove. Not covered: the "No" answer on the "did you sign in" card, and the website has no screen yet where the admin can remove one (TODO BUILD-131).
+Status: fixed, not retested in the app. For this run Shopify was removed on the local dev cloud as admin.
+
+### MD-01 Text the page puts into a box is recorded as typing by the person
+
+- **Happened:** After a suggestion or a calendar day was pressed, the recording holds extra "type" events the person never did: "Mumbai, Maharashtra" and "Mumbai" after picking the city, "Wed, Jan 20" twice into Departure, "SBI Mutual Fund" and the full scheme name after picking them. They compile into extra "focus" and "type" steps. MW1a's test stopped at one of them (step 8, "Focus where else", two boxes tied).
+- **Expected:** A step comes only from something the person did (CLAUDE.md, Compile).
+- **Evidence:** `evidence/MD-DEV/MW1a-recorded-events-and-failure.txt`, `MW1c-recorded-events-and-failure.txt`. All have no `origin`, so they count as the person's.
+- **Cause (likely, not proven):** `recorder/bridge.js` `emitEditableChange` only asks whether the person ever pressed or typed in that box. It has a `_pressing` guard for a list that fills the box, but that only holds while the press lasts. These fills seem to arrive afterwards, at `focusout` or a late flush, so the guard misses them. Seen in 8 of 8 MW1a recordings and in the one MW1c recording; not in the 3 MW1b recordings. EZ-31 in the Easy log was about the same kind of page-made change (a box the page emptied).
+- **Fix:** the recorder (`recorder/bridge.js`) records a box's value only if the person has not acted elsewhere since they last edited it (`_pageWrote`). Keys that change no text no longer engage a box, so the Alt press the test driver makes to bring the window forward records nothing. Tests: `test_recorder_bridge_js.py::test_md_01_*`. Not checked: Chrome's own autofill in the recording window. A page button that itself fills a box (a paste button, a microphone) is now recorded as the press only.
+- **Seen again (MW2a):** GitHub put the query back into the search box after Enter, which built two extra steps ("click into the search box again" and "type it again"), and the page's own `is:issue state:open` was recorded as typing (`evidence/MD-DEV/MW2a-recorded-events-and-failure.txt`, events 1 and 7).
+- **Status:** fixed, not retested.
+
+### MD-02 The first press of "Run test" started nothing (seen once, not confirmed)
+
+- **Happened:** The script pressed "Run test" while Conxa was still writing a "Following up on what you told me earlier" reply. No test started in 5 minutes and the card stayed open. A second press later started it. No message was seen.
+- **Expected:** The press starts the test, or says why not.
+- **Evidence:** `evidence/MD-DEV/MW1a-run7.log`, `MW1a-run-test-card-not-started.png`.
+- **Cause (from the code and the saved thread, 2026-12-22):** the press was refused, not lost. While a typed or follow-up message is answered the backend holds `replying` (`handlers/conversation.py::cmd_thread_turn`), the lifecycle then takes `test` away (`lifecycle.py`), and `flow_test_prepare` / `flow_test_run` refuse with `not_allowed_now` (`_require_allowed`). The only sign was a toast reading "Not yet — ready to test." (the lifecycle's own note), and the "Run test" button stayed live. The follow-up of MW1c's saved thread (`workflows/cd8863ba…/thread.jsonl`): summary card 14:46:58, hidden follow-up message 14:47:00, replies 14:47:03 and 14:47:18, test card 14:47:29 — a test is refused for about 20 s after the summary card shows "Test it".
+- **Fix (2026-12-22, round 3):** the lifecycle's note while replying now says why ("the reply is still being written and may suggest a change"), so the refusal reads right; the "Run test" button is disabled with that note beside it until the reply is in (`TestCards.tsx::TestInputsCard`). After the reply flag is cleared the backend sends one more `thread_turn` event (`status: "settled"`, `handlers/conversation.py::cmd_thread_turn`), because "finished" goes out while the flag is still set and the screen could keep the button off. The rule itself (no test while a reply may bring a change) is unchanged. Tests: `test_lifecycle_rebuild_and_expiry.py::test_md_02_*`, `test_conversation_handlers.py::test_md_02_*`. **Not proven live:** this fits the log and the thread times, no run shows the toast. A live run should capture the toast text (or the `not_allowed_now` error in the backend log) at the first press. The summary card's "Test it" still vanishes (not disabled) while a reply is written, and a press in the first 2 s before the follow-up starts is refused with the new message. The test helper must wait for an enabled button, or press again once the reply is in.
+- **Status:** fixed (cause from code, not seen live), not retested. **Seen again 2026-12-22 (MW1c, 2 of 2 builds):** the first press of "Test it" opened nothing; the second press opened the test card at once (the follow-up chat message was still being written, as before). The helper now presses again after 25 s (`MW1c-round2a-test-it-no-open.log`).
+
+### MD-03 A dropdown with more than 60 choices loses the rest, the recorded one included
+
+- **Happened:** Calendar's start-time list has 96 entries. The recorded time was 3:00pm, the 61st. The test card's "Start time" box lists 12:00am to 2:45pm only, is empty, and is required. No time from 3:00pm on can be chosen.
+- **Expected:** The list holds the recorded value and every choice.
+- **Evidence:** `evidence/MD-DEV/MW1b-test-card-start-time-list.png`; the card showed 61 options (60 and a blank), no "3:00pm", value empty.
+- **Cause:** `conxa-builder/python/conxa_compile/recorder/bridge.js` line 1595, `_CHOICE_OPTIONS_MAX = 60`, applied with `slice(0, ...)` at lines 1683, 1715 and 1739.
+- **Fix:** the recorder keeps up to 500 choices (a press on a 1000-item list cost 0.5 s) and always the chosen ones. The empty value came from the same cut: the picked option was not in the kept list. A list longer than 500 still offers only the kept ones. Tests: `test_md_03_*`.
+- **Status:** fixed, not retested.
+
+### MD-04 The date step on Google Calendar fails
+
+- **Happened:** With Start time set by hand to 2:00pm, the test stopped at step 4, "Open the calendar for the start date" (`date_pick`, 18 Jan 2027): "This step sent its data to the app, but the result it showed when it was recorded didn't appear." No event was saved.
+- **Expected:** The date is set and the run goes on.
+- **Evidence:** run `r_mxv406br_fwpav` in the dev sandbox `recovery.log` (`outcome: failed, reason: unconfirmed, sent_data: true`). The step was compiled with strategy `typed_first`.
+- **Cause:** not established (looked 2026-12-20). Known: the step holds no date format ("Jan 18, 2027" is not read by `date_picker.py::_infer_display_format`), so the run does not type the date and works the calendar. The calendar opened and stayed on December 2026 with the box still "Dec 20, 2026", about 3 s after the step began (one 2.5 s wait). The step's selectors (`#c100 > div.iGiNKd.cPMh0b > …`) match the recorded page in all three recordings, but no recording holds the calendar as first opened and the run saved no page. Possible, none proven: the popup's generated id `c100` differs in the run; the class `cPMh0b` is only there after the month moves; the "Next month" press did not land. "Sent its data" hid the real error. MD-01, 03, 05 and 06 do not touch this path.
+- **Fix:** none for the date itself. The local run log now keeps the real error beside `action-sent-request` (`runtime/app/run.js`).
+- **Captured 2026-12-22 (round 2, see below):** the step looks for the date popup by an id the page makes up on every load, so it is never there in a run.
+- **Next live run must capture (asked before, now done):** the `recovery_skipped` line's `error` in the sandbox `recovery.log` (which part was waited for). With the calendar freshly opened in the run's browser, and again after "Next month": the popup wrapper's `id`, and the month box's `class` and `data-month`.
+- **Round 2 (2026-12-22), the capture asked for above:**
+  - MW1b run `r_mxyrol98_20rge`, step 4, `recovery_skipped` `error`: `locator.waitFor: Timeout 2500ms exceeded ... waiting for locator('#c98 > div.iGiNKd.cPMh0b > div.Q4y17 > span.mkaajd').first() to be visible` (`evidence/MD-DEV/MW1b-round2-recovery.log`).
+  - Live Calendar, `tools/medium/capture-md04.mjs` (`evidence/MD-DEV/MW1b-md04-capture.txt`): the popup wrapper is `div#c44.gHQcAb` inside `#xStDaRo`. The month box is `div.iGiNKd.cPMh0b` and it has that class and `data-month="20261222"` as soon as the popup opens, and `data-month="20270101"` after "Next month" (so the class is not "only there after the month moves"). The only wrapper id seen: `c44` now, `c98` in the recorded step, `c100` in the first round.
+  - **Cause (now clear):** the step's selector starts with the page's generated id (`#c98 > ...`). It changes on every page load, so the run cannot find the popup; the run waits 2.5 s and fails. Nothing to do with the month moving.
+  - **Seen on Google Flights too (MW1a, run `r_mxyr1yrq_k8svt`, step 13):** the same error with `#ow19 > div.ZGEB9c.yRXJAe:nth-of-type(2) > ...` (`evidence/MD-DEV/MW1a-round2-recovery.log`). Both selectors keep a generated id, `selector_filters.py::is_framework_id` does not know the `cNN` and `owNN` shapes.
+  - Expected fix: do not start a step's selector at a generated popup id (`c\d+`, `ow\d+`); tie it to the date box that opened the popup or to the popup's role.
+- **Fix (2026-12-22, round 3, after three reviews):** none for the popup. Open, the date step stops safely; cause known: the popup is found by an id the page makes up on every load (`#c98`, `#ow19`). Three attempts at a run-time fallback (find the one new visible popup, look for its parts only below it) were each shown by review to be able to click a wrong element or day, so the fallback was taken out: the step fails with "could not wait for the calendar", as before. Review findings kept for the design task (BUILD-132 in `TODO.md`): a day clicked in the wrong month and reported OK when no heading was recorded; the recorded path matching a different widget that now owns the id; previous/next arrows and year/month lists found anywhere on the page; a regression against the old behaviour for ids that exist only while the calendar is open; the fallback always stopping when an earlier step had already opened the calendar. A safe fix needs the recorder to describe the popup by something steady and a calendar-level identity check that proves the right calendar. `is_dynamic_id` was not widened (a first try let `#root > div:nth-of-type(2) > button` through as a trusted id signal and changed hashes; `test_dynamic_id_rules_kept.py` pins the old rule). **Kept:** a year or month list that cannot be set, with no heading to read the month from, now stops the run instead of clicking the day in whatever month shows (`handlers.js::_driveDatePickerGrid`; test `runtime/test/unit/test_calendar_lists_fail_closed.js`, real Chromium). MW1a and MW1b still need a way to set these dates; do not claim they work.
+- **Status:** open (stops safely). FAIL of MW1a and MW1b.
+
+### MD-21 The video check failed once with "analysis_failed" (transient)
+
+- **Happened:** MW1a, one recording of 4 min 16 s: after saving, "Couldn't watch the recording. The video service couldn't read this recording (analysis_failed)." No questions came and the script waited 15 minutes for nothing.
+- **Expected:** a retry by itself, or a clear reason.
+- **Evidence:** the app text at 18:42; pressing "Retry" once worked and the build went on (`evidence/MD-DEV/MW1a-round2.log` is the later good run).
+- **Cause:** not investigated (video service or cloud side). Seen once in 7 recordings.
+- **Fix:** none. Status: open, needs a second sighting.
+
+### MD-22 A suggestion pick keeps a removed input and fails with "Input is empty"
+
+- **Happened:** MW1c: "Which of these change each time?" was answered "Nothing changes". The typing step became the fixed text "SBI" and the workflow has no inputs. The test then failed at step 7, "Pick the fund house from the narrowed list": `Input "select_mutual_fund" is empty, so no suggestion can be picked.` It stopped before anything else ran (44 s).
+- **Expected:** the pick looks for the recorded words "SBI" (or the step is built as a fixed pick).
+- **Evidence:** `evidence/MD-DEV/MW1c-round2-step7-hints.json`, `MW1c-round2-recovery.log`. The built step 7 has `handler_hints.suggestion_input = "select_mutual_fund"` and no `suggestion_text`, while `inputs.json` is empty and `entity_binding` is the literal "SBI". `runtime/app/handlers.js::suggestionWords` reads `inputs[suggestion_input]` first, finds nothing and has no recorded words to fall back on (the EZ-74 fallback is only used when `suggestion_input` is empty).
+- **Cause (from the saved pack):** giving up the input does not clear `suggestion_input` or set `suggestion_text` on the click that picks the suggestion. Fixing MD-07 (inputs removed) exposed it.
+- **Fix (2026-12-22, round 3):** `workflow_mutations.py::merge_skill_inputs`, the one door every input removal passes ("Nothing changes", "Always this one", Human Edit), now turns a pick whose input is gone into the recorded fixed words: `suggestion_input` is cleared. A pick straight after its typing step gets `suggestion_after_typed` (as EZ-74), so the words are read from that step when the package is built and a later edit of the typed text is followed; with another step between them the pick keeps the typing step's own fixed text, else the removed input's default; never both empty without the flag (`_fix_picks_of_dropped_inputs`; also inside branches, loops and popup choices). The real "Nothing changes" path first puts the text back and drops the typing step's `input_binding`, so an unbound fixed text counts as the removed input's own; the first version missed this and left both words empty (tested through `plan_answer` and `_apply_clarify_ops`: `test_compile_flow.py::test_md_22_*`). A click that follows typed words and finds none now stops the run in plain words instead of clicking the recorded option (`handlers.js` click), and the build refuses such a step so a runtime from before cannot pass it (`skill_package_builder_saved_skill.py::_follow_typed_pick`). The caller's own document is not changed. Test: `test_dropped_input_pick.py` (built from `MW1c-round2-step7-hints.json`). After review 3: only the nearest typing step before the pick counts (a text typed in another box, or in a sibling popup option, never leaks in); a pick whose typing step still says `{{input}}` is left alone; a short text or an email address is picked the same way whether or not another step sits between (the run needs exactly one matching option), and the build refuses only a pick with no words at all, with a message that says what to change. MW1c's saved workflow still carries the old hints: build it again from its recording, or answer "Nothing changes" again.
+- **Status:** fixed, not retested. FAIL of MW1c.
+
+### MD-05 Typing a year into a date box records the half-typed years
+
+- **Happened:** Typing 2026 into a date box recorded four date picks: 0002, 0020, 0202, 2026. The built workflow's test card was filled with "From date: 0002-11-02" and "To date: 0002-11-13".
+- **Expected:** One date, the finished one.
+- **Evidence:** `evidence/MD-DEV/MW1c-recorded-events-and-failure.txt`.
+- **Cause (likely):** the recorder's `change` path for date boxes sends every intermediate value, and the first one becomes the recorded value. Seen in the one MW1c recording that was saved, on both date boxes (six half-typed picks).
+- **Fix:** consecutive `date_pick` reports from one date box are merged and the last one is kept (`session.py::_should_merge_typing`), and a date box no longer records a `type` step as well. Tests: `test_md_05_*` in `test_recorder_bridge_js.py` and `test_recorder_tab_identity.py`.
+- **Status:** fixed, not retested.
+
+### MD-06 Two lists with different visible labels are both called "Select"
+
+- **Happened:** "Select Mutual Fund" and "Select Scheme" were both recorded as a box named "Select". On a fresh page the test stopped at step 5: 2 matches, margin 0.13, 0.15 needed. Steps were labelled with an internal page id, "r 375fiv5ualtb", and that id became an input the person is asked to fill in.
+- **Expected:** The visible label tells the two lists apart, and no internal name is shown to a person.
+- **Evidence:** `evidence/MD-DEV/MW1c-recorded-events-and-failure.txt`.
+- **Cause:** two. (1) The box's placeholder ("Select") came before its own tied label in the one name rule all three parts share. (2) The radio group had no legend, so its input was named after React's generated form-field name (`_R_ppfiv5ualtb_`).
+- **Fix:** 2026-12-20. A label tied to a form control now names it before title and placeholder (`identity_bundle.py`, `accessible_name.js`, `page_scripts.js`; fingerprint field `label_tied`). A pack built before is still compared by its old name (`resolver.js::liveName`). A framework's generated id names neither a choice nor a typed input (`selector_filters.py::is_framework_id`). Tests: `test_input_names.py`, the shared descriptor and name fixtures, `test_resolver.js`. **Not covered:** a radio group with no legend is now called "choice", not by a question found on the page.
+- **Status:** fixed, not retested. MW1c must be built again (a rebuild of the old recording is enough for both names).
+
+### MD-07 "Always the same" answers do not remove the inputs
+
+- **Happened:** In MW1b the person answered "Always use January 18, 2027 at 3:00pm" and "Nothing changes", and the location question "Always picks the same suggestion". The test card still asked for "Start time" and "Add location" (the title was rightly an input, marked while recording). The app then only proposed a change for the time, to apply by hand. In MW1c the person answered "Always this one" twice and "Nothing changes", and the test card still asked for the radio button choice and both dates.
+- **Expected:** What the person said is the same every time is not asked for again.
+- **Evidence:** the workflow threads of `QA-MD-MW1b calendar event 20261220002233` and `QA-MD-MW1c NAV history export 20261220004453` in the dev app.
+- **Cause:** found 2026-12-20 from the saved builds. An unticked value stays an input while anything still names it, and the removal is silent. (1) MW1b "Add location": the Save step's check names three values; each got its own patch carrying the whole check, so the last one put the others back. (2) MW1c radio: step descriptions ("Click {{…}}") named it, and every save writes the name back into them (`prose_binding.bind_prose`). (3) MW1c dates: a plain date box is a `date_pick` with no calendar, which the "which change" card never offered. (4) "Always this one" about the radio's label was not applied to the radio, a separate recorded event. MW1b "Start time" was MD-03 (the recorded choice was not kept, so it was not offered).
+- **Fix:** 2026-12-20. Reproduced (`conxa-cloud/tests/test_fixed_answers.py`). All fixed values are put back into a step together (`clarify._restore_ops`), a description no longer keeps an input, a plain date box is asked about, and "always this one" about a pressed label also fixes the control that press set. The two saved builds replayed through the real edit commands: MW1c is left with no inputs, MW1b with the title and the start time (MD-03, needs a new recording). "Always that date" and a test's "always what I recorded" had fault (1) too. **Not covered:** a free-text answer to a question the video check asked ("Always use January 18, 2027 at 3:00pm") is not itself turned into an edit; the "which change" card still starts with those values ticked.
+- **Status:** fixed, not retested. MW1b must be recorded again (MD-03). MW1c: build it again (MD-01 and MD-05 need the new recording for the extra typing steps).
+
+### MD-09 A search result whose title holds more than the typed words is not found, even with the recorded value
+
+- **Happened:** On GitHub "Listen for print dialog" was typed into the issue search and the result "[Feature] Listen for print dialog" was clicked. The test ran the search and stopped at step 8: "The row this step works on is not on the page." The row was on the page, the last of 14 results. No number was read. The chat also said it "couldn't make" the picked title change each run after the person answered "Different every time".
+- **Expected:** The click follows the one row that contains the input (CLAUDE.md, Compile, third exception).
+- **Evidence:** `evidence/MD-DEV/MW2a-recorded-events-and-failure.txt`, `MW2a-row-not-found.jpg`, `MW2a-run2.log`. Built step 8 binds the row with `identifier: "{{search_issues}}"`, `match: "whole"`, `confirmed: false`.
+- **Cause (likely, not proven):** the row is asked to show the typed words as a whole value, and the title has "[Feature] " in front. `build.py::_follow_searched_row`, which would set `match: "contains"`, skips a binding that already holds an input. Seen in one build. `template_identifier` alone would have kept the prefix (`[Feature] {{search_issues}}`), and the built binding holds a bare `{{search_issues}}`, so it came from somewhere else.
+- **Fix:** 2026-12-20. Reproduced. The row was bound to the typed words, then named for the input before the step that follows a searched row ran, so that step skipped it and the row was asked to show the words on their own. When the recorded row shows them only inside longer words, a click or read that can be undone now takes the one row containing the input (`build.py::_follow_searched_row`, `entity_binding.py::row_holds_only_inside`). A row follow is recorded with its typed words, so the second opinion's other rewrites are no longer lost when one follows (`follow_judgement`). **Not done, waiting for the owner (row 27 of `WAITING-FOR-OWNER.md`):** what the click looks for inside the row stays as recorded; changing it to "the thing that contains the input" is saved as `evidence/MD-DEV/MD-09-follow-clicked-words.patch`. **So today:** the recorded search finds its result again. A different search works only where the site gives result links a test id (GitHub's issue list does); elsewhere the step stops without clicking. The chat still says it "couldn't make" the picked title change after "Different every time". Tried with the real recorded step and the real resolver in Chromium on a copy of the list, not on GitHub. A step that cannot be undone still fails closed here.
+- **Status:** partly fixed, not retested; the rest is an owner decision. No new recording needed: build MW2a again.
+
+### MD-10 A value that was read is named after the nearest heading
+
+- **Happened:** The issue number was captured and then called "Repository navigation": the person is asked "Show \u201cRepository navigation\u201d to the user when it finishes?". In MW2b the phone number is called "Extracted value".
+- **Expected:** A name that says what was read, such as "Issue number" or "Phone".
+- **Evidence:** `evidence/MD-DEV/MW2a-run2.log`; built step 9 has `value: "repository_navigation"`.
+- **Cause:** not investigated.
+- **Fix:** 2026-12-20. Cause: the anchor "div" counts as a page part, so the section heading was used, and GitHub's was its hidden "Repository navigation". A menu's heading no longer names anything. A read named by nothing on the page takes the second opinion's step meaning ("read_issue_number" shows as "Issue number"): a judgement call that this is meaning the second opinion may write; it never changes how the value is found. Only words that name the field are taken, those in the section heading (not the page's own title) or in the element's class names ("issueNumberText"), so a record's name ("read_john_smith_phone") is never used; a meaning with any other word is dropped. A label or unit beside the value (MD-14) names it first.
+- **Status:** fixed, not retested. No new recording needed for MW2a.
+
+### MD-11 A search result opened in a new tab is replayed as the recorded record's address
+
+- **Happened:** The account "QA13 Beta" was searched and its link was Ctrl+clicked. The recording holds no click, only a move of the new tab to the record's address. The built workflow has "open a new tab" and "open `.../Account/001gL00002JnBYdQAN/view`". Every run would open QA13 Beta, whatever account name it is given.
+- **Expected:** The new tab opens the result found by the input, or the build asks or refuses. It must not read another record without saying so.
+- **Evidence:** `evidence/MD-DEV/MW2b-recorded-events-and-failure.txt` (built steps 5 and 6), and `MW2b-test-input-alpha-opens-beta.png`: a test with the input "QA13 Alpha" opened the tab "QA13 Beta | Account" and offered Beta's phone.
+- **Cause (likely):** `recorder/bridge.js` near line 3055 drops the press on purpose for Ctrl+click on a link and records the new tab by its address.
+- **Fix:** 2026-12-20. Ctrl/Cmd-click and middle-click on a link are recorded as a click marked "new tab" (`bridge.js`, `session.py`). The tab it opens counts as opened by the page, so the build adds no address step and drops the new tab's own redirects (`navigation_effects.py`). The click follows the searched words like any result click, and a run presses it with Ctrl (`handlers.js`). The click is never cleared away as "did nothing" or swapped for an address, and a test run's own new tab stays under the shield (`browser_panel.js`). Review follow-up: only web links without `download` count, a press the page cancels is dropped, the click counts as undoable only when the page recorded no effect, and an older engine refuses the workflow (`new_tab` capability). Tests: `test_new_tab_link_click.py` and cases in the recorder, runtime and app tests. **Not covered:** "Open link in new tab" from the right-click menu and Shift-click still record the recorded record's address; a link with `target=_blank` was not tried in the app; when several tabs are opened and only a later one is used, a run can bind the wrong one (tabs are matched in opening order).
+- **Status:** fixed, not retested. MW2b must be recorded again; the old recording holds no click.
+
+### MD-12 The step that reads a phone number looks for a link named after the recorded number
+
+- **Happened:** The phone "222-0002" was captured. The read step's target is `role=link[name="222-"]`. The test, run with the recorded account, stopped at step 7: \'No item matches "222-"\' and asked "Is this the right one?" under "Paused \u2014 a popup needs your decision", although there is no popup.
+- **Expected:** The value is read from the Phone field, whatever number it holds.
+- **Evidence:** `evidence/MD-DEV/MW2b-recorded-events-and-failure.txt`, `MW2b-test-paused-on-phone.png`, `MW2b-run3.log`.
+- **Cause:** not investigated. Seen with it: the read step's element description is empty, its second selector is `/a[1]` (the link is probably inside a shadow root), and its nearby words include Salesforce's "Sorry to interrupt ... CSS Error" box.
+- **Fix:** 2026-12-20. Cause: the trailing-count rule read "0002" of "222-0002" as a live count and kept "222-" (`identity_bundle.py::strip_volatile_count`); a count now has to leave words behind. And nothing recorded could find another account's number: the recorder now keeps the words beside the value ("Phone number") and a run finds the one value with them (see MD-14). Tried on a page built like the Salesforce field (label and value in shadow roots), not on Salesforce; if Salesforce puts other words inside the field's box, no words are kept and the step behaves as before.
+- **Status:** fixed, not retested. MW2b must be recorded again (also needed for MD-11).
+
+### MD-13 A list whose sign-in has ended does not stop, and says nothing while it waits
+
+- **Happened:** In MW3b the Salesforce sign-in used for runs had ended. Row 1 stayed "started" for about 11 minutes with the Salesforce login page in the app browser. The list screen showed only "0 of 4 finished ... still to run": no word about a sign-in. When that window was closed (the script's cleanup did it), row 1 failed with "The sign-in was not finished, so the run did not start" and the list went straight on to row 3, which waited for the same sign-in again. It ended only because "Stop after this row" was pressed and the window was closed. My applications still said Salesforce "Signed in" until its Check button was pressed (09:03), then "Could not confirm the sign-in".
+- **Expected:** The list says it is waiting for a sign-in, and a sign-in that is not finished stops the list at once (`run_list.py`: "the sign-in is gone ... The list stops at once").
+- **Evidence:** `evidence/MD-DEV/MW3b-list-waiting-on-salesforce-signin.png`, `MW3b-list-second-row-no-signin-message.png`, `MW3b-list-journal-signin.json`.
+- **Cause (from the code, not proven by a fix):** the row waits in the awaiting-sign-in loop of `computer_runtime.py`, which does not look at whether the run may wait, so a list row waits although the code's own comment says it never does. `computer_runtime.py` also marks this failure `kind: "sign_in"` with no `signed_out`; `run_list.py::Batch.step` stops only on `signed_out` or the kinds in `_WHOLE_LIST_FAULTS`, which do not hold `sign_in`. The list screen does not show the run log's waiting line.
+- **Fix:** 2026-12-20. Cause confirmed by test. A row still waits for the sign-in (the person pressed Run and is there), and the list screen now says "Waiting for you: sign in to Salesforce in the window on the right. The run carries on after." A sign-in that is not finished, or that ran out, stops the list at once: "Stopped at row N: you need to sign in to Salesforce. Sign in, then continue. Row N will not be tried again, so run it by itself if it is still needed." (Changed by MD-20: when the sign-in was missing before step 1, row N is not spent and the list carries on from it.) The other rows stay resumable. A sign-in that ends in the middle of a row no longer parks or restarts that row (`server.js`, `trigger !== "list"`); the row reports it and the list stops. Tests: `test_run_list.py::test_md_13_*`. **Not covered by a test:** the mid-row path in the engine, and the screen line itself (type check only). "My applications" still says "Signed in" until Check is pressed; not changed.
+- **Status:** fixed, not retested.
+
+### MD-20 A scheduled list with an ended sign-in uses up one row at every look
+
+- **Happened:** Found by reading the code while fixing MD-13, then reproduced in a test (not seen on screen). A scheduled or "when a new list arrives" list with nobody signed in stopped after one row, but each later look (every five minutes for arrivals) reopened the same list and marked one more row "did not finish" without running it, with a notice each time.
+- **Expected:** No row is spent while nobody is signed in. The list stops, says so once, and carries on after the sign-in. No row ever runs twice.
+- **Cause:** sign-ins are looked at before step 1, but `run_list.py::Batch.step` wrote every such row down as failed; the engine did not say whether any step had run, and `scheduled_list.py` reported every look as a new run.
+- **Fix:** 2026-12-20. The engine says `not_started` only where it refuses before the first step and the call carries on nothing earlier (`server.js`: the scheduled refusal, the sign-in wait and a launch refusal). Only with that word is the row taken back out of the journal; without it the row stays written down, as before, and if Conxa closes in between it reads "check by hand". The same sign-in stop is noticed and listed under Recent runs once (`nothing`), until a row runs again. This also means a watched list no longer loses the row when its sign-in window is closed. Tests: `test_scheduled_list.py::test_md_20_*`; the engine's answer was checked once on the real engine with a temporary made-up pack. **Limits:** a sign-in lost in the middle of a row still spends that one row; an app layer older than this fix spends rows as before.
+- **After review (2026-12-20, also MD-13 and MD-18):** a list's one yes now reaches a "confirm before" step met after a sign-in wait (an older bug: the row failed half done); a followed run records why it ended for a sign-in (`sign_in` in `get_execution_status`), so a second refusal stops the list too; a sign-in window that did not open is worded as that, not as the person's sign-in; the schedule refusal looks inside loops, branches and popup options. Tests in `test_scheduled_list.py`, `test_schedule_refusal.js`.
+- **Status:** fixed, not retested.
+
+### MD-14 A value that is read is found only by its place on the page
+
+- **Happened:** In MW3c the "799 stars" text on `octocat/linguist` was captured. The built step's only way to find it is a page position (`//div[1]/div[2]/.../span[1]/strong[1]`). On `octocat/git-consortium`, one repository further, it matched nothing and the test failed at step 5. The app had asked "I can only find the stars by its place on the page. Is it always in the same place?"; the person's natural answer, yes, leads to this failure. The steps before it (filter, open the repository named in the list) worked. The same build tested with the recorded value `linguist` passed, so the page width is not the cause.
+- **Expected:** The count is found by what stays the same ("stars"), on any repository's page.
+- **Evidence:** `evidence/MD-DEV/MW3c-run10.log`, `MW3c-test-failed.png`; dev sandbox `recovery.log`, run `r_mxv9yveu_ne1er`.
+- **Cause:** not investigated. Close to MD-12.
+- **Fix:** 2026-12-20. Cause: the recording kept nothing about the value but its place and its own digits. The recorder now keeps the one run of words right beside it ("stars"), never a box that holds more than those words. The build uses them when every other way to find it is a place or the value itself, and a run takes the one visible value with those words or fails (`bridge.js::captionOf`, `page_scripts.js::elementsCaptioned`, `resolution.js`). The words must stand only once on the page (titles and buttons aside), so an empty field never gives another record's value; a page with more elements than a run can check is refused. The "is it always in the same place?" question is not asked then. Limits: a unit that changes with the number ("1 star") fails; a value with no words beside it, or words that are on the page twice, stays found by place; if this record has no such field at all and one other place on the page shows the same words, that value is read; the words beside can still be a name in a list with no labels (a value that follows a customer's name), which then fails on another record. Tried on a page built like GitHub's, not on GitHub.
+- **Status:** fixed, not retested. MW3c must be recorded again.
+
+### MD-15 A box is named after its example text
+
+- **Happened:** The Salesforce new-lead email box became an input called "name example com", in the list screen.
+- **Expected:** "Email", the box's own label.
+- **Evidence:** `evidence/MD-DEV/MW3b-run6.log` (line "list fields").
+- **Cause:** the Salesforce label is tied to the box (`<label for>`), but inside a shadow root. `bridge.js` looked for it with `document.querySelector`, so it called the caption a guess, and a guessed caption loses to the placeholder.
+- **Fix:** 2026-12-20. The recorder reads the tied label from the box's own shadow root (`el.labels`, `getRootNode`); the runtime does the same for `aria-labelledby`. An example value ("name@example.com") never names an input (`input_binding.py`). Tests: `test_md_15_*` in `test_recorder_bridge_js.py`, `test_input_names.py`.
+- **Status:** fixed, not retested. A rebuild of the old recording gives the name "email"; record MW3b again for the box to be found by "Email".
+
+### MD-16 A number box with no label is named after its own value, and the run types "{{92323}}"
+
+- **Happened:** In MR1c the number 92323 was typed into the story points box of Jira's Create window and marked as changing each run. The built workflow has the step `type {{92323}}` but no input called 92323: the test card asked only for the ticket summary. The test stopped at "Type into \u201c92323\u201d" with "Cannot type text into input[type=number]": the run typed the braces themselves. In a text box it would likely write "{{...}}" into a real record (not tried). The step's name shows the recorded number to the person.
+- **Expected:** The box is named by its field ("Story points"), the value is an input on the test card, and a placeholder with no input never reaches a page.
+- **Evidence:** `evidence/MD-DEV/MR1c-number-box.txt`, `MR1c-test-failed-number-box.png`, `MR1c-run2.log`.
+- **Cause:** the number "pill" beside the box shows what is typed, and the recorder took that text as the box's caption. The name `92323` starts with a digit, so it was no valid placeholder: it was left off the input list and the runtime typed the braces.
+- **Fix:** 2026-12-20. Nearby text that repeats what the box holds is never its caption, and no further text is guessed for it (`bridge.js`). Every input name made from page words is a valid placeholder or is not used (`input_binding.py::input_name`, also used for choices and lists). A typing step whose whole value is an unfillable `{{...}}` stops and types nothing (`interpolate.js::typedText`). Tests: `test_md_16_*`, `test_input_names.py`, `test_interpolate.js`. **Not covered:** the box is called "number", not "Story points": the page ties no words to it. The build's second opinion may rename a made-up name like this one; that was not tried.
+- **Status:** fixed, not retested. A rebuild of the old recording already stops the braces being typed (the input becomes "number"); MR1c must be recorded again so the step name and selector stop saying "92323".
+
+### MD-17 A second Conxa account on the same computer takes over the "start at login" entry
+
+- **Happened:** Saving a schedule in the dev app (MR1fx) rewrote the Startup shortcut "Conxa Runner.lnk". Until then it belonged to the installed Conxa app's account (its marker dates from 11 December). It then started the dev scheduler at login instead. The installed app will not write it again, because its own marker says it already did.
+- **Expected:** Each account keeps its own start-at-login entry, or the entry is checked and written again when it points elsewhere.
+- **Evidence:** the two `computer/data/scheduler/.autostart` markers (installed account 11-12-2026, dev account 20-12-2026 09:41); the shortcut's arguments named only the dev folders.
+- **Cause (from the code):** `computer_runtime.start_scheduler` writes the entry only when the account has no `.autostart` marker, and all accounts share one shortcut name.
+- **Fix:** 2026-12-20. Each account folder now has its own entry (Windows shortcut and Mac LaunchAgent), and the entry is written on every scheduler start, so a lost one comes back. The old shared entry is removed only by the account it starts. Tested with temporary folders only; the Mac half never on a Mac. The tester had removed the dev shortcut and the dev marker. The installed app gets its entry back once it runs a build with this fix (WAITING-FOR-OWNER row 20). Its scheduler process was still running and both its schedules are switched off.
+- **Status:** fixed, not seen live.
+
+### Smaller things seen
+
+- MW3c, one build out of about seven: after "different every time" the app said it "couldn't make \u201clinguist\u201d change each run" (compare MD-09). The last build did follow the input.
+- MW3c: the words offered for "How can we tell it worked?" included "Repository navigation" and "Pull requests 24 (24)", which say nothing about the task.
+- The left menu folds to icons while the browser pane is open, and leftover browser tabs from an earlier case keep it open.
+- The build judged "Done" in the Flights calendar as "can't be undone" and asked for a yes before it (two builds).
+- The captured fare is shown to the user as "Indian rupees".
+- The build's question wording changes on every recording of the same task.
+- The Shopify app is still listed, "Not signed in", on the Operations group page, and that page's own "New workflow" button says "Finish signing in above first". The sidebar "New workflow" path still records.
+- Closing an app tab on the group page while the page has unsaved text shows an empty box titled "The page is asking".
+
 ## Created data and changes made on sites
+
+- Google Calendar: test events `QA-MD-MW1b ...` on 18 January 2027 and one probe event. All deleted; a search for `QA-MD-MW1b` showed no events afterwards.
+- Google Flights and AMFI: read only.
+- GitHub `microsoft/playwright`: read only. Salesforce: read only, nothing changed.
+- Dev app, round 1 of MW2: 5 more workflows and chats, none approved: 2 `QA-MD-MW2a issue number by title <stamp>`, 3 `QA-MD-MW2b account phone in a new tab <stamp>` (all 5 are in the app; the `...011136` one holds only a discarded recording). One paused test was ended by hand.
+- MW3a, GitHub `kndemo9970/QA-EZ-F4-W7-20261219114150-run3`: test issues `QA-MD-MW3a ...` (recording, test and one per row of each pass). All deleted in GitHub's own page.
+- MW3b, Salesforce: leads `QA-MD-MW3b ...` from recordings and tests only (no list row ran). All deleted; a search of All Open Leads showed none afterwards.
+- MW3c and the extra list check (approved `QA-EZ-W6 Open Library search`, rows dracula, a nonsense word, emma): read only.
+- Dev app, MW3: several `QA-MD-MW3a`, `-MW3b` and `-MW3c` workflows and chats; some MW3a and one MW3b are approved (waiting for release), none released. Left in the app.
+- Round 2: Calendar events `QA-MD-MW1b rec ...` made by two recordings, both deleted by the script (a search for the stamp then showed none); no test event was saved. Google Flights and AMFI read only. Dev app: 6 more workflows, none approved: `QA-MD-MW1a ...` (4 builds before the two that went on), `QA-MD-MW1b ...` (2), `QA-MD-MW1c ...` (2).
+- Dev app: 13 workflows and their chats, none approved: 8 `QA-MD-MW1a cheapest flight fare <stamp>`, 3 `QA-MD-MW1b calendar event <stamp>`, 2 `QA-MD-MW1c NAV history export <stamp>`. Left in the app as evidence.
+- MR1a: a new Google Form "QA-MD-MR1a throwaway form" in the signed-in account (two short questions, published, only the owner can answer it: the public link was removed before publishing). All responses deleted. The form is kept for the rename.
+- MR1b, Salesforce: leads `QA-MD-MR1b ...` from the recording and the test. Both deleted.
+- MR1c, Jira: the number field "QA-MD Story points" (`customfield_10075`) on the Task work type of space KAN, kept for the rename and to be removed after the loop. Recording tickets deleted; a search for `QA-MD-MR1c` showed none afterwards.
+- MR1 in the dev app: workflows `QA-MD-MR1a`, `-MR1b`, `-MR1fx` (approved, not released), 2 `QA-MD-MR1c` (one discarded recording, one built and not approved), and their chats.
+- MR1fx: a schedule was saved, run and removed; no schedule is left. Saving it started the dev scheduler process (stopped again) and rewrote the Startup shortcut "Conxa Runner" of the installed app (MD-17). The tester removed the rewritten shortcut and the dev marker. Nothing was remembered from the "None of these" press (no pick file for the workflow).
+- MR2a: a new Google Form "QA-MD-MR2a throwaway form" in the signed-in account (one multiple-choice and one short question, published, only the owner can answer it: the public link was removed before publishing). Two probe responses and every run's responses were deleted. The form is kept for the rename.
+- MR2b, Salesforce: opportunities `QA-MD-MR2b ...` from the recording and the test. Both deleted. Setup was opened to read the path of the stage rename; nothing was changed.
+- MR2c, GitHub `kndemo9970/QA-EZ-F4-W7-20261219114150-run3`: the label `QA-MD-good first issue` and issue #24 "QA-MD-MR2c labelled issue" were made and are kept for the rename.
+- MR2 in the dev app: workflows and chats 2 `QA-MD-MR2a` (both approved, not released; the older one asks for a yes first), 1 `QA-MD-MR2b` (approved, not released), 4 `QA-MD-MR2c` (two failed tests on the Labels page, one approved from the issues list, one approved from issue #24, which the script uses).
+- MR2 schedules: four were saved, run with "Run now" and removed; no schedule is left. A save for the workflow that asks for a yes was refused (MD-18). The dev scheduler processes that the tests started were stopped. No "Conxa Runner" shortcut appeared in the Windows Startup folder.
 
 ## Sign-ins
 
-- 2026-12-20 04:21: Google, GitHub, Jira, Salesforce and HubSpot signed in on the Operations group page. Shopify removed from the group (owner's order). No sign-in substitution is needed.
+- 2026-12-20 04:21: Google, GitHub, Jira, Salesforce and HubSpot signed in on the Operations group page. Shopify removed from the group (owner's order). No sign-in substitution is needed. Later the same night Shopify was again listed on that page as "Not signed in".
 
 ## Stack notes
 
 - 2026-12-20: stack started with the runtime build.
+- 2026-12-20 about 07:42 to 07:55: the laptop keyboard sent stray keys ("]", then "=" held down, one letter lost from a typed path), then stopped. The list scripts no longer type the file path: they open the list the way a file attached in chat does. The "Run from a list..." file button was used in MW3a's first passes.
+- 2026-12-20 08:00: the Salesforce sign-in used for runs had ended (see MD-13 and WAITING-FOR-OWNER row 16).
+
+## List rules checked (MW3)
+
+| Rule | Result |
+|---|---|
+| Every row checked before the first runs | held (MW3a, MW3b: a row with a missing value was refused and nothing ran) |
+| One yes before the first row, naming the step and the row count | held (MW3a ran on it; MW3b showed it) |
+| A row is written down before it runs; no yes in the middle; none runs twice; the same file again runs nothing | held (MW3a, extra check) |
+| A row that fails while running does not spoil the rest | held (`tools/medium/list-badrow.mjs` on the approved `QA-EZ-W6` workflow, not on an MW3 one: done, failed, done) |
+
+MW3a's manifest says `uses_agent: true`: that is the "ask first" pause (step 5, a span that allows no actions and asks the person), not an AI step.

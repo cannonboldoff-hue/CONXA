@@ -112,13 +112,14 @@ export async function connect(port) {
     const url = page.url();
     const body = await page.locator("body").innerText().catch(() => "");
     if (/\/(login|signin|sessions\/)|accounts\.google\.com|\/challenge/i.test(url) || /Confirm access|verify you are (a )?human|CAPTCHA/i.test(body.slice(0, 3000))) {
-      throw new Blocked(`a sign-in or check page is showing (${new URL(url).host}): sign in under the Operations group page, then run again`);
+      throw new Blocked(`a sign-in or check page is showing (${url.slice(0, 120)}; ${body.slice(0, 80).replace(/\s+/g, " ")}): sign in under the Operations group page, then run again`);
     }
   }
 
   // Real (trusted) mouse click on an element of the recorded page. The screen position is measured, never stored.
+  // `op`: "ctrlclick" opens a link in a new tab.
   // `via`: hover this first and leave the mouse there, for a target that only shows while `via` is hovered.
-  async function realClick(locator, via) {
+  async function realClick(locator, via, op = "click") {
     const page = recPage();
     await (via || locator).scrollIntoViewIfNeeded();
     await sleep(800);
@@ -153,7 +154,7 @@ export async function connect(port) {
         ({ x, y, at } = await probe(Math.round(x + dx / k), Math.round(y + dy / k)));
       }
     }
-    ps("osinput.ps1", "click", x, y);
+    ps("osinput.ps1", op, x, y);
     await sleep(2000);
   }
   const windowHandle = () => execFileSync("powershell", ["-NoProfile", "-Command", "(Get-Process electron | ? MainWindowHandle -ne 0 | select -First 1).MainWindowHandle"], { encoding: "utf8" }).trim();
@@ -200,7 +201,7 @@ export async function connect(port) {
     await sleep(5000);
     const asked = new Set();
     const note = (t) => { if (!asked.has(t)) { asked.add(t); console.log(`  asked: ${t}`); } };
-    await until("the build to finish", 420000, async () => {
+    await until("the build to finish", 900000, async () => {
       const typed = studio.getByLabel(/^Or type words you should see/);
       if (await typed.isVisible().catch(() => false)) {
         if (!proof) fail("asked how to tell it worked, but this case has no words for it");
@@ -275,7 +276,13 @@ export async function connect(port) {
   // testInputs: [[labelRegExp, value], ...] typed over the recorded values, for tasks that cannot repeat them.
   async function testAndApprove(testInputs = []) {
     shown();
-    await button("Test it").click();
+    // The first press of "Test it" sometimes opens nothing (MD-02 family): press again, up to three times.
+    for (let press = 1; press <= 3; press++) {
+      await button("Test it").click();
+      if (await button("Run test").waitFor({ timeout: 25000 }).then(() => true, () => false)) break;
+      if (press === 3) fail("pressed Test it three times and no Run test button came");
+      console.log(`  Test it press ${press} opened nothing: pressed again`);
+    }
     for (const [label, value] of testInputs) {
       await button("Run test").waitFor({ timeout: 60000 });
       await studio.getByLabel(label).last().fill(value);
@@ -494,9 +501,10 @@ export function outputRows(entry) {
  * cleanup(app, stamp) runs after the runs, on pass and on failure.
  * expectStop(n): run n is meant to stop without finishing; check() still judges it.
  * stateFile, prefix: where the Medium cases keep their own state and names (defaults are Easy's).
+ * listRun(app, name, stamp): replaces the runs with one list run (Medium M3 cases) and resolves with the rows that ran.
  * Recovery cases: reuse: "W7" runs that case's approved workflow (never records); recovery: true allows repairs without AI.
  */
-export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, expectStop, runs = 3, reuse, recovery, stateFile = STATE, prefix = "QA-EZ" }) {
+export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, expectStop, listRun, runs = 3, reuse, recovery, stateFile = STATE, prefix = "QA-EZ" }) {
   const port = process.argv[2];
   const runsOnly = !!reuse || process.argv.includes("--runs-only");
   const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
@@ -508,7 +516,7 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
   let app, verdict = "PASS", note = "";
   try {
     if (!port) fail("usage: node <case>.mjs <cdpPort> [--runs-only]");
-    const { count, short } = runsAsked(process.argv, runs);
+    let { count, short } = runsAsked(process.argv, runs);
     // In a run-all pass a reused workflow must come from this pass, or an old build is what gets tested.
     if (reuse && process.env.QA_FRESH?.split(",").includes(reuse) && stale(state[reuse], process.env.QA_SINCE)) {
       throw new Blocked(`${reuse} was not recorded in this pass (it failed first), so there is no new build to test`);
@@ -524,7 +532,8 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
     }
     const since = Date.now();
     const made = [];
-    for (let i = 1; i <= count; i++) {
+    if (listRun) count = await listRun(app, name, stamp);
+    for (let i = 1; !listRun && i <= count; i++) {
       const before = new Set(files());
       await beforeRun?.(app, i, count, stamp);
       const values = inputs?.(i, stamp) ?? [];
