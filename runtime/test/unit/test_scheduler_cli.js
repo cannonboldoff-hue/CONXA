@@ -78,3 +78,48 @@ test("autostart carries this account's folders into the startup entry", () => {
   assert.match(plist, /<key>CONXA_DIR<\/key><string>C:\/a b\/\.conxa<\/string>/);
   assert.doesNotMatch(_launchAgentPlist("/x/conxa", {}), /EnvironmentVariables/);
 });
+
+// MD-17: all accounts shared one entry, so a second account took over the first one's. Temporary folders only.
+async function inTempHome(platform, fn) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "conxa-autostart-"));
+  const keys = ["APPDATA", "HOME", "USERPROFILE", "CONXA_DIR"];
+  const before = keys.map((k) => [k, process.env[k]]);
+  const real = Object.getOwnPropertyDescriptor(process, "platform");
+  const { pkg } = process;
+  Object.assign(process.env, { APPDATA: tmp, HOME: tmp, USERPROFILE: tmp });
+  Object.defineProperty(process, "platform", { ...real, value: platform });
+  process.pkg = {};
+  try { await fn(tmp); } finally {
+    process.pkg = pkg;
+    Object.defineProperty(process, "platform", real);
+    for (const [k, v] of before) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+for (const platform of ["win32", "darwin"]) {
+  // The Windows half writes a real shortcut (into the temporary folder), which only Windows can do.
+  test(`each account keeps its own start-at-login entry (${platform})`, { skip: platform === "win32" && process.platform !== "win32" }, async () => {
+    const cli = require("../../app/scheduler_cli");
+    const at = (dir) => (platform === "win32" ? cli.STARTUP_LNK(dir) : cli.LAUNCH_AGENT(dir));
+    await inTempHome(platform, async (tmp) => {
+      const [a, b, c] = ["a's", "b", "c"].map((n) => path.join(tmp, n, ".conxa"));
+      const autostart = async (dir, mode) => { process.env.CONXA_DIR = dir; assert.strictEqual(await cli._cmdAutostart(mode), 0); };
+      // The entry an earlier version wrote for account a: the shared name, a's folder inside.
+      await autostart(a, "on");
+      fs.renameSync(at(a), at(""));
+      await autostart(b, "on");
+      assert.ok(fs.existsSync(at("")), "another account's old entry is left alone");
+      await autostart(a, "on");
+      assert.ok(fs.existsSync(at(a)) && fs.existsSync(at(b)), "both accounts start at login");
+      assert.ok(!fs.existsSync(at("")), "its own old entry is replaced, not doubled");
+      // Sign-out removes this account's entry, old name included, and nobody else's.
+      await autostart(c, "on");
+      fs.renameSync(at(c), at(""));
+      await autostart(c, "off");
+      assert.ok(!fs.existsSync(at("")));
+      await autostart(a, "off");
+      assert.ok(!fs.existsSync(at(a)) && fs.existsSync(at(b)));
+    });
+  });
+}

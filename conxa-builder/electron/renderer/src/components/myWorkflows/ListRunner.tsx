@@ -217,6 +217,7 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
           )}
         </div>
       )}
+      {mine && live?.waiting && <p role="status" className="text-sm text-amber-400">{live.waiting}</p>}
       {mine && live?.error && <p role="alert" className="text-sm text-red-400">{live.error}</p>}
 
       {file && (

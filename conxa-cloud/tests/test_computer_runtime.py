@@ -187,7 +187,7 @@ def test_runs_on_a_persons_computer_are_asked_to_give_way(tmp_path):
     assert cr._env(tmp_path)["CONXA_LOW_PRIORITY"] == "1"
 
 
-def test_the_scheduler_is_registered_to_start_at_login_once_and_removed_on_sign_out(monkeypatch, tmp_path):
+def test_every_scheduler_start_writes_the_start_at_login_entry_and_sign_out_removes_it(monkeypatch, tmp_path):
     calls: list[tuple] = []
 
     class Done:
@@ -197,12 +197,11 @@ def test_the_scheduler_is_registered_to_start_at_login_once_and_removed_on_sign_
     conxa_dir, data_dir = tmp_path / ".conxa", tmp_path / "data"
     assert cr.start_scheduler(conxa_dir, data_dir)
     assert cr.start_scheduler(conxa_dir, data_dir)
-    assert [c for c in calls if c[:2] == ("runner", "autostart")] == [("runner", "autostart", "on")], "registered once"
+    on = ("runner", "autostart", "on")
+    assert calls.count(on) == 2, "a lost entry comes back: an older version's once-only marker must not stop it"
     calls.clear()
     cr.stop_scheduler(conxa_dir, data_dir)
     assert ("runner", "autostart", "off") in calls and ("runner", "stop") in calls
-    assert cr.start_scheduler(conxa_dir, data_dir)
-    assert ("runner", "autostart", "on") in calls, "a new sign-in registers again"
 
 
 def test_a_scheduled_run_in_progress_is_waited_for_not_stopped(tmp_path):
@@ -385,3 +384,14 @@ def test_a_paused_run_nobody_can_ask_is_closed_so_it_never_holds_the_next_run_up
     out = cr.run_workflow(call, "w", "s", {}, attended=False)
     assert out["ok"] is False
     assert calls[-1] == ("cancel_execution", "r_1")
+
+
+@pytest.mark.parametrize("state, text", [("completed", "Signed in"), ("paused", "Signed in"), ("failed", "Not signed in")])
+def test_the_waiting_line_says_whether_the_person_got_signed_in(monkeypatch, state, text):
+    from handlers import my_workflows
+
+    lines: list[dict] = []
+    monkeypatch.setattr(my_workflows, "_emit_event", lambda _rid, **e: lines.append(e["line"]))
+    my_workflows.MyWorkflowsMixin._wait_note({}, "log", "rid")("run", [], state)
+    assert lines[-1]["text"] == text
+

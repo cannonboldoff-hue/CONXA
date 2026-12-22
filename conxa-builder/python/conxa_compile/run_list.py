@@ -415,6 +415,25 @@ class Batch:
         result = run(values(rows[number - 1], self.data["match"], self.data.get("readings"), self.data.get("fields"),
                          self.data.get("overrides", {}).get(str(number))))
         ok = bool(result.get("ok"))
+        # "sign_in" is a sign-in that was waited for and never finished: the next row would only wait for it again (MD-13).
+        signed_out = result.get("signed_out") or result.get("kind") == "sign_in"
+        told = self.data.pop("told_sign_in", False)   # an unattended list alerts once per lost sign-in (MD-20)
+        if signed_out:
+            names = ", ".join(result.get("apps") or []) or "the website"
+            closed = bool(result.get("launch_failed"))   # the sign-in window never opened: not the person's to finish
+            need = f"Stopped at row {self._line(number)}: " + (f"Conxa could not open the window to sign in to {names}."
+                                                              if closed else f"you need to sign in to {names}.")
+            self.data["told_sign_in"] = True
+            # ``not_started`` is the engine saying it looked at the sign-in before the first step and ran none, so
+            # the row is not spent (MD-20). Without that word the row may have run, and stays written down.
+            if result.get("not_started"):
+                del state[str(number)]
+                self._write_results(headers, rows)
+                self._save()
+                return {**self.summary(), "row": None, "ok": False, "told_before": told,
+                        "stopped": f"{need} Nothing was done for this row" + (
+                            ". Close Conxa, open it again and continue; if it happens again, tell your admin." if closed
+                            else ", and the list carries on from it once you are signed in.")}
         said = _details(result)
         needs_choice = result.get("kind") in ("ambiguous", "element_changed", "dropdown_needs_choice")
         if "ask" in result:
@@ -424,8 +443,9 @@ class Batch:
         state[str(number)] = {"state": "done" if ok else "failed", "details": said}
         self.data["failures_in_a_row"] = 0 if ok else self.data.get("failures_in_a_row", 0) + 1
         stopped = None
-        if result.get("signed_out"):
-            stopped = f"Stopped at row {self._line(number)}: the website sign-in ran out. Sign in, then continue."
+        if signed_out:
+            stopped = (f"{need} Sign in, then continue. "
+                       f"Row {self._line(number)} will not be tried again, so run it by itself if it is still needed.")
         elif "ask" in result:
             stopped = f"Stopped at row {self._line(number)}: the website asked a question. Run that row by itself, then continue."
         elif needs_choice:

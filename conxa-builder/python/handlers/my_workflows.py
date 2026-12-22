@@ -207,7 +207,8 @@ class MyWorkflowsMixin:
                 names = ", ".join(a[:40] for a in apps) or "the website"
                 text, row_state = f"Waiting for you: sign in to {names} in the window on the right. The run carries on after.", "needs_you"
             else:
-                text, row_state = ("Signed in", "done") if state in ("completed", "running") else ("Not signed in", "failed")
+                # "paused": the run got past the sign-in and then stopped to ask.
+                text, row_state = ("Signed in", "done") if state in ("completed", "running", "paused") else ("Not signed in", "failed")
             _emit_event(rid, phase="run_log", log_id=log_id,
                         line={"step": -1, "text": text, "state": row_state, "ts": int(time.time() * 1000)})
         return note
@@ -853,7 +854,7 @@ class MyWorkflowsMixin:
                           if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
             if found is None:
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
-            sink = None
+            sink, active = None, {}
             if log_id:
                 active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
                 sink = _log_sink(log_id, rid, active)
@@ -864,7 +865,8 @@ class MyWorkflowsMixin:
                 self._audit_run("run_started", skill=skill, trigger="list")
                 started = time.time()
                 result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list",
-                                         approved=bool(payload.get("approved")))
+                                         approved=bool(payload.get("approved")),
+                                         on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 cr.record_run(cr.home(), {
                     "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
                     "ok": bool(result.get("ok")), "message": str(result.get("message") or "")[:cr.MESSAGE_MAX],

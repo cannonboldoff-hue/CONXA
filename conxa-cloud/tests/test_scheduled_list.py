@@ -260,3 +260,90 @@ def test_choosing_the_same_folder_again_replaces_its_schedule(monkeypatch, tmp_p
     MyWorkflowsMixin().cmd_list_schedule({"path": str(sample), "workspace_id": "w", "skill": "pay", "folder": str(inbox),
                                           "match": {"invoice": "Bill", "due": "Due"}, "readings": {}, "cron": "0 8 * * *"}, "1")
     assert deleted == ["old"] and sent[-1] == "create_schedule"
+
+
+def _signed_out(**meta):
+    """The engine's answer when a site's saved sign-in is gone. ``not_started``: it looked before the first step."""
+    return {"content": [{"type": "text", "text": "Salesforce is not signed in"}],
+            "_meta": {"conxa/session_expired": {"apps": [{"name": "Salesforce"}], **meta}}}
+
+
+def test_md_20_a_list_nobody_is_signed_in_for_spends_no_row_and_alerts_once(setup):
+    folder, job, status = setup
+    (folder / "new.csv").write_text("Bill,Due\nINV-1,05/01/2026\nINV-2,06/01/2026\n")
+    for tick in range(3):   # "when a new list arrives" looks every five minutes
+        assert scheduled_list.run(job(), call=_call([_signed_out(not_started=True)])) == 3
+        assert "sign in to Salesforce" in status()["message"]
+        assert bool(status().get("nothing")) == (tick > 0)   # `nothing`: no notice and no line under Recent runs
+        assert (status()["failed"], status()["done"]) == (0, 0)
+    call = _call(["Done. a", "Done. b"])   # signed in
+    assert scheduled_list.run(job(), call=call) == 0
+    assert [a["inputs"]["invoice"] for a in call.seen] == ["INV-1", "INV-2"]
+
+
+def test_md_20_a_row_that_may_have_started_stays_spent_and_the_alert_is_not_repeated(setup):
+    folder, job, status = setup
+    (folder / "new.csv").write_text("Bill,Due\nINV-1,05/01/2026\nINV-2,06/01/2026\n")
+    assert scheduled_list.run(job(), call=_call([_signed_out(step_index=2)])) == 3   # lost part-way through row 1
+    assert status()["failed"] == 1 and not status().get("nothing")
+    assert scheduled_list.run(job(), call=_call([_signed_out(not_started=True)])) == 3
+    assert status()["failed"] == 1 and status()["nothing"] is True
+    call = _call(["Done. b"])
+    assert scheduled_list.run(job(), call=call) == 1   # INV-1 is never run again
+    assert [a["inputs"]["invoice"] for a in call.seen] == ["INV-2"]
+
+
+def test_md_20_a_sign_in_window_closed_before_the_first_step_keeps_the_row(setup):
+    got = cr.run_workflow(_after_sign_in_wait(
+        {"state": "failed", "summary": "Authentication failed or was cancelled.",
+         "sign_in": {"apps": [{"name": "Salesforce"}], "not_started": True}}), "w", "pay", {}, ask=False)
+    assert got["not_started"] is True and got["kind"] == "sign_in"
+
+
+def _after_sign_in_wait(*statuses):
+    """An engine that waits for a sign-in and then reports each of ``statuses`` / replies in turn."""
+    said = lambda text, **extra: {"content": [{"type": "text", "text": text}], **extra}
+    replies = [said("Authentication required", _meta={"conxa/awaiting_auth": {"run_id": "r_1", "apps": ["Salesforce"]}}),
+               *(s if "content" in s else said(json.dumps({"run_id": "r_1", **s})) for s in statuses)]
+    return _call(replies)
+
+
+def test_a_row_refused_again_after_the_sign_in_wait_stops_the_list_from_the_recorded_failure():
+    # The second look refuses too: the summary does not start "Authentication failed", the record still says why.
+    for step, not_started in ((None, True), (2, False)):
+        got = cr.run_workflow(_after_sign_in_wait(
+            {"state": "failed", "summary": "Salesforce is not signed in.",
+             "sign_in": {"step_index": step, "apps": [{"name": "Salesforce"}], **({"not_started": True} if not_started else {})}}),
+            "w", "pay", {}, ask=False)
+        assert got["kind"] == "sign_in" and got["apps"] == ["Salesforce"] and got.get("not_started", False) is not_started
+        assert ("did not start" in got["reason"]) is not_started
+
+
+def test_a_sign_in_window_that_did_not_open_is_not_blamed_on_the_person(tmp_path):
+    reply = {"content": [{"type": "text", "text": "browserType.launch: Executable doesn't exist"}],
+             "_meta": {"conxa/session_expired": {"apps": [{"name": "Salesforce"}], "not_started": True, "launch_failed": True}}}
+    got = cr.run_workflow(_call([reply]), "w", "pay", {}, ask=False)
+    assert got["launch_failed"] is True and "could not open" in got["reason"]
+    path = tmp_path / "bills.csv"
+    path.write_text("Bill\nINV-1\n")
+    batch = run_list.open_batch(tmp_path / "lists", path, "w", "pay", {"invoice": "Bill"})
+    stopped = batch.step(lambda v: got)["stopped"]
+    assert "could not open the window to sign in to Salesforce" in stopped and "browserType" not in stopped
+
+
+_CONFIRM = {"step_index": 3, "goal": "go ahead?", "allowed": [],
+            "answer_schema": {"type": "object", "properties": {"confirmed": {"type": "boolean", "enum": [True]}},
+                              "required": ["confirmed"]}}
+
+
+def test_the_lists_yes_reaches_the_confirm_step_of_a_row_that_waited_for_a_sign_in():
+    done = {"content": [{"type": "text", "text": "Done."}]}
+    call = _after_sign_in_wait({"state": "paused", "summary": "Execution paused at step 4", "pause": {"conxa/agent_span": _CONFIRM}}, done)
+    assert cr.run_workflow(call, "w", "pay", {}, ask=False, approved=True)["ok"] is True
+    assert call.seen[-1]["resume_from"] == 3 and call.seen[-1]["span_actions"]["3"]["answer"] == {"confirmed": True}
+    # A part an AI does is never covered by the yes: the row is closed, not answered.
+    ai = {**_CONFIRM, "allowed": ["click"]}
+    call = _after_sign_in_wait({"state": "paused", "summary": "Execution paused at step 4", "pause": {"conxa/agent_span": ai}},
+                               {"content": []})
+    assert cr.run_workflow(call, "w", "pay", {}, ask=False, approved=True)["ok"] is False
+    assert not any("span_actions" in a for a in call.seen)

@@ -161,6 +161,46 @@ def test_a_sign_in_that_ran_out_is_seen_from_the_engines_reply():
     assert cr.run_workflow(lambda *_: reply, "w", "pay", {})["signed_out"] is True
 
 
+def _sign_in_never_finished():
+    """What the engine answers when a row's sign-in window is closed: it waits, then fails."""
+    said = lambda text, **extra: {"content": [{"type": "text", "text": text}], **extra}
+    return [said("Authentication required", _meta={"conxa/awaiting_auth": {"run_id": "r_1", "apps": ["Salesforce"]}}),
+            said(json.dumps({"state": "failed", "run_id": "r_1", "summary": "Authentication failed or was cancelled."}))]
+
+
+def test_md_13_a_sign_in_that_was_not_finished_stops_the_list_and_names_it(tmp_path):
+    from conxa_compile import computer_runtime as cr
+
+    replies = _sign_in_never_finished()
+    b = _batch(tmp_path)
+    got = b.step(lambda v: cr.run_workflow(lambda *_: replies.pop(0), "w", "pay", v, ask=False))
+    assert got["stopped"] and "sign in to Salesforce" in got["stopped"]
+    assert got["remaining"] == 4   # the other rows wait for "continue"; this one is never run again
+
+
+def test_md_13_a_sign_in_that_ran_out_names_the_application():
+    from conxa_compile import computer_runtime as cr
+
+    reply = {"content": [{"type": "text", "text": "sign-in expired"}],
+             "_meta": {"conxa/session_expired": {"apps": [{"id": "a1", "name": "Salesforce"}]}}}
+    assert cr.run_workflow(lambda *_: reply, "w", "pay", {}, ask=False)["apps"] == ["Salesforce"]
+
+
+def test_md_13_a_list_row_says_it_is_waiting_for_a_sign_in(monkeypatch, tmp_path):
+    from handlers import my_workflows
+
+    events = []
+    monkeypatch.setattr(my_workflows, "_emit_event", lambda _rid, **e: events.append(e))
+    path = _csv(tmp_path, "Bill,Total\nINV-1,5\nINV-2,6\n")
+    app, _ = _app(monkeypatch, tmp_path, _sign_in_never_finished())
+    batch = app.cmd_list_start({"path": str(path), "workspace_id": "w", "skill": "pay",
+                                "match": {"invoice_number": "Bill", "amount": "Total"}}, "1")
+    got = app.cmd_list_step({"batch_id": batch["batch_id"], "log_id": "list-1"}, "2")
+    waiting = [e["line"] for e in events if e.get("phase") == "run_log" and e["line"]["step"] == -1]
+    assert waiting[0]["state"] == "needs_you" and "sign in to Salesforce" in waiting[0]["text"]
+    assert "Salesforce" in got["stopped"] and got["remaining"] == 1
+
+
 def test_the_ai_is_asked_about_columns_only_when_the_person_asks(monkeypatch, tmp_path):
     path = _csv(tmp_path, "Alpha,Beta\nINV-1,5\n")
     app, _ = _app(monkeypatch, tmp_path, [])

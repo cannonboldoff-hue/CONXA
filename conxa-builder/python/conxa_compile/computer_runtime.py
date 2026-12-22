@@ -317,15 +317,11 @@ def _engine(conxa_dir: Path, data_dir: Path, *command: str) -> subprocess.Comple
 def start_scheduler(conxa_dir: Path, data_dir: Path) -> bool:
     """Make sure scheduled runs will fire, now and after the computer restarts. Starting one that is already
     running changes nothing. The start-at-login entry carries this account's folders (the engine reads them from
-    the environment this call gives it); it is written once per account folder."""
+    the environment this call gives it); it is written on every start, so one that was lost comes back."""
     done = _engine(conxa_dir, data_dir, "runner", "start")
     started = done is not None and done.returncode == 0
-    marker = data_dir / "scheduler" / ".autostart"
-    if started and not marker.is_file():
-        reg = _engine(conxa_dir, data_dir, "runner", "autostart", "on")
-        if reg is not None and reg.returncode == 0:
-            marker.parent.mkdir(parents=True, exist_ok=True)
-            marker.write_text(str(conxa_dir), encoding="utf-8")
+    if started:
+        _engine(conxa_dir, data_dir, "runner", "autostart", "on")
     return started
 
 
@@ -333,7 +329,6 @@ def stop_scheduler(conxa_dir: Path, data_dir: Path) -> None:
     """Signing out: nothing of this account keeps running or starts again at login."""
     _engine(conxa_dir, data_dir, "runner", "autostart", "off")
     _engine(conxa_dir, data_dir, "runner", "stop")
-    (data_dir / "scheduler" / ".autostart").unlink(missing_ok=True)
 
 
 def download(conxa_dir: Path, data_dir: Path) -> None:
@@ -501,6 +496,16 @@ def _confirm_only(span: dict[str, Any]) -> bool:
                                  "agent_span_on_failure": "abort"})
 
 
+_SIGNED_OUT = "You were signed out of the site. Sign in again from My applications, then run it again."
+_NO_WINDOW = "Conxa could not open the sign-in window, so the run did not start. Close Conxa, open it again and try again."
+
+
+def _sign_in_facts(lost: dict[str, Any]) -> dict[str, Any]:
+    """What the engine said about a lost sign-in: which applications, whether any step ran, whether the window opened."""
+    apps = [str(a["name"]) for a in lost.get("apps") or [] if isinstance(a, dict) and a.get("name")]
+    return {**({"apps": apps} if apps else {}), **{k: True for k in ("not_started", "launch_failed") if lost.get(k)}}
+
+
 def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
     *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True, fills: dict[str, str] | None = None,
@@ -543,23 +548,30 @@ def run_workflow(
             # The person clicked this answer in the app: the run log says so (BUG-13), as a test's answer does.
             args.update(resume_from=step, review_results={str(step): {"choice": choice, "by": "person",
                                                                        **({"fills": fills} if fills else {})}})
-    result = call("execute_skill", args)
     yes: dict[str, Any] = {}
-    while approved:
-        span = (result.get("_meta") or {}).get(_SPAN_META)
-        if not (isinstance(span, dict) and isinstance(span.get("step_index"), int) and _confirm_only(span)):
-            break
-        step = span["step_index"]
-        if str(step) in yes:   # the same question again: the yes did not take, so stop rather than loop
-            break
-        yes[str(step)] = {"kind": "done", "answer": {"confirmed": True}}
-        result = call("execute_skill", {**args, "resume_from": step, "_guard_release": True, "span_actions": yes})
-    return _outcome(call, key, result, attended=attended, ask=ask, on_wait=on_wait, inputs=inputs)
+
+    def say_yes(reply: dict[str, Any]) -> dict[str, Any]:
+        """The list's one yes, for each "confirm before" step this reply is paused at, and nothing else. Also used on a
+        reply met after a sign-in wait. A reply that is not such a pause comes back as it is."""
+        while approved:
+            span = (reply.get("_meta") or {}).get(_SPAN_META)
+            if not (isinstance(span, dict) and isinstance(span.get("step_index"), int) and _confirm_only(span)):
+                break
+            step = span["step_index"]
+            if str(step) in yes:   # the same question again: the yes did not take, so stop rather than loop
+                break
+            yes[str(step)] = {"kind": "done", "answer": {"confirmed": True}}
+            reply = call("execute_skill", {**args, "resume_from": step, "_guard_release": True, "span_actions": yes})
+        return reply
+
+    return _outcome(call, key, say_yes(call("execute_skill", args)), attended=attended, ask=ask, on_wait=on_wait,
+                    inputs=inputs, say_yes=say_yes)
 
 
 def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[str, str], result: dict[str, Any],
              *, attended: bool, ask: bool, on_wait: Callable[[str, list[str], str], None] | None,
-             inputs: dict[str, Any] | None = None) -> dict[str, Any]:
+             inputs: dict[str, Any] | None = None,
+             say_yes: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> dict[str, Any]:
     """What a call of the engine came to, for ``run_workflow``. A run that was followed to the end after a sign-in comes
     back here too with what it stopped on, so a question it reached is asked instead of left parked (BUG-29)."""
     # Nobody will answer a list row or an unwatched run: its parked page is closed now, or it holds the computer's
@@ -607,8 +619,9 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
                         # An unrecorded popup also carries its text boxes and which popup it is; a missing step, which one.
                         **{k: fork[k] for k in ("fields", "signature", "skip_step") if fork.get(k)}}}
     if "conxa/session_expired" in (result.get("_meta") or {}):
-        return {"ok": False, "message": _text(result), "signed_out": True,
-                "reason": "You were signed out of the site. Sign in again from My applications, then run it again."}
+        lost = result["_meta"]["conxa/session_expired"] or {}
+        return {"ok": False, "message": _text(result), "signed_out": True, **_sign_in_facts(lost),
+                "reason": _NO_WINDOW if lost.get("launch_failed") else _SIGNED_OUT}
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
     # A run parked for the person at the keyboard (a sign-in that ran out mid-run) carries on by itself, so it is
     # followed like a sign-in wait, never reported as failed while it waits (T-BUG-53). A list row never waits.
@@ -654,14 +667,20 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
             if on_wait:
                 on_wait(str(waiting["run_id"]), [], str(state or "failed"))
             message = str(status.get("summary") or "The run could not be followed.")
+            lost = status.get("sign_in") if isinstance(status.get("sign_in"), dict) else None
+            if lost is None and message.startswith("Authentication failed"):
+                lost = {}   # an older engine records no sign-in failure; its words are all there is
             if state == "paused":
                 # The run got past the sign-in and then stopped to ask. Put its question to the person like any other;
                 # one that cannot be asked is closed, so its parked page never keeps the next run waiting (BUG-29).
                 pause = status.get("pause") if isinstance(status.get("pause"), dict) else {}
                 text = message if "run_id:" in message else f"{message} (run_id: {waiting['run_id']})"
-                if pause and attended and ask:
-                    return _outcome(call, key, {"content": [{"type": "text", "text": text}], "_meta": pause},
-                                    attended=attended, ask=ask, on_wait=on_wait, inputs=inputs)
+                if pause:
+                    paused_at = {"content": [{"type": "text", "text": text}], "_meta": pause}
+                    reply = say_yes(paused_at) if say_yes else paused_at
+                    if reply is not paused_at or (attended and ask):
+                        return _outcome(call, key, reply, attended=attended, ask=ask, on_wait=on_wait, inputs=inputs,
+                                        say_yes=say_yes)
                 try:
                     call("cancel_execution", {"run_id": waiting["run_id"]})
                 except Exception:  # noqa: BLE001 — the parked page also closes by itself after its wait
@@ -669,8 +688,13 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
             out: dict[str, Any] = {"ok": state == "completed", "message": message}
             if state == "cancelled":   # the person pressed Stop while the run waited for a sign-in
                 out.update(kind="stopped_by_person", reason="You stopped this run before it started.")
-            elif state == "failed" and message.startswith("Authentication failed"):
-                out.update(kind="sign_in", reason="The sign-in was not finished, so the run did not start.")
+            elif state == "failed" and lost is not None:
+                # No step_index: it was refused at the sign-in, not part-way through.
+                out.update(kind="sign_in", apps=[str(n) for n in waiting.get("apps") or []])
+                out.update(_sign_in_facts(lost))
+                out["reason"] = (_NO_WINDOW if lost.get("launch_failed") else
+                                 "The sign-in was not finished, so the run did not start."
+                                 if lost.get("not_started") or lost.get("step_index") is None else _SIGNED_OUT)
             elif not out["ok"]:   # never leave the card without a reason (BUG-01)
                 out["reason"] = "The run stopped before it finished. Try again; if it happens again, tell your admin."
             return out

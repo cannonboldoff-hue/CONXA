@@ -17,17 +17,39 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const crypto = require("crypto");
 const { spawn, execFile } = require("child_process");
 const { nextAfter, parseCron } = require("./cron_lite");
 const { createStore } = require("./scheduler_store");
 
-const STARTUP_LNK = () => path.join(
+// One startup entry per account folder (CONXA_DIR): accounts, and an installed and a development app, must not
+// overwrite each other's. An empty folder gives the name every account shared before.
+const _entryId = (dir) => (dir ? crypto.createHash("sha1").update(dir.toLowerCase()).digest("hex").slice(0, 8) : "");
+
+const STARTUP_LNK = (dir = process.env.CONXA_DIR) => path.join(
   process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
-  "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "Conxa Runner.lnk"
+  "Microsoft", "Windows", "Start Menu", "Programs", "Startup",
+  dir ? `Conxa Runner (${_entryId(dir)}).lnk` : "Conxa Runner.lnk"
 );
 
 // macOS: a per-user LaunchAgent starts the scheduler when the person signs in (the Windows Startup shortcut's twin).
-const LAUNCH_AGENT = () => path.join(os.homedir(), "Library", "LaunchAgents", "ai.conxa.runner.plist");
+const _agentLabel = (dir) => (dir ? `ai.conxa.runner.${_entryId(dir)}` : "ai.conxa.runner");
+const LAUNCH_AGENT = (dir = process.env.CONXA_DIR) =>
+  path.join(os.homedir(), "Library", "LaunchAgents", `${_agentLabel(dir)}.plist`);
+
+const _xml = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const _psQuote = (v) => `'${String(v).replace(/'/g, "''")}'`;
+
+/** Removes the old shared-name entry when it starts this account's scheduler; another account's is left alone. */
+function _removeSharedEntry(dir = process.env.CONXA_DIR) {
+  if (!dir) return;
+  const mac = process.platform === "darwin";
+  const file = mac ? LAUNCH_AGENT("") : STARTUP_LNK("");
+  // A Windows shortcut stores its arguments as UTF-16.
+  const mine = mac ? Buffer.from(`<key>CONXA_DIR</key><string>${_xml(dir)}</string>`)
+    : Buffer.from(`$env:CONXA_DIR=${_psQuote(dir)};`, "utf16le");
+  try { if (fs.readFileSync(file).includes(mine)) fs.unlinkSync(file); } catch (_) { /* none */ }
+}
 
 // The folders of the account that registered the startup entry. Without them the scheduler that starts at
 // sign-in would open the default folder, not this account's, and find no schedules.
@@ -43,9 +65,8 @@ function autostartEnv(env) {
 }
 
 function _launchAgentPlist(execPath, env = {}) {
-  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const vars = Object.entries(env)
-    .map(([k, v]) => `    <key>${esc(k)}</key><string>${esc(v)}</string>
+    .map(([k, v]) => `    <key>${_xml(k)}</key><string>${_xml(v)}</string>
 `).join("");
   const envBlock = vars ? `  <key>EnvironmentVariables</key>
   <dict>
@@ -55,9 +76,9 @@ ${vars}  </dict>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>ai.conxa.runner</string>
+  <key>Label</key><string>${_agentLabel(env.CONXA_DIR)}</string>
   <key>ProgramArguments</key>
-  <array><string>${esc(execPath)}</string><string>schedule</string><string>daemon</string></array>
+  <array><string>${_xml(execPath)}</string><string>schedule</string><string>daemon</string></array>
 ${envBlock}  <key>RunAtLoad</key><true/>
 </dict>
 </plist>
@@ -66,9 +87,8 @@ ${envBlock}  <key>RunAtLoad</key><true/>
 
 /** The Windows Startup shortcut's target: a hidden PowerShell that sets this account's folders, then starts the daemon. */
 function windowsStartupCommand(execPath, env = {}) {
-  const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
-  const sets = Object.entries(env).map(([k, v]) => `$env:${k}=${q(v)};`).join(" ");
-  const run = `Start-Process -WindowStyle Hidden -FilePath ${q(execPath)} -ArgumentList 'schedule','daemon'`;
+  const sets = Object.entries(env).map(([k, v]) => `$env:${k}=${_psQuote(v)};`).join(" ");
+  const run = `Start-Process -WindowStyle Hidden -FilePath ${_psQuote(execPath)} -ArgumentList 'schedule','daemon'`;
   return `${sets} ${run}`.trim();
 }
 
@@ -387,6 +407,7 @@ async function _cmdAutostart(mode) {
   if (process.platform === "darwin") {
     const plist = LAUNCH_AGENT();
     if (mode === "off") {
+      _removeSharedEntry();
       try { fs.unlinkSync(plist); process.stdout.write(`Removed startup entry (${plist}).\n`); return 0; }
       catch (_) { process.stdout.write("No startup entry found.\n"); return 0; }
     }
@@ -394,14 +415,17 @@ async function _cmdAutostart(mode) {
       fs.mkdirSync(path.dirname(plist), { recursive: true });
       fs.writeFileSync(plist, _launchAgentPlist(process.execPath, autostartEnv(process.env)), "utf8");
     } catch (e) { process.stderr.write(`error: could not create startup entry: ${e.message}\n`); return 1; }
+    _removeSharedEntry();
     process.stdout.write(`Startup entry created (${plist}). The scheduler starts when you sign in.\n`);
     return 0;
   }
   const lnk = STARTUP_LNK();
   if (mode === "off") {
+    _removeSharedEntry();
     try { fs.unlinkSync(lnk); process.stdout.write(`Removed startup entry (${lnk}).\n`); return 0; }
     catch (_) { process.stdout.write("No startup entry found.\n"); return 0; }
   }
+  fs.mkdirSync(path.dirname(lnk), { recursive: true });
   // WScript.Shell shortcut creation — no admin rights needed (per-user Startup folder).
   const ps =
     `$ws = New-Object -ComObject WScript.Shell; ` +
@@ -413,6 +437,7 @@ async function _cmdAutostart(mode) {
     `$s.Save();`;
   const { err, stderr } = await _psRun(ps);
   if (err) { process.stderr.write(`error: could not create startup shortcut: ${(stderr || err.message).trim()}\n`); return 1; }
+  _removeSharedEntry();
   process.stdout.write(`Startup entry created (${lnk}). The scheduler starts when you sign in.\n`);
   return 0;
 }
@@ -582,4 +607,4 @@ if (require.main === module) {
     .catch((e) => { process.stderr.write(`error: ${e.message}\n`); process.exit(1); });
 }
 
-module.exports = { run, _parseArgs, _daemonStatus, _sendCommand, autostartEnv, _launchAgentPlist, windowsStartupCommand };
+module.exports = { run, _parseArgs, _daemonStatus, _sendCommand, autostartEnv, _launchAgentPlist, windowsStartupCommand, _cmdAutostart, STARTUP_LNK, LAUNCH_AGENT };

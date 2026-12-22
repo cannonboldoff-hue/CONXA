@@ -124,13 +124,15 @@ function findAwaiting(fingerprint) {
 }
 
 // status: "completed" | "failed" | "cancelled". Trimmed — this is a status line, not a transcript.
-function recordResult(runId, { skill, status, summary, pause }) {
+function recordResult(runId, { skill, status, summary, pause, sign_in }) {
   _recent = _recent.filter((r) => r.run_id !== runId);
   _recent.push({
     run_id: runId, skill, status,
     summary: String(summary || "").slice(0, SUMMARY_MAX),
     // What a paused run is waiting on, so a caller that only follows the run by id can still ask the person (BUG-29).
     ...(pause ? { pause } : {}),
+    // A run ended by a sign-in says so here, so whoever follows it by id need not read the words (MD-13, MD-20).
+    ...(sign_in ? { sign_in } : {}),
     ended_at: new Date().toISOString(),
   });
   if (_recent.length > RECENT_MAX) _recent = _recent.slice(-RECENT_MAX);
@@ -159,7 +161,7 @@ function recordCallResult(runId, skill, res, { continuation = false } = {}) {
   if (res && res._meta && res._meta["conxa/awaiting_auth"]) return false;
   const status = resultStatus(res);
   const pause = status === "paused" ? Object.fromEntries(PAUSE_META.filter((k) => res._meta[k]).map((k) => [k, res._meta[k]])) : undefined;
-  recordResult(runId, { skill, status, summary: text, pause });
+  recordResult(runId, { skill, status, summary: text, pause, sign_in: res && res._meta && res._meta["conxa/session_expired"] });
   return true;
 }
 

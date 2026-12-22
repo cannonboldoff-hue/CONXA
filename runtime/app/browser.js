@@ -548,8 +548,9 @@ async function getGroupAuthContext(workspace_id, group, authManager, opts = {}) 
       return {
         authPending: false,
         expiredApps: names,
-        message: `${names.join(", ")} ${plural ? "is" : "are"} not signed in — the saved sign-in is missing or has expired — and a scheduled run has nobody to sign in. ` +
-          `Sign in on this machine (run the skill once, or use the authenticate tool); it will run on schedule again after that.`,
+        // The scheduler knows a run that is waiting by "a scheduled run has nobody to sign in".
+        message: `${names.join(", ")} ${plural ? "is" : "are"} not signed in, and a scheduled run has nobody to sign in, so nothing was run. ` +
+          `Sign in from My applications on this computer and it will start.`,
       };
     }
 

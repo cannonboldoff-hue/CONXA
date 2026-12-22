@@ -1779,7 +1779,11 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // have a notebook, so a fill or a plain read still recovers as before.
   if (mayHaveActed && completion.notebook && completion.notebook.mutationStarted()) {
     ctx.tracker.emit("step_fail", { si: i, fc: "sent_no_result" });
-    appendRecoveryEvent({ event: "recovery_skipped", slug: ctx.slug, step_index: i, reason: "action-sent-request" });
+    // What actually failed, for the local log: the sentence below replaces it (MD-04: a calendar part never found).
+    // Only the first line and what was waited for, never Playwright's own echo of a typed value.
+    const why = String((primaryErr && primaryErr.message) || "").split("\n")
+      .filter((line, n) => n === 0 || line.includes("waiting for locator")).join(" ").slice(0, 300);
+    appendRecoveryEvent({ event: "recovery_skipped", slug: ctx.slug, step_index: i, reason: "action-sent-request", error: why });
     const cause = Object.assign(new Error(
       "This step sent its data to the app, but the result it showed when it was recorded didn't appear. "
       + "It was not tried again, so nothing is sent twice. Check the app before running this again."),
@@ -3244,6 +3248,28 @@ function isConfirmOnlySpan(span) {
     && (answer.on_failure || "abort") === "abort";
 }
 
+// Why a workflow with an agent step can't be scheduled, in the words the person reads. A "go ahead?" step is built as
+// an agent step too, and must not be blamed on an AI (MD-18). Never the folder name.
+function scheduleRefusal(name, steps) {
+  const spans = [];
+  const list = (x) => (Array.isArray(x) ? x : []);
+  const walk = (items) => { // loop bodies, branches and popup options too, as execution_capabilities walks them
+    for (const s of list(items)) {
+      if (!s) continue;
+      if (s.type === "agent_span") spans.push(s);
+      walk(s.steps);
+      walk(s.body);
+      for (const o of [...list(s.options), ...list(s.states).flatMap((st) => list(st && st.options))]) walk(o && o.steps);
+    }
+  };
+  walk(steps);
+  const who = name ? `"${name}"` : "This workflow";
+  const why = spans.length && spans.every(isConfirmOnlySpan)
+    ? "asks for your yes before one of its steps, so someone has to be there when it runs"
+    : "has a part that an AI carries out while it runs";
+  return `${who} ${why}. It can't be put on a schedule. Run it yourself when you want it done.`;
+}
+
 // Index of a free agent span sitting directly before a step marked destructive, or -1.
 function spanBeforeIrreversible(steps) {
   for (let i = 0; i + 1 < steps.length; i++) {
@@ -3391,6 +3417,7 @@ module.exports = {
   requestOnlyWeak, // exported for tests only
   waitForPageToAnswer,
   spanBeforeIrreversible,
+  scheduleRefusal,
   markPick,
   mayAskPerson,
   askWhichOption,

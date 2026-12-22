@@ -109,7 +109,8 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
         return finish(3, str(exc))
     summary = {"done": last["done"], "failed": last["failed"], "total": last["total"], "file": file.name, "unknown": last["unknown"]}
     if last.get("stopped"):
-        return finish(3, last["stopped"], **summary)
+        # Still waiting for the same sign-in: `nothing` keeps the scheduler from saying it again at every look (MD-20).
+        return finish(3, last["stopped"], **summary, **({"nothing": True} if last.get("told_before") else {}))
     unsure = ""
     if last["unknown"]:
         unsure = (f"Row {', '.join(map(str, last['unknown']))} in “{file.name}” may or may not have run: Conxa closed "

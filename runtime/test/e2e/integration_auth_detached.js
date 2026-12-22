@@ -103,6 +103,7 @@ async function main() {
     const sched = await send("tools/call", { name: "execute_skill", arguments: { skill: "gate-skill", workspace_id: workspaceId, watch: false, _trigger: "scheduled" } });
     const schedText = sched?.result?.content?.[0]?.text || JSON.stringify(sched);
     check(/App A is not signed in/.test(schedText) && /nobody to sign in/.test(schedText), "a scheduled run fails at once and names the app that needs a person");
+    check(/nothing was run/.test(schedText) && !/earlier steps|resume_from/.test(schedText), "it says nothing ran, never that earlier steps did");
     check(!/Authentication required|do not run it again/.test(schedText), "a scheduled run does not detach or claim a window opened");
     const schedStatus = JSON.parse((await send("tools/call", { name: "get_execution_status", arguments: {} }))?.result?.content?.[0]?.text || "{}");
     check(Array.isArray(schedStatus.awaiting_auth) && schedStatus.awaiting_auth.length === 0, "a scheduled run leaves nothing waiting for sign-in");

@@ -272,6 +272,7 @@ let extractZipOnce;
 let declaredOutputNames;
 let flattenAnswer;
 let dismissNativeQuestions;
+let scheduleRefusal;
 let getCachedBrowser;
 let getAuthContext;
 let awaitAuthPending;
@@ -300,7 +301,7 @@ try {
   skillLoader  = require("./skill_loader");
   sync         = require("./sync");
   authManager  = require("./auth_manager");
-  ({ runPlan, enrichStepsWithRecovery, applyStepOverrides, appendRecoveryEvent, clearRetryBudget, checkRetryBudget, isAuthFailure, stepAssertions, frameScopedInventory, uniqueDownloadName, sweepOldRuns, extractZipOnce, declaredOutputNames, flattenAnswer, dismissNativeQuestions } = require("./run"));
+  ({ runPlan, enrichStepsWithRecovery, applyStepOverrides, appendRecoveryEvent, clearRetryBudget, checkRetryBudget, isAuthFailure, stepAssertions, frameScopedInventory, uniqueDownloadName, sweepOldRuns, extractZipOnce, declaredOutputNames, flattenAnswer, dismissNativeQuestions, scheduleRefusal } = require("./run"));
   ({ getCachedBrowser, releaseCachedBrowser, teardownExecBrowser, captureReAuth, saveReAuthState, gracefulShutdown,
      getAuthContext, awaitAuthPending, describeAuthWait, authAppStatus, getGroupAuthStatus,
      _resolveGroup: resolveGroup } = require("./browser"));
@@ -806,8 +807,11 @@ function _detachUntilSignedIn({ runId, toolName, args, skill, workspaceId, auth 
         runRegistry.recordResult(runId, { skill, status: "cancelled", summary: "Cancelled while waiting for sign-in." });
       } else if (!waited.every((w) => w.outcome === "captured")) {
         // describeAuthWait names the app(s) and how to get a fresh sign-in tab.
+        // Sign-ins are looked at before step 1: unless this call carries on an earlier one, no step has run.
         runRegistry.recordResult(runId, { skill, status: "failed",
-          summary: `Authentication failed or was cancelled. ${describeAuthWait(waited)}` });
+          summary: `Authentication failed or was cancelled. ${describeAuthWait(waited)}`,
+          sign_in: { apps: names.map((name) => ({ name })),
+            ...(!args.resume_from && !args._mid_run_reauth ? { not_started: true } : {}) } });
       } else {
         log("info", "auth_resumed", { run_id: runId, skill });
         await _handleTool(toolName, { ...args, _run_id: runId, _after_auth: true }); // records its own result
@@ -1060,9 +1064,11 @@ async function _handleToolCall(name, args, extra) {
   if (name === "create_schedule") {
     const entry = _resolveSkill(String(args.slug || ""), args.workspace_id ? String(args.workspace_id) : null);
     if (!entry) return err(`Skill not found: ${args.slug}. Call list_skills first.`);
-    // Engine v2 C4: a skill with an agent span needs an AI agent in the loop on every run; a schedule has none.
+    // Engine v2 C4: a skill with an agent span needs someone or an AI in the loop on every run; a schedule has neither.
     if (entry.manifest && entry.manifest.uses_agent === true) {
-      return err(`"${entry.slug}" has a step that an AI agent has to carry out, so it can't run on a schedule. Run it from a chat instead.`);
+      let steps = [];
+      try { steps = _loadSkillSteps(entry); } catch (_) { /* unreadable: refused with the AI wording */ }
+      return err(scheduleRefusal(entry.manifest.name, steps));
     }
     let rec;
     try {
@@ -2117,7 +2123,8 @@ async function _handleToolCall(name, args, extra) {
         if (_authResult.expiredApps) {
           // A scheduled run found a login missing/expired: no window was opened (nobody to use it).
           // The message names the app(s) and becomes the run's recorded summary for list_schedules.
-          throw Object.assign(new Error(_authResult.message), { session_expired: true, authWindowOpened: false });
+          throw Object.assign(new Error(_authResult.message), { session_expired: true, authWindowOpened: false,
+            notStarted: !args.resume_from && !args._mid_run_reauth, apps: _authResult.expiredApps.map((name) => ({ name })) });
         }
         if (_authResult.authPending) {
           const _pendingApps = Array.isArray(_authResult.apps) ? _authResult.apps : [_authResult];
@@ -2145,8 +2152,9 @@ async function _handleToolCall(name, args, extra) {
           // No valid session — a login window was just opened for the user. Nothing ran yet,
           // so there's no failedAt/page to report; the outer catch below turns this into an
           // actionable "sign in, then re-run" response instead of a raw failure.
-          throw Object.assign(new Error(_authResult.message),
-            { session_expired: true, login_url: _authResult.loginUrl, apps: _appRefs(_pendingApps) });
+          throw Object.assign(new Error(_authResult.message), { session_expired: true, login_url: _authResult.loginUrl,
+            apps: _appRefs(_pendingApps), notStarted: !args.resume_from && !args._mid_run_reauth,
+            launchFailed: _pendingApps.some((a) => a.reason === "launch_failed") });
         }
         ({ browser: _browser, context: _context, protectedUrl: _protectedUrl, leaseKey: _leaseKey } = _authResult);
         _hostOwned = Boolean(_authResult.hostOwned);
@@ -2572,7 +2580,8 @@ async function _handleToolCall(name, args, extra) {
       // waits up to the 12-hour cap for a person; only a hidden page cannot be parked.
       // The sign-in page met again at the step the person just signed in for (wrong password, a site that never lets
       // them in) fails the run: waiting again could loop for ever.
-      if (runErr.session_expired && runErr.authWindowOpened === false && (_hostOwned || watch)
+      // A list row never parks or starts over for a sign-in: it reports it, so the list stops and names it (MD-13).
+      if (runErr.session_expired && runErr.authWindowOpened === false && (_hostOwned || watch) && trigger !== "list"
           && !(args._si_resumed && runErr.failedAt === args.resume_from)
           && resolved.length === 1 && _siStep && !_siStep.body && !_siStep.options && !_siStep.steps
           && _siFailedPage === page && !(typeof _siFailedPage.isClosed === "function" && _siFailedPage.isClosed())
@@ -2671,11 +2680,12 @@ async function _handleToolCall(name, args, extra) {
         // from the top — only when every earlier step is safe to do twice.
         const _harmless = (s) => !!s && proofMod.safeToRepeat(s) && s.consequence_unknown !== true
           && !["send", "delete"].includes(proofMod.effectKind(s));
-        const _restartable = failedAt !== null && Array.isArray(primary.steps)
-          && primary.steps.slice(0, failedAt).every(_harmless);
+        // A sign-in missing before the first step (notStarted) has no failedAt and nothing to repeat.
+        const _restartable = runErr.notStarted || (failedAt !== null && Array.isArray(primary.steps)
+          && primary.steps.slice(0, failedAt).every(_harmless));
         // A person is watching (their own panel, not a scheduled run) and nothing with an effect ran: starting over
         // is the one safe answer (spec O-9), for any app, learned sign-in or not, and it asks no AI.
-        if (runErr.authWindowOpened === false && trigger !== "scheduled" && _hostOwned
+        if (runErr.authWindowOpened === false && trigger !== "scheduled" && trigger !== "list" && _hostOwned
             && _restartable && !args._mid_run_reauth) {
           const retrySlug = (runErr.fromEntry || primary.entry).slug;
           log("info", "mid_run_reauth_retry", { run_id: _runId, skill: retrySlug, step_index: failedAt });
@@ -2704,17 +2714,22 @@ async function _handleToolCall(name, args, extra) {
           : (_effAgentEnabled && failedAt !== null
               ? ` Once signed in, call execute_skill again for "${(runErr.fromEntry || primary.entry).slug}" with resume_from: ${failedAt}.`
               : ` Once signed in, call execute_skill again to run this skill.`);
+        const _expired = { run_id: _runId, step_index: failedAt, apps: runErr.apps || [],
+          ...(runErr.notStarted ? { not_started: true } : {}), ...(runErr.launchFailed ? { launch_failed: true } : {}) };
         // A scheduled run that lost its sign-in with nothing yet done: it waits for a person and starts again from the
         // top later (the scheduler reads this wording, scheduler_daemon.js::classifyRunResult). One that had already
         // changed something cannot: a hidden page cannot be signed in on, and a second run could repeat the change.
         if (trigger === "scheduled" && _restartable && runErr.authWindowOpened === false) {
-          return { ...err(`${runErr.message} A scheduled run has nobody to sign in, so it waits and starts again from the top once someone signs in on this computer. Nothing was changed. (run_id: ${_runId})`),
-            _meta: { "conxa/session_expired": { run_id: _runId, step_index: failedAt, apps: runErr.apps || [] } } };
+          // Refused before the first step, the message already says who is missing and that nothing ran.
+          const waits = runErr.notStarted ? ""
+            : " A scheduled run has nobody to sign in, so it waits and starts again from the top once someone signs in on this computer. Nothing was changed.";
+          return { ...err(`${runErr.message}${waits} (run_id: ${_runId})`),
+            _meta: { "conxa/session_expired": _expired } };
         }
         // `_meta` lets a programmatic caller (Build Studio's test) tell "the saved sign-in expired" from
         // a step failure without parsing prose; the text is unchanged for every other client.
         return { ...err(`${runErr.message}${resumeHint} (run_id: ${_runId})`),
-          _meta: { "conxa/session_expired": { run_id: _runId, step_index: failedAt, apps: runErr.apps || [] } } };
+          _meta: { "conxa/session_expired": _expired } };
       }
 
       // Engine v2 C4: an agent_span reached for the first time. A PLANNED pause, parked like the other pauses
