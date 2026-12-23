@@ -32,7 +32,7 @@ class CompileMixin:
 
     def cmd_compile(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         import time as _time
-        from conxa_compile.compiler.build import compile_skill_package
+        from conxa_compile.compiler.build import SecretStartAddress, compile_skill_package
         from conxa_compile.pipeline.run import pipeline_drops, run_pipeline
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.workflow_store import get_workflow, save_workflow
@@ -176,6 +176,12 @@ class CompileMixin:
                     **({"segment": True} if payload.get("segment") else {}),
                     pipeline_drops=pipeline_drops(raw, normalized),
                 )
+        except SecretStartAddress as exc:
+            # Said to the person as it is: the fix is theirs (record from an ordinary page), not a retry.
+            sink({"phase": "compile_error", "message": str(exc), "failed_step": "selectors"})
+            if reservation_id and reservation_committed:
+                self._refund_compile_credit(reservation_id)  # stopped before any work: nothing to pay for
+            raise _CommandError("secret_start_address", str(exc)) from exc
         except (CloudUnreachable, EntitlementBlocked, QuotaExceeded) as exc:
             _log(str(exc), level="error")
             sink({"phase": "compile_error", "message": str(exc), "failed_step": "selectors"})

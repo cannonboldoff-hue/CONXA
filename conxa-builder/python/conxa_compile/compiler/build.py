@@ -309,6 +309,33 @@ def _secret_values_as_inputs(url: str) -> str:
     return re.sub(rf"([?&#])([^=&#?]+)={REDACTED}(?=$|[&#])", one, url) if REDACTED in url else url
 
 
+class SecretStartAddress(ValueError):
+    """The recording starts on a private link; the build stops (owner, 2026-12-23)."""
+
+
+def secret_start_refusal(events: list[dict[str, Any]]) -> None:
+    """Stop the build when the workflow's start address, typed or landed on, looks like a one-time private link
+    (`conxa_core.redact.secret_looking_path`): it is never kept in the package (owner, 2026-12-23)."""
+    from conxa_core.redact import secret_looking_path  # noqa: PLC0415
+
+    first = next((e for e in events if str((e.get("page") or {}).get("url") or "").startswith(("http://", "https://"))), None)
+    if first is None:
+        return
+    addresses = [str((first.get("page") or {}).get("url") or "")]
+    if str((first.get("action") or {}).get("action") or "") == "manual_navigate":
+        try:
+            nav = json.loads(str((first.get("action") or {}).get("value") or "")) or {}
+        except ValueError:
+            nav = {}
+        if isinstance(nav, dict):
+            addresses += [str(nav.get("to_url") or ""), str(nav.get("typed_url") or "")]
+    if any(secret_looking_path(a) for a in addresses):
+        raise SecretStartAddress(
+            "This recording starts on a private link, like a password reset or an invitation. Conxa does not keep "
+            "such an address. Please record again, starting from an ordinary page of the site."
+        )
+
+
 def _navigate_step(url: str, tab: dict[str, Any]) -> SkillStep:
     """A synthetic `navigate` step to `url` — used everywhere the compiler has to insert a page
     load the recording itself never performed as a user action (a tab open, the recording's own
@@ -1527,6 +1554,13 @@ def _build_step(
             parsed = json.loads(raw_value) if raw_value else {}
             if isinstance(parsed, dict):
                 to_url = str(parsed.get("to_url") or "").strip()
+                typed_url = str(parsed.get("typed_url") or "").strip()
+                # The site sent the typed address on to one with a one-time value in it: nobody could supply that value,
+                # so the run opens what the person typed and the site sends it on again (MD-30).
+                typed_parts = urlsplit(typed_url)
+                if (typed_url and not (typed_parts.username or typed_parts.password)
+                        and _secret_values_as_inputs(to_url) != to_url):
+                    to_url = typed_url
         except Exception:  # noqa: BLE001
             to_url = ""
         step = _navigate_step(to_url, _build_tab_context(ev))
@@ -2467,6 +2501,8 @@ def compile_skill_package(
     knowing the goal."""
     bundle = policy_bundle or get_policy_bundle()
     pol = bundle.data
+    if not segment:
+        secret_start_refusal(events)
     for e in events:
         RecordedEvent.model_validate(e)
     sid = str(source_session_id or "").strip()

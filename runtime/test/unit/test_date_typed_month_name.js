@@ -201,3 +201,94 @@ test("BUILD-132: keys go only into a text box", async (t) => {
     assert.strictEqual(await page.inputValue("#d"), formatForDisplay(parseDateValue(iso), "MMM D, YYYY"));
   });
 });
+
+test("MD-29: the popup's own copy of the date box is read while the popup is open", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const iso = dateFromOffset(30);
+  const want = formatForDisplay(parseDateValue(iso), "ddd, MMM D");
+  // Google Flights: the main box takes the date only when Done is pressed.
+  const flights = (label, script = "", attrs = "") => page.setContent(`<input id="d" aria-label="Departure" ${attrs}>
+    <div role="dialog" id="pop"><input id="p" aria-label="${label}"><input id="r" aria-label="Return"></div>
+    <script>d.onfocus = () => p.focus(); ${script}</script>`);
+
+  await t.test("the copy keeps the date: held", async () => {
+    await flights("Departure");
+    const io = {};
+    await executeStep(page, stepFor("ddd, MMM D"), { date: iso }, io);
+    assert.strictEqual(await page.inputValue("#p"), want);
+    assert.strictEqual(io.heldValue, true);
+  });
+
+  for (const [name, args] of [
+    ["the copy puts another date back", ["Departure", "p.onblur = () => { p.value = 'Tue, Jan 5'; };"]],
+    ["the box that took the keys is another date's", ["Return date"]],
+    ["the popup closed without giving the date to the main box", ["Departure", "p.onblur = () => { pop.style.display = 'none'; };"]],
+  ]) {
+    await t.test(`${name}: the step fails`, async () => {
+      await flights(...args);
+      await assert.rejects(executeStep(page, stepFor("ddd, MMM D"), { date: iso }, {}),
+        (e) => /did not keep/.test(e.message) && e.mayHaveActed === true);
+    });
+  }
+});
+
+test("MD-29 review: another dialog's box with the same label never proves the date", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const iso = dateFromOffset(30);
+  const want = formatForDisplay(parseDateValue(iso), "MMM D, YYYY");
+  const payment = `<div role="dialog"><h2>Edit payment</h2><input aria-label="Date" value="${want}"></div>`;
+
+  await t.test("typed: the main box refuses the date", async () => {
+    await page.setContent(`<input id="d" aria-label="Date" value="Jan 1, 2026">${payment}
+      <script>d.onblur = () => { d.value = 'Jan 1, 2026'; };</script>`);
+    const io = {};
+    await assert.rejects(executeStep(page, stepFor("MMM D, YYYY"), { date: iso }, io), /did not keep/);
+    assert.notStrictEqual(io.heldValue, true);
+  });
+
+  await t.test("calendar pick: the calendar is not in that dialog", async () => {
+    const day = parseDateValue(iso).day;
+    await page.setContent(`<input id="d" aria-label="Date" readonly value="Jan 1, 2026">${payment}
+      <div id="cal"><button>${day}</button></div>`);
+    const s = stepFor("MMM D, YYYY");
+    Object.assign(s.handler_hints.date_picker, { grid: "#cal" });
+    await assert.rejects(executeStep(page, s, { date: iso }, {}), /did not keep/);
+  });
+
+  await t.test("calendar pick: the copy in the calendar's own dialog still counts", async () => {
+    const day = parseDateValue(iso).day;
+    await page.setContent(`<input id="d" aria-label="Date" readonly value="Jan 1, 2026">
+      <div role="dialog"><input id="p" aria-label="Date"><div id="cal"><button onclick="p.value='${want}'">${day}</button></div></div>`);
+    const s = stepFor("MMM D, YYYY");
+    Object.assign(s.handler_hints.date_picker, { grid: "#cal" });
+    const io = {};
+    await executeStep(page, s, { date: iso }, io);
+    assert.strictEqual(io.heldValue, true);
+  });
+});
+
+test("MD-29 review: a Done button whose words name the recorded date is still pressed for another date", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<div role="dialog"><button class="nCP5yc AjY5Oe" data-idom-class="nCP5yc AjY5Oe DuMIQc"
+    aria-label="Done. Search for one-way flights, departing on March 5, 2027" onclick="window.done = 1">Done</button></div>`);
+  const step = { type: "click", selector: "", identity_bundle: {
+    signals: [
+      { engine: "attr", selector: '[data-idom-class="nCP5yc AjY5Oe DuMIQc"]', durability: 0.96, orthogonality_class: "named-attr", unique_at_compile: true },
+      { engine: "text_based", selector: 'internal:text="Done"', durability: 0.35, orthogonality_class: "visible-text" },
+    ],
+    fingerprint: { role: "button", tag: "button", inner_text: "Done",
+      aria_label: "Done. Search for one-way flights, departing on January 24, 2027", css_class_tokens: ["AjY5Oe", "nCP5yc"] } } };
+  await executeStep(page, step, { departure: "2027-03-05" }, {});
+  assert.strictEqual(await page.evaluate(() => window.done), 1);
+  // A date this run was not given is still a different button.
+  await page.evaluate(() => { window.done = 0; });
+  await assert.rejects(executeStep(page, step, { departure: "2027-04-01" }, {}), /not on the page/);
+  await assert.rejects(executeStep(page, step, {}, {}), /not on the page/);
+  assert.strictEqual(await page.evaluate(() => window.done), 0);
+});

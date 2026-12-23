@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Flight dates become a question, and no more hidden "Secret" box — 2026-12-23**
+On Google Flights the date box stays empty until you press Done, so Conxa did not notice that a date had been picked and always used the recorded day. It now reads the date shown in the pop-up, so the date can change each run. The same workflow also asked for a "Secret sig" nobody could know, because the site had sent the typed address through a one-time sign-in address; Conxa now opens the address you typed. If a recording starts on a private link, such as a password reset or an invitation, Conxa now stops the build and asks you to record again from an ordinary page of the site. Record the task again to get this; it has not yet been tried on the live site.
+— 2026-12-23
+
 **Dates on Google Calendar and Flights are now typed into the date box — 2026-12-23**
 Setting a date on these sites used to stop, because the pop-up calendar changes each time the page loads. Conxa now types the date into the box, moves on, and checks the box still shows that exact date; if not, it stops. When a calendar shows the same day number more than once, Conxa now picks the one in the month you asked for, or stops if it cannot tell; before, it could pick the wrong month and say it was done. A box that shows no year only takes dates from today to about 11 months ahead. Record the task again to get this; it has not yet been tried on the live sites.
 — 2026-12-23

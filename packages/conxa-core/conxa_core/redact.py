@@ -96,6 +96,28 @@ def scrub_urls(obj: Any, secret_hashes: Iterable[str] = ()) -> Any:
     return obj
 
 
+# A path word that announces a one-time link, and the random-looking part that follows it (owner, 2026-12-23).
+_LINK_WORDS = frozenset({
+    "reset", "invite", "invites", "invitation", "invitations", "verify", "verification", "confirm", "confirmation",
+    "activate", "activation", "magic", "token", "password", "passwordless", "recover", "recovery", "unlock",
+})
+_TOKEN_PIECE = re.compile(r"(?=[a-z0-9]*[0-9])(?=[a-z0-9]*[a-z])[a-z0-9]{12,}", re.IGNORECASE)
+
+
+def secret_looking_path(url: str) -> bool:
+    """Whether the address's path looks like a one-time private link: a reset, invite or verify word, then a long part of
+    mixed letters and digits ("/password/reset/MQ/c3x4yz-1a2b3c4d5e6f7a8b9c0d/"). Narrow on purpose: a record id, an order
+    number or a document id with no such word before it is an ordinary address. No site names."""
+    from urllib.parse import urlsplit  # noqa: PLC0415
+
+    announced = False
+    for segment in urlsplit(str(url or "")).path.split("/"):
+        announced = announced or bool(_LINK_WORDS & set(re.split(r"[^a-z0-9]+", segment.lower())))
+        if announced and any(_TOKEN_PIECE.fullmatch(p) for p in re.split(r"[-_.~]+", segment)):
+            return True
+    return False
+
+
 def mask_secret_inputs(inputs: dict[str, Any] | None) -> dict[str, Any]:
     """Test inputs as they may be saved: a secret one keeps its name, never its value."""
     return {k: (MASK if is_secret_input(k) and v not in (None, "") else v) for k, v in (inputs or {}).items()}

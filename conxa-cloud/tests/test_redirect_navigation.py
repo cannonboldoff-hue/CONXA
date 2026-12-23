@@ -12,6 +12,7 @@ from conxa_core.config import settings
 
 import json
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 from conxa_compile.compiler.navigation_effects import fold_action_caused_navigations
@@ -456,3 +457,137 @@ def test_a_last_step_that_lands_on_sign_in_compiles_with_that_landing():
     pkg = _compile_steps([click], "sess-logout")
     last = pkg.skills[0].steps[-1]
     assert [a.target for a in last.validation.assertions if a.type == "url_pattern"] == [r"^https://shop\.test/login"]
+
+
+# ---------------------------------------------------------------- the address the person typed (MD-30)
+
+TYPED = "https://app.com/search?lang=en"
+HOP = "https://app.com/sync?url=https://app.com/search&sig=REDACTED&who=0"
+
+
+def _nav_step(**nav):
+    from conxa_compile.compiler.build import _build_step
+    from conxa_compile.policy.bundle import get_policy_bundle
+
+    ev = {"action": {"action": "manual_navigate", "timestamp": "", "value": json.dumps({"from_url": FORM, "cause": "user", **nav})},
+          "tab": {"id": "tab_0", "index": 0}, "page": {"url": nav["to_url"], "title": ""}}
+    return _build_step(ev, get_policy_bundle(), session_root=Path("."), step_index=0)
+
+
+def _typed(typed: str, landed: str, transition: str = "typed") -> dict:
+    rs, page = RecordingSession(session_id="t"), _page()
+    rs._nav_cdp_sessions[id(page)] = cdp = _Cdp([FORM, landed], 1)
+    cdp._hist["entries"][1].update(userTypedURL=typed, transitionType=transition)
+    rs._nav_history_state[id(page)] = {"index": 0, "entries": [FORM]}
+    rs._nav_check_pages.append(page)
+    rs._drain_nav_history_checks_sync()
+    payload, _, _ = rs._pending_payloads.get_nowait()
+    return json.loads(payload["action"]["value"])
+
+
+def test_the_typed_address_is_kept_only_when_it_is_used():
+    """It is written to the recording, which syncs: kept only when the landing has a hidden value to replace."""
+    assert "typed_url" not in _typed(TYPED, "https://app.com/home")
+
+
+def test_a_typed_address_with_a_user_name_or_password_is_never_kept():
+    assert "typed_url" not in _typed("https://bob:hunter2@app.com/a", HOP.replace("REDACTED", "abc"))
+    assert "typed_url" not in _typed("https://bob@app.com/a", HOP.replace("REDACTED", "abc"))
+
+
+def test_a_link_click_is_not_a_typed_address():
+    """Chromium fills the typed address for a link the page followed too."""
+    assert "typed_url" not in _typed(TYPED, HOP.replace("REDACTED", "abc"), transition="link")
+
+
+def test_a_typed_address_with_a_user_name_is_not_opened():
+    assert "bob" not in _nav_step(to_url=HOP, typed_url="https://bob:pw@app.com/a").url
+
+
+def test_the_typed_address_is_kept_when_the_site_answered_with_another():
+    rs, page = RecordingSession(session_id="t"), _page()
+    assert _typed(TYPED, HOP.replace("REDACTED", "abc")).get("typed_url") == TYPED
+
+
+def test_a_hidden_value_the_site_added_is_never_asked_for():
+    assert _nav_step(to_url=HOP, typed_url=TYPED).url == TYPED
+
+
+def test_a_hidden_value_the_person_typed_is_still_an_input():
+    step = _nav_step(to_url="https://app.com/join?token=REDACTED&sid=REDACTED", typed_url="https://app.com/join?token=REDACTED")
+    assert step.url == "https://app.com/join?token={{token}}"
+
+
+def test_a_landing_with_nothing_hidden_is_opened_as_recorded():
+    assert _nav_step(to_url="https://app.com/home", typed_url="https://app.com/").url == "https://app.com/home"
+
+
+# ---------------------------------------------------------------- a start address that looks like a secret (owner, 2026-12-23)
+
+import pytest  # noqa: E402
+
+
+
+@pytest.mark.parametrize("url", [
+    "https://app.test/accounts/password/reset/MQ/c3x4yz-1a2b3c4d5e6f7a8b9c0d/",
+    "https://app.test/invite/zt-1abc23def45ghi6789",
+    "https://app.test/verify-email/9f8e7d6c5b4a39281706f5e4",
+    "https://app.test/magic/Q2xhdWRlUmFuZG9tVG9rZW4xMjM0",
+])
+def test_a_reset_or_invite_link_is_secret_looking(url):
+    from conxa_core.redact import secret_looking_path
+
+    assert secret_looking_path(url)
+
+
+@pytest.mark.parametrize("url", [
+    "https://docs.google.com/forms/d/1FAIpQLSf9d8s7f6g5h4j3k2l1qwerty/edit",
+    "https://x.lightning.force.com/lightning/r/Account/001gL00000AbCdEQAZ/view",
+    "https://app.test/orders/847291",
+    "https://app.test/blog/how-to-reset-your-password-2024",
+    "https://app.test/settings/password",
+    "https://app.test/users/invite",
+    "https://app.test/verify/123456",
+    "https://github.com/org/repo/commit/9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+    "https://app.test/?token=REDACTED",
+])
+def test_an_ordinary_address_is_not_secret_looking(url):
+    from conxa_core.redact import secret_looking_path
+
+    assert not secret_looking_path(url)
+
+
+def _start_events(**nav):
+    return [{"action": {"action": "manual_navigate", "timestamp": "2026-12-23T00:00:00Z",
+                        "value": json.dumps({"from_url": "about:blank", "cause": "user", **nav})},
+             "tab": {"id": "tab_0", "index": 0}, "page": {"url": nav["to_url"], "title": ""},
+             "extras": {"sequence": 1}}]
+
+
+@pytest.mark.parametrize("nav", [
+    {"to_url": "https://app.test/accounts/password/reset/MQ/c3x4yz-1a2b3c4d5e6f7a8b9c0d/"},
+    {"to_url": "https://app.test/welcome?sig=REDACTED", "typed_url": "https://app.test/invite/zt-1abc23def45ghi6789"},
+])
+def test_the_build_stops_on_a_secret_looking_start_address(nav):
+    from conxa_compile.compiler.build import SecretStartAddress, secret_start_refusal
+
+    with pytest.raises(SecretStartAddress, match="ordinary page"):
+        secret_start_refusal(_start_events(**nav))
+
+
+def test_the_build_goes_on_from_an_ordinary_start_address():
+    from conxa_compile.compiler.build import secret_start_refusal
+
+    secret_start_refusal(_start_events(to_url="https://app.test/orders/847291"))
+
+
+def test_the_compiler_itself_refuses_it():
+    from conxa_compile.compiler.build import SecretStartAddress
+    from tests.test_date_format import _compile_steps
+
+    from tests.test_phases import _minimal_click_event
+
+    click = _minimal_click_event()
+    click["page"] = {"url": "https://app.test/invite/zt-1abc23def45ghi6789", "title": ""}
+    with pytest.raises(SecretStartAddress):
+        _compile_steps([click], "sess-secret-start")

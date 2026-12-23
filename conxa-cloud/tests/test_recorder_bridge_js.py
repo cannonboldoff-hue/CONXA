@@ -1302,6 +1302,33 @@ def test_a_key_that_leaves_the_pressed_box_lets_the_next_box_be_the_date_field(p
     assert contexts[-1]["field"] == "#date"
 
 
+def test_a_day_shown_only_in_the_popups_own_copy_of_the_box_is_a_pick(page: Page) -> None:
+    """MD-29, the shape Google Flights really has: the main box stays empty until Done, a class is added above it on
+    focus, and the popup holds a second box with the same label (and one for another date)."""
+    from conxa_compile.compiler.date_picker import collapse_date_picker_runs
+    from conxa_core.models.skill_spec import SkillStep
+
+    days = "".join(f'<div role="gridcell" data-iso="2027-01-{n:02d}"><div role="button" tabindex="-1"><div>{n}</div>'
+                   f'<div>5,910</div></div></div>' for n in range(1, 32))
+    _install_bridge(page, f"""<div class="wrap"><input class="x" placeholder="Departure" aria-label="Departure"></div>
+        <div role="dialog" id="pop"><input class="x" placeholder="Departure" aria-label="Departure"><input aria-label="Return">
+        <div role="grid">{days}</div><button id="done">Done</button></div>
+        <script>const [main, twin] = document.querySelectorAll("input.x");
+          main.onfocus = () => {{ main.parentElement.classList.add("focused"); twin.focus(); }};
+          document.querySelector("[role=grid]").onclick = () => {{ twin.value = "Sun, Jan 24"; }};
+          done.onclick = () => {{ main.value = twin.value; }};</script>""")
+    page.click("input.x >> nth=0")
+    page.click('[data-iso="2027-01-24"]')
+    page.wait_for_timeout(1500)
+    rows = _action_events(page, "click")
+    dc = rows[1]["date_context"]
+    assert dc["field_display_value_after"] == "Sun, Jan 24"
+    assert dc["field_ref"] == rows[0]["element_ref"]
+    events = [{**r, "extras": {"element_ref": r["element_ref"]}} for r in rows]
+    [step] = collapse_date_picker_runs([SkillStep(action="focus"), SkillStep(action="click")], events, {})
+    assert (step.action, step.handler_hints.date_picker["display_format"]) == ("date_pick", "ddd, MMM D")
+
+
 def test_a_press_beside_a_box_does_not_make_it_the_date_field(page: Page) -> None:
     days = "".join(f'<td><button aria-label="2027-01-{n:02d}">{n}</button></td>' for n in range(1, 32))
     _install_bridge(page, f"""<div id="form" style="padding:40px"><input id="other"></div>

@@ -1,4 +1,3 @@
-// not replayed yet
 // Medium MW1b: Google Calendar, create an event with the date picker, the time list and a place suggestion, invite nobody.
 // Usage: node MW1b.mjs <cdpPort> [--runs-only]. The guest box is never touched: its suggestions are the owner's contacts.
 // The check opens Calendar's search for the run's own title only; every event this script made is deleted at the end.
@@ -9,6 +8,11 @@ import { eventDay, eventWrong } from "./helpers.mjs";
 const SEARCH = "https://calendar.google.com/calendar/u/0/r/search?q=";
 const title = (stamp, n) => `QA-MD-MW1b ${n} ${stamp}`;
 const rows = (page, text) => page.locator(`[role=main] [role=button][aria-label*="${text}"]`);
+
+// Runs 1 to 3 ask for the 5th of three later months than the recorded one.
+const monthsOn = (stamp, n) => new Date(Date.UTC(+stamp.slice(0, 4), +stamp.slice(4, 6) + n, 5)).toISOString().slice(0, 10).replace(/-/g, "");
+const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+let want;
 
 async function withCalendar(app, work) {
   const tab = await app.siteTab("Google", /google\.com/);
@@ -30,12 +34,12 @@ await runMd({
   id: "MW1b",
   title: "calendar event",
   approvedName: "QA-MD-MW1b calendar event",
-  choices: [/^The same date every time/i, /^Same date every time/i, /^Always this/i, /same (place|one|thing) every time/i, /^Yes, ask/i, "Yes, show it", /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^Always/i],
-  vary: [/QA-MD-MW1b rec/],
+  choices: ["No, it is different every time", /^A .*(date|day).*each time/i, /^Same time, a different date/i, /different date each time/i, /^Yes, ask/i, "Yes, show it", /^Stop\b/i, /same (place|one|thing) every time/i, /^No, always pick/i, /^No, that only happened once/i],
+  vary: [/QA-MD-MW1b rec/, /date/i],
   proof: "Event saved",
   untick: true,
-  inputs: (n, stamp) => [[/title/i, title(stamp, `run${n}`)]],
-  testInputs: (stamp) => [[/event title/i, title(stamp, "test")]],
+  inputs: (n, stamp) => [[/title/i, title(stamp, `run${n}`)], [/date/i, iso((want = monthsOn(stamp, n + 1)))]],
+  testInputs: (stamp) => [[/title/i, title(stamp, "test")], [/date/i, iso(monthsOn(stamp, 5))]],
   async record(app, stamp) {
     await app.address("calendar.google.com/calendar/u/0/r/eventedit");
     const page = app.recPage();
@@ -56,20 +60,20 @@ await runMd({
     await sleep(3000);
   },
   async check(entry, _added, values, app) {
-    const want = { title: values[0][1], day: eventDay(entry.name.match(/\d{14}$/)[0]) };
+    const expect = { title: values[0][1], day: want };
     await withCalendar(app, async (page) => {
-      let found = await search(page, want.title);
-      for (let tries = 0; tries < 4 && !(await found.count()); tries++) found = await search(page, want.title);
+      let found = await search(page, expect.title);
+      for (let tries = 0; tries < 4 && !(await found.count()); tries++) found = await search(page, expect.title);
       const count = await found.count();
-      if (count !== 1) fail(`${count} events titled "${want.title}"`);
+      if (count !== 1) fail(`${count} events titled "${expect.title}"`);
       // The label and the bubble also hold the account's name: only the verdict is printed.
-      const wrong = eventWrong(await found.first().getAttribute("aria-label"), want);
-      if (wrong) fail(`"${want.title}": ${wrong}`);
+      const wrong = eventWrong(await found.first().getAttribute("aria-label"), expect);
+      if (wrong) fail(`"${expect.title}": ${wrong}`);
       await found.first().evaluate((e) => e.click()); // the row is partly under other elements
       const bubble = page.locator("[role=dialog]:visible").last();
       await bubble.getByRole("button", { name: "Delete event" }).waitFor({ timeout: 15000 });
-      if (/\d+ guests?\b/i.test(await bubble.innerText())) fail(`"${want.title}" has guests`);
-      console.log(`  event "${want.title}": ${want.day} 3pm to 4pm, with the place, no guests`);
+      if (/\d+ guests?\b/i.test(await bubble.innerText())) fail(`"${expect.title}" has guests`);
+      console.log(`  event "${expect.title}": ${expect.day} 3pm to 4pm, with the place, no guests`);
     });
   },
   async cleanup(app, stamp) {

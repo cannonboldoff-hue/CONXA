@@ -199,6 +199,8 @@ class DateContext(BaseModel):
     next: str = ""
     cell: str = ""
     field: str = ""                       # the input/combobox this grid belongs to, if found
+    # The field's own element token (``extras.element_ref`` of a step on it): the same box however the page restyles it.
+    field_ref: str = ""
     field_display_value: str | None = None  # field's post-pick display text — reveals site format
     # What the field held after the click settled (the app's own format), and the calendar's month/year dropdowns when
     # it has them. Written by the recorder; without these here the model dropped them and the date format was lost.

@@ -277,3 +277,27 @@ def test_a_month_name_box_needs_an_engine_that_knows_it():
 
     assert caps("ddd, MMM D") == ["date_month_name"]
     assert caps("MM/DD/YYYY") == []
+
+
+def test_the_opening_click_is_known_by_its_element_when_the_page_restyles_the_box():
+    """MD-29: Google Flights adds a class above the box once it has the focus, so its path no longer matches."""
+    opener, day = _open_event(css="div.a > input"), _day_event(field="div.a.focused > input")
+    opener["extras"] = {"element_ref": "b:11"}
+    day["date_context"].update(field_ref="b:11", field_display_value_after="Tue, Sep 15")
+    out = collapse_date_picker_runs([_step("focus", "opener"), _step("click", "day")], [opener, day], {})
+    assert [s.semantic_description for s in out] == ["opener"]
+    hints = out[0].handler_hints.date_picker
+    assert (hints["display_format"], hints["open"]) == ("ddd, MMM D", "div.a > input")
+
+
+def test_another_boxs_click_is_not_folded_by_its_element():
+    opener, day = _open_event(css="div.a > input"), _day_event(field="div.b > input")
+    opener["extras"] = {"element_ref": "b:3"}
+    day["date_context"]["field_ref"] = "b:11"
+    assert len(collapse_date_picker_runs([_step("focus", "o"), _step("click", "d")], [opener, day], {})) == 2
+
+
+def test_the_recorded_date_context_keeps_the_boxs_element():
+    from conxa_core.models.events import DateContext
+
+    assert DateContext.model_validate({"role": "day", "field_ref": "b:11"}).model_dump()["field_ref"] == "b:11"

@@ -1750,6 +1750,33 @@ function isTextBox(el, focused) {
   return el.tagName === "INPUT" && !/^(button|submit|reset|image|checkbox|radio|file|range|color|hidden|password)$/.test(el.type);
 }
 
+// Marks where a date was put: the box that holds the focus as keys are sent (`focused`), else `el`, the day pressed.
+// popupCopyValue reads only a copy so marked.
+function markDateSource(el, focused) {
+  const doc = el.ownerDocument;
+  for (const old of doc.querySelectorAll("[data-conxa-date]")) old.removeAttribute("data-conxa-date");
+  let at = el;
+  if (focused) {
+    at = doc.activeElement;
+    while (at && at.shadowRoot && at.shadowRoot.activeElement) at = at.shadowRoot.activeElement;
+  }
+  if (at && at.setAttribute) at.setAttribute("data-conxa-date", focused ? "typed" : "day");
+}
+
+// What the popup's own copy of the date box `el` shows: the one visible box with the same label in an open dialog, or null.
+// Only a copy the keys went into, or one in the dialog of the day pressed (markDateSource): another dialog's box with the
+// same label proves nothing. The rule is the recorder's (recorder/bridge.js::_popupCopyOf).
+function popupCopyValue(el) {
+  const label = (n) => (n.getAttribute("aria-label") || n.getAttribute("placeholder") || n.getAttribute("name") || "").trim();
+  if (!label(el)) return null;
+  const same = Array.from(el.ownerDocument.querySelectorAll('[role="dialog"] input, [role="dialog"] textarea'))
+    .filter((n) => n !== el && label(n) === label(el) && n.getClientRects().length && !n.closest('[role="dialog"]').contains(el));
+  if (same.length !== 1) return null;
+  const copy = same[0];
+  const ok = copy.getAttribute("data-conxa-date") === "typed" || !!copy.closest('[role="dialog"]').querySelector('[data-conxa-date="day"]');
+  return ok ? String(copy.value) : null;
+}
+
 function selectOptionLabels(el) {
   return el.tagName === "SELECT" ? Array.from(el.options, (o) => String(o.textContent || "")) : null;
 }
@@ -1793,6 +1820,8 @@ module.exports = {
   shownValue,
   selectOptionLabels,
   isTextBox,
+  popupCopyValue,
+  markDateSource,
   hasContentUnder,
   rowsHoldingWholeValue,
   rowsContainingValue,

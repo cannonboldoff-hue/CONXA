@@ -27,7 +27,7 @@ from conxa_core.config import settings
 from conxa_core.metrics.store import metrics
 from conxa_core.models.events import RecordedEvent, SnapshotRef
 from conxa_core.models.workflow import GroupApp
-from conxa_core.redact import scrub_urls
+from conxa_core.redact import scrub_url, scrub_urls
 from conxa_core.site import same_host, site_of
 from conxa_compile.compiler.navigation_effects import route_template
 from conxa_compile import auth_learning, signin_names
@@ -1476,8 +1476,9 @@ class RecordingSession:
             entries = [str(e.get("url") or "") for e in raw]
             index = int(hist.get("currentIndex") or 0)
             # How the browser says the current entry was reached ("typed", "link", "form_submit", "reload", ...).
-            transition = str(raw[index].get("transitionType") or "") if 0 <= index < len(raw) else ""
-            return {"index": index, "entries": entries, "transition": transition}
+            now = raw[index] if 0 <= index < len(raw) else {}
+            return {"index": index, "entries": entries, "transition": str(now.get("transitionType") or ""),
+                    "typed_url": str(now.get("userTypedURL") or "")}
         except Exception as exc:  # noqa: BLE001
             self.binding_errors.append(f"nav_history_parse_error: {exc!s}")
             return None
@@ -1636,6 +1637,17 @@ class RecordingSession:
                     payload["cause"] = "redirect"
                 else:
                     payload["cause"] = "user"
+                typed_url = str(cur.get("typed_url") or "")
+                typed_parts = urlsplit(typed_url)
+                if (
+                    payload["cause"] == "user" and transition in self._BROWSER_UI_TRANSITIONS
+                    and typed_url != to_url and typed_parts.scheme in ("http", "https")
+                    and not (typed_parts.username or typed_parts.password)
+                    and scrub_url(to_url, self._secret_hashes) != to_url
+                ):
+                    # The site answered the address the person typed with one holding a hidden value (MD-30). Kept only
+                    # then, as the compiler opens it only then: the recording syncs.
+                    payload["typed_url"] = typed_url
                 self._nav_last_manual[key] = (to_url, committed_at)
                 self._enqueue_synthetic("manual_navigate", json.dumps(payload), src_page=page)
                 continue

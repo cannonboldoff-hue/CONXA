@@ -548,7 +548,9 @@ async function _driveDatePickerGrid(root, parsed, hints, step) {
   let cellClicked = false;
   if (machineSelector) {
     try {
-      await _gatedClick(cellScope.locator(machineSelector).first(), step, SECONDARY_ACTION_TIMEOUT_MS);
+      const cell = cellScope.locator(machineSelector).first();
+      await evalOn(cell, pageScripts.markDateSource, false, SECONDARY_ACTION_TIMEOUT_MS).catch(() => {});
+      await _gatedClick(cell, step, SECONDARY_ACTION_TIMEOUT_MS);
       cellClicked = true;
     } catch (_) { /* fall through to the day-number strategy */ }
   }
@@ -557,7 +559,9 @@ async function _driveDatePickerGrid(root, parsed, hints, step) {
     if (machineSelector && !monthProven) {
       throw new Error(`The calendar does not show ${_isoFor(parsed).slice(0, 10)}, so no day was clicked.`);
     }
-    await _gatedClick(await _dayCell(root, cellScope, hints, parsed.day, monthProven), step, SECONDARY_ACTION_TIMEOUT_MS);
+    const cell = await _dayCell(root, cellScope, hints, parsed.day, monthProven);
+    await evalOn(cell, pageScripts.markDateSource, false, SECONDARY_ACTION_TIMEOUT_MS).catch(() => {});
+    await _gatedClick(cell, step, SECONDARY_ACTION_TIMEOUT_MS);
   }
 
   if (hints.kind === "datetime" && hints.time_option) {
@@ -1049,6 +1053,13 @@ const HANDLERS = {
     let typed = false;
     let kept = "";
     let tooFar = false;
+    // The box, or while its popup is still open the popup's own copy of it: some sites fill the box only on "Done" (MD-29).
+    const readKept = async (locator) => {
+      try { kept = await locator.inputValue({ timeout: SECONDARY_ACTION_TIMEOUT_MS }); } catch (_) { /* unreadable: not kept */ }
+      if (kept.trim() === displayValue) return;
+      const copy = await evalOn(locator, pageScripts.popupCopyValue).catch(() => null);
+      if (typeof copy === "string" && copy.trim() === displayValue) kept = copy;
+    };
     const notKept = () => markMayHaveActed(new Error(`date_pick: the date box did not keep "${displayValue}" (it shows "${kept}")`));
     // grid_only (an inline always-visible calendar, no anchored field — see date_picker.py) has
     // nothing to type into at all: the step's own compiled target is the day cell itself, so a
@@ -1076,11 +1087,12 @@ const HANDLERS = {
             // Not in a text box: the keys would be the page's own shortcuts. Leave it to the calendar.
             if ((await evalOn(locator, pageScripts.isTextBox, true)) !== true) return;
             typed = true;
+            await evalOn(locator, pageScripts.markDateSource, true);
             await page.keyboard.press("ControlOrMeta+a");
             await page.keyboard.type(displayValue);
             await page.keyboard.press("Tab");
             await page.waitForTimeout(500); // a box that refuses a date puts the old one back on blur, sometimes late
-            try { kept = await locator.inputValue({ timeout: SECONDARY_ACTION_TIMEOUT_MS }); } catch (_) { /* unreadable: not kept */ }
+            await readKept(locator);
             typedOk = kept.trim() === displayValue;
             return;
           }
@@ -1138,7 +1150,7 @@ const HANDLERS = {
       kept = "";
       try {
         await runLocatorStep(page, step, inputs, async locator => {
-          kept = await locator.inputValue({ timeout: SECONDARY_ACTION_TIMEOUT_MS });
+          await readKept(locator);
         });
       } catch (_) { /* unreadable: not kept */ }
       if (kept.trim() !== displayValue) throw notKept();

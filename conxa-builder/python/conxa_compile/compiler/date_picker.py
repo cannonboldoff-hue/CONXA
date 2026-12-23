@@ -45,8 +45,18 @@ def _date_context(ev: dict[str, Any]) -> dict[str, Any]:
 _FIELD_OPEN_ACTIONS = frozenset({"click", "focus"})
 
 
-def _looks_like_field_open(step: SkillStep, ev: dict[str, Any] | None, field_selector: str) -> bool:
-    """True when `step` is the click/focus that opens the field `field_selector` names — the
+def _is_field(ev: dict[str, Any], day: dict[str, Any]) -> bool:
+    """Was `ev` done on the date box the day click `day` belongs to? By the recorder's element token first: a page may
+    restyle the box, or what is around it, as it opens (MD-29), and then no selector of it matches."""
+    dc = _date_context(day)
+    ref, field = str(dc.get("field_ref") or ""), str(dc.get("field") or "")
+    selectors = ev.get("selectors") or {}
+    return bool(ref and ref == (ev.get("extras") or {}).get("element_ref")) or (
+        bool(field) and field in (str(selectors.get("aria") or ""), str(selectors.get("css") or "")))
+
+
+def _looks_like_field_open(step: SkillStep, ev: dict[str, Any] | None, day: dict[str, Any]) -> bool:
+    """True when `step` is the click/focus that opens the field `day` names — the
     day event's own focus-tracked reference to the calendar's anchored input
     (bridge.js::_findAnchoredField), resolved here by selector identity rather than by
     is_editable_target's tag guard.
@@ -58,19 +68,18 @@ def _looks_like_field_open(step: SkillStep, ev: dict[str, Any] | None, field_sel
 
     Selector identity, not is_editable_target(ev): the opener may be a non-form element (a
     `<div role="combobox">`, an icon `<button>`) that is_editable_target would always reject.
-    `field_selector` comes from bridge.js's `_selectorForElement` (buildStableSelector first,
+    `day`'s field selector comes from bridge.js's `_selectorForElement` (buildStableSelector first,
     buildCssPath fallback); `ev`'s own `selectors.aria` is built the identical way
     (buildAriaSelector tries buildStableSelector first) and `selectors.css` is always
     buildCssPath — so a match on either confirms the same element regardless of which path
     bridge.js took for it.
     """
-    if not ev or not field_selector:
+    if not ev:
         return False
     action = step.action if isinstance(step.action, str) else ""
     if action not in _FIELD_OPEN_ACTIONS:
         return False
-    selectors = ev.get("selectors") or {}
-    return field_selector in (str(selectors.get("aria") or ""), str(selectors.get("css") or ""))
+    return _is_field(ev, day)
 
 
 def _normalize_time(text: str) -> str:
@@ -249,6 +258,11 @@ def _collapse_one(
     prev_selector = str(first_dc.get("prev") or "")
     next_selector = str(first_dc.get("next") or "")
     field_selector = str(first_dc.get("field") or "")
+    if field_selector and open_event:
+        # The box as it is before it opens, which is how a run meets it.
+        selectors = open_event.get("selectors") or {}
+        if field_selector not in (selectors.get("aria"), selectors.get("css")):
+            field_selector = str(selectors.get("css") or field_selector)
     # What the field held AFTER the pick is in the app's own format; before it, the field may be empty or
     # hold an older value in a different shape.
     display_value = first_dc.get("field_display_value_after") or first_dc.get("field_display_value")
@@ -442,9 +456,7 @@ def _join_group(
     if any(_date_context(e).get("role") != "time" and names[k] not in ("hover", "scroll")
            for k, e in enumerate(span) if k > day):
         return None
-    field = str(_date_context(span[day]).get("field") or "")
-    selectors = span[0].get("selectors") or {}
-    starts_at_box = bool(field) and field in (str(selectors.get("aria") or ""), str(selectors.get("css") or ""))
+    starts_at_box = _is_field(span[0], span[day])
     if not (starts_at_box or _date_context(span[0]).get("role")):
         return None
     by_source = {s.source_event: s for s in chunk}
@@ -553,12 +565,10 @@ def collapse_date_picker_runs(
         year_select_idx = next((k for k in run_range if _date_context(events[k]).get("role") == "year_select"), None)
         month_select_idx = next((k for k in run_range if _date_context(events[k]).get("role") == "month_select"), None)
 
-        field_selector = str(_date_context(events[day_idxs[0]]).get("field") or "")
-
         open_step: SkillStep | None = None
         open_event: dict[str, Any] | None = None
         prev_idx = i - 1
-        if out and 0 <= prev_idx < len(events) and _looks_like_field_open(out[-1], events[prev_idx], field_selector):
+        if out and 0 <= prev_idx < len(events) and _looks_like_field_open(out[-1], events[prev_idx], events[day_idxs[0]]):
             open_step = out.pop()
             open_event = events[prev_idx]
 

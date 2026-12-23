@@ -1584,6 +1584,17 @@
     return null;
   }
 
+  /** The popup's own copy of the date box (Google Flights): the one visible box with the same label in the dialog the
+   * calendar is in. It shows a pick at once; the main box only when the dialog is confirmed.
+   * Mirrored in runtime/app/page_scripts.js::popupCopyValue. */
+  function _popupCopyOf(field, root) {
+    const label = (n) => (n.getAttribute("aria-label") || n.getAttribute("placeholder") || n.getAttribute("name") || "").trim();
+    const popup = root.closest('[role="dialog"]');
+    if (!field || !popup || popup.contains(field) || !label(field)) return null;
+    const same = Array.from(popup.querySelectorAll("input,textarea")).filter((n) => label(n) === label(field) && n.getClientRects().length);
+    return same.length === 1 ? same[0] : null;
+  }
+
   // Some calendar widgets (react-datepicker's showMonthDropdown/showYearDropdown mode — the
   // pattern its own docs recommend for far-back dates like a date of birth; MUI's and Ant
   // Design's year/decade pickers use the equivalent idiom) navigate month/year via native
@@ -1666,6 +1677,7 @@
         next: nextBtn ? _selectorForElement(nextBtn) : "",
         cell: _selectorForElement(el),
         field: field ? _selectorForElement(field) : "",
+        field_ref: field ? elementRef(field) : "",
         field_display_value: field ? readEditableValue(field) : "",
       };
       // The field element itself, kept (non-enumerable, so never serialized) to read what the
@@ -1679,6 +1691,8 @@
         }
       } catch (_e) {}
       if (field) Object.defineProperty(ctx, "__fieldEl", { value: field, enumerable: false });
+      const copy = _popupCopyOf(field, gridRoot);
+      if (copy) Object.defineProperty(ctx, "__copy", { value: { el: copy, before: readEditableValue(copy) }, enumerable: false });
       return ctx;
     }
 
@@ -2436,7 +2450,11 @@
     // the widget's class names.
     const dc = payload.date_context;
     if (dc && dc.__fieldEl) {
-      try { dc.field_display_value_after = readEditableValue(dc.__fieldEl); } catch (_e) {}
+      try {
+        dc.field_display_value_after = readEditableValue(dc.__fieldEl);
+        const shown = dc.__copy ? readEditableValue(dc.__copy.el) : "";
+        if (dc.field_display_value_after === dc.field_display_value && shown && shown !== dc.__copy.before) dc.field_display_value_after = shown;
+      } catch (_e) {}
     }
   }
 

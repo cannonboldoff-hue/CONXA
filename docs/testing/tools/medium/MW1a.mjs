@@ -2,7 +2,7 @@
 // Medium MW1a: Google Flights, one way, two cities picked from suggestions and a date picked in the calendar,
 // then read the cheapest fare. Usage: node MW1a.mjs <cdpPort> [--runs-only]
 // The check looks the same route and date up again in a separate tab and compares the fare.
-import { runMd, sleep, fail } from "./md.mjs";
+import { runMd, sleep, fail, watchPages } from "./md.mjs";
 import { fareOf, noHumanCheck, flightsUrl } from "./helpers.mjs";
 
 const START = "https://www.google.com/travel/flights?hl=en";
@@ -14,12 +14,28 @@ const day = (stamp) => {
   return d.toISOString().slice(0, 10);
 };
 
+// The date a run is given: the recorded one is +32 days, so each run is in another month.
+const plus = (stamp, n) => new Date(Date.UTC(+stamp.slice(0, 4), +stamp.slice(4, 6) - 1, +stamp.slice(6, 8) + n)).toISOString().slice(0, 10);
+const asked = (stamp, i) => plus(stamp, [60, 100, 140][i - 1]);
+const shownDate = (url) => (url.includes("tfs=") ? Buffer.from(new URL(url).searchParams.get("tfs"), "base64url").toString("latin1").match(/\d{4}-\d\d-\d\d/)?.[0] : null);
+let seen, stopWatch, want; // what the run's own page showed
+
 await runMd({
   id: "MW1a",
   title: "cheapest flight fare",
   approvedName: "QA-MD-MW1a cheapest flight fare",
-  choices: [/^Always (the same|that) date/i, /^Always the \d+(st|nd|rd|th) of /i, /^Always \d+ \w+ \d{4}$/i, /^Same date (every|each) time/i, /^Always this/i, /same (place|one|thing) every time/i, "Yes, show it", "Just report it back", "No, just do it", /^No, always pick the same one/i, /^The cheapest flight/i, /^Stop and show an error/i, /^Stop and tell you/i, /^Stop\b/i, /^No, always/i, /^Only the one/i, /^No, just go ahead/i, /^No, that only happened once/i],
-  vary: [],
+  choices: ["No, it is different every time", /^A .*(date|day).*each time/i, /^A different date/i, /different date each time/i, "Yes, show it", "Just report it back", "No, just do it", /^No, always pick the same one/i, /^The cheapest flight/i, /^Stop and show an error/i, /^Stop and tell you/i, /^Stop\b/i, /same (place|one|thing) every time/i, /^No, always pick/i, /^Only the one/i, /^No, just go ahead/i, /^No, that only happened once/i],
+  vary: [/date|departure/i],
+  inputs: (n, stamp) => [[/date|departure/i, (want = asked(stamp, n))]],
+  testInputs: (stamp) => [[/date|departure/i, plus(stamp, 75)]],
+  async beforeRun(app) {
+    seen = [];
+    stopWatch = watchPages(app, /google\.com\/travel/, null, async (page) => {
+      const box = await page.locator('input[aria-label="Departure"]').first().inputValue({ timeout: 500 }).catch(() => "");
+      const now = `${box} | ${shownDate(page.url())}`;
+      if (seen.at(-1) !== now) seen.push(now);
+    });
+  },
   proof: "Cheapest",
   untick: true,
   async record(app, stamp) {
@@ -51,7 +67,13 @@ await runMd({
   },
   async check(entry, _added, _values, app) {
     const got = fareOf(entry.message);
-    const date = day(entry.name.match(/\d{14}$/)[0]); // the workflow name carries the recording time
+    await stopWatch();
+    const date = want;
+    console.log(`  run page showed (Departure box | date in address): ${seen.join(" ; ")}`);
+    const [box, inAddress] = (seen.filter((x) => !x.endsWith("| null")).at(-1) || " | ").split(" | ");
+    const short = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    if (inAddress !== date) fail(`asked for ${date}, the run's result page was for ${inAddress}`);
+    if (box && box !== short) fail(`asked for ${date}, the run's Departure box showed "${box}"`);
     const tab = await app.siteTab("Google", /google\.com/);
     try {
       const looks = [];

@@ -49,8 +49,8 @@ node docs/testing/tools/medium/MR3fx.mjs <cdpPort>             # local substitut
 
 | Case | Script | Stops at |
 |---|---|---|
-| MW1a | not replayed yet | round 4: the test run, step 13 date (MD-04), stops safely |
-| MW1b | not replayed yet | round 2: the test run, step 4 date (MD-04, generated popup id `#c98`); `capture-md04.mjs` prints the popup ids and month box |
+| MW1a | not replayed yet | 2026-12-23: build, date is a fixed day click and there is no date input (MD-29); hidden "Secret sig" input (MD-30) |
+| MW1b | replayed, PASS (2026-12-23) | nothing |
 | MW1c | replayed, PASS (2026-12-22) | nothing |
 | MW2a | replayed, PASS (2026-12-23) | nothing |
 | MW2b | replayed, PASS (2026-12-23) | nothing |
@@ -91,7 +91,7 @@ In MW1a to MW2c nothing after the test step (approve, the three runs, the site c
 | Case | Site | Creates | Remove |
 |---|---|---|---|
 | MW1a | Google Flights | nothing (read only) | nothing |
-| MW1b | Google Calendar, the signed-in account | 5 events `QA-MD-MW1b ...` on the 18th of next month, nobody invited | the script deletes them. On `CLEANUP FAILED`, search Calendar for `QA-MD-MW1b` and delete |
+| MW1b | Google Calendar, the signed-in account | 5 events `QA-MD-MW1b ...` (recording 18th of next month; runs and test on the 5th of later months), nobody invited | the script deletes them. On `CLEANUP FAILED`, search Calendar for `QA-MD-MW1b` and delete |
 | MW1c | AMFI (public) | nothing on the site; `.xlsx` files under `Downloads/Conxa/` | the script deletes them on PASS |
 | MW2a | GitHub `microsoft/playwright` | nothing (read only) | nothing |
 | MW2b | Salesforce | nothing (reads the test accounts `QA13 ...`) | nothing |

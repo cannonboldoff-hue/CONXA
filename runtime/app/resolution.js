@@ -9,6 +9,7 @@ const { STALE_RE } = require("./recovery");
 const { fingerprintName, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
 const { ACT_AT_SCORE, normLabel } = require("./choice");
 const { interpolate } = require("./interpolate");
+const { parseDateInput } = require("./date_picker");
 const { appendRecoveryEvent } = require("./recovery_log");
 const {
   envNumber,
@@ -408,12 +409,35 @@ function recordedName(step, fp) {
   return !labelled && text.length <= MAX_NAME_CHARS && !text.includes("{{") ? text : "";
 }
 
-function nameDoubt(step, recordedFp, node) {
+// A date in words ("January 24, 2027", "24 Jan 2027"). The run's own date may stand where the recorded one was.
+const NAMED_DATE_RE = /\b(?:[A-Za-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+\d{4})\b/g;
+
+// The two names are the same once the dates in them are set aside: any date in the recorded name, and in the live name
+// only a date this run was given (a "Done" button that says "departing on January 24, 2027", MD-29 review).
+function sameButRunDate(recorded, live, inputs) {
+  const given = new Set(Object.values(asObject(inputs)).map((v) => {
+    const d = parseDateInput(typeof v === "string" ? v : "");
+    return d ? `${d.year}-${d.month}-${d.day}` : "";
+  }).filter(Boolean));
+  if (!given.size) return false;
+  let foreign = false;
+  const set = (text, runOnly) => String(text).replace(NAMED_DATE_RE, (m) => {
+    const d = parseDateInput(m);
+    if (!d) return m;
+    if (runOnly && !given.has(`${d.year}-${d.month}-${d.day}`)) foreign = true;
+    return "\u0000";
+  });
+  const a = set(recorded, false);
+  const b = set(live, true);
+  return !foreign && a !== recorded && sameName(a, b);
+}
+
+function nameDoubt(step, recordedFp, node, inputs) {
   // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
   if (String(asObject(step.entity_binding).identifier || "").includes("{{")) return null;
   const recorded = recordedName(step, recordedFp);
   const live = String(liveName(recordedFp, node)).trim();
-  if (!recorded || !live || sameName(recorded, live)) return null;
+  if (!recorded || !live || sameName(recorded, live) || sameButRunDate(recorded, live, inputs)) return null;
   const chosen = step._element_answer || step._saved_element;
   if (chosen && sameName(chosen, live)) {
     if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;
@@ -608,7 +632,7 @@ async function resolveStep(page, step, inputs, scrollState) {
     }
   }
   if (result && result.node && result.node._loc) {
-    const doubt = nameDoubt(step, recordedFp, result.node);
+    const doubt = nameDoubt(step, recordedFp, result.node, inputs);
     if (doubt) {
       step._doubt = doubt; // a recovery stage acts on a copy of the step: cascade.js hands this back
       throw Object.assign(new Error(`"${doubt.recorded}" is not on the page; the closest is "${doubt.candidates[0].name}"`),
