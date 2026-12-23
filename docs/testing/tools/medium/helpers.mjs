@@ -392,8 +392,9 @@ export async function runWatched(app, name, inputs, shotName) {
  * answers can reach it. label: the old name, now: the new one. inputs(kind): the card's values.
  * check(kind, values): the site holds what that run made. untouched(kind, values): the site holds nothing of it.
  */
-export async function nearRuns(app, name, { label, now, inputs, check, untouched }) {
-  const step = stepNamed(runEvents(name, 0), label);
+export async function nearRuns(app, name, { label, now, inputs, check, untouched, step: fixed }) {
+  // fixed: a dropdown step writes no look-up to the run record, so its case names the step index itself.
+  const step = fixed ?? stepNamed(runEvents(name, 0), label);
   console.log(`  renamed step: ${step + 1}`);
   const half = async (kind, run) => {
     const since = Date.now(), values = inputs(kind);
@@ -417,16 +418,25 @@ export async function nearRuns(app, name, { label, now, inputs, check, untouched
  * what the owner has to rename. With --changed (the rename is made): the two halves above.
  */
 export async function nearCase(app, name, spec) {
-  if (!process.argv.includes("--changed")) {
+  // spec.rename(broken): the tester makes the site change itself and puts it back, so one run does both halves.
+  if (spec.rename || !process.argv.includes("--changed")) {
     const since = Date.now(), values = spec.inputs("base");
     const entry = await app.runOnce(name, values);
     if (!entry.ok) fail(`the base run did not finish: ${entry.message.slice(0, 300)}`);
     await spec.check("base", values);
     assertNoAi(name, since, 1);
-    console.log(`  base run checked; step looking for the old label: ${stepNamed(runEvents(name, since), spec.label) + 1}`);
-    throw new Blocked(spec.blocked);
+    console.log(`  base run checked; step looking for the old label: ${(spec.step ?? stepNamed(runEvents(name, since), spec.label)) + 1}`);
+    if (!spec.rename) throw new Blocked(spec.blocked);
   }
-  await nearRuns(app, name, spec);
+  try {
+    await spec.rename?.(true);
+    await nearRuns(app, name, spec);
+  } catch (e) {
+    console.log(`  failed before the site was put back: ${e.message.split("\n")[0]}`); // the put-back's own error would hide it
+    throw e;
+  } finally {
+    await spec.rename?.(false);
+  }
   return 1;
 }
 

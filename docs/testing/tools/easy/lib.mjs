@@ -298,8 +298,12 @@ export async function connect(port) {
       if (bad) fail(`the test failed: ${bad[0]}. ${t.match(/This step[^\n]*/)?.[0] || ""}`);
       return /Test passed/.test(t);
     });
-    await button("Approve").click();
-    await waitText(/Approved and sent to your admin|Approved\. /, 120000);
+    // The first press of "Approve" once changed nothing (MW3a, 2026-12-23): press again, and say so.
+    for (let press = 1; press <= 3; press++) {
+      await button("Approve").click();
+      if (await waitText(/Approved and sent to your admin|Approved\. /, 60000).then(() => true, (e) => { if (press === 3) throw e; })) break;
+      console.log(`  Approve press ${press} changed nothing: pressed again`);
+    }
   }
 
   // The yes before a step that cannot be undone. The button carries a sub-label.

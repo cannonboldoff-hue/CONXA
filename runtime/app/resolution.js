@@ -432,6 +432,11 @@ function sameButRunDate(recorded, live, inputs) {
   return !foreign && a !== recorded && sameName(a, b);
 }
 
+// The recorded words a tie question names; none for a row that follows an input, whose words are this run's.
+function tieName(step, recordedFp) {
+  return String(asObject(step.entity_binding).identifier || "").includes("{{") ? "" : recordedName(step, recordedFp);
+}
+
 function nameDoubt(step, recordedFp, node, inputs) {
   // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
   if (String(asObject(step.entity_binding).identifier || "").includes("{{")) return null;
@@ -643,7 +648,7 @@ async function resolveStep(page, step, inputs, scrollState) {
   }
   // The primary attempt already waited for the page: a landmark search with no single winner ends at once.
   if (landmark) {
-    const doubt = result && result.ambiguous ? tieDoubt(fingerprintName(recordedFp), result.tied) : null;
+    const doubt = result && result.ambiguous ? tieDoubt(tieName(step, recordedFp), result.tied) : null;
     if (doubt) step._doubt = doubt;
     throw Object.assign(new Error("No single element matches the recorded surroundings"), { landmarkRefused: true });
   }
@@ -665,7 +670,8 @@ async function resolveStep(page, step, inputs, scrollState) {
         ambiguousCandidates.push({ role: c.role || "", name });
       }
     }
-    const doubt = tieDoubt(fingerprintName(recordedFp), result.tied);
+    // The recorded words as nameDoubt reads them: a <label> option has no accessible name, only its text (MD-33).
+    const doubt = tieDoubt(tieName(step, recordedFp), result.tied);
     if (doubt) step._doubt = doubt;
     throw Object.assign(
       new Error(`Ambiguous element resolution (no signal cleared uniqueness gate)${why ? ` [${why}]` : ""}`),

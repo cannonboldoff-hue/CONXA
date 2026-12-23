@@ -131,10 +131,8 @@ export const useBrowserStore = create<Store>((set) => ({
 
 export const activeTab = (run: PanelRun | null): PanelTab | null => run?.tabs.find((t) => t.active) ?? run?.tabs[0] ?? null
 
-/** The run the right-hand pane shows, if any. A sign-in shows there only when the conversation owns
- *  it; one started from the Group page is drawn in that page's own sign-in pane instead. */
-export const paneRun = (s: Pick<Store, 'run' | 'flow'>): PanelRun | null =>
-  s.run && (s.run.kind !== 'signin' || s.run.runId === s.flow?.runId) ? s.run : null
+/** The run the right-hand pane shows, if any: every run, sign-ins from the Group page too. */
+export const paneRun = (s: Pick<Store, 'run'>): PanelRun | null => s.run
 
 /** Whether the browser pane is open on screen (not folded away). */
 export const browserOpen = (s: Pick<Store, 'run' | 'flow' | 'folded'>): boolean => paneRun(s) !== null && !s.folded

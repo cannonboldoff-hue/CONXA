@@ -1,4 +1,4 @@
-// Runs replayed 2026-12-23 (--runs-only, PASS). A full pass failed the same night on product bug MD-24 (a wrong number).
+// Replayed from start to finish 2026-12-23 (PASS).
 // Medium MW3c: GitHub, the star count of every repository in a list. Usage: node MW3c.mjs <cdpPort> [--runs-only]
 // Read only. Row 2 of fixtures/mw3c-repos.csv names a repository that does not exist: that row must fail and the rows
 // after it must still run.

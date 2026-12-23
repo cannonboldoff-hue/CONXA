@@ -893,7 +893,7 @@ Design: `docs/artifacts/in-app-recording-flow/` (7 screens). "Create and start r
 - **Recording:** the pane shows only the browser; the red dot, "Recording · mm:ss", the captured count and Discard / Pause (Resume) / **Finish and save** are on the conversation's Recording card (the tour's "finish recording" step points there). Paused: the card says nothing you do in the browser is recorded. The title bar shows a Recording / Paused chip, and its Browser button shows whether the panel is open.
 - **Tabs:** the tab strip is the top row; a tab the site opened carries a **New** badge until it has been looked at.
 - **Widen:** the widen button in the tab row gives the browser the room and folds the conversation to a 64 px rail (captured count, tab chips, **Show conversation**). While widened, the tab row also carries the one button a person must still be able to press: **Finish and save** (recording) or **I'm signed in** (sign-in).
-- **Group page Connect:** the sign-in page is drawn inside the page's own sign-in pane, not the right-hand column.
+- **Group page Connect:** the sign-in page opens in the right-hand browser, with its tabs and address bar; Done and Cancel stay on the app's row.
 - **Deliberate deviations from the mockups** (a native view floats above every element): the paused state lives on the conversation card instead of an overlay on the page, and no "captured" outline is drawn into the page (it would also land in the video compile reads).
 - **Fallback:** with no panel, or from a dialog that has nowhere to draw it (the run gate, the older record dialog), recording and sign-in open the separate Chromium window as before.
 

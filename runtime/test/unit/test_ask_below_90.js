@@ -259,6 +259,35 @@ test("two look-alikes with different names: doubt names both; the answer takes e
   await page.close();
 });
 
+// MD-33: a Google Forms option is a <label> with no role, so its fingerprint gives no accessible name; its words are its
+// own text. A renamed option tied with its neighbours on the class signal: the tie is still a question, never a pick.
+test("MD-33: tied look-alikes of a nameless label are named by the recorded text, so a watched run can ask", async () => {
+  const page = await page_(`<h2>Will you attend?</h2>${["Yes, absolutely", "Not sure", "No"].map((n) => `<label class=opt><span>${n}</span></label>`).join("")}`);
+  const step = { type: "click", identity_bundle: { signals: [
+    { engine: "css", selector: "label.opt", durability: 0.5 },
+    { engine: "xpath", selector: "//label[1]", durability: 0.01 }],
+    fingerprint: { tag: "label", role: "", inner_text: "Yes, definitely", section_heading: "Will you attend?" } } };
+  const err = await doubtOf(step, page);
+  assert.ok(err.ambiguous, String(err && err.message));
+  assert.strictEqual(step._doubt.recorded, "Yes, definitely");
+  assert.deepStrictEqual(step._doubt.candidates.map((c) => c.name).sort(), ["No", "Not sure", "Yes, absolutely"]);
+  assert.strictEqual(await clicks(page), 0);
+  await page.close();
+});
+
+test("a tied row that follows an input names no recorded words, so nothing is asked or kept", async () => {
+  const page = await page_(`<h2>Will you attend?</h2>${["Yes, absolutely", "Not sure", "No"].map((n) => `<label class=opt><span>${n}</span></label>`).join("")}`);
+  const step = { type: "click", entity_binding: { identifier: "{{answer}}", match: "contains" }, identity_bundle: { signals: [
+    { engine: "css", selector: "label.opt", durability: 0.5 },
+    { engine: "xpath", selector: "//label[1]", durability: 0.01 }],
+    fingerprint: { tag: "label", role: "", inner_text: "Yes, definitely", section_heading: "Will you attend?" } } };
+  const err = await doubtOf(step, page);
+  assert.ok(err.ambiguous, String(err && err.message));
+  assert.strictEqual(step._doubt, undefined);
+  assert.strictEqual(await clicks(page), 0);
+  await page.close();
+});
+
 test("twins with the same name are not a question", async () => {
   const page = await page_("<h2>List</h2><button>Edit</button><button>Edit</button>");
   const step = button("Edit", { section_heading: "List" }, "internal:role=button");

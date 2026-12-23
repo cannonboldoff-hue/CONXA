@@ -522,6 +522,23 @@ def test_a_landing_with_nothing_hidden_is_opened_as_recorded():
     assert _nav_step(to_url="https://app.com/home", typed_url="https://app.com/").url == "https://app.com/home"
 
 
+def test_md31_an_address_typed_on_the_google_page_keeps_what_was_typed():
+    """MD-31: typed on google.com, answered with a sign-in sync hop. The search-hop rewrite kept only from/to and lost
+    the typed address, so step 1 opened the hop and asked for its hidden value."""
+    from conxa_compile.compiler.build import _build_step
+    from conxa_compile.policy.bundle import get_policy_bundle
+    from conxa_compile.search_hop import drop_search_hop
+
+    nav = {"from_url": "https://www.google.com/", "to_url": HOP, "cause": "user", "cause_source": "browser", "typed_url": TYPED}
+    first = {"action": {"action": "manual_navigate", "timestamp": "", "value": json.dumps(nav)},
+             "tab": {"id": "tab_0", "index": 0}, "page": {"url": HOP, "title": ""}}
+    click = {**_minimal_click_event(), "page": {"url": TYPED, "title": ""}}
+    out = drop_search_hop([first, click])
+    assert json.loads(out[0]["action"]["value"])["typed_url"] == TYPED
+    step = _build_step(out[0], get_policy_bundle(), session_root=Path("."), step_index=0)
+    assert step.url == TYPED and "{{" not in step.url
+
+
 # ---------------------------------------------------------------- a start address that looks like a secret (owner, 2026-12-23)
 
 import pytest  # noqa: E402
@@ -591,3 +608,44 @@ def test_the_compiler_itself_refuses_it():
     click["page"] = {"url": "https://app.test/invite/zt-1abc23def45ghi6789", "title": ""}
     with pytest.raises(SecretStartAddress):
         _compile_steps([click], "sess-secret-start")
+
+
+def _invite_then_task():
+    import copy
+
+    invite = _minimal_click_event()
+    invite["page"] = {"url": "https://app.test/invite/zt-1abc23def45ghi6789", "title": ""}
+    invite["extras"] = {"sequence": 1}
+    task = copy.deepcopy(invite)
+    task["page"] = {"url": "https://app.test/orders", "title": ""}
+    task["extras"] = {"sequence": 2}
+    return [invite, task]
+
+
+def test_a_private_link_left_out_with_the_sign_in_does_not_stop_the_build():
+    """Review A: the start checked is the one the workflow opens, after what came before the task is left out."""
+    with patch("conxa_compile.before_task.chosen_start", return_value=2):
+        pkg = _compile_steps(_invite_then_task(), "sess-secret-cut")
+    steps = pkg.skills[0].steps
+    assert steps[0].action == "navigate" and steps[0].url == "https://app.test/orders"
+    assert not any("invite" in str(s.url or "") for s in steps)
+
+
+def test_a_private_link_still_stops_the_build_when_nothing_is_left_out():
+    from conxa_compile.compiler.build import SecretStartAddress
+
+    with pytest.raises(SecretStartAddress):
+        _compile_steps(_invite_then_task(), "sess-secret-kept")
+
+
+def test_a_private_link_stops_the_build_when_the_first_action_is_inside_a_frame():
+    """Review: a first action inside a frame starts the run on its tab's address, so that address is checked too."""
+    from conxa_compile.compiler.build import SecretStartAddress, secret_start_refusal
+
+    ev = _minimal_click_event()
+    ev["page"] = {"url": "https://widgets.test/form", "title": ""}
+    ev["tab"] = {**(ev.get("tab") or {}), "url": "https://app.test/invite/zt-1abc23def45ghi6789"}
+    with pytest.raises(SecretStartAddress):
+        secret_start_refusal([ev])
+    ev["tab"]["url"] = "https://app.test/orders"
+    secret_start_refusal([ev])

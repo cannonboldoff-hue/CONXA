@@ -13,6 +13,7 @@ import {
 import { fetchSkillPack, updateWorkflow, type SkillPackBuild, type Workflow } from '@/api/workflowsApi'
 import { GroupAuthWizard, type SignInSession } from '@/components/GroupAuthWizard'
 import { SignInPane } from '@/components/SignInPane'
+import { useBrowserStore } from '@/store/browserStore'
 import { RecordWorkflowDialog } from '@/components/RecordWorkflowDialog'
 import { DeleteWorkflowButton } from '@/components/DeleteWorkflowButton'
 import { UsageCards } from '@/components/EntitlementMeters'
@@ -386,6 +387,9 @@ export function GroupPage() {
     const t = window.setTimeout(() => setConnectedApp(null), 2500)
     return () => window.clearTimeout(t)
   }, [connectedApp])
+  // With Studio's browser panel the sign-in shows in the right-hand browser; this page's own pane is only the
+  // dock for the separate Chromium window.
+  const panelAvailable = useBrowserStore((s) => s.available)
   const paneOpen = signIn !== null || connectedApp !== null
   // Where Chromium should open: the pane's region, in screen coordinates.
   const getWindowRect = () => {
@@ -463,7 +467,7 @@ export function GroupPage() {
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 min-h-0 flex-col gap-6 overflow-y-auto px-4 py-6 sm:px-6 lg:flex-row lg:gap-8 lg:overflow-hidden">
         {/* ── Applications column — open, not boxed: the list itself is the content ── */}
-        <section aria-labelledby="group-apps-heading" className="flex shrink-0 flex-col lg:w-[26rem]">
+        <section aria-labelledby="group-apps-heading" className={cn('flex flex-col', paneOpen && panelAvailable ? 'min-h-0 min-w-0 flex-1' : 'shrink-0 lg:w-[26rem]')}>
           <div className="shrink-0 px-1">
             <h2 id="group-apps-heading" className="text-base font-semibold text-[#e8e6e3]">Applications</h2>
             <p className="mt-1 text-sm text-[#a3a3a3]">Sign in once so workflows in this group can run on your behalf.</p>
@@ -530,7 +534,7 @@ export function GroupPage() {
           </div>
         </section>
 
-        {paneOpen && <SignInPane session={signIn} connectedApp={connectedApp} regionRef={dockRef} />}
+        {paneOpen && !panelAvailable && <SignInPane session={signIn} connectedApp={connectedApp} regionRef={dockRef} />}
 
         {/* ── Workflows column ── */}
         <div className={cn('min-h-0 min-w-0 flex-1 flex-col overflow-hidden', paneOpen ? 'hidden' : 'flex')}>

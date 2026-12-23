@@ -1,15 +1,12 @@
 import type { RefObject } from 'react'
 import type { SignInSession } from '@/components/GroupAuthWizard'
-import { useNativeViewRegion } from '@/components/shell/useNativeViewRegion'
-import { activeTab, useBrowserStore } from '@/store/browserStore'
 import { cn } from '@/lib/utils'
 import { Check, KeyRound, Loader2, Lock, ShieldAlert } from 'lucide-react'
 
 /**
- * The group page's browser pane. With Studio's browser panel, the sign-in is a panel view drawn
- * into `regionRef` (session.runId set) and the right-hand browser pane stays closed; without it,
- * Chromium opens docked over the region's screen rect (GroupAuthWizard's `getWindowRect`). This
- * component owns the status strip and the region either one sits on.
+ * The group page's dock for a sign-in without Studio's browser panel: Chromium opens over the region's
+ * screen rect (GroupAuthWizard's `getWindowRect`). With the panel, the sign-in shows in the right-hand
+ * BrowserPane like every other run.
  */
 export function SignInPane({
   session,
@@ -22,10 +19,6 @@ export function SignInPane({
 }) {
   const connected = !session && connectedApp !== null
   const phase = session?.phase
-  const runId = session?.runId ?? null
-  const panelRun = useBrowserStore((s) => s.run)
-  const run = runId && panelRun?.runId === runId ? panelRun : null
-  useNativeViewRegion(regionRef, run, activeTab(run))
 
   const tone = connected ? 'ok' : phase === 'failed' ? 'error' : phase === 'unconfirmed' ? 'warn' : 'run'
   const title = connected

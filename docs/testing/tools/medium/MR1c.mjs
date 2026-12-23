@@ -1,16 +1,15 @@
-// Base half replayed 2026-12-22 (record to approve, then the base run with --runs-only). The --changed half has not run.
+// 2026-12-23: the record half and the rename half passed in two runs; not yet in one run (Google signed out).
 // Medium MR1c: Jira Cloud, the custom field "QA-MD Story points" becomes "QA-MD Story point estimate" (near match).
-// Usage: node MR1c.mjs <cdpPort> [--runs-only] [--changed]
+// Usage: node MR1c.mjs <cdpPort> [--runs-only]
 // The org has no "Story points" field, so the case uses its own number field "QA-MD Story points" on the Task work type of
 // space KAN (made for this case on 2026-12-20). Needs Jira signed in on the Operations group page.
-// The rename is the OWNER's own edit (never made here): space KAN > Space settings > Work types > Task > click the field
-// "QA-MD Story points" > Name: "QA-MD Story point estimate" > Save changes. Then run with --changed, and put it back.
+// After one checked base run this script renames that field to "QA-MD Story point estimate", runs unwatched (a
+// schedule) and watched, and puts the name back.
 // Tickets QA-MD-MR1c are deleted afterwards.
 import { runMd, sleep, fail } from "./md.mjs";
 import { nearCase } from "./helpers.mjs";
 
 const SITE = "kirannandi010.atlassian.net";
-if (process.argv.includes("--changed") && !process.argv.includes("--runs-only")) process.argv.push("--runs-only");
 const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 const ticket = (kind) => ({ title: `QA-MD-MR1c ${kind} ticket ${stamp}`, points: `9${stamp.slice(-3)}${kind.length}` });
 const values = (kind) => [[/summary|title/i, ticket(kind).title], [/story.?point|number|customfield/i, ticket(kind).points]];
@@ -26,17 +25,44 @@ async function withJira(work) {
     await tab.close();
   }
 }
-const api = (page, url, method = "GET") => page.evaluate(async ([url, method]) => {
-  const r = await fetch(url, { method, headers: { "X-Atlassian-Token": "no-check" } });
+const api = (page, url, method = "GET", data) => page.evaluate(async ([url, method, data]) => {
+  const r = await fetch(url, { method, headers: { "X-Atlassian-Token": "no-check", ...(data && { "Content-Type": "application/json" }) }, body: data && JSON.stringify(data) });
   const t = await r.text();
   return { status: r.status, body: t ? JSON.parse(t) : null };
-}, [url, method]);
+}, [url, method, data]);
 
 /** The field's id, and the recent QA-MD-MR1c tickets with their value in it. */
 async function tickets(page) {
   const field = (await api(page, "/rest/api/3/field")).body.find((f) => /^QA-MD Story point/.test(f.name))?.id || fail("the field QA-MD Story points is gone from Jira");
   const found = (await api(page, `/rest/api/3/search/jql?jql=created%20%3E%3D%20-1d%20order%20by%20created%20desc&maxResults=100&fields=summary,${field}`)).body.issues;
   return found.filter((i) => i.fields.summary.startsWith("QA-MD-MR1c")).map((i) => ({ key: i.key, title: i.fields.summary, points: i.fields[field] }));
+}
+
+// Renames only this case's own number field on Task's field settings (team-managed: Jira's field API answers 404),
+// and reads the name back over the API.
+async function rename(broken) {
+  const to = broken ? "QA-MD Story point estimate" : "QA-MD Story points";
+  await withJira(async (page) => {
+    const mine = async () => (await api(page, "/rest/api/3/field")).body.filter((f) => /^QA-MD Story point/.test(f.name));
+    const [field, ...more] = await mine();
+    if (!field || more.length) fail(`expected one QA-MD Story point field, found ${more.length + (field ? 1 : 0)}`);
+    if (field.name !== to) {
+      await page.goto(`https://${SITE}/jira/software/projects/KAN/settings/issuetypes/10008`, { waitUntil: "domcontentloaded", timeout: 90000 });
+      await page.getByText(field.name, { exact: true }).locator("visible=true").first().waitFor({ timeout: 60000 });
+      await sleep(3000);
+      // The "open" chevron takes no synthetic mouse click; the button itself does.
+      await page.evaluate((name) => [...document.querySelectorAll("button")].find((b) => b.innerText.includes(`${name} - Open field configuration`))?.click(), field.name);
+      const box = page.locator('input[name="field-name"]').locator("visible=true").first();
+      await box.fill(to, { timeout: 30000 });
+      await box.press("Tab");
+      await sleep(1000);
+      await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.innerText.trim() === "Save changes")?.click());
+      await sleep(8000);
+    }
+    const now = (await mine())[0]?.name;
+    if (now !== to) fail(`the field reads "${now}", not "${to}"`);
+    console.log(`  Jira field ${field.id} now reads "${to}"`);
+  });
 }
 
 await runMd({
@@ -97,7 +123,7 @@ await runMd({
           if ((await tickets(page)).some((i) => i.title === ticket(kind).title)) fail(`${kind}: a ticket was made although the run did not finish`);
         });
       },
-      blocked: 'base workflow passed; the owner has not renamed "QA-MD Story points" yet (WAITING-FOR-OWNER), then run with --changed',
+      rename,
     });
   },
   async cleanup(app) {

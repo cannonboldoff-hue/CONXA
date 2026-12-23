@@ -63,7 +63,8 @@ The goal is that a later run of all 18 cases costs no model tokens. A test that 
 Follow playbook §4. Where this list differs from the playbook, this list wins.
 
 - The loop is **test, then fix, then review, then retest** (owner, 2026-12-23):
-  1. **Test (Sonnet).** A tester runs at most 3 cases and writes logs, evidence and test scripts under `docs/testing/tools/medium/`, never product code. It records each bug it finds, and it does not fix anything.
+  1. **Test (Sonnet), in batches of 3 (owner, 2026-12-23).** Each round tests every case that is not yet passed on the current build: failed ones and ones never run, skipping only those that wait for the owner. Split them into batches of 3. One tester runs one batch; when it reports, the next tester starts on the next batch, so each tester starts with a clean context. Testers never run at the same time, and no fix starts until the last batch of the round has reported. Then all the bugs of the round go to step 2 together. A tester runs at most 3 cases and writes logs, evidence and test scripts under `docs/testing/tools/medium/`, never product code. It records each bug it finds, and it does not fix anything.
+     - **One try per case (owner, 2026-12-24).** A tester runs each case once. A failed or broken try is put back, cleaned up, logged and reported; the tester never retries it on its own and never loops set-up, run and clean-up. Every tester brief says this. Only the main session decides on another try, after reading the report.
   2. **Fix (Opus).** One Opus agent takes the bugs of the round, finds the root cause of each, writes the cause and the fix plan into the bug's log entry, and then implements it, with a test that fails first. Before finishing, this agent tries to break its own fix: can a run act on the wrong element, accept a wrong value, or repeat a step that cannot be undone?
   3. **Review (Opus).** A second Opus agent reads the diff and reports only real problems. They go back to the fixer until the review says the change is safe to retest.
   4. **Retest (Sonnet).** After the full tests pass and the stack is restarted, a Sonnet tester runs the failed cases again. A case that still fails goes back to step 2.
@@ -76,7 +77,9 @@ Follow playbook §4. Where this list differs from the playbook, this list wins.
 - **MW1 (dates, suggestions, calendars):** the check for each step must answer differently if the step did nothing. Typed-words checks are fine for a step that cannot be undone, but ticked boxes alone are refused (EZ-59). Google Calendar (MW1b) invites nobody.
 - **MW2 (find by data):** a click inside the row of an item searched for earlier must bind to the row, never to hidden dialog text (EZ-65, EZ-69). MW2c needs a Gmail inbox seeded with about 100 `QA-MD-...` messages. The owner gave permission, but the sender was never agreed. **Confirm the sender before sending any mail.** Mail goes only to the owner's own Gmail.
 - **MW3 (lists):** every row is checked before the first one runs; a row is written to its journal before it runs and never runs twice; a list whose workflow has a "confirm before" step asks one yes naming the step and the row count.
-- **MR1, MR2 (near matches):** a near match is acted on only at score 0.90 or more. Below it, a watched run asks with the candidates ranked and "None of these", and an unwatched run stops and alerts. The change to the throwaway form, org or label is the owner's own admin edit; say so in the log, and put it back afterwards.
+- **Nothing is skipped (owner, 2026-12-23).** The site changes that make the MR1 and MR2 breaks (renaming a form question, a Jira field, a Salesforce field label or list value, a GitHub label) and the MR3b session timeout are made by the tester itself, only on the QA test items, and are put back right after the case. A sign-out (MR3a, MR3c, or a session that ends) is not a block: the tester stops, the main session asks the owner to sign in again, and the case goes on. MW2c: the sender is `kirannandi010@gmail.com` and the inbox searched is `kirannandi01234@gmail.com`; both are already signed in to the app's Google (owner, 2026-12-23, final) (owner, 2026-12-23). Mail goes only from the first to the second, and nowhere else. HubSpot (signed in on the Operations group page) may be used in place of Salesforce for any CRM case where Salesforce gets in the way, for example a field rename or a session timeout it does not allow; write the substitution in the log.
+- **Secret start links (owner, 2026-12-24).** The rule that stops a build whose start address looks like a secret link (a reset, invite or verify word plus a long token) stays as it is; it is not made stricter. A code a site asks for while a workflow runs is put to the person. It seldom shows while recording, and when it does, a question is asked.
+- **MR1, MR2 (near matches):** a near match is acted on only at score 0.90 or more. Below it, a watched run asks with the candidates ranked and "None of these", and an unwatched run stops and alerts. The tester makes the change to the throwaway form, field or label itself, logs it, and puts it back afterwards.
 - **MR3 (lost session):** the run fails fast on the sign-in page. Nobody but the owner signs in.
 - A recording or build that goes wrong is recorded again. Every consequential step needs the person's "Yes, go ahead". The AI never decides alone and never runs during a run.
 
@@ -113,7 +116,7 @@ Drive Studio with `docs/testing/tools/studio_driver.mjs <port> <cmd>`. Radio but
 - Python: `cd conxa-cloud && SKILL_DATABASE_URL= pytest -q -n auto tests > <file> 2>&1`, and read only the tail. Under load a few timing tests fail but pass alone; list them and never weaken them.
 - Runtime: `cd runtime && npm test > <file> 2>&1` (about 6 to 8 minutes, in the background).
 - App: `cd conxa-builder/electron && npm test`, and the type check when the screens changed.
-- Last known results (2026-12-19): Python 4947 passed, runtime 1781 of 1781.
+- Last known results (2026-12-24): Python 5172 passed, runtime 1854 of 1854.
 
 ## The final report must say
 
@@ -125,61 +128,54 @@ Drive Studio with `docs/testing/tools/studio_driver.mjs <port> <cmd>`. Radio but
 
 ---
 
-# What was done so far (2026-12-20 to 2026-12-22)
+# What was done so far (2026-12-20 to 2026-12-24)
 
-This section is the handover. Read it before anything above, because it says what is already finished and what you must not repeat. It is a dev run of a few tries per case and not a measured reliability number.
+This section is the handover. Read it before anything above, because it says what is already finished and what you must not repeat. It is a dev run of a few tries per case and not a measured reliability number. The full entries are in `docs/testing/18-MEDIUM-DEV-LOOP-LOG.md` (its case table at the top is the current state of every case).
 
-## Setup decisions of this run
+## Where each case stands (2026-12-24)
 
-- Shopify was removed from the Operations group on the owner's order, and HubSpot is the application used in its place. The app's own Remove button does not stick for a company-shared group, because only the admin may remove an application and the next sync puts it back (bug MD-08). For this run Shopify was removed on the local dev cloud as admin.
-- Google, GitHub, Jira, Salesforce and HubSpot were signed in. No application had to be swapped for another one. The only substitutions are written in the log under "Substitutions" (Salesforce has no sample accounts, so MW2b uses the `QA13 ...` test accounts; Google Analytics needs a terms acceptance the owner has not given, so MW1c uses the AMFI NAV history page).
-- On 2026-12-22 the owner asked for a product change: starting a recording now checks only the Google sign-in. Any other expired application is signed in inside the recording itself. This is built and tested but was never tried on live sites. A group with no Google application has no start gate. The run side is unchanged: a workflow recorded this way still asks for the sign-in the first time it runs on a computer.
-
-## Test results
-
-Round 1 ran all 18 cases on the build of 2026-12-20. Result: 1 pass (MW3a), 7 fail (MW1a, MW1b, MW1c, MW2a, MW2b, MW3c, MR1c) and 10 blocked.
-
-- The blocked cases need the owner: MW2c (no mail sender was agreed, so no mail was sent or read), MW3b and MR2b (the Salesforce sign-in for runs ended), MR1a, MR1b, MR2a, MR2b and MR2c (the site rename is the owner's own admin edit), and MR3a, MR3b and MR3c (they must run last, because MR3a and MR3c sign the owner out of GitHub and Google, and MR3b needs the owner's Salesforce session-timeout edit).
-- Every one of the blocked MR cases has a script that records, tests and approves its base workflow and then waits for `--changed`. A local-page stand-in (`MR1fx`, `MR3fx`, SYNTHETIC) exercised the near-match and lost-session rules and passed. It is not a pass of the real-site cases.
-- A retest round started after the fixes. It reached only MW1a, MW1b and MW1c, which all failed again: MW1a and MW1b on the date step (MD-04, still open) and MW1c on the suggestion pick (MD-22, fixed afterwards). The retest of MW2a, MW2b and MW3c was stopped when the owner needed the computer to sign in to GitHub. Nothing was retested after the last code changes.
-
-## Bugs found, and where each stands
-
-The full entries are in `docs/testing/18-MEDIUM-DEV-LOOP-LOG.md`. Every fix below is reviewed by an Opus subagent, has tests that failed first, and is **not retested in the app**.
-
-- Recording: MD-01 (page-written text recorded as typing, with a second review round that stopped it from dropping a real paste), MD-03 (dropdowns cut at 60 choices), MD-05 (half-typed years), MD-11 (a Ctrl+click result opened in a new tab replayed as the recorded record's address, which opened the wrong account; this is the serious one).
-- Naming: MD-06, MD-15, MD-16 (boxes named "Select", after their example text, or after their own value so the run typed `{{92323}}`).
-- Finding and reading: MD-10, MD-12, MD-14 (a read value is now found by the words beside it, with the new engine capability `read_caption`; reviewed twice, and fixed so that it can no longer read another record's value), MD-09 (partly fixed).
-- Answers and suggestions: MD-07 ("always the same" answers now remove the inputs), MD-22 (removing an input now fixes the suggestion pick that used it).
-- Lists and schedules: MD-13 (a list with an ended sign-in now stops and says so), MD-18 (the refusal to schedule a "yes first" workflow now tells the truth), MD-20 (a scheduled list with an ended sign-in no longer loses one row at every check).
-- The app itself: MD-02 (the first "Run test" press was refused while a reply was being written; now shown and refreshed), MD-08 (Remove is explained and refused for a shared group), MD-17 (a second Conxa account on the computer overwrote the installed app's start-at-login entry; each account now has its own).
-- Still open: **MD-04** (the date step stops safely because the popup is found by an id the page makes up on every load, such as `#c98`). Three attempts at a run-time fallback were each shown by review to be able to click a wrong element or a wrong day, so the fallback was taken out. The safe fix is a design task: TODO item BUILD-132 lists what the reviews found. Also open: MD-19 (GitHub's Labels page did not load in a test; cause not checked) and MD-21 (a video check said `analysis_failed` once).
-- One safety fix was kept in the date code: a year or month list that cannot be set, with no heading to confirm the month, now stops the run.
-
-## Owner decisions waiting
-
-All are in `docs/testing/WAITING-FOR-OWNER.md` (rows 13 to 30). The ones that change what to do next:
-
-- Row 27 (MD-09): may a click on a result whose title holds more than the typed words be followed as "the one row containing the input"? The code for it is saved as a patch at `docs/testing/evidence/MD-DEV/MD-09-follow-clicked-words.patch`. That folder is not under git, so the patch exists only on the owner's computer.
-- Row 28 (MD-18): should a workflow with a "yes first" question be schedulable? Today it is refused.
-- Row 15: name the mail sender for MW2c.
-- Rows 16, 29 and 30: Salesforce sign-in for runs, and the GitHub sign-in of the recording browser, were lost again at the end of the session. Sign in under "My applications" and press "Reconnect" on the Operations group page.
-- Row 20: the installed app lost its start-at-login entry. It comes back by itself the next time the installed app starts its scheduler, after the next app build is installed.
-- Rows 17, 18, 19, 21, 22, 23, 25: the site renames for MR1 and MR2 and the Salesforce timeout. Do not ask the owner to make them before the base workflow of that case has been recorded again, because the old base workflows cannot be scheduled (MD-18, fixed).
-- Rows 24 and 26: MR3a and MR3c sign the owner out. Run them last.
+- **Passed on a recent build, with a script that replays them:** MW1b, MW1c, MW2a, MW2b, MW3a, MW3b, MW3c, MR1a, MR1b, MR1c. They still have to pass again in the final clean pass.
+- **Failed, now fixed but not retested:** MW1a (bug MD-31) and MR2a (bug MD-33). The fixes are in the last commit.
+  - MW1a: rebuilding the existing recording is enough; no new recording is needed. The workflow should now open Google Flights directly and ask for nothing at step 1.
+  - MR2a: rerun the existing workflow with `node docs/testing/tools/medium/MR2a.mjs <cdpPort> --runs-only` after the tester renames the option again. A watched run must now ask, with the options closest first and "None of these"; an unwatched run must still stop.
+- **Blocked by test-script problems, not by Conxa (no verdict yet):**
+  - MW2c: the script `MW2c.mjs` is written but has never run. Close every Gmail tab before running it; an open Gmail tab blocked the seed step.
+  - MR2b: eight tries in batch 5, each stopped by a script or test-setup problem (an unexpected close-date question, short waits, a leftover "New workflow" draft, the stage list read too early, the mouse missing the recording window). The base workflow recorded, tested, approved and ran correctly. `MR2b.mjs` has a new `--putback` option.
+  - MR2c: the base scheduled and watched runs passed with no AI. The script could not open the GitHub label's "Edit" menu item, so the rename never happened. Look at that click first.
+  - MR3b: the recording stopped because "Account Owner" did not appear within 45 seconds after the script opened the account "QA13 Beta". The rest of the case (set the timeout to 15 minutes, wait 17 minutes, run, put back "2 hours") has never run.
+- **Not run yet, to be run last:** MR3a and MR3c, because they sign the owner out of GitHub and Google. Ask the owner before each, and ask them to sign in again afterwards.
 
 ## What to do next
 
-1. Start the stack with the runtime build (`scripts\e2e-up.ps1` without `-SkipRuntimeBuild`), because the runtime changed. Ask the owner for the sign-ins in rows 16, 29 and 30 first, while no tester runs.
-2. Retest only what failed or was blocked, in this order: MW1c (record again, because of MD-22 and the box names), MW2a (build again), MW2b, MW3c and MR1c (record again), then MW3b and the base halves of MR1b and MR2b. Then MW1a and MW1b only to confirm that the date step still stops safely, because MD-04 is open.
-3. Give what the retest finds to one Opus agent, which investigates, plans and implements the fixes (see "Method"). Three reviews of the calendar fallback each found a new wrong click; keep that lesson: stopping beats guessing.
-4. Make the BUILD-132 design for the date popup before trying MW1a and MW1b for a pass.
-5. Run the final clean pass of all 18 with `node docs/testing/tools/medium/run-all.mjs <cdpPort>` only when no code changes during the pass, and run the Easy replay scripts for any shared code the fixes touched (`docs/testing/tools/easy/README.md`). Several shared files were edited in this run (`easy/lib.mjs` got a list hook, a `ctrlclick` helper and a longer build wait), and no Easy case has been replayed since.
+1. Start the stack with the runtime build (`scripts\e2e-up.ps1` without `-SkipRuntimeBuild`) in the background, with a new log file name, and read the `CDP=` port from it. The runtime changed in the last commit.
+2. Check the sign-ins under "My applications" and on the Operations group page. If any application says it is not signed in, ask the owner before any tester runs.
+3. Retest with Sonnet testers, three cases per tester, one tester at a time, one try per case: (a) MW1a, MR2a, MW2c; (b) MR2b, MR2c, MR3b (fix the script problems listed above first; the tester may fix its own script, never product code). Then MR3a and MR3c last, after asking the owner.
+4. Give every new bug of the round to one Opus fixer, then one Opus reviewer, then commit (the owner asked for a commit after each passed review), restart the stack and retest.
+5. When no case fails, run the final clean pass of all 18 with `node docs/testing/tools/medium/run-all.mjs <cdpPort>`, with no code change during the pass, and replay the Easy scripts for shared code the fixes touched (`docs/testing/tools/easy/README.md`; last replayed 2026-12-23: W1, W5 and R2 passed).
+6. Write the final report (see "The final report must say").
+
+## Owner decisions of 2026-12-23 and 2026-12-24
+
+- The loop: Sonnet tests in batches of 3, Opus fixes, Opus reviews, commit after the review passes, then Sonnet retests. One try per case.
+- Testers make the site changes for MR1, MR2 and the MR3b timeout themselves, only on QA test items, and put them back. HubSpot may stand in for Salesforce. On a sign-out, ask the owner.
+- MW2c: `kirannandi010@gmail.com` sends and `kirannandi01234@gmail.com` is the inbox searched. Both are signed in to the app's Google (`/mail/u/0` is 01234, `/mail/u/1` is 010).
+- Dates (BUILD-132): a date box that shows a month name is filled by typing, then Tab, then an exact read-back; a day picked in a grid needs a proven month.
+- A start address that looks like a secret link (a reset, invite or verify word with a long token) stops the build and refunds the credit. The rule stays as it is, not stricter. The check now looks at the start address the workflow really uses, after the sign-in pages are cut. A code a site asks for during a run is put to the person. The review of 2026-12-24 found this is only partly built: when signing in runs out on a watched run, the run waits on the page and the person types the code. A code asked for in the middle of the task (for example to confirm a payment) is not detected: the next step fails, or a recorded code box is typed again and the site rejects it. Nothing ever types or guesses a code. Building the rest is open work (TODO item to be written; ask the owner before designing it).
+- The four app screen files that move the Google sign-in into the right-hand browser (`SignInPane.tsx`, `BrowserPane.tsx`, `GroupPage.tsx`, `browserStore.ts`) are the owner's own change and were committed with the last fixes.
+
+## Bugs still open
+
+- MD-32: one MR1b run hung for 8.5 minutes; not seen again, cause unknown.
+- MD-19 (GitHub's Labels page did not load once), MD-21 (a video check said `analysis_failed` once), MD-23, MD-25 part 2 and MD-26: see the log.
+- EXEC-24: a step that cannot be undone might be sent twice within the 2.5-second retries. Not reproduced.
+- A race in how candidates are gathered on the page (noted in the log, not reproduced).
+- Seen, not investigated: after Salesforce Setup pages, the app's Close button sometimes needed a second press.
+- Owner decisions still open in `docs/testing/WAITING-FOR-OWNER.md`: row 27 (MD-09) and row 28 (MD-18). Most other open rows there are about old sign-ins and are out of date; check the sign-ins yourself instead of trusting them. Row 35 (did the owner close the dev app on 2026-12-23?) has no answer.
 
 ## Things you must know
 
-- The test scripts and the evidence folder are in `docs/testing/tools/medium/` and `docs/testing/evidence/MD-DEV/` (the second is not under git).
-- Test counts at the end of the session: Python 5120 passed (two timing tests fail only under parallel load and pass alone), runtime 1804 of 1804, Electron 140 of 140, renderer type check clean.
-- Test data left behind: the Google Form `QA-MD-MR1a` and a throwaway form `QA-MD-MR2a throwaway form` (owner-only), the Jira field `QA-MD Story points` on KAN Task, the GitHub label `QA-MD-good first issue` on `QA-EZ-F4-W7-20261219114150-run3` (keep that repository until MR2c is done), the QA-MD workflows in the dev app, and the Easy test data still listed in row 12. Test issues, leads, tickets and calendar events were deleted.
-- A fixer once emptied the bug log by mistake and rebuilt it from file history. The log is complete, but read it with that in mind.
+- The test scripts are in `docs/testing/tools/medium/`; the evidence is in `docs/testing/evidence/MD-DEV/` (not under git).
+- The laptop runs short of memory (other programs use several GB). Claude Code then stops background commands, such as the keep-awake loop and the stack's shell. The stack itself usually survives: check its CDP port before restarting. Keep few browser tabs open.
+- Test counts after the last fixes: Python 5172 passed (one recorder typing test fails only under parallel load and passes alone), runtime 1854 of 1854.
+- Test data left behind: the Google Forms `QA-MD-MR1a` and `QA-MD-MR2a throwaway form`, the Jira field `QA-MD Story points`, the GitHub label `QA-MD-good first issue` and issue #24 on `QA-EZ-F4-W7-20261219114150-run3` (keep that repository until MR2c is done), many `QA-MD-...` workflows in the dev app, and the Easy test data in row 12 of the waiting list. Salesforce was put back and checked: "Prospecting" is active, "Prospecting (new)" is gone, and no `QA-MD-MR2b` opportunities are left.
 - `conxa-cloud/backend/.env` holds production secrets, and the production database password from the first chat should be changed in Render.

@@ -13,23 +13,23 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 
 | Id | Case | Site | Sign-in | Latest | Round | Bug |
 |---|---|---|---|---|---|---|
-| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (2026-12-23, after BUILD-132; MD-29 and MD-30 fixed since, not retested) | 5 | MD-29, MD-30 |
+| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (2026-12-23 batch 1, build `bfa627d3`: step 1 is still a sign-in redirect with a "Secret sig" input, test failed at step 2; date step now typed, no run made) | 6 | MD-31 |
 | MW1b | M1 event with pickers and suggestions (invite nobody) | Google Calendar | Google | PASS (2026-12-23, after BUILD-132: 3 runs, three different months, checked in Calendar) | 3 | |
-| MW1c | M1 date range and dependent filters, export (substitute: AMFI NAV history) | amfiindia.com | none | PASS (recorded again, tested, approved, 3 runs, exports checked, no recovery or AI) | 3 | MD-22, MD-02 (not seen again) |
-| MW2a | M2 find one issue across many pages | GitHub, large public repository | none | PASS (recorded, tested, approved, 3 runs with three other titles, no recovery or AI; script replayed) | 5 | MD-09, MD-10 (both seen fixed), MD-26 |
+| MW1c | M1 date range and dependent filters, export (substitute: AMFI NAV history) | amfiindia.com | none | PASS (2026-12-23 batch 2, build `bfa627d3`: recorded again, approved, 3 runs, exports matched the site; script replayed) | 4 | MD-22, MD-02 (not seen again) |
+| MW2a | M2 find one issue across many pages | GitHub, large public repository | none | PASS (2026-12-23 batch 3, build `bfa627d3`: recorded again, 3 runs with three other titles, checked on GitHub; script replayed) | 7 | MD-09, MD-10 (both seen fixed), MD-26 |
 | MW2b | M2 find an account, open in a new tab, copy a field | Salesforce | Salesforce | PASS (round 6: recorded again, tested, approved, 3 runs read 333-0003, 111-0001, 222-0002, no recovery or AI; script replayed) | 6 | MD-25, MD-23 |
-| MW2c | M2 find one sender in a long inbox, download attachment | Gmail | Google | BLOCKED (sender not agreed; no mail sent or read) | 1 | |
-| MW3a | M3 one issue per spreadsheet row | GitHub, test repository | GitHub | PASS (3 rows run, 1 left out, issues checked and deleted) | 1 | |
+| MW2c | M2 find one sender in a long inbox, download attachment | Gmail | Google | BLOCKED (batch 6: the script stopped before the first message was sent; nothing was tested) | 2 | |
+| MW3a | M3 one issue per spreadsheet row | GitHub, test repository | GitHub | PASS (2026-12-23 batch 1: recorded again, 3 list rows made, row without title refused, issues checked and deleted; script replayed) | 7 | |
 | MW3b | M3 one lead per spreadsheet row | Salesforce | Salesforce | PASS (round 6: recorded again, 3 list rows made once, row without company refused, leads checked and deleted; script replayed) | 6 | MD-27 |
-| MW3c | M3 star count of every repository in a list | GitHub, public pages | none | PASS for the list (round 6: 4 replays of the approved round 4 workflow, every count matched the site). Recording it again is BLOCKED (GitHub sign-in of the recording browser, waiting row 29) | 6 | MD-24 |
-| MR1a | "Your name" becomes "Your full name" | Google Forms (throwaway form `QA-MD-MR1a`) | Google | BLOCKED (base workflow passed; the rename is the owner's edit) | 1 | |
-| MR1b | "Phone" becomes "Phone number" | Salesforce | Salesforce | BLOCKED (recorded, tested, approved; runs are not signed in; then the owner's rename) | 1 | |
-| MR1c | "Story points" becomes "Story point estimate" (own field `QA-MD Story points`) | Jira Cloud | Jira | BLOCKED (base workflow passed; the rename is the owner's edit) | 4 | MD-16 (not seen again) |
-| MR2a | "Yes, definitely" becomes "Yes, absolutely" | Google Forms (throwaway form `QA-MD-MR2a`) | Google | BLOCKED (base workflow passed, watched and on a schedule; the rename is the owner's edit) | 1 | MD-18 |
-| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | BLOCKED (recorded, tested, approved; runs are not signed in; then the owner's rename; the unchanged API name may let the run find the option without a near match) | 1 | |
-| MR2c | "good first issue" becomes "good-first-issue", unwatched (own label `QA-MD-good first issue`) | GitHub | GitHub | BLOCKED (base workflow passed, on a schedule and watched; the rename is the owner's edit) | 1 | MD-19, MD-01 |
+| MW3c | M3 star count of every repository in a list | GitHub, public pages | none | PASS (2026-12-23 batch 1: recorded again, tested, approved, list read 649, 506, 1.2k (site 1240), missing repository failed, no AI; script replayed) | 7 | |
+| MR1a | "Your name" becomes "Your full name" | Google Forms (throwaway form `QA-MD-MR1a`) | Google | PASS (2026-12-23 batch 2: base run passed; question renamed by the script; unwatched run stopped, watched run asked, both at score 0.70; name restored; no AI) | 2 | |
+| MR1b | "Phone" becomes "Phone number" | Salesforce | Salesforce | PASS (2026-12-23 batch 3: base run passed; the tester renamed the field label; unwatched stopped and watched asked, score 0.77; "Phone" put back) | 2 | MD-32 (seen once) |
+| MR1c | "Story points" becomes "Story point estimate" (own field `QA-MD Story points`) | Jira Cloud | Jira | PASS (2026-12-23 batch 3: base run passed; the tester renamed the field; unwatched stopped and watched asked, score 0.57; name put back) | 5 | MD-16 (not seen again) |
+| MR2a | "Yes, definitely" becomes "Yes, absolutely" | Google Forms (throwaway form `QA-MD-MR2a`) | Google | FAIL (2026-12-23 batch 4: real rename by the tester; the unwatched run stopped, but the watched run stopped too and asked nothing) | 2 | MD-33 |
+| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | BLOCKED (batch 5: eight tries, none finished; no run was made against the changed stage, so there is no verdict) | 2 | |
+| MR2c | "good first issue" becomes "good-first-issue", unwatched (own label `QA-MD-good first issue`) | GitHub | GitHub | BLOCKED (batch 6: the base runs passed; the script could not open the label's Edit menu, so no rename and no verdict) | 1 | MD-19, MD-01 |
 | MR3a | Session ends mid run | GitHub | GitHub | BLOCKED (break not run: it signs GitHub out for later runs; to be run last) | 1 | |
-| MR3b | Session ends after a short idle | Salesforce | Salesforce | BLOCKED (the timeout is the owner's admin change; runs are not signed in) | 1 | |
+| MR3b | Session ends after a short idle | Salesforce | Salesforce | BLOCKED (batch 6: the script stopped during recording; the timeout was not changed) | 1 | |
 | MR3c | Signed out by another tab | Google | Google | BLOCKED (break not run, to be run last) | 1 | |
 
 ## Substitutions
@@ -363,8 +363,25 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - **Owner decision (2026-12-23):** refuse secret-looking start addresses. When the workflow's start address, typed or landed on, has a reset, invite, verify (or similar) word in its path followed by a long part of mixed letters and digits, the build stops: "This recording starts on a private link, like a password reset or an invitation. Conxa does not keep such an address. Please record again, starting from an ordinary page of the site." Code decides, with no site names (`conxa_core/redact.py::secret_looking_path`, `build.py::secret_start_refusal`). Record ids, order numbers and document ids with no such word before them still pass (tested both ways). Addresses later in a recording are not checked.
 - **Status:** fixed in tests, not retested live. Record again (the recorder changed).
 
+### MD-31 A typed Flights address is still kept as a sign-in redirect with a "Secret sig" input (MD-30 not fixed live)
+
+- **Happened:** MW1a recorded again on build `bfa627d3` after typing `https://www.google.com/travel/flights?hl=en` in the address bar. Step 1 is `https://www.google.com/sgsync?url=...travel/flights...&sig={{secret_sig}}&...` and the workflow requires a hidden "Secret sig" input. The test was run with date 2027-03-08 and a dummy "x" in that box: step 1 stayed on the sign-in sync page and the test failed at step 2 "Open the trip type menu showing Round trip". No Flights date was ever shown, so the date fix is not proven live. The date step itself is now a typed `date_pick` on the "Departure" box with a date input.
+- **Expected:** Step 1 opens the Flights page; no secret input.
+- **Evidence:** `evidence/MD-DEV/MW1a-b1.log`, `MW1a-b1-steps.txt`, `MW1a-b1-test.png`, `MW1a-b1-test2.png`. One recording.
+- **Cause:** (2026-12-24, from session `2dd8b7a4-...` `events.jsonl`.) The recorder did keep the typed address: event 1 is a `manual_navigate` from `https://www.google.com/` to the `sgsync` hop with `typed_url` `https://www.google.com/travel/flights?hl=en`. The address was typed while the tab showed the Google home page, so the compiler's search-hop rule (`search_hop.py::drop_search_hop`, "the Google page only led to the site") rewrote that navigation and kept only `from_url`, `to_url` and the cause. `typed_url` was lost, so the MD-30 rule had nothing to open and the hop with its hidden `sig` stayed as step 1. Not a sign-in cut: the hop is the site's own answer to the typed address, and no sign-in step was recorded.
+- **Fix:** 2026-12-24. The search-hop rewrite keeps every field of the navigation it restates (the typed address too). Replayed on this recording's own events: step 1 now opens `https://www.google.com/travel/flights?hl=en` and asks for no secret. Test: `test_redirect_navigation.py::test_md31_an_address_typed_on_the_google_page_keeps_what_was_typed`. Review point A done in the same change: the secret-looking start-address check now runs on the events the workflow will use (after the sign-in cut and the search hop, before any model is called); which addresses count as secret is unchanged. Tests: `test_a_private_link_left_out_with_the_sign_in_does_not_stop_the_build`, `test_a_private_link_still_stops_the_build_when_nothing_is_left_out`.
+- **Status:** fixed, not retested. MW1a needs a new build of a recording (rebuild is enough, the recorder did not change).
+
+## Batch 2 (2026-12-23, build `bfa627d3`)
+
+- MW1c PASS. Evidence: `evidence/MD-DEV/MW1c-b2.log`.
+- MW2a BLOCKED before recording finished: `github.com/microsoft/playwright/issues` went to `github.com/login` in the recording browser. Nothing was typed. Evidence: `MW2a-b2.log`.
+- MR1a PASS. Unwatched run: "Step 2 uses \"Your name\". The page now shows \"Your full name\" instead, so nothing was clicked." Watched run: asked, offered the new name and "None of these"; "None of these" was pressed. Evidence: `MR1a-b2b.log`, `MR1a-watched-ask.png`. A first try (`MR1a-b2.log`) failed on a wrong selector in the script, not in the product; the form was not changed by it.
+- Created: one approved, unreleased `QA-MD-MW1c` and two `QA-MD-MR1a` workflows in the dev app; 1 unfinished `QA-MD-MW2a` recording (discarded by the script). The MR1a form responses were deleted and the question reads "Your name" again.
+
 ### Smaller things seen
 
+- MW3a: after "Test passed", one press of Approve left the workflow unapproved for 2 minutes; a second press approved it (`evidence/MD-DEV/MW3a-b1.log`, `MW3a-b1-approve.png`). Seen once; not seen in the two later approvals. The shared script now presses again and says so.
 - MW3c, one build out of about seven: after "different every time" the app said it "couldn't make \u201clinguist\u201d change each run" (compare MD-09). The last build did follow the input.
 - MW3c: the words offered for "How can we tell it worked?" included "Repository navigation" and "Pull requests 24 (24)", which say nothing about the task.
 - The left menu folds to icons while the browser pane is open, and leftover browser tabs from an earlier case keep it open.
@@ -400,6 +417,8 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - Round 4: Jira tickets `QA-MD-MR1c ...` (KAN-92 to KAN-96) made and all deleted by the script. GitHub read only. Google Flights read only. Dev app, none released: 2 `QA-MD-MR1c` (one unfinished, one approved), 2 `QA-MD-MW3c` (approved), 4 `QA-MD-MW1a` (three unfinished, one with a failed test).
 
 - Round 6: Salesforce leads `QA-MD-MW3b ...` (two passes of 5) made and deleted; three test accounts read only. GitHub read only. Dev app, none released: 2 `QA-MD-MW2b` (one unfinished, one approved), 2 `QA-MD-MW3b` (approved), 2 `QA-MD-MW3c` (nothing recorded).
+
+- Batch 1 (2026-12-23): GitHub `kndemo9970/QA-EZ-F4-W7-20261219114150-run3`: `QA-MD-MW3a` issues (#25 to #31) from two passes, all deleted by the script. Google Flights and `octocat` pages read only. Dev app, none released: 1 `QA-MD-MW1a` (failed test), 2 `QA-MD-MW3a` (approved), 1 `QA-MD-MW3c` (approved).
 
 ## Sign-ins
 
@@ -466,3 +485,49 @@ Built: a popup date box reading exactly `Dec 23, 2026`, `December 23, 2026` or `
 - **Script changes (test tools only):** both scripts now keep the date as an input, give each run another month and check the date on the site (MW1a: the run page's Departure box and address; MW1b: Calendar search).
 - **Created in the dev app:** 1 approved `QA-MD-MW1b calendar event 20261223100834` (not released), 3 unfinished `QA-MD-MW1b` builds, 1 unapproved `QA-MD-MW1a cheapest flight fare 20261223102036`. Google Flights read only.
 
+### MD-32 A run sat for over five minutes while looking for a box, then failed
+
+- **Happened:** In one base run of MR1b on 2026-12-23 the Salesforce new-lead step 2 looked for "Last Name" at 16:29:10 to 16:29:23 (UTC), then wrote nothing for 5 minutes 23 seconds, then failed with "the button or box this step uses is not on the page" after 8 minutes 30 seconds in all. The Conxa window had been found minimized at the start of this run. The page address in the failure (the lead list) is the test script's own doing: its cleanup took over the run's page after its 5 minute limit. Seen once; the two later runs of the same workflow passed.
+- **Expected:** A step that cannot find its box stops within its normal wait and says so.
+- **Evidence:** `evidence/MD-DEV/MR1b-b3-slow-run.txt`, `MR1b-b3-final.log`.
+- **Cause:**
+- **Fix:**
+- **Status:** open, not reproduced.
+
+## Batch 3 (2026-12-23, build `bfa627d3`)
+
+- MW2a PASS. Recorded, approved and run three times with three other titles; the numbers #23047, #3570 and #7982 matched GitHub. The whole script ran from start to finish. Evidence: `evidence/MD-DEV/MW2a-b3.log`.
+- MR1c PASS. The base run held the number in the ticket (checked through Jira). The tester renamed the field "QA-MD Story points" to "QA-MD Story point estimate" in the Task field settings. The unwatched scheduled run stopped at step 6 with nothing clicked (score 0.57); the watched run asked with the new name and "None of these", which was pressed. The name was put back and read back. Recording and base run in `MR1c-b3.log` (it ended FAIL only because the script first tried Jira's field API, which answers 404 for this field), rename halves in `MR1c-b3-rename.log`, `QA-MD-MR1c-watched-ask.png`.
+- MR1b PASS. The same two halves at score 0.77 after the tester renamed the Lead field label "Phone" to "Phone number" in Salesforce (no HubSpot substitution was needed). "Phone" was put back and read back. Evidence: `MR1b-b3-final3.log`, `QA-MD-MR1b-watched-ask.png`. Earlier tries failed on faults of the test script: a phone check against a list with no phone column, and a rename that reloaded before Salesforce had saved.
+- Not checked: whether the unwatched runs raised a desktop alert.
+- After these runs the Google sign-in could not be confirmed (the app opened Google's sign-in page before a new recording), so MR1b and MR1c were not replayed from recording to finish in one go after the last script edits. Nothing was typed.
+
+Created and changed in batch 3: Jira tickets `QA-MD-MR1c ...` (KAN-97 to KAN-100) made and deleted; the number field renamed and renamed back. Salesforce leads `QA-MD-MR1b ...` made and deleted; the Lead "Phone" label renamed and renamed back (a dev-edition org). GitHub read only. Dev app: approved, unreleased workflows `QA-MD-MW2a ... 151036`, `QA-MD-MR1c ... 151813`, `QA-MD-MR1b ... 153419`, and one unrecorded `QA-MD-MR1b ... 162159`.
+
+### MD-33 A renamed choice on a Google Form stops a watched run instead of asking
+
+- **Happened:** In MR2a on 2026-12-23 the tester renamed the form option "Yes, definitely" to "Yes, absolutely". The unwatched scheduled run stopped at step 4 with nothing clicked, which is right. The watched run stopped the same way and showed no "Is this the right one?" card. The message said "More than one thing on the page looks like what this step uses, so nothing was clicked." The run record shows that the old words matched nothing, the style-class signal matched all three options at the same score of 0.5 ("Yes, absolutely", "Not sure", "No"), and the position signal matched one element.
+- **Expected:** A watched run asks, offering the candidates with "Yes, absolutely" and "None of these".
+- **Evidence:** `evidence/MD-DEV/MR2a-b4-runs3.log`; run `r_my0evfv1_ivyjj` in the dev account's `recovery.log`. The base workflow is `QA-MD-MR2a attend option renamed 20261220051503`, recorded on an older build (2026-12-20). A new recording on the current build was tried once and stopped because Conxa was not the front window.
+- **Cause:** (2026-12-24.) The tie was found, but no question was built for it. A Google Forms option is a `<label>` with no role, so its fingerprint has no accessible name; its words are only its own text. The tie's question (`resolution.js::tieDoubt`) was given only the fingerprint's accessible name (empty), and a tie with no recorded name makes no question. With no question, both the watched and the unwatched run fell through to the plain "More than one thing" stop. The single-candidate check (`nameDoubt`) already read the recorded words from the element's own text (`recordedName`, EZ-62); the tie did not.
+- **Fix:** 2026-12-24. The tie reads the recorded words the same way (`recordedName`). The watched run now asks with the candidates closest first and "None of these"; the unwatched run still stops, now naming the options it saw. Nothing else changed: the irreversible step never asks, no ask in loops, list rows, dry or scheduled runs (`mayAskPerson`), twins with the same name still stop, and a tie is never picked. Test: `runtime/test/unit/test_ask_below_90.js` "MD-33: ...".
+- **Status:** fixed, not retested. The runtime's app layer changed; MR2a's existing workflow can be rerun (`--runs-only`).
+
+## Batch 4 (2026-12-23, build `bfa627d3`)
+
+- MW2c BLOCKED. The Google session in the app holds only `kirannandi01234@gmail.com` and `kirannandi010@gmail.com`. The inbox to search, `kirannandi2412@gmail.com`, is not signed in, and adding it needs its password. No mail was sent, because the seeded messages could then be neither searched nor deleted.
+- MR2a FAIL (MD-33). Real rename on the throwaway form, not SYNTHETIC. The option was renamed back and every response was deleted. `MR2a.mjs` now makes the rename itself and replays the run part from start to finish (`--runs-only`); the recording part was not replayed.
+- MR2b BLOCKED. The base run passed (`evidence/MD-DEV/MR2b-b4c.log`). Salesforce does not allow a standard stage name to be edited, so `MR2b.mjs` adds the value "Prospecting (new)" and deactivates "Prospecting". The dev app closed during the third try, before any run against the changed stage. No Conxa or Electron process was left, and the tester did not restart it. `MR2b.mjs` has not run from start to finish.
+- Created and changed in batch 4: Google Forms responses `QA-MD-MR2a ...`, all deleted. Salesforce stage value "Prospecting (new)" added twice; the first was deleted again, the second is **probably still there** ("Prospecting" was activated again, not verified afterwards). Salesforce opportunities `QA-MD-MR2b base ...` from the last two tries are **not deleted**. Dev app: one discarded recording `QA-MD-MR2a attend option renamed 20261223170835`. No schedule is left unless the app closed with one saved.
+
+## Batch 5 (2026-12-24)
+
+- MR2b BLOCKED. It was not finished. There were eight full tries, and each one was stopped by a problem in the script or in the test conditions. The problems were: a close-date question that the script did not know; a wait that was too short for Salesforce's new-stage page; the long "New workflow" form shown twice; "the stage was not replaced" read too early, twice; the mouse missing the recording window; and the run being stopped by the owner. The base workflow recorded, tested, was approved and ran correctly. No run against the changed stage happened, so there is no verdict. Salesforce was put back and checked: "Prospecting" is active, "Prospecting (new)" is gone, and there are no `QA-MD-MR2b` opportunities. Several `QA-MD-MR2b` workflows are left in the dev app. Evidence: `evidence/MD-DEV/MR2b-b5*.log`.
+- Seen and not investigated: after Salesforce Setup pages, the app's Close button sometimes needed a second press.
+
+## Batch 6 (2026-12-24, one try per case)
+
+- MW2c BLOCKED. Both accounts are signed in to the app's Google (`kirannandi01234@gmail.com` is account 0 and `kirannandi010@gmail.com` is account 1). `MW2c.mjs` is now written: it sends the test messages, records, runs, checks the downloaded bytes and deletes the messages. The seed step stopped before the first message, because a Gmail tab that the tester had opened earlier to look at the compose window was still open. No message was sent and nothing was recorded. The unsent probe draft was discarded. The script was not started again. Evidence: `evidence/MD-DEV/MW2c-b6-seed.log`.
+- MR2c BLOCKED. The new workflow `QA-MD-MR2c issue label renamed 20261223194133` recorded, tested and was approved. One scheduled run and one watched run on the unchanged label finished with no AI. The script then timed out waiting for the "Edit" item in the label's menu on GitHub. The label was not renamed (it still reads "QA-MD-good first issue"), so there was no near-match run and no verdict. The schedule was removed. Evidence: `evidence/MD-DEV/MR2c-b6.log`.
+- MR3b BLOCKED. During recording the script pressed the test account and then did not see "Account Owner" within 45 seconds. The cause was not looked at. The recording was discarded. The Salesforce session timeout was not changed (it was read earlier as "2 hours", with "Force logout on session timeout" on), and no site asked for a sign-in. `MR3b.mjs` now changes the timeout, waits, runs and puts the value back by itself, but that part has never run. Evidence: `evidence/MD-DEV/MR3b-b6.log`.
+- Created in batch 6: the dev-app workflow and chat `QA-MD-MR2c issue label renamed 20261223194133` (left in the app). Nothing was created or changed on any site. No schedule is left.

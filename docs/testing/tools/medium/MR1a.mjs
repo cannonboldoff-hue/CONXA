@@ -1,12 +1,9 @@
 // Changed 2026-12-20 after its last run: it now answers "No, just do it" (MD-18: a workflow that asks for a yes cannot
 // be scheduled). Record it again (no flag) before the rename.
-// Base half replayed 2026-12-20 (full once, then --runs-only). The --changed half has NOT run on the real form.
 // Medium MR1a: Google Forms, the question "Your name" becomes "Your full name" (near match).
-// Usage: node MR1a.mjs <cdpPort> [--changed]
-// Without --changed: record, build, test, approve, one checked run, then BLOCKED.
-// The rename is the OWNER's own edit (never made here), in the throwaway form "QA-MD-MR1a throwaway form":
-//   open FORM_EDIT, click the first question, change "Your name" to "Your full name", wait for "All changes saved".
-//   Then run with --changed (unwatched schedule first, then a watched run). Put it back to "Your name" afterwards.
+// Usage: node MR1a.mjs <cdpPort>
+// Record, build, test, approve, one checked run; then this script renames the question in the throwaway form
+// "QA-MD-MR1a throwaway form", runs unwatched (a schedule) and watched, and puts "Your name" back.
 // The form answers only to its owner. Every response this script causes is deleted (the form is this case's own).
 import { runMd, sleep, fail } from "./md.mjs";
 import { nearCase } from "./helpers.mjs";
@@ -15,8 +12,6 @@ const FORM_ID = "1vt5GNDld1L7hDpuXaOPgeCtqpC2mPW9Fcx07pO5tA68";
 const FORM = "docs.google.com/forms/d/e/1FAIpQLSdI9C06eHNNW5whK1I6SVbtf9kJdsSV6TziE1E5BblFa1TgCw/viewform";
 const FORM_EDIT = `https://docs.google.com/forms/d/${FORM_ID}/edit`;
 const THANKS = "Your response has been recorded";
-const changed = process.argv.includes("--changed");
-if (changed && !process.argv.includes("--runs-only")) process.argv.push("--runs-only");
 const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 const values = (kind) => [[/name/i, `QA-MD-MR1a ${kind} name ${stamp}`], [/city/i, `QA-MD-MR1a ${kind} city ${stamp}`]];
 
@@ -27,6 +22,30 @@ async function responses(work) {
     await tab.page.goto(`${FORM_EDIT}#responses`);
     await sleep(8000);
     return await work(tab.page);
+  } finally {
+    await tab.close();
+  }
+}
+// Renames the first question in the form's editor and reads it back after a reload.
+async function rename(broken) {
+  const [from, to] = broken ? ["Your name", "Your full name"] : ["Your full name", "Your name"];
+  const tab = await tool.siteTab("Google", /google\./);
+  try {
+    const { page } = tab;
+    const shows = async (title) => {
+      await page.goto(FORM_EDIT);
+      await sleep(8000);
+      return page.getByText(title, { exact: true }).locator("visible=true").count();
+    };
+    if (await shows(to)) return console.log(`  the question already reads "${to}"`);
+    const title = page.locator('div[role="textbox"]').filter({ hasText: new RegExp(`^${from}$`) }).locator("visible=true").first();
+    await title.click();
+    await sleep(2000);
+    await page.locator('div[role="textbox"]').filter({ hasText: new RegExp(`^${from}$`) }).locator("visible=true").first().fill(to);
+    await page.keyboard.press("Tab");
+    await sleep(6000);
+    if (!(await shows(to))) fail(`the question was not renamed to "${to}"`);
+    console.log(`  the form's question now reads "${to}"`);
   } finally {
     await tab.close();
   }
@@ -70,7 +89,7 @@ await runMd({
         const body = await said();
         if (typed.some(([, value]) => body.includes(value))) fail(`${kind}: a response was sent although the run did not finish`);
       },
-      blocked: 'base workflow passed; the owner has not renamed "Your name" yet (WAITING-FOR-OWNER), then run with --changed',
+      rename,
     });
   },
   async cleanup(app) {

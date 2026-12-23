@@ -66,8 +66,9 @@ def drop_search_hop(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         if after and not is_search_page(after):
             first = copy.deepcopy(ev)
+            # The navigation's own facts stay (the typed address, MD-31): only where it came from and why are restated.
             first["action"] = {**first["action"], "action": "manual_navigate",
-                               "value": json.dumps({"from_url": before, "to_url": after, "cause": "user", "cause_source": "search_hop"})}
+                               "value": json.dumps({**nav, "from_url": before, "to_url": after, "cause": "user", "cause_source": "search_hop"})}
             first["target"] = {}
             first.pop("post_condition", None)
             first["page"] = {**(first.get("page") or {}), "url": after}

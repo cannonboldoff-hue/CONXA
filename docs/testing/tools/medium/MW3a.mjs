@@ -1,4 +1,3 @@
-// not replayed yet
 // Medium MW3a: GitHub, one issue for every row of a spreadsheet. Usage: node MW3a.mjs <cdpPort> [--runs-only]
 // Needs GitHub signed in on the Operations group page. Row 2 of fixtures/mw3a-issues.csv has no title: the list must be
 // refused before anything runs, then run without it. The issues are deleted (or closed) afterwards.

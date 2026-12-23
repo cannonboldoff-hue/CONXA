@@ -321,7 +321,8 @@ def secret_start_refusal(events: list[dict[str, Any]]) -> None:
     first = next((e for e in events if str((e.get("page") or {}).get("url") or "").startswith(("http://", "https://"))), None)
     if first is None:
         return
-    addresses = [str((first.get("page") or {}).get("url") or "")]
+    # A first action inside a frame starts the run on its tab's address (`_insert_start_navigate_step`).
+    addresses = [str((first.get("page") or {}).get("url") or ""), str((first.get("tab") or {}).get("url") or "")]
     if str((first.get("action") or {}).get("action") or "") == "manual_navigate":
         try:
             nav = json.loads(str((first.get("action") or {}).get("value") or "")) or {}
@@ -2501,8 +2502,6 @@ def compile_skill_package(
     knowing the goal."""
     bundle = policy_bundle or get_policy_bundle()
     pol = bundle.data
-    if not segment:
-        secret_start_refusal(events)
     for e in events:
         RecordedEvent.model_validate(e)
     sid = str(source_session_id or "").strip()
@@ -2528,6 +2527,9 @@ def compile_skill_package(
                          {"phase": "before_task_refused", "session_id": sid})
         events = task_events
     cleaned_events = prepare_compile_events(events, pol, drop_ledger)
+    if not segment:
+        # The start the workflow will use: after the sign-in cut and the search hop, before any model is called.
+        secret_start_refusal(cleaned_events)
     _compile_log(
         "compile_phase",
         "Compiler inputs prepared.",

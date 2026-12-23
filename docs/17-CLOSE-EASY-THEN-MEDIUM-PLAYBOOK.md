@@ -37,7 +37,7 @@ These come from the original task prompt and from what the owner decided during 
 
 - The orchestrator (main session) never reads screenshots, large logs or session files. It starts and stops the stack, launches agents one at a time, and keeps the log.
 - The loop is test, then fix, then review, then retest (owner, 2026-12-23). Testers run with `model: "sonnet"`; the fixer and the reviewer run with `model: "opus"`.
-- **Tester:** at most 3 cases per agent. Writes evidence and the log. Returns one line per case: id, PASS / FAIL / BLOCKED, bug id.
+- **Tester:** at most 3 cases per agent. A round runs one tester per batch of 3, one after another, until every case not yet passed has been tried; then all its bugs go to the fixer at once (owner, 2026-12-23). Writes evidence and the log. Returns one line per case: id, PASS / FAIL / BLOCKED, bug id.
 - **Fixer (Opus):** takes the bugs of one round. For each it finds the root cause, writes the cause and the plan into the bug's log entry, then implements the fix with a test that fails first. Before finishing it tries to break its own fix (wrong element, wrong value, a repeated step that cannot be undone). Returns the cause in two lines per bug, files changed, test results, and what to restart.
 - **Reviewer (Opus):** reads the fixer's diff and reports only real problems. Retesting waits until it says the change is safe.
 - Never run two testers at once. Never run a tester while the fixer is editing. The stack must not change under a test. Restart the stack after every fix (see section 2).

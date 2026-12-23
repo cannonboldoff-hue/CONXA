@@ -1,10 +1,7 @@
-// Base half replayed 2026-12-20 (full once, then --runs-only). The --changed half has NOT run on the real form.
 // Medium MR2a: Google Forms, the option "Yes, definitely" becomes "Yes, absolutely" (near match).
-// Usage: node MR2a.mjs <cdpPort> [--runs-only] [--changed]
-// Without --changed: record, build, test, approve, one checked watched run, one checked unwatched (scheduled) run,
-// then BLOCKED. The rename is the OWNER's own edit (never made here), in the form "QA-MD-MR2a throwaway form":
-//   open FORM_EDIT, click the question "Will you attend?", change "Yes, definitely" to "Yes, absolutely", wait for
-//   "All changes saved". Then run with --changed (unwatched schedule first, then a watched run). Put it back afterwards.
+// Usage: node MR2a.mjs <cdpPort> [--runs-only]
+// Record, build, test, approve, one checked scheduled run and one watched run; then this script renames the option in
+// the throwaway form "QA-MD-MR2a throwaway form", runs unwatched (a schedule) and watched, and puts it back.
 // The form answers only to its owner. Every response is deleted afterwards (the form is this case's own).
 import { runMd, sleep, fail, assertNoAi } from "./md.mjs";
 import { nearCase, runScheduled } from "./helpers.mjs";
@@ -13,11 +10,9 @@ const FORM_ID = "1I1AFMB8d8zl8MNOBaCVGPljithwMYpk7wsGctk8299c";
 const FORM = "docs.google.com/forms/d/e/1FAIpQLSfVcVpg7u82RUYLBz7wXGtg1q6bzFP_2QmrXqgEfj9ASColZw/viewform";
 const FORM_EDIT = `https://docs.google.com/forms/d/${FORM_ID}/edit`;
 const THANKS = "Your response has been recorded";
-const changed = process.argv.includes("--changed");
-if (changed && !process.argv.includes("--runs-only")) process.argv.push("--runs-only");
 const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 const values = (kind) => [[/name/i, `QA-MD-MR2a ${kind} name ${stamp}`]];
-const option = changed ? "Yes, absolutely" : "Yes, definitely";
+let option = "Yes, definitely"; // what the form reads now
 
 let tool; // the app, for the response check
 async function responses(work) {
@@ -42,11 +37,37 @@ const tickedBy = (name) => responses(async (page) => {
     if ((await page.locator("body").innerText()).includes(name)) {
       return page.locator('[role="radio"][aria-checked="true"]:visible').first().getAttribute("aria-label");
     }
+    if (n === total - 1) break; // there is no "Next" past the last response
     await page.getByRole("button", { name: "Next response" }).click();
     await sleep(2000);
   }
   return null;
 });
+
+// Renames the option in the form's editor and reads it back after a reload.
+async function rename(broken) {
+  const [from, to] = broken ? ["Yes, definitely", "Yes, absolutely"] : ["Yes, absolutely", "Yes, definitely"];
+  option = to;
+  const tab = await tool.siteTab("Google", /google\./);
+  try {
+    const { page } = tab;
+    const shows = async (text) => {
+      await page.goto(FORM_EDIT);
+      await sleep(8000);
+      return page.locator(`input[value="${text}"]`).locator("visible=true").count();
+    };
+    if (await shows(to)) return console.log(`  the option already reads "${to}"`);
+    await page.locator(`input[value="${from}"]`).locator("visible=true").first().click();
+    await sleep(2000);
+    await page.locator(`input[value="${from}"]`).locator("visible=true").first().fill(to);
+    await page.keyboard.press("Tab");
+    await sleep(6000);
+    if (!(await shows(to))) fail(`the option was not renamed to "${to}"`);
+    console.log(`  the form's option now reads "${to}"`);
+  } finally {
+    await tab.close();
+  }
+}
 
 async function check(kind, typed) {
   const ticked = await tickedBy(typed[0][1]);
@@ -77,7 +98,7 @@ await runMd({
   async listRun(app, name) {
     tool = app;
     // The unwatched path, proven on the unchanged form before the rename, so a later stop is the rename's doing.
-    if (!changed) {
+    {
       const since = Date.now(), typed = values("scheduled");
       const entry = await runScheduled(app, name, typed);
       console.log(`  scheduled run before the rename: ${entry.ok ? "finished" : entry.message.replace(/\s+/g, " ").slice(0, 300)}`);
@@ -93,7 +114,7 @@ await runMd({
       async untouched(kind, typed) {
         if ((await tickedBy(typed[0][1])) !== null) fail(`${kind}: a response was sent although the run did not finish`);
       },
-      blocked: 'base workflow passed; the owner has not renamed "Yes, definitely" yet (WAITING-FOR-OWNER), then run with --changed',
+      rename,
     });
   },
   async cleanup(app) {

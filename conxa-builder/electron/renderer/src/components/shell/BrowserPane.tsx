@@ -437,7 +437,7 @@ export function BrowserPane({ width, wide, animating = false }: { width: number;
         <Toolbar run={run} tab={tab} dlOpen={dlOpen} onToggleDownloads={() => (dlOpen ? closeDownloads() : void openDownloads())} />
 
         {/* The native view is drawn into this region. */}
-        <div ref={region} className="relative min-h-0 flex-1 bg-[#1a1a1a]" onClick={dlOpen ? closeDownloads : undefined}>
+        <div ref={region} data-tour={run.kind === 'signin' ? 'signin-region' : undefined} className="relative min-h-0 flex-1 bg-[#1a1a1a]" onClick={dlOpen ? closeDownloads : undefined}>
           {dlOpen && still && <img src={still} alt="" draggable={false} className="absolute inset-0 size-full object-cover object-top" />}
           {dlOpen && <DownloadsPopover run={run} onClose={closeDownloads} />}
           {animating ? null : dialogOpen && !dlOpen ? (
