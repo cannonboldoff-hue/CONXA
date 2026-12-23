@@ -109,13 +109,14 @@ function rowsPage(rowTexts) {
   // rows are "name | Edit" (cells); the real page script decides which rows show the value whole, and a row's own
   // .locator() finds its Edit button.
   const fakeEl = (t) => ({ innerText: t.replace(/ \| /g, "\t"), querySelectorAll: () => t.split(" | ").map(c => ({ tagName: "TD", innerText: c })) });
+  const row = { locator: () => ({ async all() { return [{ evaluate: async () => ({ ...EDIT }) }]; } }) };
   return {
     locator(selector) {
+      if (selector.startsWith("[data-conxa-pin")) return row;
       if (selector !== "tbody > tr") return { async all() { return []; } };
       return {
         async count() { return rowTexts.length; },
-        async evaluateAll(fn, arg) { return fn(rowTexts.map(fakeEl), arg); },
-        nth() { return { locator: () => ({ async all() { return [{ evaluate: async () => ({ ...EDIT }) }]; } }) }; },
+        async evaluateAll(fn, arg) { return fn(rowTexts.map((t) => Object.assign(fakeEl(t), { setAttribute() {} })), arg); },
       };
     },
   };

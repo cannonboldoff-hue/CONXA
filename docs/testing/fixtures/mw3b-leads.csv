@@ -1,5 +1,5 @@
 Last name,Company,Email
 QA-MD-MW3b row1 {stamp},QA-MD-MW3b Co1 {stamp},row1@example.com
 QA-MD-MW3b row2 {stamp},,row2@example.com
-QA-MD-MW3b row3 {stamp},QA-MD-MW3b Co3 {stamp},not-an-email
+QA-MD-MW3b row3 {stamp},QA-MD-MW3b Co3 {stamp},row3..bad@example.com
 QA-MD-MW3b row4 {stamp},QA-MD-MW3b Co4 {stamp},row4@example.com

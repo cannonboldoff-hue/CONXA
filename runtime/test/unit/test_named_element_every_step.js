@@ -6,8 +6,9 @@ const { resolveStep } = require("../../app/resolution");
 
 const element = { name: "Your full name" };
 const page = {
-  locator: () => ({ count: async () => 0 }),
-  getByRole: (role, { name }) => ({ count: async () => (role === "textbox" && name === "Your full name" ? 1 : 0), nth: () => element }),
+  // the one element found is marked and then looked up by that mark (MD-24)
+  locator: (sel) => (sel.startsWith("[data-conxa-pin") ? element : { count: async () => 0 }),
+  getByRole: (role, { name }) => ({ count: async () => (role === "textbox" && name === "Your full name" ? 1 : 0), evaluate: async () => {} }),
   url: () => "https://example.test/form",
 };
 const step = {

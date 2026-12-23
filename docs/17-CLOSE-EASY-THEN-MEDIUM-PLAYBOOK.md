@@ -36,11 +36,11 @@ These come from the original task prompt and from what the owner decided during 
 **Roles**
 
 - The orchestrator (main session) never reads screenshots, large logs or session files. It starts and stops the stack, launches agents one at a time, and keeps the log.
-- Every subagent is started with `model: "sonnet"`.
+- The loop is test, then fix, then review, then retest (owner, 2026-12-23). Testers run with `model: "sonnet"`; the fixer and the reviewer run with `model: "opus"`.
 - **Tester:** at most 3 cases per agent. Writes evidence and the log. Returns one line per case: id, PASS / FAIL / BLOCKED, bug id.
-- **Fixer:** one bug or one shared cause. Returns the cause in two lines, files changed, test results, and what to restart.
-- **Reviewer:** reads the diff and reports only real problems. Run one on any fix that touches a safety rule (clicks, popups, proof checks, "can it be undone").
-- Never run two testers at once. Never run a tester while a fixer is editing. The stack must not change under a test. Restart the stack after every fix (see section 2).
+- **Fixer (Opus):** takes the bugs of one round. For each it finds the root cause, writes the cause and the plan into the bug's log entry, then implements the fix with a test that fails first. Before finishing it tries to break its own fix (wrong element, wrong value, a repeated step that cannot be undone). Returns the cause in two lines per bug, files changed, test results, and what to restart.
+- **Reviewer (Opus):** reads the fixer's diff and reports only real problems. Retesting waits until it says the change is safe.
+- Never run two testers at once. Never run a tester while the fixer is editing. The stack must not change under a test. Restart the stack after every fix (see section 2).
 
 **Method**
 
@@ -100,7 +100,7 @@ These come from the original task prompt and from what the owner decided during 
 Do these in order. Between steps restart the stack.
 
 1. **Owner decisions first** (one short question each, ask in a batch): EZ-24a, EZ-32b, ticked proof options (EZ-59), EZ-45. Do not guess them.
-2. **Fixers** (one at a time, a reviewer after each that touches a safety rule):
+2. **Fixers** (one at a time, on Opus):
    - EZ-64: a test that says "passed" while the recorded label is missing. The check must cover every field the person set, not only the title.
    - EZ-59: retest on a workflow whose Create step is judged "cannot be undone" (a GitHub issue or the Google Form): a tick-only answer to "How can we tell it worked?" is refused up front with a plain message; typed words are accepted.
    - EZ-54: the lost "Changes each run?" press for a ticket title (reproduce first; it needs the live app).
@@ -167,7 +167,7 @@ What "pass" means for the Medium recovery rows differs from Easy. Read the table
 
 1. Create the log, evidence folder and briefs. Start the stack. Ask the owner for the sign-ins needed (Google, GitHub, Jira, Salesforce) before round 1, in one message, and have them sign in while no tester runs.
 2. Round 1: testers in this order (3 cases each): MW1a, MW1b, MW1c; MW2a, MW2b, MW2c; MW3a, MW3b, MW3c; MR1a, MR1b, MR1c; MR2a, MR2b, MR2c; MR3a, MR3b, MR3c.
-3. Fix, review, restart, retest only failures. Repeat. Apply the stop rules.
+3. Fix (Opus), review (Opus), restart, retest only failures (Sonnet). Repeat. Apply the stop rules.
 4. Clean final pass of all 18 on a fresh stack, no code change during it.
 5. Cleanup of every `QA-MD` item and every changed site setting, then the report.
 

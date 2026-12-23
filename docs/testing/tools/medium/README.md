@@ -49,18 +49,18 @@ node docs/testing/tools/medium/MR3fx.mjs <cdpPort>             # local substitut
 
 | Case | Script | Stops at |
 |---|---|---|
-| MW1a | not replayed yet | round 2: the test run, step 13 date (MD-04, generated popup id `#ow19`) |
+| MW1a | not replayed yet | round 4: the test run, step 13 date (MD-04), stops safely |
 | MW1b | not replayed yet | round 2: the test run, step 4 date (MD-04, generated popup id `#c98`); `capture-md04.mjs` prints the popup ids and month box |
-| MW1c | not replayed yet | round 2: the test run, step 7 (MD-22, suggestion pick keeps a removed input) |
-| MW2a | not replayed yet | the test run, product bug MD-09 |
-| MW2b | not replayed yet | the test run, product bugs MD-11 and MD-12 |
+| MW1c | replayed, PASS (2026-12-22) | nothing |
+| MW2a | replayed, PASS (2026-12-23) | nothing |
+| MW2b | replayed, PASS (2026-12-23) | nothing |
 | MW2c | BLOCKED (exit 2) | the sender of the test messages is not agreed; nothing is sent or read |
 | MW3a | replayed, PASS | nothing |
-| MW3b | not replayed yet | the list: needs the Salesforce sign-in for runs (BLOCKED, exit 2); product bugs MD-13 and MD-15 |
-| MW3c | not replayed yet | the test run, product bug MD-14 |
+| MW3b | replayed, PASS (2026-12-23) | nothing |
+| MW3c | runs replayed (`--runs-only`), PASS 4 of 4 | recording again: the GitHub sign-in of the recording browser |
 | MR1a | base half replayed | BLOCKED (exit 2): the owner's rename |
 | MR1b | not replayed yet (ran once to the block) | BLOCKED (exit 2): the Salesforce sign-in for runs, then the owner's rename |
-| MR1c | not replayed yet | the test run, product bug MD-16 (FAIL) |
+| MR1c | base half replayed | BLOCKED (exit 2): the owner's rename |
 | MR1fx | `--changed` half replayed, PASS | nothing (SYNTHETIC substitute) |
 | MR2a | base half replayed | BLOCKED (exit 2): the owner's rename |
 | MR2b | not replayed yet (ran once to the block) | BLOCKED (exit 2): the Salesforce sign-in for runs, then the owner's rename |

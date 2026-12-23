@@ -35,6 +35,7 @@ function firstLine(message) {
 
 // The runtime's own stops are marked with a flag, not with Playwright text.
 const BY_FLAG = [
+  ["notANumber", "The value found on the page was not a number, as it was when recorded, so it was not read."],
   ["resolveMiss", "The button or box this step uses is not on the page. The website may have changed."],
   ["ambiguous", "More than one thing on the page looks like what this step uses, so nothing was clicked."],
   ["tabNotFound", "The tab or window this step works in was not open. A pop-up may have been blocked or closed."],

@@ -1260,6 +1260,58 @@ def test_a_day_picked_after_the_year_dropdown_still_knows_its_date_field(page: P
     assert dc["field"] == "#dob"
 
 
+def test_the_date_field_is_the_box_the_person_pressed_not_one_a_script_focused(page: Page) -> None:
+    """BUILD-132: Google Flights moves focus to a second box inside its popup by script."""
+    days = "".join(f'<td><button aria-label="2027-01-{n:02d}">{n}</button></td>' for n in range(1, 32))
+    _install_bridge(page, f"""<input id="box" aria-label="Departure"><div id="pop" role="dialog"><input id="inner" aria-label="Departure">
+        <button id="nav" type="button">Next month</button><table role="grid"><tr>{days}</tr></table></div>
+        <script>for (const el of [box, nav]) el.addEventListener("click", () => inner.focus());</script>""")
+    page.click("#box")
+    page.click("#nav")
+    page.click('[aria-label="2027-01-24"]')
+    contexts = [e["date_context"] for e in _action_events(page, "click") if e.get("date_context")]
+    assert contexts[-1]["field"] == "#box"
+    # The opening press must be recognised as this field's, or the date step is pointed at the recorded day cell.
+    opener = _action_events(page, "click")[0]["selectors"]
+    assert "#box" in (opener["aria"], opener["css"])
+
+
+def test_after_a_day_is_picked_the_next_box_a_script_focuses_is_the_date_field(page: Page) -> None:
+    """BUILD-132: after the departure day Google Flights moves to Return itself; that day belongs to Return, not Departure."""
+    days = "".join(f'<td><button aria-label="2027-01-{n:02d}">{n}</button></td>' for n in range(1, 32))
+    _install_bridge(page, f"""<input id="out"><input id="back"><table role="grid"><tr>{days}</tr></table>
+        <script>document.querySelector("table").onclick = (e) => {{
+          (out.value ? back : out).value = e.target.textContent; back.focus(); }};</script>""")
+    page.click("#out")
+    page.click('[aria-label="2027-01-19"]')
+    page.click('[aria-label="2027-01-24"]')
+    contexts = [e["date_context"] for e in _action_events(page, "click") if e.get("date_context")]
+    assert [c["field"] for c in contexts] == ["#out", "#back"]
+
+
+@pytest.mark.parametrize("key", ["Enter", "Tab"])
+def test_a_key_that_leaves_the_pressed_box_lets_the_next_box_be_the_date_field(page: Page, key: str) -> None:
+    days = "".join(f'<td><button aria-label="2027-01-{n:02d}">{n}</button></td>' for n in range(1, 32))
+    _install_bridge(page, f"""<input id="city"><input id="date"><table role="grid"><tr>{days}</tr></table>
+        <script>city.onkeydown = (e) => {{ if (e.key === "Enter") date.focus(); }};</script>""")
+    page.click("#city")
+    page.keyboard.type("Pune")
+    page.keyboard.press(key)
+    page.click('[aria-label="2027-01-24"]')
+    contexts = [e["date_context"] for e in _action_events(page, "click") if e.get("date_context")]
+    assert contexts[-1]["field"] == "#date"
+
+
+def test_a_press_beside_a_box_does_not_make_it_the_date_field(page: Page) -> None:
+    days = "".join(f'<td><button aria-label="2027-01-{n:02d}">{n}</button></td>' for n in range(1, 32))
+    _install_bridge(page, f"""<div id="form" style="padding:40px"><input id="other"></div>
+        <table role="grid"><tr>{days}</tr></table>""")
+    page.click("#form", position={"x": 5, "y": 5})
+    page.click('[aria-label="2027-01-24"]')
+    contexts = [e["date_context"] for e in _action_events(page, "click") if e.get("date_context")]
+    assert contexts[-1]["field"] == ""
+
+
 def test_calendar_day_click_carries_the_parsed_date(page: Page) -> None:
     # aria-label prose + an ordinal suffix ("15th") both defeat a bare Date.parse.
     _install_bridge(page, _calendar_html())

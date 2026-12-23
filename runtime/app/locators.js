@@ -9,6 +9,7 @@ const {
   ACTION_TIMEOUT_MS,
   SECONDARY_ACTION_TIMEOUT_MS,
   VIRTUAL_SCROLL_BUDGET_MS,
+  AFTER_NAV_BUDGET_MS,
 } = require("./run_config");
 const { asObject, asArray, unique, isNonIdempotent } = require("./step_utils");
 const {
@@ -68,13 +69,21 @@ async function withLocator(page, step, inputs, selector, timeout, fn) {
     // entity binding), which is what the one-time deadline extension below is gated on.
     const scrollState = { passes: 0, extended: false, attemptedScroll: false };
     let lastErr = null;
+    let extended = false; // a longer wait is for finding the element only, never for doing the action again
+    let acted = false; // any attempt that may have acted: a later clean miss does not undo it
     for (;;) {
       try {
         const locator = await resolveStep(page, step, inputs, scrollState);   // one attempt; loop owns the wait
         await gateLocator(locator.first(), step);
+        // A marked element can be copied or redrawn with other words by the page: looked at once more before acting (MD-24).
+        if (step._still_there && !(await step._still_there())) {
+          throw Object.assign(new Error("The item chosen on the page changed before it could be used"), { resolveMiss: true });
+        }
         return await actAndMark(fn, locator);
       } catch (err) {
         lastErr = err;
+        acted = acted || !!(err && err.mayHaveActed);
+        const longerWaitOk = !(acted && isNonIdempotent(step));
         // NOTE (EXEC-24): this loop deliberately keeps retrying even when `err.mayHaveActed`
         // is set. It is the Playwright-shaped wait — same step, same signals, re-resolved until
         // actionable within one action budget — not the cascade's "try a different strategy"
@@ -83,17 +92,25 @@ async function withLocator(page, step, inputs, selector, timeout, fn) {
         // Ambiguity / recompile-required / bad input cannot be fixed by waiting — surface
         // immediately rather than re-resolving until the action deadline.
         if (err && (err.ambiguous || err.recompileRequired || err.badInput || err.clickNotReceived || err.landmarkRefused)) throw err;
+        if (extended && err && err.mayHaveActed && isNonIdempotent(step)) throw err;
         // BUILD-30: extend the wait once a scroll pass grounded in real evidence has actually
         // run, and only for a miss where no locator was ever produced (mayHaveActed unset) —
         // nothing was acted on, so a longer wait cannot turn a clean failure into a repeated
         // action. A plain broken selector (no virtualization evidence) gets none of this;
         // its timing is exactly what it was before this feature existed.
         if (
-          !scrollState.extended && scrollState.attemptedScroll &&
+          longerWaitOk && !scrollState.extended && scrollState.attemptedScroll &&
           err && (err.entityNotFound || err.resolveMiss) && !err.mayHaveActed
         ) {
           scrollState.extended = true;
+          extended = true;
           deadline = Date.now() + VIRTUAL_SCROLL_BUDGET_MS;
+        }
+        // Once per step, so the retries after a real miss stay short. Never an optional step: absence is its answer.
+        if (longerWaitOk && step._after_navigate && !timeout && !step.on_missing && err && (err.resolveMiss || err.entityNotFound || err.frameNotFound) && !err.mayHaveActed) {
+          step._after_navigate = false;
+          extended = true;
+          deadline = Math.max(deadline, Date.now() + AFTER_NAV_BUDGET_MS);
         }
         if (Date.now() >= deadline) throw err;
         await page.waitForTimeout(120);
@@ -155,6 +172,9 @@ async function withLocator(page, step, inputs, selector, timeout, fn) {
       try { count = await countOn(locator); } catch (_) { /* can't tell — proceed */ }
       if (count !== EVAL_TIMED_OUT && count > 1) { sawAmbiguous = true; continue; }
       await gateLocator(locator.first(), step);
+      if (locator.stillThere && !(await locator.stillThere())) {
+        throw Object.assign(new Error("The item chosen on the page changed before it could be used"), { resolveMiss: true });
+      }
       return await actAndMark(fn, locator);
     } catch (err) {
       lastErr = err;

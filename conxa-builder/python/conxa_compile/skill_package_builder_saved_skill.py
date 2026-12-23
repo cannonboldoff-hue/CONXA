@@ -690,7 +690,7 @@ def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None
             return None
         spec = step.get("extract") if isinstance(step.get("extract"), dict) else {}
         read = {"source": str(spec.get("source") or "text")}
-        for key in ("attribute", "pattern", "column", "caption"):
+        for key in ("attribute", "pattern", "column", "caption", "expect"):
             if spec.get(key):
                 read[key] = str(spec[key])
         if spec.get("heading_ok") is True:

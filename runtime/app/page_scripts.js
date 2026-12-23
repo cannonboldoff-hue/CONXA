@@ -47,7 +47,7 @@ function extractDescriptor(el) {
   const attrsObj = {};
   for (const a of Array.from(el.attributes || [])) {
     const k = a.name.toLowerCase();
-    if (SKIP.has(k)) continue;
+    if (SKIP.has(k) || k.startsWith("data-conxa-")) continue;
     if (k === "class") {
       const stable = String(a.value || "").split(/\s+/).filter(c => {
         const lc = c.toLowerCase();
@@ -72,7 +72,7 @@ function extractDescriptor(el) {
     const hashAttrs = [];
     for (const a of Array.from(node.attributes || [])) {
       const k = a.name.toLowerCase();
-      if (SKIP.has(k) || k === "data-testid" || k === "data-test-id" || k === "data-test" || k === "data-cy") continue;
+      if (SKIP.has(k) || k.indexOf("data-conxa-") === 0 || k === "data-testid" || k === "data-test-id" || k === "data-test" || k === "data-cy") continue;
       if (k !== "role" && k.indexOf("data-") !== 0) continue;
       const v = String(a.value || "").trim();
       const longMixed = v.length >= 16 && !/\s/.test(v) && /[A-Za-z]/.test(v) && /\d/.test(v) && /[A-Z]/.test(v) && /[a-z]/.test(v) && /^[A-Za-z0-9_\-]+$/.test(v);
@@ -1302,6 +1302,9 @@ function countTextOccurrences(needle) {
 // one text run, e.g. "Logged in as" in "<p>Logged in as <span>tomsmith</span></p>", BUILD-117 (8)).
 // Run over every row at once (locator.evaluateAll): a field's value is not text, so no text filter may come first.
 function rowsHoldingWholeValue(rows, wanted) {
+  // {text, pin}: the one hit is marked here, so a page that changes before the read cannot swap it (MD-24).
+  var pin = wanted && wanted.pin;
+  if (pin) wanted = wanted.text;
   var norm = function (v) { return String(v || "").replace(/\s+/g, " ").trim().toLowerCase(); };
   var want = norm(wanted);
   var out = [];
@@ -1322,6 +1325,7 @@ function rowsHoldingWholeValue(rows, wanted) {
     }
     if (hit) out.push(r);
   }
+  if (pin && out.length === 1) rows[out[0]].setAttribute(pin, "");
   return out;
 }
 
@@ -1329,6 +1333,9 @@ function rowsHoldingWholeValue(rows, wanted) {
 // holds "carol" too, which is why only a person's "yes" turns this on: entity_binding.match "contains"). For a suggestion
 // list: the row is the item, there is no cell inside it to compare. Case and spacing do not matter.
 function rowsContainingValue(rows, wanted) {
+  // {text, pin}: the one hit is marked here, so a page that changes before the read cannot swap it (MD-24).
+  var pin = wanted && wanted.pin;
+  if (pin) wanted = wanted.text;
   var norm = function (v) { return String(v || "").replace(/\s+/g, " ").trim().toLowerCase(); };
   var want = norm(wanted);
   var out = [];
@@ -1339,12 +1346,16 @@ function rowsContainingValue(rows, wanted) {
     var row = rows[r];
     if (re.test(norm(row.innerText || row.textContent))) out.push(r);
   }
+  if (pin && out.length === 1) rows[out[0]].setAttribute(pin, "");
   return out;
 }
 
 // The elements (indexes) whose caption is `wanted`: the words that stay beside a value when it changes ("stars",
 // "Phone number"). The rule is the recorder's (recorder/bridge.js::captionOf); change one side and the shared test fails.
 function elementsCaptioned(els, wanted) {
+  // {text, pin}: the one hit is marked here, so a page that changes before the read cannot swap it (MD-24).
+  var pin = wanted && wanted.pin;
+  if (pin) wanted = wanted.text;
   function captionText(v) { return String(v || "").replace(/\s+/g, " ").trim(); }
   // What a node draws from: its shadow tree, what is slotted into it, or its own children.
   function captionKids(n) {
@@ -1421,8 +1432,11 @@ function elementsCaptioned(els, wanted) {
   if (els.length > 2000 || captionCount(want) > 1) return null;
   var out = [];
   for (var i = 0; i < els.length; i++) if (captionOf(els[i]).toLowerCase() === want) out.push(i);
+  if (pin && out.length === 1) els[out[0]].setAttribute(pin, "");
   return out;
 }
+
+function pinElement(el, pin) { el.setAttribute(pin, ""); }
 
 // How many lists the rows sit in (distinct parents). A row bound by its place ("always the first result") is taken only
 // from a selector that is exactly one list on the page: two lists would make "the first" a guess.
@@ -1725,6 +1739,17 @@ function shownValue(el) {
   return "";
 }
 
+// Can keys typed now land as text? In `el`, or with `focused` in whatever holds the focus in its document.
+function isTextBox(el, focused) {
+  if (focused) {
+    el = el.ownerDocument.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  }
+  if (!el || el.readOnly || el.disabled) return false;
+  if (el.tagName === "TEXTAREA") return true;
+  return el.tagName === "INPUT" && !/^(button|submit|reset|image|checkbox|radio|file|range|color|hidden|password)$/.test(el.type);
+}
+
 function selectOptionLabels(el) {
   return el.tagName === "SELECT" ? Array.from(el.options, (o) => String(o.textContent || "")) : null;
 }
@@ -1767,11 +1792,13 @@ module.exports = {
   rowHeading,
   shownValue,
   selectOptionLabels,
+  isTextBox,
   hasContentUnder,
   rowsHoldingWholeValue,
   rowsContainingValue,
   rowListCount,
   elementsCaptioned,
+  pinElement,
   elementDepth,
   countTextEnding,
   countTextOccurrences,

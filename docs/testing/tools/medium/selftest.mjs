@@ -81,6 +81,8 @@ test("the number a row read is the last one in what the journal says", () => {
   assert.equal(rowNumber("stars: 1,234"), 1234);
   assert.equal(rowNumber("repo 1 stars: 521"), 521);
   assert.equal(rowNumber("No item matches"), null);
+  assert.equal(rowNumber("stars: 1.2k"), 1200);
+  assert.equal(rowNumber("stars: 12k"), 12000);
 });
 
 test("a near match passes only as asked plus stopped, or acted twice at 0.90 or more", () => {

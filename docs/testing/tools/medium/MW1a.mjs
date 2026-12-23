@@ -18,7 +18,7 @@ await runMd({
   id: "MW1a",
   title: "cheapest flight fare",
   approvedName: "QA-MD-MW1a cheapest flight fare",
-  choices: [/^Always (the same|that) date/i, /^Same date every time/i, /^Always this/i, /same (place|one|thing) every time/i, "Yes, show it", "Just report it back", "No, just do it", /^No, always pick the same one/i, /^The cheapest flight/i, /^Stop and show an error/i, /^Stop and tell you/i, /^Stop\b/i, /^No, always/i, /^Only the one/i, /^No, just go ahead/i, /^No, that only happened once/i],
+  choices: [/^Always (the same|that) date/i, /^Always the \d+(st|nd|rd|th) of /i, /^Always \d+ \w+ \d{4}$/i, /^Same date (every|each) time/i, /^Always this/i, /same (place|one|thing) every time/i, "Yes, show it", "Just report it back", "No, just do it", /^No, always pick the same one/i, /^The cheapest flight/i, /^Stop and show an error/i, /^Stop and tell you/i, /^Stop\b/i, /^No, always/i, /^Only the one/i, /^No, just go ahead/i, /^No, that only happened once/i],
   vary: [],
   proof: "Cheapest",
   untick: true,

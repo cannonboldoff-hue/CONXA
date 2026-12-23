@@ -4,8 +4,8 @@
 // full mode (add it to `choices`). --runs-only is not affected.
 // Easy R2 (recovery): the issue list redraws its rows while the run clicks a filtered issue. Usage: node R2.mjs <cdpPort> [--runs-only] [--no-break]
 // Two runs: run 1 has no break and must be clean (no missed look-up, no retry: EZ-97), run 2 has it.
-// SYNTHETIC break: a script on the run page replaces every issue row by a copy every 40 ms for 8 s, starting when the run
-// pauses for the yes before that click, so the click is due while the rows are being redrawn. --no-break: no redraw in either run (PARTIAL).
+// SYNTHETIC break: a script on the run page replaces every issue row by a copy every 40 ms for 8 s, starting when the list
+// shows the filtered address (the link click no longer pauses for a yes), so the click is due while the rows are being redrawn. --no-break: no redraw in either run (PARTIAL).
 // Full mode records the workflow. Reads only: nothing is created on the site. Needs the W9 issues in the W7 repository (state.json).
 import fs from "node:fs";
 import { runCase, runEvents, watchPages, uncleanEvents, fail, Blocked } from "./lib.mjs";
@@ -72,7 +72,6 @@ await runCase({
     brk = i > 1 && !process.argv.includes("--no-break");
     log = []; from = 0; since = Date.now();
     workflow = JSON.parse(fs.readFileSync(new URL("./state.json", import.meta.url), "utf8")).R2;
-    let read = 0, paused = false;
     stop = watchPages(app, /github\.com\/.+\/issues/,
       (page) => {
         if (heard.has(page)) return; // a second listener would count every click twice
@@ -82,8 +81,7 @@ await runCase({
       async (page) => {
         await page.evaluate(watchClicks);
         if (!brk || from) return;
-        if (!paused && Date.now() - read > 200) { read = Date.now(); paused = runEvents(workflow, since).some((e) => e.event === "span_park_created"); }
-        if (paused && (await page.evaluate(redraw, MS))) { from = Date.now(); console.log(`  SYNTHETIC: rows redraw for ${MS / 1000} s from the pause`); }
+        if (decodeURIComponent(page.url()).includes("run3") && (await page.evaluate(redraw, MS))) { from = Date.now(); console.log(`  SYNTHETIC: rows redraw for ${MS / 1000} s from the filtered list`); }
       });
   },
   async check(entry) {
@@ -94,9 +92,9 @@ await runCase({
       if (unclean.length) fail(`the run without the break was not clean, so a retry cannot be put down to the break (EZ-97): ${unclean.join(", ")}`);
     }
     if (brk) {
-      const resumed = Date.parse(runEvents(workflow, since).find((e) => e.event === "recovery_park_resumed")?.ts) || 0;
-      if (!from || !resumed || resumed - from >= MS || !(Number(clicks[0].match(/redraws=(\d+)/)[1]) > 0)) fail("break did not happen: the rows were not being redrawn when the click step started");
-      console.log(`  click step started ${((resumed - from) / 1000).toFixed(1)} s into the redraw`);
+      const [, redraws, at] = clicks[0].match(/redraws=(\d+).*msAfterStart=(-?\d+)/) || [];
+      if (!from || !(Number(redraws) > 0)) fail("break did not happen: no row was redrawn before the click");
+      console.log(`  click landed ${(at / 1000).toFixed(1)} s after the redraw began, ${redraws} redraws`);
     }
     const url = entry.message.match(/URL: (https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/\d+)/)?.[1] || fail(`the run has no issue address: ${entry.message.slice(0, 200)}`);
     if (!(await page_(url)).includes(`<title>${WANT}`)) fail(`${url} is not the issue "${WANT}"`);

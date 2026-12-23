@@ -149,12 +149,17 @@ const sortedTable = (rows) => {
 };
 // A page whose row list answers "which rows hold this whole value" by comparing each row's first cell.
 const tablePage = (rows) => {
+  let marked = null; // the one hit, looked up again by the mark the page script was given
   const all = {
     count: async () => rows.length,
-    evaluateAll: async (_fn, wanted) => rows.map((r, i) => (r.children.some((c) => c.innerText === wanted) ? i : -1)).filter((i) => i >= 0),
-    nth: (i) => ({ evaluate: async (fn, arg) => fn(rows[i], arg) }),
+    evaluateAll: async (_fn, { text }) => {
+      const at = rows.map((r, i) => (r.children.some((c) => c.innerText === text) ? i : -1)).filter((i) => i >= 0);
+      marked = rows[at[0]];
+      return at;
+    },
   };
-  return { locator: () => all };
+  const row = { count: async () => 1, evaluateAll: async () => [0], evaluate: async (fn, arg) => fn(marked, arg) };
+  return { locator: (sel) => (sel.startsWith("[data-conxa-pin") ? row : all) };
 };
 const readStep = (name, column) => ({
   type: "extract", output_name: "email", extract: { source: "text", column },

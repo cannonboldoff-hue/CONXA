@@ -1,4 +1,3 @@
-// not replayed yet
 // Medium MW2a: GitHub, find one issue by title among the 40,000 of a large public repository and copy its number.
 // Usage: node MW2a.mjs <cdpPort> [--runs-only]. Read only: nothing on GitHub changes.
 // Every run searches another title, and several searches list other issues above the wanted one, so only a click that
@@ -10,7 +9,7 @@ await runMd({
   id: "MW2a",
   title: "issue number by title",
   approvedName: "QA-MD-MW2a issue number by title",
-  choices: [/^Different every time/, "Yes, show it", "Just report it back", /^Stop and show an error/i, /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i],
+  choices: [/^Different every time/, "Yes, show it", "Just report it back", /^Stop and show an error/i, /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i, /^No, just do it/i],
   vary: [new RegExp(GH_ISSUES[0][0])],
   proof: "Closed",
   untick: true,

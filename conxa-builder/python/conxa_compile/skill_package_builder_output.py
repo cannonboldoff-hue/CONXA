@@ -48,6 +48,8 @@ def execution_capabilities(steps: list[Any]) -> list[str]:
             hints = s.get("handler_hints") if isinstance(s.get("handler_hints"), dict) else {}
             if isinstance((hints.get("date_picker") or {}).get("date_offset_days"), int):
                 need.add("date_offset")
+            if hints.get("control_kind") == "date_picker" and "MMM" in str((hints.get("date_picker") or {}).get("display_format") or ""):
+                need.add("date_month_name")
             if hints.get("suggestion_input"):
                 need.add("suggestion_pick")
             if hints.get("suggestion_text"):

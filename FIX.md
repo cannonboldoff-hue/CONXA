@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Dates on Google Calendar and Flights are now typed into the date box — 2026-12-23**
+Setting a date on these sites used to stop, because the pop-up calendar changes each time the page loads. Conxa now types the date into the box, moves on, and checks the box still shows that exact date; if not, it stops. When a calendar shows the same day number more than once, Conxa now picks the one in the month you asked for, or stops if it cannot tell; before, it could pick the wrong month and say it was done. A box that shows no year only takes dates from today to about 11 months ahead. Record the task again to get this; it has not yet been tried on the live sites.
+— 2026-12-23
+
+**A wrong number is no longer read as if it were right, and slow pages are waited for — 2026-12-23**
+Sometimes a run copied the wrong number from a page that was still filling in, or a word such as "Details" where a phone number belonged, and said it was done. It now holds on to the value it picked much more reliably and stops if a number was expected and words turn up, though a list that redraws itself at the wrong moment can still shift things. A run also waits longer for a slow app to show its first box; rebuild and approve a task that reads a number to get the new check.
+— 2026-12-23
+
+**Finding an issue now works; two Salesforce tasks still do not — 2026-12-23**
+We tested three tasks again. Finding an issue on GitHub by its title worked three times in a row. Copying a phone number from a Salesforce account opened the right account but reported the word "Details" as the number and said it was done, and adding leads from a spreadsheet gave up while Salesforce was still loading. Nothing is fixed yet for those two.
+— 2026-12-23
+
+**The report export task now works from start to finish — 2026-12-22**
+We tested again after the latest fixes. Recording and repeating a fund price history export worked three times in a row with correct files. The GitHub and Salesforce tasks could not finish because those sites asked to sign in again.
+— 2026-12-22
+
 **Setting a date on Google Calendar and Flights still stops, and now only stops safely — 2026-12-22**
 Setting a date on Google Calendar or Google Flights fails because Conxa points at the date window by a number the page makes up fresh every time it loads. We tried to make Conxa find that window another way, but every version we checked could click the wrong button or the wrong day in some case, so we took it out: a stopped task is better than a wrong date. What changed: if a month or year list cannot be set and the page shows no month to check, Conxa now stops instead of clicking a day in whatever month is showing. Dates on these two sites need a safer way to describe the date window when recording; that is on the to-do list.
 — 2026-12-22
@@ -125,3 +141,13 @@ A test that failed on a form with a small hint such as “Must be 10 characters�
 
 Conxa still carried settings for a separate text-only AI and a separate picture-reading AI, although it uses one AI that does both. Those leftovers are gone, and a company connecting its own AI now enters just one model name. This makes setup simpler and means screenshots always reach an AI that can see them.
 — 2026-12-20
+
+**A long list read by a run was cut short — 2026-12-23**
+When a run had to wait, for example for you to sign in, only the first few lines of what it read were kept. The whole list is now kept.
+— 2026-12-23
+
+**The way fixes are checked and made was changed — 2026-12-23**
+
+One helper now only tests and reports problems. A stronger one studies each problem, plans the fix and makes it, and the first kind then tests again.
+
+— 2026-12-23

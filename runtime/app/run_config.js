@@ -54,6 +54,9 @@ const VIRTUAL_SCROLL_ENABLED       = process.env.CONXA_VIRTUAL_SCROLL !== "0";
 // by real evidence has actually run — an ordinary step's timing (ACTION_TIMEOUT_MS, 2500ms
 // default) is unaffected. 15s at ~120ms per retry-and-scroll cycle covers a long grid.
 const VIRTUAL_SCROLL_BUDGET_MS     = envNumber("CONXA_VIRTUAL_SCROLL_BUDGET_MS", 15000);
+// MD-27: how long the first step after opening a page may look for an element that is not there yet. A big app shows a
+// still loading screen with no busy marker, so the element appearing is the only sign it is ready.
+const AFTER_NAV_BUDGET_MS          = envNumber("CONXA_AFTER_NAV_BUDGET_MS", 20000);
 // Hard cap on scroll passes for one step, independent of the deadline above — belt-and-braces
 // against a pathological container that never reports reaching bottom/top.
 const VIRTUAL_SCROLL_MAX_PASSES    = envNumber("CONXA_VIRTUAL_SCROLL_MAX_PASSES", 40);
@@ -97,6 +100,7 @@ module.exports = {
   NAV_SETTLE_CAP_MS,
   VIRTUAL_SCROLL_ENABLED,
   VIRTUAL_SCROLL_BUDGET_MS,
+  AFTER_NAV_BUDGET_MS,
   VIRTUAL_SCROLL_MAX_PASSES,
   SETTLE_RETRY_ENABLED,
   SETTLE_BUDGET_MS,

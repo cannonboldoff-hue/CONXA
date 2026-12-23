@@ -1,4 +1,4 @@
-// not replayed yet
+// Runs replayed 2026-12-23 (--runs-only, PASS). A full pass failed the same night on product bug MD-24 (a wrong number).
 // Medium MW3c: GitHub, the star count of every repository in a list. Usage: node MW3c.mjs <cdpPort> [--runs-only]
 // Read only. Row 2 of fixtures/mw3c-repos.csv names a repository that does not exist: that row must fail and the rows
 // after it must still run.
@@ -17,7 +17,7 @@ await runMd({
   id: "MW3c",
   title: "stars per repository",
   approvedName: "QA-MD-MW3c stars per repository",
-  choices: [/\bdifferent\b.*\b(each|every) time/i, /^Show it back to me/, /^Report .*back/i, /^Show /, /^Different every time/, "Yes, show it", "Just report it back", /^Yes, it is always there/, /^It is the value I need/, /^Stop and show an error/i, /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i],
+  choices: [/\bdifferent\b.*\b(each|every) time/i, /^Show it back to me/, /^Bring the value back/i, /^Report .*back/i, /^Show /, /^Different every time/, "Yes, show it", "Just report it back", /^Yes, it is always there/, /^It is the value I need/, /^Stop and show an error/i, /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i],
   vary: [new RegExp(RECORDED), /repositor/i],
   proof: "watching", // only on a repository page
   untick: true,
@@ -54,7 +54,7 @@ await runMd({
       }
       if (row.state !== "done") fail(`row ${i + 1} (${repo}) reads ${row.state}: ${row.details}`);
       const live = await stars(repo), read = rowNumber(row.details);
-      if (read === null || Math.abs(read - live) > 3) fail(`${repo}: the run read "${row.details}", the site shows ${live} stars`);
+      if (read === null || Math.abs(read - live) > (/\dk\b/.test(row.details) ? 53 : 3)) fail(`${repo}: the run read "${row.details}", the site shows ${live} stars`);
       console.log(`  ${repo}: read ${read}, the site shows ${live}`);
     }
     await sleep(1000);

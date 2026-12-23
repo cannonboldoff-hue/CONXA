@@ -3337,6 +3337,32 @@
     true
   );
 
+  // BUILD-132: the box the person pressed stays the date field when a script then moves focus into a second box
+  // inside its popup (Google Flights). A press elsewhere, Tab, Enter, or a picked day ends that: after the day the page may
+  // move to the next date's box by itself, and the next day belongs to that box.
+  let _pressedBox = null;
+  onDoc(
+    "pointerdown",
+    (ev) => {
+      if (!ev.isTrusted) return;
+      const el = eventTargetFromPath(ev);
+      const box = resolveEditableTarget(el);
+      if (box && box.contains(el) && box.tagName !== "SELECT") {
+        _pressedBox = _lastFocusedEditableForDate = box;
+        return;
+      }
+      // A press on the pressed box's own calendar (next month, a day, Done) keeps it.
+      const popup = el && el.closest ? el.closest('[role="dialog"]') : null;
+      if (!(findCalendarRoot(el) || (_pressedBox && popup && !popup.contains(_pressedBox)))) _pressedBox = null;
+      // The press itself was described before this listener ran, so its own day still belongs to the pressed box.
+      let picked = null;
+      try { picked = _pressedBox && buildDateContext(el); } catch (_e) {}
+      if (picked && picked.role === "day") _pressedBox = null;
+    },
+    true
+  );
+  onDoc("keydown", (ev) => { if (ev.isTrusted && (ev.key === "Tab" || ev.key === "Enter")) _pressedBox = null; }, true);
+
   onDoc(
     "focusin",
     (ev) => {
@@ -3345,7 +3371,7 @@
       rememberEditableBaseline(focusEl);
       const editable = resolveEditableTarget(focusEl);
       // A dropdown is never a date field; a calendar's own month/year one would replace the field it belongs to.
-      if (editable && editable.tagName !== "SELECT") _lastFocusedEditableForDate = editable;
+      if (editable && editable.tagName !== "SELECT" && !(_pressedBox && _pressedBox.isConnected)) _lastFocusedEditableForDate = editable;
     },
     true
   );

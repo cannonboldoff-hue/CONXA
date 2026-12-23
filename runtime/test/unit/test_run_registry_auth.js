@@ -61,8 +61,8 @@ test("recording a result for the same run twice keeps only the latest", () => {
 });
 
 test("a very long summary is trimmed so the ring stays small", () => {
-  reg.recordResult("r_1", { skill: "s", status: "completed", summary: "x".repeat(5000) });
-  assert.ok(reg.status("r_1").summary.length <= 1200);
+  reg.recordResult("r_1", { skill: "s", status: "completed", summary: "x".repeat(50000) });
+  assert.ok(reg.status("r_1").summary.length <= 20000);
 });
 
 test("cancel reaches a run that is only waiting for sign-in, and the waiter can see it", () => {

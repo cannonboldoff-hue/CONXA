@@ -1,4 +1,3 @@
-// not replayed yet
 // Medium MW1c (substitute for the Google Analytics demo): AMFI NAV history, a public page with no sign-in. A scheme
 // list that depends on the chosen fund, a date range, then the Excel export. Usage: node MW1c.mjs <cdpPort> [--runs-only]
 // The check reads the saved .xlsx and compares it with the same question asked afresh in a clean browser.
@@ -17,7 +16,7 @@ await runMd({
   id: "MW1c",
   title: "NAV history export",
   approvedName: "QA-MD-MW1c NAV history export",
-  choices: [/^Always/i, /same (place|one|thing) every time/i, "Yes, show it", /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i, /newest/i],
+  choices: [/^Always/i, /^The same dates every time/i,/same (place|one|thing) every time/i, "Yes, show it", /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i, /newest/i],
   vary: [],
   proof: "NAV date",
   untick: true,

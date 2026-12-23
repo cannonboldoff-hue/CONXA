@@ -213,6 +213,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
     // Dropped here until now, so the class of a find-failure was lost before it reached the evidence.
     if (cause.ambiguous) err.ambiguous = true;
     if (cause.resolveMiss) err.resolveMiss = true;
+    if (cause.notANumber) err.notANumber = true;
     if (cause.rowFound) err.rowFound = true;
     if (Array.isArray(cause.signalCounts)) err.signalCounts = cause.signalCounts;
     if (Array.isArray(cause.ambiguousCandidates)) err.ambiguousCandidates = cause.ambiguousCandidates;
@@ -1179,6 +1180,11 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   }
 
   frame.page = page;
+  // A frame or tab marker in between is not a step on the page: the page opened before it is still the one loading.
+  if (!/^(frame_enter|frame_exit|tab_open|tab_switch|popup)$/.test(state.prevStepType)) {
+    state.openedPage = /^(navigate|browser_back|browser_forward)$/.test(state.prevStepType);
+  }
+  step._after_navigate = !!state.openedPage;
   if (state.hasExecutedStep && page === state.prevPage) await waitForPageLoad(page, state.prevStepType);
 
   // RT-9 — Studio-only test guard. A caller that passes `_pause_before_irreversible` asks the run to

@@ -84,7 +84,7 @@ function requestCancel(runId) {
 // executes nothing yet — so it never counts against the concurrent-run cap; the browser session it
 // holds is what the session cap bounds.
 const RECENT_MAX = 10;
-const SUMMARY_MAX = 1000;
+const SUMMARY_MAX = 20000; // same as computer_runtime.py MESSAGE_MAX: a read table must survive a followed run (MD-28)
 const _awaiting = new Map(); // runId -> { run_id, skill, workspace_id, apps, statusOf, since, cancelled }
 let _recent = [];            // oldest first
 
@@ -123,7 +123,7 @@ function findAwaiting(fingerprint) {
   return null;
 }
 
-// status: "completed" | "failed" | "cancelled". Trimmed — this is a status line, not a transcript.
+// status: "completed" | "failed" | "cancelled". Trimmed, but long enough for a read table.
 function recordResult(runId, { skill, status, summary, pause, sign_in }) {
   _recent = _recent.filter((r) => r.run_id !== runId);
   _recent.push({

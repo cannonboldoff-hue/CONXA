@@ -511,3 +511,10 @@ def test_a_list_capture_keeps_the_row_count_the_person_saw_at_the_pick():
     assert step.extract["recorded_rows"] == 14
     exported = _saved_step_to_execution_step({"action": {"action": "extract"}, "value": "forecast", "extract": step.extract, "target": {"primary_selector": "table"}})
     assert exported["extract"]["recorded_rows"] == 14 and exported["extract"]["shape"] == "rows"
+
+
+def test_md_25_the_number_check_survives_packaging():
+    # Without `expect` the installed step accepts words ("Details") as the phone number it read.
+    exported = _saved_step_to_execution_step({"action": {"action": "extract"}, "value": "phone", "target": {"primary_selector": "a"},
+                                              "extract": {"source": "text", "caption": "Phone number", "expect": "number"}})
+    assert exported["extract"]["expect"] == "number"

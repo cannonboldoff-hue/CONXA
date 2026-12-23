@@ -13,7 +13,7 @@ const {
   DOWNLOAD_WAIT_TIMEOUT_MS,
   DIALOG_WAIT_TIMEOUT_MS,
 } = require("./run_config");
-const { asObject, asArray, unique } = require("./step_utils");
+const { asObject, asArray, unique, looksNumeric } = require("./step_utils");
 const { pollPositive } = require("./assertions");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -437,6 +437,37 @@ async function _gatedClick(locator, step, timeout) {
   await locator.click({ timeout });
 }
 
+// The one cell for the asked day, or a refusal. A day number also fits the neighbouring months' days, so with the month
+// known the cell must sit in that month's own block: the smallest part of the calendar around the heading (or the whole
+// grid, when lists set the month) that holds a 15, the number no neighbouring month ever lends. With the month not known,
+// only a number shown once is taken.
+async function _dayCell(root, cellScope, hints, day, monthProven) {
+  const refuse = (why) => new Error(`${why}, so no day was clicked.`);
+  const shown = (scope, n) => scope.locator(`:text-is("${n}")`).filter({ visible: true });
+  const cells = cellScope.locator(dayNumberSelector(day)).filter({ visible: true });
+  await cells.first().waitFor({ timeout: SECONDARY_ACTION_TIMEOUT_MS }).catch(() => {});
+  if (monthProven) {
+    const heading = hints.header ? root.locator(hints.header).first() : null;
+    for (let up = 1; up <= (heading ? 8 : 1); up++) {
+      const block = heading ? heading.locator(`xpath=ancestor::*[${up}]`) : cellScope;
+      const months = await countOn(shown(block, 15));
+      if (months === 0) continue;
+      if (months !== 1) break; // several months under one heading, or no answer
+      // One month: a second cell with this number is the month before's (late days) or the month after's (early days).
+      const own = day < 15 ? shown(block, day).first() : shown(block, day).last();
+      const cell = own.and(cells);
+      if (await countOn(cell) !== 1) throw refuse(`Day ${day} cannot be picked in the calendar`);
+      return cell;
+    }
+  }
+  // Days that cannot be picked count too: the asked one may be among them, and the other is another month's.
+  const matches = await countOn(shown(cellScope, day));
+  if (matches === EVAL_TIMED_OUT || matches > 1) {
+    throw refuse(`The calendar shows more than one day ${day} and nothing says which month each is in`);
+  }
+  return cells.first();
+}
+
 // Drives one root's calendar grid to the target date: open (unless the grid's already up, as on
 // a range's second leg) -> nav to the target month, bounded and boundary-aware -> click the day
 // cell, preferring a machine-readable attribute rebuilt for THIS date over the recorded (and only
@@ -456,6 +487,7 @@ async function _driveDatePickerGrid(root, parsed, hints, step) {
     await root.locator(probe).first().waitFor({ state: "visible", timeout: ACTION_TIMEOUT_MS });
   }
 
+  let monthProven = false; // something on the calendar says it is on the target month
   if (hints.year_select || hints.month_select) {
     // react-datepicker's showMonthDropdown/showYearDropdown mode and equivalents (MUI's, Ant
     // Design's year-picker views) — month/year navigation is a pair of native <select>s, not
@@ -482,6 +514,7 @@ async function _driveDatePickerGrid(root, parsed, hints, step) {
     if (!listsSet && !hints.header) {
       throw new Error("The calendar's year or month list could not be set, and nothing on the page shows which month it is on, so no date was set.");
     }
+    monthProven = Boolean(listsSet && hints.year_select && hints.month_select);
   } else if (hints.header && (hints.next || hints.prev)) {
     for (let i = 0; i < MAX_NAV_CLICKS; i++) {
       const headerText = await root.locator(hints.header).first()
@@ -507,6 +540,7 @@ async function _driveDatePickerGrid(root, parsed, hints, step) {
       const now = parseHeader(shown);
       throw new Error(`The calendar shows ${monthLabel(now.month)} ${now.year}, not ${monthLabel(parsed.month)} ${parsed.year}.`);
     }
+    if (parseHeader(shown)) monthProven = true;
   }
 
   const cellScope = hints.grid ? root.locator(hints.grid) : root;
@@ -519,7 +553,11 @@ async function _driveDatePickerGrid(root, parsed, hints, step) {
     } catch (_) { /* fall through to the day-number strategy */ }
   }
   if (!cellClicked) {
-    await _gatedClick(cellScope.locator(dayNumberSelector(parsed.day)).first(), step, SECONDARY_ACTION_TIMEOUT_MS);
+    // The cells carry their dates, the asked one is not there, and the month is not known: that number is another month's.
+    if (machineSelector && !monthProven) {
+      throw new Error(`The calendar does not show ${_isoFor(parsed).slice(0, 10)}, so no day was clicked.`);
+    }
+    await _gatedClick(await _dayCell(root, cellScope, hints, parsed.day, monthProven), step, SECONDARY_ACTION_TIMEOUT_MS);
   }
 
   if (hints.kind === "datetime" && hints.time_option) {
@@ -1004,6 +1042,14 @@ const HANDLERS = {
     // recording drove the grid to produce it.
     const displayValue = formatForDisplay(parsed, hints.display_format || "") || _isoFor(parsed);
     let typedOk = false;
+    // A month-name box ("Dec 23, 2026", "Tue, Jan 19") on a popup calendar: typed, left with Tab, and it must then
+    // read exactly that (BUILD-132). Once typed there is no calendar fallback.
+    const format = hints.display_format || "";
+    const namedMonth = isCustomPicker && parsed.hour == null && hints.strategy !== "grid_only" && format.includes("MMM");
+    let typed = false;
+    let kept = "";
+    let tooFar = false;
+    const notKept = () => markMayHaveActed(new Error(`date_pick: the date box did not keep "${displayValue}" (it shows "${kept}")`));
     // grid_only (an inline always-visible calendar, no anchored field — see date_picker.py) has
     // nothing to type into at all: the step's own compiled target is the day cell itself, so a
     // typed attempt would only burn the full action timeout on a guaranteed-to-fail fill().
@@ -1012,6 +1058,32 @@ const HANDLERS = {
     if (!(isCustomPicker && (hints.strategy === "grid_only" || !hints.display_format))) {
       try {
         await runLocatorStep(page, step, inputs, async locator => {
+          if (namedMonth) {
+            if (typed) return; // the wait loop around this never types a second time
+            // Real keystrokes, not fill(): some boxes move focus into a second input inside the popup as they open.
+            // A read-only box, or a target that is not a text box, throws here and keeps the calendar fallback.
+            if (!(await locator.isEditable({ timeout: ACTION_TIMEOUT_MS })) || (await evalOn(locator, pageScripts.isTextBox)) !== true) {
+              throw new Error("date box cannot be typed into");
+            }
+            // With no year in the box the read-back cannot show which year the site picked: only the coming 11 months are safe.
+            const iso = _isoFor(parsed);
+            if (!format.includes("Y") && (iso < dateFromOffset(0) || iso > dateFromOffset(334))) {
+              tooFar = true;
+              return;
+            }
+            await locator.click({ timeout: ACTION_TIMEOUT_MS });
+            await page.waitForTimeout(300); // the popup may take the focus a moment later
+            // Not in a text box: the keys would be the page's own shortcuts. Leave it to the calendar.
+            if ((await evalOn(locator, pageScripts.isTextBox, true)) !== true) return;
+            typed = true;
+            await page.keyboard.press("ControlOrMeta+a");
+            await page.keyboard.type(displayValue);
+            await page.keyboard.press("Tab");
+            await page.waitForTimeout(500); // a box that refuses a date puts the old one back on blur, sometimes late
+            try { kept = await locator.inputValue({ timeout: SECONDARY_ACTION_TIMEOUT_MS }); } catch (_) { /* unreadable: not kept */ }
+            typedOk = kept.trim() === displayValue;
+            return;
+          }
           await locator.fill(displayValue, { timeout: ACTION_TIMEOUT_MS });
           // Enter is skipped for a custom picker: focusing the field to fill() it can open a
           // popup calendar as a side effect (e.g. jQuery UI's showOn:'focus'), and Enter on an
@@ -1034,12 +1106,20 @@ const HANDLERS = {
       }
     }
 
+    if (tooFar) {
+      throw Object.assign(
+        new Error(`This date box shows no year, so it can only take a date from today to 11 months ahead, not ${_isoFor(parsed)}.`),
+        { badInput: true },
+      );
+    }
+
     if (typedOk) {
       // The box holds the asked date, read back: that is the proof. Nothing else on the page may change, and a
       // scheduled run used to stop as "couldn't confirm" for it (T-BUG-08).
       if (ctx) ctx.heldValue = true;
       return;
     }
+    if (typed) throw notKept();
     if (!isCustomPicker) {
       // Native <input type=date|datetime-local>: fill() didn't throw, but the readback doesn't
       // match what was typed — used to return here as a silent success. There is no grid
@@ -1052,6 +1132,18 @@ const HANDLERS = {
     // Grid fallback: only for a compiled custom-calendar step whose typed attempt didn't stick —
     // drives the widget open->nav->day-cell (+time) instead of guessing.
     await _runDatePickerGrid(page, step, inputs, parsed, hints);
+    // A day number is not a date: a month-name box must also read the asked date after a calendar pick (BUILD-132).
+    if (namedMonth) {
+      await page.waitForTimeout(500);
+      kept = "";
+      try {
+        await runLocatorStep(page, step, inputs, async locator => {
+          kept = await locator.inputValue({ timeout: SECONDARY_ACTION_TIMEOUT_MS });
+        });
+      } catch (_) { /* unreadable: not kept */ }
+      if (kept.trim() !== displayValue) throw notKept();
+      if (ctx) ctx.heldValue = true;
+    }
   },
 
   drag_drop: async (page, step, inputs) => {
@@ -1552,11 +1644,6 @@ const PRE_DISPATCH_STEP_TYPES = new Set(["handover", "agent_span", "for_each", "
 // attribute (named by `attribute`). `pattern`, if given, keeps the first capture group (or the whole
 // match) of the first match; no match is a clear, non-retryable failure rather than an empty output,
 // because an agent acting on "" would be acting on nothing.
-// Mirrors build.py::_looks_numeric: digits, with at most a short unit or currency word beside them.
-function looksNumeric(value) {
-  const text = String(value || "");
-  return /\d/.test(text) && text.replace(/[\d\s.,:%+\-\/()₹$€£]/g, "").length <= 4;
-}
 
 // A whole table or list (spec.shape "rows"): an array of { column: text } objects, at most spec.max_rows of them.
 // No rows at all is the same clear failure as an empty value, never an empty output.
@@ -1581,6 +1668,9 @@ async function readRowCell(page, step, inputs, column) {
     throw Object.assign(new Error(roots.several
       ? `More than one row shows "${wanted}", so it is not clear which one to read.`
       : `No row shows "${wanted}" on the page.`), { badInput: true, emptyValue: !roots.several });
+  }
+  if (roots[0].stillThere && !(await roots[0].stillThere())) {
+    throw Object.assign(new Error("The row changed before it could be read"), { resolveMiss: true });
   }
   const got = await evalOn(roots[0], pageScripts.cellByColumn, column, SECONDARY_ACTION_TIMEOUT_MS);
   if (got === EVAL_TIMED_OUT || got == null || got === "") {

@@ -172,8 +172,8 @@ export function listWrong(journal, history, leftOut) {
 
 /** The last number in what the journal says about a row ("stars: 1,234"), or null. */
 export const rowNumber = (details) => {
-  const found = String(details).match(/\d[\d,]*(?=\D*$)/);
-  return found ? Number(found[0].replace(/,/g, "")) : null;
+  const found = String(details).match(/\d[\d,]*(\.\d+k)?(?=[^\dk]*k?$)k?/); // GitHub shows 1240 as "1.2k"
+  return found ? Math.round(parseFloat(found[0].replace(/,/g, "")) * (found[0].endsWith("k") ? 1000 : 1)) : null;
 };
 
 const json = (file, otherwise) => {

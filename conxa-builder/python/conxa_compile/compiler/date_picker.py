@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 from typing import Any
 
 from conxa_compile.compiler.date_format import detect_date_format
@@ -31,6 +32,9 @@ from conxa_core.models.skill_spec import Assertion, HandlerHints, SkillStep, Val
 _TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$")
 _DATE_SEP_RE = re.compile(r"[\/\-. ]")
 _GENERIC_BINDINGS = {"date", "text"}
+_MONTH_NAMES = ("January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December")
+_WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 def _date_context(ev: dict[str, Any]) -> dict[str, Any]:
@@ -102,7 +106,10 @@ def _cell_assertion_target(cell_attr: str, value_token: str) -> str:
 
 
 def _infer_display_format(display_value: str | None, iso_date: str | None) -> str:
-    """Best-effort guess at the field's display format ("MM/DD/YYYY") from the field's post-pick
+    """A month-name box is returned only when it is EXACTLY "Dec 23, 2026" / "December 23, 2026" / "Tue, Jan 19"
+    naming the picked date (BUILD-132): the runtime types that shape and demands it back.
+
+    Best-effort guess at the field's display format ("MM/DD/YYYY") from the field's post-pick
     readback, by matching each display token against the day/month/year of the picked ISO date.
     Ambiguous when the day and month are numerically equal (e.g. picking the 9th of September) —
     acceptable, since the runtime's typed-first attempt always falls back to driving the grid."""
@@ -112,6 +119,21 @@ def _infer_display_format(display_value: str | None, iso_date: str | None) -> st
         year, month, day = iso_date.split("-")
     except ValueError:
         return ""
+    try:
+        picked = date(int(year), int(month), int(day))
+    except ValueError:
+        return ""
+    # English names whatever the machine's locale, as the runtime writes them.
+    name = _MONTH_NAMES[picked.month - 1]
+    named = {
+        f"{name[:3]} {picked.day}, {picked.year}": "MMM D, YYYY",
+        f"{name} {picked.day}, {picked.year}": "MMMM D, YYYY",
+        f"{_WEEKDAYS[picked.weekday()]}, {name[:3]} {picked.day}": "ddd, MMM D",
+    }
+    if name == "May":
+        named[f"May {picked.day}, {picked.year}"] = "MMM D, YYYY"
+    if display_value in named:
+        return named[display_value]
     sep_match = _DATE_SEP_RE.search(display_value)
     sep = sep_match.group(0) if sep_match else "/"
     parts = [p.strip() for p in _DATE_SEP_RE.split(display_value) if p.strip()]
@@ -231,6 +253,10 @@ def _collapse_one(
     # hold an older value in a different shape.
     display_value = first_dc.get("field_display_value_after") or first_dc.get("field_display_value")
     display_format = _infer_display_format(display_value, first_dc.get("iso_date"))
+    # A month-name format makes the runtime type into the step's target, so it needs the box's own opening click
+    # (else the target is the day cell), one date, and no time (typing the date alone would lose it).
+    if "MMM" in display_format and (open_step is None or time_idx is not None or len(day_idxs) >= 2):
+        display_format = ""
     # Derived from whether an anchored field exists at all (hints["open"], below), not from
     # whether a preceding step happened to fold into open_step: those answer different
     # questions (M3) — the runtime reads strategy as "is there an anchored field to type

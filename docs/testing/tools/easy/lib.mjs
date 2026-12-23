@@ -344,6 +344,7 @@ export async function connect(port) {
     await studio.getByPlaceholder("Search", { exact: true }).fill(name);
     await sleep(1500);
     const rows = studio.locator("main button:visible").filter({ hasText: /^Run$/ });
+    await rows.first().waitFor({ timeout: 60000 }).catch(() => {}); // a just approved copy is installed a moment later
     if ((await rows.count()) !== 1) fail(`My workflows shows ${await rows.count()} rows for "${name}"`);
     await rows.click();
     // "Auto approve" presses Run itself; pressing as well would start a second run. Press only if the button stays.

@@ -13,7 +13,7 @@ Anything that needs the owner (a sign-in, a code, a CAPTCHA, a terms or consent 
 Google, GitHub, Jira, Salesforce and HubSpot (shown as `app.hubspot.com`) are signed in on the Operations group page. Shopify was removed by the owner's order and is not used anywhere. If an application a case needs turns out not to be usable, use another application that tests the same thing (same level, same kind of break), and write the substitution and its reason in the log under "Substitutions".
 
 ## Rules
-- Test only. No product code changes (`runtime/`, `conxa-builder/`, `packages/`, `conxa-cloud/backend/`). A product bug goes in the log under "Bugs" (ids `MD-01`, `MD-02`, ...; Happened / Expected / Evidence / Cause / Fix / Status) and the case is FAIL.
+- Test only (step 1 and step 3 of the loop: test, Opus fix, retest). You do not investigate causes in the code or fix them; an Opus agent does that. No product code changes (`runtime/`, `conxa-builder/`, `packages/`, `conxa-cloud/backend/`). A product bug goes in the log under "Bugs" (ids `MD-01`, `MD-02`, ...; Happened / Expected / Evidence / Cause / Fix / Status; leave Cause and Fix empty for the Opus agent) and the case is FAIL.
 - No `git commit`, `push`, `branch` or `worktree`. Never read or edit any `.env` file. Do not restart or stop the dev stack. Stop only programs you started.
 - At most 3 cases. If the same blocker repeats 3 times, stop and return BLOCKED with the reason.
 - Fake data only. Name everything `QA-MD-...`. List every created item in the log under "Created data and changes made on sites". Delete what you can in the site's own screens.

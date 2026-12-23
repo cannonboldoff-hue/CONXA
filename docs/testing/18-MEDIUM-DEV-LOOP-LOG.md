@@ -13,18 +13,18 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 
 | Id | Case | Site | Sign-in | Latest | Round | Bug |
 |---|---|---|---|---|---|---|
-| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (test run, round 2: step 13 date, MD-04) | 2 | MD-04, MD-21 |
+| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (round 4: test run stops safely at step 13 date, MD-04) | 4 | MD-04, MD-21 |
 | MW1b | M1 event with pickers and suggestions (invite nobody) | Google Calendar | Google | FAIL (test run, round 2: step 4 date, MD-04) | 2 | MD-04 |
-| MW1c | M1 date range and dependent filters, export (substitute: AMFI NAV history) | amfiindia.com | none | FAIL (test run, round 2: step 7 suggestion pick, MD-22) | 2 | MD-22, MD-02 |
-| MW2a | M2 find one issue across many pages | GitHub, large public repository | none | FAIL (test run) | 1 | MD-09, MD-10, MD-01 |
-| MW2b | M2 find an account, open in a new tab, copy a field | Salesforce | Salesforce | FAIL (test run) | 1 | MD-11, MD-12 |
+| MW1c | M1 date range and dependent filters, export (substitute: AMFI NAV history) | amfiindia.com | none | PASS (recorded again, tested, approved, 3 runs, exports checked, no recovery or AI) | 3 | MD-22, MD-02 (not seen again) |
+| MW2a | M2 find one issue across many pages | GitHub, large public repository | none | PASS (recorded, tested, approved, 3 runs with three other titles, no recovery or AI; script replayed) | 5 | MD-09, MD-10 (both seen fixed), MD-26 |
+| MW2b | M2 find an account, open in a new tab, copy a field | Salesforce | Salesforce | PASS (round 6: recorded again, tested, approved, 3 runs read 333-0003, 111-0001, 222-0002, no recovery or AI; script replayed) | 6 | MD-25, MD-23 |
 | MW2c | M2 find one sender in a long inbox, download attachment | Gmail | Google | BLOCKED (sender not agreed; no mail sent or read) | 1 | |
 | MW3a | M3 one issue per spreadsheet row | GitHub, test repository | GitHub | PASS (3 rows run, 1 left out, issues checked and deleted) | 1 | |
-| MW3b | M3 one lead per spreadsheet row | Salesforce | Salesforce | BLOCKED (Salesforce sign-in for runs ended; no list row ran) | 1 | MD-13, MD-15 |
-| MW3c | M3 star count of every repository in a list | GitHub, public pages | none | FAIL (test run) | 1 | MD-14 |
+| MW3b | M3 one lead per spreadsheet row | Salesforce | Salesforce | PASS (round 6: recorded again, 3 list rows made once, row without company refused, leads checked and deleted; script replayed) | 6 | MD-27 |
+| MW3c | M3 star count of every repository in a list | GitHub, public pages | none | PASS for the list (round 6: 4 replays of the approved round 4 workflow, every count matched the site). Recording it again is BLOCKED (GitHub sign-in of the recording browser, waiting row 29) | 6 | MD-24 |
 | MR1a | "Your name" becomes "Your full name" | Google Forms (throwaway form `QA-MD-MR1a`) | Google | BLOCKED (base workflow passed; the rename is the owner's edit) | 1 | |
 | MR1b | "Phone" becomes "Phone number" | Salesforce | Salesforce | BLOCKED (recorded, tested, approved; runs are not signed in; then the owner's rename) | 1 | |
-| MR1c | "Story points" becomes "Story point estimate" (own field `QA-MD Story points`) | Jira Cloud | Jira | FAIL (test run) | 1 | MD-16 |
+| MR1c | "Story points" becomes "Story point estimate" (own field `QA-MD Story points`) | Jira Cloud | Jira | BLOCKED (base workflow passed; the rename is the owner's edit) | 4 | MD-16 (not seen again) |
 | MR2a | "Yes, definitely" becomes "Yes, absolutely" | Google Forms (throwaway form `QA-MD-MR2a`) | Google | BLOCKED (base workflow passed, watched and on a schedule; the rename is the owner's edit) | 1 | MD-18 |
 | MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | BLOCKED (recorded, tested, approved; runs are not signed in; then the owner's rename; the unchanged API name may let the run find the option without a near match) | 1 | |
 | MR2c | "good first issue" becomes "good-first-issue", unwatched (own label `QA-MD-good first issue`) | GitHub | GitHub | BLOCKED (base workflow passed, on a schedule and watched; the rename is the owner's edit) | 1 | MD-19, MD-01 |
@@ -62,8 +62,42 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 Script changes (test tools only): the build wait is 900 s (it was 420 s and one build needed longer); new answer wordings added to `choices` of MW1a ("Always that date", "Same date every time") and MW1b ("The same date every time"); `lib.mjs` presses "Test it" again when the first press opens nothing.
 None of the three scripts has been replayed to the end, because every case failed at its test run.
 
+## Round 3 (2026-12-22, 23:00 to 23:35, fresh runtime build)
+
+- **MW1c: PASS.** One new question wording ("Should the date range be the same every time..."), added to the script. One earlier try stopped in recording because the fund box did not appear within 30 s (transient; the page showed it on the next tries). Script replayed from start to finish (`MW1c-round3c.log`).
+- **MW2a: BLOCKED.** The GitHub recording sign-in works. The test run opened github.com, put the cursor in the search box, then showed "Not signed in" and waited for a GitHub sign-in (`MW2a-round3b.log`). Cause not checked: either the GitHub sign-in for runs ended, or the app is wrong about it. One earlier try stopped in recording: the issue heading was not visible within 30 s (not seen on the next try).
+- **MW2b: BLOCKED.** The Salesforce recording browser is on the login page (`MW2b-round3-recording-signed-out.png`). The script now recognises the username-only login page. MD-23, named in `MW2b.mjs`, has no entry in this log.
+- Created in the dev app, none released: workflows `QA-MD-MW1c ...` (2 discarded or unfinished, 1 approved), `QA-MD-MW2a ...` (2), `QA-MD-MW2b ...` (2, nothing recorded). Downloaded exports deleted by the script. Nothing changed on any site.
+
+## Round 4 (2026-12-22 23:35 to 2026-12-23 00:45: MR1c, MW3c, MW1a recorded again)
+
+- **MR1c: BLOCKED, base half passed.** MD-16 is gone: the run typed the number into the field (KAN-96 held 91314; the step looking for the old label is step 6). New question wording added ("I give the full title each time"). Two script faults fixed on the way: My workflows was read before the just approved copy was listed (`easy/lib.mjs` now waits for the row), and a slow Jira page load timed out. The base run was checked with `--runs-only` on the workflow approved in this round. Not run with `--changed`.
+- **MW3c: FAIL (MD-24).** No GitHub sign-in was asked for. Build 1 (`...182329`) read 649, 506 and 1.2k; the script then failed only because it could not read "1.2k" as 1240 (script fixed, self-test added). Build 2 (`...183130`, recorded again for a full replay) read "1" for git-consortium (649) and "8" for boysenberry-repo-1 (506), each reported as "Done". The same build run again (`--runs-only`) read 649, 506 and 1.2k and passed. The missing-repository row failed as expected and the same file ran nothing twice.
+- **MW1a: FAIL, stops safely (MD-04).** The test run stopped at step 13 (date_pick), "the element never appeared". No date was picked and nothing wrong was clicked. Three new wordings of the departure date question were added to the script. The test run's usage reports were refused with 401 (`sandbox/data/logs/runtime.log`); not looked into.
+
+## Round 5 (2026-12-23: MW2a, MW2b, MW3b)
+
+- **MW2a: PASS.** First try stopped on a new question, "Should someone approve it before it happens?" about the click that opens the issue (MD-26); answered "No, just do it" and added to the script. Second try passed: #23047, #3570, #7982 (`MW2a-retest-20261223b.log`).
+- **MW2b: FAIL (MD-25).** Recorded again, tested, approved. The run for "QA13 Alpha West" opened that account (not the recorded one, so MD-11 is fixed for Ctrl+click) and reported `Details` as the phone number. Same with `--runs-only`. Runs 2 and 3 not reached. The build still asks for two inputs (MD-23).
+- **MW3b: FAIL (MD-27).** The fixture's bad email `not-an-email` is now refused by the check before the first row (correct), so row 3 of `mw3b-leads.csv` is now `row3..bad@example.com`; that row was never sent to Salesforce, because every row stopped earlier. Two full tries failed at the test run, then the list was run with `--runs-only` on the workflow approved earlier in the round: rows 1, 3, 4 failed, no lead on the site. The script's after-row checks were not reached: `not replayed yet`.
+- Created in the dev app, none released: `QA-MD-MW2a ...` (2), `QA-MD-MW2b ...` (1), `QA-MD-MW3b ...` (4). Salesforce: the recording and test leads were deleted by the script; nothing left.
+
+## Round 6 (2026-12-23: MW2b, MW3b, MW3c, build with the MD-24, MD-25 (half) and MD-27 fixes)
+
+- **MW2b: PASS.** Recorded again, tested, approved; runs for "QA13 Alpha West", "QA13 Alpha" and "QA13 Beta" read 333-0003, 111-0001 and 222-0002, each checked on the site (`MW2b-r6b.log`). The installed step has `expect: number`. In runs 1 and 3 the recovery log shows several `caption` misses before `found` (runs `r_mxz76sea_s8fs5`, `r_mxz798gv_i6e0v`): nothing was matched yet, then the number was. Wrong words were not matched in these 3 runs, so no live capture of `captionOf` was needed and none was taken. The first try (`MW2b-r6.log`) stopped on a new question wording, added to the script. The script also gained an answer for "a different one each time".
+- **MW3b: PASS.** Full pass (`MW3b-r6b.log`): rows 1, 3, 4 done, row 2 refused before the first row, one yes for 3 rows, the same file ran nothing twice, all 5 `QA-MD-MW3b` leads deleted. The first try (`MW3b-r6.log`) was marked FAIL by the script, not by the product: it searched Salesforce before the new leads were indexed (cleanup then found rows 1, 3, 4). The script now looks again for up to 2 minutes. Salesforce accepts `row3..bad@example.com`, so this case no longer has a row that fails while running; that rule was checked earlier by `list-badrow.mjs`.
+- **MW3c: PASS for the list, not recorded again.** Every GitHub page, public ones too, goes to the login page in the recording browser (`MW3c-r6-record-blocked.log`), so the full pass is BLOCKED (waiting row 29). MD-24 is a run-time fix, so the approved round 4 workflow `...183130` (the one that read 1 and 8) was replayed 4 times (`MW3c-r6a.log` to `r6d.log`): 649, 506 and 1.2k (site: 1240) every time, and the missing repository failed every time.
+
 ## Bugs
 
+### MD-24 A read value is sometimes wrong and the run says "Done"
+
+- **Happened:** MW3c list, build `...183130`, first pass: the run reported "stars: 1" for `octocat/git-consortium` (the page shows 649) and "stars: 8" for `octocat/boysenberry-repo-1` (506), each as "Done". The fourth row was right. A second pass of the same build and file read all rows right.
+- **Expected:** The number shown beside "stars", or a stop.
+- **Evidence:** `evidence/MD-DEV/MW3c-retest3-wrong-read.log`, `MW3c-retest3-recovery.log` (run `r_mxz1pzlz_f9z4x`), `MW3c-retest3b.log` (the good pass).
+- **Cause:** reproduced in Chromium: the read picked the element's place number in one look and asked for that number again at read time (`resolution.js`), so elements drawn in between moved it onto another value. A bound table row and the "newest file" link had the same gap.
+- **Fix:** 2026-12-23. The element is marked inside the same look that chooses it and found by that mark (`resolution.js`, `page_scripts.js`); rows, captions, the newest-file link and a person-named element. Tests: `runtime/test/unit/test_md_24_27.js`. After review: a page copying or redrawing the marked element is looked at again before acting, and a single match that vanishes is a miss. A list the page redraws by reusing its elements can still hand a mark to other content between that last look and the action. Not covered: the general signal resolver (`resolve_adapter.js::gatherCandidates`, `locator.all()`) still holds elements by place number; a list bound by place ("always the first") stays by place on purpose.
+- **Status:** fixed; retested 2026-12-23 on GitHub: 4 list replays, 12 counts, none wrong.
 ### MD-18 A workflow that asks for a yes first cannot be scheduled, and the reason given is about an AI agent
 
 - **Happened:** In MR2a the build asked "Should someone say yes before it happens?" and the answer was yes. Saving a schedule for the approved workflow was refused: '"qa-md-mr2a-attend-option-renamed-..." has a step that an AI agent has to carry out, so it can't run on a schedule. Run it from a chat instead.' The workflow has no AI step: only the yes-or-no question.
@@ -138,7 +172,8 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
   - **Seen on Google Flights too (MW1a, run `r_mxyr1yrq_k8svt`, step 13):** the same error with `#ow19 > div.ZGEB9c.yRXJAe:nth-of-type(2) > ...` (`evidence/MD-DEV/MW1a-round2-recovery.log`). Both selectors keep a generated id, `selector_filters.py::is_framework_id` does not know the `cNN` and `owNN` shapes.
   - Expected fix: do not start a step's selector at a generated popup id (`c\d+`, `ow\d+`); tie it to the date box that opened the popup or to the popup's role.
 - **Fix (2026-12-22, round 3, after three reviews):** none for the popup. Open, the date step stops safely; cause known: the popup is found by an id the page makes up on every load (`#c98`, `#ow19`). Three attempts at a run-time fallback (find the one new visible popup, look for its parts only below it) were each shown by review to be able to click a wrong element or day, so the fallback was taken out: the step fails with "could not wait for the calendar", as before. Review findings kept for the design task (BUILD-132 in `TODO.md`): a day clicked in the wrong month and reported OK when no heading was recorded; the recorded path matching a different widget that now owns the id; previous/next arrows and year/month lists found anywhere on the page; a regression against the old behaviour for ids that exist only while the calendar is open; the fallback always stopping when an earlier step had already opened the calendar. A safe fix needs the recorder to describe the popup by something steady and a calendar-level identity check that proves the right calendar. `is_dynamic_id` was not widened (a first try let `#root > div:nth-of-type(2) > button` through as a trusted id signal and changed hashes; `test_dynamic_id_rules_kept.py` pins the old rule). **Kept:** a year or month list that cannot be set, with no heading to read the month from, now stops the run instead of clicking the day in whatever month shows (`handlers.js::_driveDatePickerGrid`; test `runtime/test/unit/test_calendar_lists_fail_closed.js`, real Chromium). MW1a and MW1b still need a way to set these dates; do not claim they work.
-- **Status:** open (stops safely). FAIL of MW1a and MW1b.
+- **Round 4 (2026-12-23):** the date is typed into the box instead. Cause, plan and what was built: "MD-04 / BUILD-132: date typed into the box" at the end of this file.
+- **Status:** fixed in tests, not retested live. MW1a and MW1b must be recorded again.
 
 ### MD-21 The video check failed once with "analysis_failed" (transient)
 
@@ -191,7 +226,7 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - **Evidence:** `evidence/MD-DEV/MW2a-recorded-events-and-failure.txt`, `MW2a-row-not-found.jpg`, `MW2a-run2.log`. Built step 8 binds the row with `identifier: "{{search_issues}}"`, `match: "whole"`, `confirmed: false`.
 - **Cause (likely, not proven):** the row is asked to show the typed words as a whole value, and the title has "[Feature] " in front. `build.py::_follow_searched_row`, which would set `match: "contains"`, skips a binding that already holds an input. Seen in one build. `template_identifier` alone would have kept the prefix (`[Feature] {{search_issues}}`), and the built binding holds a bare `{{search_issues}}`, so it came from somewhere else.
 - **Fix:** 2026-12-20. Reproduced. The row was bound to the typed words, then named for the input before the step that follows a searched row ran, so that step skipped it and the row was asked to show the words on their own. When the recorded row shows them only inside longer words, a click or read that can be undone now takes the one row containing the input (`build.py::_follow_searched_row`, `entity_binding.py::row_holds_only_inside`). A row follow is recorded with its typed words, so the second opinion's other rewrites are no longer lost when one follows (`follow_judgement`). **Not done, waiting for the owner (row 27 of `WAITING-FOR-OWNER.md`):** what the click looks for inside the row stays as recorded; changing it to "the thing that contains the input" is saved as `evidence/MD-DEV/MD-09-follow-clicked-words.patch`. **So today:** the recorded search finds its result again. A different search works only where the site gives result links a test id (GitHub's issue list does); elsewhere the step stops without clicking. The chat still says it "couldn't make" the picked title change after "Different every time". Tried with the real recorded step and the real resolver in Chromium on a copy of the list, not on GitHub. A step that cannot be undone still fails closed here.
-- **Status:** partly fixed, not retested; the rest is an owner decision. No new recording needed: build MW2a again.
+- **Status:** partly fixed. Retested 2026-12-23 on MW2a: three other titles each opened the right issue. A site with no test id on result links was not tried; the rest is an owner decision.
 
 ### MD-10 A value that was read is named after the nearest heading
 
@@ -200,7 +235,7 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - **Evidence:** `evidence/MD-DEV/MW2a-run2.log`; built step 9 has `value: "repository_navigation"`.
 - **Cause:** not investigated.
 - **Fix:** 2026-12-20. Cause: the anchor "div" counts as a page part, so the section heading was used, and GitHub's was its hidden "Repository navigation". A menu's heading no longer names anything. A read named by nothing on the page takes the second opinion's step meaning ("read_issue_number" shows as "Issue number"): a judgement call that this is meaning the second opinion may write; it never changes how the value is found. Only words that name the field are taken, those in the section heading (not the page's own title) or in the element's class names ("issueNumberText"), so a record's name ("read_john_smith_phone") is never used; a meaning with any other word is dropped. A label or unit beside the value (MD-14) names it first.
-- **Status:** fixed, not retested. No new recording needed for MW2a.
+- **Status:** fixed; seen on MW2a 2026-12-23 ("Issue number").
 
 ### MD-11 A search result opened in a new tab is replayed as the recorded record's address
 
@@ -209,7 +244,7 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - **Evidence:** `evidence/MD-DEV/MW2b-recorded-events-and-failure.txt` (built steps 5 and 6), and `MW2b-test-input-alpha-opens-beta.png`: a test with the input "QA13 Alpha" opened the tab "QA13 Beta | Account" and offered Beta's phone.
 - **Cause (likely):** `recorder/bridge.js` near line 3055 drops the press on purpose for Ctrl+click on a link and records the new tab by its address.
 - **Fix:** 2026-12-20. Ctrl/Cmd-click and middle-click on a link are recorded as a click marked "new tab" (`bridge.js`, `session.py`). The tab it opens counts as opened by the page, so the build adds no address step and drops the new tab's own redirects (`navigation_effects.py`). The click follows the searched words like any result click, and a run presses it with Ctrl (`handlers.js`). The click is never cleared away as "did nothing" or swapped for an address, and a test run's own new tab stays under the shield (`browser_panel.js`). Review follow-up: only web links without `download` count, a press the page cancels is dropped, the click counts as undoable only when the page recorded no effect, and an older engine refuses the workflow (`new_tab` capability). Tests: `test_new_tab_link_click.py` and cases in the recorder, runtime and app tests. **Not covered:** "Open link in new tab" from the right-click menu and Shift-click still record the recorded record's address; a link with `target=_blank` was not tried in the app; when several tabs are opened and only a later one is used, a run can bind the wrong one (tabs are matched in opening order).
-- **Status:** fixed, not retested. MW2b must be recorded again; the old recording holds no click.
+- **Status:** fixed for Ctrl+click: retested 2026-12-23, "QA13 Alpha West" opened its own record. Other accounts not reached (MD-25).
 
 ### MD-12 The step that reads a phone number looks for a link named after the recorded number
 
@@ -218,7 +253,7 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - **Evidence:** `evidence/MD-DEV/MW2b-recorded-events-and-failure.txt`, `MW2b-test-paused-on-phone.png`, `MW2b-run3.log`.
 - **Cause:** not investigated. Seen with it: the read step's element description is empty, its second selector is `/a[1]` (the link is probably inside a shadow root), and its nearby words include Salesforce's "Sorry to interrupt ... CSS Error" box.
 - **Fix:** 2026-12-20. Cause: the trailing-count rule read "0002" of "222-0002" as a live count and kept "222-" (`identity_bundle.py::strip_volatile_count`); a count now has to leave words behind. And nothing recorded could find another account's number: the recorder now keeps the words beside the value ("Phone number") and a run finds the one value with them (see MD-14). Tried on a page built like the Salesforce field (label and value in shadow roots), not on Salesforce; if Salesforce puts other words inside the field's box, no words are kept and the step behaves as before.
-- **Status:** fixed, not retested. MW2b must be recorded again (also needed for MD-11).
+- **Status:** retested 2026-12-23: the run no longer looks for a link named after the number, but reads the wrong words (MD-25).
 
 ### MD-13 A list whose sign-in has ended does not stop, and says nothing while it waits
 
@@ -274,6 +309,40 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - **Fix:** 2026-12-20. Each account folder now has its own entry (Windows shortcut and Mac LaunchAgent), and the entry is written on every scheduler start, so a lost one comes back. The old shared entry is removed only by the account it starts. Tested with temporary folders only; the Mac half never on a Mac. The tester had removed the dev shortcut and the dev marker. The installed app gets its entry back once it runs a build with this fix (WAITING-FOR-OWNER row 20). Its scheduler process was still running and both its schedules are switched off.
 - **Status:** fixed, not seen live.
 
+### MD-23 The result click after a search becomes its own second input
+
+(Entry written 2026-12-23 from the round 2 evidence; `MW2b.mjs` already named it, and the entry was missing from this log.)
+
+- **Happened:** In MW2b "QA13 Beta" was typed into the list search and the matching account link was Ctrl+clicked. The build asked for two inputs, "Search this list" (filled with the recorded name) and a second one for the click ("Account name 2" in one build, "Account" in the next), left empty.
+- **Expected:** One input: the click follows what was searched.
+- **Evidence:** `evidence/MD-DEV/MW2b-round2-step5.png`, `MW2b-round2b-inputs.png`, `MW2b-round2b.log`.
+- **Cause:** not investigated.
+- **Fix:** none. `MW2b.mjs` gives both boxes the account name.
+- **Status:** open; still two inputs on 2026-12-23 ("search this list", "account").
+
+### MD-25 A read by the words beside a value returns other words and the run says "Done"
+
+- **Happened:** MW2b, test with "QA13 Beta" passed and approved. The run with "QA13 Alpha West" opened the right account (`001gL00002Jn2hSQAR`, checked on the site) and reported `phone_number: Details`, "Done". The account shows 333-0003. The same again with `--runs-only` (2 of 2 runs).
+- **Expected:** The phone number, or a stop. Never other words.
+- **Evidence:** `evidence/MD-DEV/MW2b-retest-20261223.log`, `MW2b-retest-20261223-runs.log`, `MW2b-retest-west-page.png`; runs `r_mxz3uviv_5e7o6`, `r_mxz40nw...` (recovery.log step 6: resolve `signal: caption`, proof `proven`).
+- **Cause:** (1) The number check is lost when the workflow is packaged: the saved skill has `extract.expect: "number"`, the installed `execution.json` has no `expect`, because `skill_package_builder_saved_skill.py` (about line 693) copies only attribute, pattern, column and caption. So the runtime never refuses words (the BUG-014 check). (2) The words beside the value match the wrong link: `elementsCaptioned(a:visible, "Phone number")` run later on the same page matched the "Contacts (0)" link and not the phone link; during the run it gave "Details". Why the phone link itself is not matched is not investigated. The recorded target is still `role=link[name="222-0002"]`, which the caption replaces.
+- **Fix:** 2026-12-23. Part (1): the package now keeps `expect` (`skill_package_builder_saved_skill.py`), so words such as "Details" or "Contacts (0)" stop the run; a workflow built before must be built and approved again. Test: `test_extract_step.py::test_md_25_*`. Part (2), why the words beside the value led to another link: not found. No copy of the page was kept and Salesforce was signed out in Chrome. A text value (not a number) read by its words has no such check. Since the review, a number read that finds words is looked at again within the step's time before stopping (`resolution.js`), and the chosen element is checked again right before it is used. **Open work:** the rule for "the words right beside a value" (`bridge.js::captionOf`, `page_scripts.js::elementsCaptioned`) can take words that are not the value's own label; a code review raised this and proposed a guard on that rule, to be changed in recorder and runtime together with the shared test. Not changed here. The proposal: for every read, accept a match only if the label's box is next to the value's box on screen (same line, or directly above or below with a small gap and horizontal overlap). In the saved screenshot the phone number is about 25 px below its label, "Details" about 115 px and "Contacts (0)" about 300 px. It can only add stops. It does not make the phone link match; on the next live run, log why `captionOf` gives no words for the phone link.
+- **Status:** the wrong words did not come back and the right number was found in 3 of 3 runs on 2026-12-23 (several `caption` misses first, while the page filled in). Why "Details" matched before is still not shown; the open work above (the caption rule) stands. A text value has no such check.
+### MD-26 Opening a search result is judged "can't be undone"
+
+- **Happened:** MW2a, both builds on 2026-12-23 asked "Should someone approve it before it happens?" about the click that opens the issue found by the search (answered "No, just do it").
+- **Expected:** Following a link to a page can be undone, so nothing is asked.
+- **Cause:** not investigated. It did not stop the three runs.
+- **Fix:** none. **Status:** open.
+
+### MD-27 A run gives up while the page is still loading
+
+- **Happened:** MW3b. The run opened the new-lead address, and about 9 seconds later failed step 2: "The button or box this step uses is not on the page." 2 of 2 test runs and 3 of 3 list rows today; one test run earlier the same day passed.
+- **Expected:** The run waits for a page that is still loading.
+- **Evidence:** `evidence/MD-DEV/MW3b-retest-20261223c.log`, `-list.log`; run `r_mxz4qrff_kv8g9`: `_evidence/pre_step.jpg` shows the Salesforce loading screen, `failure.jpg` shows the loaded form with the Last Name box. In an ordinary tab the box appeared 3 to 6 s after opening.
+- **Cause:** confirmed from run `r_mxz4qrff_kv8g9`: step 2 looked for 2.5 s, then settle and free recovery; 9.2 s after the address opened. The loading screen is still and carries no busy marker, so the settle check calls it ready (`_evidence/pre_step.jpg`), and `domcontentloaded` fires long before the form is drawn.
+- **Fix:** 2026-12-23. No trustworthy readiness signal, so the first step after opening an address (or Back/Forward) looks for an element that is not there yet for up to 20 s (`CONXA_AFTER_NAV_BUDGET_MS`), once; it acts as soon as the element appears. Not for optional steps. Frame and tab markers in between keep the wait; a step that cannot be done twice gets no longer wait once an attempt may have acted, and is not sent again during one (the ordinary 2.5 s retries are unchanged, so it can still be sent twice inside them). Reading a table cell by its column, reading a whole list and listing rows for a repeat get no after-navigation wait. A run that is really broken at that step now fails about 17 s later. Test: `test_md_24_27.js`.
+- **Status:** fixed; retested 2026-12-23: test run and 3 list rows got past the loading screen (MW3b PASS).
 ### Smaller things seen
 
 - MW3c, one build out of about seven: after "different every time" the app said it "couldn't make \u201clinguist\u201d change each run" (compare MD-09). The last build did follow the input.
@@ -308,6 +377,10 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 - MR2 in the dev app: workflows and chats 2 `QA-MD-MR2a` (both approved, not released; the older one asks for a yes first), 1 `QA-MD-MR2b` (approved, not released), 4 `QA-MD-MR2c` (two failed tests on the Labels page, one approved from the issues list, one approved from issue #24, which the script uses).
 - MR2 schedules: four were saved, run with "Run now" and removed; no schedule is left. A save for the workflow that asks for a yes was refused (MD-18). The dev scheduler processes that the tests started were stopped. No "Conxa Runner" shortcut appeared in the Windows Startup folder.
 
+- Round 4: Jira tickets `QA-MD-MR1c ...` (KAN-92 to KAN-96) made and all deleted by the script. GitHub read only. Google Flights read only. Dev app, none released: 2 `QA-MD-MR1c` (one unfinished, one approved), 2 `QA-MD-MW3c` (approved), 4 `QA-MD-MW1a` (three unfinished, one with a failed test).
+
+- Round 6: Salesforce leads `QA-MD-MW3b ...` (two passes of 5) made and deleted; three test accounts read only. GitHub read only. Dev app, none released: 2 `QA-MD-MW2b` (one unfinished, one approved), 2 `QA-MD-MW3b` (approved), 2 `QA-MD-MW3c` (nothing recorded).
+
 ## Sign-ins
 
 - 2026-12-20 04:21: Google, GitHub, Jira, Salesforce and HubSpot signed in on the Operations group page. Shopify removed from the group (owner's order). No sign-in substitution is needed. Later the same night Shopify was again listed on that page as "Not signed in".
@@ -328,3 +401,39 @@ Status: fixed, not retested in the app. For this run Shopify was removed on the 
 | A row that fails while running does not spoil the rest | held (`tools/medium/list-badrow.mjs` on the approved `QA-EZ-W6` workflow, not on an MW3 one: done, failed, done) |
 
 MW3a's manifest says `uses_agent: true`: that is the "ask first" pause (step 5, a span that allows no actions and asks the person), not an AI step.
+
+### MD-28 A table read by a run that waited is cut off
+
+- **Happened:** Easy replay W5 (2026-12-23, runs only). The run ended "Done", but its saved message stopped after 1000 characters, in the middle of the second row of the table it read. The script could not read the result (`Unexpected end of JSON input`).
+- **Expected:** The whole table is kept and shown.
+- **Cause:** The engine keeps only 1000 characters of a run's words for a run that is followed by its id (`runtime/app/run_registry.js`), which is how the app follows a run that waited, for example for a sign-in. The app itself keeps 20000 (UX-62). That W5 took this path is inferred from the 1000-character length; no record of a sign-in wait was checked.
+- **Fix:** 2026-12-23. The engine now keeps 20000 characters. Test added in `test_run_registry.js`.
+- **Status:** fixed, not retested in the app.
+
+### Easy replays on 2026-12-23 (runs only, after the MD-24/25/27 fixes)
+
+PASS: W2, W3, W6, R3, R4, R5, R7, R8. BLOCKED: W1 (GitHub sign-in for runs). FAIL: W5 (MD-28). FAIL: R2, from mismatched replay data and not the product: the saved R2 workflow opens the repository `...20261218221511-run1`, while `state.json` names an issue that is in `...20261219114150-run3`. R2 needs a full-mode replay.
+
+### Easy replays after the MD-28 fix — 2026-12-23
+
+W1, W5 (runs only, three runs each) and R2 pass. W5 passing is the live retest of MD-28. R2 was recorded again in full mode and then failed on the test script, not the product: the link click no longer pauses for a yes, so the SYNTHETIC row redraw never started. `R2.mjs` now starts the redraw when the filtered address appears. In the replay after that change the click landed 7.8 s after the redraw began, through 187 redraws, on the right issue, with no AI and no repair.
+
+### MD-04 / BUILD-132: date typed into the box — 2026-12-23
+
+Built: a popup date box reading exactly `Dec 23, 2026`, `December 23, 2026` or `Tue, Jan 19` after the pick is now typed, left with Tab and read back exactly; no popup fallback once typed. Unit and real-Chromium tests only. Not retested on MW1a / MW1b: both must be recorded or compiled again. Watch for: what the recorder stored as the box's text and selector on Flights (its popup has a second Departure input).
+
+**Second pass, same day (fixer).**
+
+- **Cause of the wrong date (asked 2027-01-24, got 2026-12-24, "done"):** three faults in a row. The recorder took the box a script focused inside the popup as the date field. The person's opening press then did not match that field, so the step was pointed at the recorded day cell. Typing failed there, and the calendar path pressed the first "24" on a page showing twelve months; a heading that read January proved nothing, because the first "24" was December's.
+- **Plan:** (1) recorder: the pressed box is the date field; (2) compiler: month-name typing only with that opening press, one date and no time; (3) run: type only into a real text box, read back exactly, never type twice, never fall back to the calendar after typing; (4) calendar path: press a day only inside the asked month's own block, else stop; read a month-name box back after it; (5) tests that fail first, then try to break it.
+- **Built:** all five. The read-only and "not a text box" come before the "no year: today to 11 months" refusal.
+- **Found while trying to break it, and fixed:**
+  - Holding the pressed box also gave a second day (Return) to Departure, and the compiler would have dropped it as "field unchanged". The hold now ends when a day is pressed.
+  - A press on empty space beside a box made that box the date field. Only a press on the box itself counts now.
+  - With the heading's month known, the same number in another month was still pressed (many months on the page, unmarked neighbouring days, or the asked day not available). The day must now be in the block under the heading.
+  - Cells that carry their full date, with the asked date absent and no heading, fell back to the bare number. Now stops. `data-iso` cells (Flights) are found by date.
+  - Keys could reach the page's own shortcuts when the click left focus outside a text box, or go half into each box when focus moved late. Now waits 0.3 s and checks the focus first.
+  - An older engine would type "ddd" literally and accept it. Such a pack now needs the engine capability `date_month_name`.
+- **Review, same day, two more fixed:** Enter in the pressed box now ends the hold (a city typed and entered took the next date box's day). With two months under one heading, a number shown twice now stops the run even when one of the two cannot be picked (asked 2027-01-24, got 2027-02-24).
+- **Left as it was:** a calendar with no readable heading, no date on its cells and the number shown once is still pressed without proof of the month.
+- **Status:** fixed in tests, not retested live. MW1a / MW1b must be **recorded** again (the recorder changed). Watch on Flights: whether the main Departure box already shows the date right after a day is pressed, or only after Done. If only after Done, the pick is not recognised as a date.

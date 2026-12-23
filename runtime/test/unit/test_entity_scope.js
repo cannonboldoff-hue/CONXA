@@ -14,13 +14,18 @@ function fakeRow(text) {
   const cells = text.split(" | ");
   return { innerText: cells.join("\t"), querySelectorAll: () => cells.map(c => ({ tagName: "TD", innerText: c })) };
 }
+// The page script marks the one row it picks and the runtime then looks that mark up: the fakes remember it.
+const marking = (rows, made, marked) => made.map((r, i) => Object.assign(r, { setAttribute: (name) => marked.set(`[${name}]`, rows(i)) }));
+
 function fakeRoot(rowTexts) {
+  const marked = new Map();
   return {
     locator(containerSelector) {
+      if (marked.has(containerSelector)) return marked.get(containerSelector);
       return {
         _containerSelector: containerSelector,
         async count() { return rowTexts.length; },
-        async evaluateAll(fn, arg) { return fn(rowTexts.map(fakeRow), arg); },
+        async evaluateAll(fn, arg) { return fn(marking((i) => ({ _row: rowTexts[i] }), rowTexts.map(fakeRow), marked), arg); },
         nth(i) { return { _row: rowTexts[i] }; },
       };
     },
@@ -167,7 +172,10 @@ const logoutRows = (who) => [
   el("DIV", [el("DIV", [el("H2", [text("Secure Area")]),
     el("P", [text("Logged in as "), el("SPAN", [text(who)])]), el("A", [text(" Logout")])])]),
 ];
-const rowsRoot = (rows) => ({ locator: () => ({ count: async () => rows.length, evaluateAll: async (fn, a) => fn(rows, a), nth: (i) => ({ _row: i }) }) });
+const rowsRoot = (rows) => {
+  const marked = new Map();
+  return { locator: (sel) => marked.get(sel) || { count: async () => rows.length, evaluateAll: async (fn, a) => fn(marking((i) => ({ _row: i }), rows, marked), a) } };
+};
 
 test("a run of text beside an element names its row: the old logout workflow finds its row (BUILD-117 (8))", async () => {
   const step = { entity_binding: { container_selector: "body > div.row", identifier: "Logged in as", source: "literal", confirmed: false } };

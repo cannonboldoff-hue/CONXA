@@ -32,10 +32,11 @@ function mockRowsPage(rowTexts, { missingButtonAt = -1 } = {}) {
     };
   });
 
+  const marked = new Map(); // the row the page script marked, looked up again by that mark
   const containerLocator = {
     all: async () => { calls.enumerate++; return rows; },
     // the row's whole text is its identifier (enumerateRows), checked by the real page script
-    evaluateAll: async (fn, arg) => fn(rows.map((r) => ({ innerText: r.text, querySelectorAll: () => [] })), arg),
+    evaluateAll: async (fn, arg) => fn(rows.map((r) => ({ innerText: r.text, querySelectorAll: () => [], setAttribute: (name) => marked.set(`[${name}]`, r) })), arg),
     nth: (i) => rows[i],
   };
 
@@ -44,7 +45,7 @@ function mockRowsPage(rowTexts, { missingButtonAt = -1 } = {}) {
     waitForLoadState: async () => {},
     context: () => idleContext,
     url: () => "https://x.test",
-    locator: (sel) => (sel === "table#items tr" ? containerLocator : { all: async () => [] }),
+    locator: (sel) => (sel === "table#items tr" ? containerLocator : marked.get(sel) || { all: async () => [] }),
   };
 }
 

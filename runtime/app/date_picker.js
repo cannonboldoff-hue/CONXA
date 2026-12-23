@@ -36,7 +36,7 @@ function pad2(n) {
 /** Render `parsed` through a compile-time-inferred format template ("MM/DD/YYYY"). Returns null
  * when there's no format to render through — the caller falls back to the grid strategy instead
  * of guessing a separator/order. */
-const FORMAT_TOKEN_RE = /YYYY|YY|MMMM|MMM|MM|M|DD|D/g;
+const FORMAT_TOKEN_RE = /YYYY|YY|MMMM|MMM|MM|M|DD|ddd|D/g;
 
 function formatForDisplay(parsed, displayFormat) {
   if (!displayFormat || !parsed) return null;
@@ -49,6 +49,7 @@ function formatForDisplay(parsed, displayFormat) {
       case "MM": return pad2(parsed.month);
       case "M": return String(parsed.month);
       case "DD": return pad2(parsed.day);
+      case "ddd": return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(parsed.year, parsed.month - 1, parsed.day).getDay()];
       default: return String(parsed.day);
     }
   });
@@ -163,7 +164,7 @@ function monthDelta(headerText, targetYear, targetMonth) {
 // Mirrors bridge.js's _CELL_DATE_ATTRS exactly — anything outside this list (aria-label/title
 // sentences) can't be regenerated for a different date without knowing the site's phrasing, so
 // the runtime never tries; see dayNumberSelector's :text-is fallback instead.
-const MACHINE_CELL_ATTRS = new Set(["data-date", "datetime", "data-day", "data-value"]);
+const MACHINE_CELL_ATTRS = new Set(["data-date", "data-iso", "datetime", "data-day", "data-value"]);
 
 /** `[data-date="2026-09-15"]`-shaped selector for the target date, or null when the recorded
  * cell wasn't identified through one of the machine-readable attributes. */

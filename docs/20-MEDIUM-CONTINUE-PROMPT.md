@@ -62,8 +62,12 @@ The goal is that a later run of all 18 cases costs no model tokens. A test that 
 
 Follow playbook §4. Where this list differs from the playbook, this list wins.
 
-- A tester runs at most 3 cases and writes logs, evidence and test scripts under `docs/testing/tools/medium/`, never product code. A fixer fixes the bugs, then a reviewer checks any fix that touches a safety rule.
-- Restart the stack after every fix. Never run two testers at once, and never run a tester while a fixer is editing.
+- The loop is **test, then fix, then review, then retest** (owner, 2026-12-23):
+  1. **Test (Sonnet).** A tester runs at most 3 cases and writes logs, evidence and test scripts under `docs/testing/tools/medium/`, never product code. It records each bug it finds, and it does not fix anything.
+  2. **Fix (Opus).** One Opus agent takes the bugs of the round, finds the root cause of each, writes the cause and the fix plan into the bug's log entry, and then implements it, with a test that fails first. Before finishing, this agent tries to break its own fix: can a run act on the wrong element, accept a wrong value, or repeat a step that cannot be undone?
+  3. **Review (Opus).** A second Opus agent reads the diff and reports only real problems. They go back to the fixer until the review says the change is safe to retest.
+  4. **Retest (Sonnet).** After the full tests pass and the stack is restarted, a Sonnet tester runs the failed cases again. A case that still fails goes back to step 2.
+- Restart the stack after every fix. Never run two testers at once, and never run a tester while the Opus agent is editing.
 - Finish a round, collect all failures, batch-fix them, run the full tests, restart the stack **with the runtime build** (`scripts\e2e-up.ps1` without `-SkipRuntimeBuild`), then run one complete pass with no code change.
 - Medium is closed only when one complete pass of all 18 cases has no FAIL. A case that needs the owner (a sign-in, a code, a site change, sending real mail) is logged in `WAITING-FOR-OWNER.md` and skipped, not guessed.
 
@@ -83,7 +87,7 @@ Follow playbook §4. Where this list differs from the playbook, this list wins.
 - Never read or edit any `.env` file. Dev settings are in `conxa-cloud/backend/.env.dev`; `.env` holds production secrets.
 - Throwaway accounts and fake data only. Delete what a test creates.
 - Stop only programs this session started.
-- Subagents run with `model: "sonnet"`, except review subagents, which run on Opus. This overrides the "one tier below" rule.
+- Testers run with `model: "sonnet"`. The agent that investigates, plans and implements a fix, and the reviewer, run with `model: "opus"`. This overrides the "one tier below" rule.
 - Stop and ask the owner when the same bug survives 3 fix rounds, when a fix needs a product decision or would break an invariant, when only BLOCKED cases are left, or when a site asks for a sign-in, a code or a CAPTCHA. If the owner is away, log it, skip the case and continue.
 - Each prompt gets a `FIX.md` entry in plain words, as `CLAUDE.md` says. Finished `TODO.md` items move to `Done.md`.
 - Chat replies may be terse. Anything saved to a file is written in plain full sentences.
@@ -168,7 +172,7 @@ All are in `docs/testing/WAITING-FOR-OWNER.md` (rows 13 to 30). The ones that ch
 
 1. Start the stack with the runtime build (`scripts\e2e-up.ps1` without `-SkipRuntimeBuild`), because the runtime changed. Ask the owner for the sign-ins in rows 16, 29 and 30 first, while no tester runs.
 2. Retest only what failed or was blocked, in this order: MW1c (record again, because of MD-22 and the box names), MW2a (build again), MW2b, MW3c and MR1c (record again), then MW3b and the base halves of MR1b and MR2b. Then MW1a and MW1b only to confirm that the date step still stops safely, because MD-04 is open.
-3. Fix what the retest finds, with an Opus review for every fix that touches a click, a read, a list or an "undo" rule. Three reviews of the calendar fallback each found a new wrong click; keep that lesson: stopping beats guessing.
+3. Give what the retest finds to one Opus agent, which investigates, plans and implements the fixes (see "Method"). Three reviews of the calendar fallback each found a new wrong click; keep that lesson: stopping beats guessing.
 4. Make the BUILD-132 design for the date popup before trying MW1a and MW1b for a pass.
 5. Run the final clean pass of all 18 with `node docs/testing/tools/medium/run-all.mjs <cdpPort>` only when no code changes during the pass, and run the Easy replay scripts for any shared code the fixes touched (`docs/testing/tools/easy/README.md`). Several shared files were edited in this run (`easy/lib.mjs` got a list hook, a `ctrlclick` helper and a longer build wait), and no Easy case has been replayed since.
 

@@ -17,6 +17,8 @@ separate defects that were never exercised by any recording old enough to hit th
 """
 from __future__ import annotations
 
+import pytest
+
 from conxa_compile.compiler.date_picker import collapse_date_picker_runs
 from conxa_core.models.skill_spec import SkillStep
 
@@ -229,3 +231,49 @@ def test_one_field_picked_twice_with_another_field_between_is_two_date_picks_and
     out = collapse_date_picker_runs([_step(a, n) for a, n in zip(actions, names)], events, {})
 
     assert [s.action for s in out] == ["date_pick", "type", "date_pick"]
+
+
+@pytest.mark.parametrize("shown, iso, expected", [
+    ("Dec 23, 2026", "2026-12-23", "MMM D, YYYY"),
+    ("December 23, 2026", "2026-12-23", "MMMM D, YYYY"),
+    ("May 5, 2027", "2027-05-05", "MMM D, YYYY"),
+    ("Tue, Jan 19", "2027-01-19", "ddd, MMM D"),
+    ("Mon, Jan 19", "2027-01-19", ""),       # weekday does not match the recorded date
+    ("Dec 22, 2026", "2026-12-23", ""),      # another day
+    ("Dec 05, 2026", "2026-12-05", ""),      # not exactly the shape
+    ("Due Dec 23, 2026", "2026-12-23", ""),
+    ("Jan 19", "2027-01-19", ""),
+])
+def test_month_name_boxes_are_recognised_only_when_exact(shown, iso, expected):
+    day = _day_event(iso_date=iso)
+    day["date_context"]["field_display_value_after"] = shown
+    out = collapse_date_picker_runs([_step("focus", "opener"), _step("click", "day")], [_open_event(), day], {})
+    assert out[0].handler_hints.date_picker["display_format"] == expected
+
+
+def test_no_month_name_format_without_the_opening_click_on_the_box():
+    """With nothing folded the step's target is the recorded day cell: it must never be typed into."""
+    day = _day_event()
+    day["date_context"]["field_display_value_after"] = "Sep 15, 2026"
+    out = collapse_date_picker_runs([_step("click", "day")], [day], {})
+    assert out[0].handler_hints.date_picker["display_format"] == ""
+
+
+def test_no_month_name_format_for_a_date_range():
+    days = [_day_event(iso_date=iso) for iso in ("2026-09-15", "2026-09-18")]
+    days[0]["date_context"]["field_display_value_after"] = "Sep 15, 2026"
+    steps = [_step("focus", "opener"), _step("click", "a"), _step("click", "b")]
+    out = collapse_date_picker_runs(steps, [_open_event(), *days], {})
+    assert [s.handler_hints.date_picker["display_format"] for s in out] == ["", ""]
+
+
+def test_a_month_name_box_needs_an_engine_that_knows_it():
+    """An older engine writes "ddd" literally and reads its own text back as proof."""
+    from conxa_compile.skill_package_builder_output import execution_capabilities
+
+    def caps(fmt):
+        return execution_capabilities([{"type": "date_pick", "handler_hints": {
+            "control_kind": "date_picker", "date_picker": {"display_format": fmt}}}])
+
+    assert caps("ddd, MMM D") == ["date_month_name"]
+    assert caps("MM/DD/YYYY") == []

@@ -1,5 +1,4 @@
-// Not replayed. Ran once 2026-12-20 up to the test, where it stops: product bug MD-16 (the number box is named after its own value,
-// so the built step types "{{92323}}"). Nothing after the test has run.
+// Base half replayed 2026-12-22 (record to approve, then the base run with --runs-only). The --changed half has not run.
 // Medium MR1c: Jira Cloud, the custom field "QA-MD Story points" becomes "QA-MD Story point estimate" (near match).
 // Usage: node MR1c.mjs <cdpPort> [--runs-only] [--changed]
 // The org has no "Story points" field, so the case uses its own number field "QA-MD Story points" on the Task work type of
@@ -20,7 +19,7 @@ let tool;
 async function withJira(work) {
   const tab = await tool.siteTab("Jira", /atlassian/);
   try {
-    await tab.page.goto(`https://${SITE}/jira/for-you`);
+    await tab.page.goto(`https://${SITE}/jira/for-you`, { waitUntil: "domcontentloaded", timeout: 90000 });
     await sleep(3000);
     return await work(tab.page);
   } finally {
@@ -44,7 +43,7 @@ await runMd({
   id: "MR1c",
   title: "story points renamed",
   approvedName: "QA-MD-MR1c story points renamed",
-  choices: [/^Always this/i, "No, just do it", /^Stop and (tell me|report)/i, /^Stop and show an error/i, /^No, that only happened once/i, /^No, always/i, /^Stop\b/i],
+  choices: [/^Always this/i, /^I give the full title/i,"No, just do it", /^Stop and (tell me|report)/i, /^Stop and show an error/i, /^No, that only happened once/i, /^No, always/i, /^Stop\b/i],
   prefilled: [/^Space: always/i],
   vary: [/summary|title/i, /story.?point/i],
   proof: "Created Task",

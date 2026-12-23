@@ -1,4 +1,4 @@
-// not replayed yet
+// Replayed 2026-12-23: PASS.
 // Medium MW2b: Salesforce, search an account in the Accounts list, open it in a new tab (Ctrl+click) and copy its phone.
 // Usage: node MW2b.mjs <cdpPort> [--runs-only]. Three test accounts already in the org; nothing in Salesforce is changed.
 // Every run searches another account. Needs Salesforce signed in on the Operations group page.
@@ -11,7 +11,7 @@ const phone = (page) => page.locator("lightning-formatted-phone").locator("visib
 async function search(app, page, name) {
   const box = page.getByPlaceholder("Search this list...");
   await box.waitFor({ timeout: 30000 }).catch(() => {});
-  if (await page.locator('input[type="password"]').count()) throw new Blocked("Salesforce is signed out: sign in under My applications and the Operations group page, then run again");
+  if (await page.locator('input[type="password"], input#username').count()) throw new Blocked("Salesforce is signed out: sign in under My applications and the Operations group page, then run again");
   return box;
 }
 
@@ -19,7 +19,7 @@ await runMd({
   id: "MW2b",
   title: "account phone in a new tab",
   approvedName: "QA-MD-MW2b account phone in a new tab",
-  choices: [/^Show it back to me/, /^Different every time/, "Yes, show it", "Just report it back", /^Stop and show an error/i, /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i],
+  choices: [/^Show it back to me/, /^Bring the value back/i, /^(A )?different\b/i, /\bdifferent\b.*\b(each|every) time/i, /^Different every time/, "Yes, show it", "Just report it back", /^Stop and show an error/i, /^Stop\b/i, /^No, always/i, /^No, that only happened once/i, /^No, just go ahead/i],
   vary: [new RegExp(SF_ACCOUNTS[0])],
   proof: "Account",
   untick: true,

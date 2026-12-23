@@ -137,3 +137,10 @@ test("two skills' parks coexist — discarding one leaves the other intact", asy
 test("getParked on a key with no park returns null, not throw", () => {
   assert.strictEqual(getParked(parkKey("nope", "nope")), null);
 });
+
+// MD-28: a run followed by id (after a sign-in wait) must keep the whole table it read.
+{
+  const summary = `Done.\n\nOutputs:\n  rows: ${JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ n: `row ${i} ${"x".repeat(40)}` })))}`;
+  runRegistry.recordResult("md28", { skill: "s", status: "completed", summary });
+  assert.strictEqual(runRegistry.status("md28").summary, summary);
+}

@@ -15,7 +15,7 @@ const {
   VIRTUAL_SCROLL_ENABLED,
   VIRTUAL_SCROLL_MAX_PASSES,
 } = require("./run_config");
-const { unique, asObject, asArray } = require("./step_utils");
+const { unique, asObject, asArray, looksNumeric } = require("./step_utils");
 const { evalOn, countOn, withDeadline, DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT } = require("./page_eval");
 
 // Frame roots are driven solely by identity_bundle.frame_chain (durability-ranked signals per
@@ -81,6 +81,29 @@ function isFrameNotFound(step, roots) {
   return asArray(asObject(step && step.identity_bundle).frame_chain).length > 0 && roots.length === 0;
 }
 
+// Playwright's nth(i) is read again at action time, so a page that adds elements in between moves it onto another one.
+// A chosen element is therefore marked inside the evaluate that chooses it and found by that mark (MD-24).
+let pinCount = 0;
+const newPin = () => `data-conxa-pin-${Date.now().toString(36)}-${++pinCount}`;
+
+// The marked element, with `stillThere()`: exactly one carries the mark and `holds` still says it is the one (the page
+// can copy a node, or redraw it with other words).
+function held(root, pin, holds) {
+  const loc = root.locator(`[${pin}]`);
+  loc.stillThere = async () => {
+    const look = async () => (await countOn(loc)) === 1 && (!holds || (await holds(loc)));
+    return (await withDeadline(look, Date.now() + DEFAULT_EVAL_DEADLINE_MS, false).catch(() => false)) === true;
+  };
+  return loc;
+}
+
+// The one element `found` matches, held by a mark; null when it is gone or has company by now.
+async function pinOnly(root, found) {
+  const pin = newPin();
+  const done = await evalOn(found, pageScripts.pinElement, pin).then((v) => v !== EVAL_TIMED_OUT, () => false);
+  return done ? held(root, pin) : null;
+}
+
 // PROD-3 entity binding — narrows already frame-scoped roots to the ONE container holding this
 // run's actual record (e.g. the table row containing Invoice #12345), so a same-looking element
 // on a different row can never be resolved or recovered onto. Requires an EXACT single match:
@@ -113,15 +136,16 @@ async function entityRoots(roots, step, inputs) {
       // A row counts only when it shows the value whole (pageScripts.rowsHoldingWholeValue): its own text (a for_each
       // row's identifier), one cell, or one field. Never a substring: with Carol gone, `hasText` "Carol" picked the
       // "Carol Ann" row and the test passed (WF-7).
-      const hits = await withDeadline(() => all.evaluateAll(matcher, wanted),
+      const pin = newPin();
+      const hits = await withDeadline(() => all.evaluateAll(matcher, { text: wanted, pin }),
         Date.now() + DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT);
       if (!Array.isArray(hits)) { anyMatch = true; continue; } // fail closed on a hung look — never guess a match
-      rows = hits.map(i => all.nth(i));
-      count = rows.length;
+      count = hits.length;
+      if (count === 1) rows = held(root, pin, async (row) => (await row.evaluateAll(matcher, wanted)).length === 1);
       if (count > 0) anyMatch = true;
       if (count > 1) several = true;
     } catch (_) { count = 0; anyMatch = true; }
-    if (count === 1) out.push(rows[0]);
+    if (count === 1) out.push(rows);
   }
   // Non-enumerable so the result still compares equal to a plain array of roots.
   Object.defineProperty(out, "absent", { value: out.length === 0 && listPresent && !anyMatch, enumerable: false });
@@ -322,7 +346,11 @@ async function locatorCandidates(page, step, inputs, selector) {
   // toLocator, not root.locator(): `resolved` may be a role=/text= string (compiled
   // `internal:` grammar, or its unprefixed display form) — those need tolerant
   // accessible-name matching, not Playwright's exact-match selector engine.
-  return roots.map(root => toLocator(root, resolved));
+  return roots.map((root) => {
+    const loc = toLocator(root, resolved);
+    if (root && root.stillThere) loc.stillThere = root.stillThere; // the bound row is looked at again before acting
+    return loc;
+  });
 }
 
 // Sentinel selector marking "resolve the step's primary target via identity_bundle.signals".
@@ -435,6 +463,7 @@ async function resolveStep(page, step, inputs, scrollState) {
     );
   }
   let roots = await entityRoots(frameRoots, step, inputs);
+  step._still_there = null; // set below to what must still hold when the element is acted on (MD-24)
   if (isEntityNotFound(step, roots)) {
     if (await maybeScrollForVirtualization(step, frameRoots, scrollState)) {
       roots = await entityRoots(frameRoots, step, inputs);
@@ -452,6 +481,8 @@ async function resolveStep(page, step, inputs, scrollState) {
       );
     }
   }
+  const bound = roots.filter((r) => r && r.stillThere);
+  if (bound.length) step._still_there = async () => (await Promise.all(bound.map((r) => r.stillThere()))).every(Boolean);
   // Which iframe(s) the search ran in (RT-17b). shortcut: with several matching frames all are listed, not the
   // winner's own; tag candidates with their root if that ever matters.
   const frames = Array.isArray(frameRoots.frames) && frameRoots.frames.some((p) => p.length) ? { frames: frameRoots.frames } : {};
@@ -471,11 +502,15 @@ async function resolveStep(page, step, inputs, scrollState) {
       for (const role of ["link", "button"]) {
         const found = root.getByRole(role, { name });
         const n = await countOn(found).catch(() => 0);
-        for (let i = 0; i < n && hits.length < 3; i++) hits.push(found.nth(i));
+        if (n === 1) {
+          const only = await pinOnly(root, found);
+          if (!only) throw Object.assign(new Error("The item found on the page changed before it could be used"), { resolveMiss: true });
+          hits.push(only);
+        } else for (let i = 0; i < n && hits.length < 3; i++) hits.push(found.nth(i));
       }
     }
     appendRecoveryEvent({ event: "resolve", outcome: hits.length === 1 ? "found" : hits.length ? "ambiguous" : "miss", signal: "name_pattern", ...frames });
-    if (hits.length === 1) return hits[0];
+    if (hits.length === 1) { step._still_there = hits[0].stillThere || step._still_there; return hits[0]; }
     throw Object.assign(new Error(hits.length ? "Several items on the page have a name like the one recorded" : "No item on the page has a name like the one recorded"),
       hits.length ? { ambiguous: true } : { resolveMiss: true });
   }
@@ -488,15 +523,27 @@ async function resolveStep(page, step, inputs, scrollState) {
     let several = false;
     for (const root of roots) {
       const all = root.locator(`${tag}:visible`);
-      const at = await withDeadline(() => all.evaluateAll(pageScripts.elementsCaptioned, caption),
+      const pin = newPin();
+      const at = await withDeadline(() => all.evaluateAll(pageScripts.elementsCaptioned, { text: caption, pin }),
         Date.now() + DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT).catch(() => []);
-      if (Array.isArray(at)) for (const i of at) hits.push(all.nth(i));
+      if (Array.isArray(at)) { if (at.length === 1) hits.push(held(root, pin, async (el) => (await el.evaluateAll(pageScripts.elementsCaptioned, caption) || []).length === 1)); else if (at.length) several = true; }
       else if (at === null) several = true; // it cannot be told which value is meant
     }
     if (hits.length > 1) several = true;
     const found = !several && hits.length === 1;
     appendRecoveryEvent({ event: "resolve", outcome: found ? "found" : several ? "ambiguous" : "miss", signal: "caption", ...frames });
-    if (found) return hits[0];
+    if (found) {
+      // A number was recorded and words are there now: the page may still be filling in, so it is a miss to look again.
+      // shortcut: not with a `pattern`, which readExtractValue applies before its own number check.
+      if (asObject(step.extract).expect === "number" && !asObject(step.extract).pattern) {
+        const text = await evalOn(hits[0], pageScripts.elementText).catch(() => "");
+        if (text === EVAL_TIMED_OUT || !looksNumeric(text)) {
+          throw Object.assign(new Error(`The value beside "${caption}" is not a number, as it was when recorded`), { resolveMiss: true, notANumber: true });
+        }
+      }
+      step._still_there = hits[0].stillThere;
+      return hits[0];
+    }
     throw Object.assign(new Error(several
       ? `More than one value on the page sits beside "${caption}"`
       : `No value on the page sits beside "${caption}"`), several ? { ambiguous: true } : { resolveMiss: true });
@@ -547,11 +594,16 @@ async function resolveStep(page, step, inputs, scrollState) {
     for (const root of roots) {
       const found = root.getByRole(role, { name: chosenName, exact: true });
       const n = await countOn(found).catch(() => 0);
-      for (let i = 0; i < n && hits.length < 2; i++) hits.push(found.nth(i));
+      if (n === 1) {
+        const only = await pinOnly(root, found);
+        if (!only) throw Object.assign(new Error("The item found on the page changed before it could be used"), { resolveMiss: true });
+        hits.push(only);
+      } else for (let i = 0; i < n && hits.length < 2; i++) hits.push(found.nth(i));
     }
     if (hits.length === 1) {
       appendRecoveryEvent({ event: "resolve", outcome: "found", signal: "person_named", ...frames });
       if (!step._element_answer) step._element_note = `"${fingerprintName(recordedFp)}" is now "${chosenName}", as you chose.`;
+      step._still_there = hits[0].stillThere || step._still_there;
       return hits[0];
     }
   }
