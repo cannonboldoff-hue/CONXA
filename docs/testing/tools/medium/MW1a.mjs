@@ -2,9 +2,13 @@
 // Medium MW1a: Google Flights, one way, two cities picked from suggestions and a date picked in the calendar,
 // then read the cheapest fare. Usage: node MW1a.mjs <cdpPort> [--runs-only | --rebuild="<workflow name>"]
 // The check looks the same route and date up again in a separate tab and compares the fare.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { runMd, sleep, fail, watchPages } from "./md.mjs";
 import { fareOf, noHumanCheck, flightsUrl } from "./helpers.mjs";
 
+const DATA = path.join(os.homedir(), ".conxa-dev/accounts/dev-org/data");
 const START = "https://www.google.com/travel/flights?hl=en";
 // Mumbai to New Delhi, one way. Only the date inside is replaced.
 const TFS = "CBwQAhooEgoyMDI3LTAxLTIxagwIAxIIL20vMDR2bXByDAgDEggvbS8wZGx2MEABSAFwAYIBCwj___________8BmAEC";
@@ -37,6 +41,17 @@ await runMd({
     });
   },
   proof: "Cheapest",
+  // MD-37..41: a fresh build is untested and unapproved, opens Flights, and holds the typed check once.
+  async built(_app, name) {
+    const read = (f) => JSON.parse(fs.readFileSync(path.join(DATA, f), "utf8"));
+    const w = fs.readdirSync(path.join(DATA, "workflows")).filter((f) => f.endsWith(".json")).map((f) => read(`workflows/${f}`)).find((x) => x.name === name);
+    const skill = fs.readFileSync(path.join(DATA, "skills", `${w.skill_id}.json`), "utf8");
+    const checks = skill.match(/"target":\s*"Cheapest"/g)?.length || 0;
+    console.log(`  built: start ${w.target_url} | signed_off ${w.signed_off} | last test ${w.last_test_status} | "Cheapest" checks ${checks}`);
+    if (/secret|sgsync/.test(w.target_url) || !/google\.com\/travel\/flights/.test(w.target_url)) fail(`stored start address is ${w.target_url}`);
+    if (w.signed_off || (w.last_test_status && w.last_test_status !== "never")) fail(`the new build still counts as ${w.signed_off ? "approved" : "tested"}`);
+    if (checks !== 1) fail(`the final check "Cheapest" is there ${checks} times`);
+  },
   untick: true,
   async record(app, stamp) {
     const date = day(stamp);

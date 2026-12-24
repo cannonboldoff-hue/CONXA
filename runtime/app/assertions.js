@@ -497,6 +497,15 @@ function summarizeAnswers(results) {
   return "cant_tell";
 }
 
+// Did an action that threw land all the same? Only a check that would have answered differently says so (MD-42): never an
+// optional "no", a "can't tell", or an address pattern the address before the action (`baseline`) already matched.
+function provesLanded(verdict, baseline = null) {
+  const results = asArray(verdict && verdict.results);
+  const newAddress = (r) => !!(baseline && baseline.url) && !new RegExp(r.target).test(baseline.url);
+  return !!(verdict && verdict.pass) && !results.some((r) => r.unchanged)
+    && results.some((r) => r.answer === "yes" && (r.type !== "url_pattern" || newAddress(r)));
+}
+
 async function verifyStep(page, step, inputs, baseline = null, dialogQueue = null, { capMs = 0 } = {}) {
   // A native alert/confirm/prompt blocks the page's renderer thread until the *next* step
   // (dialog_accept/dialog_dismiss, which carries no assertions of its own) resolves it — no
@@ -581,6 +590,7 @@ module.exports = {
   pollNegative,
   evaluateAssertion,
   verifyStep,
+  provesLanded,
   hasRequiredAssertion,
   needsStateChangedBaseline,
   watchedTexts,

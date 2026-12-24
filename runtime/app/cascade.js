@@ -24,7 +24,7 @@ const {
   walkHoverChain,
 } = require("./locators");
 const { executeStep } = require("./handlers");
-const { verifyStep, hasRequiredAssertion, capturePreStepSignature, signatureChanged } = require("./assertions");
+const { verifyStep, provesLanded, hasRequiredAssertion, capturePreStepSignature, signatureChanged } = require("./assertions");
 const { dismissKnownOverlay, dismissInfoDialog } = require("./dismiss_patterns");
 const learnedDismissals = require("./learned_dismissals");
 const { evalOn, countOn } = require("./page_eval");
@@ -87,7 +87,8 @@ async function guardDecision(page, step, inputs, baseline, guard) {
     // Post-conditions exist and ALL hold → the action landed; the earlier failure was a slow
     // render, not a broken step. Deliberately checks `results`, not `verdict.pass`: assertions
     // currently ship advisory-only, so `pass` stays true even when an advisory one fails.
-    if (results.every(r => r.ok)) return "recovered";
+    const held = results.every(r => r.ok);
+    if (held && provesLanded({ pass: true, results }, baseline)) return "recovered";
     // A post-condition that does NOT hold is the author's own statement that the outcome did
     // not land — retry, exactly as before. This is the case test_recovery_verify.js pins.
     // ...except a step that cannot be undone: it may already have taken effect, and a second dispatch
@@ -96,10 +97,10 @@ async function guardDecision(page, step, inputs, baseline, guard) {
       guard.blocked = "action-may-have-taken-effect";
       return "blocked";
     }
-    return "go";
+    if (!held) return "go";
   }
 
-  // No post-condition to settle it. A page that moved after a possible dispatch is the only
+  // No post-condition to settle it, or only ones that would hold had the action done nothing. A page that moved after a possible dispatch is the only
   // evidence available, and it is ambiguous by nature — so treat it as "may already have acted"
   // and stop rather than clicking again to find out.
   const now = await capturePreStepSignature(page);

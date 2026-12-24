@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A run no longer flies from the wrong city and calls it done — 2026-12-24**
+A flight search was asked to start in Mumbai but searched from a city the site chose by itself, and still said "Done". Conxa had looked at the city list too early, while it still showed the old suggestions, picked nothing, and then took a check that said "no" as good enough. Now Conxa waits for the right choice to show, picks it, and looks whether the page took it. If the choice never shows or the page ignores it, the run stops and says so. This has not been tried again on the live flight site yet.
+— 2026-12-24
+
 **Three gaps in today's fixes were closed after a second look — 2026-12-24**
 A page that fades its form while it saves could have been taken as finished too early; Conxa now keeps waiting while the page says it is busy. If the app closed while an answer was being saved, that question could stay stuck; it can now be answered again, and only once. If a workflow is recorded again while an older build is still running, the older build is no longer used.
 — 2026-12-24

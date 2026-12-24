@@ -78,6 +78,7 @@ const {
   stepAssertions,
   capturePreStepSignature,
   signatureChanged,
+  provesLanded,
   verifyStep,
   hasRequiredAssertion,
   needsStateChangedBaseline,
@@ -1648,6 +1649,10 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     // The dropdown said why itself; a guess that the app was redesigned would only mislead (EZ-93).
     if (primaryErr.shownValue) state.warnings = state.warnings.filter((w) => !w.startsWith("This app may have been redesigned"));
     if (primaryErr.tiedLabels) askWhichOption(ctx, state, step, page, i, primaryErr);
+    // A list row that was pressed and then ignored, where the press may have done something all the same.
+    if (primaryErr.rowPressed && (step.destructive === true || pageStatus.mutationStarted(page, stepStartedAt))) {
+      throw unconfirmedStop(ctx, state, step, i, preShot, ` ${primaryErr.message}`);
+    }
     ctx.tracker.emit("step_fail", { si: i, fc: primaryErr.tiedLabels ? "pick_ambiguous" : "bad_input" });
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
   }
@@ -1723,10 +1728,9 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       if (mayHaveActed) {
         ctx.tracker.emit("settle_retry", { si: i, waited: settle.waitedMs, phase: "verify", ok: settle.settled });
         const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { capMs: RECHECK_CAP_MS }).catch(() => null);
-        // "Nothing to check" passes verification, but it proves nothing about an action that threw: only a check that
-        // was actually made and held lets a thrown action count as done. Otherwise the step goes on to recovery.
-        if (verdict2 && verdict2.pass && Array.isArray(verdict2.results) && verdict2.results.length
-            && !verdict2.results.some((r) => r.unchanged)) {
+        // "Nothing to check" passes verification, and so does an optional check that said "no", but neither proves anything
+        // about an action that threw: only a check that was made and held counts. Otherwise the step goes on to recovery.
+        if (provesLanded(verdict2, stateBaseline)) {
           emitVerifyResult(ctx, i, verdict2);
           const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
           await proveStep(ctx, state, step, i, { verify: verdict2, gate: gateV, preShot, notebook: completion.notebook });

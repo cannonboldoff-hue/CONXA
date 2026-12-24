@@ -48,7 +48,7 @@ async function actAndMark(fn, ...args) {
   try {
     return await fn(...args);
   } catch (err) {
-    if (neverDispatched(err) || (err && err.clickNotReceived && !err.mayHaveActed)) throw err;
+    if (neverDispatched(err) || (err && err.nothingDone) || (err && err.clickNotReceived && !err.mayHaveActed)) throw err;
     throw markMayHaveActed(err);
   }
 }

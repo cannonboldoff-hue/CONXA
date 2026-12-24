@@ -309,6 +309,20 @@ function armClickWitness(el, withCover) {
   return true;
 }
 
+// What a press on this list row could change that a person could see (MD-42): `own` is the row, the boxes and the address,
+// `words` the page's text. Where the cursor is does not count: any press moves it. A row marked as
+// chosen says only that. null = no verdict: its effect may show where this page cannot look.
+function pickSignature(row) {
+  if (window !== window.top || row.getRootNode() !== document) return null;
+  const on = (n) => n.getAttribute("aria-selected") === "true" || n.getAttribute("aria-checked") === "true" || n.checked === true;
+  if (on(row) || Array.from(row.querySelectorAll("*")).some(on)) return { own: "chosen" };
+  const boxes = Array.from(document.querySelectorAll("input, select, textarea"));
+  return {
+    own: JSON.stringify([row.outerHTML, location.href, boxes.map((b) => (b.type === "password" ? "" : `${b.value}|${b.checked}`))]),
+    words: document.body.innerText,
+  };
+}
+
 function readClickWitness() {
   const w = window.__conxaClick;
   if (!w) return { state: "unknown" };
@@ -1869,6 +1883,7 @@ module.exports = {
   revealHoverPoints,
   armClickWitness,
   readClickWitness,
+  pickSignature,
   coveringOwnLabel,
   coveredByOwnControl,
   infoDialogProbe,

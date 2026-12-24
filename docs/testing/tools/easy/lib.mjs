@@ -193,6 +193,14 @@ export async function connect(port) {
     await sleep(1000);
   }
 
+  async function open(name) {
+    shown();
+    await studio.getByText("Builder", { exact: true }).first().click();
+    await sleep(1000);
+    await studio.getByText(name, { exact: true }).first().click();
+    await sleep(5000);
+  }
+
   // Press "Build again" on an existing workflow and wait for the new build (no new recording).
   async function rebuild(name) {
     shown();
@@ -425,7 +433,7 @@ export async function connect(port) {
     });
   }
 
-  return { browser, studio, recPage, text, button, waitText, go, front, checkBlocked, realClick, type, key, markVaries, startRecording, address, rebuild, answerQuestions, testAndApprove, runOnce, siteTab };
+  return { browser, studio, recPage, text, button, waitText, go, front, checkBlocked, realClick, type, key, markVaries, startRecording, address, open, rebuild, answerQuestions, testAndApprove, runOnce, siteTab };
 }
 
 /** The runtime's own record (recovery.log) of the runs of `name` since `since`. */
@@ -541,12 +549,13 @@ export function outputRows(entry) {
  * --tag=F4 puts the pass name into new workflow names.
  * Optional: prefilled, vary (see answerQuestions); record/testInputs(stamp); beforeRun(app, n, count, stamp);
  * cleanup(app, stamp) runs after the runs, on pass and on failure.
+ * built(app, name): checks the fresh build before it is tested.
  * expectStop(n): run n is meant to stop without finishing; check() still judges it.
  * stateFile, prefix: where the Medium cases keep their own state and names (defaults are Easy's).
  * listRun(app, name, stamp): replaces the runs with one list run (Medium M3 cases) and resolves with the rows that ran.
  * Recovery cases: reuse: "W7" runs that case's approved workflow (never records); recovery: true allows repairs without AI.
  */
-export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, expectStop, listRun, runs = 3, reuse, recovery, stateFile = STATE, prefix = "QA-EZ" }) {
+export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, expectStop, listRun, built, runs = 3, reuse, recovery, stateFile = STATE, prefix = "QA-EZ" }) {
   const port = process.argv[2];
   const runsOnly = !!reuse || process.argv.includes("--runs-only");
   const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
@@ -566,13 +575,16 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
     }
     app = await connect(port);
     if (!runsOnly) {
-      if (again) await app.rebuild(name);
+      // --built: carry on from the build --rebuild already made (a script stopped before the test): only open it.
+      if (again && process.argv.includes("--built")) await app.open(name);
+      else if (again) await app.rebuild(name);
       else {
         await app.startRecording(name);
         await record(app, stamp);
         await app.button("Finish and save").click();
       }
       await app.answerQuestions({ choices, proof, prefilled, vary, untick });
+      await built?.(app, name); // the fresh build, before it is tested
       await app.testAndApprove(testInputs?.(stamp));
       fs.writeFileSync(stateFile, JSON.stringify({ ...state, [id]: name }, null, 1));
     }

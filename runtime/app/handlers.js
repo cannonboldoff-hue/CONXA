@@ -25,6 +25,7 @@ const {
   rootCandidates,
   gateLocator,
   entityRoots,
+  pinOnly,
 } = require("./resolution");
 const {
   parseDateInput,
@@ -680,6 +681,56 @@ async function clickRadio(locator) {
   await clickWithWitness(label || locator);
 }
 
+// The one row of an open list with these words. Right after typing, a list still shows the old suggestions for a moment
+// (MD-42), so it is waited for. The row itself is held, so a list redrawn meanwhile cannot put another row in its place.
+async function waitForOption(boxes, label) {
+  const options = boxes.getByRole("option");
+  let row = null;
+  await pollPositive(async () => {
+    const at = liveOptionIndex(label, await options.allInnerTexts());
+    const held = at < 0 ? null : await pinOnly(boxes, options.nth(at));
+    if (held && liveOptionIndex(label, await held.allInnerTexts()) === 0) row = held;
+    return !!row;
+  }, ACTION_TIMEOUT_MS);
+  // Nothing was pressed, so the pick may be tried again and never counts as "may have acted".
+  if (!row) throw Object.assign(new Error(`The list does not show exactly one choice called "${label}".`), { nothingDone: true });
+  return row;
+}
+
+// Presses a row of a list, once, and looks whether the page took it. Its errors are final: a second press could take a
+// choice back. A row that is gone, or anything else that changed, is a pick; an unreadable page is no verdict.
+// shortcut: a list that closes only because its box lost the cursor counts as a pick; the box often reads the same after a
+// real pick, so it cannot tell. Upgrade when the recording keeps what a pick changed.
+const PICK_TAKEN_MS = 10000;
+async function pressOption(locator, label) {
+  const row = locator.first();
+  const look = async () => {
+    const seen = await evalOn(row, pageScripts.pickSignature, undefined, 800);
+    return seen && seen !== EVAL_TIMED_OUT ? seen : null;
+  };
+  await row.hover({ timeout: SECONDARY_ACTION_TIMEOUT_MS }).catch(() => {}); // a highlight under the pointer is no answer
+  const first = await look().catch(() => null);
+  const before = first && first.own !== "chosen" ? first : null;
+  let missed = null;
+  try { await clickWithWitness(row); } catch (err) {
+    if (!err.clickNotReceived || !err.mayHaveActed) throw err;
+    missed = err; // some lists pick on mouse-down and close or fade, so the rest of the click lands behind them
+  }
+  if (!missed && !before) return;
+  const taken = await pollPositive(async () => {
+    if ((await countOn(row)) !== 1 || !(await row.isVisible())) return true;
+    if (!before) return false;
+    const now = await look();
+    // After a press that went elsewhere, new words alone may be what took it (a cover saying "Loading").
+    if (!now) return !missed;
+    return now.own !== before.own || (!missed && now.words !== before.words);
+  }, PICK_TAKEN_MS);
+  if (!taken) {
+    throw Object.assign(missed || new Error(`"${label}" was pressed in the list, but the page did not take it.`),
+      { badInput: true, rowPressed: true, actionMayHaveTakenEffect: true });
+  }
+}
+
 const MAX_REPEAT_CLICKS = 200;
 
 // The words a pick looks for: the named input's value, or the recorded typed words when the step names no input (typed as
@@ -918,17 +969,14 @@ const HANDLERS = {
       }
       if (listbox) {
         await runLocatorStep(page, stepWithSelector(step, listbox), inputs, async (_first, boxes) => {
-          const options = boxes.getByRole("option");
-          const at = liveOptionIndex(option.label, await options.allInnerTexts());
-          if (at < 0) throw new Error(`The list does not show exactly one choice called "${option.label}".`);
-          return options.nth(at).click({ timeout: ACTION_TIMEOUT_MS });
+          await pressOption(await waitForOption(boxes, option.label), option.label);
         });
         return;
       }
       // No list the page names as one: the recorded option address is all there is.
       const targetStep = stepWithSelector(step, option.selector);
       await runLocatorStep(page, targetStep, inputs, locator => {
-        return locator.click({ timeout: ACTION_TIMEOUT_MS });
+        return pressOption(locator, option.label);
       });
       return;
     }

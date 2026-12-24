@@ -13,7 +13,7 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 
 | Id | Case | Site | Sign-in | Latest | Round | Bug |
 |---|---|---|---|---|---|---|
-| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (2026-12-24 batch 11, build `3d04e568`: rebuilt, questions answered, test stopped at step 14 "Search" as still in progress after 5 minutes although the results were showing; no approve or run) | 9 | MD-39 |
+| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (2026-12-24 batch 13, build `5369e243`: rebuild, test and approve worked; run 1 flew from a city the site chose, not Mumbai, and reported success; batch 12 was BLOCKED by an app window on a browser error page) | 11 | MD-42, MD-39 (seen fixed) |
 | MW1b | M1 event with pickers and suggestions (invite nobody) | Google Calendar | Google | PASS (2026-12-23, after BUILD-132: 3 runs, three different months, checked in Calendar) | 3 | |
 | MW1c | M1 date range and dependent filters, export (substitute: AMFI NAV history) | amfiindia.com | none | PASS (2026-12-23 batch 2, build `bfa627d3`: recorded again, approved, 3 runs, exports matched the site; script replayed) | 4 | MD-22, MD-02 (not seen again) |
 | MW2a | M2 find one issue across many pages | GitHub, large public repository | none | PASS (2026-12-23 batch 3, build `bfa627d3`: recorded again, 3 runs with three other titles, checked on GitHub; script replayed) | 7 | MD-09, MD-10 (both seen fixed), MD-26 |
@@ -638,6 +638,48 @@ Created and changed in batch 3: Jira tickets `QA-MD-MR1c ...` (KAN-97 to KAN-100
 - **Fix:** The record is read again just before it is saved (`handlers/compile.py`).
   Review 2026-12-24: not safe, fixed the same day, each point with a test that failed first. The approval and the test result are now cleared outright, also for a workflow not yet tied to its built steps. If the recording was replaced or the workflow deleted while the build ran, the finished build is not attached: the build card says so and asks to build again.
 - **Status:** fixed in code, waiting for review and retest.
+
+### MD-42 The run flies from a city the site chose instead of Mumbai and reports success
+
+- **Happened:** MW1a, build `5369e243`, workflow built again (draft 64), run 1 (`r_my10gx6i_764jl`), Departure 2027-02-22. The workflow types "Mumbai" and picks "Mumbai, Maharashtra City in India" as the departure city. The results page of the run was from a city the site chose to New Delhi (every flight started there). The run answered "Done" and "indian rupees: ₹6,929". The fare from Mumbai on that date was ₹6,093, looked up twice. The recording itself ended on a Mumbai to New Delhi page. The test before it also passed (it read ₹7,051; its route was not checked), and the workflow was approved.
+- **Expected:** The run searches from Mumbai, or stops and says the city did not take. A run never reports success for another route.
+- **Evidence:** `evidence/MD-DEV/MW1a-b13b.log`, `MW1a-b13-recovery.log`, `MW1a-b13-runurl.png` (the run's result address opened afresh in a signed-out browser; the address itself holds that city as the origin, not Mumbai's `/m/04vmp`). In the run record, the pick of Mumbai (step index 6, `rec7`) passed with `performed: yes` but `accepted: no`, and was marked proven because only "performed" was required. The departure box already held a city the site chose, and steps 4 to 6 use the box "Where else?".
+- **Cause:** the Mumbai option was never clicked. The recorded steps are right (the recording's own address holds Mumbai after the pick). Three things, all in shared runtime code:
+  1. After typing "Mumbai" the site still shows the suggestions for the old text for a moment. The pick (`handlers.js` `select_option`) read the list once, did not find Mumbai and stopped with "The list does not show exactly one choice called ...". It did not wait for the new list. Seen on the live site with the same step: the list right after typing still held the places for the city that was in the box before.
+  2. That error was marked "may have acted", although nothing was pressed (`locators.js` `actAndMark` marks every error thrown from inside the action).
+  3. For an action that may have acted, `run.js` waits for the page to settle and only looks at the step's checks. It took "no required check failed" as success. This step has one optional check, which answered "no", so the step passed as "performed". That is the `performed: yes`, `accepted: no` line. The popup stayed open (step 8 found no "Where to?" box by name and needed 2.7 s), and moving on closed it with the site's own city kept.
+  - What is direct evidence: the stale list and the error (live site, same handler), and the "no" that still passed (run record). The error text itself is not in the run record, because this path writes no line there.
+  - The optional check itself (the list's own help text) says nothing about the pick. It is not the reason the city was wrong.
+- **Fix plan:** (1) the pick waits for the one option with the recorded words, within the normal action time, holds that very row while pressing it, and checks that the press reached it; (2) "the list does not show it" counts as nothing done, so it may be tried again and never passes; (3) an action that threw counts as done only when a check that could tell the difference said "yes" (never an optional "no", never an address pattern that was already true). The same rule goes into the recovery guard (`cascade.js`), which had the same gap.
+- **Fix (2026-12-24):** as planned, plus one look after the press: if nothing at all changed on the page in 10 s (the row, the boxes, the words, the address), the run stops with '"Mumbai" was pressed in the list, but the page did not take it.' and does not press again. When the step cannot be undone, or the press sent data, it says "couldn't confirm ... Check it before running this again" instead. After a review the same day: moving the cursor no longer counts as a change; a list that picks on mouse-down and fades away is a pick; an address pattern counts as proof when the address before the action did not match it (a slow save that reached its page is done, not failed). Tests: `runtime/test/unit/test_pick_not_taken.js` (the first two failed before the fix: the run passed with the wrong city in the box). Not covered: a list that closes only because its box lost the cursor, a press the page ignores while something else on the page changes (a clock, a loading text), a list inside a frame or web component, a row already highlighted, and picks recorded as plain clicks or Enter.
+- **Live check:** the stale list was seen on Google Flights with a separate test browser. The fixed code was not run there: Google began to show its robot check to that browser after about 30 page loads from this computer.
+- **Status:** fixed in tests, not retested live. No rebuild and no new recording needed.
+
+### MD-43 Reading a price misses for 8 seconds because its recorded name is the old price
+
+- **Happened:** MW1a, run `r_my10gx6i_764jl`, step 15 (`rec19`, read the fare). The one recorded address matched exactly one element from the first look, but was refused about 36 times over 5.5 s, then the search by name found nothing for 2.7 s. The last retry took the element by its address alone and read it. 10 s in all, no AI.
+- **Expected:** The step finds the price at once, whatever the price is today, and never falls back to an unchecked address.
+- **Evidence:** `evidence/MD-DEV/MW1a-b13-recovery.log` (step index 14); the built step's fingerprint has `aria_label: "5914 Indian rupees"`, the price on the day of the recording.
+- **Cause (from the record and the built step, not proven by a test):** the build empties the recorded text of a value that is read, but keeps the element's name (`aria-label`), which here is the value itself. A run with another price sees "another name", so the score stays too low. The search by name then looks for the old price.
+- **Fix:** none yet.
+- **Status:** open. Did not cause the wrong route.
+
+## Batch 13 (2026-12-24, build `5369e243`, one try)
+
+- MW1a FAIL (MD-42). "Build again" on `QA-MD-MW1a cheapest flight fare 20261223113123` (draft 64, no new recording, no questions asked). Test passed, "Approve" worked, run 1 finished and read the fare of the wrong route. Runs 2 and 3 were not made.
+- Seen fixed in this try: MD-36 (approve was not blocked), MD-37 (no message about an old failure after the rebuild), MD-39 ("Search" finished, after 45 s), MD-40 (stored start address is Google Flights), MD-41 (the new build was not approved and not tested), and "Cheapest" is checked once. MD-38 was not exercised.
+- No AI event in the run record of run 1. The reading step missed many times and got through on retries without AI (`recovery_attempt`, `transient_recovered`). The full three-run check for AI was not reached.
+- The workflow record still holds `compile_status: failed` next to `status: ready` after the rebuild. Nothing the person sees was found to be wrong because of it, so it has no bug id.
+- Test tool changes: the `built` check in `MW1a.mjs` was wrong (an untested build stores "never", not an empty value) and was fixed. `easy/lib.mjs` has a new `--built` flag, used once, to carry on from the finished build without building again. The rest of `MW1a.mjs` is still "// not replayed yet".
+- Left behind: the workflow is approved, waiting for the admin's release, and installed on this computer for its author. It reads the wrong route and should not be released. Nothing created on a site and no download.
+
+## Batch 12 (2026-12-24, build `5369e243`, one try)
+
+- MW1a BLOCKED (test-setup problem, no verdict for the case). The script stopped at once with "Conxa window not found on that port". The one app window held a browser error page (`chrome-error://chromewebdata/`), although the screen server on port 5174 answered. Nothing in the app was pressed, so "Build again" did not run and MD-37 to MD-41 are not retested. Why the window had failed to load is not known.
+- After the try the tester loaded the app window again (`http://localhost:5174/`). The app and the MW1a workflow show as before. The stack was not restarted.
+- Script change (test tools only): `easy/lib.mjs` has a new optional `built` check, run after the build and before the test. `MW1a.mjs` uses it for the stored start address, "not approved and untested", and "Cheapest" being checked once. Syntax checked only, not run. `MW1a.mjs` keeps "// not replayed yet".
+- Before the next try the stored start address is still the old sign-in link with `{{secret_sig}}`; only "Build again" changes it.
+- Evidence: `evidence/MD-DEV/MW1a-b12.log`. Nothing created on a site and no download.
 
 ## Batch 11 (2026-12-24, build `3d04e568`, one more try of MW1a)
 

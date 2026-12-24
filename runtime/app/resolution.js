@@ -947,6 +947,7 @@ module.exports = {
   splitListInput,
   readTableRows,
   maybeScrollForVirtualization,
+  pinOnly,
   locatorCandidates,
   resolveStep,
   landmarkRole,
