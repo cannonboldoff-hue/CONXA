@@ -11,6 +11,7 @@ import {
   mergeLoadedPage,
   openCards,
   prependPage,
+  requestToStart,
   upsertItem,
   upsertMany,
   visibleItems,
@@ -122,4 +123,18 @@ test("a reload keeps the newest page in order and drops local history older than
   assert.deepEqual(out.map((i) => i.id), ["lets test", "it_run_2", "it works", "live"]);
   assert.equal(out[1].state, "passed");
   assert.deepEqual(mergeLoadedPage(local, []).map((i) => i.id), local.map((i) => i.id));
+});
+
+// MD-46: "Run" in My workflows on a chat already opened in this session. Until the chat reloads it still holds only the
+// earlier request, with its own old values; "Auto approve" started that one.
+test("only the request just made is started, never an earlier one still on screen", () => {
+  const ask = (id, inputs) => ({ id, ts: "2026-12-24T10:06:00Z", kind: "assistant_message", text: "", reply: { tool: "run", inputs } });
+  const before = [ask("old", { amount: "500" }), { ...msg("n1", "It finished.", "assistant_message"), for: "old" }];
+  assert.equal(requestToStart(before, "new"), undefined); // not reloaded yet: wait
+  const after = [...before, ask("new", {})];
+  assert.deepEqual(requestToStart(after, "new")?.reply.inputs, {});
+  assert.equal(requestToStart([...after, msg("n2", "An earlier run finished.", "assistant_message")], "new")?.id, "new");
+  assert.equal(requestToStart([...after, ask("newer", {})], "new"), undefined); // replaced by a newer one
+  assert.equal(requestToStart([...after, { ...msg("n3", "Done.", "assistant_message"), for: "new" }], "new"), undefined); // already ran
+  assert.equal(requestToStart(after, undefined), undefined); // the backend named none: the person presses
 });

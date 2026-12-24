@@ -21,9 +21,9 @@ export function useRunInChat() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: openRunChat,
-    onSuccess: ({ chat_id }) => {
+    onSuccess: ({ chat_id, item_id }) => {
       void qc.invalidateQueries({ queryKey: ['chats'] })
-      navigate(`/chat/${chat_id}`, { state: { opened: true } })   // Run pressed: auto approve may start it at once (UX-01)
+      navigate(`/chat/${chat_id}`, { state: { opened: item_id } })   // Run pressed: auto approve may start it at once (UX-01)
     },
     onError: (e) => toast.error(errorMessage(e, 'The chat could not be opened.')),
   })

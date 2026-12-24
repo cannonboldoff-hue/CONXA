@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Pressing Run now starts the run you just asked for — 2026-12-24**
+If you had already opened a workflow's chat and pressed Run again in My workflows, Conxa could start your earlier request instead of the new one. It could reuse the old values, and any question from that run did not show in the chat. Now Conxa starts only the request you just made, and waits for you if something still has to be filled in. This has not been tried in a full live run yet.
+— 2026-12-24
+
 **Conxa now checks very long names before every click — 2026-12-24**
 Until now Conxa compared a very long name only before a step that cannot be undone. For other clicks it could press whatever had taken that place. Now it compares the long name every time: if it changed, Conxa asks the person watching, or stops when nobody is. A click on something whose words change each time, like the top mail in an inbox, will now ask or stop when those words are different. The same check now also covers a list item you said should always be the same one.
 — 2026-12-24

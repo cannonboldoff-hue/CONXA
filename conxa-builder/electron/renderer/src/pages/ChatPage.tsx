@@ -16,6 +16,7 @@ import { claimRequest, holdsTurn, releaseRequest } from '@/lib/runQueue'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
+import { requestToStart } from '@/lib/thread'
 
 /** Ideas under a new Chat-tab chat's composer. */
 const RUN_STARTERS = [
@@ -73,10 +74,11 @@ export function ChatPage() {
   const threadId = chatId ? `chat:${chatId}` : null
   const loaded = useThreadStore((s) => selectThread(threadId)(s).loaded)
   const lastKind = useThreadStore((s) => { const all = selectThread(threadId)(s).items; return all[all.length - 1]?.kind })
+  const lastId = useThreadStore((s) => { const all = selectThread(threadId)(s).items; return all[all.length - 1]?.id })
   const chatsQ = useQuery({ queryKey: ['chats'], queryFn: () => chatList(false), retry: false })
   const chat = chatsQ.data?.chats.find((c) => c.id === chatId)
   const title = chat?.title ?? 'Chat'
-  const first = (location.state as { first?: string; files?: string[]; opened?: boolean } | null)
+  const first = (location.state as { first?: string; files?: string[]; opened?: string } | null)
   const [auto, setAutoState] = useState(loadAutoApprove)
   const setAuto = (on: boolean) => {
     setAutoState(on)
@@ -120,8 +122,9 @@ export function ChatPage() {
     asking.add(chatId)
     t.onItem(threadId, { id: local, ts: new Date().toISOString(), kind: 'user_message', text })
     let reply: ChatReply | undefined
+    let itemId: string | null | undefined
     try {
-      reply = (await runChat(text, chatId, files)).reply
+      ({ reply, item_id: itemId } = await runChat(text, chatId, files))
     } catch (e) {
       // An AI problem is saved in the thread by the backend; only other failures need a pop-up.
       if (!(e instanceof CmdError && e.code === 'ai_unavailable')) toast.error(errorMessage(e, 'Chat could not answer.'))
@@ -131,7 +134,7 @@ export function ChatPage() {
       asking.delete(chatId)
       void qc.invalidateQueries({ queryKey: ['chats'] })
     }
-    const card = selectThread(threadId)(useThreadStore.getState()).items.filter((i) => i.reply).pop()
+    const card = requestToStart(selectThread(threadId)(useThreadStore.getState()).items, itemId)
     if (reply && card && loadAutoApprove()) {
       await approve(reply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
     }
@@ -139,15 +142,21 @@ export function ChatPage() {
   }, [threadId, chatId, qc, approve])
 
   // Run pressed in My workflows opened this chat with the workflow's card: "Auto approve" presses Run now for it once, when
-  // nothing is missing and nothing can't-be-undone is asked first (approve() checks both) (UX-01).
-  const opened = useRef(first?.opened === true)
+  // nothing is missing and nothing can't-be-undone is asked first (approve() checks both) (UX-01). A chat opened before counts
+  // as loaded while it still holds only its older requests, so this waits for the very card that press made (MD-46).
+  const opened = useRef<string | null>(null)
   useEffect(() => {
-    if (!opened.current || !threadId || !loaded || !loadAutoApprove()) return
-    opened.current = false
+    if (!first?.opened) return
+    opened.current = first.opened
     navigate(location.pathname, { replace: true, state: null })   // going back here later never starts it again
-    const card = selectThread(threadId)(useThreadStore.getState()).items.filter((i) => i.reply).pop()
-    if (card?.reply) void approve(card.reply as ChatReply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
-  }, [threadId, loaded, approve, navigate, location.pathname])
+  }, [first, navigate, location.pathname])
+  useEffect(() => {
+    if (!opened.current) return
+    const card = requestToStart(selectThread(threadId)(useThreadStore.getState()).items, opened.current)
+    if (!card) return
+    opened.current = null   // used up even with "Auto approve" off: switching it on later must not start this
+    if (loadAutoApprove()) void approve(card.reply as ChatReply, card.id).catch((e) => toast.error(errorMessage(e, 'It could not be started.')))
+  }, [threadId, lastId, approve])
 
   // A new chat is created on its first message, which is then sent once its thread is open.
   const pending = useRef<string | null>(first?.first ?? null)

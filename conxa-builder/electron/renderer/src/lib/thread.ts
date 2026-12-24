@@ -80,6 +80,15 @@ export function prependPage(items: ThreadItem[], older: ThreadItem[]): ThreadIte
   return [...fresh, ...items]
 }
 
+/**
+ * The request "Auto approve" may start: the one the backend just made (`id`), once it is on screen, while it is the newest
+ * and has not run. A chat opened before still holds its older requests until it reloads: one of those was started (MD-46).
+ */
+export function requestToStart(items: ThreadItem[], id: string | null | undefined): ThreadItem | undefined {
+  const newest = items.filter((i) => i.reply).pop()
+  return newest && newest.id === id && !items.some((i) => i.for === id) ? newest : undefined
+}
+
 /** Cards still waiting on a person. */
 export function openCards(items: ThreadItem[]): ThreadItem[] {
   return items.filter((i) => i.kind === 'card' && i.state === 'open')

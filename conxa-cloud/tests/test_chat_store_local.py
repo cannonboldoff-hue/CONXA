@@ -103,12 +103,13 @@ def test_run_chat_saves_both_turns_names_the_chat_and_sends_the_model_the_same(m
     asked: dict = {}
     app = _app(monkeypatch, asked)
     chat = ts.create_chat("New chat", "run")
-    app.cmd_run_chat({"message": "pay INV-7 please"}, "1")
-    app.cmd_run_chat({"message": "pay INV-7 please", "chat_id": chat["id"]}, "2")
+    unsaved = app.cmd_run_chat({"message": "pay INV-7 please"}, "1")
+    saved = app.cmd_run_chat({"message": "pay INV-7 please", "chat_id": chat["id"]}, "2")
     assert asked["run_chat"][0] == asked["run_chat"][1]
     items = ts.read_raw(f"chat:{chat['id']}")
     assert [i["kind"] for i in items] == ["user_message", "assistant_message"]
     assert items[1]["reply"]["tool"] == "run"
+    assert saved["item_id"] == items[1]["id"] and unsaved["item_id"] is None   # which request "Auto approve" may start (MD-46)
     for _ in range(50):
         if asked.get("events"):
             break
@@ -159,12 +160,17 @@ def test_run_chat_open_makes_a_chat_with_the_input_card_and_asks_no_model(monkey
 
     monkeypatch.setattr(cr, "installed_workflows", lambda _d: [
         {"workspace_id": "w", "skill": "s", "name": "Raise issue", "inputs": [{"name": "title"}], "ask_first": False}])
-    chat_id = app.cmd_run_chat_open({"workspace_id": "w", "skill": "s"}, "1")["chat_id"]
+    opened = app.cmd_run_chat_open({"workspace_id": "w", "skill": "s"}, "1")
+    chat_id = opened["chat_id"]
     [item] = ts.read_raw(f"chat:{chat_id}")
+    assert opened["item_id"] == item["id"]
     assert item["reply"]["missing"] == ["title"] and item["reply"]["inputs"] == {}
     assert not asked
     # UX-09: pressing Run again on the same workflow reuses its chat with a fresh request, not a second chat of that name.
-    assert app.cmd_run_chat_open({"workspace_id": "w", "skill": "s"}, "2")["chat_id"] == chat_id
+    again = app.cmd_run_chat_open({"workspace_id": "w", "skill": "s"}, "2")
+    assert again["chat_id"] == chat_id
+    # MD-46: the screen is told which request this press made, so it never starts the older one still on screen.
+    assert again["item_id"] == ts.read_raw(f"chat:{chat_id}")[-1]["id"] != item["id"]
     assert len(ts.read_raw(f"chat:{chat_id}")) == 2
     assert [c["title"] for c in ts.list_chats()].count("Raise issue") == 1
 

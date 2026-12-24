@@ -373,8 +373,7 @@ class MyWorkflowsMixin:
                 reply["missing"] = [n for n in reply["missing"] if n not in reply["inputs"]]
                 if reply["files"].get("read"):
                     reply["files"]["goes_to"] = "your company's AI" if self._running_ai() is not None else "Conxa's AI"
-        answered(reply)
-        return {"reply": reply, "goes_to": goes_to}
+        return {"reply": reply, "goes_to": goes_to, "item_id": answered(reply)}
 
     def _chat_workflow(self, chat_id: Any, flows: list[dict[str, Any]]) -> int | None:
         from conxa_compile.conversation import thread_store as ts
@@ -412,12 +411,12 @@ class MyWorkflowsMixin:
             chat = ts.create_chat(flow["name"], "run")
         else:
             ts.touch_chat(chat["id"])
-        ts.append(f"chat:{chat['id']}", "assistant_message", text="", reply={
+        item = ts.append(f"chat:{chat['id']}", "assistant_message", text="", reply={
             "tool": "run", "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],
             "inputs": {}, "missing": [i["name"] for i in flow["inputs"] if not i.get("optional")],
             "ask_first": flow.get("ask_first", True),
         })
-        return {"chat_id": chat["id"]}
+        return {"chat_id": chat["id"], "item_id": item["id"]}   # the screen starts this request and no other (MD-46)
 
     def cmd_run_files_read(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Read up to three attached files for form values. Called only on the person's press or their switch."""
@@ -447,7 +446,7 @@ class MyWorkflowsMixin:
             raise _CommandError("ai_unavailable", "The AI could not be used just now. Fill the fields yourself.") from exc
         return {"values": run_files.merge(replies, fields)}
 
-    def _save_run_turn(self, chat_id: Any, message: str) -> Callable[..., None]:
+    def _save_run_turn(self, chat_id: Any, message: str) -> Callable[..., str | None]:
         """Keep a Chat-tab turn on this computer (never synced): the person's words now, and Conxa's answer through the
         function returned. The chat is named after its first message. The model is sent exactly what it was sent
         before: history is for the person, not the AI."""
@@ -470,14 +469,17 @@ class MyWorkflowsMixin:
         except (ValueError, OSError):
             return unsaved  # history is a convenience; the reply still goes back
 
-        def answered(reply: dict[str, Any] | None = None, text: str = "") -> None:
+        def answered(reply: dict[str, Any] | None = None, text: str = "") -> str | None:
+            item_id = None
             try:
-                ts.append(thread, "assistant_message", text=text, **({"reply": reply} if reply is not None else {}))
+                item = ts.append(thread, "assistant_message", text=text, **({"reply": reply} if reply is not None else {}))
+                item_id = item["id"]
                 ts.touch_chat(chat_id)
                 if first and chat.get("mode") == "run" and not chat.get("title_locked"):
                     threading.Thread(target=self._auto_title, args=(chat_id, message), daemon=True).start()
             except (ValueError, OSError):
                 pass
+            return item_id
 
         return answered
 

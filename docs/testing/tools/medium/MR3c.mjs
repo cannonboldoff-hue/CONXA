@@ -17,7 +17,7 @@ await runMd({
   title: "Google signed out by another tab",
   approvedName: "QA-MD-MR3c Google signed out by another tab",
   choices: ["No, just do it", /^Always this/i, /^Yes\b/i, /^No, that only happened once/i, /^No, always/i, /^Stop and show an error/i, /^Stop\b/i],
-  proof: "Accepting responses", // the switch on the Responses tab
+  proof: "Link to Sheets", // words on the Responses tab (MD-45)
   recovery: true,
   async record(app) {
     await app.address(FORM_EDIT);

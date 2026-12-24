@@ -49,13 +49,14 @@ export type ChatReply =
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
 export const runChatNote = (chatId: string, text: string, forItem: string, outputs?: RunOutput[]) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem, outputs })
+/** `item_id`: the request just put in the chat, the only one "Auto approve" may start (MD-46). */
 export const openRunChat = (w: { workspace_id: string; skill: string }) =>
-  cmd<{ chat_id: string }>('run_chat_open', { workspace_id: w.workspace_id, skill: w.skill })
+  cmd<{ chat_id: string; item_id: string }>('run_chat_open', { workspace_id: w.workspace_id, skill: w.skill })
 export const runChatInfo = () => cmd<{ goes_to: string; local: string }>('run_chat_info')
 
 /** A proposal: running waits for the person's button, or their "auto approve" switch. */
 export const runChat = (message: string, chatId?: string, files?: string[]) =>
-  cmd<{ reply: ChatReply; goes_to: string }>('run_chat', { message, chat_id: chatId, files })
+  cmd<{ reply: ChatReply; goes_to: string; item_id?: string | null }>('run_chat', { message, chat_id: chatId, files })
 
 /** Sends the files to the AI. Only on the person's press or their switch. */
 export const readChatFiles = (w: { workspace_id: string; skill: string }, files: string[]) =>
