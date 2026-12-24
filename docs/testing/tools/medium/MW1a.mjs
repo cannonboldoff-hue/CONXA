@@ -1,17 +1,15 @@
-// not replayed yet
+// not replayed yet: record and build part. The runs and checks were replayed 2026-12-24 (--runs-only).
 // Medium MW1a: Google Flights, one way, two cities picked from suggestions and a date picked in the calendar,
 // then read the cheapest fare. Usage: node MW1a.mjs <cdpPort> [--runs-only | --rebuild="<workflow name>"]
-// The check looks the same route and date up again in a separate tab and compares the fare.
+// The check opens the run's own result address afresh and compares route, date and fare.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { runMd, sleep, fail, watchPages } from "./md.mjs";
-import { fareOf, noHumanCheck, flightsUrl } from "./helpers.mjs";
+import { fareOf, noHumanCheck } from "./helpers.mjs";
 
 const DATA = path.join(os.homedir(), ".conxa-dev/accounts/dev-org/data");
 const START = "https://www.google.com/travel/flights?hl=en";
-// Mumbai to New Delhi, one way. Only the date inside is replaced.
-const TFS = "CBwQAhooEgoyMDI3LTAxLTIxagwIAxIIL20vMDR2bXByDAgDEggvbS8wZGx2MEABSAFwAYIBCwj___________8BmAEC";
 // A date a month ahead, so it is never today's default and is still on the calendar's first two months.
 const day = (stamp) => {
   const d = new Date(Date.UTC(+stamp.slice(0, 4), +stamp.slice(4, 6) - 1, +stamp.slice(6, 8) + 32));
@@ -21,8 +19,9 @@ const day = (stamp) => {
 // The date a run is given: the recorded one is +32 days, so each run is in another month.
 const plus = (stamp, n) => new Date(Date.UTC(+stamp.slice(0, 4), +stamp.slice(4, 6) - 1, +stamp.slice(6, 8) + n)).toISOString().slice(0, 10);
 const asked = (stamp, i) => plus(stamp, [60, 100, 140][i - 1]);
-const shownDate = (url) => (url.includes("tfs=") ? Buffer.from(new URL(url).searchParams.get("tfs"), "base64url").toString("latin1").match(/\d{4}-\d\d-\d\d/)?.[0] : null);
-let seen, stopWatch, want; // what the run's own page showed
+const tfsText = (url) => (url.includes("tfs=") ? Buffer.from(new URL(url).searchParams.get("tfs"), "base64url").toString("latin1") : "");
+const MUMBAI = "/m/04vmp", DELHI = "/m/0dlv0"; // the two places inside the result address (tfs)
+let stopWatch, want, resultUrl; // what the run's own page showed
 
 await runMd({
   id: "MW1a",
@@ -33,11 +32,10 @@ await runMd({
   inputs: (n, stamp) => [[/date|departure/i, (want = asked(stamp, n))]],
   testInputs: (stamp) => [[/date|departure/i, plus(stamp, 75)]],
   async beforeRun(app) {
-    seen = [];
+    resultUrl = "";
     stopWatch = watchPages(app, /google\.com\/travel/, null, async (page) => {
-      const box = await page.locator('input[aria-label="Departure"]').first().inputValue({ timeout: 500 }).catch(() => "");
-      const now = `${box} | ${shownDate(page.url())}`;
-      if (seen.at(-1) !== now) seen.push(now);
+      noHumanCheck(page.url());
+      if (page.url().includes("/search?tfs=")) resultUrl = page.url();
     });
   },
   proof: "Cheapest",
@@ -80,28 +78,33 @@ await runMd({
     await app.realClick(fare);
     await app.waitText(/Will read “/, 30000);
   },
+  // Route, date and fare: the run's own result address, opened afresh once (few loads: Google shows a robot check).
   async check(entry, _added, _values, app) {
-    const got = fareOf(entry.message);
     await stopWatch();
-    const date = want;
-    console.log(`  run page showed (Departure box | date in address): ${seen.join(" ; ")}`);
-    const [box, inAddress] = (seen.filter((x) => !x.endsWith("| null")).at(-1) || " | ").split(" | ");
-    const short = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-    if (inAddress !== date) fail(`asked for ${date}, the run's result page was for ${inAddress}`);
-    if (box && box !== short) fail(`asked for ${date}, the run's Departure box showed "${box}"`);
+    const got = fareOf(entry.message), date = want;
+    console.log(`  run said: ${entry.message.replace(/\s+/g, " ").slice(0, 200)}`);
+    console.log(`  run result address: ${resultUrl || "(none seen)"}`);
+    if (!resultUrl) fail("the run's result address was never seen, so the route is not verified");
+    const inside = tfsText(resultUrl);
+    console.log(`  address holds: date ${inside.match(/\d{4}-\d\d-\d\d/)?.[0]}, places ${inside.match(/\/m\/\w+|\b[A-Z]{3}\b/g)?.join(" > ")}`);
+    if (!inside.includes(date)) fail(`asked for ${date}, the run's result address is for another date`);
+    const [from, to] = [inside.indexOf(MUMBAI), inside.indexOf(DELHI)];
+    if (from < 0 || to < from) fail("WRONG ROUTE: the run's result address is not Mumbai to New Delhi");
     const tab = await app.siteTab("Google", /google\.com/);
     try {
-      const looks = [];
-      for (let i = 0; i < 2 && !looks.includes(got); i++) {
-        await tab.page.goto(flightsUrl(TFS, date));
-        noHumanCheck(tab.page.url());
-        const fare = tab.page.locator('[role=tab] [aria-label$="Indian rupees"]').first();
-        await fare.waitFor({ timeout: 60000 });
-        await sleep(6000);
-        looks.push(Number((await fare.innerText()).replace(/\D/g, "")));
-      }
-      console.log(`  fare read by the run: ${got}; cheapest on a fresh look (${date}): ${looks.join(", ")}`);
-      if (!looks.includes(got)) fail(`the run read ${got}, the site shows ${looks.join(" then ")} for Mumbai to New Delhi on ${date}`);
+      await tab.page.goto(resultUrl);
+      noHumanCheck(tab.page.url());
+      const fare = tab.page.locator('[role=tab] [aria-label$="Indian rupees"]').first();
+      await fare.waitFor({ timeout: 60000 });
+      await sleep(6000);
+      const box = (label) => tab.page.locator(`input[aria-label^="${label}"]`).first().inputValue({ timeout: 5000 });
+      const shown = [await box("Where from"), await box("Where to"), await box("Departure")];
+      const fresh = Number((await fare.innerText()).replace(/\D/g, ""));
+      console.log(`  fresh look of that address: ${shown.join(" | ")} | cheapest ${fresh}; the run read ${got}`);
+      const short = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+      if (!/Mumbai/.test(shown[0]) || !/Delhi/.test(shown[1])) fail(`WRONG ROUTE: the page shows ${shown[0]} to ${shown[1]}`);
+      if (shown[2] !== short) fail(`asked for ${date}, the page shows "${shown[2]}"`);
+      if (fresh !== got) fail(`the run read ${got}, the site shows ${fresh} for Mumbai to New Delhi on ${date}`);
     } finally {
       await tab.close();
     }

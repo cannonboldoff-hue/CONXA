@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Reading a price no longer depends on the price of the recording day — 2026-12-24**
+A workflow that reads the cheapest fare remembered the fare it showed on the day it was recorded. On another day it searched about eight seconds for the old fare before it took the right one, and it could have read another flight that happened to cost the old amount. Now the amount being read is not used to find it, even when the page writes it in another way. If two prices look the same to Conxa, it stops instead of guessing. Workflows made before this need to be built again, and it has not been tried on the live flight site yet.
+— 2026-12-24
+
 **A run no longer flies from the wrong city and calls it done — 2026-12-24**
 A flight search was asked to start in Mumbai but searched from a city the site chose by itself, and still said "Done". Conxa had looked at the city list too early, while it still showed the old suggestions, picked nothing, and then took a check that said "no" as good enough. Now Conxa waits for the right choice to show, picks it, and looks whether the page took it. If the choice never shows or the page ignores it, the run stops and says so. This has not been tried again on the live flight site yet.
 — 2026-12-24

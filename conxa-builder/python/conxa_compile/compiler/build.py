@@ -72,7 +72,7 @@ from conxa_compile.compiler.second_opinion import (
     archive_flagged_steps,
     rename_binding_in_step,
 )
-from conxa_compile.compiler.content_free_identity import strip_value_from_identity
+from conxa_compile.compiler.content_free_identity import address_names_value, repeated_names, strip_value_from_identity
 from conxa_compile.compiler.start_origin import stamp_start_origin
 from conxa_compile.compiler.step_key import assign_compile_ids, step_key_index_map, step_keys
 from conxa_compile.compiler.identity_bundle import generate_deterministic_signals
@@ -3297,8 +3297,9 @@ def _unpin_searched_reads(steps: list[SkillStep], literals: Any) -> None:
 def _found_only_by_place_or_value(step: SkillStep, target: dict[str, Any]) -> bool:
     """True when every way the step finds its element counts along the page or names the value itself: neither finds
     the same field on another record."""
-    own = " ".join(str(target.get("inner_text") or "").lower().split())
-    return all(s.engine in ("xpath", "relational") or (own and own in " ".join(s.selector.lower().split()))
+    own = target.get("inner_text")
+    names = repeated_names(step.identity_bundle.fingerprint, own)
+    return all(s.engine in ("xpath", "relational") or address_names_value(s.selector, own, names)
                for s in step.identity_bundle.signals)
 
 

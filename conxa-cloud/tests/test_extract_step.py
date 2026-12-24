@@ -324,6 +324,113 @@ def test_a_captured_value_is_not_found_by_its_words_but_a_captured_label_still_i
     assert len(only.identity_bundle.signals) == 1
 
 
+def _priced_event(text="₹5,914", aria="5914 Indian rupees"):
+    # MD-43, as recorded: the price's accessible name is the price again, written without its sign and comma.
+    ev = _extract_event(1, source="text")
+    ev["target"].update({"tag": "span", "id": None, "classes": ["hXU5Ud"], "inner_text": text, "role": "text", "aria_label": aria,
+                         "attributes": {"role": "text"}, "label_nearby": True})
+    ev["semantic"].update({"normalized_text": text, "role": "text"})
+    ev["selectors"].update({"css": "span.hXU5Ud", "text_based": f'text="{text}"', "aria": f'[aria-label="{aria}"]'})
+    ev["extras"]["section_heading"] = "Search results"
+    return ev
+
+
+def _read_step(ev):
+    return next(s for s in _compile([ev]).skills[0].steps if s.extract)
+
+
+def test_a_read_is_not_found_by_a_name_that_repeats_the_value():
+    # MD-43: "₹5,914" was taken out but the name "5914 Indian rupees" stayed, so another day's price was "another element".
+    step = _read_step(_priced_event())
+    assert step.identity_bundle.fingerprint.aria_label == "" and step.identity_bundle.fingerprint.section_heading == "Search results"
+    assert [s.selector for s in step.identity_bundle.signals if "5914" in s.selector or "5,914" in s.selector] == []
+    assert step.identity_bundle.signals and "5914" not in str(step.target)
+    # A recovery search must not lean on the old price either: another flight may cost that today.
+    assert not any("914" in str(a) for a in step.recovery.anchors)
+    assert step.value == "indian_rupees"
+
+    # Words beside it that show the value go too; other ones stay.
+    ev = _priced_event()
+    ev["anchors"] = [{"element": "₹5,914 round trip", "relation": "above"}, {"element": "Cheapest", "relation": "above"}]
+    assert _read_step(ev).identity_bundle.fingerprint.anchor_phrases == ["Cheapest"]
+
+
+def test_a_click_keeps_a_name_with_numbers_and_a_list_row_read_by_its_words_keeps_them():
+    ev = _priced_event()
+    ev["action"]["action"] = "click"
+    ev["extras"].pop("extract")
+    click = _compile([ev]).skills[0].steps[-1]
+    assert click.identity_bundle.fingerprint.aria_label == "5914 Indian rupees"
+    row = _read_step(_priced_event(text="Order total", aria="Order total"))
+    assert row.identity_bundle.fingerprint.aria_label == row.identity_bundle.fingerprint.inner_text == "Order total"
+
+
+def test_a_value_named_only_by_itself_is_found_by_the_words_beside_it():
+    ev = _extract_event(1, source="text", caption="Cheapest from")
+    ev["target"].update({"tag": "a", "id": None, "classes": [], "inner_text": "₹5,914", "role": "link", "aria_label": "5914 Indian rupees"})
+    ev["semantic"].update({"normalized_text": "₹5,914", "role": "link"})
+    ev["selectors"].update({"css": "", "text_based": 'text="₹5,914"', "aria": '[aria-label="5914 Indian rupees"]', "xpath": "//div[2]/a[1]"})
+    assert _read_step(ev).extract["caption"] == "Cheapest from"
+
+
+def test_a_repeated_name_only_rules_out_an_address_that_quotes_it():
+    # A name "5" is not part of the class "tier-5": taken for it, every address "named the value", so text="₹5.00" stayed
+    # and could read whatever costs that today.
+    ev = _priced_event(text="₹5.00", aria="5")
+    ev["selectors"]["css"] = "span.tier-5"
+    step = _read_step(ev)
+    assert [s.selector for s in step.identity_bundle.signals] == ["span.tier-5"]
+    assert step.identity_bundle.fingerprint.aria_label == ""
+
+    # The caption check uses the same rule: an address by class does find the read, so no caption is needed.
+    ev["extras"]["extract"]["caption"] = "Price from"
+    assert "caption" not in _read_step(ev).extract
+
+
+@pytest.mark.parametrize("value,heading,kept", [
+    ("10", "Top 10 gainers", True), ("3 days", "Step 3 Delivery", True), ("₹5", "₹50 plans", True), ("3 days", "13 days left", True),
+    ("1234", "Order 1234", False), ("₹5,914", "Fares from 5914", False), ("4.5", "Rated 4.5", False), ("3 days", "Delivery in 3 days", False),
+])
+def test_words_beside_a_read_go_only_when_they_really_show_its_value(value, heading, kept):
+    ev = _priced_event(text=value, aria="")
+    ev["extras"]["section_heading"] = heading
+    ev["anchors"] = [{"element": heading, "relation": "above"}, {"element": "Cheapest", "relation": "above"}]
+    step = _read_step(ev)
+    fp = step.identity_bundle.fingerprint
+    assert fp.section_heading == (heading if kept else "")
+    assert fp.anchor_phrases == ([heading, "Cheapest"] if kept else ["Cheapest"])
+
+
+def test_a_read_never_loses_the_last_thing_it_is_recognised_by():
+    # A plain span has no role to compare: without its heading nothing could be scored and the read would always be refused.
+    ev = _priced_event(text="1234", aria="")
+    ev["target"].update({"role": "span", "attributes": {}})
+    ev["semantic"]["role"] = "span"
+    ev["extras"]["section_heading"] = "Order 1234"
+    assert _read_step(ev).identity_bundle.fingerprint.section_heading == "Order 1234"
+    ev["extras"]["section_heading"] = ""
+    ev["anchors"] = [{"element": "Order 1234", "relation": "above"}]
+    assert _read_step(ev).identity_bundle.fingerprint.anchor_phrases == ["Order 1234"]
+
+
+def test_a_name_that_is_not_the_value_still_finds_a_read():
+    assert _read_step(_priced_event(aria="Price")).identity_bundle.fingerprint.aria_label == "Price"
+    assert _read_step(_priced_event(aria="Total for order 77")).identity_bundle.fingerprint.aria_label == "Total for order 77"
+    assert _read_step(_priced_event(text="Approved", aria="Status 3")).identity_bundle.fingerprint.aria_label == "Status 3"
+
+
+@pytest.mark.parametrize("value,name,same", [
+    ("₹5,914", "5914 Indian rupees", True), ("$42.50", "42.5 dollars", True), ("₹1,00,000.00", "100000 rupees", True),
+    ("5 914 €", "5914 euros", True), ("2 h 10 min", "Total duration 2 hr 10 min.", True), ("4.5", "Rated 4.5 out of 5", True),
+    ("5,914", "15914 rupees", False), ("5,914", "Order 77", False), ("2 h 10 min", "Flight 10", False),
+    ("5,000", "5 seats", False), ("Approved", "Approved 3", False), ("4.5", "45 reviews", False),
+])
+def test_a_name_repeats_a_value_only_when_it_holds_all_its_numbers(value, name, same):
+    from conxa_compile.compiler.content_free_identity import repeats_value
+
+    assert repeats_value(name, value) is same
+
+
 def test_a_read_is_never_described_as_picking_or_opening_something():
     # BUG-05: reading the first result's name was worded "Pick one repository from the search results list".
     from conxa_compile.compiler.build import _prose_contradicts_action
