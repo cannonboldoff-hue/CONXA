@@ -6,7 +6,7 @@ const pageScripts = require("./page_scripts");
 const { resolve: resolveSignals, nameWords, sameName, liveName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
-const { fingerprintName, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
+const { fingerprintName, stripKeyboardShortcutTail, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
 const { ACT_AT_SCORE, normLabel } = require("./choice");
 const { interpolate } = require("./interpolate");
 const { parseDateInput } = require("./date_picker");
@@ -407,9 +407,17 @@ function recordedName(step, fp) {
   }
   const text = String(fp.inner_text || "").trim();
   const labelled = LABELLED_TAGS.has(String(fp.tag || "").toLowerCase()) || LABELLED_TAGS.has(String(fp.role || "").toLowerCase());
-  // Text too long to be a name still tells two elements apart when a recovery stage looks elsewhere for the recorded one.
-  // Not on the first try, which finds the recorded place: long text there is mostly data (a forecast, a mail row).
-  return !labelled && (text.length <= MAX_NAME_CHARS || step._recorded_signals) && !text.includes("{{") ? text : "";
+  // Text too long to be a name still tells two elements apart: when a recovery stage looks elsewhere for the recorded one,
+  // and always for a step that cannot be undone. Not on the first try of any other step, which finds the recorded place:
+  // long text there is mostly data (a forecast, a mail row).
+  return !labelled && (text.length <= MAX_NAME_CHARS || step._recorded_signals || step.destructive === true) && !text.includes("{{") ? text : "";
+}
+
+// The words a question about this step's element is asked, and its answer kept, under: long text included, as in the
+// recovery stage that asks.
+function askedName(step, inputs) {
+  const bundle = asObject(step.identity_bundle);
+  return recordedName({ ...step, _recorded_signals: asArray(bundle.signals) }, bundleFingerprint(bundle, interpolate, inputs));
 }
 
 // A date in words ("January 24, 2027", "24 Jan 2027"). The run's own date may stand where the recorded one was.
@@ -455,7 +463,7 @@ function nameDoubt(step, recordedFp, node, inputs) {
   const recorded = recordedName(step, recordedFp);
   const live = String(liveName(recordedFp, node)).trim();
   // The live words are read up to LIVE_TEXT_CHARS, so longer recorded ones are compared up to there too.
-  if (!recorded || !live || sameName(recorded.slice(0, LIVE_TEXT_CHARS), live) || sameButRunDate(recorded, live, inputs)) return null;
+  if (!recorded || !live || sameName(stripKeyboardShortcutTail(recorded.slice(0, LIVE_TEXT_CHARS)), live) || sameButRunDate(recorded, live, inputs)) return null;
   const chosen = step._element_answer || step._saved_element;
   if (chosen && sameName(chosen, live)) {
     if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;
@@ -652,7 +660,7 @@ async function resolveStep(page, step, inputs, scrollState) {
     }
     if (hits.length === 1) {
       appendRecoveryEvent({ event: "resolve", outcome: "found", signal: "person_named", ...frames });
-      if (!step._element_answer) step._element_note = `"${fingerprintName(recordedFp)}" is now "${chosenName}", as you chose.`;
+      if (!step._element_answer) step._element_note = `"${recordedName(step, recordedFp)}" is now "${chosenName}", as you chose.`;
       step._still_there = hits[0].stillThere || step._still_there;
       return hits[0];
     }
@@ -963,6 +971,7 @@ module.exports = {
   pinOnly,
   locatorCandidates,
   resolveStep,
+  askedName,
   landmarkRole,
   gateLocator,
   isFileInputStep,

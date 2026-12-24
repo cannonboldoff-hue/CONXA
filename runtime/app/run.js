@@ -34,7 +34,6 @@ const pickMemory = require("./pick_memory");
 const popupMemory = require("./popup_memory");
 const stepSkipMemory = require("./step_skip_memory");
 const { fingerprintName } = require("./accessible_name");
-const { bundleFingerprint } = require("./resolve_adapter");
 const { normLabel } = require("./choice");
 const pageStatus = require("./page_status");
 const { isSecretInput } = require("./redact");
@@ -70,6 +69,7 @@ const {
   gateLocator,
   validateOverrideSelector,
   resolveStep,
+  askedName,
   enumerateRows,
   splitListInput,
   readTableRows,
@@ -1138,7 +1138,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     step._element_answer = said;
   } else if (ctx.savedPicks && step.identity_bundle) {
     step._saved_element = pickMemory.recall(ctx.savedPicks, `${step.source_step_key || String(i)}@element`,
-      fingerprintName(bundleFingerprint(step.identity_bundle, interpolate, state.inputs)));
+      askedName(step, state.inputs));
   }
   // An alert the previous step left behind, which this step does not answer: the app spoke between steps.
   failOnUnexpectedAlert(ctx, state, step, i, step, null);

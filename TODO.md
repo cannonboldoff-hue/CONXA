@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 7 |
-| PILOT — P1 · Should fix | Before pilot | 33 |
+| PILOT — P1 · Should fix | Before pilot | 34 |
 | PILOT — P2 · Verify live & polish | Before pilot | 19 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 20 |
-| **Total** | | **102** |
+| **Total** | | **103** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -43,7 +43,7 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (33 items)
+## PILOT — P1: Should fix before the pilot (34 items)
 
 Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day plan the pilot needs, and the signing and legal items.
 
@@ -61,7 +61,8 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 - **[Teach] The recorder can miss that a page changed after Enter (EZ-95 rest).** S. 2026-12-19: the build now fills the missed move in from the next step's page and the test passes; why the recorder misses it is not found.
 - **[Teach] A link can lose its find-by-name signal (EZ-97 rest).** S. 2026-12-19: the saved page copy of the click was of the next page, so the build dropped the signal; the run still finds the link by its words.
 - **[Teach] Finishing a recording can overwrite a good sign-in of another app (EZ-96).** S-M. 2026-12-19: all apps in a group share one saved sign-in file, and it is replaced with the recording window's cookies once one app's check says ready, including apps whose check failed or was skipped (`handlers/session.py`). Read from code only; not shown to have caused the GitHub sign-out seen in the Easy pass.
-- **[Run] Some first tries still use an address without comparing the element with the recording (EZ-100).** S-M. Found 2026-12-24 while fixing MD-44, read from code only: an optional popup close (`handlers.js` `try_dismiss`) presses the first of several matches, a drag set by hand (`withLocatorPair`) and a choice option's own address refuse several matches but never score a single one. Also a first try that finds an element by its recorded place does not compare recorded words over 80 characters when no signal holds them. Also for the owner: when two equal buttons tie on the page and one is in an open dialog, the dialog retry takes that one, also for a step that cannot be undone.
+- **[Run] Some first tries still use an address without comparing the element with the recording (EZ-100).** S-M. Found 2026-12-24 while fixing MD-44, read from code only: an optional popup close (`handlers.js` `try_dismiss`) presses the first of several matches, a drag set by hand (`withLocatorPair`) and a choice option's own address refuse several matches but never score a single one. Also for the owner: when two equal buttons tie on the page and one is in an open dialog, the dialog retry takes that one, also for a step that cannot be undone.
+- **[Run] A different button in the same place is pressed when the recorded one is known only by long words (EZ-101).** S. Found 2026-12-24 in the MD-44 review. The recorder (`bridge.js::buildTextSelector`) and the build (`identity_bundle.py`) drop words over 80 characters, so in every new recording an element whose only name is long text has no address or name made of them. On its first try the run then finds the element by its place and never compares the words. Fixed for steps that cannot be undone: a mismatch stops the run. Open for the owner: do the same for ordinary steps? It would catch a wrong press, but it would also stop workflows whose long text is data that changes (a mail row, a forecast that is read).
 - **[Teach] A build can put the "can this be undone" answers on the wrong steps (EZ-99).** S. Found 2026-12-19 (R6): the model's answers were keyed to the neighbouring steps, so a harmless card click got none, was treated as cannot be undone, and its test could never confirm. Fixed in code 2026-12-24 with MD-36 (`docs/testing/18-MEDIUM-DEV-LOOP-LOG.md`): answers are tied to their step by code and a missing one is asked for once more. Left: the live retest.
 - **[Teach] Leftovers from 2026-12-18 (EZ-92).** S. A discarded recording's freed name is forgotten on restart, and two cards can share a name. Workflows built before the key-hint change may need a rebuild to match by name, and a name like "Settings (Tab)" is now cut.
 - **[Run] GitHub asks to verify by email at the delete press and the app only says the page did not respond (EZ-90).** S. 2026-12-18: the run should say the site wants you to confirm who you are, and hand over. Also 2026-12-18: the run should hand the person the live page to finish the check; today the browser closes and only a saved photo of it is left. A fresh sign-in from My applications did not get past it.

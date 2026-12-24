@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Long button names are now checked before a step that cannot be undone — 2026-12-24**
+Conxa did not compare a button's words when they were very long. If another button had taken its place, that one was pressed. For steps that cannot be undone, Conxa now compares the words and stops if they differ. Also, when you tell Conxa which item a long-named one has become, it now remembers your answer for the next run.
+— 2026-12-24
+
 **Conxa no longer presses a different link when the right one was renamed — 2026-12-24**
 A label was renamed on a test page, and Conxa pressed another link and said it had finished. Its first look had rightly refused that link, but a later retry pressed it without comparing it with the recording. Now every retry makes the same comparison as the first look. If the name changed, Conxa asks the person watching, or stops when nobody is. A second check found the same mistake was still possible for links and buttons with very long names, and that is closed too. This has not been tried again on the live site yet.
 — 2026-12-24

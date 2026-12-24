@@ -219,3 +219,46 @@ test("review: a plain element's short words, kept only in its signals, still tel
   assert.deepStrictEqual(await hits(page), []);
   await page.close();
 });
+
+// The normal case for a new recording: no signal is made of words over 80 characters, so only the fingerprint holds them.
+test("a step that cannot be undone compares the long recorded words on its first try too", async () => {
+  const { runPlan } = require("../../app/run");
+  const run = async (live, recorded, extra) => {
+    const page = await page_(`<h2>Reports</h2><button class=rec data-is=it>${live}</button>`);
+    const step = words("button", recorded, extra);
+    step.identity_bundle.signals.pop();
+    const error = await runPlan(page, [step], {}, 0, "long", { tracker: { emit() {} } }).then(() => null, (e) => e);
+    const pressed = await hits(page);
+    await page.close();
+    return { error, pressed };
+  };
+  const wrong = await run("Discard everything", LONG, { destructive: true });
+  assert.strictEqual(wrong.error && wrong.error.elementDoubt, true);
+  assert.deepStrictEqual(wrong.pressed, []);
+  // The recorded element, unchanged: also when its words end in a key hint, or are longer than the page reader keeps.
+  const cut = `${LONG} and in the following quarter as well`;
+  for (const [live, recorded] of [[LONG, LONG], [`${LONG} Ctrl+Enter`, `${LONG} Ctrl+Enter`], [cut, cut.slice(0, 120).trim()]]) {
+    assert.deepStrictEqual((await run(live, recorded, { destructive: true })).pressed, ["it"], recorded);
+  }
+  // A step that can be undone is left as it was (owner's decision pending).
+  assert.deepStrictEqual((await run("Discard everything", LONG)).pressed, ["it"]);
+});
+
+test("an answer kept for a long-named element is used by the next run", async () => {
+  const { runPlan } = require("../../app/run");
+  const pickMemory = require("../../app/pick_memory");
+  const step = () => {
+    const s = words("a", LONG);
+    s.identity_bundle.signals.pop();
+    s.selector = s.identity_bundle.signals[0].selector = "a.gone";
+    return s;
+  };
+  const page = await page_(`<h2>Reports</h2><p><a href="#o" data-is=other>Open client accounts</a></p>`);
+  const run = (savedPicks) => runPlan(page, [step()], {}, 0, "kept", { tracker: { emit() {} }, savedPicks });
+  const asked = await run({}).then(() => null, (e) => e);
+  assert.strictEqual(asked.doubt.recorded, LONG);
+  assert.deepStrictEqual(await hits(page), []);
+  await run({ [pickMemory.keyOf("0@element", asked.doubt.recorded)]: asked.doubt.candidates[0].name });
+  assert.deepStrictEqual(await hits(page), ["other"]);
+  await page.close();
+});
