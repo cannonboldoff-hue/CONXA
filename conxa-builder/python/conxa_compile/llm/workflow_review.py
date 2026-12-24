@@ -49,16 +49,18 @@ from conxa_compile.llm.llm_cache import cache_key, read_cached, write_cached
 from conxa_compile.llm.openapi_client import TRUNCATED_MARKER, infer_workflow_review
 from conxa_compile.llm.workflow_intent import _graph_from_raw
 from conxa_compile.llm.model_ledger import log as _log
-from conxa_compile.llm.workflow_semantics import _validate_effects, _validate_findings
+from conxa_compile.llm.workflow_semantics import _untied, _validate_effects, _validate_findings
 
 _NAMESPACE = "workflow_review"
 _CACHE_VERSION = 2
 # Bump when the review prompt in openapi_client.infer_workflow_review changes, so a fresh
 # recording after the change is not served an answer the old prompt produced.
-_PROMPT_VERSION = 10  # 10: group_steps; 9: the compile prompt now defines `effects` (it only listed the key); 8: also judges whether each step can be undone (effects); 7: 7: each step states its 0-based index; 6: reads the video's words, the understanding and each input's label, may be asked twice; 5: text only, no step screenshots; 4: also answers the description check and loop wording (BUILD-55)
+_PROMPT_VERSION = 11  # 11: effects carry the step's index, steps go by codes (step_codes.py); 10: group_steps; 9: the compile prompt now defines `effects` (it only listed the key); 8: also judges whether each step can be undone (effects); 7: 7: each step states its 0-based index; 6: reads the video's words, the understanding and each input's label, may be asked twice; 5: text only, no step screenshots; 4: also answers the description check and loop wording (BUILD-55)
 
 
 _RETRY_NOTE = "Your last reply could not be read. Return ONLY the JSON object described, nothing before or after it."
+_UNJUDGED_NOTE = ("Your last reply left out some effects entries or put them on the wrong step. Give exactly one entry for every "
+                  "step that needs one, with index and step_key copied from that same step.")
 
 
 def _empty(raw: dict[str, Any] | None) -> bool:
@@ -139,7 +141,7 @@ def _review_in_windows(
                 point = {**point, "step_index": point["step_index"] + start}
             merged["decision_points"].append(point)
         merged["suggestions"].extend(raw.get("suggestions") or [])
-        merged["effects"].extend(raw.get("effects") or [])
+        merged["effects"].extend(raw.get("effects") or [])   # index is the step's own whole-workflow one, as sent
         if first:
             merged.update(goal=raw.get("goal") or "", understanding=raw.get("understanding"),
                           loop_copy=raw.get("loop_copy") or [])
@@ -172,10 +174,42 @@ def _sidecar_write(sidecar: Path | None, key: str, raw: dict[str, Any]) -> None:
         pass  # a pin that can't be written is just a cache miss next time
 
 
-def _zero_based(raw: dict[str, Any], n: int) -> dict[str, Any]:
+def _unjudged(effects: list[dict[str, Any]], steps_context: list[dict[str, Any]]) -> set[str]:
+    """Keys of the steps left "not judged". A popup choice is not one: unsure never blocks it (EZ-42)."""
+    forks = {str(s.get("key") or "") for s in steps_context if s.get("action") == "outcome_fork"}
+    return {e["step_key"] for e in effects if e["reversible"] is None} - forks
+
+
+def _ask_for_missing_effects(
+    raw: dict[str, Any], steps_context: list[dict[str, Any]], call_kwargs: dict[str, Any],
+) -> dict[str, Any]:
+    """Ask once more when a step has no usable "can this be undone?" answer, and take from the second reply only the
+    answers for those steps. Never raises: the first reply is good, and losing it would lose its "cannot be undone"s."""
+    first = _validate_effects(raw.get("effects"), steps_context=steps_context)
+    missing = _unjudged(first, steps_context)
+    if not missing:
+        return raw
+    keys = [str(s.get("key") or "") for s in steps_context]
+    try:
+        again = infer_workflow_review(steps=steps_context, error_detail=[], retry=_UNJUDGED_NOTE, **call_kwargs) or {}
+    except Exception:  # noqa: BLE001 -- out of quota, blocked, no connection: those steps stay unsure
+        again = {}
+    again = _zero_based(again, len(keys), keys)
+    found = [e for e in _validate_effects(again.get("effects"), steps_context=steps_context)
+             if e["step_key"] in missing and e["reversible"] is not None]
+    # An untied answer stays in: a "cannot be undone" among them still counts against unanswered steps.
+    stray = [e for e in raw.get("effects") or [] if isinstance(e, dict) and _untied(e, keys)]
+    if any(e.get("reversible") is not True for e in stray) and all(e["reversible"] for e in found):
+        found = []   # the first reply said one of these cannot be undone; the second clearing them all does not settle it
+    kept = [e for e in first if e["reversible"] is not None]
+    return {**raw, "effects": [*kept, *found, *stray]}
+
+
+def _zero_based(raw: dict[str, Any], n: int, keys: list[str] | None = None) -> dict[str, Any]:
     """A reply that counted the steps from 1 (no step 0, and one step numbered past the last) is moved back by one.
     Left as it was, every description sat on the step after the one it describes (WF-3 Leg A: "Type a name into
-    the search box" on the select-all key). Anything else is left exactly as the model wrote it."""
+    the search box" on the select-all key). Its effects move too, but only when every one of them is one past the step
+    its key names: that is the same miscount and not a wrong key. Anything else is left exactly as the model wrote it."""
     idx = [int(s["index"]) for s in raw.get("steps") or [] if isinstance(s, dict) and isinstance(s.get("index"), int)]
     if not idx or 0 in idx or max(idx) != n:
         return raw
@@ -183,7 +217,12 @@ def _zero_based(raw: dict[str, Any], n: int) -> dict[str, Any]:
              for s in raw.get("steps") or []]
     points = [{**p, "step_index": p["step_index"] - 1} if isinstance(p, dict) and isinstance(p.get("step_index"), int) else p
               for p in raw.get("decision_points") or []]
-    return {**raw, "steps": steps, "decision_points": points}
+    out = {**raw, "steps": steps, "decision_points": points}
+    placed = [e for e in raw.get("effects") or [] if isinstance(e, dict) and isinstance(e.get("index"), int)]
+    if keys and placed and all(e["index"] >= 1 and keys[e["index"] - 1:e["index"]] == [str(e.get("step_key") or "").strip()]
+                               for e in placed):
+        out["effects"] = [{**e, "index": e["index"] - 1} if any(e is p for p in placed) else e for e in raw["effects"]]
+    return out
 
 
 def build_workflow_review(
@@ -256,6 +295,8 @@ def build_workflow_review(
         cached = _sidecar_read(sidecar, key)
     raw = cached
     missed = 0  # steps no window could review (see _review_in_windows)
+    unjudged = False  # a step has no usable "can this be undone?" answer, after asking twice
+    keys = [str(s.get("key") or "") for s in steps_context]
     if raw is None:
         call_kwargs = dict(
             page_urls=page_urls, sibling_bindings=sibling_bindings or {}, model=model,
@@ -275,6 +316,12 @@ def build_workflow_review(
             # the router itself could not be reached; a second try would only wait the same time again.
             _log(ledger, "shape", "unreadable_reply")
             raw = infer_workflow_review(steps=steps_context, error_detail=detail, retry=_RETRY_NOTE, **call_kwargs)
+        elif not _empty(raw):
+            # shortcut: not asked in windows, where unanswered steps stay unsure; add it if long workflows show gaps.
+            first = _zero_based(raw, len(keys), keys)
+            raw = _ask_for_missing_effects(first, steps_context, call_kwargs)
+            if raw is not first:
+                _log(ledger, "reference", "effects_asked_again")
         if error_detail is not None:
             error_detail.extend(detail)
         if not raw or (
@@ -284,7 +331,9 @@ def build_workflow_review(
         ):
             # Empty/failed response — do NOT cache, so the next compile retries.
             return WorkflowIntentGraph(), []
-        if not missed:  # a partly reviewed workflow is not pinned: the next compile tries the missing windows again
+        raw = _zero_based(raw, len(keys), keys)
+        unjudged = bool(_unjudged(_validate_effects(raw.get("effects"), steps_context=steps_context), steps_context))
+        if not missed and not unjudged:  # a partly reviewed workflow is not pinned: the next compile asks again
             write_cached(_NAMESPACE, key, raw, _CACHE_VERSION)
     understanding = raw.get("understanding") if isinstance(raw.get("understanding"), dict) else None
     if understanding is not None:
@@ -294,10 +343,10 @@ def build_workflow_review(
         extras_out.update(understanding=understanding, loop_copy=[r for r in raw.get("loop_copy") or [] if isinstance(r, dict)])
     # Pinned beside the recording, so a recompile replays this exact answer even if the shared
     # cache was cleared or the model has since changed its mind.
-    if not missed:
+    if not missed and not unjudged:
         _sidecar_write(sidecar, key, raw)
 
-    graph = _graph_from_raw(_zero_based(raw, len(steps_context)))
+    graph = _graph_from_raw(raw)
     # What each step does to the app's data, as the model judged it from the step's meaning (never from a word list).
     # Kept even when suggestions are switched off: it is a safety fact, not a suggestion.
     if extras_out is not None:

@@ -65,7 +65,6 @@ def test_effects_are_checked_before_they_are_kept():
     ctx = [{"key": "a#0", "action": "click"}, {"key": "b#0", "action": "scroll"}]
     out = _validate_effects([
         {"step_key": "a#0", "reversible": True, "kind": "opens", "confidence": 7, "reason": "x" * 500},
-        {"step_key": "a#0", "reversible": False},                    # a second answer for one step
         {"step_key": "b#0", "reversible": True},                      # a scroll is not judged
         {"step_key": "zzz", "reversible": True},                      # not a step of this workflow
         {"step_key": "a#0", "reversible": "yes"},                     # not a yes/no

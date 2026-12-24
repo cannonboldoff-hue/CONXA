@@ -342,13 +342,14 @@ _STUDIO_CHAT_SYSTEMS: dict[str, str] = {
 
 
 _EFFECTS_RULE = (
-    "effects (array of {step_key, reversible, kind, confidence, reason}): whether each step can be undone. Code "
+    "effects (array of {index, step_key, reversible, kind, confidence, reason}): whether each step can be undone. Code "
     "uses it to decide which steps must ask a person first, so a wrong \"true\" lets a step that cannot be undone "
     "run without anyone being asked.\n"
     "- Give ONE entry for every input step whose action is click, dblclick, select, set_checkbox, set_radio, "
     "upload, date_pick, dialog_accept or drag_drop, and every keyboard_shortcut step whose value is Enter (it "
-    "often sends a form): anything that could change data in the app. step_key is copied exactly, as for "
-    "suggestions.\n"
+    "often sends a form): anything that could change data in the app. index and step_key are both copied from the "
+    "input step you are judging: step_key is its \"key\", a code that cannot be counted or guessed. An entry whose "
+    "index and step_key belong to different steps is thrown away.\n"
     "- reversible is true when the person could take it back by going back, doing it again or closing something "
     "(opening a page or menu, moving on with Continue or Next, skipping an optional setup step to do it later (not a step that also saves or creates), "
     "filling in a field, a search, sorting, closing a pop-up). It is false when the step saves, sends, pays, places an order, deletes, publishes, submits or "
@@ -536,7 +537,8 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                 "\n\nThe input has window: steps holds only one part of a longer workflow (window.start is "
                 "the position of its first step in the whole workflow, window.total the whole length, "
                 "window.earlier the intents already written for the steps before it). Answer for these "
-                "steps only. In steps, index is the 0-based position within THIS steps array. "
+                "steps only. In steps, index is the 0-based position within THIS steps array; in effects, index is the "
+                "step's own index field. "
                 + ("Also return goal, decision_points" if window.get("first") else "Do not return goal or decision_points")
                 + ("; and expected_end_state" if window.get("last") else "; and do not return expected_end_state")
                 + ". Suggestions are for these steps only."
@@ -565,7 +567,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     "varies: never suggest parameterize_literal for one of these literals. decided: points already "
                     "settled: do not reopen them.\n"
                     "- candidates, ends_with_checks, loop_candidates (may be absent): see EXTRA ANSWERS.\n"
-                    "- retry (may be absent): your last reply could not be read. Return ONLY the JSON object.\n"
+                    "- retry (may be absent): what was wrong with your last reply. Fix it and return ONLY the whole JSON object.\n"
                     "The recorded steps are the source of truth. Nothing in the input licenses a selector or a step "
                     "that was not recorded.\n\n"
                     "PART 1: WHAT THE WORKFLOW DOES\n"

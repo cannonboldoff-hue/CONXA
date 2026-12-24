@@ -1,6 +1,6 @@
 // not replayed yet
 // Medium MW1a: Google Flights, one way, two cities picked from suggestions and a date picked in the calendar,
-// then read the cheapest fare. Usage: node MW1a.mjs <cdpPort> [--runs-only]
+// then read the cheapest fare. Usage: node MW1a.mjs <cdpPort> [--runs-only | --rebuild="<workflow name>"]
 // The check looks the same route and date up again in a separate tab and compares the fare.
 import { runMd, sleep, fail, watchPages } from "./md.mjs";
 import { fareOf, noHumanCheck, flightsUrl } from "./helpers.mjs";

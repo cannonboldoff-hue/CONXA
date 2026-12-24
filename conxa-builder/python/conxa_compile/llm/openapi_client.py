@@ -107,7 +107,19 @@ def _as_list(value: Any) -> list[Any]:
 
 def check_step_effects(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """``{ref: {"changes": "yes"|"no"|"unsure", "reason": str}}`` for compiler/second_opinion.py::check_effects.
-    Empty when the call fails, which the caller reads as "cannot be undone"."""
+    Empty when the call fails, which the caller reads as "cannot be undone". An answer that cannot be tied to one
+    press is "unsure": two answers for a press cancel each other, and an answer for a press that was not asked about
+    belongs to one that has none."""
     data = _call_llm_or_none("effect_check", {"task": "effect_check", "input": {"presses": items}},
                              settings.llm_vision_timeout_ms, error_detail=None)
-    return {str(a.get("ref")): a for a in _as_list((data or {}).get("answers")) if isinstance(a, dict)}
+    asked = {str(i["ref"]) for i in items}
+    unsure = {"changes": "unsure", "reason": "the answer could not be matched to this step"}
+    out: dict[str, dict[str, Any]] = {}
+    stray = False
+    for a in _as_list((data or {}).get("answers")):
+        if not isinstance(a, dict):
+            continue
+        ref = str(a.get("ref"))
+        stray = stray or ref not in asked
+        out[ref] = unsure if ref in out else a
+    return {**{ref: unsure for ref in asked if stray}, **{ref: a for ref, a in out.items() if ref in asked}}

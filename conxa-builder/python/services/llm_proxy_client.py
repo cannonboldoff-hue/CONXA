@@ -174,6 +174,7 @@ class LLMProxyClient:
                error_detail: list[str] | None, on_delta: Callable[[str], None] | None = None) -> dict[str, Any] | None:
         """One question to the model. A practice demo with stored answers (conxa_compile/practice) is answered
         from them and never leaves this machine; a streamed chat reply is never stored."""
+        from conxa_compile.llm import step_codes
         from conxa_compile.practice import replay
 
         if self._blocked:
@@ -183,7 +184,8 @@ class LLMProxyClient:
         stored = replay.take(task, payload)
         if stored is not None:
             return stored
-        reply = self._post(kind, task, payload, timeout_ms, error_detail=error_detail)
+        coded, names = step_codes.encode(task, payload)
+        reply = step_codes.decode(task, self._post(kind, task, coded, timeout_ms, error_detail=error_detail), names)
         replay.capture(task, payload, reply)
         return reply
 

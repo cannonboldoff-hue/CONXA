@@ -71,7 +71,7 @@ def _fake(calls, *, cut_over=None, cut_key=None):
             k["error_detail"].append(TRUNCATED_MARKER)
             return None
         raw = {"steps": [{"index": i, "intent": f"do {s['key']}", "intent_token": "x"} for i, s in enumerate(chunk)],
-               "suggestions": []}
+               "effects": [{"step_key": s["key"], "reversible": True, "confidence": 0.9} for s in chunk], "suggestions": []}
         if window is None or window["first"]:
             raw["goal"] = "The goal"
         if window is None or window["last"]:

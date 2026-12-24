@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa no longer mixes up which step its "can this be undone" answers belong to — 2026-12-24**
+While building a workflow, the AI is asked which steps can be undone. It sometimes numbered the steps wrongly, so its answers landed on the wrong ones, and a harmless "Done" button on a calendar blocked approval. Now each answer must clearly belong to its own step, and Conxa asks once more when one is missing. An answer that cannot be matched counts as "cannot be undone", so a real send or delete is never treated as harmless by mistake. Workflows blocked by this need to be built again.
+— 2026-12-24
+
+**The flight search retest found one more block — 2026-12-24**
+The two earlier wrong stops did not come back and the test passed. Approving was then blocked, because Conxa wrongly thought closing the calendar could not be undone and asked for proof. This is logged to be fixed; nothing changed in the product yet.
+— 2026-12-24
+
 **Two wrong stops in the flight search are fixed — 2026-12-24**
 The flight search stopped after "Search" because Conxa had learned a harmless "Page loaded." notice as an error message. It now ignores such notices when the recorded step simply opened the next page. It also gave up on the calendar's "Done" button when a slow page had not yet shown the chosen date on it; now it waits up to 20 seconds and still presses only when the right date is there. The flight search must be built again before it is tested.
 — 2026-12-24

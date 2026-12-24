@@ -83,7 +83,8 @@ def test_a_second_opinion_is_pinned_beside_the_recording_and_replayed_without_th
     from conxa_compile.llm import workflow_review
 
     calls: list[int] = []
-    raw = {"goal": "Do the thing", "steps": [], "decision_points": [], "expected_end_state": {}, "suggestions": []}
+    raw = {"goal": "Do the thing", "steps": [], "decision_points": [], "expected_end_state": {}, "suggestions": [],
+           "effects": [{"step_key": "k1", "reversible": True, "confidence": 0.9}]}
     monkeypatch.setattr(workflow_review, "infer_workflow_review", lambda **k: calls.append(1) or raw)
     monkeypatch.setattr(workflow_review, "read_cached", lambda *a, **k: None)   # the shared cache was cleared
     monkeypatch.setattr(workflow_review, "write_cached", lambda *a, **k: None)

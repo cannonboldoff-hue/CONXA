@@ -309,6 +309,12 @@ def _presses_enter(value: Any) -> bool:
     return str(value or "").split("+")[-1].strip().lower() == "enter"
 
 
+def _untied(item: dict[str, Any], keys: list[str]) -> bool:
+    """True when an answer names no step, or its place and its key name different ones."""
+    key, index = str(item.get("step_key") or "").strip(), item.get("index")
+    return key not in keys or (index is not None and index != keys.index(key))
+
+
 def _validate_effects(
     raw_effects: Any,
     *,
@@ -317,7 +323,11 @@ def _validate_effects(
 ) -> list[dict[str, Any]]:
     """One judgement per step key at most, only for a step that can change data. A step the model left out (or
     answered unusably) gets an explicit "not judged" entry: without one the older word lists would call it
-    reversible, and WF-9 re-clicked a send button 7 times on that."""
+    reversible, and WF-9 re-clicked a send button 7 times on that.
+
+    A "can be undone" counts only when it is tied to one step (MD-36): the index it states, if any, is that step's
+    own, and it is the only answer for it. A "cannot be undone" is kept however badly it is tied; an untied one also
+    leaves every unanswered step "not judged", fields included, because it may be about any of them."""
     if not isinstance(raw_effects, list):
         raw_effects = []
     actions = {str(s.get("key") or ""): str(s.get("action") or "").lower() for s in steps_context}
@@ -325,16 +335,21 @@ def _validate_effects(
     keyed = {str(s.get("key") or "") for s in steps_context
              if actions[str(s.get("key") or "")] == "drag_drop"
              or (actions[str(s.get("key") or "")] == "keyboard_shortcut" and _presses_enter(s.get("value")))}
+    keys = list(actions)
     out: dict[str, dict[str, Any]] = {}
+    twice: set[str] = set()
+    stray_no = False
     for item in raw_effects:
         if not isinstance(item, dict):
             _log(report, "shape", "malformed_item", type(item).__name__)
             continue
         key = str(item.get("step_key") or "").strip()
+        untied = _untied(item, keys)
+        stray_no = stray_no or (untied and item.get("reversible") is not True)
         if key not in actions:
             _log(report, "reference", "unknown_step_key", key)
             continue
-        if (actions[key] not in _JUDGED_ACTIONS and key not in keyed) or key in out:
+        if actions[key] not in _JUDGED_ACTIONS and key not in keyed:
             continue
         reversible = item.get("reversible")
         kind = str(item.get("kind") or "other").strip()
@@ -345,6 +360,14 @@ def _validate_effects(
         if not isinstance(reversible, bool):
             _log(report, "shape", "bad_effect", key)
             continue
+        if reversible and untied:
+            _log(report, "reference", "untied_effect", key)
+            continue
+        if key in out:
+            twice.add(key)
+            _log(report, "reference", "answered_twice", key)
+            if reversible or not out[key]["reversible"]:
+                continue
         out[key] = {
             "step_key": key,
             "reversible": reversible,
@@ -352,9 +375,11 @@ def _validate_effects(
             "confidence": round(confidence, 2),
             "reason": str(item.get("reason") or "")[:200],
         }
+    out = {k: v for k, v in out.items() if k not in twice or not v["reversible"]}
     for key, action in actions.items():
         # A date pick, radio, checkbox or select only fills a field, like typing: an unanswered one is not "cannot be
         # undone" (an answer is still kept). Clicks stay covered.
-        if action in _JUDGED_ACTIONS and action not in _FILL_ONLY_ACTIONS and key not in out:
+        if key not in out and (action in _JUDGED_ACTIONS or key in keyed) \
+                and (stray_no or (action in _JUDGED_ACTIONS and action not in _FILL_ONLY_ACTIONS)):
             out[key] = {"step_key": key, "reversible": None, "kind": "other", "confidence": 0.0, "reason": "not judged"}
     return list(out.values())

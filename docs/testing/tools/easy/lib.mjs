@@ -193,6 +193,21 @@ export async function connect(port) {
     await sleep(1000);
   }
 
+  // Press "Build again" on an existing workflow and wait for the new build (no new recording).
+  async function rebuild(name) {
+    shown();
+    await studio.getByText("Builder", { exact: true }).first().click();
+    await sleep(1000);
+    await studio.getByText(name, { exact: true }).first().click();
+    await sleep(5000);
+    const again = studio.locator("button:visible").filter({ hasText: /^\s*Build again\s*$/ });
+    await again.last().click();
+    // The button goes away while the build runs and comes back when it is over. Old "Test it" cards stay in the chat.
+    await until("the rebuild to start", 30000, async () => !(await again.count()));
+    console.log("  pressed: Build again");
+    await until("the rebuild to end", 900000, async () => (await again.count()) || (await studio.locator("ul[role=radiogroup]:visible").count()));
+  }
+
   // Answer every card: `choices` are option texts to pick (string or RegExp), `proof` answers "How can we tell it worked?".
   // `prefilled`: options to tick on "already filled these in" (default none). `vary`: what to tick on "different every time" (default all).
   // `untick`: take off any pre-ticked words on "How can we tell it worked?" before typing (EZ-82).
@@ -287,11 +302,14 @@ export async function connect(port) {
       await button("Run test").waitFor({ timeout: 60000 });
       await studio.getByLabel(label).last().fill(value);
     }
+    const tests = async () => (await text()).match(/Test inputs\s*·/g)?.length || 0;
+    const before = await tests();
     await button("Run test").click();
     await until("the test result", 300000, async () => {
       await goAhead();
       await whichOne();
-      // Only the newest card: an older failed or passed test stays in the chat.
+      // Only the newest card: an older failed or passed test stays in the chat, and shows until the new one arrives.
+      if (await tests() <= before) return false;
       const t = (await text()).split("Test inputs").pop().replace(/Latest test failed/g, ""); // the status line under the chat
       const blocked = /Test failed|didn.t finish|couldn.t run|didn.t start/i.test(t) && blockedBy({ message: t.replace(/isn.t showing/, "is not showing") });
       if (blocked) throw new Blocked(blocked);
@@ -389,7 +407,7 @@ export async function connect(port) {
     });
   }
 
-  return { browser, studio, recPage, text, button, waitText, go, front, checkBlocked, realClick, type, key, markVaries, startRecording, address, answerQuestions, testAndApprove, runOnce, siteTab };
+  return { browser, studio, recPage, text, button, waitText, go, front, checkBlocked, realClick, type, key, markVaries, startRecording, address, rebuild, answerQuestions, testAndApprove, runOnce, siteTab };
 }
 
 /** The runtime's own record (recovery.log) of the runs of `name` since `since`. */
@@ -516,7 +534,8 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
   const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const flag = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split("=")[1];
-  const name = runsOnly ? state[reuse || id] || approvedName : `${prefix}-${flag("tag") ? `${flag("tag")}-` : ""}${id} ${title} ${stamp}`;
+  const again = flag("rebuild"); // --rebuild="<workflow name>": Build again instead of recording
+  const name = again ? again : runsOnly ? state[reuse || id] || approvedName : `${prefix}-${flag("tag") ? `${flag("tag")}-` : ""}${id} ${title} ${stamp}`;
   const folder = path.join(os.homedir(), "Downloads/Conxa", name);
   const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => fs.statSync(path.join(folder, f)).isFile()) : []);
   let app, verdict = "PASS", note = "";
@@ -529,9 +548,12 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
     }
     app = await connect(port);
     if (!runsOnly) {
-      await app.startRecording(name);
-      await record(app, stamp);
-      await app.button("Finish and save").click();
+      if (again) await app.rebuild(name);
+      else {
+        await app.startRecording(name);
+        await record(app, stamp);
+        await app.button("Finish and save").click();
+      }
       await app.answerQuestions({ choices, proof, prefilled, vary, untick });
       await app.testAndApprove(testInputs?.(stamp));
       fs.writeFileSync(stateFile, JSON.stringify({ ...state, [id]: name }, null, 1));
