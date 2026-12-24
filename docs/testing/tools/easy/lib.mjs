@@ -315,7 +315,7 @@ export async function connect(port) {
   }
 
   // testInputs: [[labelRegExp, value], ...] typed over the recorded values, for tasks that cannot repeat them.
-  async function testAndApprove(testInputs = []) {
+  async function testAndApprove(testInputs = [], testWait = 300000) {
     shown();
     // The first press of "Test it" sometimes opens nothing (MD-02 family): press again, up to three times.
     for (let press = 1; press <= 3; press++) {
@@ -331,7 +331,7 @@ export async function connect(port) {
     const tests = async () => (await text()).match(/Test inputs\s*·/g)?.length || 0;
     const before = await tests();
     await button("Run test").click();
-    await until("the test result", 300000, async () => {
+    await until("the test result", testWait, async () => {
       await goAhead();
       await whichOne();
       // Only the newest card: an older failed or passed test stays in the chat, and shows until the new one arrives.
@@ -555,7 +555,7 @@ export function outputRows(entry) {
  * listRun(app, name, stamp): replaces the runs with one list run (Medium M3 cases) and resolves with the rows that ran.
  * Recovery cases: reuse: "W7" runs that case's approved workflow (never records); recovery: true allows repairs without AI.
  */
-export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, expectStop, listRun, built, runs = 3, reuse, recovery, stateFile = STATE, prefix = "QA-EZ" }) {
+export async function runCase({ id, title, approvedName, choices, proof, prefilled, vary, untick, record, check, inputs, testInputs, beforeRun, cleanup, testWait, expectStop, listRun, built, runs = 3, reuse, recovery, stateFile = STATE, prefix = "QA-EZ" }) {
   const port = process.argv[2];
   const runsOnly = !!reuse || process.argv.includes("--runs-only");
   const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
@@ -585,7 +585,7 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
       }
       await app.answerQuestions({ choices, proof, prefilled, vary, untick });
       await built?.(app, name); // the fresh build, before it is tested
-      await app.testAndApprove(testInputs?.(stamp));
+      await app.testAndApprove(testInputs?.(stamp), testWait);
       fs.writeFileSync(stateFile, JSON.stringify({ ...state, [id]: name }, null, 1));
     }
     const since = Date.now();

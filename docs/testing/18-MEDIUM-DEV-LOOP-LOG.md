@@ -26,8 +26,8 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 | MR1b | "Phone" becomes "Phone number" | Salesforce | Salesforce | PASS (2026-12-23 batch 3: base run passed; the tester renamed the field label; unwatched stopped and watched asked, score 0.77; "Phone" put back) | 2 | MD-32 (seen once) |
 | MR1c | "Story points" becomes "Story point estimate" (own field `QA-MD Story points`) | Jira Cloud | Jira | PASS (2026-12-23 batch 3: base run passed; the tester renamed the field; unwatched stopped and watched asked, score 0.57; name put back) | 5 | MD-16 (not seen again) |
 | MR2a | "Yes, definitely" becomes "Yes, absolutely" | Google Forms (throwaway form `QA-MD-MR2a`) | Google | PASS (2026-12-24 batch 8: unwatched run stopped with nothing clicked, watched run asked with "Yes, absolutely" first and "None of these"; option put back; no AI; run part replayed) | 2 | MD-33 |
-| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | BLOCKED (2026-12-24 batch 18, build `f29b3bb3`: no verdict, the case did not start. The script could not press "New workflow" because a GitHub tab left open by the MR2c run kept the app's sidebar collapsed. Nothing was recorded or changed in Salesforce. The tab is closed now. Not tried again) | 4 |  |
-| MR2c | "good first issue" becomes "good-first-issue", unwatched (own label `QA-MD-good first issue`) | GitHub | GitHub | FAIL (2026-12-24 batch 18, build `f29b3bb3`: the runtime behaved right. Unwatched run stopped at score 0.78, nothing clicked. Watched run asked, with the new name and "None of these", nothing clicked. But the chat that started it showed no question (MD-46), so the script timed out. Label put back) | 2 | MD-44 (seen fixed), MD-46, MD-19, MD-01 |
+| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | BLOCKED (2026-12-24 batch 21, build `dffa6ccc`: no verdict, no run against the changed stage. The recording and build worked. The test took about 9 minutes and the script stopped waiting after 5 (MD-47). The script also answered "Yes, ask someone to approve it first" to a reworded question, so this build could not have been scheduled. Test ended with nothing sent. Stage not touched. One try) | 4 |  |
+| MR2c | "good first issue" becomes "good-first-issue", unwatched (own label `QA-MD-good first issue`) | GitHub | GitHub | PASS (2026-12-24 batch 20, build `dffa6ccc`, `--runs-only`: unwatched run stopped at score 0.78, nothing clicked. Watched run asked in the chat that started it, offering the new name and "None of these", nothing clicked (MD-46 seen fixed). No AI. Label put back) | 2 | MD-44 (seen fixed), MD-46, MD-19, MD-01 |
 | MR3a | Session ends mid run | GitHub | GitHub | BLOCKED (2026-12-24 batch 17, build `6e0acf22`: no verdict. The script deleted 17 GitHub cookies, then two matching requests confused its own break counter; the run failed at step 1, "page didn't respond" after 100 s, nothing typed, no sign-in page shown. Script fixed, not rerun) | 2 | |
 | MR3b | Session ends after a short idle | Salesforce | Salesforce | BLOCKED (2026-12-24 batch 16, build `6e0acf22`: after 17 idle minutes with a 15-minute timeout the run still finished signed in, so the sign-in never ran out; timeout put back to "2 hours") | 2 |  |
 | MR3c | Signed out by another tab | Google | Google | FAIL (2026-12-24 batch 17, build `6e0acf22`: base recording's test failed at the Responses tab click, "Couldn't confirm it worked"; the sign-out break was not run, Google stays signed in; no AI run) | 2 | MD-45 |
@@ -772,10 +772,51 @@ Created and changed in batch 3: Jira tickets `QA-MD-MR1c ...` (KAN-97 to KAN-100
 - Plan and fix: the backend already creates the new card, so it now says which one (`item_id` from `run_chat_open` and `run_chat`). The screen starts that request and no other, only when it is on screen, is the newest and has not run (`lib/thread.ts::requestToStart`). The pending start is used up once, also with "Auto approve" off. A typed chat message uses the same rule, because a failed reload had the same fault there. If the reload fails, nothing starts and the person presses.
 - Tests: `thread.test.mjs` "only the request just made is started" (failed first on the old rule), and the two `item_id` checks in `test_chat_store_local.py`. In the running app, with the run start replaced by a recorder: the new screen started the new request for a workflow with no input, and nothing for the one with an empty input.
 - Limit of that check: the new card's id was handed to the screen by the check itself, because the running backend is older than the fix. Restart the app before the retest; until then "Run" opens the card but does not start it by itself.
-- Status: fixed in code 2026-12-24, not retested live (MR2c).
+- Status: fixed in code 2026-12-24. Seen fixed live 2026-12-24 (batch 20, build `dffa6ccc`, MR2c).
 
 ## Batch 18 (2026-12-24, build `f29b3bb3`, MR2c, `--runs-only`)
 
 - Result in the case table. The base scheduled run and base watched run on the unchanged label passed with no AI. The label was renamed and put back. The waiting run was stopped afterwards. MD-46 is new.
 - MR3c and MR3a were not run (the owner said they had tested the remaining cases by hand). `MR3c.mjs` now expects "Link to Sheets" instead of "Accepting responses" (MD-45); this has not been replayed.
 - MR2b: one try, stopped before it recorded anything (test setup, not a product fault). See the case table. Evidence: `evidence/MD-DEV/MR2b-b18.log`, `MR2b-b18-start.png`.
+
+## Batch 20 (2026-12-24, build `dffa6ccc`, MR2c `--runs-only`, then MR2b with a new recording)
+
+- MR2c PASS. The chat already held earlier finished run cards, so the MD-46 condition was there. The picture of the question itself was not saved; `MR2c-b20-chat.png` shows the chat afterwards with "You chose none of these". Evidence: `evidence/MD-DEV/MR2c-b20.log`, `MR2c-b20-chat.png`.
+- MR2b BLOCKED (test setup, no new bug). See the case table. The script failed at "Changes each run?" because no typed value had been recorded. Evidence: `evidence/MD-DEV/MR2b-b20.log`, `MR2b-b20-recording.png`; dev session `b81b3fc5-d2f1-493c-a365-6e62c27bb2b4` (`recorder_diag.json`, `capture_gaps`).
+- Before the runs: no schedule, one app tab, the label read "QA-MD-good first issue". A stopped tester run had left logs `MR2c-b19.log` and `MR2b-b19.log` (both script failures, no verdict).
+- Left behind in the dev app: the unrecorded workflow and chat `QA-MD-MR2b opportunity stage renamed 20261224150353`, and `... 20261224144552` from the stopped run. No schedule. After the runs, My applications showed "Could not confirm the sign-in" for GitHub and Salesforce.
+
+### MD-47 A test took about 9 minutes, most of it before the first step
+
+- Happened: batch 21, MR2b. Test pressed 15:22:06 UTC. The test runner started only at 15:28:22, loaded its 220 workflows until 15:29:21, checked five saved sign-ins until 15:30:37, ran the first step at 15:30:39 and reached the "confirm before" step at 15:31:15. All that time the card said the test was running.
+- Evidence: dev sandbox `data/logs/runtime.log`, run `r_my1pw49d_4f1u5`; `evidence/MD-DEV/MR2b-b21.log`.
+- Where the time went (from the chat's own times, file creation times in the test copy, the engine's start time and `runtime.log`; UTC, seconds):
+
+  | Part | From | Took |
+  |---|---|---|
+  | Build the test copy of this workflow | 15:22:06 | 40 |
+  | New engine version copied in (first test after an engine build) | 15:22:46 | 26 |
+  | **All 220 workflows copied again, and their links remade** | 15:23:11 | **237** |
+  | Last preparation, engine program started | 15:27:08 | 6 |
+  | Engine program started, first log line | 15:27:14 | 68 |
+  | Engine reads its 220 workflows (4 to 23 on the 14 tests before) and gets ready | 15:28:22 | 62 |
+  | Browser start and one sign-in check, Salesforce only (1 to 10 on the 14 tests before) | 15:29:25 | 73 |
+  | Steps up to "confirm before" | 15:30:39 | 37 |
+
+- Cause, product fault: every test copied every workflow of the company again (`conxa_runtime.py::sync_skill_pack`), although only the tested one had changed. Also, on Windows a correct "current" link never counted as correct (`_ensure_junction`), so all 220 were deleted and remade, two small programs each. The cost grows with the number of workflows.
+- Cause, this computer: everything else was also slow that time. The 44 tests before it reached their first step in 24 to 122 seconds with 182 to 219 workflows; this one took 513. When looked at 45 minutes later the disk queue was 13 to 26 with other work running. What loaded the computer at 15:22 was not recorded, so that part is not proven. No AI call is in this path.
+- Not logged anywhere: the "(t+…s)" times the app makes for each part of the preparation go only to the screen and are not kept. The 68 seconds before the first log line cannot be split further.
+- Plan and fix: copy a workflow only when its files differ from the staged ones (`_same_files`: same file names, then size and time, else content). Ask Windows whether the link leads to the right folder instead of comparing the text of its address. A copy that lost, gained or changed a file is still made whole again.
+- Tests: `test_conxa_runtime.py` `test_re_sync_copies_only_what_changed` and `test_a_correct_current_link_is_left_alone` (both failed first). Measured with this computer's 220 workflows in a temporary folder: a repeat took 20 to 32 seconds before, 0.5 to 1.1 after. All 925 staged files matched the source after the batch 21 run, so the engine does not change them.
+- Not changed: the engine start, reading the 220 workflows and the browser start. They were slow only when the computer was.
+- `MR2b.mjs` now waits 10 minutes for the test result (`testWait`; every other script keeps 5), because the parts not fixed took over 5 minutes that evening.
+- Status: fixed in code 2026-12-24, not seen live. Restart the app before the retest.
+
+## Batch 21 (2026-12-24, build `dffa6ccc`, MR2b with a new recording)
+
+- Why batch 20 failed: a late Salesforce advert ("Try the new Field Service Setup") covered the page. Its backdrop took the first click and the second click hit its "Dismiss" button. `MR2b.mjs` now waits, closes the advert with a script click (which the build drops) and checks the field is on top before each click. The advert did not come back, so that part is not exercised.
+- Salesforce "Check" under My applications: signed in.
+- MR2b BLOCKED (see the case table). After the run `MR2b.mjs` also learned the new answer "No, go ahead without asking"; not replayed. The 5 minute wait for a test result (`tools/easy/lib.mjs`) was not changed.
+- The parked test was ended with "End the test here" (nothing sent). The recording's opportunity was deleted by the script.
+- Deleted for good in the dev app: `QA-MD-MR2b ... 20261224150353` and `... 20261224144552`. Left behind: `QA-MD-MR2b opportunity stage renamed 20261224151345` (not approved), and the ended test's Salesforce page in the app's browser panel. No schedule. The app sidebar said "Couldn't reach the cloud".

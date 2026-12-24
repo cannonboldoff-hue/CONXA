@@ -132,32 +132,59 @@ async function rename(broken) {
 
 const found = (words) => deals(async (page) => (await (await dealRows(page, words)).allInnerTexts()).map((t) => t.replace(/\s+/g, " ")));
 
+/**
+ * Waits until the target is really on top. A Salesforce advert ("Try the new Field Service Setup") can open late over the
+ * form and takes the mouse (2026-12-24); it is closed by a script click, which the build drops.
+ */
+async function uncovered(page, target) {
+  for (let n = 0; n < 60; n++) {
+    const advert = page.getByRole("button", { name: "Dismiss" }).locator("visible=true").first();
+    if (await advert.count()) await advert.evaluate((el) => el.click()).catch(() => {});
+    else if (await target.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      let root = document, at;
+      for (;;) {
+        const next = root.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        if (!next || next === at) break;
+        at = next;
+        if (!at.shadowRoot) break;
+        root = at.shadowRoot;
+      }
+      return el === at || el.contains(at);
+    }).catch(() => false)) return target;
+    await sleep(1000);
+  }
+  return fail("setup: something on the page is covering the field");
+}
+
 const spec = {
   id: "MR2b",
   title: "opportunity stage renamed",
   approvedName: "QA-MD-MR2b opportunity stage renamed",
-  choices: ["No, just do it", "Always the same date", "The same date every time", /^Always this/i, /^Yes\b/i, "Different every time", /^No, that only happened once/i, /^No, always/i, /^Stop and show an error/i, /^Stop\b/i],
+  choices: ["No, just do it", /^No, go ahead without asking/i, "Always the same date", "The same date every time", /^Always this/i, /^Yes\b/i, "Different every time", /^No, that only happened once/i, /^No, always/i, /^Stop and show an error/i, /^Stop\b/i],
   vary: [/name/i],
   proof: "Mark Stage as Complete", // only on the saved opportunity's page
   recovery: true,
+  testWait: 600000, // MD-47: on a busy computer the start alone took over 5 minutes
   testInputs: () => values("test"),
   async record(app) {
     await app.address(`${ORG}/lightning/o/Opportunity/new`);
     const page = app.recPage();
     const box = (field) => page.locator(`input[name="${field}"]`).locator("visible=true").first();
     await box("Name").waitFor({ timeout: 60000 });
-    await sleep(3000);
-    await app.realClick(box("Name"));
+    await sleep(15000); // the advert opens some seconds after the form
+    await app.realClick(await uncovered(page, box("Name")));
     await app.type(deal("rec"));
+    if ((await box("Name").inputValue()) !== deal("rec")) fail("setup: the name did not reach its box");
     // The box says which date format this org reads ("Format: 12/31/2024").
     const hint = (await page.locator("body").innerText()).match(/Format:\s*(\d{1,2})[/.-](\d{1,2})[/.-]\d{4}/);
-    await app.realClick(box("CloseDate"));
+    await app.realClick(await uncovered(page, box("CloseDate")));
     await app.type(hint && Number(hint[1]) > 12 ? "28/12/2026" : "12/28/2026");
     await app.markVaries(deal("rec"));
-    await app.realClick(page.getByRole("combobox", { name: "Stage" }).first());
+    await app.realClick(await uncovered(page, page.getByRole("combobox", { name: "Stage" }).first()));
     await sleep(1500);
     await app.realClick(page.getByRole("option", { name: "Prospecting", exact: true }).first());
-    await app.realClick(page.locator('button[name="SaveEdit"]'));
+    await app.realClick(await uncovered(page, page.locator('button[name="SaveEdit"]')));
     for (let n = 0; n < 45 && /\/Opportunity\/new/.test(page.url()); n++) await sleep(1000);
     await sleep(8000);
     if (/\/Opportunity\/new/.test(page.url())) fail("setup: Save left the new-opportunity form open");

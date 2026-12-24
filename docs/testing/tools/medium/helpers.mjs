@@ -340,7 +340,7 @@ export async function runScheduled(app, name, inputs) {
   await studio.getByLabel("How often").selectOption("once");
   await studio.getByLabel("Day", { exact: true }).fill(new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10));
   await studio.getByRole("button", { name: "Save schedule" }).click();
-  await rows().first().waitFor({ timeout: 60000 });
+  await rows().first().waitFor({ timeout: 180000 }); // the first save after a start takes over a minute (MR2c, batch 19)
   try {
     const since = Date.now() / 1000 - 5;
     await rows().first().getByRole("button", { name: "Run now" }).click();

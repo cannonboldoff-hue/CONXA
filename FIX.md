@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Testing a workflow gets ready faster when you have many workflows — 2026-12-24**
+Before each test, Conxa copied every workflow your company has, even though only one had changed. With 220 workflows on a busy computer this took about four minutes, while the screen only said the test was running. Now Conxa copies only what changed, which took about a second when measured. A test can still start slowly when the computer is very busy with other work. This has not been tried in a full live test yet.
+— 2026-12-24
+
 **Pressing Run now starts the run you just asked for — 2026-12-24**
 If you had already opened a workflow's chat and pressed Run again in My workflows, Conxa could start your earlier request instead of the new one. It could reuse the old values, and any question from that run did not show in the chat. Now Conxa starts only the request you just made, and waits for you if something still has to be filled in. This has not been tried in a full live run yet.
 — 2026-12-24

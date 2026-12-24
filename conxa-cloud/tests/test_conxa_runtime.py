@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -351,6 +352,65 @@ class TestSyncSkillPack:
         slug_dir = runtime_dir / "skill-packs" / "acme" / "_default" / "make-widget"
         assert not (slug_dir / "v0.1.0").exists()
         assert (slug_dir / "current").resolve() == (slug_dir / "v0.2.0").resolve()
+
+    def test_re_sync_copies_only_what_changed(self, tmp_path: Path) -> None:
+        """MD-47: every test copied all 220 workflows again. Only the one that differs is copied, and a staged copy
+        that lost, gained or changed a file is always made whole again."""
+        from conxa_compile import conxa_runtime as cr
+
+        source = tmp_path / "src"
+        slugs = ["same", "edited", "lost", "extra", "damaged", "dropped"]
+        for slug in slugs:
+            folder = source / "_default" / slug
+            (folder / "sub").mkdir(parents=True)
+            (folder / "manifest.json").write_text('{"version":"1"}', encoding="utf-8")
+            (folder / "execution.json").write_text("[1]", encoding="utf-8")
+            (folder / "sub" / "a.json").write_text("a", encoding="utf-8")
+        (source / "pack.json").write_text(json.dumps({"skills": slugs}), encoding="utf-8")
+        runtime_dir = tmp_path / "rt"
+        cr.sync_skill_pack("acme", source, runtime_dir, data_dir=tmp_path / "data")
+
+        staged = runtime_dir / "skill-packs" / "acme" / "_default"
+        (source / "_default" / "edited" / "execution.json").write_text("[2]", encoding="utf-8")  # same size
+        os.utime(source / "_default" / "edited" / "execution.json", (1, 1))
+        (staged / "lost" / "v1" / "sub" / "a.json").unlink()
+        (staged / "extra" / "v1" / "old.json").write_text("x", encoding="utf-8")
+        (staged / "damaged" / "v1" / "execution.json").write_text("", encoding="utf-8")
+        (source / "_default" / "dropped" / "sub" / "a.json").unlink()
+
+        copied: list[str] = []
+        real = shutil.copytree
+
+        def spy(src, dst, *a, **k):
+            copied.append(Path(src).name)
+            return real(src, dst, *a, **k)
+
+        with patch.object(cr.shutil, "copytree", spy):
+            cr.sync_skill_pack("acme", source, runtime_dir, data_dir=tmp_path / "data")
+
+        assert [n for n in copied if n != "sub"] == ["edited", "lost", "extra", "damaged", "dropped"]
+        for slug in slugs:
+            want = {p.relative_to(source / "_default" / slug): p.read_text() for p in (source / "_default" / slug).rglob("*") if p.is_file()}
+            current = staged / slug / "current"
+            assert {p.relative_to(current): p.read_text() for p in current.rglob("*") if p.is_file()} == want
+
+    def test_a_correct_current_link_is_left_alone(self, tmp_path: Path) -> None:
+        """MD-47: on Windows a right link never compared as right, so each test deleted and remade every one of them."""
+        from conxa_compile import conxa_runtime as cr
+
+        old, new, link = tmp_path / "v1", tmp_path / "v2", tmp_path / "current"
+        old.mkdir()
+        new.mkdir()
+        assert cr._ensure_junction(link, old)
+        made = os.lstat(link).st_ino
+        assert cr._ensure_junction(link, old)
+        assert os.lstat(link).st_ino == made
+
+        assert cr._ensure_junction(link, new)  # a wrong one is still repointed
+        assert os.path.samefile(link, new)
+        new.rmdir()  # and one that points nowhere
+        assert cr._ensure_junction(link, old)
+        assert os.path.samefile(link, old)
 
 
 # ─── stage_runtime_payload ────────────────────────────────────────────────────

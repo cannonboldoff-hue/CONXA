@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import filecmp
 import json
 import os
 import re
@@ -167,7 +168,7 @@ def _ensure_junction(link_path: Path, target: Path) -> bool:
     """
     if _is_link(link_path):
         try:
-            if Path(os.readlink(str(link_path))).resolve() == target.resolve():
+            if os.path.samefile(link_path, target):  # not readlink: its Windows long-path prefix never compares equal
                 return True
         except (OSError, ValueError):
             pass
@@ -473,6 +474,14 @@ def resolve_conxa_data_dir() -> Path:
     return Path.home() / ".conxa"
 
 
+def _same_files(source: Path, staged: Path) -> bool:
+    """Both folders hold the same files (same size and time, else same content)."""
+    names = {p.relative_to(source) for p in source.rglob("*") if p.is_file()}
+    return names == {p.relative_to(staged) for p in staged.rglob("*") if p.is_file()} and all(
+        filecmp.cmp(source / name, staged / name) for name in names
+    )
+
+
 def sync_skill_pack(
     company: str,
     source_dir: Path,
@@ -537,9 +546,11 @@ def sync_skill_pack(
                 if entry.is_dir() and entry.name.startswith("v") and entry != version_dir:
                     shutil.rmtree(str(entry), ignore_errors=True)
 
-        if version_dir.exists():
-            shutil.rmtree(str(version_dir))
-        shutil.copytree(str(src_slug_dir), str(version_dir))
+        # Copying every workflow again on each test took minutes on a busy disk (MD-47).
+        if not _same_files(src_slug_dir, version_dir):
+            if version_dir.exists():
+                shutil.rmtree(str(version_dir))
+            shutil.copytree(str(src_slug_dir), str(version_dir))
         _ensure_junction(slug_dir / "current", version_dir)
 
     # Bust the skill manifest cache so the spawned runtime rescans from disk
