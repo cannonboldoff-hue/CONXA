@@ -132,6 +132,8 @@ _SPAN_REASONS = {
 }
 
 _NOT_SET = re.compile(r'("[^\n]*?" could not be set to "[^\n]*?so the run stopped before the form was sent\.)')
+# A choice the page's own list does not show now, with the closest one when there is one (MD-48).
+_CHOICE_GONE = re.compile(r'The list does not show exactly one choice called "(.+?)"\.(?: The closest is "(.+?)"\.)?')
 _SMALL_WINDOW = re.compile(r"recorded at \d+\s*[x×]\s*\d+; this browser is \d+\s*[x×]\s*\d+", re.I)
 _GENERIC = "Something went wrong at this step."
 
@@ -168,6 +170,9 @@ def summarize(message: str, failure_kind: str | None = None, candidates: list[st
         sentence = "You chose to stop at the popup, so nothing more was done."
     elif not_set := _NOT_SET.search(text):   # a pre-filled dropdown's own sentence: it names the dropdown and the value
         sentence = not_set.group(1)
+    elif gone := _CHOICE_GONE.search(text):
+        closest = f" The closest is “{gone.group(2)}”." if gone.group(2) else ""
+        sentence = f"The list does not show exactly one “{gone.group(1)}”.{closest} Record this step again, or pick another choice."
     elif failure_kind == "not_found" and (asked := re.search(r'\[nothing matched "(.+?)"\]', text)):   # T-UX-26
         sentence = f"Nothing on the page matched “{asked.group(1)}”. Check the spelling, then run it again."
     elif _DOWNLOAD.search(text):

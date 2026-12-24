@@ -10,11 +10,11 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 7 |
 | PILOT — P1 · Should fix | Before pilot | 33 |
-| PILOT — P2 · Verify live & polish | Before pilot | 19 |
+| PILOT — P2 · Verify live & polish | Before pilot | 20 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 20 |
-| **Total** | | **102** |
+| **Total** | | **103** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -130,7 +130,7 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (19 items)
+## PILOT — P2: Verify live and polish (20 items)
 
 - **[Tests] The parallel Python run sometimes crashes a worker (2026-12-24).** S. "Windows fatal exception" / "worker crashed" on a different test each time, also on a clean copy of `3d04e568`. Likely the event-loop threads that each test `Backend` object leaves behind: stop them when the test ends. Also give `test_an_early_automatic_check_is_silent_and_not_repeated_on_the_same_page` a longer wait than 0.1 s.
 
@@ -175,6 +175,7 @@ Checks that need one live run, wording and ordering fixes, and test hygiene. Run
 
 - **[Hygiene] Studio sandbox and probes (TEST-5, TEST-8, TEST-10).** S each. Retry `shutil.rmtree` in `stage_runtime_payload()` and `sync_skill_pack()` like `_ensure_junction` does; `runtime_tool.py` kills the child on timeout without `wait()` and never closes the pipes; two `test_workflow` calls can race on the one sandbox (a per-command lock). A timed-out `check_app_session_sync` probe leaves its Playwright driver and browser running; use a killable subprocess. `_write_diagnostics_sync` runs on every recorded event (O(n²) CDP traffic) and should run once at session end; `_capture_a11y_async` spawns a thread per event (reimplemented 2026-09-01 per BUILD-10; keep its cost in mind).
 
+- **[Owner decision] Should a typed value pick a recorded choice with the same words in another order? (MD-48b).** S. Found 2026-12-24 in the review of MD-48. When a person types or a list gives "INR to USD" and the recording only knows "USD to INR", the run takes "USD to INR" alone, unless a step that cannot be undone follows (`choice.js::matchOption`, the same words score 1). It was built that way on 2026-12-06 so that "Ltd Pvt" picks "Pvt Ltd" (test in `test_ask_below_90.js`). The list the page shows is already strict (`reordered`). Suggested: ask if watched, stop if not, here too.
 - **[Live test] Leftovers from the 2026-12-09 easy-level live test (EZ-1 to EZ-4).** S each. (1) A test of a workflow with no inputs still needs "Test it" then "Run test"; start it in one press without hiding the show-browser and guard options. (2) Find the model-written copy "The test will ask you for 'search query'" (not in code; likely the question-copy prompt) and make it use the plain label. (3) Show the dashboard release next to the app version on the main pages, not only under Settings, About. (4) Retest everything in `docs/Easy-Level-Live-Test-Results-2026-12-09.md` live: audit "worked" lines, "Approved, released" after Sync now, address bar, run chat tables, "Capture a table or list" on the forecast and top-ten workflows, and the recovery breaks RC-E1a to RC-E3c that were never run.
 
 ## LAUNCH — P1: Required before public launch (19 items)

@@ -63,7 +63,7 @@ node docs/testing/tools/medium/MR3fx.mjs <cdpPort>             # local substitut
 | MR1c | PASS 2026-12-23; record half and rename half replayed, not in one run | nothing |
 | MR1fx | `--changed` half replayed, PASS | nothing (SYNTHETIC substitute) |
 | MR2a | run part replayed (`--runs-only`), PASS (2026-12-24); the script renames the option and puts it back | nothing |
-| MR2b | not replayed to the end; the script replaces the stage and puts it back | a Salesforce sign-in (WAITING-FOR-OWNER) |
+| MR2b | replayed to the end, FAIL (2026-12-24, MD-48); the script replaces the stage and puts it back | the watched run does not ask |
 | MR2c | base half replayed; the script now renames the label and puts it back, not replayed | the label's Edit menu did not open (2026-12-24) |
 
 In MW1a to MW2c nothing after the test step (approve, the three runs, the site check) has run through the scripts. The check code was tried by hand for MW1b (Calendar search and delete) and MW1c (reading an exported file).

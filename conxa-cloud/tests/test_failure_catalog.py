@@ -35,6 +35,10 @@ def test_a_sentence_that_names_an_action_names_one_the_person_has():
     # WF-15: the run's tab (or the whole test browser) was closed mid-step.
     ("Step 5 (click) failed: The browser tab closed before the step finished.", "test browser closed"),
     ("locator.click: Target page, context or browser has been closed", "test browser closed"),
+    # MD-48: a drop-down choice the site renamed or took away.
+    ('Step 7 (select_option) failed: The list does not show exactly one choice called "Prospecting". The closest is "Prospecting (new)". It shows: Prospecting (new), Closed.',
+     "does not show exactly one “Prospecting”. The closest is “Prospecting (new)”."),
+    ('Step 7 (select) failed: The list does not show exactly one choice called "Prospecting". It shows: Lead.', "“Prospecting”. Record this step again"),
 ])
 def test_runtime_messages_read_in_plain_words(raw, expect):
     out = fs.summarize(raw)

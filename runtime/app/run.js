@@ -1120,7 +1120,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // A pre-filled dropdown's list can show the wanted row twice; the rows are only known once it is open (EZ-93).
   if (ctx.savedPicks) step._saved_rows = (rows, value) => {
     const stepKey = step.source_step_key || String(i);
-    const any = `${pickMemory.keyOf(stepKey, value)} rows `;
+    const any = pickMemory.keyOf(stepKey, `${value} rows x`).slice(0, -1); // built like the full key, so it is its start
     return { exact: pickMemory.recall(ctx.savedPicks, stepKey, rows),
       any: Object.entries(ctx.savedPicks).filter(([k]) => k.startsWith(any)).map(([, row]) => row) };
   };
@@ -1781,6 +1781,14 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     ctx.tracker.emit("step_fail", { si: i, fc: `fault_${fault.kind}` });
     appendRecoveryEvent({ event: "fault_detected", slug: ctx.slug, step_index: i, kind: fault.kind, source: fault.source });
     throw stepFailure(step, i, Object.assign(new Error(faultMessage(fault)), { fault: true, faultKind: fault.kind }), preShot, state.warnings);
+  }
+
+  // The open list no longer has the recorded choice, but has near ones (MD-48). Here and not sooner: a slow list had its
+  // second look above. No recovery stage can choose, so the person is asked, or the run stops.
+  if (primaryErr.optionMissing && primaryErr.tiedLabels) {
+    askWhichOption(ctx, state, step, page, i, primaryErr);
+    ctx.tracker.emit("step_fail", { si: i, fc: "pick_ambiguous" });
+    throw stepFailure(step, i, Object.assign(primaryErr, { badInput: true }), preShot, state.warnings);
   }
 
   // The step's action ran and sent data to the app (a save, a submit), but its result never showed. Doing it again

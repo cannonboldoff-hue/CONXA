@@ -376,3 +376,38 @@ test("LFB-039/038: twins at the recorded place are not picked by place; two name
   assert.deepStrictEqual(step2._doubt.candidates.map((c) => c.name).sort(), ["Save draft", "Save final"]);
   await names.close();
 });
+
+// MD-48: words that differ only by a symbol the normaliser drops are different choices when the person wrote the symbol.
+test("a typed value never picks a recorded choice with another symbol, also before a step that cannot be undone", () => {
+  for (const [asked, label] of [["Rh -", "Rh +"], ["Rh +", "Rh -"], ["Hotel ★★", "Hotel ★★★"], ["Grade A*", "Grade A"], ["Rh (-)", "Rh"]]) {
+    for (const extra of [{}, { _strict_pick: true }]) {
+      const got = run(asked, [label, "Other"], extra);
+      assert.ok(got.err && got.err.badInput, `${asked} took ${label}`);
+      assert.deepStrictEqual(got.err.tiedLabels, [label]); // named, so a watched run asks
+      assert.strictEqual(got.step._pick_note, null);
+    }
+    const slug = { control_kind: "choice", kind: "select", options: [{ label, value: label.toLowerCase().replace(/\W+/g, "_").replace(/_$/, "") }] };
+    assert.throws(() => _resolveChoiceOption({ value: asked }, {}, slug), /The closest is/, `${asked} by value`);
+    const { matchOptions } = require("../../app/choice");
+    assert.strictEqual(matchOptions([asked], opts(label, "Other"), { minScore: ACT_AT_SCORE }), null);
+  }
+  assert.strictEqual(run("Rh -", ["Rh +", "RH -"], { _strict_pick: true }).option.label, "RH -");
+});
+
+test("punctuation, decoration and signs that are part of a value still pick", () => {
+  for (const [asked, label] of [["Closed - Won", "Closed Won"], ["Closed Won", "Closed – Won"], ["Next", "Next →"], ["India", "🇮🇳 India"],
+    ["Office", "Office ®"], ["Rh −", "Rh -"], ["a+", "A+"], ["-500", "−500"], ["$100", "$ 100"], ["50% - 60%", "50% 60%"]]) {
+    assert.strictEqual((run(asked, [label, "Other"], { _strict_pick: true }).option || {}).label, label, asked);
+  }
+  assert.strictEqual(matchOption("-500", opts("Rs. -500", "Other")).label, "Rs. -500");
+  const long = `${"word ".repeat(23)}abcde`;   // 120 characters
+  assert.strictEqual(run(`${long} ★`, [long, "Other"], { _strict_pick: true }).option.label, long);   // the recording cut the words
+});
+
+test("an answer kept for one symbol is not used for another", () => {
+  const memory = require("../../app/pick_memory");
+  const kept = { [memory.keyOf("s", "Rh -")]: "Rh negative" };
+  assert.strictEqual(memory.recall(kept, "s", "Rh -"), "Rh negative");
+  assert.strictEqual(memory.recall(kept, "s", "rh −"), "Rh negative");
+  assert.strictEqual(memory.recall(kept, "s", "Rh +"), null);
+});

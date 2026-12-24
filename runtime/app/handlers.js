@@ -40,7 +40,7 @@ const {
   dateFromOffset,
   MAX_NAV_CLICKS,
 } = require("./date_picker");
-const { ACT_AT_SCORE, isCutLabel, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
+const { ACT_AT_SCORE, isCutLabel, normLabel, matchOption, reordered, droppedSymbols, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
 const {
   PRIMARY,
   markMayHaveActed,
@@ -142,12 +142,14 @@ const CHOICE_MENU_OPEN_TIMEOUT_MS = 2000;
  */
 async function _ensureChoiceMenuOpen(page, choice, option) {
   const opener = String((choice && choice.opener_selector) || "").trim();
-  if (!opener || !option || !option.selector) return;
+  // A choice the recording never saw has no address of its own: the list itself is looked for.
+  const shown = option && (option.selector || (option.added && "role=listbox"));
+  if (!opener || !shown) return;
   try {
-    const n = await countOn(page.locator(option.selector));
+    const n = await countOn(page.locator(shown));
     if (n !== EVAL_TIMED_OUT && n > 0) return; // already open
     await page.locator(opener).first().click({ timeout: SECONDARY_ACTION_TIMEOUT_MS });
-    await page.locator(option.selector).first()
+    await page.locator(shown).first()
       .waitFor({ state: "attached", timeout: CHOICE_MENU_OPEN_TIMEOUT_MS });
   } catch (_) {
     // Leave the outcome to the caller's locator step.
@@ -334,15 +336,18 @@ async function ensureShownValue(page, step, inputs, choice) {
 // Single-option choice (radio/select/aria_radio/aria_listbox): resolve the caller's value against
 // the recorded option set, or fail closed naming every valid option — never fall back to
 // whichever option happened to be recorded, which would silently submit a wrong answer.
-function _resolveChoiceOption(step, inputs, choice) {
-  const strict = step._strict_pick === true;
+// `recorded`: the recorded words to look for in the list the page shows now, when `choice` holds that list.
+function _resolveChoiceOption(step, inputs, choice, recorded = "") {
+  // A person's answer is that choice or nothing.
+  const strict = step._strict_pick === true || step._pick_answer != null;
   const asked = interpolate(step.value || "", inputs);
+  const wanted = recorded || asked;
   // What was asked, if the list offers it exactly, beats an answer saved on an earlier run.
-  const exactAsked = matchOption(asked, choice.options, { strict: true });
+  const exactAsked = matchOption(wanted, choice.options, { strict: true });
   // A label the person chose last time this pick fitted several options, if it is still offered; else what was asked.
   const remembered = !exactAsked && step._pick_answer == null && step._saved_pick
     && (choice.options || []).some((o) => o && o.label === step._saved_pick) ? step._saved_pick : null;
-  const userValue = step._pick_answer != null ? step._pick_answer : (remembered || asked);
+  const userValue = step._pick_answer != null ? step._pick_answer : (remembered || wanted);
   const option = matchOption(userValue, choice.options, { strict, minScore: ACT_AT_SCORE });
   step._pick_note = remembered
     ? `You asked for "${String(asked).trim()}". I picked "${remembered}", as you chose.`
@@ -362,12 +367,65 @@ function _resolveChoiceOption(step, inputs, choice) {
         : labels
           ? `"${userValue}" fits more than one option: ${labels.join(", ")}`
           : `"${userValue}" is not one of: ${optionsSummary(choice.options)}`),
-      { badInput: true, ...(labels ? { tiedLabels: labels, pickAsked: String(userValue), pickNear: !!nearLabel } : {}) },
+      { badInput: true, ...(labels ? { tiedLabels: labels, pickAsked: String(recorded ? asked : userValue), pickNear: !!nearLabel } : {}) },
     );
   }
   // The read-back after a near, answered or remembered pick checks the option that was picked, not the words asked (LFB-036).
   step._picked_label = String(option.label || option.value || "");
-  return { option, userValue };
+  return { option };
+}
+
+// The option to look for in a dropdown. A person may have chosen one the site added after the recording (MD-48): it is
+// not among the recorded options, and only the page's own list can say whether it is there.
+function _dropdownOption(step, inputs, choice) {
+  const isNew = (label) => !!label && !asArray(choice.options).some((o) => o && o.label === label);
+  const added = (label, note) => {
+    step._picked_label = label;
+    step._pick_note = note;
+    return { label, added: true };
+  };
+  if (step._pick_answer != null && isNew(step._pick_answer)) return added(step._pick_answer, null);
+  try {
+    return _resolveChoiceOption(step, inputs, choice).option;
+  } catch (err) {
+    if (step._pick_answer != null || !isNew(step._saved_pick)) throw err;
+    return added(step._saved_pick, `You asked for "${interpolate(step.value || "", inputs).trim()}". I picked "${step._saved_pick}", as you chose.`);
+  }
+}
+
+// Nothing was pressed, so the pick may be tried again and never counts as "may have acted".
+const SHOWN_CHOICES_NAMED = 10;
+function _optionMissing(label, shown, more) {
+  const rest = shown.length - SHOWN_CHOICES_NAMED;
+  const names = shown.slice(0, SHOWN_CHOICES_NAMED).map((s) => (s.length > 80 ? `${s.slice(0, 80)}...` : s)).join(", ");
+  const near = more && more.pickNear ? ` The closest is "${more.tiedLabels[0]}".` : "";
+  return Object.assign(new Error(`The list does not show exactly one choice called "${label}".${near}${names ? ` It shows: ${names}${rest > 0 ? ` and ${rest} more` : ""}.` : ""}`),
+    { optionMissing: true, nothingDone: true, ...more });
+}
+
+// The recorded words are not in the list the page shows now (MD-48: a renamed choice). The same rules as for the recorded
+// options decide on the live ones: a saved answer or a sure match is taken; else the error names the near ones, and
+// run.js decides whether to ask. A step that cannot be undone takes nothing but the recorded words.
+// Only the person takes a choice that is another recorded one, or the same words in another order ("USD to INR", "INR to
+// USD"), or one whose symbols differ ("Rh +", "Rh -"): the recorded choice going away does not make its neighbour a new
+// name for it.
+function _liveLabel(step, inputs, choice, option, texts) {
+  const shown = asArray(texts).map((t) => String(t || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  if (step.destructive === true || liveOptionHits(option.label, texts).length > 1) throw _optionMissing(option.label, shown);
+  const recorded = option.added ? "" : option.label;
+  try {
+    const { label } = _resolveChoiceOption(step, inputs, { options: shown.map((words) => ({ label: words, value: words })) }, recorded).option;
+    const wanted = step._pick_answer != null ? step._pick_answer : recorded || interpolate(step.value || "", inputs);
+    const another = asArray(choice.options).some((o) => o && o.label !== option.label && normLabel(o.label) === normLabel(label));
+    if (label !== step._pick_answer && label !== step._saved_pick && (another || reordered(wanted, label) || droppedSymbols(wanted) !== droppedSymbols(label))) {
+      step._pick_note = null;
+      step._picked_label = option.label;
+      throw Object.assign(new Error("not sure"), { tiedLabels: [label], pickAsked: interpolate(step.value || "", inputs), pickNear: true });
+    }
+    return label;
+  } catch (err) {
+    throw _optionMissing(option.label, shown, err.tiedLabels ? { tiedLabels: err.tiedLabels, pickAsked: err.pickAsked, pickNear: err.pickNear } : {});
+  }
 }
 
 // Minimal CSS attribute-value escape for the native-radio fallback selector below — only needs
@@ -683,6 +741,7 @@ async function clickRadio(locator) {
 
 // The one row of an open list with these words. Right after typing, a list still shows the old suggestions for a moment
 // (MD-42), so it is waited for. The row itself is held, so a list redrawn meanwhile cannot put another row in its place.
+// Null when it never shows.
 async function waitForOption(boxes, label) {
   const options = boxes.getByRole("option");
   let row = null;
@@ -692,9 +751,19 @@ async function waitForOption(boxes, label) {
     if (held && liveOptionIndex(label, await held.allInnerTexts()) === 0) row = held;
     return !!row;
   }, ACTION_TIMEOUT_MS);
-  // Nothing was pressed, so the pick may be tried again and never counts as "may have acted".
-  if (!row) throw Object.assign(new Error(`The list does not show exactly one choice called "${label}".`), { nothingDone: true });
   return row;
+}
+
+async function pickFromList(step, inputs, choice, boxes, option) {
+  const texts = () => boxes.getByRole("option").allInnerTexts();
+  let label = option.label;
+  let row = await waitForOption(boxes, label);
+  if (!row) {
+    label = _liveLabel(step, inputs, choice, option, await texts());
+    row = await waitForOption(boxes, label);
+    if (!row) throw _optionMissing(label, await texts());
+  }
+  await pressOption(row, label);
 }
 
 // Presses a row of a list, once, and looks whether the page took it. Its errors are final: a second press could take a
@@ -938,12 +1007,21 @@ const HANDLERS = {
       });
     }
     if (choice) {
-      const { option, userValue } = _resolveChoiceOption(step, inputs, choice);
+      const option = _dropdownOption(step, inputs, choice);
       // A native <select>'s own option VALUES are library/site-specific and unguessable (see
       // date_picker.js's monthLabel for the identical reasoning on month dropdowns); every
       // library still renders a human-readable label, so selecting by label sidesteps that.
-      await runLocatorStep(page, step, inputs, locator => {
-        return locator.selectOption({ label: option.label }, { timeout: ACTION_TIMEOUT_MS });
+      await runLocatorStep(page, step, inputs, async (locator) => {
+        const pick = (label) => locator.selectOption({ label }, { timeout: ACTION_TIMEOUT_MS });
+        try { await pick(option.label); } catch (err) {
+          const texts = await evalOn(locator.first(), pageScripts.selectOptionLabels, undefined, 800).catch(() => null);
+          const words = (t) => String(t || "").replace(/\s+/g, " ").trim();
+          if (!Array.isArray(texts) || texts.some((t) => words(t) === words(option.label))) throw err; // it is there: something else failed
+          let label;
+          // Final, as a choice missing from this kind of list always was: its options are all on the page.
+          try { label = _liveLabel(step, inputs, choice, option, texts); } catch (e) { throw Object.assign(e, { badInput: true }); }
+          await pick(label);
+        }
       });
       return;
     }
@@ -958,7 +1036,7 @@ const HANDLERS = {
     // native <select> -- .selectOption() only works on the latter. Click the matched option's
     // own recorded selector instead, the same way set_radio acts on an ARIA radio's own element.
     if (choice && choice.kind === "aria_listbox") {
-      const { option } = _resolveChoiceOption(step, inputs, choice);
+      const option = _dropdownOption(step, inputs, choice);
       // A popup listbox's options exist only while its menu is open, and the click that opens it
       // is not a recorded step (it lands on a role-less container the recorder discards as noise).
       // Open it here when it isn't already, or the option below can only ever miss.
@@ -968,11 +1046,10 @@ const HANDLERS = {
         listbox = await _openListbox(page, choice);
       }
       if (listbox) {
-        await runLocatorStep(page, stepWithSelector(step, listbox), inputs, async (_first, boxes) => {
-          await pressOption(await waitForOption(boxes, option.label), option.label);
-        });
+        await runLocatorStep(page, stepWithSelector(step, listbox), inputs, (_first, boxes) => pickFromList(step, inputs, choice, boxes, option));
         return;
       }
+      if (!option.selector) throw _optionMissing(option.label, []);
       // No list the page names as one: the recorded option address is all there is.
       const targetStep = stepWithSelector(step, option.selector);
       await runLocatorStep(page, targetStep, inputs, locator => {

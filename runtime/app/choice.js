@@ -120,6 +120,23 @@ function nearScore(userValue, option) {
   return best;
 }
 
+/** True when `text` has every word asked for, but not in the order asked: "Checking to Savings" for "Savings to Checking". */
+function reordered(asked, text) {
+  const words = _norm(asked).split(" ");
+  const have = _norm(text).split(" ");
+  let at = 0;
+  for (const w of have) if (at < words.length && _sameWord(w, words[at])) at++;
+  return at < words.length && words.every((w) => _hasWord(have, w));
+}
+
+/** The symbols _norm drops that can still tell two choices apart: "★★★" and "★★", "Rh +" and "Rh -", "A*" and "A".
+ * Left out: what _norm keeps (currency, "%", "-500"), a dash or "|" between two words ("Closed - Won"), and decoration
+ * (a sideways arrow, a tick, a trademark sign). */
+function droppedSymbols(label) {
+  const text = String(label == null ? "" : label).normalize("NFC").replace(/[−\p{Pd}]+/gu, "-");
+  return (text.match(/(?![\p{Sc}<>=≠≤≥±≈#%|←→✓✔®™©]|\+\p{N})[\p{Sm}\p{So}*†‡]|(?<![\p{L}\p{M}\p{N})\]"'.%]\s*)-(?!\p{N})|-(?!\s*[\p{L}\p{N}(["'])/gu) || []).join("");
+}
+
 /** The labels a person can choose between when `userValue` fits several options equally well, else null. Only when every
  * label is different and not empty: two options that look the same to the person cannot be told apart by a question. */
 function tiedLabels(userValue, options, how) {
@@ -137,7 +154,7 @@ function tiedLabels(userValue, options, how) {
  * function never guesses; a null result means the caller must surface every valid option and
  * fail closed rather than act on a same-looking-but-wrong element. */
 function matchOption(userValue, options, { strict = false, onTie = null, minScore = 0 } = {}) {
-  const opts = Array.isArray(options) ? options.filter(Boolean) : [];
+  let opts = Array.isArray(options) ? options.filter(Boolean) : [];
   const raw = String(userValue == null ? "" : userValue).trim();
   if (!raw || !opts.length) return null;
   const tied = () => { if (onTie) onTie(_lastTie); return null; };
@@ -150,9 +167,15 @@ function matchOption(userValue, options, { strict = false, onTie = null, minScor
   if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
 
+  // A symbol the person wrote is part of the choice, though the rungs below do not read it: "Rh -" never picks "Rh +".
+  // Without `strict` or `minScore` the caller only wants the nearest one named, so it can ask.
+  const symbols = strict || minScore ? droppedSymbols(raw) : "";
+  if (symbols) opts = opts.filter((o) => isCutLabel(o.label) || droppedSymbols(o.label) === symbols);
+
   // Rung 2: normalized match (trim/collapse-whitespace/casefold/strip-punctuation), label then
   // value -- catches case, whitespace, and punctuation variants ("male", "MALE", " Male").
   const normRaw = _norm(raw);
+  if (!normRaw) return null; // only symbols ("★★★"): nothing left to compare, so "★★" would read the same
   hit = _rung(opts, (o) => _norm(o.label) === normRaw || (isCutLabel(o.label) && normRaw.startsWith(_norm(o.label))));
   if (hit === AMBIGUOUS) return tied();
   if (hit) return hit;
@@ -162,7 +185,7 @@ function matchOption(userValue, options, { strict = false, onTie = null, minScor
   if (hit) return hit;
 
   // Everything below is a near match. Not before a step that cannot be undone.
-  if (strict || !normRaw) return null;
+  if (strict) return null;
 
   const words = normRaw.split(" ");
   const near = [
@@ -246,4 +269,4 @@ function optionSelector(option, choice) {
   return `input[type="${kind}"][name="${esc(choice.group_key)}"][value="${esc(option.value)}"]`;
 }
 
-module.exports = { normLabel: _norm, isCutLabel, ACT_AT_SCORE, nearScore, matchOption, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };
+module.exports = { normLabel: _norm, isCutLabel, ACT_AT_SCORE, nearScore, matchOption, reordered, droppedSymbols, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };

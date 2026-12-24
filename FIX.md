@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa now asks when a choice in a drop-down list was renamed — 2026-12-24**
+A sales stage called "Prospecting" was renamed "Prospecting (new)" on a website. Conxa stopped with "Something unexpected went wrong", even though someone was watching. Now it shows the closest choices and "None of these", and remembers the answer for the next run. When nobody is watching it still stops, unless you already answered or the new name is almost the same, and the message says which choices the list shows. When a choice is gone from the list, Conxa never swaps in another one it knew from the recording on its own, or the same words in another order, such as "INR to USD" for "USD to INR", or a name with a different symbol, such as "Rh -" for "Rh +". The symbol rule also holds for values you type or give in a list. This has not been tried again on the live site yet.
+— 2026-12-24
+
 **Testing a workflow gets ready faster when you have many workflows — 2026-12-24**
 Before each test, Conxa copied every workflow your company has, even though only one had changed. With 220 workflows on a busy computer this took about four minutes, while the screen only said the test was running. Now Conxa copies only what changed, which took about a second when measured. A test can still start slowly when the computer is very busy with other work. This has not been tried in a full live test yet.
 — 2026-12-24

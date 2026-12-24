@@ -5,11 +5,11 @@
 
 const fs = require("fs");
 const path = require("path");
-const { normLabel: norm } = require("./choice");
+const { normLabel: norm, droppedSymbols } = require("./choice");
 
 const MAX_KEEP = 200;
 const safe = (s) => String(s || "_").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80);
-const keyOf = (stepKey, asked) => `${stepKey}|${norm(asked)}`;
+const keyOf = (stepKey, asked) => `${stepKey}|${droppedSymbols(asked)}${norm(asked)}`; // "Rh +" and "Rh -" keep their own answers
 const fileFor = (dataDir, workspaceId, slug) => path.join(dataDir, "picks", safe(workspaceId), `${safe(slug)}.json`);
 
 function load(dataDir, workspaceId, slug) {
