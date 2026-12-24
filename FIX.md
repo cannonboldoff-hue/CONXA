@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa now checks very long names before every click — 2026-12-24**
+Until now Conxa compared a very long name only before a step that cannot be undone. For other clicks it could press whatever had taken that place. Now it compares the long name every time: if it changed, Conxa asks the person watching, or stops when nobody is. A click on something whose words change each time, like the top mail in an inbox, will now ask or stop when those words are different. The same check now also covers a list item you said should always be the same one.
+— 2026-12-24
+
 **Long button names are now checked before a step that cannot be undone — 2026-12-24**
 Conxa did not compare a button's words when they were very long. If another button had taken its place, that one was pressed. For steps that cannot be undone, Conxa now compares the words and stops if they differ. Also, when you tell Conxa which item a long-named one has become, it now remembers your answer for the next run.
 — 2026-12-24

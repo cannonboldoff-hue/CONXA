@@ -407,11 +407,12 @@ function recordedName(step, fp) {
   }
   const text = String(fp.inner_text || "").trim();
   const labelled = LABELLED_TAGS.has(String(fp.tag || "").toLowerCase()) || LABELLED_TAGS.has(String(fp.role || "").toLowerCase());
-  // Text too long to be a name still tells two elements apart: when a recovery stage looks elsewhere for the recorded one,
-  // and always for a step that cannot be undone. Not on the first try of any other step, which finds the recorded place:
-  // long text there is mostly data (a forecast, a mail row).
-  return !labelled && (text.length <= MAX_NAME_CHARS || step._recorded_signals || step.destructive === true) && !text.includes("{{") ? text : "";
+  // Text too long to be a name still tells two elements apart (owner, 2026-12-24, EZ-101). Not on the first try of a step
+  // that reads or types: the long text there is the data it came for (a forecast), and it presses nothing.
+  return !labelled && (text.length <= MAX_NAME_CHARS || step._recorded_signals || step.destructive === true
+    || (step.type && !LONG_TEXT_IS_DATA.has(step.type))) && !text.includes("{{") ? text : "";
 }
+const LONG_TEXT_IS_DATA = new Set(["extract", "type", "fill", "scroll"]);
 
 // The words a question about this step's element is asked, and its answer kept, under: long text included, as in the
 // recovery stage that asks.
@@ -425,7 +426,7 @@ const NAMED_DATE_RE = /\b(?:[A-Za-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}
 
 // The two names are the same once the dates in them are set aside: any date in the recorded name, and in the live name
 // only a date this run was given (a "Done" button that says "departing on January 24, 2027", MD-29 review).
-function sameButRunDate(recorded, live, inputs) {
+function sameButRunDate(recorded, live, inputs, same = sameName) {
   const given = new Set(Object.values(asObject(inputs)).map((v) => {
     const d = parseDateInput(typeof v === "string" ? v : "");
     return d ? `${d.year}-${d.month}-${d.day}` : "";
@@ -440,7 +441,7 @@ function sameButRunDate(recorded, live, inputs) {
   });
   const a = set(recorded, false);
   const b = set(live, true);
-  return !foreign && a !== recorded && sameName(a, b);
+  return !foreign && a !== recorded && same(a, b);
 }
 
 // The live name is the recorded one cut off before its date: the page has not filled the date in yet ("Done." for "Done.
@@ -451,19 +452,39 @@ function dateNotYetInName(recorded, live) {
   return head.startsWith(now) && !/[\p{L}\p{N}]/u.test(head[now.length] || "");
 }
 
-// The recorded words a tie question names; none for a row that follows an input, whose words are this run's.
-function tieName(step, recordedFp) {
-  return String(asObject(step.entity_binding).identifier || "").includes("{{") ? "" : recordedName(step, recordedFp);
+// The step's row is found by this run's input. Not when the person said "always the same one": that binding does nothing.
+function rowFollowsInput(step) {
+  const eb = asObject(step.entity_binding);
+  return String(eb.identifier || "").includes("{{") && !isInertBinding(eb);
 }
 
-const LIVE_TEXT_CHARS = 120; // page_scripts.js::extractDescriptor
+// The recorded words a tie question names; none for a row that follows an input, whose words are this run's.
+function tieName(step, recordedFp) {
+  return rowFollowsInput(step) ? "" : recordedName(step, recordedFp);
+}
+
+const LIVE_TEXT_CHARS = 120; // page_scripts.js::extractDescriptor; the build cuts the recorded words at the same length
+// This run's value or date in long words moves the place where they were cut, so when the page's words fill the whole
+// length the two are compared up to the shorter one.
+// shortcut: words that were cut when recorded and now fit whole (a much shorter value) count as different and ask or
+// stop; keep the uncut length in the build if that is ever met.
+function sameUpToCut(a, b) {
+  const n = Math.min(a.length, b.length);
+  return n > MAX_NAME_CHARS && sameName(a.slice(0, n), b.slice(0, n));
+}
 function nameDoubt(step, recordedFp, node, inputs) {
   // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
-  if (String(asObject(step.entity_binding).identifier || "").includes("{{")) return null;
+  if (rowFollowsInput(step)) return null;
   const recorded = recordedName(step, recordedFp);
   const live = String(liveName(recordedFp, node)).trim();
+  if (!recorded || !live) return null;
+  // A space at the cut is trimmed, hence the -1. Never for a step that cannot be undone: words may follow the recorded ones.
+  const isCut = (text) => text.length >= LIVE_TEXT_CHARS - 1;
+  const same = isCut(live) && step.destructive !== true ? sameUpToCut : sameName;
+  const templated = String(asObject(asObject(step.identity_bundle).fingerprint).inner_text || "").includes("{{");
   // The live words are read up to LIVE_TEXT_CHARS, so longer recorded ones are compared up to there too.
-  if (!recorded || !live || sameName(stripKeyboardShortcutTail(recorded.slice(0, LIVE_TEXT_CHARS)), live) || sameButRunDate(recorded, live, inputs)) return null;
+  if (sameName(stripKeyboardShortcutTail(recorded.slice(0, LIVE_TEXT_CHARS)), live) || (templated && same(recorded, live))
+    || sameButRunDate(recorded, live, inputs, isCut(recorded) ? same : sameName)) return null;
   const chosen = step._element_answer || step._saved_element;
   if (chosen && sameName(chosen, live)) {
     if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;

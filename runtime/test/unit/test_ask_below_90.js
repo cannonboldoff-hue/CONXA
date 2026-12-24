@@ -277,13 +277,17 @@ test("MD-33: tied look-alikes of a nameless label are named by the recorded text
 
 test("a tied row that follows an input names no recorded words, so nothing is asked or kept", async () => {
   const page = await page_(`<h2>Will you attend?</h2>${["Yes, absolutely", "Not sure", "No"].map((n) => `<label class=opt><span>${n}</span></label>`).join("")}`);
-  const step = { type: "click", entity_binding: { identifier: "{{answer}}", match: "contains" }, identity_bundle: { signals: [
+  const step = { type: "click", entity_binding: { identifier: "{{answer}}", match: "contains", confirmed: true }, identity_bundle: { signals: [
     { engine: "css", selector: "label.opt", durability: 0.5 },
     { engine: "xpath", selector: "//label[1]", durability: 0.01 }],
     fingerprint: { tag: "label", role: "", inner_text: "Yes, definitely", section_heading: "Will you attend?" } } };
   const err = await doubtOf(step, page);
   assert.ok(err.ambiguous, String(err && err.message));
   assert.strictEqual(step._doubt, undefined);
+  // "Always the same one" was the answer: the row does not follow the input, so the recorded words count again.
+  const always = { ...step, entity_binding: { ...step.entity_binding, confirmed: false } };
+  assert.ok((await doubtOf(always, page)).ambiguous);
+  assert.strictEqual(always._doubt.recorded, "Yes, definitely");
   assert.strictEqual(await clicks(page), 0);
   await page.close();
 });

@@ -240,8 +240,101 @@ test("a step that cannot be undone compares the long recorded words on its first
   for (const [live, recorded] of [[LONG, LONG], [`${LONG} Ctrl+Enter`, `${LONG} Ctrl+Enter`], [cut, cut.slice(0, 120).trim()]]) {
     assert.deepStrictEqual((await run(live, recorded, { destructive: true })).pressed, ["it"], recorded);
   }
-  // A step that can be undone is left as it was (owner's decision pending).
-  assert.deepStrictEqual((await run("Discard everything", LONG)).pressed, ["it"]);
+});
+
+// EZ-101 (owner, 2026-12-24): an ordinary step compares long recorded words on its first try too.
+const OTHER = "Open client accounts for the northern region and every settlement report that was reviewed by the team in April";
+const firstTry = async (live, recorded, { extra = {}, inputs = {}, ctx = {} } = {}) => {
+  const { runPlan } = require("../../app/run");
+  const page = await page_(`<h2>Reports</h2><button class=rec data-is=it>${live}</button>`);
+  const step = words("button", recorded, extra);
+  step.identity_bundle.signals.pop();
+  const error = await runPlan(page, [step], { ...inputs }, 0, "long", { tracker: { emit() {} }, ...ctx }).then(() => null, (e) => e);
+  const pressed = await hits(page);
+  await page.close();
+  return { error, pressed };
+};
+
+for (const type of ["click", "dblclick", "right_click", "repeat_click", "focus"]) {
+  test(`EZ-101: ${type}: another element in the recorded place is not pressed; the recorded one is`, async () => {
+    for (const live of ["Discard everything", OTHER]) {
+      const wrong = await firstTry(live, LONG, { extra: { type } });
+      assert.strictEqual(wrong.error && wrong.error.elementDoubt, true, live);
+      assert.deepStrictEqual(wrong.pressed, []);
+    }
+    const right = await firstTry(LONG, LONG, { extra: { type } });
+    assert.ok(!right.error, String(right.error));
+    if (type !== "right_click") assert.ok(right.pressed.length); // a right click sends no "click" event
+  });
+}
+
+test("EZ-101: a watched run asks and uses the answer; a scheduled run and a loop stop", async () => {
+  const watched = await firstTry(OTHER, LONG, { ctx: { answerPopups: true } });
+  assert.strictEqual(watched.error.forkPause, true);
+  assert.deepStrictEqual(watched.pressed, []);
+  assert.ok(JSON.stringify(watched.error.info).includes("None of these"));
+  assert.ok(JSON.stringify(watched.error.info).includes(OTHER));
+  const pickMemory = require("../../app/pick_memory");
+  const kept = await firstTry(OTHER, LONG, { ctx: { scheduled: true, savedPicks: { [pickMemory.keyOf("0@element", LONG)]: OTHER } } });
+  assert.deepStrictEqual(kept.pressed, ["it"]);
+  const scheduled = await firstTry(OTHER, LONG, { ctx: { answerPopups: true, scheduled: true } });
+  assert.strictEqual(scheduled.error.forkPause, undefined);
+  assert.strictEqual(scheduled.error.elementDoubt, true);
+  const { runPlan } = require("../../app/run");
+  const page = await page_(`<h2>Reports</h2><button class=rec data-is=it>${OTHER}</button>`);
+  const step = words("button", LONG);
+  step.identity_bundle.signals.pop();
+  const loop = { type: "for_each", items: "rows", as: "row", max_iterations: 2, steps: [step] };
+  const looped = await runPlan(page, [loop], { rows: "a" }, 0, "long", { tracker: { emit() {} }, answerPopups: true }).then(() => null, (e) => e);
+  assert.strictEqual(looped && !looped.forkPause && /Quarterly settlement/.test(looped.message), true, String(looped));
+  assert.deepStrictEqual(await hits(page), []);
+  await page.close();
+});
+
+test("EZ-101: the recorded element is not refused for a run input, a run date or the 120-character cut", async () => {
+  const text = (who) => `Open the quarterly settlement report for ${who} covering all of the accounts that were reviewed in March and approved by the regional office`;
+  const cut = (t) => t.slice(0, 120).trim();
+  const recorded = cut(text("{{client}}").replace("{{client}}", "Northern Traders Limited")).replace("Northern Traders Limited", "{{client}}");
+  for (const client of ["Acme", "Northern Traders Limited", "The Very Long Named Company of Eastern Provinces"]) {
+    assert.deepStrictEqual((await firstTry(text(client), recorded, { inputs: { client } })).pressed, ["it"], client);
+    // Another client's report in the same place is still another element.
+    const wrong = await firstTry(text("Globex"), recorded, { inputs: { client } });
+    assert.deepStrictEqual(wrong.pressed, [], client);
+  }
+  const dated = (d) => `Show the settlement report as it stood on ${d} for every one of the accounts in the northern region, reviewed by the office`;
+  assert.deepStrictEqual((await firstTry(dated("September 14, 2027"), cut(dated("May 4, 2026")), { inputs: { day: "2027-09-14" } })).pressed, ["it"]);
+  assert.deepStrictEqual((await firstTry(dated("September 15, 2027"), cut(dated("May 4, 2026")), { inputs: { day: "2027-09-14" } })).pressed, []);
+  // Words added after a whole recorded text are another name for a step that cannot be undone.
+  const more = `Send the report for {{client}} to every one of the accounts in the northern region today`;
+  const wrong = await firstTry(`${more.replace("{{client}}", "Acme")} and then remove all of the accounts it was sent to from the list`, more, { inputs: { client: "Acme" }, extra: { destructive: true } });
+  assert.deepStrictEqual(wrong.pressed, []);
+});
+
+test("EZ-101: a row that would follow an input is compared by name when the person said always the same one", async () => {
+  const row = { container_selector: "body", identifier: "{{q}}", match: "contains" };
+  const live = `${OTHER} for Acme`;
+  const run = (confirmed) => firstTry(live, LONG, { extra: { entity_binding: { ...row, confirmed } }, inputs: { q: "Acme" } });
+  const always = await run(false);
+  assert.strictEqual(always.error && always.error.elementDoubt, true);
+  assert.deepStrictEqual(always.pressed, []);
+  assert.deepStrictEqual((await run(true)).pressed, ["it"]); // in force: the row holds this run's words
+});
+
+test("EZ-101: a step that reads or types is not compared by long words", async () => {
+  const { runPlan } = require("../../app/run");
+  const run = async (extra) => {
+    const page = await page_(`<h2>Reports</h2><div class=rec id=box contenteditable>${OTHER}</div>`);
+    const step = { selector: "#box", identity_bundle: { signals: [{ engine: "css", selector: "#box", durability: 0.6 }],
+      fingerprint: { tag: "div", inner_text: LONG, element_id: "box", css_class_tokens: ["rec"], section_heading: "Reports" } }, ...extra };
+    const inputs = {};
+    const error = await runPlan(page, [step], inputs, 0, "long", { tracker: { emit() {} } }).then(() => null, (e) => e);
+    const shown = await page.locator("#box").innerText();
+    await page.close();
+    assert.ok(!error, String(error));
+    return { inputs, shown };
+  };
+  assert.strictEqual((await run({ type: "extract", output_name: "report", extract: { source: "text" } })).inputs.report, OTHER);
+  assert.strictEqual((await run({ type: "type", value: "hello" })).shown, "hello");
 });
 
 test("an answer kept for a long-named element is used by the next run", async () => {
