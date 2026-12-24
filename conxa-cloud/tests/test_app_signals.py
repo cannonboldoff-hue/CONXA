@@ -45,6 +45,27 @@ def test_a_loud_announcement_beside_a_finished_upload_is_not_a_failure_word():
     assert "failure" not in app_words(ev)
 
 
+def _moved(before, after, kind="alert"):
+    return {
+        "action": {"action": "click"},
+        "post_condition": {"classified_effect": "navigation", "url_delta": {"before": before, "after": after}},
+        "surface_context": {"items": [{"kind": kind, "words": ["seite", "geladen"]}]},
+    }
+
+
+def test_what_the_next_page_announces_is_not_a_failure_word():
+    """MD-34: Google Flights says "Page loaded." (assertive) on the results page; the same words then failed every run."""
+    assert "failure" not in app_words(_moved("https://x.de/flights?a=1", "https://x.de/flights/search?a=1"))
+
+
+def test_an_alert_that_left_the_person_on_the_same_page_still_teaches_failure_words():
+    """A refused form comes back to its own address, often with only the part after "?" or "#" changed."""
+    for after in ("https://x.de/login?error=1", "https://x.de/login/#e", "https://x.de/login", ""):
+        assert app_words(_moved("https://x.de/login", after))["failure"] == ["geladen", "seite"], after
+    # A box marked invalid is a refusal wherever it shows.
+    assert app_words(_moved("https://x.de/a", "https://x.de/b", "invalid"))["failure"] == ["geladen", "seite"]
+
+
 def test_a_word_used_for_both_progress_and_success_says_nothing_and_is_dropped():
     ev = _german_upload_event()
     ev["post_watch"]["progress_words"] = ["upload", "hochgeladen"]

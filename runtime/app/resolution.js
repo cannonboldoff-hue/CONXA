@@ -432,6 +432,14 @@ function sameButRunDate(recorded, live, inputs) {
   return !foreign && a !== recorded && sameName(a, b);
 }
 
+// The live name is the recorded one cut off before its date: the page has not filled the date in yet ("Done." for "Done.
+// Search for one-way flights, departing on January 24, 2027", MD-35). Only a reason to look longer, never to act.
+function dateNotYetInName(recorded, live) {
+  const head = normLabel(recorded.slice(0, Math.max(0, recorded.search(NAMED_DATE_RE))));
+  const now = normLabel(live);
+  return head.startsWith(now) && !/[\p{L}\p{N}]/u.test(head[now.length] || "");
+}
+
 // The recorded words a tie question names; none for a row that follows an input, whose words are this run's.
 function tieName(step, recordedFp) {
   return String(asObject(step.entity_binding).identifier || "").includes("{{") ? "" : recordedName(step, recordedFp);
@@ -641,8 +649,9 @@ async function resolveStep(page, step, inputs, scrollState) {
     if (doubt) {
       step._doubt = doubt; // a recovery stage acts on a copy of the step: cascade.js hands this back
       throw Object.assign(new Error(`"${doubt.recorded}" is not on the page; the closest is "${doubt.candidates[0].name}"`),
-        { elementDoubt: true, doubt });
+        { elementDoubt: true, doubt, dateNotYet: dateNotYetInName(doubt.recorded, doubt.candidates[0].name) });
     }
+    delete step._doubt; // an earlier look's doubt is answered: a later failure of this step is not about its name
     if (landmark) step._landmark_clues = corroboratingClues(result.node, fp);
     return result.node._loc;
   }

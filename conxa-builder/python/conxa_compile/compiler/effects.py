@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 from conxa_core.models.skill_spec import (
     EFFECT_RUNGS,
@@ -158,6 +159,19 @@ def _own_data_words(ev: dict[str, Any]) -> set[str]:
     return {w for w in re.findall(r"[a-z]+", " ".join(parts).lower()) if len(w) >= 3}
 
 
+def _landed_on_another_page(ev: dict[str, Any]) -> bool:
+    """The recording saw the step end on another page. A refused form comes back to its own address with only the query
+    or fragment changed, so that does not count."""
+    pc = ev.get("post_condition") if isinstance(ev.get("post_condition"), dict) else {}
+    delta = pc.get("url_delta") if isinstance(pc.get("url_delta"), dict) else {}
+
+    def place(url: Any) -> tuple[str, str]:
+        u = urlsplit(str(url or ""))
+        return u.netloc, u.path.rstrip("/")
+
+    return bool(delta.get("before") and delta.get("after")) and place(delta["before"]) != place(delta["after"])
+
+
 def app_words(ev: dict[str, Any]) -> dict[str, list[str]]:
     """The app's own progress / success / failure words around this step, as value-free single words (the recorder
     already dropped digits, quotes, addresses). Kept on the effect so the app map can learn how THIS app words them,
@@ -173,9 +187,12 @@ def app_words(ev: dict[str, Any]) -> dict[str, list[str]]:
     failure: list[str] = []
     # A step that showed the work finishing teaches no failure words: a loud announcement beside a success ("Maximized"
     # on Google Drive's upload tray) is the app's chrome, not its wording for failure.
+    # Nor does what the next page announces when the step took the person there ("Page loaded.", MD-34); a box marked
+    # invalid is a refusal wherever it shows.
+    refusals = {"invalid"} if _landed_on_another_page(ev) else {"alert", "invalid"}
     if not success:
         for item in ctx.get("items") or []:
-            if item.get("kind") in {"alert", "invalid"}:
+            if item.get("kind") in refusals:
                 failure += [w for w in (item.get("words") or []) if _usable_word(w) and w not in mine]
     groups = {"progress": progress, "success": success, "failure": failure}
     clash = {w for g in groups.values() for w in g if sum(w in other for other in groups.values()) > 1}

@@ -1,4 +1,3 @@
-// not replayed yet
 // Medium MW2c: Gmail, find the message from one sender in a long inbox and download its attachment.
 // Usage: node MW2c.mjs <cdpPort> [--runs-only]   |   --seed-only (send the test messages)   |   --cleanup (delete them)
 // Needs both accounts signed in to the app's Google (Operations group page, and My applications for the runs):
@@ -27,7 +26,7 @@ async function withGmail(app, work) {
 
 /** Opens an address in the account `u` and makes sure that really is that account. */
 async function gmail(page, url, address) {
-  await page.goto(url);
+  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.locator("input[name=q]").waitFor({ timeout: 60000 });
   await sleep(5000);
   if (!(await page.title()).includes(address)) fail(`this Gmail tab is not ${address}`);
@@ -51,7 +50,7 @@ async function seed(app) {
     const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
     for (let n = 1; n <= TOTAL; n++) {
       const subject = `QA-MD-MW2c ${stamp} ${String(n).padStart(3, "0")}`;
-      await page.goto(`https://mail.google.com/mail/u/1/?view=cm&fs=1&tf=1&to=${encodeURIComponent(TO)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent("QA-MD test message, delete after the test.")}`);
+      await page.goto(`https://mail.google.com/mail/u/1/?view=cm&fs=1&tf=1&to=${encodeURIComponent(TO)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent("QA-MD test message, delete after the test.")}`, { waitUntil: "domcontentloaded", timeout: 90000 });
       const send = page.locator('[role=button][aria-label^="Send "]').first();
       await send.waitFor({ timeout: 45000 });
       if (!(await page.title()).includes(FROM)) fail("the compose window is not the sender account");
@@ -60,7 +59,11 @@ async function seed(app) {
         await page.getByText(FILE).first().waitFor({ timeout: 45000 });
         await sleep(5000);
       }
-      await send.click();
+      // A click on "Send" does nothing in this view (seen 2026-12-24): the keyboard shortcut does. Gmail then closes
+      // the window, which would take the tab with it.
+      await page.evaluate(() => { window.close = () => {}; });
+      await page.locator('div[aria-label="Message Body"]').first().click();
+      await page.keyboard.press("Control+Enter");
       await page.getByText("Message sent").first().waitFor({ timeout: 45000 });
       if (n % 10 === 0) console.log(`  sent ${n} of ${TOTAL}`);
     }

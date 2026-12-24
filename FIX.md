@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Two wrong stops in the flight search are fixed — 2026-12-24**
+The flight search stopped after "Search" because Conxa had learned a harmless "Page loaded." notice as an error message. It now ignores such notices when the recorded step simply opened the next page. It also gave up on the calendar's "Done" button when a slow page had not yet shown the chosen date on it; now it waits up to 20 seconds and still presses only when the right date is there. The flight search must be built again before it is tested.
+— 2026-12-24
+
+**Finding an old email and a renamed form answer both passed their tests — 2026-12-24**
+Conxa found one message among a hundred and saved its attached file correctly three times. When a form answer was renamed, it asked a watching person and stopped safely when nobody was watching. One customer-records test still waits because the site signed us out.
+— 2026-12-24
+
 **The steps for building the automatic bug fixer are written — 2026-12-24**
 The owner agreed to the design, using a mailbox made only for testing. The building steps are now written down for review. Nothing is built yet.
 — 2026-12-24

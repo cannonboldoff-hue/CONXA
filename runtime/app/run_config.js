@@ -55,7 +55,8 @@ const VIRTUAL_SCROLL_ENABLED       = process.env.CONXA_VIRTUAL_SCROLL !== "0";
 // default) is unaffected. 15s at ~120ms per retry-and-scroll cycle covers a long grid.
 const VIRTUAL_SCROLL_BUDGET_MS     = envNumber("CONXA_VIRTUAL_SCROLL_BUDGET_MS", 15000);
 // MD-27: how long the first step after opening a page may look for an element that is not there yet. A big app shows a
-// still loading screen with no busy marker, so the element appearing is the only sign it is ready.
+// still loading screen with no busy marker, so the element appearing is the only sign it is ready. Also how long a button
+// may take to show the date in its name (MD-35).
 const AFTER_NAV_BUDGET_MS          = envNumber("CONXA_AFTER_NAV_BUDGET_MS", 20000);
 // Hard cap on scroll passes for one step, independent of the deadline above — belt-and-braces
 // against a pathological container that never reports reaching bottom/top.

@@ -54,7 +54,7 @@ node docs/testing/tools/medium/MR3fx.mjs <cdpPort>             # local substitut
 | MW1c | replayed, PASS (2026-12-22) | nothing |
 | MW2a | replayed, PASS (2026-12-23, batch 3) | nothing |
 | MW2b | replayed, PASS (2026-12-23) | nothing |
-| MW2c | not replayed yet (2026-12-24: stopped before the first message was sent) | a second try |
+| MW2c | replayed, PASS (2026-12-24, batch 8) | nothing |
 | MW3a | replayed, PASS (2026-12-23) | nothing |
 | MW3b | replayed, PASS (2026-12-23) | nothing |
 | MW3c | replayed, PASS (2026-12-23) | nothing |
@@ -62,8 +62,8 @@ node docs/testing/tools/medium/MR3fx.mjs <cdpPort>             # local substitut
 | MR1b | PASS 2026-12-23; record half and rename half replayed, not in one run after the last edit | nothing |
 | MR1c | PASS 2026-12-23; record half and rename half replayed, not in one run | nothing |
 | MR1fx | `--changed` half replayed, PASS | nothing (SYNTHETIC substitute) |
-| MR2a | run part replayed (`--runs-only`), FAIL 2026-12-23 (MD-33); the script renames the option and puts it back | a product bug |
-| MR2b | not replayed to the end; the script replaces the stage and puts it back | the dev app closed; see WAITING-FOR-OWNER rows 34 and 35 |
+| MR2a | run part replayed (`--runs-only`), PASS (2026-12-24); the script renames the option and puts it back | nothing |
+| MR2b | not replayed to the end; the script replaces the stage and puts it back | a Salesforce sign-in (WAITING-FOR-OWNER) |
 | MR2c | base half replayed; the script now renames the label and puts it back, not replayed | the label's Edit menu did not open (2026-12-24) |
 
 In MW1a to MW2c nothing after the test step (approve, the three runs, the site check) has run through the scripts. The check code was tried by hand for MW1b (Calendar search and delete) and MW1c (reading an exported file).

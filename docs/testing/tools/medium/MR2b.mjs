@@ -27,6 +27,15 @@ async function dealRows(page, words) {
   await sleep(8000);
   return page.locator("table tbody tr:visible").filter({ hasText: words });
 }
+// After Setup work the first Close press has left the tab open (seen 2026-12-24, cause unknown): press again.
+// A tab left open hides "Builder", so the put-back that follows a failure could not open the site.
+const closeTab = (tab) => tab.close().catch(async (e) => {
+  console.log(`  the tab did not close (${e.message.split("\n")[0]}): pressing Close again`);
+  const close = tool.studio.locator("button:visible").filter({ hasText: /^Close$/ }).last();
+  if (await close.isVisible().catch(() => false)) await close.click();
+  await sleep(5000);
+  if (!tab.page.isClosed() && tool.browser.contexts().flatMap((c) => c.pages()).includes(tab.page)) throw e;
+});
 async function deals(work) {
   const tab = await tool.siteTab("Salesforce", /force\.com/);
   let result;
@@ -34,17 +43,10 @@ async function deals(work) {
     result = await work(tab.page);
   } catch (e) {
     await tab.page.goto(LIST).catch(() => {}); // a Setup page keeps the tab from closing
-    await tab.close().catch(() => {}); // its error would hide the real one
+    await closeTab(tab).catch(() => {}); // its error would hide the real one
     throw e;
   }
-  // After Setup work the first Close press has left the tab open (seen 2026-12-24, cause unknown): press again.
-  await tab.close().catch(async (e) => {
-    console.log(`  the tab did not close (${e.message.split("\n")[0]}): pressing Close again`);
-    const close = tool.studio.locator("button:visible").filter({ hasText: /^Close$/ }).last();
-    if (await close.isVisible().catch(() => false)) await close.click();
-    await sleep(5000);
-    if (!tab.page.isClosed() && tool.browser.contexts().flatMap((c) => c.pages()).includes(tab.page)) throw e;
-  });
+  await closeTab(tab);
   return result;
 }
 const SETUP_STAGE = `https://${ORG.replace("lightning.force.com", "my.salesforce-setup.com")}/lightning/setup/ObjectManager/Opportunity/FieldsAndRelationships/StageName/view`;

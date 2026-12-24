@@ -70,6 +70,7 @@ async function withLocator(page, step, inputs, selector, timeout, fn) {
     const scrollState = { passes: 0, extended: false, attemptedScroll: false };
     let lastErr = null;
     let extended = false; // a longer wait is for finding the element only, never for doing the action again
+    let waitedForDate = false;
     let acted = false; // any attempt that may have acted: a later clean miss does not undo it
     for (;;) {
       try {
@@ -109,6 +110,12 @@ async function withLocator(page, step, inputs, selector, timeout, fn) {
         // Once per step, so the retries after a real miss stay short. Never an optional step: absence is its answer.
         if (longerWaitOk && step._after_navigate && !timeout && !step.on_missing && err && (err.resolveMiss || err.entityNotFound || err.frameNotFound) && !err.mayHaveActed) {
           step._after_navigate = false;
+          extended = true;
+          deadline = Math.max(deadline, Date.now() + AFTER_NAV_BUDGET_MS);
+        }
+        // MD-35: the button is there, but the date in its name is not yet (a slow page fills it in seconds later). Once.
+        if (longerWaitOk && !waitedForDate && !timeout && err && err.dateNotYet && !err.mayHaveActed) {
+          waitedForDate = true;
           extended = true;
           deadline = Math.max(deadline, Date.now() + AFTER_NAV_BUDGET_MS);
         }

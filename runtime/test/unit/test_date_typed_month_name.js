@@ -292,3 +292,48 @@ test("MD-29 review: a Done button whose words name the recorded date is still pr
   await assert.rejects(executeStep(page, step, {}, {}), /not on the page/);
   assert.strictEqual(await page.evaluate(() => window.done), 0);
 });
+
+test("MD-35: a Done button whose date is filled in late is waited for, never pressed before it", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const DATED = "Done. Search for one-way flights, departing on March 8, 2027";
+  // Google Flights on a slow computer: the button says "Done. " until the page has worked through the typed date.
+  const flights = async (first, later, ms) => {
+    await page.setContent(`<div role="dialog"><button class="nCP5yc" onclick="window.done = (window.done || 0) + 1; window.said = this.ariaLabel">Done</button></div>`);
+    await page.evaluate(([a, b, wait]) => {
+      window.done = 0;
+      const el = document.querySelector("button");
+      el.ariaLabel = a;
+      if (b) setTimeout(() => { el.ariaLabel = b; }, wait);
+    }, [first, later, ms]);
+  };
+  const step = (label = "Done. Search for one-way flights, departing on January 24, 2027") => ({ type: "click", selector: "", destructive: true, identity_bundle: {
+    signals: [{ engine: "css", selector: "button.nCP5yc" }],
+    fingerprint: { role: "button", tag: "button", inner_text: "Done", aria_label: label, css_class_tokens: ["nCP5yc"] } } });
+  const inputs = { departure: "2027-03-08" };
+
+  await t.test("the date arrives after the normal wait: pressed once, with the date on it", async () => {
+    await flights("Done. ", DATED, 4500);
+    const s = step();
+    await executeStep(page, s, inputs, {});
+    assert.deepStrictEqual(await page.evaluate(() => [window.done, window.said]), [1, DATED]);
+    assert.strictEqual(s._doubt, undefined, "a later failure is not blamed on the name");
+  });
+
+  await t.test("another date arrives: not pressed", async () => {
+    await flights("Done. ", DATED.replace("March 8", "March 9"), 1000);
+    await assert.rejects(executeStep(page, step(), inputs, {}), (e) => e.elementDoubt === true);
+    assert.strictEqual(await page.evaluate(() => window.done), 0);
+  });
+
+  await t.test("a different or shortened name with no date to wait for stops as fast as before", async () => {
+    for (const [recorded, live] of [[undefined, "Reset"], [undefined, "Do"], ["Done. Search for flights", "Done."]]) {
+      await flights(live);
+      const at = Date.now();
+      await assert.rejects(executeStep(page, step(recorded), inputs, {}), (e) => e.elementDoubt === true);
+      assert.ok(Date.now() - at < 8000, `${live}: ${Date.now() - at} ms`);
+      assert.strictEqual(await page.evaluate(() => window.done), 0);
+    }
+  });
+});

@@ -291,7 +291,8 @@ export async function connect(port) {
     await until("the test result", 300000, async () => {
       await goAhead();
       await whichOne();
-      const t = await text();
+      // Only the newest card: an older failed or passed test stays in the chat.
+      const t = (await text()).split("Test inputs").pop().replace(/Latest test failed/g, ""); // the status line under the chat
       const blocked = /Test failed|didn.t finish|couldn.t run|didn.t start/i.test(t) && blockedBy({ message: t.replace(/isn.t showing/, "is not showing") });
       if (blocked) throw new Blocked(blocked);
       const bad = t.match(/Test failed|didn.t finish|Couldn.t confirm it worked|Only part of it was done|The test (couldn.t run|didn.t start)/i);
