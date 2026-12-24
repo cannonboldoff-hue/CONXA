@@ -10,7 +10,7 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 7 |
 | PILOT — P1 · Should fix | Before pilot | 33 |
-| PILOT — P2 · Verify live & polish | Before pilot | 18 |
+| PILOT — P2 · Verify live & polish | Before pilot | 19 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 20 |
@@ -130,7 +130,9 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (18 items)
+## PILOT — P2: Verify live and polish (19 items)
+
+- **[Tests] The parallel Python run sometimes crashes a worker (2026-12-24).** S. "Windows fatal exception" / "worker crashed" on a different test each time, also on a clean copy of `3d04e568`. Likely the event-loop threads that each test `Backend` object leaves behind: stop them when the test ends. Also give `test_an_early_automatic_check_is_silent_and_not_repeated_on_the_same_page` a longer wait than 0.1 s.
 
 Checks that need one live run, wording and ordering fixes, and test hygiene. Run them as one batch during pilot prep.
 

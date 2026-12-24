@@ -302,3 +302,76 @@ test("contrast: the clicked control's own label (a plain, unbound text) cannot p
     assert.strictEqual(r.answer, "cant_tell");
   });
 });
+
+// ── MD-39: Google Flights keeps its finished loading bar on the page at opacity 0; the wait ran its whole 5 minutes ──
+const LOADING_BAR = '<div id="fade"><div id="bar" role="progressbar" aria-label="Loading results" aria-hidden="true" style="width:900px;height:4px"></div></div>';
+
+for (const where of ["bar", "fade"]) {
+  test(`MD-39: a loading bar that ends by fading out (opacity 0 on the ${where}) ends the wait, and its end was seen`, async () => {
+    await withGatePage(async (page, baseline) => {
+      await page.evaluate(([html, id]) => {
+        document.body.insertAdjacentHTML("beforeend", html);
+        setTimeout(() => { document.getElementById(id).style.opacity = "0"; }, 700);
+      }, [LOADING_BAR, where]);
+      const v = await waitForCompletion(page, gateOpts(baseline, { budgetMs: 3000 }));
+      assert.strictEqual(v.status, "done", JSON.stringify(v));
+      assert.ok(v.waitedMs >= 600, `held while the bar was visible, waited ${v.waitedMs}ms`);
+      assert.ok(!v.still, "the bar was seen to go");
+    });
+  });
+}
+
+test("MD-39: a bar that was transparent all along is no sign that the step started", async () => {
+  await withGatePage(async (page, baseline) => {
+    await page.evaluate((html) => { document.body.insertAdjacentHTML("beforeend", html); document.getElementById("bar").style.opacity = "0"; }, LOADING_BAR);
+    assert.strictEqual((await page.evaluate(pageScripts.settleSignature)).busyCount, 0, "a settled page is not called busy");
+    const v = await waitForCompletion(page, gateOpts(baseline));
+    assert.strictEqual(v.status, "no_sign", JSON.stringify(v));
+  });
+});
+
+test("MD-39: a half-faded bar, and a transparent bar that shows real progress under a drawn one, still hold the wait", async () => {
+  await withGatePage(async (page, baseline) => {
+    await page.evaluate((html) => { document.body.insertAdjacentHTML("beforeend", html); document.getElementById("bar").style.opacity = "0.05"; }, LOADING_BAR);
+    assert.strictEqual((await waitForCompletion(page, gateOpts(baseline, { budgetMs: 1000 }))).status, "timed_out");
+  });
+  await withGatePage(async (page, baseline) => {
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<progress max="100" value="40" style="width:200px;opacity:0"></progress>'));
+    assert.strictEqual((await waitForCompletion(page, gateOpts(baseline, { budgetMs: 1000 }))).status, "timed_out");
+  });
+});
+
+test("MD-39: a loader that fades in late, or blinks, is at work even while it is transparent", async () => {
+  for (const css of ["opacity:0;animation:in .2s 2s forwards", "animation:blink 2s infinite"]) {
+    await withGatePage(async (page, baseline) => {
+      await page.evaluate(([html, style]) => {
+        document.body.insertAdjacentHTML("beforeend", "<style>@keyframes in{to{opacity:1}} @keyframes blink{0%,60%{opacity:0}61%,100%{opacity:1}}</style>" + html);
+        document.getElementById("bar").style.cssText += ";" + style;
+      }, [LOADING_BAR, css]);
+      const v = await waitForCompletion(page, gateOpts(baseline, { budgetMs: 1500 }));
+      assert.strictEqual(v.status, "timed_out", `${css}: ${JSON.stringify(v)}`);
+    });
+  }
+});
+
+test("MD-39: a faded form that says it is busy, and a faded <progress> that is not full, still hold the wait", async () => {
+  for (const html of [
+    '<form id="b" aria-busy="true" style="width:300px;height:80px;opacity:0">Saving</form>',
+    '<div style="opacity:0"><div aria-busy="true" class="spinner" style="width:20px;height:20px"></div></div>',
+    '<div role="progressbar" aria-busy="true" style="width:300px;height:4px;opacity:0"></div>',
+    '<progress max="100" value="0" style="width:200px;opacity:0"></progress>',
+    '<progress style="width:200px;opacity:0"></progress>',
+    '<div role="progressbar" aria-valuenow="0" style="width:300px;height:4px;opacity:0"></div>',
+  ]) {
+    await withGatePage(async (page, baseline) => {
+      await page.evaluate((h) => document.body.insertAdjacentHTML("beforeend", h), html);
+      const v = await waitForCompletion(page, gateOpts(baseline, { budgetMs: 1000 }));
+      assert.strictEqual(v.status, "timed_out", `${html}: ${JSON.stringify(v)}`);
+      if (html.includes("aria-busy")) assert.strictEqual((await page.evaluate(pageScripts.settleSignature)).busyCount, 1, html);
+    });
+  }
+  await withGatePage(async (page) => {
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<progress max="100" value="100" style="width:200px;opacity:0"></progress>'));
+    assert.strictEqual((await page.evaluate(pageScripts.completionProbe)).busyCount, 0, "a full one that faded out is over");
+  });
+});

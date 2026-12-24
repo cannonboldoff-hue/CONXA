@@ -368,8 +368,9 @@ class ConversationMixin:
         import time
         from datetime import datetime
 
-        from conxa_compile.conversation import harness, runtime_state, thread_store as ts
+        from conxa_compile.conversation import clarify_store, harness, runtime_state, thread_store as ts
         from conxa_core.storage.workflow_store import get_workflow
+        from handlers.compile_flow import _answerable
 
         flags = runtime_state.get_flags(workflow_id)
         if flags.get("testing") or flags.get("investigating") or flags.get("watching"):
@@ -378,6 +379,13 @@ class ConversationMixin:
         live = {"test_run": ("running", "waiting_guard", "waiting_confirm", "waiting_fork"), "autofix": ("running",),
                 "watching_video": ("watching",)}
         for card in ts.fold(ts.read_raw(thread)):
+            if card.get("card_type") == "clarify_question" and card.get("state") == "applying":
+                # The app closed while an answer was being applied: the card shows only "applying…", with nothing to press.
+                q = clarify_store.get_question(workflow_id, str(card.get("question_id") or ""))
+                if q and q.get("card_id") == card["card_id"] and q.get("status") == "applying" and _answerable(q):
+                    harness.update_card(thread, card["card_id"], state="failed", actions=["choose"],
+                                        error="The app closed before this answer was saved. Answer it again.")
+                continue
             if card.get("kind") != "card" or card.get("state") not in live.get(str(card.get("card_type")), ()):
                 continue
             try:

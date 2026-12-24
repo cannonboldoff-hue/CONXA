@@ -167,7 +167,16 @@ def thread_turns(items: list[dict[str, Any]], *, after_id: str | None = None) ->
     summary already covers."""
     started = after_id is None
     out: list[dict[str, Any]] = []
+    built = False
     for it in items:
+        if it.get("kind") == "card" and it.get("card_type") == "compile" and it.get("state") in ("done", "partial"):
+            before = out[-1]["id"] if out else after_id
+            if built and started and before:
+                # Said where it happened, or a failure of the last build reads as this one's (MD-37); also when only the
+                # summary tells of it. It carries the id of the turn before it: a card's own id changes, and a summary
+                # must still find where it stopped.
+                out.append({"id": before, "role": "studio", "text": REBUILT_NOTE})
+            built = True
         if not started:
             if it.get("id") == after_id:
                 started = True
@@ -181,6 +190,8 @@ def thread_turns(items: list[dict[str, Any]], *, after_id: str | None = None) ->
 
 
 FOLLOW_UP_LEAD = "Following up on what you told me earlier: "
+REBUILT_NOTE = ("The workflow was built again here. Everything above about its steps, its changes and its failed tests was "
+                "about the build before this one; never bring it up as a problem of the workflow as it is now.")
 
 EDIT_REFUSED = ("Only your last message can be changed, and only while nothing but my reply came after it. "
                 "Send a new message instead.")

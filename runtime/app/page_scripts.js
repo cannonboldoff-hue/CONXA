@@ -555,7 +555,10 @@ function settleSignature() {
   var busyCount = 0;
   var busyEls = document.querySelectorAll(busySel);
   for (var i = 0; i < busyEls.length; i++) {
-    if (isVisible(busyEls[i])) busyCount++;
+    if (!isVisible(busyEls[i])) continue;
+    // A loader a site ends by fading it out stays on the page, fully transparent (MD-39). One that says it is busy is busy.
+    if (busyEls[i].getAttribute("aria-busy") === "true" || !busyEls[i].checkVisibility
+      || busyEls[i].checkVisibility({ checkOpacity: true })) busyCount++;
   }
   return {
     textLen: (document.body && document.body.innerText || "").length,
@@ -1163,6 +1166,18 @@ function completionProbe() {
     var cs = window.getComputedStyle(el);
     return cs.visibility !== "hidden" && cs.display !== "none";
   }
+  // Fully transparent, itself or through a parent: a finished loader many sites leave on the page (MD-39). Not when an
+  // animation is changing that opacity: a loader that fades in late, or blinks, is still at work.
+  function faded(el) {
+    for (var n = el; n; n = n.parentElement) {
+      if (parseFloat(window.getComputedStyle(n).opacity) !== 0) continue;
+      var moving = (n.getAnimations ? n.getAnimations() : []).some(function (a) {
+        return a.playState === "running" && a.effect && a.effect.getKeyframes().some(function (k) { return "opacity" in k; });
+      });
+      if (!moving) return true;
+    }
+    return false;
+  }
   var busyCount = 0;
   var fullCount = 0;
   var bars = [];
@@ -1170,17 +1185,21 @@ function completionProbe() {
   var busy = document.querySelectorAll(busySel);
   for (var i = 0; i < busy.length; i++) {
     if (!visible(busy[i])) continue;
-    busyCount++;
     var b = busy[i];
-    // What each indicator reads right now, so the gate can tell a bar that moves from one that only stays on screen.
-    // An indeterminate <progress> (no value attribute) reads 0 through .value: it shows no number, so it records none.
-    var own = b.tagName === "PROGRESS" && !b.hasAttribute("value") ? "" : b.value;
-    bars.push(String(b.getAttribute("aria-valuenow") || b.getAttribute("data-progress") || own || ""));
     // A bar at its maximum (100%) has finished moving: Drive's done tray keeps one on screen.
     var now = b.tagName === "PROGRESS" ? (b.hasAttribute("value") ? b.value : NaN)
       : parseFloat(b.getAttribute("aria-valuenow") || b.getAttribute("data-progress"));
     var max = b.tagName === "PROGRESS" ? b.max : parseFloat(b.getAttribute("aria-valuemax"));
     if (!(max > 0)) max = 100;
+    // Transparent, but it says itself that work is going on (busy, or a bar not at its end): a site may fade a form
+    // while it saves, or draw its own bar over the real one. It still counts. A native bar with no value is a moving one.
+    var working = b.getAttribute("aria-busy") === "true" || (b.tagName === "PROGRESS" ? !(now >= max) : now < max);
+    if (!working && faded(b)) continue;
+    busyCount++;
+    // What each indicator reads right now, so the gate can tell a bar that moves from one that only stays on screen.
+    // An indeterminate <progress> (no value attribute) reads 0 through .value: it shows no number, so it records none.
+    var own = b.tagName === "PROGRESS" && !b.hasAttribute("value") ? "" : b.value;
+    bars.push(String(b.getAttribute("aria-valuenow") || b.getAttribute("data-progress") || own || ""));
     if (now >= max) fullCount++;
     if (!busyWhat) {
       var host = b.closest('[role="dialog"],[role="alertdialog"],[role="status"],[aria-live]');

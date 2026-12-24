@@ -2,6 +2,26 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Three gaps in today's fixes were closed after a second look — 2026-12-24**
+A page that fades its form while it saves could have been taken as finished too early; Conxa now keeps waiting while the page says it is busy. If the app closed while an answer was being saved, that question could stay stuck; it can now be answered again, and only once. If a workflow is recorded again while an older build is still running, the older build is no longer used.
+— 2026-12-24
+
+**Conxa no longer waits for a loading bar nobody can see — 2026-12-24**
+A flight search showed its results, but Conxa waited five more minutes and called the step unfinished. The site had only made its loading bar invisible, and Conxa still counted it. Now an invisible loading bar no longer holds a run up, while one you can see, or one still fading in, still does. The flight search has not been tried again on the live site yet.
+— 2026-12-24
+
+**An old question can no longer change a freshly built workflow — 2026-12-24**
+Answering a question while its workflow was being built again could put the old answer on the new version, and add the same final check two or three times. Now Conxa takes no answer until the build is done, and looks again just before saving one. A check that is already there is never added twice.
+— 2026-12-24
+
+**Building a workflow again now really starts fresh — 2026-12-24**
+After "Build again", the chat could bring up a failed test of the version before as if it still mattered. A workflow could also stay marked as approved, although its new steps had never been tested. Now a new build is always untested and not approved, and the chat knows where the new version begins.
+— 2026-12-24
+
+**A workflow no longer keeps a one-time sign-in link as its starting page — 2026-12-24**
+One workflow had saved a sign-in link with a missing private part as its starting page, although it opens the normal page when it runs. Building the workflow again now replaces such a link with the page the workflow really opens. The private part itself was never saved.
+— 2026-12-24
+
 **Conxa no longer mixes up which step its "can this be undone" answers belong to — 2026-12-24**
 While building a workflow, the AI is asked which steps can be undone. It sometimes numbered the steps wrongly, so its answers landed on the wrong ones, and a harmless "Done" button on a calendar blocked approval. Now each answer must clearly belong to its own step, and Conxa asks once more when one is missing. An answer that cannot be matched counts as "cannot be undone", so a real send or delete is never treated as harmless by mistake. Workflows blocked by this need to be built again.
 — 2026-12-24

@@ -191,8 +191,10 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
   // like a click, or proposes a change card below; the backend decides, so a blank answer gets its reason back too.
   const sendOwn = async () => {
     setBusy(true)
-    await act(threadId, String(item.card_id), 'own', { custom_text: own })
+    const r = await act(threadId, String(item.card_id), 'own', { custom_text: own })
     setBusy(false)
+    // Every other refusal is written on the card itself; these leave the card as it is.
+    if (r && r.ok === false && r.message && ['building', 'replaced', 'workflow_changed', 'not_open'].includes(String(r.code))) toast.error(r.message)
   }
 
   // Questions sit in the thread in order; the arrows move between them. A question that was gone back to and asked

@@ -23,8 +23,17 @@ from typing import Any
 from handlers.protocol import JOB_OBSERVERS, _CommandError, _event_sink, _safe_id
 
 _THROTTLE_S = 0.5
+_BUILDING = "This workflow is being built again. Its questions come back when the build is done."
+_REPLACED = "The workflow was built again, so this question was replaced. Answer the new one."
 # An "applying" answer older than this is taken to belong to an attempt that died with the app.
 _APPLY_STALE_S = 60.0
+
+
+def _answerable(question: dict[str, Any]) -> bool:
+    """Whether an answer may be applied to this question now: it waits for one, or its last try died with the app."""
+    if question.get("status") == "applying":
+        return time.time() - float(question.get("applying_since") or 0) > _APPLY_STALE_S
+    return question.get("status") in ("open", "failed")
 
 
 # A recording that was understood before the build was already asked about a clicked or addressed value,
@@ -1091,7 +1100,7 @@ class CompileFlowMixin:
 
     def _card_clarify_question(self, thread_id: str, card: dict[str, Any], action: str,
                                body: dict[str, Any], rid: str, sink: Any) -> dict[str, Any]:
-        from conxa_compile.conversation import clarify, clarify_store, harness
+        from conxa_compile.conversation import clarify, clarify_store, harness, runtime_state
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -1114,13 +1123,14 @@ class CompileFlowMixin:
             return {"ok": True}
         if question.get("phase") == "pre_compile":
             return self._pre_compile_answer(thread_id, card, question, action, body, sink)
-        if card.get("state") not in ("open", "failed"):
-            # A card stuck on "applying" after the app stopped mid-answer can be tried again once the
-            # attempt is clearly dead; a live one (a double click) is still refused.
-            dead_attempt = (card.get("state") == "applying" and question.get("status") == "applying"
-                            and time.time() - float(question.get("applying_since") or 0) > _APPLY_STALE_S)
-            if not dead_attempt:
-                return {"ok": False, "code": "not_open", "message": "This question was already answered."}
+        flags = runtime_state.get_flags(workflow_id)
+        if flags.get("compiling") or flags.get("queued"):
+            return {"ok": False, "code": "building", "message": _BUILDING}
+        # An answer the app died in the middle of can be tried again once the attempt is clearly dead; a live one (a
+        # double click) is still refused. The app can also die before the card says "applying".
+        if not _answerable(question) or card.get("state") not in (
+                ("open", "failed", "applying") if question.get("status") == "applying" else ("open", "failed")):
+            return {"ok": False, "code": "not_open", "message": "This question was already answered."}
 
         if action == "checked":
             # Only offered after an interrupted apply: the person looked at the workflow and says it is right.
@@ -1184,18 +1194,41 @@ class CompileFlowMixin:
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
             return {"ok": False, "code": "answer_needs_words", "message": why}
         ops, receipt = clarify.plan_answer(question, answer, doc)
-        can_reopen = question["kind"] != "input_check" and self._save_snapshot(workflow_id, qid, workflow.skill_id, question)
         base_version = (doc.get("meta") or {}).get("version")
-        if question.get("status") == "applying" and question.get("base_version") != base_version:
-            # An earlier try stopped part-way after it had already changed the workflow. Running the
-            # answer again could add its steps twice, so hand the decision to the person.
-            clarify_store.update_question(workflow_id, qid, status="open", base_version=None, applying_since=None)
-            harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["checked"],
-                                error="An earlier try stopped part-way. Check the workflow in Human Edit, then confirm it here.")
-            return {"ok": False, "code": "interrupted", "message": "An earlier try stopped part-way."}
-        # Written before the edits, so a stop in the middle leaves a trace the next try can read.
-        clarify_store.update_question(workflow_id, qid, status="applying", base_version=base_version,
-                                      applying_since=time.time())
+        # Written before the edits, so a stop in the middle leaves a trace the next try can read. Working the answer out
+        # can take a minute (it reads the recording's saved pages): a build that ran, an edit or a second press in that
+        # time makes it an answer about something else, so all of it is looked at again in the same locked step (MD-38).
+        refused: list[dict[str, Any]] = []
+
+        def claim(data: dict[str, Any]) -> None:
+            flags = runtime_state.get_flags(workflow_id)
+            q = next((x for x in data.get("questions") or [] if isinstance(x, dict) and x.get("id") == qid), None)
+            now = read_skill(workflow.skill_id) or {}
+            if flags.get("compiling") or flags.get("queued"):
+                refused.append({"ok": False, "code": "building", "message": _BUILDING})
+            elif q is None or q.get("card_id") != card_id:
+                refused.append({"ok": False, "code": "replaced", "message": _REPLACED})
+            elif not _answerable(q):
+                refused.append({"ok": False, "code": "not_open", "message": "This question was already answered."})
+            elif q.get("status") == "applying" and q.get("base_version") != (now.get("meta") or {}).get("version"):
+                # An earlier try stopped part-way after it had already changed the workflow. Running the
+                # answer again could add its steps twice, so hand the decision to the person.
+                q.update(status="open", base_version=None, applying_since=None)
+                refused.append({"ok": False, "code": "interrupted", "message": "An earlier try stopped part-way."})
+            elif (now.get("meta") or {}).get("version") != base_version:
+                refused.append({"ok": False, "code": "workflow_changed",
+                                "message": "The workflow changed while this was being saved. Press it again."})
+            else:
+                q.update(status="applying", base_version=base_version, applying_since=time.time())
+
+        if clarify_store.mutate(workflow_id, claim) is None:
+            return {"ok": False, "code": "replaced", "message": _REPLACED}
+        if refused:
+            if refused[0]["code"] == "interrupted":
+                harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["checked"],
+                                    error="An earlier try stopped part-way. Check the workflow in Human Edit, then confirm it here.")
+            return refused[0]
+        can_reopen = question["kind"] != "input_check" and self._save_snapshot(workflow_id, qid, workflow.skill_id, question)
         harness.update_card(thread_id, card_id, sink=sink, state="applying", answer=answer, actions=[])
         try:
             added = self._run_clarify_ops(workflow.skill_id, ops, rid)
@@ -1325,8 +1358,11 @@ class CompileFlowMixin:
         if not proposals:
             return still_open("I couldn’t turn that into a change Studio can make safely, so this question is still open. "
                               "Pick one of the options, or say what you want another way.")
+        from conxa_compile.conversation import thread_store as ts
         from conxa_compile.editor.copilot_proposals import proposal_summary
 
+        if (ts.get_card(thread_id, card_id) or {}).get("state") == "reverted":   # built again while the model was working
+            return {"ok": False, "code": "replaced", "message": _REPLACED}
         summaries = [proposal_summary(p) for p in proposals]
         harness.post_card(
             thread_id, "pending_change", "open", sink=sink,
@@ -1354,16 +1390,17 @@ class CompileFlowMixin:
     def _close_question_by_wish(self, workflow_id: str, change_card: dict[str, Any], rid: str, sink: Any) -> None:
         """A wish's change was applied and saved: only now is its question answered. A question about a step that
         can't be undone keeps its approval: a typed wish never removes it (picking "No, just do it" does)."""
-        from conxa_compile.conversation import clarify, clarify_store, harness
+        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
 
         refs = change_card.get("refs") or {}
         qid, q_card = str(refs.get("question_id") or ""), str(refs.get("question_card_id") or "")
         question = clarify_store.get_question(workflow_id, qid)
-        if question is None or question.get("status") == "answered":
-            return  # answered another way meanwhile: the change stands on its own
         thread = _thread(workflow_id)
+        replaced = (ts.get_card(thread, q_card) or {}).get("state") == "reverted"   # a rebuild asked it afresh (MD-38)
+        if question is None or question.get("status") == "answered" or replaced:
+            return  # answered another way meanwhile: the change stands on its own
         # "Which of these are different every time?" asks about many things, and a typed wish may settle only one of
         # them. It stays open for the ticks, never counted as answered (T-BUG-28).
         if question.get("kind") in ("values", "chosen_values"):

@@ -215,13 +215,26 @@ class CompileMixin:
             _log(f"Completed: {step}")
         compile_report = package.compile_report or {}
         if workflow is not None and not payload.get("segment"):
+            from conxa_core.redact import has_secret_gap
+
+            # Read again: the copy from before the build still held the last test and the approval, which the save above
+            # has just withdrawn (MD-41). The last test's evidence was about the last build, so it goes too (MD-37).
+            workflow = get_workflow(workflow_id)
+            if workflow is None or workflow.session_id != session_id:
+                raise _CommandError("recording_replaced", "The recording was replaced or removed while it was being built, "
+                                    "so this build was not used. Build it again.")
+            # Said outright: the save above only does this for a workflow already linked to this skill.
+            workflow.signed_off, workflow.last_test_status = False, "never"
+            workflow.last_test_error = workflow.last_test_outcome = workflow.last_test_run_id = None
             workflow.skill_id = skill_id
             # A new workflow starts on a placeholder page; Details should show where the recording really begins (BUG-16).
-            if re.match(r"^(about:blank|https?://(www\.)?google\.com/?)$", str(workflow.target_url or ""), re.IGNORECASE):
+            # An address with a gap where a hidden value was is no starting page either (MD-40).
+            if has_secret_gap(workflow.target_url) or re.match(
+                    r"^(about:blank|https?://(www\.)?google\.com/?)$", str(workflow.target_url or ""), re.IGNORECASE):
                 first = next((str(s.get("url") or "") for s in (doc.get("skills") or [{}])[0].get("steps") or []
                               if isinstance(s, dict) and str(s.get("action") if isinstance(s.get("action"), str) else (s.get("action") or {}).get("action") or "") in ("navigate", "goto")), "")
                 if first.startswith(("http://", "https://")):
-                    workflow.target_url = first
+                    workflow.target_url = re.split(r"[?#]", first)[0] if has_secret_gap(first) else first
             workflow.recording_status = "compiled"
             workflow.compile_status = compile_report.get("status")
             workflow.compile_min_confidence = compile_report.get("min_confidence")

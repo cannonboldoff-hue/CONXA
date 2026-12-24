@@ -13,7 +13,7 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 
 | Id | Case | Site | Sign-in | Latest | Round | Bug |
 |---|---|---|---|---|---|---|
-| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (2026-12-24 batch 9, build `50db5dc2`: built again from the same recording, test passed and read ₹6,089, Approve was blocked by a proof question for the calendar's "Done" click; no run) | 7 | MD-36 |
+| MW1a | M1 two cities and a date, cheapest fare | Google Flights | none | FAIL (2026-12-24 batch 11, build `3d04e568`: rebuilt, questions answered, test stopped at step 14 "Search" as still in progress after 5 minutes although the results were showing; no approve or run) | 9 | MD-39 |
 | MW1b | M1 event with pickers and suggestions (invite nobody) | Google Calendar | Google | PASS (2026-12-23, after BUILD-132: 3 runs, three different months, checked in Calendar) | 3 | |
 | MW1c | M1 date range and dependent filters, export (substitute: AMFI NAV history) | amfiindia.com | none | PASS (2026-12-23 batch 2, build `bfa627d3`: recorded again, approved, 3 runs, exports matched the site; script replayed) | 4 | MD-22, MD-02 (not seen again) |
 | MW2a | M2 find one issue across many pages | GitHub, large public repository | none | PASS (2026-12-23 batch 3, build `bfa627d3`: recorded again, 3 runs with three other titles, checked on GitHub; script replayed) | 7 | MD-09, MD-10 (both seen fixed), MD-26 |
@@ -584,9 +584,11 @@ Created and changed in batch 3: Jira tickets `QA-MD-MR1c ...` (KAN-97 to KAN-100
 - **Happened:** MW1a, chat of `QA-MD-MW1a cheapest flight fare 20261223113123`, 2026-12-24 01:08:06. After "Build again" and the new draft 36, the chat was asked only about the travel date ("keep in mind: Which travel date..."). It answered: "Following up on what you told me earlier: I couldn't prepare a change for the Done button... still expects the button's label to include the chosen date." That was about the failed test of the draft before the rebuild (23:27). It was a new message, not the old one sent again. The new draft's test then passed.
 - **Expected:** After a rebuild the chat answers what was asked, and does not present a failure of an older draft as current.
 - **Evidence:** `workflows/ab3b513a-a784-42bc-bed8-a809448f903e/thread.jsonl` in the dev account (lines 159, 190 and 193, counted from 0).
-- **Cause:** not looked into in code. Probably the chat model still sees the older draft's failure in the conversation. Not the same cause as MD-36.
-- **Fix:**
-- **Status:** open.
+- **Cause:** Two things still told the chat about the old failure. (1) A workflow remembers which test run was its last one. An edit keeps that on purpose (a person mid-fix can still ask about it), but "Build again" kept it too, so the failure record of the old draft, with its step "Done", was handed to the model as this draft's evidence. (2) The conversation the model reads had no mark where the new build started, so the older message about "Done" read as current. The hidden question after the build was only about the travel date.
+- **Fix:** Plan. (1) A full build forgets the last test run; an edit still keeps it, and the run's own files stay. (2) Where a workflow was built again, the conversation handed to the model says so: what was said above about steps, changes and failed tests was about the build before. Nothing new is shown to the person.
+  Built 2026-12-24 as planned (`handlers/compile.py`, `conversation/harness.py`). Found on the way, and part of the same cause: see MD-41.
+  Review 2026-12-24: not safe, fixed the same day, each point with a test that failed first. The "built again" mark was lost when everything said before the rebuild was already folded into the chat's summary, so the summary's old failure still read as current; the mark is now also kept there.
+- **Status:** fixed in code, waiting for review and retest.
 
 ## Batch 9 (2026-12-24, build `50db5dc2`, one try)
 
@@ -594,3 +596,64 @@ Created and changed in batch 3: Jira tickets `QA-MD-MR1c ...` (KAN-97 to KAN-100
 - After the rebuild the chat sent a follow-up about the "Done" button's failure in the older draft: now MD-37.
 - `MW1a.mjs` was not replayed to the end. The new `--rebuild="<name>"` option in `easy/lib.mjs` pressed "Build again" and waited for the new build as meant, and the script waited for the new test card before reading a result. The recording part of the script was not run.
 - Left behind: the workflow `QA-MD-MW1a cheapest flight fare 20261223113123` in the dev app, draft 36, test passed, not approved, with question 9 open. No download and nothing created on a site.
+
+### MD-38 A question card replaced by a rebuild still takes an answer, and the check is added again
+
+- **Happened:** MW1a, chat of `QA-MD-MW1a cheapest flight fare 20261223113123`, build `3d04e568`. The proof question of the old draft (question 9, "Click Done ... can't be undone") was marked "Replaced by the new build" at 01:51:23 UTC. It could still be typed into: at 01:52:22 the script typed "Cheapest" there, the app took it, saved draft 40 and marked the old card answered. The new build then asked its own proof question, and after that answer the last step holds the same final check "Cheapest" three times (the chat summary already said "Cheapest appears and Cheapest appears" after the first).
+- **Expected:** A replaced card cannot be answered, and the same words are not added as a check more than once.
+- **Evidence:** `evidence/MD-DEV/MW1a-b10-cards-and-judgements.txt`, `MW1a-b10-state.png`; `thread.jsonl` lines 213 to 237 (counted from 0).
+- **Cause:** The card was not answered after it was replaced: it was answered while the new build was still running. The app checked that the card was open, then spent about a minute reading the recording's saved pages, and in that minute the build finished, replaced the card and wrote the new workflow. The app then carried on without looking again: it put the old answer, worked out on the old workflow (which already had "Cheapest"), on the new one. The edit log shows it: the last step's checks went from none to two "Cheapest" in one answer. The third came from the new card, because an answer always adds its words as a new check, even when the step already has that check.
+- **Fix:** Plan. (1) While a workflow is being built or waits to be built, its questions about the last build take no answer, and the app says why; the card stays open, so it still works if that build fails. (2) Just before an answer changes the workflow, the app looks again, in one locked step: no build started, the question still belongs to this card, and the workflow is the version the answer was worked out on. If not, nothing is changed. (3) A check a step already has is made required instead of being added a second time.
+  Built 2026-12-24 as planned (`handlers/compile_flow.py`, `conversation/clarify.py`, `conversation/thread_store.py`). Added while trying to break it: a replaced card can never be opened again by something that finishes late, and an older typed wish no longer closes the new build's question. The checks already doubled in a saved draft are not cleaned up; "Build again" removes them.
+  Review 2026-12-24: not safe, fixed the same day, each point with a test that failed first. (a) If the app died right after taking an answer and before the card said so, the question could never be answered again; and two presses after such a stop could both be applied. Now the question itself, read at the moment of saving, decides: it takes an answer when it is open, when its last answer failed, or when an answer has been "being applied" for over a minute, and the first press starts that minute again. (b) Found on the way: a card left on "applying…" by a closed app had nothing to press; opening the workflow now offers the question again. A late press can no longer reopen a question that was answered. (c) The typed box now also says why when the workflow changed or the question was already answered (screen text only, no test).
+- **Status:** fixed in code, waiting for review and retest.
+
+### MD-39 The test stops at "Search" as "still in progress after 5 minutes" although the results are on screen
+
+- **Happened:** MW1a, build `3d04e568`, draft 53, test run `r_my0xa7jx_azzj5`, Departure 2027-03-09. Steps 1 to 13 passed. Step 14 ("Click Search") pressed the button and the page moved to the results. The completion wait then ran 300 seconds and ended with `"status":"timed_out","busy_what":"div[progressbar]"`. The test failed with "This step was still in progress after 5 minutes, so the run stopped instead of reporting success." The failure picture shows the finished results (Mumbai to New Delhi, Tue, Mar 9, "Cheapest from ₹6,089").
+- **Expected:** The step finishes once the results are showing, and the test goes on to read the price.
+- **Evidence:** `evidence/MD-DEV/MW1a-b11.log`, `MW1a-b11-recovery.log`, `MW1a-b11-failure.jpg`, `MW1a-b11-evidence.json`, `MW1a-b11-state.png`.
+- **Cause:** Found with the results page saved in this recording, opened with its scripts off: the check counted one indicator, a 1280 x 4 bar "Loading results" that the site had already finished with. The site does not remove that bar or hide it, it makes it fully transparent (opacity 0). The check only looked at size, `display` and `visibility`, so a bar nobody can see counted as "still loading" for ever. It shows no number, so the rules that let go of a fixed bar did not apply. Batch 9 had the same bar (`"still":true` after 41 s) but got through because the build then treated "Search" as a step that cannot be undone and gave it a 20 s stall time; since MD-36 it is judged correctly, has no stall time, and waited the whole 5 minutes.
+- **Fix:** Plan. An indicator that is fully transparent, itself or through a parent, is not on screen and does not count, in the finish check and in the "page has settled" check. One exception: a transparent bar that shows a number between nothing and full still counts in the finish check (some sites lay their own drawing over a real, transparent bar), under the existing rules. The bar that is visible while the results load still holds the wait, and its fading away is what shows the loading ended. No site rule, no shorter time limit.
+  Built 2026-12-24 as planned (`runtime/app/page_scripts.js`). Added while trying to break it: a loader that is transparent because an animation is still bringing it in, or making it blink, counts as working. On this recording's saved pages the check now counts one indicator while the results load and none once they are shown.
+  Review 2026-12-24: not safe, fixed the same day, each point with a test that failed first. The exception for transparent indicators was too wide: a form a site fades while it saves, and which says it is busy, counted as finished, which could have reported success too early. Anything that says it is busy now always counts, in both checks. In the finish check a transparent native progress bar is ignored only at its end, and a transparent bar that shows a number is ignored only when that number is its maximum. The Flights bar says neither, and the saved results page still counts none (one while loading).
+- **Status:** fixed in code, waiting for review and retest.
+
+### MD-40 A workflow keeps a Google sign-in link with a missing secret as its starting page, even after it is built again
+
+- **Happened:** MW1a, build `3d04e568`. The workflow's saved starting page is `https://www.google.com/sgsync?url=...&sig={{secret_sig}}...`, a one-time Google sign-in redirect, although step 1 of the built workflow opens `https://www.google.com/travel/flights?hl=en`. Seen by the tester in batch 11, confirmed in the dev account's workflow file.
+- **Expected:** The saved starting page is the ordinary page step 1 opens, never a link with a secret part, filled in or not. "Details" shows it, a new recording opens it, and it goes into the published package.
+- **Evidence:** `workflows/ab3b513a-a784-42bc-bed8-a809448f903e.json` (`target_url`) and the first step of `skills/skill_2dd8b7a4-....json` in the dev account.
+- **Cause:** Left over from the first build of 2026-12-23, when step 1 itself was that redirect. A build only sets the starting page while it is still the empty start value, so later builds, whose step 1 is right, never corrected it. The hidden value itself was never saved: only its place is there. Nothing checked that the address being saved had such a gap.
+- **Fix:** Plan. A saved starting page with a gap for a secret value counts as not set, so the next build replaces it with the page step 1 opens. If step 1 itself has such a gap, only the part of the address before the `?` is saved. An address a person typed with an ordinary value to fill in stays as it is.
+  Built 2026-12-24 as planned (`handlers/compile.py`, `conxa_core/redact.py`). "Build again" corrects the address; no new recording.
+- **Status:** fixed in code, waiting for review and retest.
+
+### MD-41 Building an approved workflow again keeps its approval and its last test result
+
+- **Happened:** Found in code while fixing MD-37, shown by a test on the old code; not seen live. After "Build again", a workflow that was approved still counted as approved, and its old "passed" or "failed" stayed, although the steps were new and untested. It only cleared when a question's answer changed the workflow afterwards.
+- **Expected:** A new build is untested and not approved.
+- **Evidence:** `test_a_rebuild_drops_the_last_test_the_approval_and_a_start_page_with_a_secret_gap` (failed on the old code: "failed", the old error, the old run and "approved" were all still there).
+- **Cause:** The build reads the workflow's record when it starts and saves that same copy when it ends, minutes later. Saving the new steps withdraws the test and the approval, and the old copy then put them back.
+- **Fix:** The record is read again just before it is saved (`handlers/compile.py`).
+  Review 2026-12-24: not safe, fixed the same day, each point with a test that failed first. The approval and the test result are now cleared outright, also for a workflow not yet tied to its built steps. If the recording was replaced or the workflow deleted while the build ran, the finished build is not attached: the build card says so and asks to build again.
+- **Status:** fixed in code, waiting for review and retest.
+
+## Batch 11 (2026-12-24, build `3d04e568`, one more try of MW1a)
+
+- MW1a FAIL (MD-39). "Build again" was pressed on `QA-MD-MW1a cheapest flight fare 20261223113123` (draft 53, no new recording). The questions were the typed proof (answered "Cheapest") and "Which of these are different every time?" (Departure). The summary says 15 steps, 5 checks, done when "Cheapest" appears: the final check was not shown as doubled this time.
+- The test failed at step 14, so there was no approve, no run, no fare check and no check for AI in runs.
+- Script change (test tool only): after "Build again", `easy/lib.mjs` now reloads the app window (so a replaced card cannot be answered, MD-38) and waits for the new build's questions. It was used once, in this try. MD-38 itself was not retested. `MW1a.mjs` keeps "// not replayed yet".
+- Seen again: the first press of "Test it" opened nothing. Usage reports from the test run were refused with 401 (seen before).
+- Seen, not investigated: the workflow's stored start address (`target_url`) is a Google sign-in bounce address (`google.com/sgsync?...&sig={{secret_sig}}...`), although step 1 opened Google Flights.
+- Left behind: the workflow in the dev app, draft 53, latest test failed, not approved, with the "This needs your answer" card open. No download and nothing created on a site.
+
+## Batch 10 (2026-12-24, build `3d04e568`, one try)
+
+- MW1a BLOCKED (test-script problem, no verdict for the case). "Build again" was pressed on `QA-MD-MW1a cheapest flight fare 20261223113123` (no new recording).
+- MD-36: fix seen in this build. The seven judged steps (trip menu, trip type, departure city, destination city, date, "Done", "Search") each carry their own reason, all "can be undone". "Done" was not raised as a step that cannot be undone by the new build's questions.
+- The script stopped with "the typed proof was refused". It was not refused: the script first answered the replaced card (MD-38), then the new proof question, and counted that card a third time while the answer was still being applied. The "Which of these are different every time?" question is still open.
+- Not reached: test, approve, the 3 runs, the fare check and the check for AI in runs. MD-34 and MD-35 were therefore not retested on this build.
+- The new build's questions came about 4 minutes after the compile card said done.
+- Script change (test tool only): `easy/lib.mjs` now waits for the typed-proof box to close before looking again. Syntax and self-tests checked, not replayed. `MW1a.mjs` keeps "// not replayed yet".
+- Left behind: the workflow in the dev app, draft 40 or later, one question open, not tested, not approved. No download, no run, nothing created on a site.

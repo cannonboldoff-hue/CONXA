@@ -1185,6 +1185,95 @@ def test_recompile_reserves_compile_credit_not_human_edit(backend, monkeypatch, 
     assert calls["proxy"] == ["compile"]
 
 
+def _stub_compile(b, monkeypatch, tmp_path, first_step, meanwhile=lambda: None):
+    """A compile with no model and no cloud; ``meanwhile`` runs while it builds. Returns the document it writes."""
+    from conxa_core.config import settings
+    import conxa_compile.compiler.build as compiler_build
+    import conxa_compile.pipeline.run as pipeline_run
+    import conxa_core.storage.session_events as session_events
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "database_url", "")
+    monkeypatch.setattr(b, "_install_proxy_router", lambda **kw: None)
+    for name in ("_reserve_compile_credit", "_commit_compile_credit", "_release_compile_credit"):
+        monkeypatch.setattr(b, name, lambda *a, **kw: {"remaining_compile_credits": 9})
+    monkeypatch.setattr(session_events, "read_session_events", lambda session_id: [{"type": "click"}])
+    monkeypatch.setattr(pipeline_run, "run_pipeline", lambda raw: raw)
+
+    def doc(skill_id):
+        return {"meta": {"id": skill_id, "version": 1}, "skills": [{"steps": [{"action": "navigate", "url": first_step}]}]}
+
+    monkeypatch.setattr(compiler_build, "compile_skill_package", lambda events, *, skill_id, **_kw: meanwhile() or SimpleNamespace(
+        skills=[SimpleNamespace(steps=[{}])], compile_report={"status": "ok"}, model_dump=lambda mode="json": doc(skill_id)))
+    return doc
+
+
+@pytest.mark.parametrize("stored, first_step, kept", [
+    # MW1a: an older build kept a Google sign-in redirect whose hidden value is only a gap (MD-40).
+    ("https://www.google.com/sgsync?url=x&sig={{secret_sig}}&a=0", "https://www.google.com/travel/flights?hl=en",
+     "https://www.google.com/travel/flights?hl=en"),
+    ("https://app.test/invite?token={{ token }}", "https://app.test/home", "https://app.test/home"),
+    ("about:blank", "https://app.test/go?token={{token}}&p=2", "https://app.test/go"),
+    ("about:blank", "https://app.test/orders/{{order}}?p=2", "https://app.test/orders/{{order}}?p=2"),
+    ("https://app.test/orders/{{order}}", "https://app.test/home", "https://app.test/orders/{{order}}"),
+    ("https://app.test/start", "https://app.test/home", "https://app.test/start"),
+])
+def test_a_rebuild_drops_the_last_test_the_approval_and_a_start_page_with_a_secret_gap(
+        backend, monkeypatch, tmp_path, stored, first_step, kept):
+    b, _out = backend
+    from conxa_core.storage.json_store import write_skill
+    from conxa_core.storage.workflow_store import create_workflow, get_workflow, save_workflow, set_recording
+
+    doc = _stub_compile(b, monkeypatch, tmp_path, first_step)
+    workflow = set_recording(create_workflow("Fares", stored).id, "sess-gap")
+    write_skill("skill_sess-gap", doc("skill_sess-gap"))
+    workflow.skill_id, workflow.signed_off = "skill_sess-gap", True
+    workflow.last_test_status, workflow.last_test_error, workflow.last_test_run_id = "failed", "Step 13 failed", "r_old"
+    save_workflow(workflow)
+
+    b.cmd_compile({"workflow_id": workflow.id, "session_id": "sess-gap"}, "gap-request")
+
+    after = get_workflow(workflow.id)
+    assert (after.last_test_status, after.last_test_error, after.last_test_run_id, after.signed_off) == ("never", None, None, False)
+    assert after.target_url == kept
+
+
+def test_a_first_build_never_keeps_an_approval_or_a_test_result(backend, monkeypatch, tmp_path):
+    b, _out = backend
+    from conxa_core.storage.workflow_store import create_workflow, get_workflow, save_workflow, set_recording
+
+    _stub_compile(b, monkeypatch, tmp_path, "https://app.test/home")
+    workflow = set_recording(create_workflow("Fares", "https://app.test/home").id, "sess-gap")
+    # Not linked to this build's workflow file yet, so saving that file withdraws nothing by itself.
+    workflow.skill_id, workflow.signed_off, workflow.last_test_status = None, True, "passed"
+    workflow.last_test_error, workflow.last_test_outcome = "old", {"outcome": "partly_done"}
+    save_workflow(workflow)
+    b.cmd_compile({"workflow_id": workflow.id, "session_id": "sess-gap"}, "gap-request")
+    after = get_workflow(workflow.id)
+    assert after.skill_id == "skill_sess-gap"
+    assert (after.signed_off, after.last_test_status, after.last_test_error, after.last_test_outcome) == (False, "never", None, None)
+
+
+@pytest.mark.parametrize("change", ["replaced", "deleted"])
+def test_a_build_whose_recording_was_replaced_meanwhile_is_not_attached(backend, monkeypatch, tmp_path, change):
+    b, _out = backend
+    from conxa_core.storage.workflow_store import create_workflow, delete_workflow, get_workflow, set_recording
+    from handlers.protocol import _CommandError
+
+    meanwhile = (lambda: set_recording(workflow.id, "sess-new") and None) if change == "replaced" else (lambda: delete_workflow(workflow.id) and None)
+    _stub_compile(b, monkeypatch, tmp_path, "https://app.test/home", meanwhile)
+    workflow = create_workflow("Fares", "https://app.test/home")
+    set_recording(workflow.id, "sess-gap")
+    with pytest.raises(_CommandError) as err:
+        b.cmd_compile({"workflow_id": workflow.id, "session_id": "sess-gap"}, "gap-request")
+    assert err.value.code == "recording_replaced"
+    after = get_workflow(workflow.id)
+    if change == "deleted":
+        assert after is None
+    else:
+        assert after.session_id == "sess-new" and after.skill_id != "skill_sess-gap" and after.recording_status != "compiled"
+
+
 def test_sign_off_auto_builds_the_signed_off_workflow_immediately(backend, monkeypatch, tmp_path):
     """Sign-off should trigger build_skill_package for THIS workflow immediately —
     it never waits on any other workflow in the workspace, without a separate

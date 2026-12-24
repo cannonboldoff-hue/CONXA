@@ -2476,9 +2476,16 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
             retired = {j for j in offered.get(key, set()) if j < len(assertions) and not assertions[j].get("required")
                        and assertions[j].get("type") != "url_pattern"}
             assertions = [a for j, a in enumerate(assertions) if j not in retired]
-            added = list(extra_by_step.get(key, []))
-            if custom and key == custom_key:
-                added.append({"type": "text_present", "target": custom, "required": True})
+            added = []
+            for check in [*extra_by_step.get(key, []), *([{"type": "text_present", "target": custom, "required": True}]
+                                                         if custom and key == custom_key else [])]:
+                same = next((a for a in assertions + added
+                             if (a.get("type"), a.get("target")) == (check["type"], check["target"])), None)
+                if same is None:
+                    added.append(check)
+                else:   # the step already has this check: it now counts, never twice (MD-38)
+                    same["required"] = True
+                    ticked.append(same)
             assertions += added
             # What was ticked or typed is also the workflow's goal when it belongs at the end: it sits on the last step,
             # or its words were still on the last page of the recording (a closed panel's words are not).

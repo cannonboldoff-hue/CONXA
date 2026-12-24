@@ -201,11 +201,27 @@ export async function connect(port) {
     await studio.getByText(name, { exact: true }).first().click();
     await sleep(5000);
     const again = studio.locator("button:visible").filter({ hasText: /^\s*Build again\s*$/ });
+    const failed = studio.getByText("Compile didn’t finish", { exact: true });
+    const failedBefore = await failed.count();
     await again.last().click();
     // The button goes away while the build runs and comes back when it is over. Old "Test it" cards stay in the chat.
     await until("the rebuild to start", 30000, async () => !(await again.count()));
     console.log("  pressed: Build again");
     await until("the rebuild to end", 900000, async () => (await again.count()) || (await studio.locator("ul[role=radiogroup]:visible").count()));
+    // A replaced card once stayed on screen and took an answer (MD-38): read the chat afresh, then wait for the new
+    // build's own questions (they come minutes later), so an older "Test it" card is never taken for the result.
+    await studio.reload();
+    await sleep(5000);
+    await studio.getByText("Builder", { exact: true }).first().click();
+    await studio.getByText(name, { exact: true }).first().click();
+    await sleep(5000);
+    // "Build again" is offered only when nothing is running. A build may also ask nothing ("Test it"), or only for typed
+    // words (its empty option list is not visible).
+    await until("the new build's questions", 900000, async () => (await again.count()) && (
+      (await studio.locator("ul[role=radiogroup]:visible, ul[role=group][aria-label]:visible").count())
+      || (await studio.getByLabel(/^Or type words you should see/).last().isVisible().catch(() => false))
+      || (await button("Test it").isVisible())));
+    if ((await failed.count()) > failedBefore) fail("the rebuild did not finish: the old build is still what is on screen");
   }
 
   // Answer every card: `choices` are option texts to pick (string or RegExp), `proof` answers "How can we tell it worked?".
@@ -230,6 +246,8 @@ export async function connect(port) {
         // The card can re-draw between being seen and being typed in: then look again on the next round.
         if (!await typed.fill(proof, { timeout: 5000 }).then(() => true, () => false)) { typedCount--; return false; }
         await typed.press("Enter", { timeout: 5000 }).catch(() => null);
+        // The card stays up while the answer is applied: wait it out, or the same card counts as a second ask.
+        await typed.waitFor({ state: "hidden", timeout: 60000 }).catch(() => {});
         await sleep(4000);
         return false;
       }

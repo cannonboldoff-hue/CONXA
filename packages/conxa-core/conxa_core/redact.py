@@ -55,6 +55,11 @@ def is_secret_input(name: str) -> bool:
     return _looks_secret(name, _SECRET_INPUT_PARTS)
 
 
+def has_secret_gap(url: str | None) -> bool:
+    """`url` holds a place for a hidden value (`?sig={{secret_sig}}`), as the compiler writes one into a step's address."""
+    return any(is_secret_input(name) for name in re.findall(r"\{\{\s*(\w+)\s*\}\}", str(url or "")))
+
+
 def secret_hash(value: str) -> str:
     """How a typed secret is remembered while recording: never the value itself."""
     return hashlib.sha256(str(value).encode("utf-8")).hexdigest()

@@ -192,6 +192,8 @@ def revise_card(
     current = get_card(thread_id, card_id)
     if current is None:
         return None
+    if current.get("card_type") == "clarify_question" and current.get("state") == "reverted":
+        return current   # replaced: whatever still finishes for it (an answer, a typed wish) never opens it again (MD-38)
     item = {k: v for k, v in current.items() if k not in ("created_ts", "updated_ts")}
     item["id"] = new_id("it")
     item["ts"] = _now()

@@ -1753,3 +1753,238 @@ def test_typed_proof_words_inside_another_typed_value_are_refused_but_an_inputs_
     write_skill(sid, doc)
     assert pick("Acme").get("code") != "answer_already_shown"
 
+
+
+# ── MD-38: an answer never lands on a build it was not about ──
+
+
+def _built_with_open_question(b, wf):
+    _fake_compile(b, wf)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
+    return _cards(wf.id, "clarify_question")[0]
+
+
+def _choose(b, wf, card, choice="yes"):
+    return b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": card["card_id"], "action": "choose", "payload": {"choice": choice}}, "r")
+
+
+def test_a_question_takes_no_answer_while_the_workflow_is_built_again(env):
+    b, wf, _out = env
+    card = _built_with_open_question(b, wf)
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    before = read_skill(get_workflow(wf.id).skill_id)
+    for flags in ({"compiling": True}, {"queued": 1}):
+        runtime_state.set_flags(wf.id, **flags)
+        r = _choose(b, wf, card)
+        assert r["ok"] is False and r["code"] == "building" and "built again" in r["message"]
+        runtime_state.set_flags(wf.id, compiling=False, queued=0)
+    assert read_skill(get_workflow(wf.id).skill_id) == before
+    assert _cards(wf.id, "clarify_question")[0]["state"] == "open"
+    assert _choose(b, wf, card)["ok"]                          # the build failed or was cancelled: it still works
+
+
+def test_an_answer_worked_out_before_a_rebuild_ended_changes_nothing_after_it(env, monkeypatch):
+    b, wf, _out = env
+    card = _built_with_open_question(b, wf)
+    from conxa_compile.conversation import clarify
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    real, seen = clarify.plan_answer, {}
+
+    def slow(question, answer, doc):
+        out = real(question, answer, doc)
+        if not seen:                                           # the rebuild starts and ends while this answer is worked out
+            seen["rebuilt"] = True
+            b.cmd_flow_compile({"workflow_id": wf.id}, "rid2")
+            seen["doc"] = read_skill(get_workflow(wf.id).skill_id)
+        return out
+
+    monkeypatch.setattr(clarify, "plan_answer", slow)
+    r = _choose(b, wf, card)
+    assert r["ok"] is False and r["code"] == "replaced"
+    assert read_skill(get_workflow(wf.id).skill_id) == seen["doc"]
+    old, new = _cards(wf.id, "clarify_question")[:2]
+    assert old["card_id"] == card["card_id"] and old["state"] == "reverted" and new["state"] == "open"
+    assert clarify_store.get_question(wf.id, new["question_id"])["status"] == "open"
+    assert _choose(b, wf, old)["code"] == "not_open"
+
+
+def test_two_answers_worked_out_at_once_apply_only_one(env, monkeypatch):
+    b, wf, _out = env
+    card = _built_with_open_question(b, wf)
+    from conxa_compile.conversation import clarify
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    real, seen = clarify.plan_answer, {}
+
+    def slow(question, answer, doc):
+        out = real(question, answer, doc)
+        if not seen:
+            seen["first"] = True
+            seen["inner"] = _choose(b, wf, card)
+        return out
+
+    monkeypatch.setattr(clarify, "plan_answer", slow)
+    assert _choose(b, wf, card)["ok"] is False and seen["inner"]["ok"]
+    assert _step_actions(read_skill(get_workflow(wf.id).skill_id)).count("agent_span") == 1
+
+
+def test_a_replaced_question_card_is_never_opened_again(env):
+    from conxa_compile.conversation import harness
+
+    b, wf, _out = env
+    card = _built_with_open_question(b, wf)
+    harness.update_card(f"wf:{wf.id}", card["card_id"], state="reverted", actions=[])
+    for state in ("open", "failed", "answered"):
+        harness.update_card(f"wf:{wf.id}", card["card_id"], state=state, error="late", actions=["choose"])
+        got = _cards(wf.id, "clarify_question")[0]
+        assert got["state"] == "reverted" and got["actions"] == []
+
+
+def test_words_a_step_already_checks_are_not_added_a_second_time():
+    from conxa_compile.conversation import clarify
+
+    doc = _doc("s")
+    last = doc["skills"][0]["steps"][-1]
+    last["validation"]["assertions"] = [{"type": "text_present", "target": "Cheapest", "required": False}]
+    ops, _ = clarify.plan_answer({"kind": "done_when", "choices": []}, {"selected": [], "custom_text": "Cheapest"}, doc)
+    checks = [o["patch"]["validation"]["assertions"] for o in ops if o["op"] == "patch"][-1]
+    assert [(c["target"], c["required"], c.get("goal")) for c in checks] == [("Cheapest", True, True)]
+    ops, _ = clarify.plan_answer({"kind": "done_when", "choices": []}, {"selected": [], "custom_text": "Best price"}, doc)
+    checks = [o["patch"]["validation"]["assertions"] for o in ops if o["op"] == "patch"][-1]
+    assert [c["target"] for c in checks] == ["Cheapest", "Best price"]
+
+
+def test_an_old_typed_wish_applied_after_a_rebuild_does_not_answer_the_new_question(env, monkeypatch):
+    from conxa_compile.conversation import harness
+
+    b, wf, _out = env
+    old = _built_with_open_question(b, wf)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid2")
+    new = _cards(wf.id, "clarify_question")[1]
+    assert new["question_id"] == old["question_id"]
+    b._close_question_by_wish(wf.id, {"refs": {"question_id": old["question_id"], "question_card_id": old["card_id"]}}, "r", None)
+    assert clarify_store.get_question(wf.id, new["question_id"])["status"] == "open"
+    # The model was still working on the old typed answer when the build ended: no change card is offered for it.
+    monkeypatch.setattr(b, "_install_proxy_router", lambda **kw: None)
+    monkeypatch.setattr(harness, "map_free_text_to_choice", lambda *a: None)
+    monkeypatch.setattr(harness, "_propose", lambda **kw: [{"id": "p1", "step_key": "x"}])
+    r = b._own_wish(f"wf:{wf.id}", old, clarify_store.get_question(wf.id, new["question_id"]), "wait for the banner", "r", None)
+    assert r["ok"] is False and r["code"] == "replaced" and not _cards(wf.id, "pending_change")
+
+
+# ── MD-37: a rebuild leaves the last draft's failure behind ──
+
+
+def test_the_chat_is_told_where_the_workflow_was_built_again():
+    from conxa_compile.conversation.harness import thread_turns
+
+    def say(i, text):
+        return {"id": i, "kind": "assistant_message", "text": text}
+
+    def build(i, state):
+        return {"id": i, "kind": "card", "card_type": "compile", "state": state}
+
+    items = [say("a", "Recorded."), build("c1", "done"), say("b", "The Done button changed."), build("c2", "failed"),
+             say("c", "It could not be built."), build("c3", "partial"), say("d", "Built.")]
+    turns = thread_turns(items)
+    assert [t["role"] for t in turns] == ["assistant", "assistant", "assistant", "studio", "assistant"]   # first and failed builds: no mark
+    assert "built again" in turns[3]["text"] and turns[4]["text"] == "Built."
+    # A summary that stops at the mark is still found in the thread the next time.
+    assert [t["text"] for t in thread_turns(items, after_id=turns[3]["id"])][-1] == "Built."
+
+
+# ── MD-38, review round: the app can stop between claiming a question and marking its card ──
+
+
+@pytest.mark.parametrize("card_state", ["open", "failed", "applying"])
+def test_an_answer_whose_app_died_right_after_claiming_can_be_given_again_once(env, monkeypatch, card_state):
+    b, wf, _out = env
+    card = _built_with_open_question(b, wf)
+    from conxa_compile.conversation import clarify, harness
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    version = read_skill(get_workflow(wf.id).skill_id)["meta"]["version"]
+    qid = card["question_id"]
+    harness.update_card(f"wf:{wf.id}", card["card_id"], state=card_state)
+    clarify_store.update_question(wf.id, qid, status="applying", base_version=version, applying_since=time.time())
+    assert _choose(b, wf, card)["code"] == "not_open"           # still being applied
+    assert clarify_store.get_question(wf.id, qid)["status"] == "applying"
+    clarify_store.update_question(wf.id, qid, applying_since=1.0)
+    real, seen = clarify.plan_answer, {}
+
+    def slow(question, answer, doc):
+        out = real(question, answer, doc)
+        if not seen:
+            seen["first"] = True
+            seen["inner"] = _choose(b, wf, card)                # both presses saw the same dead attempt
+        return out
+
+    monkeypatch.setattr(clarify, "plan_answer", slow)
+    outer = _choose(b, wf, card)
+    assert seen["inner"]["ok"] and outer["code"] == "not_open"
+    assert _step_actions(read_skill(get_workflow(wf.id).skill_id)).count("agent_span") == 1
+    assert clarify_store.get_question(wf.id, qid)["status"] == "answered"
+
+
+def test_a_late_press_on_a_dead_attempt_never_reopens_an_answered_question(env, monkeypatch):
+    b, wf, _out = env
+    card = _built_with_open_question(b, wf)
+    from conxa_compile.conversation import clarify
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    version = read_skill(get_workflow(wf.id).skill_id)["meta"]["version"]
+    _mark_applying(wf, card, since=1.0, base_version=version)
+    real, seen = clarify_store.get_question, {}
+
+    def read(workflow_id, qid):
+        q = real(workflow_id, qid)
+        if not seen:                                            # another press answers it before this one reads the workflow
+            seen["first"] = True
+            seen["inner"] = _choose(b, wf, card)
+        return q
+
+    monkeypatch.setattr(clarify_store, "get_question", read)
+    outer = _choose(b, wf, card)
+    assert seen["inner"]["ok"] and outer["code"] == "not_open"
+    assert real(wf.id, card["question_id"])["status"] == "answered"
+    assert _cards(wf.id, "clarify_question")[0]["state"] == "answered"
+
+
+def test_the_built_again_mark_is_kept_when_a_summary_covers_every_turn_before_it():
+    from conxa_compile.conversation.harness import thread_turns
+
+    items = [{"id": "a", "kind": "assistant_message", "text": "The Done button changed."},
+             {"id": "c1", "kind": "card", "card_type": "compile", "state": "done"},
+             {"id": "b", "kind": "user_message", "text": "Fix it."},
+             {"id": "s", "kind": "summary", "covers_through": "b"},
+             {"id": "c2", "kind": "card", "card_type": "compile", "state": "done"}]
+    turns = thread_turns(items, after_id="b")
+    assert [t["role"] for t in turns] == ["studio"] and "built again" in turns[0]["text"]
+    assert turns[0]["id"] == "b"                                # a summary that stops at the mark is still found
+    items.append({"id": "d", "kind": "user_message", "text": "Is it fine now?"})
+    assert [t["role"] for t in thread_turns(items, after_id="b")] == ["studio", "user"]
+    assert thread_turns(items[1:2]) == [] and [t["id"] for t in thread_turns(items, after_id="d")] == []
+
+
+def test_a_card_left_on_applying_when_the_app_closed_can_be_pressed_again(env):
+    b, wf, _out = env
+    card = _built_with_open_question(b, wf)
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow
+
+    version = read_skill(get_workflow(wf.id).skill_id)["meta"]["version"]
+    _mark_applying(wf, card, since=time.time(), base_version=version)
+    b._reconcile_interrupted(wf.id)
+    assert _cards(wf.id, "clarify_question")[0]["state"] == "applying"      # a live one is left alone
+    clarify_store.update_question(wf.id, card["question_id"], applying_since=1.0)
+    b._reconcile_interrupted(wf.id)
+    got = _cards(wf.id, "clarify_question")[0]
+    assert got["state"] == "failed" and got["actions"] == ["choose"]
+    assert _choose(b, wf, card)["ok"]
