@@ -1,4 +1,4 @@
-// not replayed yet: record and build part. The runs and checks were replayed 2026-12-24 (--runs-only).
+// not replayed yet: record part. Rebuild, test, approve, runs and checks were replayed 2026-12-24 (--rebuild).
 // Medium MW1a: Google Flights, one way, two cities picked from suggestions and a date picked in the calendar,
 // then read the cheapest fare. Usage: node MW1a.mjs <cdpPort> [--runs-only | --rebuild="<workflow name>"]
 // The check opens the run's own result address afresh and compares route, date and fare.

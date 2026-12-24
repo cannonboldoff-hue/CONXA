@@ -136,7 +136,7 @@ const spec = {
   id: "MR2b",
   title: "opportunity stage renamed",
   approvedName: "QA-MD-MR2b opportunity stage renamed",
-  choices: ["No, just do it", "Always the same date", /^Always this/i, /^Yes\b/i, "Different every time", /^No, that only happened once/i, /^No, always/i, /^Stop and show an error/i, /^Stop\b/i],
+  choices: ["No, just do it", "Always the same date", "The same date every time", /^Always this/i, /^Yes\b/i, "Different every time", /^No, that only happened once/i, /^No, always/i, /^Stop and show an error/i, /^Stop\b/i],
   vary: [/name/i],
   proof: "Mark Stage as Complete", // only on the saved opportunity's page
   recovery: true,

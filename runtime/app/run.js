@@ -1658,7 +1658,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   }
 
   // The page shows an element with a different name than the recorded one (resolution.js::nameDoubt). Before the cascade:
-  // a different-named element must never reach a string-mode retry (recoverWithSelector), which acts on a single match unchecked.
+  // every stage there would refuse the same element again, and the person can be asked (or the run stopped) now.
   if (primaryErr && primaryErr.elementDoubt) {
     if (!primaryErr.mayHaveActed) askWhichElement(ctx, state, step, page, i, primaryErr.doubt);
     ctx.tracker.emit("step_fail", { si: i, fc: "element_changed" });

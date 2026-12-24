@@ -19,10 +19,7 @@ const { SECONDARY_ACTION_TIMEOUT_MS, CAPTURE_PRESTEP, RECHECK_CAP_MS, RECOVERY_V
 const { asObject, asArray, isNonIdempotent } = require("./step_utils");
 const { rootCandidates, landmarkRole } = require("./resolution");
 const { fingerprintName, stripKeyboardShortcutTail } = require("./accessible_name");
-const {
-  stepWithSelector,
-  walkHoverChain,
-} = require("./locators");
+const { walkHoverChain } = require("./locators");
 const { executeStep } = require("./handlers");
 const { verifyStep, provesLanded, hasRequiredAssertion, capturePreStepSignature, signatureChanged } = require("./assertions");
 const { dismissKnownOverlay, dismissInfoDialog } = require("./dismiss_patterns");
@@ -111,36 +108,37 @@ async function guardDecision(page, step, inputs, baseline, guard) {
   return "go";
 }
 
+// The step as a stage searches for it, by other signals. The recorded signals go along: the recorded name may be in them
+// only, and without it an element with other words would pass as "no name to compare" (resolution.js::recordedName).
+function withSignals(step, signals) {
+  const bundle = asObject(step.identity_bundle);
+  const out = { ...step, _recorded_signals: asArray(bundle.signals), identity_bundle: { ...bundle, signals } };
+  delete out._explicit_selector; // force the PRIMARY (matcher) path, not string mode
+  return out;
+}
+
 // The single choke point where recovery re-runs a step's action. Closing the "recovered but
 // unverified" gap lives here: when the step carries a required (enforced) post-condition, a
 // successful action re-run is not enough — the post-condition must re-hold before recovery is
 // allowed to report success. Steps with no required assertion are unaffected (no new false
 // failures on non-consequential steps).
-async function recoverWithSelector(page, step, inputs, selector, onSuccess, baseline = null, guard = null) {
+//
+// MD-44: the retry looks for the step's own recorded identity through the scored matcher, like the first try. It never
+// acts on "the one element this address matches": a general address matched one other link once the target was renamed.
+// `container` narrows the search to `selector` inside an open dialog, scored the same way.
+async function recoverWithSelector(page, step, inputs, selector, onSuccess, baseline = null, guard = null, container = "") {
   if (!selector) return false;
-
-  // EXEC-24: check BEFORE acting, not only after. Everything below this line may dispatch.
-  const decision = await guardDecision(page, step, inputs, baseline, guard);
-  if (decision === "blocked") return false;
-  if (decision === "recovered") {
-    if (onSuccess) onSuccess();
-    return true;
-  }
-
-  try {
-    await executeStep(page, stepWithSelector(step, selector), inputs);
-    if (guard) guard.acted = true;
-    if (hasRequiredAssertion(step)) {
-      const verdict = await verifyStep(page, step, inputs, baseline, null, { capMs: RECOVERY_VERIFY_CAP_MS });
-      if (guard) guard.lastVerify = verdict;
-      if (!verdict.pass) return false;
-    }
-    if (onSuccess) onSuccess();
-    return true;
-  } catch (err) {
-    if (guard && err && err.mayHaveActed) guard.acted = true;
+  const retry = container ? withSignals(step, [{ engine: "css", selector: `${container} ${selector}`, durability: 0.5 }]) : { ...step };
+  delete retry._explicit_selector;
+  const outcome = await dispatchReidentified(page, step, retry, inputs, baseline, guard);
+  if (!outcome) {
+    // Handed back so a watched run can ask; not once something was pressed, when the page has moved on.
+    if (retry._doubt && !container && !(guard && guard.acted)) step._doubt = retry._doubt;
     return false;
   }
+  if (retry._element_note) step._element_note = retry._element_note;
+  if (onSuccess) onSuccess();
+  return true;
 }
 
 // The accessible name recovery searches for: derived from the recorded fingerprint by the one shared
@@ -167,8 +165,7 @@ async function recoverWithA11y(page, step, inputs, slug, stepIndex, tracker, bas
   signals.push({ engine: "text_based", selector: `internal:text="${name}"`, durability: 0.8 });
 
   const method = role ? "a11y:role" : "a11y:text";
-  const a11yStep = { ...step, identity_bundle: { ...bundle, signals } };
-  delete a11yStep._explicit_selector;  // force the PRIMARY (matcher) path, not string mode
+  const a11yStep = withSignals(step, signals);
 
   const outcome = await dispatchReidentified(page, step, a11yStep, inputs, baseline, guard);
   if (!outcome) { if (a11yStep._doubt) step._doubt = a11yStep._doubt; return false; }
@@ -179,8 +176,8 @@ async function recoverWithA11y(page, step, inputs, slug, stepIndex, tracker, bas
   return true;
 }
 
-// A re-identifying stage calls executeStep directly rather than through recoverWithSelector, so it needs
-// the same pre-dispatch guard (it is a dispatch like any other, EXEC-24) and the same post-condition check.
+// The one dispatch of every stage: the pre-dispatch guard (EXEC-24: check BEFORE acting, not only after), the action,
+// then the post-condition check.
 // Returns "acted", "already-held" or false.
 async function dispatchReidentified(page, step, syntheticStep, inputs, baseline, guard) {
   const decision = await guardDecision(page, step, inputs, baseline, guard);
@@ -209,9 +206,7 @@ async function recoverByLandmarks(page, step, inputs, slug, stepIndex, tracker, 
   const role = landmarkRole(asObject(bundle.fingerprint));
   if (!role || step.type === "drag_drop") return false;
 
-  const landmarkStep = { ...step, _landmark_recovery: true,
-    identity_bundle: { ...bundle, signals: [{ engine: "role", selector: `internal:role=${role}`, durability: 0.5 }] } };
-  delete landmarkStep._explicit_selector;
+  const landmarkStep = { ...withSignals(step, [{ engine: "role", selector: `internal:role=${role}`, durability: 0.5 }]), _landmark_recovery: true };
 
   const outcome = await dispatchReidentified(page, step, landmarkStep, inputs, baseline, guard);
   if (!outcome) { if (landmarkStep._doubt) step._doubt = landmarkStep._doubt; return false; }
@@ -243,11 +238,10 @@ async function recoverWithDialogScope(page, step, inputs, slug, stepIndex, prima
   if (step.type !== "click" || !primarySelector) return false;
 
   for (const container of await openDialogContainers(page, step, inputs)) {
-    const selector = `${container} ${primarySelector}`;
-    const recovered = await recoverWithSelector(page, step, inputs, selector, () => {
+    const recovered = await recoverWithSelector(page, step, inputs, primarySelector, () => {
       appendRecoveryEvent({ event: "layer_recovered", layer: 3, slug, step_index: stepIndex, mode: "dialog" });
       tracker.emit("rec_ok", { si: stepIndex, sc: "selector" });
-    }, baseline, guard);
+    }, baseline, guard, container);
     if (recovered) return true;
     if (guard && guard.blocked) return false;
   }
@@ -435,7 +429,7 @@ async function recoverStep(page, step, inputs, slug, stepIndex, primarySelector,
   // included a fallback-selector walk and a fuzzy text match — both picked a different element.
   // Those were deleted (see the dialog-scope comment below), and what remains splits cleanly:
   // recoverWithA11y re-probes by accessible name and CAN land on a different node, so it stays
-  // blocked; transient / re-hover / dialog-scope all re-try `primarySelector` itself and cannot,
+  // blocked; transient / re-hover / dialog-scope all re-try the recorded element itself and cannot,
   // which makes them identical in kind to the L1 retry a destructive step already gets. Blocking
   // those while allowing L1 was an accident of where the gate sat, not a safety property.
   //
@@ -477,7 +471,8 @@ async function recoverStep(page, step, inputs, slug, stepIndex, primarySelector,
   }
 
   // Dialog scope is the one stage that changes where we look: it re-searches the SAME primary selector inside an open dialog
-  // container, so it can never land on a different element. The two stages that used to follow it
+  // container, through the same scored matcher, and only when the page-wide look settled on no element: once it did
+  // (covered, or pressed and not confirmed), a match inside a dialog is another element (MD-44). The two stages that used to follow it
   // (a fallback-selector walk and a fuzzy text match) were deleted — both picked a *different*
   // element by text affinity and clicked `.first()` with no uniqueness gate, which is the one
   // thing recovery must not do. Their upside is covered by the agent tier, which reasons over a
@@ -485,7 +480,8 @@ async function recoverStep(page, step, inputs, slug, stepIndex, primarySelector,
   // wrong click mutates the page before the agent tier ever sees it, and no later tier can undo
   // that. Identity guessing belongs where a wrong guess is caught, not where it is dispatched.
   bail();
-  if (await timed("dialog", () => recoverWithDialogScope(page, step, inputs, slug, stepIndex, primarySelector, tracker, baseline, g))) {
+  const foundOnPage = primaryErr && !primaryErr.resolveMiss && !primaryErr.ambiguous;
+  if (!foundOnPage && await timed("dialog", () => recoverWithDialogScope(page, step, inputs, slug, stepIndex, primarySelector, tracker, baseline, g))) {
     return { tier: "L2", method: "dialog" };
   }
   if (stopped()) return fail();

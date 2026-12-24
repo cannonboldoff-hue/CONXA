@@ -204,7 +204,7 @@ test("a popup box that is on screen is still searched", async () => {
     <div class="modal" style="display:none"></div>`);
   const t = tracker();
   const { recoverWithDialogScope } = require("../../app/cascade");
-  assert.strictEqual(await recoverWithDialogScope(page, { type: "click" }, {}, "s", 0, "#b", t), true);
+  assert.strictEqual(await recoverWithDialogScope(page, { type: "click", identity_bundle: { fingerprint: { role: "button", tag: "button", inner_text: "Go" } } }, {}, "s", 0, "#b", t), true);
   assert.strictEqual(await page.evaluate(() => window.n), 1);
   await page.close();
 });

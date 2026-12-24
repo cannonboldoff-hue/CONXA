@@ -2,6 +2,18 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa no longer presses a different link when the right one was renamed — 2026-12-24**
+A label was renamed on a test page, and Conxa pressed another link and said it had finished. Its first look had rightly refused that link, but a later retry pressed it without comparing it with the recording. Now every retry makes the same comparison as the first look. If the name changed, Conxa asks the person watching, or stops when nobody is. A second check found the same mistake was still possible for links and buttons with very long names, and that is closed too. This has not been tried again on the live site yet.
+— 2026-12-24
+
+**Testing found a form tab that could not be confirmed — 2026-12-24**
+Opening the answers tab of a test form failed its trial run, with a message saying data had been sent and could not be confirmed. Nothing should have been sent. This is written down as an open problem and is not fixed yet. The sign-out and renamed sales stage tests still have no result.
+— 2026-12-24
+
+**Testing found a run that pressed the wrong link and said it worked — 2026-12-24**
+A label on a test page was renamed, and Conxa pressed a different link, opened the wrong page and reported that it had finished. It should have asked, or stopped if nobody was watching. This is written down as an open problem and is not fixed yet. Two other tests, on a renamed sales stage and on an expired sign-in, could not be completed.
+— 2026-12-24
+
 **Reading a price no longer depends on the price of the recording day — 2026-12-24**
 A workflow that reads the cheapest fare remembered the fare it showed on the day it was recorded. On another day it searched about eight seconds for the old fare before it took the right one, and it could have read another flight that happened to cost the old amount. Now the amount being read is not used to find it, even when the page writes it in another way. If two prices look the same to Conxa, it stops instead of guessing. Workflows made before this need to be built again, and it has not been tried on the live flight site yet.
 — 2026-12-24

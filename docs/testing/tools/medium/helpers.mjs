@@ -479,11 +479,12 @@ export async function dropCookies(page, domain) {
 export async function runLost(app, name, inputs, { at, breaker, shot }) {
   let broke = !at, typed = false, parked = null, since = Date.now(), ended = 0, on = true;
   const context = app.browser.contexts()[0];
+  let breaking; // one break, however many requests match at once: a second one found no cookies and undid the first's result
   const onRoute = async (route) => {
     if (!broke) {
-      broke = await breaker(route.request().frame().page()).catch((e) => { console.log(`  break failed: ${e.message.split("\n")[0]}`); return false; });
-      if (!broke) return route.abort();
-      since = Date.now();
+      breaking ??= breaker(route.request().frame().page()).catch((e) => { console.log(`  break failed: ${e.message.split("\n")[0]}`); return false; })
+        .then((ok) => { if (ok) { broke = true; since = Date.now(); } return ok; });
+      if (!(await breaking)) return route.abort();
     }
     return route.continue();
   };

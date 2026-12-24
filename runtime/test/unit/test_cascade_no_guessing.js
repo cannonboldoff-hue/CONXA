@@ -36,6 +36,7 @@ function recordingPage(asked) {
       click: fail,
       evaluate: fail,
       evaluateAll: async () => [],
+      all: async () => [],
       waitFor: fail,
       scrollIntoViewIfNeeded: async () => {},
       locator: (s) => mkLocator(s),
@@ -65,6 +66,7 @@ function baitedStep() {
     label: "Save changes and continue",
     value: "Save changes and continue",
     handler_hints: {},
+    identity_bundle: { signals: [{ engine: "css", selector: "button.primary", durability: 0.9 }], fingerprint: {} },
     fallback_text_variants: ["Save", "Delete"],
     anchors: [{ text: "Delete", priority: 9 }],
     candidates: ['button[data-x="delete"]'],
@@ -72,17 +74,15 @@ function baitedStep() {
   };
 }
 
-// verifyFail makes layer1Ladder resolve to "descend-layer2" and return immediately, so the test
-// exercises the Layer 2 stages rather than the single-remedy L1 retry. No identity_bundle means
-// the a11y stage has no accessible name and bails before dispatching — leaving exactly the
-// stages this test is about.
-const VERIFY_FAIL_ERR = { verifyFail: true };
+// A miss has no Layer 1 remedy, so the test exercises the Layer 2 stages. A fingerprint with no name
+// makes the a11y stage bail before dispatching — leaving exactly the stages this test is about.
+const MISS_ERR = { resolveMiss: true };
 
 test("Layer 2 never attempts an element derived from text variants, anchors or alternate candidates", async () => {
   const asked = [];
   const result = await recoverStep(
     recordingPage(asked), baitedStep(), {}, "no-guess", 0, "button.primary",
-    { emit() {} }, VERIFY_FAIL_ERR, null, null, null,
+    { emit() {} }, MISS_ERR, null, null, null,
   );
 
   assert.strictEqual(result, false, "nothing can succeed when every action throws");
@@ -106,12 +106,12 @@ test("dialog scoping is the only stage that changes where we look, and it keeps 
   const asked = [];
   await recoverStep(
     recordingPage(asked), baitedStep(), {}, "no-guess-dialog", 0, "button.primary",
-    { emit() {} }, VERIFY_FAIL_ERR, null, null, null,
+    { emit() {} }, MISS_ERR, null, null, null,
   );
 
-  // Bare retry first, then each dialog container prefixing the SAME selector.
+  // Bare retry first (looked for again until the action budget runs out), then each dialog container prefixing the SAME selector.
   assert.strictEqual(asked[0], "button.primary");
-  assert.deepStrictEqual(asked.slice(1), [
+  assert.deepStrictEqual([...new Set(asked)].slice(1), [
     '[role="dialog"] button.primary',
     '[role="alertdialog"] button.primary',
     '[aria-modal="true"] button.primary',

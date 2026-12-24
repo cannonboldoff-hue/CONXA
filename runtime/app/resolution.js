@@ -3,7 +3,7 @@
 // primary identity-bundle resolution, the pre-action GATE, the agent-override
 // uniqueness gate, and the frame-scoped DOM inventory used by failure payloads.
 const pageScripts = require("./page_scripts");
-const { resolve: resolveSignals, sameName, liveName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
+const { resolve: resolveSignals, nameWords, sameName, liveName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
 const { fingerprintName, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
@@ -399,14 +399,17 @@ function landmarkFingerprint(fp, step) {
 function recordedName(step, fp) {
   const own = fingerprintName(fp);
   if (own) return own;
-  for (const s of asArray(asObject(step.identity_bundle).signals)) {
+  // A recovery stage searches by other signals and carries the recorded ones (cascade.js::withSignals).
+  for (const s of asArray(step._recorded_signals || asObject(step.identity_bundle).signals)) {
     const m = /^(?:internal:)?(?:text="([^"]+)"|role=[a-zA-Z]+\[name="([^"]+)")/.exec(String((s && s.selector) || ""));
     const name = m && (m[1] || m[2]);
     if (name && !name.includes("{{")) return name;
   }
   const text = String(fp.inner_text || "").trim();
   const labelled = LABELLED_TAGS.has(String(fp.tag || "").toLowerCase()) || LABELLED_TAGS.has(String(fp.role || "").toLowerCase());
-  return !labelled && text.length <= MAX_NAME_CHARS && !text.includes("{{") ? text : "";
+  // Text too long to be a name still tells two elements apart when a recovery stage looks elsewhere for the recorded one.
+  // Not on the first try, which finds the recorded place: long text there is mostly data (a forecast, a mail row).
+  return !labelled && (text.length <= MAX_NAME_CHARS || step._recorded_signals) && !text.includes("{{") ? text : "";
 }
 
 // A date in words ("January 24, 2027", "24 Jan 2027"). The run's own date may stand where the recorded one was.
@@ -445,12 +448,14 @@ function tieName(step, recordedFp) {
   return String(asObject(step.entity_binding).identifier || "").includes("{{") ? "" : recordedName(step, recordedFp);
 }
 
+const LIVE_TEXT_CHARS = 120; // page_scripts.js::extractDescriptor
 function nameDoubt(step, recordedFp, node, inputs) {
   // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
   if (String(asObject(step.entity_binding).identifier || "").includes("{{")) return null;
   const recorded = recordedName(step, recordedFp);
   const live = String(liveName(recordedFp, node)).trim();
-  if (!recorded || !live || sameName(recorded, live) || sameButRunDate(recorded, live, inputs)) return null;
+  // The live words are read up to LIVE_TEXT_CHARS, so longer recorded ones are compared up to there too.
+  if (!recorded || !live || sameName(recorded.slice(0, LIVE_TEXT_CHARS), live) || sameButRunDate(recorded, live, inputs)) return null;
   const chosen = step._element_answer || step._saved_element;
   if (chosen && sameName(chosen, live)) {
     if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;
@@ -459,7 +464,7 @@ function nameDoubt(step, recordedFp, node, inputs) {
   // A name found outside the fingerprint is scored as if the fingerprint had carried it, like any recorded name.
   const score = scoreCandidate(node, fingerprintName(recordedFp) ? recordedFp : { ...recordedFp, aria_label: recorded }, true);
   if (score >= ACT_AT_SCORE && step._strict_pick !== true) return null;
-  return { recorded, candidates: [{ name: live.slice(0, 80), score: Number(score.toFixed(2)) }] };
+  return { recorded, candidates: [{ name: live, score: Number(score.toFixed(2)) }] };
 }
 
 // The look-alikes a tie was between (2-3, each named and told apart by its words), closest first; else null.
@@ -471,7 +476,7 @@ function tieDoubt(recorded, tied) {
     // Twins with the same name (or an unnamed one) cannot be told apart by a question.
     if (names.some((n) => !n) || new Set(names).size < names.length) return null;
     for (const c of t.top) {
-      const name = String(c.name).trim().slice(0, 80);
+      const name = String(c.name).trim(); // whole, or the person's answer would not match it again
       if (!seen.has(normLabel(name))) { seen.add(normLabel(name)); candidates.push({ name, score: c.score }); }
     }
   }
@@ -601,7 +606,15 @@ async function resolveStep(page, step, inputs, scrollState) {
   const pointed = (m) => (["click", "repeat_click", "dblclick", "right_click", "hover"].includes(step.type)
     ? Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.filter((d) => !d.noPointer)])) : m);
   let map = pointed(await gatherCandidates(roots, signals, interpolate, inputs, cap));
-  if (landmark && signals.some(s => (map[s.selector] || []).length > LANDMARK_CAP)) {
+  const tooMany = () => landmark && signals.some(s => (map[s.selector] || []).length > LANDMARK_CAP);
+  // On a page full of links (MD-44) only the ones that keep a word of the old name are looked at: the resolver takes no
+  // other for the renamed one anyway (resolver.js::slightRename). A nameless element has no word to go by.
+  const words = tooMany() ? [...nameWords(fp.recorded_name)] : [];
+  if (words.length) {
+    signals = [{ engine: "css", selector: `role=${landmarkRole(asObject(bundle.fingerprint))}[name=/${words.join("|")}/i]`, durability: 0.5 }];
+    map = pointed(await gatherCandidates(roots, signals, interpolate, inputs, cap));
+  }
+  if (tooMany()) {
     throw Object.assign(new Error("Too many elements of this kind to tell the renamed one apart"), { landmarkRefused: true });
   }
   let result = resolveSignals(signals, fp, { queryAll: sel => map[sel] || [] }, resolveOpts);

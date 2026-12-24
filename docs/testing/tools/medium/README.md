@@ -49,7 +49,7 @@ node docs/testing/tools/medium/MR3fx.mjs <cdpPort>             # local substitut
 
 | Case | Script | Stops at |
 |---|---|---|
-| MW1a | run part only (--runs-only) | 2026-12-24: 3 runs right in route, date and fare, no AI; FAIL on recovery retries of the price read (MD-43). Record part not replayed |
+| MW1a | rebuild, test, approve and runs (--rebuild) | 2026-12-24: PASS, 3 runs right in route, date and fare, no AI and no recovery. Record part not replayed |
 | MW1b | replayed, PASS (2026-12-23) | nothing |
 | MW1c | replayed, PASS (2026-12-22) | nothing |
 | MW2a | replayed, PASS (2026-12-23, batch 3) | nothing |
@@ -90,7 +90,7 @@ In MW1a to MW2c nothing after the test step (approve, the three runs, the site c
 
 | Case | Site | Creates | Remove |
 |---|---|---|---|
-| MW1a | run part only (--runs-only) | 2026-12-24: 3 runs right in route, date and fare, no AI; FAIL on recovery retries of the price read (MD-43). Record part not replayed |
+| MW1a | rebuild, test, approve and runs (--rebuild) | 2026-12-24: PASS, 3 runs right in route, date and fare, no AI and no recovery. Record part not replayed |
 | MW1b | Google Calendar, the signed-in account | 5 events `QA-MD-MW1b ...` (recording 18th of next month; runs and test on the 5th of later months), nobody invited | the script deletes them. On `CLEANUP FAILED`, search Calendar for `QA-MD-MW1b` and delete |
 | MW1c | AMFI (public) | nothing on the site; `.xlsx` files under `Downloads/Conxa/` | the script deletes them on PASS |
 | MW2a | GitHub `microsoft/playwright` | nothing (read only) | nothing |

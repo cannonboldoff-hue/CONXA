@@ -70,7 +70,7 @@ if (process.argv.includes("--putback")) {
     await link.waitFor({ timeout: 60000 });
     await sleep(3000);
     await app.realClick(link);
-    await page.getByText("Account Owner").first().waitFor({ timeout: 45000 });
+    await page.getByText("Account Owner").locator("visible=true").first().waitFor({ timeout: 45000 }); // a hidden copy comes first
   },
   async listRun(app, name) {
     const since = Date.now();

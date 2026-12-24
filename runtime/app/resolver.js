@@ -359,4 +359,4 @@ const sameName = (a, b) => textCredit(a, b) === 1;
 
 // Exported (read-only) so tests can pin the exact gate values — a silent drift
 // here would loosen the "never pick candidate[0]" invariant everywhere at once.
-module.exports = { resolve, sameName, liveName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };
+module.exports = { resolve, nameWords, sameName, liveName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };

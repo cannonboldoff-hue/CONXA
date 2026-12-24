@@ -5,6 +5,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
+const { chromium } = require("playwright");
 const { loadInstallId } = require("../../app/install_identity");
 const { runPlan } = require("../../app/run");
 
@@ -23,40 +24,6 @@ async function test(label, fn) {
   }
 }
 
-function makeClickPage() {
-  return {
-    locator(selector) {
-      return {
-        first() {
-          return {
-            async click() {
-              if (selector === "#primary") throw new Error("primary missing");
-            },
-            async waitFor() {},
-          };
-        },
-        last() {
-          return this.first();
-        },
-      };
-    },
-    async waitForTimeout() {},
-    // runPlan settles the page, grabs a pre-step frame, and checks for an auth
-    // redirect on failure — all always present on a real Playwright page.
-    async waitForLoadState() {},
-    async screenshot() {
-      return Buffer.alloc(0);
-    },
-    url: () => "https://app.example.com/dashboard",
-    async title() {
-      return "Dashboard";
-    },
-    // runPlan creates a tab registry (tabs.js) at run start, which needs page.context() — a
-    // real Playwright page always has one.
-    context: () => ({ on: () => {} }),
-  };
-}
-
 (async () => {
   console.log("dashboard telemetry:");
 
@@ -73,28 +40,35 @@ function makeClickPage() {
     }
   });
 
-  await test("fallback selector recovery emits selector telemetry", async () => {
+  // Two "Save" buttons tie page-wide; the one in the open dialog is taken, a zero-token heal.
+  await test("dialog scope recovery emits selector telemetry", async () => {
     const events = [];
-    const result = await runPlan(
-      makeClickPage(),
-      [{
-        type: "click",
-        selector: "#primary",
-        target: {
-          primary_selector: "#primary",
-          fallback_selectors: ["#fallback"],
-        },
-      }],
-      {},
-      0,
-      "workflow-a",
-      { tracker: { emit: (event, fields) => events.push({ event, ...fields }) } },
-    );
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.setContent(`<button class=go>Save</button><div role=dialog style="position:fixed;inset:0;background:#fff">
+        <button class=go onclick="this.closest('div').remove()">Save</button></div>`);
+      const result = await runPlan(
+        page,
+        [{
+          type: "click",
+          selector: "button.go",
+          identity_bundle: { signals: [{ engine: "css", selector: "button.go", durability: 0.9 }],
+            fingerprint: { role: "button", tag: "button", inner_text: "Save" } },
+        }],
+        {},
+        0,
+        "workflow-a",
+        { tracker: { emit: (event, fields) => events.push({ event, ...fields }) } },
+      );
 
-    assert.equal(result.recoveredSteps, 1);
-    assert.deepEqual(events.filter((event) => event.event === "rec_ok"), [
-      { event: "rec_ok", si: 0, sc: "selector" },
-    ]);
+      assert.equal(result.recoveredSteps, 1);
+      assert.deepEqual(events.filter((event) => event.event === "rec_ok"), [
+        { event: "rec_ok", si: 0, sc: "selector" },
+      ]);
+    } finally {
+      await browser.close();
+    }
   });
 
   const total = passed + failed;

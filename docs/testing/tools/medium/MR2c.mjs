@@ -27,12 +27,16 @@ async function rename(broken) {
     const open = async () => {
       await page.goto(`https://${REPO}/labels?q=QA-MD`);
       await item(OLD).or(item(NEW)).first().waitFor({ timeout: 60000 });
-      await sleep(2000);
+      await sleep(8000); // the menu button does nothing until GitHub has finished loading the page
     };
     await open();
     if (!(await item(to).count())) {
-      await item(from).locator("button[aria-haspopup]").last().click({ timeout: 15000 });
-      await page.getByRole("menuitem", { name: "Edit" }).click({ timeout: 15000 });
+      const edit = page.getByRole("menuitem", { name: "Edit" });
+      for (let n = 0; n < 3 && !(await edit.isVisible()); n++) {
+        await item(from).locator("button[aria-haspopup]").last().click({ timeout: 15000 });
+        await sleep(3000);
+      }
+      await edit.click({ timeout: 15000 });
       const box = page.getByRole("dialog").last();
       await box.getByLabel("Name").fill(to);
       await box.getByRole("button", { name: /^Save changes/ }).click();

@@ -745,11 +745,11 @@ narrower scope; it may never be re-resolved to a different one:
 
 | Tier A stage | re-tries | destructive step |
 |---|---|---|
-| L1 exception ladder | `primarySelector` after one targeted remedy | runs |
+| L1 exception ladder | the recorded identity (scored) after one targeted remedy | runs |
 | a11y re-probe | a node matched by **accessible name** | **skipped** — can land elsewhere |
-| transient (+250 ms) | `primarySelector` | runs |
-| re-hover → retry | `primarySelector` | runs |
-| dialog scope | `primarySelector`, scoped into a dialog | runs |
+| transient (+250 ms) | the recorded identity (scored) | runs |
+| re-hover → retry | the recorded identity (scored) | runs |
+| dialog scope | `primarySelector` inside an open dialog (scored), only when the page-wide look found no single element | runs |
 
 This replaced a blanket halt before all of Layer 2. That halt was written when Layer 2 still
 contained a fallback-selector walk and a fuzzy text match — both picked a different element by text

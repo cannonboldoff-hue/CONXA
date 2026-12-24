@@ -45,7 +45,7 @@ test("RT-17b: every recovery stage writes its own duration and outcome", async (
   const page = { waitForTimeout: async () => {} };
   const tracker = { emit: () => {} };
   log.enterStepScope({ run_id: "r-cascade", slug: "wf-cascade", step_index: 2 });
-  const result = await recoverStep(page, { destructive: true, type: "click", handler_hints: {} }, {}, "wf-cascade", 2, "sel", tracker, { verifyFail: true });
+  const result = await recoverStep(page, { destructive: true, type: "click", handler_hints: {} }, {}, "wf-cascade", 2, "sel", tracker, { resolveMiss: true });
   assert.strictEqual(result, false);
   const attempts = lines().filter((l) => l.event === "recovery_attempt" && l.run_id === "r-cascade");
   assert.deepStrictEqual(attempts.map((a) => a.stage), ["layer1", "transient", "dialog"]);
