@@ -56,6 +56,8 @@ def execution_capabilities(steps: list[Any]) -> list[str]:
                 need.add("suggestion_text")
             if hints.get("new_tab"):
                 need.add("new_tab")
+            if s.get("type") == "download_observed" and '"opened_in_tab": true' in str(s.get("value") or ""):
+                need.add("opened_file")
             if (s.get("extract") or {}).get("caption"):
                 need.add("read_caption")
             if (hints.get("choice") or {}).get("kind") == "shown":

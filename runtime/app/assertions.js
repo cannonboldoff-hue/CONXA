@@ -506,7 +506,7 @@ function provesLanded(verdict, baseline = null) {
     && results.some((r) => r.answer === "yes" && (r.type !== "url_pattern" || newAddress(r)));
 }
 
-async function verifyStep(page, step, inputs, baseline = null, dialogQueue = null, { capMs = 0 } = {}) {
+async function verifyStep(page, step, inputs, baseline = null, dialogQueue = null, { capMs = 0, openedTab = null } = {}) {
   // A native alert/confirm/prompt blocks the page's renderer thread until the *next* step
   // (dialog_accept/dialog_dismiss, which carries no assertions of its own) resolves it — no
   // DOM/URL/value check on THIS step can possibly answer while that's true, and every one of
@@ -550,6 +550,14 @@ async function verifyStep(page, step, inputs, baseline = null, dialogQueue = nul
     }
     const aType = String(a.type || "").toLowerCase();
     const cap = addressStayed && !(capMs > 0) && URL_ASSERTION_TYPES.has(aType) ? RECHECK_CAP_MS : capMs;
+    // Words the person said mean "it worked", on a click that opens a tab: they are looked for in that tab first, where
+    // none of them were before the click (PG-01), and then on the page that was clicked.
+    const tab = aType === "text_present" && a.required !== false && openedTab ? await openedTab() : null;
+    if (tab) {
+      const none = { counts: { [interpolate(String(a.target), inputs)]: 0 } };
+      results[k] = await evaluateAssertion([tab], tab, a, inputs, none, cap, step);
+      if (results[k].ok) continue;
+    }
     results[k] = await evaluateAssertion(roots, page, a, inputs, baseline, cap, step);
     if (aType === "url_changed" && !results[k].ok && results[k].required) addressStayed = true;
   }

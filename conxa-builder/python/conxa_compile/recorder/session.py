@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import copy
 import json
 import os
@@ -85,6 +86,54 @@ _JS_DIALOG_TIMEOUT_S = 120.0
 # Embedded recording: how long a download keeps the dispatcher turning before it is recorded, so
 # the click that started it (held by bridge.js for up to click_settle_max_ms) lands first.
 _DOWNLOAD_CLICK_GRACE_S = 0.75
+# Saves the file a tab is showing (PG-02), as if its link had been a download. Runs in the page. The runtime repeats it at
+# the same step: the same function is page_scripts.js::saveOpenFile (test_opened_file_is_saved.py compares the two).
+_SAVE_OPEN_FILE_JS = r"""async function saveOpenFile({ url, get, headers, body }) {
+  if (location.href.startsWith("about:") || document.readyState !== "complete") return "blank";
+  if (url && location.href.split("#")[0] !== url.split("#")[0]) return "blank";
+  const type = String(document.contentType || "");
+  const nav = performance.getEntriesByType("navigation")[0];
+  if (/html|^(video|audio)\//i.test(type) || (nav && nav.responseStatus >= 400)) return "page";
+  let bytes = null;
+  if (body) {
+    bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+    if (!/^image\/(?!svg)/i.test(type)) { // text reaches us decoded: put it back in the page's own encoding
+      const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+      if (text.includes("\uFFFD")) return "unreadable";
+      if (!/^utf-?8$/i.test(document.characterSet)) {
+        const decoder = new TextDecoder(document.characterSet);
+        const byteOf = new Map(Array.from({ length: 256 }, (_, b) => [decoder.decode(Uint8Array.of(b)), b]));
+        for (let i = 0; i < text.length; i++) if (!byteOf.has(text[i])) return "unreadable";
+        bytes = Uint8Array.from({ length: text.length }, (_, i) => byteOf.get(text[i]));
+      }
+      const size = headers["content-encoding"] ? 0 : Number(headers["content-length"]);
+      if (size === bytes.length + 3) bytes = new Blob([Uint8Array.of(0xef, 0xbb, 0xbf), bytes]); // the mark decoding drops
+      else if (size && size !== bytes.length) return "unreadable";
+    }
+  } else if (location.protocol === "blob:") {
+    bytes = await fetch(location.href).then((r) => r.blob()).catch(() => null);
+  } else if (get) {
+    // The copy is locked while a viewer is still reading the file: then not now, rather than wait without end.
+    const kept = await fetch(location.href, { cache: "only-if-cached", mode: "same-origin", signal: AbortSignal.timeout(2000) }).catch(() => null);
+    const same = kept && (headers.date || headers.etag)
+      && ["date", "etag", "last-modified", "content-length"].every((h) => (kept.headers.get(h) || "") === (headers[h] || ""));
+    if (same) bytes = await kept.blob().catch(() => null);
+  }
+  const file = new Blob(bytes ? [bytes] : []);
+  if (!file.size) return /pdf/i.test(type) ? "reading" : "unreadable"; // a PDF viewer gives no answer to read, only the kept copy
+  if (/^\s*<(!doctype html|html)/i.test(await file.slice(0, 200).text())) return "page";
+  const named = /filename\*?=(?:utf-8'')?"?([^";]+)/i.exec((headers || {})["content-disposition"] || "");
+  let name = (named ? named[1] : location.pathname.split("/").pop()) || "file";
+  try { name = decodeURIComponent(name); } catch (_) { /* not encoded: as it is */ }
+  const kind = type.split(/[/+;]/)[1];
+  const made = /\.(aspx?|ashx|php|jsp|do|cgi)$/i; // the page that made the file, not the file's own ending
+  if (made.test(name) || !/\.[a-z0-9]{1,5}$/i.test(name)) name = `${name.replace(made, "")}.${kind === "plain" ? "txt" : kind}`;
+  const link = document.createElementNS("http://www.w3.org/1999/xhtml", "a");
+  link.href = URL.createObjectURL(file);
+  link.download = name;
+  link.click();
+  return "saving";
+}"""
 _JOURNEY_HOSTS_MAX = 20  # hosts a sign-in window passes through; a loop must not grow the saved definition
 
 
@@ -512,6 +561,12 @@ class RecordingSession:
     # Page-load requests not yet answered with a page, by URL: one of them may turn out to be a download
     # (see _download_started_at).
     _nav_requests: dict[str, Any] = field(default_factory=dict)
+    # Pages to look at once loaded: a link can open a file in a tab instead of downloading it (_save_opened_files_sync).
+    # id(page) -> (page, when it arrived). And the file each page is showing: id(page) -> {"url", "at", "saved", "posted"}.
+    # _page_answers: the latest answers to page loads, newest last.
+    _maybe_files: dict[int, tuple[Any, datetime]] = field(default_factory=dict)
+    _opened_files: dict[int, dict[str, Any]] = field(default_factory=dict)
+    _page_answers: list[Any] = field(default_factory=list)
     # Wall-clock (monotonic) of each frame's most recent attach/navigate event, keyed by Python
     # object identity (stable for the frame's lifetime, unlike its URL which is empty mid-
     # transition). Used to defer bridge-install checks away from the exact instant a frame is
@@ -1047,6 +1102,8 @@ class RecordingSession:
         self._browser.on("disconnected", lambda _: self._on_browser_disconnected())
         self.browser_open = True
         try:
+            if not self.auth_mode:
+                context.on("response", self._on_page_answer)
             self._page_target_ids[id(page)] = host_view.target_id(context, page)
             if not self.adopt and self.storage_state_path and Path(self.storage_state_path).is_file():
                 state = read_state(self.storage_state_path)
@@ -1414,6 +1471,7 @@ class RecordingSession:
                 "video_path": video_path,
             }
             self._ensure_nav_history_session_sync(page)
+            self._maybe_files.setdefault(key, (page, datetime.now(timezone.utc)))
 
     def _tab_id_for_page(self, page: Any | None) -> str | None:
         if page is None:
@@ -2964,11 +3022,70 @@ class RecordingSession:
             pass
         return stamp.isoformat().replace("+00:00", "Z")
 
+    def _save_opened_files_sync(self) -> None:
+        """A page that turns out to be a file (a .txt report the link opened in a tab) is saved like a download, so the
+        recording has the file and a run repeats it (PG-02). Pump-loop only, and only on a page whose bridge just
+        answered: evaluate() has no timeout, and a page blocked by its own dialog would never answer."""
+        for key, (page, at) in list(self._maybe_files.items()):
+            try:
+                age = (datetime.now(timezone.utc) - at).total_seconds()
+                if page.is_closed() or age > 60:
+                    self._maybe_files.pop(key, None)
+                    continue
+                frame = id(page.main_frame)
+                if self._bridge_ready_at.get(frame, -1.0) < self._frame_last_transition_ts.get(frame, 0.0):
+                    continue
+                url = page.url
+                if (self._opened_files.get(key) or {}).get("url") == url:
+                    self._maybe_files.pop(key, None)
+                    continue  # the same file reloaded
+                answer = self._answer_shown(page, url)
+                first = asked = answer.request if answer is not None else None
+                while first is not None and first.redirected_from is not None:
+                    first = first.redirected_from
+                ask = {"url": url, "get": asked is not None and asked.method == "GET", "headers": answer.headers if answer is not None else {}}
+                self._opened_files[key] = {"url": url, "at": at.isoformat().replace("+00:00", "Z"), "saved": False,
+                                           "posted": first is None or first.method != "GET"}
+                shown = page.evaluate(_SAVE_OPEN_FILE_JS, ask)
+                if shown == "unreadable" and answer is not None:
+                    shown = page.evaluate(_SAVE_OPEN_FILE_JS, {**ask, "body": base64.b64encode(answer.body()).decode()})
+                if shown != "saving":
+                    self._opened_files.pop(key, None)
+                if shown in ("saving", "page", "unreadable") or (shown == "reading" and age > 15):
+                    self._maybe_files.pop(key, None)  # "blank" and "reading" may still be loading: looked at again
+            except Exception as exc:  # noqa: BLE001
+                self._maybe_files.pop(key, None)
+                self._opened_files.pop(key, None)
+                self.binding_errors.append(f"opened_file_error: {exc!s}")
+
+    def _on_page_answer(self, response: Any) -> None:
+        try:
+            if response.request.is_navigation_request():
+                self._page_answers = [*self._page_answers[-49:], response]
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _answer_shown(self, page: Any, url: str) -> Any | None:
+        """The answer the site gave for what `page` shows now (tabs.js::shownAnswer reads it the same way at replay)."""
+        for response in reversed(self._page_answers):
+            try:
+                if response.url.split("#")[0] == url.split("#")[0] and response.frame == page.main_frame:
+                    return response
+            except Exception:  # noqa: BLE001 -- its page has gone
+                continue
+        return None
+
     def _on_download(self, download: Any, src_page: Any | None = None) -> None:
         started_at = ""
+        opened = self._opened_files.get(id(src_page))
+        # The copy saveOpenFile made comes from an address inside the browser; the person's own Save asks for the file's.
+        if opened is not None and not download.url.startswith("blob:") and opened["url"] != download.url:
+            opened = None
         try:
+            if opened is not None and opened["saved"]:
+                return  # the person pressed Save on a file that is already a step
             began = time.monotonic()
-            started_at = self._download_started_at(download.url)
+            started_at = opened["at"] if opened else self._download_started_at(download.url)
             zip_members: list[str] | None = None
             if self._downloads_dir is not None:
                 name = self._unique_download_name(
@@ -3001,10 +3118,17 @@ class RecordingSession:
             payload: dict[str, Any] = {"url": download.url, "suggested_filename": download.suggested_filename}
             if zip_members is not None:
                 payload["zip_members"] = zip_members
+            if opened is not None:
+                payload.update(url=opened["url"], opened_in_tab=True)
+                if opened["posted"]:
+                    payload["posted"] = True  # the press sent something: whether it can be undone is judged, not assumed
+                opened["saved"] = True
             self._pump_until_grace(began, src_page)
             self._enqueue_synthetic("download_observed", json.dumps(payload), src_page=src_page, at=started_at)
         except Exception as exc:  # noqa: BLE001
             self.binding_errors.append(f"download_event_error: {exc!s}")
+            if opened is not None:
+                return  # it was opened, and nobody pressed a download
             # A download that did not land is still a download the author triggered: record it with
             # its reason so the compiler flags the step instead of reading a plain click, and the
             # replay fails with the same reason instead of carrying on without a file.
@@ -3396,6 +3520,8 @@ class RecordingSession:
         # Main-frame navigation happened — defer the Back/Forward history comparison to the
         # pump loop (CDP round-trips are unsafe inside Playwright event callbacks).
         self._queue_nav_history_check(page)
+        if not self.auth_mode:
+            self._maybe_files[id(page)] = (page, datetime.now(timezone.utc))
 
     def _attach_dialog_listener(self, page: Any) -> None:
         page.on("dialog", lambda dialog: self._on_dialog(dialog, page))
@@ -3534,6 +3660,7 @@ class RecordingSession:
                         DIALOG_OVERRIDE_SCRIPT_TEMPLATE.replace("{PORT}", str(dialog_server.port))
                     )
                     self._context.on("page", self._on_context_page)
+                    self._context.on("response", self._on_page_answer)
                     self._page = self._context.new_page()
                 else:
                     # A sign-in only notes the user name typed, as hashes (signin_names.py).
@@ -3736,6 +3863,7 @@ class RecordingSession:
                         self._drain_nav_history_checks_sync()
                     except Exception as exc:  # noqa: BLE001
                         self.binding_errors.append(f"nav_history_drain_error: {exc!s}")
+                    self._save_opened_files_sync()
                     try:
                         self._apply_capture_mode_sync()
                     except Exception as exc:  # noqa: BLE001
@@ -3879,6 +4007,7 @@ class RecordingSession:
                     self._pump_ping_sync(page)
                 except Exception:
                     pass
+            self._save_opened_files_sync()
             self._drain_dialog_server_events_sync()
             drained = 0
             try:

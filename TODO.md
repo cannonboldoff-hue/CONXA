@@ -43,7 +43,9 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (33 items)
+## PILOT — P1: Should fix before the pilot (34 items)
+
+- **PG-03 [Runtime] A link that opens in the same tab and takes about 3 seconds or more to answer fails at the click** (`locator.click: Timeout 2500ms exceeded`). Older than the PG-01/PG-02 work (reproduced on `d6e2f8f3`, 2026-12-25); a slow site is normal for a pilot.
 
 Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day plan the pilot needs, and the signing and legal items.
 

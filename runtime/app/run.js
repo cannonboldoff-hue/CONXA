@@ -23,7 +23,7 @@ const { compareEnvironment } = require("./env_match");
 const pageScripts = require("./page_scripts");
 const { evalOn, countOn, EVAL_TIMED_OUT } = require("./page_eval");
 const { SIGN_IN_PAGE_RE, SSO_HOP_RE, pathOf } = require("./login_paths");
-const { createTabRegistry, resolveStepPage, stepInheritsPage } = require("./tabs");
+const { createTabRegistry, resolveStepPage, stepInheritsPage, shownAnswer, tabsNow, ignoreOpenTabs, freshTabs } = require("./tabs");
 
 const { appendRecoveryEvent, enterStepScope } = require("./recovery_log");
 const { interpolate } = require("./interpolate");
@@ -645,6 +645,20 @@ function canWaitForLaterStep(ctx, state, step, i, check) {
   return check.probe.row_step ? harmless(steps[at]) && !steps[at].on_missing : steps[at].destructive !== true;
 }
 
+// The tab step `i` opens, for reading its checks on (PG-01): the step after it is the recorded tab, opened by the site
+// from this step's own tab. Null (the clicked page is read) when the step opens none or the tab did not come.
+// `before` (tabsNow, taken before the step acted): a tab that was already there and shows the same thing proves nothing.
+function openedTabOf(ctx, steps, i, before = null) {
+  const next = asObject(steps[i + 1]);
+  const tab = asObject(next.tab);
+  const own = String(asObject(asObject(steps[i]).tab).id || "tab_0");
+  if (next.type !== "tab_open" || tab.opened_by !== "site" || String(tab.opener_tab || "tab_0") !== own) return null;
+  return async () => {
+    const page = await resolveStepPage(ctx.tabs, next, { watch: ctx.watch, loadTimeoutMs: PAGE_LOAD_TIMEOUT_MS }).catch(() => null);
+    return page && before && before.has(page) && before.get(page) === shownAnswer(page) ? null : page;
+  };
+}
+
 // The goal of the workflow: the checks the person said are true once it has worked (assertion `goal`), read once more on
 // the final page of the tab their step ran on, after the last step. Only reads: a miss is "couldn't confirm", never
 // recovered and never repeated. Top-level steps only; a step this run skipped has no goal.
@@ -656,7 +670,7 @@ async function checkGoal(ctx, state, steps, pages, fallbackPage) {
     const own = pages[i];
     const page = own && !(typeof own.isClosed === "function" && own.isClosed()) ? own : fallbackPage;
     const asked = { ...steps[i], validation: { assertions: goals.map((a) => ({ ...a, required: true })) } };
-    const verdict = await verifyStep(page, asked, state.inputs, null, ctx.dialogQueue);
+    const verdict = await verifyStep(page, asked, state.inputs, null, ctx.dialogQueue, { openedTab: openedTabOf(ctx, steps, i) });
     appendRecoveryEvent({ event: "goal_check", slug: ctx.slug, step_index: i, ok: verdict.pass });
     if (verdict.pass) continue;
     const words = verdict.channel === "text_present" ? `the words "${interpolate(String(verdict.evidence), state.inputs)}" are not there`
@@ -1255,7 +1269,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
 
   // EXEC-49 P5: server.js bound an answer for a popup that blocked THIS (non-fork) step on the previous call.
   if (step.type !== "outcome_fork" && Object.prototype.hasOwnProperty.call(state.inputs, `__fork_choice_${i}`)) {
-    if (await answerBlockingPopup(ctx, state, step, page, i)) return;
+    if (await answerBlockingPopup(ctx, state, step, page, i, openedTabOf(ctx, steps, i))) return;
   }
 
   // A popup the person answered before can show at any time: answer it the same way before this step.
@@ -1570,6 +1584,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // see its comment in handlers.js).
   const nextStep = steps[i + 1];
   completion.nextStep = nextStep;
+  const openedTab = openedTabOf(ctx, steps, i, tabsNow(ctx.tabs));
+  if (openedTab && state.loopDepth) ignoreOpenTabs(ctx.tabs); // a tab that came late for the last row is not this one's
   // "A later step acts on the row this one made" proves nothing if the name was already on the page: look before acting.
   // Unreadable counts as already there.
   const row = laterCheckOf(step.validation && step.validation.effect);
@@ -1603,7 +1619,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     failOnUnexpectedAlert(ctx, state, step, i, nextStep, preShot);
     await askAboutNativeQuestion(ctx, state, step, i, page, nextStep, queuedBefore, stateBaseline);
     // Phase 8: independent post-condition verification.
-    const verdict = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue);
+    const verdict = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { openedTab });
     // Fleet-visible audit: one event per step that actually carries assertions, pass or fail,
     // so advisory-assertion decay shows up as a drift signal before it becomes a hard failure.
     emitVerifyResult(ctx, i, verdict);
@@ -1727,7 +1743,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     if (settle && settle.waitedMs > SETTLE_POLL_MS) {
       if (mayHaveActed) {
         ctx.tracker.emit("settle_retry", { si: i, waited: settle.waitedMs, phase: "verify", ok: settle.settled });
-        const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { capMs: RECHECK_CAP_MS }).catch(() => null);
+        const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { capMs: RECHECK_CAP_MS, openedTab }).catch(() => null);
         // "Nothing to check" passes verification, and so does an optional check that said "no", but neither proves anything
         // about an action that threw: only a check that was made and held counts. Otherwise the step goes on to recovery.
         if (provesLanded(verdict2, stateBaseline)) {
@@ -1747,7 +1763,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
           const io2 = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue, runKeep: state };
           await executeStep(page, step, state.inputs, io2);
           await noteTypedBox(ctx, state, step, page);
-          const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue);
+          const verdict2 = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { openedTab });
           emitVerifyResult(ctx, i, verdict2);
           if (verdict2.pass) {
             const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
@@ -1821,6 +1837,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // before this step touched anything, which is what the guard compares against.
   const guard = createActionGuard(step, {
     acted: !!(primaryErr && (primaryErr.mayHaveActed || primaryErr.verifyFail)),
+    openedTab,
     signature: needsStateChangedBaseline(step) ? stateBaseline : null, // a baseline taken only for text counts is not a page signature
   });
 
@@ -2064,11 +2081,13 @@ async function runForEachStep(ctx, state, step, page, i) {
   };
   const unproven = () => state.proof.notes.length + (state.proof.waits || []).length + state.proof.items.length;
 
+  const tabsBefore = tabsNow(ctx.tabs);
   state.loopDepth = (state.loopDepth || 0) + 1; // RT-9: a pause inside the body carries state.loopCursor
   try {
     for (let idx = startIdx; idx < rowIds.length; idx++) {
       const before = { unproven: unproven(), sent: ctx.sentDataCount || 0, gone: state.skippedByInput.filter((s) => s.input === "record not on the page").length };
       const resumingRow = idx === startIdx && !!resume;
+      if (idx > startIdx) freshTabs(ctx.tabs, tabsBefore, bodySteps);
       state.inputs[idKey] = tableRows ? tableRows[idx][step.columns[0]] : rowIds[idx];
       state.inputs[idxKey] = idx;
       if (tableRows) for (const c of step.columns) state.inputs[`${asName}.${c}`] = tableRows[idx][c];
@@ -2642,7 +2661,7 @@ async function applySavedPopup(ctx, state, step, i, page) {
 // either carry on (the step's own action had not run) or only re-check its result (it had: running it
 // again could do the work twice). Called from executeOneStep when server.js bound the answer.
 // Returns true when the step is finished (its result was re-checked), false when it should now run.
-async function answerBlockingPopup(ctx, state, step, page, i) {
+async function answerBlockingPopup(ctx, state, step, page, i, openedTab = null) {
   const choice = String(state.inputs[`__fork_choice_${i}`]);
   const acted = state.inputs[`__fork_acted_${i}`] === 1;
   const byAgent = state.inputs[`__fork_agent_${i}`] === 1;
@@ -2723,7 +2742,7 @@ async function answerBlockingPopup(ctx, state, step, page, i) {
 
   if (!acted) return false; // the way is clear: do the step (again), then its own check
   // The step had already passed and left this popup behind: check its result, never redo it.
-  const verdict = await verifyStep(page, step, state.inputs, baseline, ctx.dialogQueue).catch(() => null);
+  const verdict = await verifyStep(page, step, state.inputs, baseline, ctx.dialogQueue, { openedTab }).catch(() => null);
   if (verdict && verdict.pass) {
     emitVerifyResult(ctx, i, verdict);
     await proveStep(ctx, state, step, i, { verify: verdict });

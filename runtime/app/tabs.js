@@ -13,12 +13,43 @@
 
 const { SETTLE_TIMEOUT_MS: DEFAULT_SETTLE_TIMEOUT_MS, NAV_SETTLE_CAP_MS } = require("./run_config");
 const hostBrowser = require("./host_browser");
+const pageScripts = require("./page_scripts");
+const { evalOn } = require("./page_eval");
 
 const DEFAULT_TAB_OPEN_TIMEOUT_MS = 30000;
 
 // Page -> { run, id }: which run's tab a live page is. Outlives one runPlan call, so a resumed
 // call can find the tabs its run already opened (see createTabRegistry).
 const TAB_TAGS = new WeakMap();
+
+// Browser context -> the latest answers to page loads, newest last. What a tab shows is read from these: which file it is
+// (handlers.js, PG-02) and whether it loaded anything since a moment ago (a tab the site uses again for the next row).
+const ANSWERS = new WeakMap();
+
+function keepAnswers(context) {
+  if (ANSWERS.has(context) || typeof context.on !== "function") return;
+  const answers = [];
+  ANSWERS.set(context, answers);
+  context.on("response", (response) => {
+    try {
+      if (!response.request().isNavigationRequest()) return;
+      answers.push(response);
+      if (answers.length > 50) answers.shift();
+    } catch (_) { /* its page has gone */ }
+  });
+}
+
+// The answer the site gave for what `page` shows now, or null (session.py::_answer_shown reads it the same way).
+function shownAnswer(page) {
+  try {
+    const url = page.url().split("#")[0];
+    return (ANSWERS.get(page.context()) || []).findLast((r) => {
+      try { return r.url().split("#")[0] === url && r.frame() === page.mainFrame(); } catch (_) { return false; }
+    }) || null;
+  } catch (_) {
+    return null;
+  }
+}
 
 function tabOpenTimeoutMs() {
   const value = Number(process.env.CONXA_TAB_OPEN_TIMEOUT_MS);
@@ -33,6 +64,7 @@ function tabOpenTimeoutMs() {
  */
 function createTabRegistry(initialPage, opts = {}) {
   const context = initialPage.context();
+  keepAnswers(context);
   // A resumed run (a park: test guard, popup question, hand-over) starts again on the page it
   // parked on, which may be any tab. Rebuild the run's own tab map from the tags its pages
   // carry, so a resumed step finds the tab it was recorded on instead of binding the parked page
@@ -72,6 +104,8 @@ function createTabRegistry(initialPage, opts = {}) {
   // sibling view, and it arrives through the same context "page" event either way.
   const registry = {
     context, pages, pendingPages, bound, foregroundStale: false, run,
+    siteTabs: new Set(), // ids of the tabs the site opened
+    earlier: new Map(),  // id -> the tab an earlier row had, and what it showed (freshTabs)
     hostOwned: Boolean(opts.hostOwned), runId: opts.runId,
   };
   context.on("page", (page) => {
@@ -79,6 +113,51 @@ function createTabRegistry(initialPage, opts = {}) {
     registry.foregroundStale = true;
   });
   return registry;
+}
+
+function openPages(registry) {
+  return typeof registry.context.pages === "function" ? registry.context.pages() : [];
+}
+
+// Page -> what it shows, for every open tab: a tab that is not here later, or shows something else, came from what
+// was done in between.
+function tabsNow(registry) {
+  return new Map(openPages(registry).map((p) => [p, shownAnswer(p)]));
+}
+
+// Only a tab that opens from here on may be bound: one an earlier row left behind is never the next row's.
+function ignoreOpenTabs(registry) {
+  for (const p of openPages(registry)) registry.bound.add(p);
+  registry.pendingPages.length = 0;
+}
+
+// A new row of a loop: the tabs the site opened for an earlier row stand for nothing now, so the row's own click has to
+// open them again. `before`: the tabs open when the loop began, which every row shares. `body`: the loop's steps; a tab
+// they open is a row's even when the loop was resumed with it open.
+function freshTabs(registry, before, body) {
+  const own = new Set(body.filter((s) => s.type === "tab_open" && s.tab && s.tab.opened_by === "site").map((s) => s.tab.id));
+  for (const id of new Set([...registry.siteTabs, ...own])) {
+    const page = registry.pages.get(id);
+    if (!page || (before.has(page) && !own.has(id))) continue;
+    registry.pages.delete(id);
+    registry.earlier.set(id, { page });
+  }
+  for (const tab of registry.earlier.values()) tab.answer = shownAnswer(tab.page);
+  ignoreOpenTabs(registry);
+}
+
+// A link with a named target opens every row in the same tab, so no new one comes: that tab is the row's once it has
+// loaded something since the row began. A tab without a name is never reused by a link.
+async function usedAgain(tab, until) {
+  while (tab && !until.over) {
+    try {
+      if (tab.page.isClosed()) break;
+      const answer = shownAnswer(tab.page);
+      if (answer && answer !== tab.answer && /./.test(await evalOn(tab.page, pageScripts.tabName))) return tab.page;
+    } catch (_) { /* it is loading: look again */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return new Promise(() => {});
 }
 
 /**
@@ -181,16 +260,19 @@ async function resolveStepPage(registry, step, opts = {}) {
       break;
     }
     if (!page) {
+      const until = { over: false };
       try {
-        page = await registry.context.waitForEvent("page", {
+        page = await Promise.race([registry.context.waitForEvent("page", {
           timeout: tabOpenTimeoutMs(),
           predicate: (p) => !registry.bound.has(p) && !isShieldPage(p),
-        });
+        }), usedAgain(registry.earlier.get(tabId), until)]);
       } catch (_) {
         page = null;
       }
+      until.over = true;
     }
     if (page) registry.bound.add(page);
+    registry.siteTabs.add(tabId);
   }
 
   if (!page) {
@@ -281,4 +363,4 @@ async function closeExtraTabs(openedTabs, keep) {
   }
 }
 
-module.exports = { createTabRegistry, resolveStepPage, stepNamesTab, stepInheritsPage, tabOpenTimeoutMs, closeExtraTabs, isShieldPage };
+module.exports = { createTabRegistry, resolveStepPage, stepNamesTab, stepInheritsPage, tabOpenTimeoutMs, closeExtraTabs, isShieldPage, shownAnswer, tabsNow, ignoreOpenTabs, freshTabs };

@@ -2101,9 +2101,16 @@ def prepare_compile_events(
         for entry in ledger[first_new:]:
             if (ev := by_sequence.get(entry.get("sequence"))) is not None:
                 entry["decided_by"] = nav_decided_by(ev)
-    for click, nxt in zip(cleaned_events, cleaned_events[1:]):
+    # The tab a link opened to show or fetch the file sits between the click and its download (PG-02).
+    pressed = [e for e in cleaned_events if str((e.get("action") or {}).get("action")) != "popup"]
+    for click, nxt in zip(pressed, pressed[1:]):
         if str((click.get("action") or {}).get("action")) == "click" and str((nxt.get("action") or {}).get("action")) == "download_observed":
-            click["extras"] = {**(click.get("extras") or {}), "caused_download": True}
+            extras = click.get("extras") or {}
+            seen = _opened_file(nxt)
+            if seen.get("posted"):
+                click["extras"] = {**extras, "form_method": "post"}  # sent by a script, so the button itself did not say so
+            elif not seen or extras.get("link_get") is True or extras.get("form_method") == "get":
+                click["extras"] = {**extras, "caused_download": True}
     typed: list[str] = []
     for ev in cleaned_events:
         if str((ev.get("action") or {}).get("action")) in {"fill", "type"}:
@@ -2432,6 +2439,17 @@ def _is_practice(page_urls: list[str]) -> bool:
     from conxa_compile.practice import replay  # noqa: PLC0415
 
     return not replay.capturing() and any(replay.demo_for(u) for u in page_urls)
+
+
+def _opened_file(download: dict[str, Any]) -> dict[str, Any]:
+    """What a download step recorded about a file that opened in a tab, {} for an ordinary download. Such a file is all
+    the click did only for a plain link or a GET form: a press that posted something may show its receipt in a tab, and
+    the model judges that one (PG-02)."""
+    try:
+        seen = json.loads(str((download.get("action") or {}).get("value") or "{}"))
+    except ValueError:
+        return {}
+    return seen if isinstance(seen, dict) and seen.get("opened_in_tab") else {}
 
 
 def _click_facts(ev: dict[str, Any]) -> dict[str, Any]:
@@ -2959,7 +2977,7 @@ def _next_effect_cause(steps: list[SkillStep], i: int) -> str | None:
     over the step list this function already has."""
     for j in range(i + 1, len(steps)):
         name = _step_action_name(steps[j])
-        if name in {"tab_switch", "frame_enter", "frame_exit"}:
+        if name in {"tab_open", "popup", "tab_switch", "frame_enter", "frame_exit"}:
             continue
         if name == "download_observed":
             return "file_download"

@@ -24,6 +24,14 @@ def plain_ok(text: object) -> bool:
     return not _INTERNAL.search(str(text or ""))
 
 
+def with_no_file_note(text: str, saved: bool) -> str:
+    """``text``, plus what is true about files when it speaks of a download and the recording saved none (PG-02: a report
+    that only opened in a tab was called downloaded). Code adds it, so no wording of a model's can claim a file."""
+    if saved or not re.search(r"\bdownload", text, re.I):
+        return text
+    return f"{text} No file was saved while you recorded, so this won\u2019t save one either."
+
+
 def plain_or(text: object, fallback: str) -> str:
     """``text`` when it reads plainly, else ``fallback`` (words written by code)."""
     t = " ".join(str(text or "").split())

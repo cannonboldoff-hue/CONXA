@@ -239,7 +239,8 @@ class UnderstandFlowMixin:
         # renderer re-reads the lifecycle on each one.
         runtime_state.set_flags(workflow_id, watching=False)
         harness.update_card(thread, card_id, sink=sink, state="done", elapsed_s=0, reason="", actions=[])
-        self._flow_say(workflow_id, self._understood_message(und, bool(questions)), sink)
+        self._flow_say(workflow_id, self._understood_message(
+            und, bool(questions), any(r.get("action") == "download_observed" for r in merged)), sink)
         self._flow_post_next_question(workflow_id, sink)   # builds straight away when there is nothing to ask
 
     @staticmethod
@@ -267,7 +268,7 @@ class UnderstandFlowMixin:
         return [q for q in questions if kept(q.get("row_ref"))]
 
     @staticmethod
-    def _understood_message(und: dict[str, Any], has_questions: bool) -> str:
+    def _understood_message(und: dict[str, Any], has_questions: bool, saved_file: bool) -> str:
         """What the model understood, as one chat message: the summary, the few points it settled by
         itself (with the reason, so a wrong call is easy to spot), and a gap if there is one."""
         # A point a question below asks about is the person's to settle, not stated as decided; a gap
@@ -286,7 +287,9 @@ class UnderstandFlowMixin:
                        "from what was clicked and nothing is filled in for you." if has_questions
                        else "I couldn’t work out the details of this recording this time, so I’m building it as recorded. "
                             "Check the steps carefully once it’s done.")
-        summary = und.get("short_summary") or und.get("goal")
+        from conxa_compile.conversation.plain_words import with_no_file_note
+
+        summary = with_no_file_note(str(und.get("short_summary") or und.get("goal") or ""), saved_file)
         head = f"I watched your recording. {summary}" if summary else "I watched your recording."
         cut = limits_sentence(und.get("limits"))
         n_left = int(und.get("left_out_clicks") or 0)

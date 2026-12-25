@@ -26,7 +26,7 @@ _REQUEST_COUNTER = itertools.count(1)
 
 # Bump on ANY change to the `timeline_understanding` prompt below. conversation/timeline_understanding.py saves
 # it in understanding.json, so the drop/weak/fallback rates (scripts/eval_understanding.py rates) are per prompt.
-TIMELINE_UNDERSTANDING_PROMPT_VERSION = 8
+TIMELINE_UNDERSTANDING_PROMPT_VERSION = 9
 
 # One rule for any text a person reads in the Studio. Appended to every person-facing prompt below so the
 # wording does not drift prompt by prompt; code (display_text.has_machine_words) drops what still slips through.
@@ -1020,6 +1020,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     "WORDS THE PERSON READS (`goal`, `short_summary`, `decided.text`, question `prompt` and `why`, choice `label`)\n"
                     + PLAIN_WORDS + "\n"
                     "The INPUT below is for you. Do not copy its refs or page addresses into those fields.\n"
+                    "Say a file was downloaded or saved only when a row's action is download_observed. Without one, a file that opened in a tab was opened, whatever the button says.\n"
                     "A row's `target` is the name the page gave the element. It may carry extras: a shortcut hint, a type word like (File), a state. Call it what a person would. If you put a name in quotes, it must appear in the recording (a tidied form of a target is fine).\n"
                     "\n"
                     "INPUT (JSON)\n"

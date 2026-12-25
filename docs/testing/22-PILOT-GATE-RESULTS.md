@@ -1,0 +1,49 @@
+# Pilot Gate results
+
+Cases and rules: `21-PILOT-GATE.md`. Every result below is a **dev rehearsal** (dev stack, not the released installer), never a gate PASS. Odoo cases are on hold.
+
+| ID | Date | Build | Verdict | Evidence | Bug ID |
+|---|---|---|---|---|---|
+| S1 | 2026-12-25 | d6e2f8f3 (dev rehearsal) | **FAIL** | Test failed at "Click Complete NAV Report"; never approved or run; no file saved | PG-01, PG-02 |
+
+## S1: download the AMFI NAV file
+
+Workflow `QA-PG-S1 AMFI NAV file 20261225020352` (left in the dev app, draft 2). Script `tools/pilot/S1.mjs`, one attempt.
+
+Recorded: open AMFI's NAV download page, click Latest NAV (the deliberate wrong click), click Download NAV, click Complete NAV Report (opens a text file in a new tab). No text box, so no typo.
+
+- Question asked: "How can we tell it worked?". Typed: `Scheme Code` (the heading of the file seen in the new tab).
+- Test: failed after 2 min 13 s at "Click Complete NAV Report to get the full report": "The step ran, but the page didn't end up where it should have."
+- The app's own explanation: the check looks for "Scheme Code" on the old page, but the file opened in a new tab. It proposed removing the check. Not applied (no second try).
+- No file in `Downloads/Conxa`, so there was nothing to byte-compare.
+- Mouse and focus: not measured. The run never started.
+
+**PG-01:** the words typed under "How can we tell it worked?" were checked on the page that was clicked, although the click opens a new tab and the words are only there. A workflow of this shape cannot pass its test without editing.
+
+**PG-02:** no file is saved. The link opens a plain text file in a tab, the recording noted no download, and the built workflow has no step that saves it, yet the chat said "You ... downloaded the Complete NAV Report". Removing the check (PG-01) would let the test pass with no file. Not proven by a run.
+
+Also seen: the wrong click (Latest NAV, then Download NAV) was kept as two steps and offered as something the person "always" does.
+
+### Fix, 2026-12-25 (uncommitted, not yet retested in the app)
+
+**PG-01 cause:** a check always ran on the page the step clicked. The recording's last action opened the tab, and the tab steps after it cannot hold checks, so the words were put on the click and read on the old page, both at the step and at the end of the run.
+**Plan and fix:** in the run engine, when the next step is a tab the site opened from this click, the person's required words are read in that tab first, then on the clicked page. This also works for workflows already built.
+
+**PG-02 cause:** AMFI sends `NAVAll.txt` as `text/plain` with no "save this" header, so the browser shows it and never reports a download. The recorder only listens for downloads: the seven recorded events end with click, new tab. The chat sentence was the AI's own reading of the video and the button's name; nothing checked it.
+**Plan and fix:**
+- The recorder saves a file that opens in a tab and records the usual download step, marked as opened in a tab. A run saves it again from its own tab, through the usual download path, so it also reaches `Downloads/Conxa`.
+- The build ties that download to the click across the new tab. The "How can we tell it worked?" question is then not asked, because the saved file is the proof.
+- The AI is told to say "downloaded" only when a download was recorded. If it still does without one, code adds "No file was saved while you recorded, so this won't save one either."
+
+**Second round, after the review found six faults:**
+1. and 2. *Loops used the first row's tab* for the next row's file and words. Cause: a recorded tab was matched to a live tab once per run. Now each row forgets the earlier rows' tabs and uses only the tab its own click opened (or the same named tab, once it has loaded something new); otherwise the run stops.
+3. and 4. *One-time links and posted forms saved the wrong file.* Cause: the file was asked for a second time. Now the site is never asked again: the saved bytes are the ones the browser already received. No exact copy means no file, and the run says so.
+5. *A press that posts was called "can be undone"* because a file followed it. Now only a plain link or a search-type form gets that from a file in a tab. A posted one is judged by the model.
+6. *A "preparing your report" page stopped the run at once.* Now it is waited on until the download time limit. A sign-in page in place of the file therefore takes the same time (two minutes) to stop.
+Smaller: a sign-in page can no longer be saved through a redirect (no second request), and recovery and the check after a popup answer also look in the opened tab.
+
+**Checked:** one test per fault; the engine tests for faults 1 to 4 and 6 and for recovery failed on the first-round code. In a bare Electron window: AMFI (1,542,580 bytes), a posted form's file and an 800 KB PDF were byte-identical; the last two, on a local site, were asked for once.
+**Seen, not fixed:** of 8 live AMFI runs of the words check, 6 took about 5 seconds, one took 72 (68 of them in the second step, a click before the report link) and passed, and one was cut off by a 55-second limit with no result. It was not looked into.
+**Not checked:** a new recording, build and run in the real app. PDFs while recording. The S1 workflow must be **recorded again**: its old recording holds no download.
+
+**Limits:** a PDF shown in the viewer is saved only if the browser kept a full copy: one marked "do not store", or a large one (3 MB failed, 1 MB worked in Electron), is not saved. A link the person only wanted to look at is saved as well.

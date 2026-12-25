@@ -288,7 +288,7 @@ def _step_causes_observed_effect(steps: list[SkillStep], i: int) -> bool:
     delete the step that causes an observed side effect."""
     for j in range(i + 1, len(steps)):
         name = steps[j].action.get("action") if isinstance(steps[j].action, dict) else steps[j].action
-        if is_marker_action(name) and name in {"tab_switch", "frame_enter", "frame_exit"}:
+        if is_marker_action(name) and name in {"tab_open", "popup", "tab_switch", "frame_enter", "frame_exit"}:
             continue
         return name == "download_observed" or name in {"upload", "upload_intent"}
     return False

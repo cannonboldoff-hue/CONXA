@@ -15,6 +15,7 @@ const {
 } = require("./run_config");
 const { asObject, asArray, unique, looksNumeric } = require("./step_utils");
 const { pollPositive } = require("./assertions");
+const { shownAnswer } = require("./tabs");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -1621,7 +1622,31 @@ function fileHead(file) {
   }
 }
 
-HANDLERS["download_observed"] = async (_page, _step, inputs, ctx) => {
+// The recording saw the click open this file in a tab, not download it (session.py::_save_opened_files_sync).
+function openedInTab(step) {
+  try { return JSON.parse(step.value).opened_in_tab === true; } catch (_) { return false; }
+}
+
+// Files already saved from a tab, by the answer that brought them: a tab still showing the last row's file is waited on.
+const TAKEN = new WeakSet();
+
+// Save the file `page` shows from what the browser already received. The reply is saveOpenFile's.
+async function takeOpenFile(page) {
+  const answer = shownAnswer(page);
+  if (TAKEN.has(answer || page)) return "blank";
+  const ask = { url: page.url(), get: !!answer && answer.request().method() === "GET", headers: answer ? answer.headers() : {} };
+  const save = (more) => evalOn(page, pageScripts.saveOpenFile, { ...ask, ...more }, DOWNLOAD_WAIT_TIMEOUT_MS);
+  let shown = await save({});
+  if (shown === "unreadable" && answer) {
+    const body = await answer.body().catch(() => null);
+    if (body) shown = await save({ body: body.toString("base64") });
+  }
+  if (shown === EVAL_TIMED_OUT) shown = "saving"; // it may have saved: asking twice could save the file twice
+  if (shown === "saving") TAKEN.add(answer || page);
+  return shown;
+}
+
+HANDLERS["download_observed"] = async (page, step, inputs, ctx) => {
   const queue = ctx && ctx.downloadQueue;
   // Used to silently `return` on every one of these three paths — this step "succeeded" having
   // downloaded nothing, and nothing downstream ever checked. Inside a for_each loop that meant
@@ -1648,6 +1673,19 @@ HANDLERS["download_observed"] = async (_page, _step, inputs, ctx) => {
   // downloaded_file*, and a later upload step would fail with a "no file path" error that looked
   // like a missing input rather than a download that just hadn't started yet. Wait for an entry
   // to arrive, bounded by the same budget used below for the download itself to finish.
+  if (!queue.length && openedInTab(step)) {
+    // Nothing downloads by itself: the tab shows the file, so it is saved from there. A site that sends it as a
+    // download this time fills the queue instead. A web page may be a "preparing your report" one: it gets the same time.
+    let shown = "blank";
+    await pollPositive(async () => {
+      if (queue.length) return true;
+      shown = await takeOpenFile(page);
+      return shown === "saving" || shown === "unreadable";
+    }, DOWNLOAD_WAIT_TIMEOUT_MS);
+    if (!queue.length && shown === "page") noDownload("the website showed a web page instead of the file (it may say the sign-in ran out)");
+    if (!queue.length && (shown === "unreadable" || shown === "reading")) noDownload("the website only showed it in a tab, and no exact copy could be saved from there");
+    if (!queue.length && shown === "blank") noDownload(`it did not open within ${waitSecs}`);
+  }
   if (!queue.length) {
     await pollPositive(() => queue.length > 0, DOWNLOAD_WAIT_TIMEOUT_MS);
   }

@@ -55,8 +55,9 @@ const DIALOG_CONTAINERS = ['[role="dialog"]', '[role="alertdialog"]', '[aria-mod
 //      guess what, so the ladder stops and the agent tier gets the page as it actually is.
 //
 // Zero-token by construction: both are DOM arithmetic already computed elsewhere in the runtime.
-function createActionGuard(step, { acted = false, signature = null } = {}) {
+function createActionGuard(step, { acted = false, signature = null, openedTab = null } = {}) {
   return {
+    openedTab, // the tab this step opens, for its checks (run.js::openedTabOf)
     // Only step types where a second dispatch duplicates an effect are guarded at all; a
     // fill/select/hover recovers exactly as aggressively as it always has.
     guarded: isNonIdempotent(step),
@@ -76,7 +77,7 @@ function createActionGuard(step, { acted = false, signature = null } = {}) {
 async function guardDecision(page, step, inputs, baseline, guard) {
   if (!guard || !guard.guarded || !guard.acted) return "go";
 
-  const verdict = await verifyStep(page, step, inputs, baseline, null, { capMs: RECHECK_CAP_MS });
+  const verdict = await verifyStep(page, step, inputs, baseline, null, { capMs: RECHECK_CAP_MS, openedTab: guard.openedTab });
   if (guard) guard.lastVerify = verdict; // run.js reports it (verify_result, proof) once recovery succeeds
   // An "address already asked for this" pass says nothing about whether the action landed.
   const results = verdict.results.filter(r => !r.unchanged);
@@ -187,7 +188,7 @@ async function dispatchReidentified(page, step, syntheticStep, inputs, baseline,
     await executeStep(page, syntheticStep, inputs);
     if (guard) guard.acted = true;
     if (hasRequiredAssertion(step)) {
-      const verdict = await verifyStep(page, step, inputs, baseline, null, { capMs: RECOVERY_VERIFY_CAP_MS });
+      const verdict = await verifyStep(page, step, inputs, baseline, null, { capMs: RECOVERY_VERIFY_CAP_MS, openedTab: guard ? guard.openedTab : null });
       if (guard) guard.lastVerify = verdict;
       if (!verdict.pass) return false;
     }

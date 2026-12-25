@@ -651,7 +651,8 @@ def _ends_in_download(doc: dict[str, Any]) -> bool:
     steps = _steps(doc)
     at = next((i for i in range(len(steps) - 1, -1, -1)
                if _action_name(steps[i]) != "navigate" and _can_hold_checks(steps[i])), None)
-    return at is not None and at + 1 < len(steps) and _action_name(steps[at + 1]) == "download_observed"
+    # The tab the link opened to show or fetch the file may sit in between (PG-02).
+    return at is not None and next((a for s in steps[at + 1:] if (a := _action_name(s)) not in ("tab_open", "popup")), "") == "download_observed"
 
 
 def _unproven_end(doc: dict[str, Any]) -> str | None:

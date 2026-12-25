@@ -585,6 +585,7 @@ class CompileFlowMixin:
         reword = threading.Thread(target=self._flow_reword_safe, args=(workflow_id, sink), daemon=True) if questions else None
         if reword is not None:
             reword.start()
+        from conxa_compile.conversation.plain_words import with_no_file_note
         from handlers.test_flow import input_labels
 
         facts = {
@@ -620,6 +621,8 @@ class CompileFlowMixin:
         else:
             self._flow_post_summary(workflow_id, sink)
         recap = write_recap(facts, error_detail=recap_why)
+        if recap:
+            recap = with_no_file_note(recap, "download_observed" in str(steps))
         if not recap:
             # The full reasons go to the log; the banner below says the cause in one plain sentence (BUILD-91 (1)).
             from conxa_compile.conversation import clarify_events
