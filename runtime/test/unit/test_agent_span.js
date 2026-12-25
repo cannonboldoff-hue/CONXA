@@ -57,6 +57,7 @@ function fakePage({ url = "https://app.test/list", texts = [], onClick = () => {
       locator: (sel) => ({ count: async () => (page.texts.has(JSON.parse(sel.replace(/^text=/, ""))) ? 1 : 0) }),
     }],
     locator: (sel) => ({
+      first() { return this; },
       count: async () => count,
       click: async () => { log.push(["click", sel]); onClick(page, sel); },
       fill: async (v) => { log.push(["fill", sel, v]); },

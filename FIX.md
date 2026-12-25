@@ -2,6 +2,16 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A run no longer pulls Conxa in front of what you are doing — 2026-12-25**
+If you started a run and went to another program, Conxa could jump in front of it, and what you were typing could land in the wrong place. It happened when the run began and when a website opened a new tab. Now Conxa stays where it is. If a run needs you, its button on the taskbar flashes instead. This has not been tried in the full app yet, and scheduled runs, which use their own window, are still being looked at.
+
+— 2026-12-25
+
+**Slow websites no longer make a click look like it failed — 2026-12-25**
+When a link or a Send button led to a page that took about three seconds or more to answer, Conxa stopped and said the click had failed, although the website had received it. Now it waits for the page, up to a minute, and never clicks a second time. This has not been tried in the full app yet.
+
+— 2026-12-25
+
 **Conxa now asks when your words are in a different order from the choice it knows — 2026-12-25**
 If you typed "INR to USD" and Conxa only knew "USD to INR" from the recording, it picked that one, which is the opposite. Now it asks you which one you meant and remembers your answer for that workflow. When nobody is watching, it stops. Names and dates written in another order, such as "Sharma Rahul" for "Rahul Sharma", now also ask or stop, so in lists it helps to write them the way the website does. In a group of tick boxes it stops instead of asking. This has not been tried on a live site yet.
 

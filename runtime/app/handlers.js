@@ -717,9 +717,12 @@ async function clickWithWitness(locator, press = {}) {
   // A layer of the element's own control in front of it (EZ-40): press where a person would; the control gets the click.
   const own = await evalOn(target, pageScripts.coveredByOwnControl, undefined, 800).catch(() => false);
   const armed = await evalOn(target, pageScripts.armClickWitness, own === true, 800).catch(() => EVAL_TIMED_OUT);
-  await clickFirst(locator, own === true && armed === true ? { ...press, timeout: ACTION_TIMEOUT_MS, force: true } : { ...press, timeout: ACTION_TIMEOUT_MS });
-  if (armed !== true) return;
-  const seen = await evalOn(target, pageScripts.readClickWitness, undefined, 800).catch(() => null);
+  let seen = null;
+  const readWitness = async () => { if (armed === true) seen = await evalOn(target, pageScripts.readClickWitness, undefined, 800).catch(() => null); };
+  let sent = false; // a slow page is on its way: the witness was read while the clicked page was still there
+  await clickFirst(locator, own === true && armed === true ? { ...press, timeout: ACTION_TIMEOUT_MS, force: true } : { ...press, timeout: ACTION_TIMEOUT_MS },
+    async () => { sent = true; await readWitness(); });
+  if (!sent) await readWitness();
   if (seen && seen.state === "elsewhere") {
     throw Object.assign(markMayHaveActed(new Error(`The click did not reach the button: ${seen.where} intercepts pointer events there.`)), { clickNotReceived: true });
   }

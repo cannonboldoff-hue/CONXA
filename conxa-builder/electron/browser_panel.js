@@ -329,6 +329,13 @@ function _keysBack(run, tab) {
   if (_win.isFocused()) _win.webContents.focus();
 }
 
+// On Windows, focusing a page brings the whole window in front of whatever the person is doing. So a page is given the
+// keyboard only while Conxa is already the window in use (PG-03).
+const _inUse = () => !!_win && _win.isFocused();
+function _focusPage(tab) {
+  if (_inUse() && !tab.view.webContents.isDestroyed()) tab.view.webContents.focus();
+}
+
 // Sized to the page it covers and raised above every tab (adding a child again moves it to the top).
 function _layoutShield(run, tab, shown) {
   if (!run.shield) return;
@@ -425,7 +432,17 @@ function _addTab(run, runId, view, { label, background = false, marker = true, o
   }
   run.tabs.push(tab);
   if (_win) _win.contentView.addChildView(view);
-  if (!background || run.activeTabId === null) run.activeTabId = tabId;
+  // Chromium focuses a tab a link opened a moment after this, and that takes the person out of another app (PG-03). It
+  // cannot focus a hidden page, so a run's tab stays behind the current one until its own page is there.
+  const behind = !background && run.activeTabId !== null && !!opener && _shieldCovers(run, tab) && !_inUse();
+  if (behind) {
+    view.webContents.once("dom-ready", () => {
+      if (!run.tabs.includes(tab)) return;
+      if (run.rect) _layout(run, tabId, run.rect); else run.activeTabId = tabId;
+      _emit(runId);
+    });
+  }
+  if ((!background && !behind) || run.activeTabId === null) run.activeTabId = tabId;
   // Placed now, from what the panel already knows, never left at 0x0 until the renderer reports: a step
   // that opens a tab reads its size right away, and the renderer may be slow (or hidden) to answer.
   const rect = run.rect || (run.kind === "test" ? _lastRect : null);
@@ -460,7 +477,7 @@ function _activate(runId, tabId) {
   if (!t) return false;
   if (run.rect) _layout(run, tabId, run.rect);
   else run.activeTabId = tabId;
-  if (!_shieldCovers(run, t) && !t.view.webContents.isDestroyed()) t.view.webContents.focus();
+  if (!_shieldCovers(run, t)) _focusPage(t);
   _emit(runId);
   return true;
 }
@@ -718,7 +735,7 @@ async function prepareTestRun() {
   // A minimized window leaves every page no size, so a run started now could not be trusted. Starting a test is the
   // person's own act, so Studio comes back for it (a window that is minimized later is held at size by setMinimized).
   if (_win && !_win.isDestroyed?.() && _win.isMinimized?.()) {
-    _win.restore();
+    _win.showInactive(); // back on screen without taking the keyboard: the person may be in another app by now (PG-03)
     await new Promise((resolve) => { _win.once("restore", resolve); setTimeout(resolve, 1500); });
     await setMinimized(false);
   }
@@ -797,7 +814,7 @@ function navigate(runId, tabId, { action, url } = {}) {
       const target = _normalizeUrl(url);
       if (!target) return false;
       wc.loadURL(target).catch(() => {});
-      wc.focus(); // after typing an address the keyboard goes back to the page, as in a browser
+      _focusPage(t); // after typing an address the keyboard goes back to the page, as in a browser
       break;
     }
     default: return false;
@@ -948,7 +965,10 @@ function setInputOpen(runId, open) {
   run.handedOver = open === true;
   const tab = run.tabs.find((t) => t.id === run.activeTabId);
   _layoutShield(run, tab, run.shownRect);
-  if (run.handedOver && tab && !tab.view.webContents.isDestroyed()) tab.view.webContents.focus();
+  if (run.handedOver && tab) {
+    if (_inUse()) _focusPage(tab);
+    else if (_win) _win.flashFrame(true); // the person is needed but is in another app: the taskbar says so
+  }
   return { ok: true };
 }
 

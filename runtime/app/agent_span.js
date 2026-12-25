@@ -30,6 +30,7 @@ const pageScripts = require("./page_scripts");
 const { evalOn, countOn, EVAL_TIMED_OUT } = require("./page_eval");
 const { capture } = require("./page_geometry");
 const { interpolate } = require("./interpolate");
+const { clickFirst } = require("./locators");
 const fork = require("./fork");
 const { capturePreStepSignature, signatureChanged } = require("./assertions");
 
@@ -374,7 +375,7 @@ async function perform(state, action) {
   const loc = page.locator(`[${MARK}="${action.candidate_index}"]`);
   const n = await countOn(loc);
   if (n === EVAL_TIMED_OUT || n !== 1) throw Object.assign(new Error("stale"), { stale: true });
-  if (kind === "click") await loc.click({ timeout: 5000 });
+  if (kind === "click") await clickFirst(loc, { timeout: 5000 });
   else if (kind === "fill") await loc.fill(action.value, { timeout: 5000 });
   else if (kind === "select") {
     await loc.selectOption({ label: action.value }, { timeout: 5000 }).catch(() => loc.selectOption({ value: action.value }, { timeout: 5000 }));

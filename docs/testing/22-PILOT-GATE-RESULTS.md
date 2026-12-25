@@ -57,7 +57,7 @@ The old draft was deleted first. Workflow `QA-PG-S1 AMFI NAV file 20261225042804
 - PG-01 and PG-02: fixed here. "How can we tell it worked?" was not asked, the test passed first time, and the run saved the file in `Downloads/Conxa`.
 - Byte compare: identical to a direct download of `NAVAll.txt` taken right after the run.
 
-**PG-03 (open):** during the run the Conxa window took the foreground from the other app once, about 2 s after the engine started (as the first page load finished), and kept it. No mouse movement. Run 1 asks for focus never taken. Seen once; the cause was not looked into. The script presses Run through the app's debug port, which should not move focus.
+**PG-03 (fixed in code 2026-12-25, see below):** during the run the Conxa window took the foreground from the other app once, about 2 s after the engine started (as the first page load finished), and kept it. No mouse movement. Run 1 asks for focus never taken. Seen once; the cause was not looked into. The script presses Run through the app's debug port, which should not move focus.
 
 **Time taken**
 
@@ -72,4 +72,27 @@ The 47 s is test preparation and engine start: this dev app holds 223 test workf
 
 Still seen: the wrong click (Latest NAV, then Download NAV) is kept as two steps and listed as something the person "always" does.
 
+### Fix for PG-03 and PG-04, 2026-12-25 (uncommitted, not yet retested in the app)
+
+**PG-03 cause:** on Windows, giving the keyboard to a page inside Conxa brings the whole Conxa window forward. Measured with the real panel and a second window, on a separate hidden Windows desktop so nobody's focus was touched:
+
+| Situation, with the person in another app | Before | Now |
+|---|---|---|
+| The run's first step, and each move to another shown tab (the engine asked for the tab "to the front") | took focus | stays |
+| A link that opens a new tab (Chromium focuses the new tab itself) | took focus | stays |
+| A hand-over: the run needs the person | took focus | taskbar flashes |
+| A run starting while Conxa is minimized | took focus | window comes back, without the keyboard |
+| Opening pages, clicking, typing, a page that focuses itself, scripted pop-up windows, the end of a run | did not | does not |
+
+S1's steal fits the first row: the engine asks at its first step. A run pressed inside Conxa while Conxa stays in front loses nothing; the steal matters when the person moves to another app after pressing Run.
+**Plan and fix:** the engine's "to the front" does nothing for pages in Conxa's window, in one place. The panel gives a page the keyboard only while Conxa is the window in use. A new tab stays hidden, at full size, until its page is there, because a hidden page cannot be focused.
+**Checked:** the same run (open, click, new tab, back) through the real panel, control channel and engine took focus on the old code and not on the new. New tabs that were slow, redirected, reused by name or only a download took none either.
+**Not covered:** scheduled runs use their own browser window, which turned out not to be minimized (TODO PG-05). File pickers and website dialogs while recording still come forward on purpose.
+
+**PG-04 cause:** the click was made, but the wait for the page it opens was counted against the click's own 2.5 second limit.
+**Plan and fix:** when the browser says the click is done and only the page is awaited, the page gets the normal page-load limit (60 seconds). Nothing is clicked again. Whether the click reached the right element is read while the old page is still there. The same fix covers a person's answer to a pop-up and the AI-driven step.
+**Checked:** 3.5 and 8 second links, a slow Send that cannot be undone (sent once), a slow error page, an empty answer, a dropped connection, a slow file, a page that never answers (still fails, one click), and a click that lands on an advert in front (still fails).
+
 The dev rehearsal does not cover Run 1's other conditions (clean machine, a non-developer, released installer).
+
+Review of PG-03/PG-04 (2026-12-25): safe. Two small leftovers, not fixed: a page landing within a few ms of the 2.5 s click limit can wait 60 s and then report failure; after a hand-over while away, click the page once before typing.

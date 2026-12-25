@@ -172,6 +172,11 @@ async function acquire({ runId, storageState, label, focus, loginKey, viewport }
     await browser.close().catch(() => {});
     throw new Error("host_browser: no browser context on connect");
   }
+  // The host shows a run's tabs itself. Asking Chromium to bring one to the front there only takes the person out of
+  // whatever other app they are using (PG-03), so no page of a host does it, whoever asks.
+  const stay = (p) => { p.bringToFront = async () => {}; };
+  context.pages().forEach(stay);
+  context.on("page", stay);
   const page = await _findPageByMarker(context, markerUrl, runId);
   _hostTab.set(page, { runId, tabId });
   await _seedStorageState(context, page, storageState);

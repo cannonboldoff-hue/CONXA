@@ -89,6 +89,7 @@ const {
 } = require("./assertions");
 const {
   baseSelector,
+  clickFirst,
 } = require("./locators");
 const {
   NOOP_STEP_TYPES,
@@ -2311,7 +2312,7 @@ async function checkTypedBoxes(ctx, state, step, i, page, resolve = resolveStep)
 async function clickDialogButtonByLabel(page, label) {
   const dialogs = page.locator(DIALOG_SELECTOR);
   const button = dialogs.last().getByRole("button", { name: label, exact: true });
-  await button.first().click({ timeout: 5000 });
+  await clickFirst(button, { timeout: 5000 });
 }
 
 // RT-9: a destructive choice is checked HERE, at the fork's own index. The guard can't pause

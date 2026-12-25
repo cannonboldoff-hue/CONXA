@@ -37,8 +37,8 @@ class FakeWebContents {
     return Promise.resolve({ toJPEG: (q) => Buffer.from(`jpeg${q}`), toPNG: () => Buffer.from("png") });
   }
   setWindowOpenHandler(fn) { this.openHandler = fn; }
-  on(ev, fn) { this.handlers[ev] = fn; }
-  once(ev, fn) { this.handlers[ev] = fn; }
+  on(ev, fn) { const prev = this.handlers[ev]; this.handlers[ev] = prev ? (...a) => { prev(...a); fn(...a); } : fn; }
+  once(ev, fn) { let done = false; this.on(ev, (...a) => { if (!done) { done = true; fn(...a); } }); }
   loadURL(u) { this.url = u; return Promise.resolve(); }
   focus() { this.focused = true; }
   isFocused() { return !!this.focused; }
@@ -79,7 +79,7 @@ Module._load = realLoad;
 
 const added = [];
 const ui = { focused: 0, focus() { this.focused += 1; } };
-const win = { contentView: { addChildView: (v) => added.push(v), removeChildView: () => {} }, webContents: ui, active: true, isFocused() { return this.active; } };
+const win = { contentView: { addChildView: (v) => added.push(v), removeChildView: () => {} }, webContents: ui, active: true, isFocused() { return this.active; }, flashes: 0, flashFrame() { this.flashes += 1; } };
 let last = null;
 const shortcuts = [];
 panel.init(win, {
@@ -558,6 +558,44 @@ test("a page the run is driving gives the keyboard straight back to Conxa's wind
   assert.strictEqual(ui.focused, before);
 });
 
+// PG-03: focusing a page on Windows puts all of Conxa in front of the app the person is working in.
+test("a tab a run's link opens stays hidden until its page is there while the person is in another app", () => {
+  const { tabId } = panel.newView("pg3");
+  panel.setActiveBounds("pg3", tabId, RECT);
+  const first = lastPage();
+  const open = () => {
+    first.webContents.openHandler({ url: "http://app.test/report", disposition: "foreground-tab" }).createWindow({ webContents: new FakeWebContents(), webPreferences: {} });
+    return lastPage();
+  };
+  win.active = false;
+  try {
+    const tab = open();
+    assert.strictEqual(tab.visible, false, "Chromium cannot focus a hidden page");
+    assert.deepStrictEqual(tab.bounds, RECT, "but it already has its size");
+    assert.strictEqual(first.visible, true);
+    tab.webContents.handlers["dom-ready"]();
+    assert.strictEqual(tab.visible, true);
+    assert.strictEqual(first.visible, false);
+    assert.strictEqual(tab.webContents.focused, undefined);
+    const gone = open(); // closed before its page came (a file download): nothing to show later
+    gone.webContents.destroy();
+    gone.webContents.handlers["dom-ready"]();
+    assert.strictEqual(tab.visible, true);
+  } finally { win.active = true; }
+  assert.strictEqual(open().visible, true, "Conxa is the window in use: shown at once, as before");
+});
+
+test("a hand-over while the person is in another app flashes the taskbar instead of taking the keyboard", () => {
+  const { tabId } = panel.newView("pg3h");
+  panel.setActiveBounds("pg3h", tabId, RECT);
+  const wc = lastPage().webContents;
+  win.active = false;
+  const before = win.flashes;
+  try { panel.setInputOpen("pg3h", true); } finally { win.active = true; }
+  assert.strictEqual(wc.focused, undefined);
+  assert.strictEqual(win.flashes, before + 1);
+});
+
 test("record and sign-in runs never get a shield: the person drives them", () => {
   const before = added.length;
   panel.newView("sh-rec", { kind: "record", viewport: { width: 1280, height: 720 } });
@@ -772,11 +810,11 @@ test("starting a test brings a minimized Studio window back first, so the run ne
   const calls = [];
   let minimized = true;
   const w = { ...win, isDestroyed: () => false, isMinimized: () => minimized,
-    restore: () => { calls.push("restore"); minimized = false; (listeners.restore || []).forEach((f) => f()); },
+    showInactive: () => { calls.push("showInactive"); minimized = false; (listeners.restore || []).forEach((f) => f()); },
     once: (ev, f) => { (listeners[ev] = listeners[ev] || []).push(f); } };
   panel.init(w, {});
   await panel.prepareTestRun();
-  assert.deepStrictEqual(calls, ["restore"]);
+  assert.deepStrictEqual(calls, ["showInactive"], "back on screen, without taking the keyboard (PG-03)");
   calls.length = 0;
   await panel.prepareTestRun();                          // already restored: nothing to do
   assert.deepStrictEqual(calls, []);

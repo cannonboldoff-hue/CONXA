@@ -45,7 +45,7 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 ## PILOT — P1: Should fix before the pilot (34 items)
 
-- **PG-04 [Runtime] A link that opens in the same tab and takes about 3 seconds or more to answer fails at the click** (`locator.click: Timeout 2500ms exceeded`). Older than the PG-01/PG-02 work (reproduced on `d6e2f8f3`, 2026-12-25); a slow site is normal for a pilot.
+- **[Run] PG-05 A scheduled run's window is not minimized (found with PG-03, 2026-12-25).** S/M. `browser.js` launches with `--start-minimized` and the docs say the window never takes focus, but Playwright opens its own window later and sizes it, so it is a normal window. Seen by listing the windows of the same launch on a separate Windows desktop, not in a real scheduled run; whether it takes the keyboard from the person could not be measured there. Creating the window minimized did not help: setting the page size brings it back to normal. Under a visible run the engine also still calls `bringToFront()` on these windows. **Done when:** a scheduled run on a real computer never takes the focus, and its sign-in wait still brings the window up.
 
 Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day plan the pilot needs, and the signing and legal items.
 

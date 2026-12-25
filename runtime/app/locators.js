@@ -10,6 +10,7 @@ const {
   SECONDARY_ACTION_TIMEOUT_MS,
   VIRTUAL_SCROLL_BUDGET_MS,
   AFTER_NAV_BUDGET_MS,
+  PAGE_LOAD_TIMEOUT_MS,
 } = require("./run_config");
 const { asObject, asArray, unique, isNonIdempotent } = require("./step_utils");
 const {
@@ -283,8 +284,24 @@ function hasTarget(step, inputs) {
 // used to silently click a DIFFERENT element than the one that was covered (never verified to be
 // the same target), which is worse than a clean failure. An overlay covering the target is
 // cascade.js's dismiss-overlay remedy's job, not something to route around here by guessing.
-async function clickFirst(locator, options) {
-  return await locator.first().click(options);
+// The click itself was made and the page it opens has not answered yet. Playwright counts that wait against the click's own
+// short limit, so a link to a slow page looked like a click that failed (PG-04).
+const PAGE_PENDING_RE = /click action done[\s\S]*waiting for scheduled navigations/i;
+
+// `onSent` (optional) runs once a slow page is being waited for, while the page that was clicked can still be asked.
+async function clickFirst(locator, options, onSent) {
+  try {
+    return await locator.first().click(options);
+  } catch (err) {
+    if (!PAGE_PENDING_RE.test(String((err && err.message) || ""))) throw err;
+    // Never clicked again: the page gets the time any page load gets. A wait that ends any other way (the site sent a file
+    // or nothing, the tab closed) ends as it does within the click's own limit: the click is done.
+    const opened = locator.page().waitForNavigation({ waitUntil: "commit", timeout: PAGE_LOAD_TIMEOUT_MS })
+      .then(() => null, (e) => (e && e.name === "TimeoutError" ? err : null));
+    if (onSent) await onSent();
+    const late = await opened;
+    if (late) throw late;
+  }
 }
 
 function checkboxValue(step, inputs) {

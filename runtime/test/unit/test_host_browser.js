@@ -105,3 +105,33 @@ test("without a runId, the host branch is never attempted even when headed and t
     delete process.env.CONXA_HOST_BROWSER_CDP;
   }
 });
+
+// PG-03: on Windows, "bring this tab to the front" in Conxa's own window puts the window in front of the person's app.
+test("no page of a host's window can be asked to the front, not even a tab the site opens later", async () => {
+  const { chromium } = require("playwright");
+  const { acquire } = require("../../app/host_browser");
+  const http = require("node:http");
+  let fronts = 0;
+  const mk = (url) => ({ url: () => url, bringToFront: async () => { fronts++; } });
+  const page = mk("about:blank?m=1");
+  const onPage = [];
+  const context = { pages: () => [page], on: (ev, fn) => { if (ev === "page") onPage.push(fn); } };
+  const real = chromium.connectOverCDP;
+  chromium.connectOverCDP = async () => ({ contexts: () => [context] });
+  const server = http.createServer((q, r) => { r.end(JSON.stringify({ markerUrl: "about:blank?m=1", tabId: "t" })); });
+  await new Promise((done) => { server.listen(0, "127.0.0.1", done); });
+  process.env.CONXA_HOST_BROWSER_CDP = "http://127.0.0.1:1";
+  process.env.CONXA_HOST_CONTROL_URL = `http://127.0.0.1:${server.address().port}/control`;
+  try {
+    await (await acquire({ runId: "r" })).page.bringToFront();
+    const later = mk("https://site.test/new");
+    onPage.forEach((fn) => fn(later));
+    await later.bringToFront();
+    assert.strictEqual(fronts, 0);
+  } finally {
+    chromium.connectOverCDP = real;
+    delete process.env.CONXA_HOST_BROWSER_CDP;
+    delete process.env.CONXA_HOST_CONTROL_URL;
+    server.close();
+  }
+});
