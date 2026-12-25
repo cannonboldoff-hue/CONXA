@@ -275,6 +275,31 @@ def test_prepare_prefills_recorded_values_and_names_what_cant_be_undone(env):
     assert [c["card_id"] for c in open_cards] == [again]
 
 
+def test_the_card_neither_asks_for_nor_shows_a_file_this_computer_has(env):
+    """PG-20: the card is part of the conversation, which syncs, so the file's place never reaches it."""
+    from conxa_compile.compiler.upload_binding import remember_picked_paths
+    from conxa_core.storage.json_store import read_skill
+
+    b, wf, _out = env
+    folder = settings.data_dir / "sessions" / "s"
+    folder.mkdir(parents=True, exist_ok=True)
+    file = settings.data_dir / "private place" / "a.txt"
+    file.parent.mkdir()
+    file.write_text("x", encoding="utf-8")
+    doc = read_skill("skill_t1")
+    doc["inputs"].append({"id": "recorded_file", "type": "text", "label": "File to send",
+                          "recorded_file": f"s/{remember_picked_paths(folder, [str(file)])}"})
+    doc["skills"][0]["steps"].append({"action": {"action": "upload"}, "intent": "attach", "value": "{{recorded_file}}",
+                                      "input_binding": "recorded_file", "validation": {"assertions": []}})
+    write_skill("skill_t1", doc)
+    b.cmd_flow_test_prepare({"workflow_id": wf.id}, "r")
+    assert [i["id"] for i in _cards(wf.id, "test_inputs")[-1]["inputs"]] == ["po_number", "date"]
+    file.unlink()   # gone from this computer: asked for like any other file
+    b.cmd_flow_test_prepare({"workflow_id": wf.id}, "r")
+    asked = {i["id"]: i for i in _cards(wf.id, "test_inputs")[-1]["inputs"]}["recorded_file"]
+    assert asked["file"] is True and asked["value"] == "" and asked["required"] is True
+
+
 def test_a_required_input_must_be_filled_and_a_started_test_cannot_start_twice(env, monkeypatch):
     b, wf, _out = env
     card_id = b.cmd_flow_test_prepare({"workflow_id": wf.id}, "r")["card_id"]

@@ -37,6 +37,15 @@ def _skill_sha(workflow: Any) -> str:
     return studio_sync.skill_sha(workflow)
 
 
+def _with_recorded_files(skill_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
+    from conxa_compile.compiler.upload_binding import recorded_file_values
+    from conxa_core.config import settings
+    from conxa_core.storage.json_store import read_skill
+
+    here = recorded_file_values((read_skill(skill_id) or {}).get("inputs"), settings.data_dir)
+    return {**inputs, **{k: v for k, v in here.items() if not inputs.get(k)}}
+
+
 def _redact_sensitive_test_inputs(skill_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
     """Never let a `sensitive`-flagged input's value reach persisted test history.
 
@@ -1353,7 +1362,8 @@ class WorkflowsMixin:
             run_args: dict[str, Any] = {
                 "skill": workflow.slug,
                 "company": company,
-                "inputs": inputs,
+                # Where an "Always send this file" file is goes to the run only, never into the stored test values (PG-20).
+                "inputs": _with_recorded_files(workflow.skill_id, inputs),
                 "watch": not bool(payload.get("headless")),
                 # A missing sign-in must fail this test now, not detach and start a run later that
                 # nothing is waiting on (AUTH-4) — Studio's own group-auth gate has already run.

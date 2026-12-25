@@ -23,6 +23,7 @@ from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.compiler.upload_binding import (
     _RUNTIME_ONLY_PLACEHOLDER_RE,
     for_each_loop_variable_names,
+    is_recorded_file_metadata,
 )
 from conxa_compile.confidence.uncertainty import audit_reference
 from conxa_compile.editor.action_registry import action_spec, default_action_value, is_supported_action
@@ -1525,12 +1526,48 @@ def inputs_a_run_needs(document: dict[str, Any]) -> list[dict[str, Any]]:
     step uses that was never declared. The test card asks for exactly these; the package builder applies the same two
     rules (``_merge_saved_inputs_with_execution_placeholders`` + ``_drop_unreferenced_inputs``) to what it ships, so a
     test never asks for a value the package does not need, and never lacks one it does (BUILD-95 (7))."""
-    import json
-
-    doc, _ = reconcile_inputs_with_step_values(document)
+    doc, _ = reconcile_inputs_with_step_values(_uploads_as_packaged(document))
     steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
     blob = json.dumps(steps, ensure_ascii=False, default=str)
-    return [r for r in doc.get("inputs") or [] if isinstance(r, dict) and r.get("id") and str(r["id"]) in blob]
+    return [r for r in doc.get("inputs") or [] if isinstance(r, dict) and r.get("id") and names_input(blob, str(r["id"]))]
+
+
+def recorded_file_input(document: dict[str, Any], ref: str, label: str) -> tuple[str, list[dict[str, Any]]]:
+    """The input that always sends the file picked while recording, and the input list with it (owner's choice "Always send
+    this file"). The row holds a reference; the path stays on this computer (compiler/upload_binding.py, PG-20)."""
+    if not ref:
+        raise ValueError("file_place_unknown")
+    inputs = [i for i in document.get("inputs") or [] if isinstance(i, dict)]
+    for row in inputs:
+        if row.get("recorded_file") == ref:
+            return str(row["id"]), inputs
+    taken = {str(i.get("id") or "").lower() for i in inputs}
+    name = next(n for n in ("recorded_file", *(f"recorded_file_{k}" for k in range(2, len(taken) + 3))) if n not in taken)
+    return name, [*inputs, {"id": name, "type": "text", "label": label, "recorded_file": ref}]
+
+
+def names_input(blob: str, name: str) -> bool:
+    """Whether steps written as JSON use the input ``name``: inside ``{{...}}``, or as a whole value of its own (a loop's
+    list, a popup's or "skip when empty" input). The same letters inside a page's words or address are not a use (PG-10)."""
+    word = re.escape(name)
+    return re.search(r"\{\{[^{}]*(?<!\w)" + word + r"(?!\w)[^{}]*\}\}|\"" + word + r'\\*"', blob) is not None
+
+
+def _uploads_as_packaged(document: dict[str, Any]) -> dict[str, Any]:
+    """The document with each upload step reading what the package will make it read: a browser records a file's name and
+    never where it is, so without a real path the step asks for ``{{file_path}}`` (PG-20)."""
+    def no_path(step: dict[str, Any]) -> bool:
+        value = step.get("value")
+        text = (value if isinstance(value, str) else json.dumps(value) if value else "").strip()
+        return action_name(step).lower() in ("upload", "upload_intent") and (not text or is_recorded_file_metadata(text))
+
+    if not any(no_path(s) for s in walk_steps(steps_of(document))):
+        return document
+    doc = copy.deepcopy(document)
+    for step in walk_steps(steps_of(doc)):
+        if no_path(step):
+            step["value"] = "{{file_path}}"
+    return doc
 
 
 def _remap_intent_graph_indices(
@@ -1619,7 +1656,9 @@ def merge_skill_inputs(document: dict[str, Any], inputs: list[dict[str, Any]], t
                     for s in walk_steps(steps_of(document))):
         doc["skills"] = copy.deepcopy(document.get("skills"))   # the caller's own document is left as it was
         _fix_picks_of_dropped_inputs(doc, gone)
-    doc["inputs"] = list(inputs)
+    # The variables screen sends back only the fields it shows: an "always send this file" row keeps what makes it one.
+    files = {i.get("id"): i["recorded_file"] for i in document.get("inputs") or [] if isinstance(i, dict) and i.get("recorded_file")}
+    doc["inputs"] = [{**i, "recorded_file": files[i["id"]]} if i["id"] in files else i for i in inputs]
     if title is not None:
         meta = dict(doc.get("meta") or {})
         meta["title"] = title
@@ -1977,6 +2016,18 @@ def click_text_templatable(step: dict[str, Any]) -> bool:
     return bool(label) and _templated_click_step(step, label, "{{x}}") is not None
 
 
+def cannot_be_undone(step: dict[str, Any]) -> bool:
+    """A saved step's own verdict: the label set at build time counts as well as the judgement, which sits inside the
+    step's signals and is not read off the raw step (PG-33)."""
+    from conxa_compile.compiler.destructive_semantics import classify_consequence
+    from conxa_compile.editor.step_view import skill_step_for_destructive_check
+    from conxa_compile.policy.bundle import get_policy_bundle
+
+    return bool(step.get("consequence") == "irreversible" or step.get("destructive")
+                or (step.get("identity_bundle") or {}).get("destructive") or judged_irreversible(step)
+                or classify_consequence(skill_step_for_destructive_check(step), get_policy_bundle().data) == "irreversible")
+
+
 def _address_step(step: dict[str, Any], literal: str, token: str) -> dict[str, Any] | None:
     """A "open this address" step in place of a link click whose recorded landing address names ``literal``
     (owner, 2026-12-08): a list on the page shows only some items, the address reaches any of them. The address
@@ -1984,7 +2035,7 @@ def _address_step(step: dict[str, Any], literal: str, token: str) -> dict[str, A
     click is a link, not irreversible, and the whole path part(s) match."""
     from conxa_compile.compiler.build import _navigate_step  # noqa: PLC0415 -- editor imports the compiler
 
-    if action_name(step).lower() != "click" or judged_irreversible(step):
+    if action_name(step).lower() != "click" or cannot_be_undone(step):
         return None
     if (step.get("handler_hints") or {}).get("new_tab"):
         return None   # later steps run on the tab this click opens; an address in this tab would open none
@@ -2010,6 +2061,55 @@ def _address_step(step: dict[str, Any], literal: str, token: str) -> dict[str, A
             out[key] = step[key]
     out["semantic_description"] = f"Open the {token.strip('{}').replace('_', ' ')} page"
     return out
+
+
+_ITEM_CHECKS = frozenset({"text_present", "text_absent", "url_pattern", "value_equals"})
+
+
+def bind_first_row(document: dict[str, Any], step_index: int, binding: dict[str, Any]) -> dict[str, Any]:
+    """The person's "Always the first row" (owner, 2026-12-25): the click acts on the row on top of the recorded list, at
+    the spot that was clicked, instead of on the recorded item. ``binding`` is what compiler/first_row.py read off the
+    recorded page. The recorded item's words leave the step, and the checks that named them too, or every other item would
+    fail. Never for a step that cannot be undone."""
+    doc = copy.deepcopy(document)
+    steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    if not 0 <= step_index < len(steps) or not isinstance(steps[step_index], dict):
+        raise ValueError("step_index_out_of_range")
+    step = steps[step_index]
+    container, spot = str(binding.get("container_selector") or ""), str(binding.get("target") or "")
+    if not container or not binding.get("like") or action_name(step).lower() not in ("click", "dblclick"):
+        raise ValueError("no_first_row")
+    if cannot_be_undone(step):
+        raise ValueError("first_row_cannot_be_undone")
+    step["entity_binding"] = {"container_selector": container, "position": 1, "spot": spot,
+                              "spot_like": dict(binding.get("like") or {}), "self_target": not spot, "confirmed": True}
+    bundle = step.get("identity_bundle") or {}
+    was = bundle.get("fingerprint") or {}
+    # The signal is only what an older runtime reads: it looks for it inside the first row, and nowhere else.
+    step["identity_bundle"] = {
+        **bundle, "stable_hash": "", "compat_fingerprint": "", "guid_like_attrs": [],
+        "fingerprint": {k: was[k] for k in ("role", "tag", "input_type") if was.get(k)},
+        "signals": [{"engine": "css-structural", "selector": spot or ":scope", "durability": 0.4,
+                     "orthogonality_class": "structural", "unique_at_compile": True, "source": "compiler"}]}
+    step["target"] = {"primary_selector": spot or ":scope", "fallback_selectors": [], "css": spot or ":scope",
+                      **{k: v for k, v in (step.get("target") or {}).items() if k in ("role", "type")}}
+    step["compiled_selectors"] = []
+    step["name_pattern"] = ""
+    step["handler_hints"] = {**(step.get("handler_hints") or {}), "suggestion_input": "", "suggestion_text": "", "suggestion_after_typed": False}
+    if isinstance(step.get("recovery"), dict):
+        step["recovery"] = {**step["recovery"], "anchors": []}
+    checks = step.get("validation") if isinstance(step.get("validation"), dict) else {}
+    success = checks.get("success_conditions") if isinstance(checks.get("success_conditions"), dict) else {}
+    step["validation"] = {**checks, "effect": None,
+                          "success_conditions": {**success, "expected_text_tokens": [], "control_text": []},
+                          "assertions": [a for a in checks.get("assertions") or [] if a.get("type") not in _ITEM_CHECKS]}
+    step["video_context"] = None
+    step["semantic_description"] = "Open the first row of the list"
+    _invalidate_compile_report(doc)
+    meta = dict(doc.get("meta") or {})
+    meta["version"] = int(meta.get("version", 1)) + 1
+    doc["meta"] = meta
+    return doc
 
 
 def click_to_address(document: dict[str, Any], step_index: int, name: str) -> dict[str, Any]:

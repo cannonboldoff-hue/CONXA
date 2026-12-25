@@ -601,8 +601,10 @@ class WorkflowFlowMixin:
         to the recorder, and (when the person finishes) compile what they did and put it in place of that step
         and everything after. Returns at once; the replay and the recording run on the conversation."""
         from conxa_compile.compiler.step_key import step_keys
+        from conxa_compile.compiler.upload_binding import recorded_file_values
         from conxa_compile.conversation import runtime_state
         from conxa_compile.skill_package_builder_saved_skill import runtime_step_index
+        from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow, list_workflows
 
@@ -636,8 +638,10 @@ class WorkflowFlowMixin:
         # The replay is a test run: an open question, a running build or a missing test copy stops it the same way (BUILD-104 (2)).
         self._require_allowed(workflow.id, "test")
         inputs = {str(i.get("id")): i.get("default") for i in doc.get("inputs") or [] if isinstance(i, dict) and i.get("id")}
+        here = recorded_file_values(doc.get("inputs"), settings.data_dir)   # filled in when the run starts
+        inputs = {k: v for k, v in inputs.items() if k not in here}
         missing = [str(i.get("id")) for i in doc.get("inputs") or []
-                   if isinstance(i, dict) and i.get("id") and not i.get("optional") and str(i.get("default") or "").strip() == ""]
+                   if isinstance(i, dict) and i.get("id") and str(i["id"]) not in here and not i.get("optional") and str(i.get("default") or "").strip() == ""]
         if missing:
             raise _CommandError("inputs_required", "Fill in " + ", ".join(missing) + " first \u2014 the replay needs a value for each.")
         mode = "branch" if payload.get("mode") == "branch" else "replace"

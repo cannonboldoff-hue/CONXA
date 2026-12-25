@@ -1659,8 +1659,15 @@ async function runStepFrame(ctx, state, steps, i, frame) {
         verifyResults: verdict.results,
       });
     }
-    const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
-    await proveStep(ctx, state, step, i, { verify: verdict, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io.filesChosen, heldValue: io.heldValue });
+    if (step.type === "try_dismiss" && io.nothingToClose) {
+      // "Close it if it shows up", and it did not: nothing was pressed, so "the app accepted the request" can never come
+      // (PG-24). Its other checks (the box is gone) were read above. A popup that was closed is proven as always.
+      if (completion.notebook) closeNotebook(ctx, completion.notebook);
+      await proveStep(ctx, state, { ...step, destructive: false, validation: { ...asObject(step.validation), effect: null } }, i, { verify: verdict });
+    } else {
+      const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
+      await proveStep(ctx, state, step, i, { verify: verdict, gate: gateV, preShot, notebook: completion.notebook, filesChosen: io.filesChosen, heldValue: io.heldValue });
+    }
     // BUILD-30: set by resolution.js::maybeScrollForVirtualization when this step only
     // resolved after a scroll pass — a distinct success reason so BUILD-28's drift dashboard
     // stops classifying a virtualized row as drift; it isn't a page redesign, it's a scroll

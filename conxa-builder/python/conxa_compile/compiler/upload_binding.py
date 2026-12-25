@@ -42,6 +42,46 @@ def upload_recorded_filenames(value: str) -> list[str]:
     return names
 
 
+# Where the files picked while recording are on this computer. A file of its own because the recording's events and the
+# questions sync to the cloud, and a path names a person's folders (conxa_core/studio_sync_files.py leaves this one out).
+PICKED_FILES = "picked_files.json"
+
+
+def remember_picked_paths(session_dir: Path, paths: list[str]) -> str:
+    """Note where the picked files are; returns the id the recorded event keeps instead of the paths."""
+    file = session_dir / PICKED_FILES
+    known = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+    pick_id = str(len(known) + 1)
+    file.write_text(json.dumps({**known, pick_id: [str(p) for p in paths]}, ensure_ascii=False), encoding="utf-8")
+    return pick_id
+
+
+def picked_paths(session_dir: Path, pick_id: str) -> list[str]:
+    try:
+        return [str(p) for p in json.loads((session_dir / PICKED_FILES).read_text(encoding="utf-8")).get(pick_id) or []]
+    except (OSError, ValueError, AttributeError):
+        return []   # recorded on another computer, or before this was kept
+
+
+_REFERENCE = re.compile(r"[\w-]+/\d+")
+
+
+def recorded_file_values(inputs: Any, data_dir: Path) -> dict[str, str]:
+    """``{input name: path}`` for each input the person answered "Always send this file" for, on the computer that has it.
+    The workflow and its package carry only ``recorded_file`` ("<recording>/<pick>"), never the path; anywhere else, or
+    once the file is gone, the input is asked for like any other (PG-20)."""
+    out: dict[str, str] = {}
+    for row in inputs if isinstance(inputs, list) else []:
+        ref = str(row.get("recorded_file") or "") if isinstance(row, dict) else ""
+        if not _REFERENCE.fullmatch(ref):
+            continue
+        session, pick = ref.split("/")
+        paths = picked_paths(data_dir / "sessions" / session, pick)
+        if paths and all(Path(p).is_file() for p in paths):
+            out[str(row.get("name") or row.get("id") or "")] = paths[0] if len(paths) == 1 else json.dumps(paths, ensure_ascii=False)
+    return out
+
+
 def classify_file_pick(
     paths: list[str],
     downloads_dir: Path | None,

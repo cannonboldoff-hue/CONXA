@@ -84,7 +84,7 @@ def apply_scoring(
     if chosen == "on" and found_at == "post_compile" and doc is not None:
         for q in questions:
             action = (q.get("decision") or {}).get("action")
-            if q.get("status") != "open":
+            if q.get("status") != "open" or q.get("held"):   # held: the person's own answer could not be applied
                 continue
             if action in ("assume", "assume_show"):
                 _, receipt = scoring.default_answer(q, doc) or ({}, "")

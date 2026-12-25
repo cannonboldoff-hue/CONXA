@@ -2,6 +2,51 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A link that cannot be undone is no longer turned into a page address — 2026-12-25**
+When you say that a clicked item changes every time, Conxa can open its page directly instead of clicking the link. It could miss that the link does something that cannot be undone. It now checks this properly and keeps the click.
+
+— 2026-12-25
+
+**You can now say "always the first row" — 2026-12-25**
+When you click an email or a notice in a list, next time you often want the latest one, but nobody knows its name in advance. Conxa now offers "Always the first row". It tells you this means whatever is on top that day, so it is only the newest if the list is sorted that way, and it stops if the list is empty or if the top row has a different button in that place, for example "Delete". Later steps that use the old item's name still stop. This has not been tried in the full app yet.
+
+— 2026-12-25
+
+**A date you called different every time can no longer be fixed by mistake — 2026-12-25**
+You could say that two dates change every time, and the next question still offered to always use the recorded date. Choosing it by mistake froze both dates. That choice is no longer offered once you have said the date changes.
+
+— 2026-12-25
+
+**Conxa asks only for the boxes a task really uses — 2026-12-25**
+After you removed steps, Conxa could still demand a value that nothing used. It could also add a box in the chat that did nothing and then say it already existed. Both are fixed.
+
+— 2026-12-25
+
+**"Always send this file" now works, or is not offered — 2026-12-25**
+Conxa remembered only the name of the file you chose, not where it was, so every later run failed. It now remembers the place, on your computer only; the place is never sent to the cloud or to colleagues. On another computer, or if the file has moved, the run asks for the file.
+
+— 2026-12-25
+
+**A suggestion is found by its full name — 2026-12-25**
+When two suggestions both held the words you typed, the run stopped, even though it knew which one you had picked. It now looks for the full name of that one. If two have the same full name, it still stops.
+
+— 2026-12-25
+
+**Questions put what you did first — 2026-12-25**
+The question about a popup listed another button before the one you pressed. Yours now comes first. Words that were only on show in a list are also no longer taken as proof that a step worked.
+
+— 2026-12-25
+
+**A popup that does not show up no longer stops the run — 2026-12-25**
+If you said a popup appears only sometimes, the run still waited for a sign that closing it had worked, even when there was nothing to close. Now it moves on. If you asked to approve closing that popup, you are still asked every time. Conxa also checks a second time before it says that a button cannot be undone, unless one of its first answers was a yes.
+
+— 2026-12-25
+
+**The first summary is honest about what you typed — 2026-12-25**
+It said that some typed values would stay as recorded, and then asked about them later. It now says that it will ask. Words typed in a search you closed without picking anything are no longer suggested as something to fill in. Under the summary you now also see what you really picked from lists, so a wrong sentence is easy to spot.
+
+— 2026-12-25
+
 **Conxa no longer keeps quiet when it cannot use a different item each time — 2026-12-25**
 You could tell Conxa that an email is different every time, and if it could not build that, it said so once in the chat and still let you approve. A later run then saved the attachment of an older email and looked finished. Now it is a question you must answer before testing or approving: always use the recorded one, or change the workflow. An unrelated change does not make the question go away. It cannot yet pick "the newest one" by itself. This has not been tried in the full app yet.
 

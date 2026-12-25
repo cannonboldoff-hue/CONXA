@@ -293,6 +293,13 @@ def _follow_typed_pick(export_steps: list[dict[str, Any]]) -> None:
             found = {"suggestion_input": "", "suggestion_text": value}
         else:
             found = {"suggestion_input": "", "suggestion_text": ""}
+        # The person kept both: this text, and the option they pressed. The option's own words are known and say more than
+        # the text, so it is found by them; "the one that holds the text" refused two that do (PG-22).
+        words = str(((step.get("identity_bundle") or {}).get("fingerprint") or {}).get("inner_text") or "")
+        picked, typed = " ".join(words.split()).casefold(), " ".join(found["suggestion_text"].split()).casefold()
+        if _step_action_name(step) == "click" and typed and typed != picked and typed in picked and "{{" not in words:
+            step["handler_hints"] = {**hints, "suggestion_input": "", "suggestion_text": "", "suggestion_after_typed": False}
+            continue
         step["handler_hints"] = {**hints, **found}
         # A click that follows the typed words with none to follow would, on a runtime from before this check, click the
         # recorded option and pass. Refused here, so no runtime ever gets it (MD-22).
@@ -951,6 +958,8 @@ def _normalize_saved_skill_inputs(inputs: list[Any]) -> list[dict[str, Any]]:
             row["sensitive"] = True
         if raw.get("optional"):
             row["optional"] = True
+        if raw.get("recorded_file"):
+            row["recorded_file"] = str(raw["recorded_file"])   # a reference, never a path (compiler/upload_binding.py)
         if raw.get("pattern"):
             row["pattern"] = str(raw["pattern"])
         if str(raw.get("type") or "") == "rows":
@@ -1178,18 +1187,19 @@ def _drop_unreferenced_inputs(
     """Remove a declared input that nothing in the shipped steps mentions (BUILD-24).
 
     A step the packager dropped (an unexportable one, a react-select the collapse lost) leaves its
-    input behind, and every caller is then asked for a value nothing uses. "Mentions" is a plain
-    substring test over the serialized steps, deliberately generous: a loop's ``items`` name and a
-    fork policy's ``input`` are bare names, not ``{{placeholders}}``, and must survive. The removal
-    is reported, never silent.
+    input behind, and every caller is then asked for a value nothing uses. "Mentions" is
+    ``workflow_mutations.names_input``: a ``{{placeholder}}``, or the bare name as a whole value (a loop's
+    ``items``, a fork policy's ``input``). The removal is reported, never silent.
     """
+    from conxa_compile.editor.workflow_mutations import names_input  # late: it imports the compiler
+
     if not inputs:
         return inputs
     blob = json.dumps(execution_steps, ensure_ascii=False, default=str)
     kept: list[dict[str, Any]] = []
     for item in inputs:
         name = str(item.get("name") or "")
-        if name and name not in blob:
+        if name and not names_input(blob, name):
             if on_warning:
                 on_warning(f"The input \u201c{name}\u201d isn\u2019t used by any step that was kept, so it was removed from the skill.")
             continue

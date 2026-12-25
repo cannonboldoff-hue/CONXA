@@ -62,11 +62,17 @@ def limits_sentence(limits: Any) -> str:
     if rows.get("omitted"):
         parts.append(f"I could only read the first {int(rows['total']) - int(rows['omitted'])} of {rows['total']} steps. "
                      "Check the end of the workflow carefully.")
-    unasked = sum(int(n) for n in (limits.get("candidates") or {}).values())
+    from conxa_compile.conversation.timeline_understanding import ASKED_AFTER_BUILD
+
+    left = limits.get("candidates") or {}
+    later = sum(int(n) for kind, n in left.items() if kind in ASKED_AFTER_BUILD)
+    unasked = sum(int(n) for n in left.values()) - later
     if unasked:
         named = ", ".join(f"“{n}”" for n in (limits.get("left_out") or [])[:5] if n)
         parts.append(f"I didn’t ask whether {unasked} more thing{'s' if unasked != 1 else ''} you clicked or typed should "
                      f"change each time{f' ({named})' if named else ''}: {'they stay' if unasked != 1 else 'it stays'} as recorded.")
+    if later:
+        parts.append(f"I’ll ask about {later} more thing{'s' if later != 1 else ''} you typed or chose once it is built.")
     return " ".join(parts)
 
 
@@ -227,7 +233,9 @@ class UnderstandFlowMixin:
         questions, ledger_report = question_plan.review(tu.questions_from_understanding(und, merged), doc=None,
                                                         event_id_of_step_key=None, found_at="pre_compile")
         questions, _ = question_plan.apply_scoring(questions, None, "pre_compile")      # shadow: records, never acts
+        und["picked"] = tu.recorded_picks(merged)
         questions = self._leave_out_sign_in(session_dir, workflow.session_id, merged, und, questions)
+        self._offer_first_row(workflow.session_id, questions)
         (session_dir / "understanding.json").write_text(_dumps(und), encoding="utf-8")
         clarify_store.save(workflow_id, {
             "stage": "understand", "skill_id": None, "questions": questions,
@@ -242,6 +250,25 @@ class UnderstandFlowMixin:
         self._flow_say(workflow_id, self._understood_message(
             und, bool(questions), any(r.get("action") == "download_observed" for r in merged)), sink)
         self._flow_post_next_question(workflow_id, sink)   # builds straight away when there is nothing to ask
+
+    @staticmethod
+    def _offer_first_row(session_id: str, questions: list[dict[str, Any]]) -> None:
+        """An item clicked in a list may be another one each time without anyone knowing its name beforehand: "Always the
+        first row" is offered beside the other two when the recorded page proves the list (owner, 2026-12-25)."""
+        from conxa_compile.compiler.first_row import offered
+        from conxa_compile.conversation.clarify import first_row_choice
+        from conxa_core.storage.session_events import read_session_events
+
+        asked = [q for q in questions if q.get("kind") == "value" and [i.get("kind") for i in q.get("items") or []] == ["click"]
+                 and len(q["items"][0].get("event_ids") or []) == 1]
+        if not asked:
+            return
+        events = {(e.get("extras") or {}).get("sequence"): e for e in read_session_events(session_id)}
+        for q in asked:
+            found = offered(events.get(q["items"][0]["event_ids"][0]) or {}, session_id)
+            if found:
+                q["first_row"] = found
+                q["choices"] = [*q["choices"][:1], *first_row_choice(found), *q["choices"][1:]]
 
     @staticmethod
     def _leave_out_sign_in(session_dir: Any, session_id: str, merged: list[dict[str, Any]], und: dict[str, Any],
@@ -265,6 +292,7 @@ class UnderstandFlowMixin:
         und["left_out_clicks"] = start[1]
         und["decided"] = [d for d in und.get("decided") or [] if kept(d.get("row"))]
         und["questions"] = [q for q in und.get("questions") or [] if kept(q.get("row"))]
+        und["picked"] = [p for p in und.get("picked") or [] if kept(p.get("row"))]
         return [q for q in questions if kept(q.get("row_ref"))]
 
     @staticmethod
@@ -292,10 +320,13 @@ class UnderstandFlowMixin:
         summary = with_no_file_note(str(und.get("short_summary") or und.get("goal") or ""), saved_file)
         head = f"I watched your recording. {summary}" if summary else "I watched your recording."
         cut = limits_sentence(und.get("limits"))
+        picks = [f"“{p['text']}”" for p in und.get("picked") or []]
+        more = f", and {len(picks) - 6} more" if len(picks) > 6 else ""
+        picked = [f"What the recording shows you picked from a list: {', '.join(picks[:6])}{more}."] if picks else []
         n_left = int(und.get("left_out_clicks") or 0)
         starts = ([f"It will start on the page you reached after signing in, so the {plural(n_left, 'click')} before "
                    "that are not repeated."] if n_left else [])
-        return "\n\n".join([head, *starts, *(["I’ll assume:\n" + "\n".join(extra)] if extra else []), *([cut] if cut else []), closing])
+        return "\n\n".join([head, *picked, *starts, *(["I’ll assume:\n" + "\n".join(extra)] if extra else []), *([cut] if cut else []), closing])
 
     @staticmethod
     def _video_blocked_message(code: str) -> str:
@@ -434,8 +465,18 @@ class UnderstandFlowMixin:
         from conxa_core.storage.json_store import read_skill
 
         built = (read_skill(result["skill_id"]) or doc) if failed_values else doc   # with the answers that did fit in place
-        questions += [not_variable_question(v, [k for k, seq in seq_by_key.items() if seq in (v.get("event_ids") or [])], built)
-                      for v in failed_values]
+        from conxa_compile.compiler.first_row import offered
+        from conxa_compile.editor.workflow_mutations import bind_first_row
+
+        for v in failed_values:
+            keys = [k for k, seq in seq_by_key.items() if seq in (v.get("event_ids") or [])]
+            at = [i for i, k in enumerate(step_keys(steps)) if k in keys]
+            row = offered(look(steps[at[0]]) or {}, str(workflow.session_id)) if len(at) == 1 else None
+            try:   # offered only when it would be accepted: never on a step that cannot be undone
+                row and bind_first_row({"skills": [{"steps": [steps[at[0]]]}]}, 0, row)
+            except ValueError:
+                row = None
+            questions.append(not_variable_question(v, keys, built, row))
         for u in plan.get("unapplied") or []:
             # An answer that matched nothing is never dropped quietly.
             self._flow_say(workflow.id, f"Your answer about {replay.SUBJECT.get(u['kind'], 'that step')} didn’t match anything "

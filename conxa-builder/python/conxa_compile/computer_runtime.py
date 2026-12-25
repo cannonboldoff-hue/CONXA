@@ -383,13 +383,39 @@ def installed_workflows(conxa_dir: Path) -> list[dict[str, Any]]:
                 "name": manifest.get("name") or slug,
                 "description": manifest.get("description") or "",
                 "version": str(manifest.get("version") or ""),
-                "inputs": _read_json(current / "inputs.json").get("inputs") or [],
+                "inputs": _asked_for(current),
                 **_step_facts(current / "execution.json"),
             })
             orders = out[-1].pop("date_orders", {})
             out[-1]["inputs"] = [{**i, "date_order": orders[i.get("name")]} if i.get("name") in orders else i
                                  for i in out[-1]["inputs"]]
     return out
+
+
+def _asked_for(current: Path) -> list[dict[str, Any]]:
+    """The inputs a person fills in: not the file this computer already has for "Always send this file" (PG-20)."""
+    inputs = _read_json(current / "inputs.json").get("inputs") or []
+    here = _files_here(current)
+    return [i for i in inputs if not (isinstance(i, dict) and i.get("name") in here)]
+
+
+def _files_here(current: Path) -> dict[str, str]:
+    from conxa_compile.compiler.upload_binding import recorded_file_values
+    from conxa_core.config import settings
+
+    return recorded_file_values(_read_json(current / "inputs.json").get("inputs"), settings.data_dir)
+
+
+def _with_files_here(conxa_dir: Path, args: dict[str, Any]) -> dict[str, Any]:
+    """A run's (or a schedule's) values plus where its "Always send this file" file is on this computer."""
+    workspace_id, skill = str(args.get("workspace_id") or ""), str(args.get("skill") or args.get("slug") or "")
+    if not workspace_id or not skill or not isinstance(args.get("inputs"), dict):
+        return args
+    pack_dir = conxa_dir / "skill-packs" / workspace_id
+    group = (_read_json(pack_dir / "pack.json").get("skill_groups") or {}).get(skill) or "_default"
+    here = _files_here(pack_dir / group / skill / "current")
+    given = args["inputs"]
+    return {**args, "inputs": {**given, **{k: v for k, v in here.items() if not given.get(k)}}} if here else args
 
 
 def _step_facts(path: Path) -> dict[str, Any]:
@@ -709,5 +735,5 @@ def call_tool(conxa_dir: Path, data_dir: Path, phase_sink: Callable[[dict[str, A
     """``phase_sink`` hears each step marker live while a call runs; it never changes which engine process is reused."""
     from conxa_compile.runtime_tool import call_runtime_tool
 
-    return lambda tool, args: call_runtime_tool(conxa_dir, tool, args, conxa_dir=conxa_dir, phase_sink=phase_sink,
+    return lambda tool, args: call_runtime_tool(conxa_dir, tool, _with_files_here(conxa_dir, args), conxa_dir=conxa_dir, phase_sink=phase_sink,
                                                   env={**_env(data_dir), "CONXA_RECOVERY_PARK_TTL_MS": str(_ASK_WAIT_MS)})

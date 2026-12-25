@@ -1442,15 +1442,17 @@ const HANDLERS = {
     }
   },
 
-  try_dismiss: async (page, step, inputs) => {
+  try_dismiss: async (page, step, inputs, ctx) => {
     const timeout = Number(step.timeout_ms) || 800;
     const candidates = unique([...asArray(step.candidates), baseSelector(step, inputs)]);
+    let showed = false;
     for (const selector of candidates) {
       if (!selector) continue;
       try {
         // Looked for where it was recorded: a banner's close button is often inside the banner's own frame.
         const probeSpec = { selector, identity_bundle: { frame_chain: asObject(step.identity_bundle).frame_chain } };
         if (!(await probePresent(page, probeSpec, inputs, timeout))) continue;
+        showed = true;
         const locator = (await locatorCandidates(page, probeSpec, inputs, selector))[0];
         if (!locator) continue;
         await locator.first().click({ timeout: SECONDARY_ACTION_TIMEOUT_MS });
@@ -1462,6 +1464,7 @@ const HANDLERS = {
     if (step.fallback_escape !== false && (await evalOn(page, pageScripts.typedDialogProbe).catch(() => false)) !== true) {
       await page.keyboard.press("Escape").catch(() => {});
     }
+    if (ctx && !showed) ctx.nothingToClose = true; // it did not show up: the step has no result to prove (run.js, PG-24)
   },
 
   wait_for_one_of: async (page, step, inputs, ctx) => {

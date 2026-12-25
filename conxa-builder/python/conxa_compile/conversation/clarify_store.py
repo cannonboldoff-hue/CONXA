@@ -151,7 +151,8 @@ def sync_not_variable(workflow_id: str, read_doc: Callable[[], dict[str, Any] | 
         if settled and q.get("status") in ("open", "queued"):
             update_question(workflow_id, q["id"], status="answered", answer={"by_code": True}, receipt="It no longer uses the recorded one")
         elif not settled and (q.get("status") == "superseded"   # its step only moved, into a repeated step for example
-                              or q.get("status") == "answered" and ("by_code" in answer or "change" in answer)):
+                              or q.get("status") == "answered" and ("by_code" in answer or "change" in answer
+                                                                           or answer.get("choice") == "first_row")):
             update_question(workflow_id, q["id"], status="open" if q.get("card_id") else "queued", answer=None, receipt="")
 
 

@@ -79,7 +79,14 @@ def plan(
             continue
         kind = d.get("kind")
         events = {e for e in d.get("event_ids") or [] if e is not None}
-        if kind in ("value", "chosen_values"):
+        if kind == "value" and d.get("choice") == "first_row":
+            # "value" makes the caller ask again (``not_variable``) when no step takes it: gone, or it cannot be undone.
+            key = next((k for k, _s in keyed if event_id_of_step_key(k) in events), "")
+            groups.append({"label": "Always the first row", "receipt": "", "qid": None, "answer": None,
+                           "ops": [{"op": "bind_first_row", "step_key": key, "binding": d.get("first_row") or {}}],
+                           "value": {"ref": str(d.get("qid") or "").partition(":")[2],
+                                     "literal": clicked_label(events) or "the item you clicked", "event_ids": sorted(events)}})
+        elif kind in ("value", "chosen_values"):
             for c in d.get("fixed_clicks") or []:
                 ids = [e for e in c.get("event_ids") or [] if isinstance(e, int)]
                 if ids:
@@ -99,6 +106,13 @@ def plan(
             ck, cmap = _MAP[kind]
             answer = {"choice": cmap[d["choice"]]}
             matched = questions_for(ck, events)
+            # "Always this file" with a recording that never learned where the file is: the built question no longer offers
+            # it, so the answer cannot be applied and that question stays to be asked (PG-20).
+            held = [q for q in matched if q.get("choices") and answer["choice"] not in {c.get("id") for c in q["choices"]}]
+            if held:
+                for q in held:
+                    q["held"] = True
+                continue
             for q in matched:
                 ops, receipt = clarify.plan_answer(q, answer, doc)
                 groups.append({"label": q["title"], "ops": ops, "receipt": receipt, "qid": q["id"], "answer": answer, "value": None})

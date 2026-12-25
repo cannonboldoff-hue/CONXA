@@ -57,6 +57,8 @@ def decision_from_answer(question: dict[str, Any], answer: dict[str, Any] | None
         if choice == "fixed":
             decision["fixed_clicks"] = [{"literal": i["literal"], "event_ids": i.get("event_ids") or []}
                                         for i in question.get("items") or [] if i.get("kind") == "click"]
+        if choice == "first_row" and question.get("first_row"):   # no input: replay.py binds the step to the row on top
+            decision["first_row"] = question["first_row"]
         if choice == "newest":  # no input: compile/build.py follows the newest one by the shape of its name
             decision["newest"] = [str(i.get("literal") or "") for i in question.get("items") or []]
     if question["kind"] == "note" and decision.get("choice"):

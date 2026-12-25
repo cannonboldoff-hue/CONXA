@@ -114,6 +114,7 @@ def test_update_inputs_requires_a_list():
         {"op": "update_inputs", "inputs": "not-a-list", "why": "x", "evidence_refs": ["x"]},
     ])
     assert out == []
+    doc["skills"][0]["steps"][0]["value"] = "{{report_date}}"
     out2 = gate_structural_proposals(doc, [
         {"op": "update_inputs", "inputs": [{"id": "report_date", "type": "text"}], "why": "x", "evidence_refs": ["x"]},
     ])

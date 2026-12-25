@@ -200,6 +200,29 @@ def _events(merged: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [r for r in merged if r.get("kind") == "event"]
 
 
+_PICK_ROLES = frozenset({"option", "menuitemradio", "treeitem"})
+
+
+def recorded_picks(merged: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """``{row, text}`` for each thing the person picked out of a list, in the page's own words. Code reads it off the
+    recording, so a summary that names a pick nobody made stands next to what was really picked (owner, 2026-12-25, PG-26)."""
+    out: list[dict[str, str]] = []
+    for row in _events(merged):
+        action = row.get("action")
+        picked = action in ("click", "dblclick") and (
+            str(row.get("role") or "").lower() in _PICK_ROLES or int(row.get("peers") or 0) >= IN_SET_MIN_PEERS)
+        words = _control_label(row) if action in CONTROL_ACTIONS else str(row.get("target") or "") if picked else ""
+        text = "" if words == "{{REDACTED}}" else display_label(words, 60)
+        if text and text not in [p["text"] for p in out]:
+            out.append({"row": row["row_ref"], "text": text})
+    return out
+
+
+# What was typed or chosen in a control is asked about once the workflow is built ("Which of these are different every time?"),
+# so leaving it out here does not mean it stays as recorded (PG-26).
+ASKED_AFTER_BUILD = frozenset({"typed", "control"})
+
+
 def candidates_from_timeline(merged: list[dict[str, Any]], cuts: dict[str, int] | None = None,
                              cut_labels: list[str] | None = None) -> list[dict[str, Any]]:
     """Recorded values that may be specific to this recording: page addresses, clicked items known
@@ -235,7 +258,7 @@ def candidates_from_timeline(merged: list[dict[str, Any]], cuts: dict[str, int] 
             if counts[bucket] >= caps[bucket]:
                 if cuts is not None:
                     cuts[bucket] = cuts.get(bucket, 0) + 1
-                if cut_labels is not None:  # named, so "2 more values were left out" can say which
+                if cut_labels is not None and bucket not in ASKED_AFTER_BUILD:  # named, so "2 more values were left out" can say which
                     cut_labels.append(display_label(recorded if kind == "control" else (row.get("target") or recorded), 60))
                 continue
             counts[bucket] += 1
@@ -469,6 +492,8 @@ def _fork_choices(row: dict[str, Any], offered: Any) -> list[dict[str, Any]]:
     from conxa_compile.compiler.outcome_fork import option_role
 
     buttons = [str(b)[:60] for b in row.get("dialog_buttons") or [] if str(b).strip()]
+    pressed = _norm(row.get("target"))
+    buttons.sort(key=lambda b: _norm(b) != pressed)   # the one pressed while recording comes first (PG-23)
     per_button = []
     for label in buttons:
         careful = option_role(label) == "consequential"
@@ -1181,8 +1206,9 @@ def review_context(session_dir: Path) -> dict[str, Any] | None:
                if isinstance(d, dict) and d.get("text") and d.get("row") in event_of_row}
     answered: dict[Any, str] = {}
     for d in decisions.load(root):
-        if d.get("kind") == "value" and d.get("choice") in ("varies", "fixed"):
-            answered.update({eid: d["choice"] for eid in d.get("event_ids") or []})
+        if d.get("kind") == "value" and d.get("choice") in ("varies", "fixed", "first_row"):
+            # The row on top needs no input, so the build's model is not told it changes.
+            answered.update({eid: "varies" if d["choice"] == "varies" else "fixed" for eid in d.get("event_ids") or []})
     settled = []
     for c in und.get("candidates") or []:
         if not isinstance(c, dict):

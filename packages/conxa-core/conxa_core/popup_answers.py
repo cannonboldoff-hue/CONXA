@@ -31,17 +31,19 @@ def is_irreversible_label(label: Any) -> bool:
     return bool(IRREVERSIBLE_RE.search(str(label or "")))
 
 
+def is_risky_label(text: Any) -> bool:
+    """Words that say a press removes, changes, sends or pays. Mirrors runtime/app/fork.js::risky."""
+    return is_irreversible_label(text) or bool(CONSEQUENTIAL_RE.search(str(text or "")))
+
+
 def may_replay(signature: dict[str, Any], choice: str) -> bool:
     """May a person's answer to a popup be repeated with nobody watching? Never on a popup with a button that can't be
     undone, never a choice that changes or removes data. A popup whose own words talk about that is repeated only for a
     "close this"."""
-    def risky(text: Any) -> bool:
-        return is_irreversible_label(text) or bool(CONSEQUENTIAL_RE.search(str(text or "")))
-
-    if any(is_irreversible_label(b) for b in signature.get("button_labels") or []) or risky(choice):
+    if any(is_irreversible_label(b) for b in signature.get("button_labels") or []) or is_risky_label(choice):
         return False
     words = " ".join([str(signature.get("title") or ""), *(str(t) for t in signature.get("message_tokens") or [])])
-    return re.sub(r"[^a-z0-9]+", " ", choice.lower()).strip() in PURE_DISMISS or not risky(words)
+    return re.sub(r"[^a-z0-9]+", " ", choice.lower()).strip() in PURE_DISMISS or not is_risky_label(words)
 
 
 def _identity(signature: Any) -> tuple[Any, ...]:

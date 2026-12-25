@@ -9,6 +9,7 @@ const { STALE_RE } = require("./recovery");
 const { fingerprintName, stripKeyboardShortcutTail, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
 const { ACT_AT_SCORE, normLabel } = require("./choice");
 const { interpolate } = require("./interpolate");
+const { risky } = require("./fork");
 const { parseDateInput } = require("./date_picker");
 const { appendRecoveryEvent } = require("./recovery_log");
 const {
@@ -184,6 +185,32 @@ async function placeRoots(roots, eb) {
     } catch (_) { /* fail closed */ }
   }
   return out.length === 1 ? out : [];
+}
+
+// The clicked spot of a row taken by its place. A list that is still changing (a search about to redraw it) has no first
+// row yet, so the row must read the same twice, and once more when it is pressed; otherwise it is a miss to look again.
+// The spot must also show what the recording showed there (`spot_like`): another button on the top row is never pressed.
+// shortcut: a list that stays still for longer before it redraws is taken as it stands; wait on its request if that is seen.
+const FIRST_ROW_STILL_MS = 400;
+async function firstRowSpot(step, eb, row, frames) {
+  const read = () => evalOn(row, pageScripts.elementText).catch(() => EVAL_TIMED_OUT);
+  const text = await read();
+  await new Promise((r) => setTimeout(r, FIRST_ROW_STILL_MS));
+  const holds = async () => text !== EVAL_TIMED_OUT && (await read()) === text;
+  const spot = eb.spot ? row.locator(eb.spot) : row;
+  const { risky: wasRisky, ...shape } = asObject(eb.spot_like);
+  const like = Object.entries(shape);
+  const asRecorded = async () => {
+    const facts = await evalOn(row, pageScripts.rowSpotFacts, eb.spot || "").catch(() => null);
+    return !!facts && facts !== EVAL_TIMED_OUT && !facts.headings && like.length > 0 && like.every(([k, v]) => facts[k] === v)
+      // Its words changed into ones that remove, send or pay: a different press, even when the row looks the same.
+      && (wasRisky === true || !facts.control || !risky(facts.label));
+  };
+  const found = (await holds()) && (await countOn(spot).catch(() => 0)) === 1 && (await asRecorded());
+  appendRecoveryEvent({ event: "resolve", outcome: found ? "found" : "miss", signal: "entity_binding.position", ...frames });
+  if (!found) throw Object.assign(new Error("The first row of the list is not ready, or does not have the part that was clicked"), { resolveMiss: true });
+  step._still_there = holds;
+  return spot;
 }
 
 // True only when the step carries an entity binding but narrowing it against the live page
@@ -579,6 +606,8 @@ async function resolveStep(page, step, inputs, scrollState) {
   // The row IS the element (a suggestion list item): exactly one row held the value (entityRoots fails closed on none or
   // several), so it is not searched for again inside itself. Its own address is not consulted: its words are the data.
   const eb = asObject(step.entity_binding);
+  // "Always the first row" (owner, 2026-12-25): the spot that was clicked, in the row on top now, whatever it says.
+  if (boundPlace(eb) && !isInertBinding(eb) && (eb.spot || eb.self_target === true) && roots.length === 1) return firstRowSpot(step, eb, roots[0], frames);
   if (eb.self_target === true && !isInertBinding(eb) && eb.container_selector && eb.identifier && roots.length === 1) {
     appendRecoveryEvent({ event: "resolve", outcome: "found", signal: "entity_binding.self_target", unique_margin: DEFAULT_UNIQUE_MARGIN, ...frames });
     return roots[0];

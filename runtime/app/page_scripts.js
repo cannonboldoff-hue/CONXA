@@ -1675,6 +1675,33 @@ function elementText(el) {
   return (el.innerText || el.textContent || "").trim();
 }
 
+// What sits at the clicked spot of a list row: the control there (or the element itself), its words, and how many
+// controls share its cell; plus whether the row is the list's headings. Same reading as the compiler's
+// compiler/first_row.py::_spot_facts, which made the facts a run is held to; change both. Null when nothing is there.
+function rowSpotFacts(row, spot) {
+  const CONTROLS = "a, button, input, select, textarea, [role=button], [role=link], [role=checkbox], [onclick]";
+  const CELLS = "td, th, [role=gridcell], [role=cell]";
+  const el = spot ? row.querySelector(spot) : row;
+  if (!el) return null;
+  const inside = [];
+  for (let a = el; a; a = a.parentElement) { inside.push(a); if (a === row) break; }
+  const at = inside.find((a) => a.matches(CONTROLS));
+  const cell = inside.find((a) => a.matches(CELLS)) || row;
+  const it = at || el;
+  const image = it.querySelector("img[alt]");
+  const words = [it.getAttribute("aria-label"), it.textContent, it.getAttribute("title"), it.getAttribute("value"), image && image.getAttribute("alt")];
+  const parts = Array.from(row.children);
+  return {
+    label: words.map((w) => String(w || "").replace(/\s+/g, " ").trim()).find(Boolean) || "",
+    tag: it.tagName.toLowerCase(),
+    role: it.getAttribute("role") || "",
+    controls: cell.querySelectorAll(CONTROLS).length,
+    cells: row.tagName === "TR" ? parts.length : 0,
+    control: !!at,
+    headings: parts.length > 0 && parts.every((c) => c.tagName === "TH" || c.getAttribute("role") === "columnheader"),
+  };
+}
+
 // Whether any words sit under a heading: in a visible element after it, or after the element that holds it. One level up
 // only, so a footer far away never counts. A heading with nothing under it is the whole answer (BUG-31).
 function hasContentUnder(el) {
@@ -1905,6 +1932,7 @@ function tabName() {
 }
 
 module.exports = {
+  rowSpotFacts,
   anyBoxHoldsShown,
   rowHeading,
   shownValue,

@@ -3221,6 +3221,22 @@ class RecordingSession:
                 except Exception:  # noqa: BLE001 -- a frame that navigated away just misses the toggle
                     pass
 
+    def _apply_file_pick(self, chooser: Any, paths: list[str]) -> None:
+        """Give the picked files to the page. Runs on the recorder's own driver thread (see resolve_file_pick)."""
+        from conxa_compile.compiler.upload_binding import classify_file_pick, remember_picked_paths
+
+        try:
+            self._pending_file_pick = classify_file_pick(paths, self._downloads_dir, self._zip_downloads)
+            # The page only ever tells a file's name; where it is, is known here alone (PG-20). A note that cannot be
+            # written must not stop the file from reaching the page.
+            try:
+                self._pending_file_pick["pick_id"] = remember_picked_paths(self.data_root / "sessions" / self.session_id, paths)
+            except Exception as exc:  # noqa: BLE001
+                self.binding_errors.append(f"remember_picked_paths_error: {exc!s}")
+            chooser.set_files(paths)
+        except Exception as exc:  # noqa: BLE001
+            self.binding_errors.append(f"file_chooser_set_files_error: {exc!s}")
+
     def resolve_file_pick(self, request_id: str, paths: list[str] | None) -> None:
         """Called from any thread with the Studio dialog's result. Queued, not applied
         directly: FileChooser.set_files() is a Playwright sync-API call and must run on the
@@ -3875,17 +3891,7 @@ class RecordingSession:
                         if pending is not None and pending[0] == request_id:
                             self._pending_file_chooser = None
                             if paths:
-                                try:
-                                    from conxa_compile.compiler.upload_binding import classify_file_pick
-
-                                    self._pending_file_pick = classify_file_pick(
-                                        paths,
-                                        self._downloads_dir,
-                                        self._zip_downloads,
-                                    )
-                                    pending[1].set_files(paths)
-                                except Exception as exc:  # noqa: BLE001
-                                    self.binding_errors.append(f"file_chooser_set_files_error: {exc!s}")
+                                self._apply_file_pick(pending[1], paths)
                     except Empty:
                         pass
                 # Throttled to ~1s instead of every 0.2s tick — context.pages is itself a CDP

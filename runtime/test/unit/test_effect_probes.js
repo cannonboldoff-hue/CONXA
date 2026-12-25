@@ -257,6 +257,36 @@ test("runPlan: an upload whose only 'accepted' request was background traffic is
   );
 });
 
+// PG-24: "close it if it shows up" kept the check "the app accepted the request", which can never come when it did not.
+test("runPlan: a popup that did not show up has nothing to prove; one that was closed still has", async () => {
+  const run = (present) => {
+    const page = livePage([CLEAN, CLEAN, CLEAN]);
+    page.locator = () => ({ count: async () => (present ? 1 : 0), first() { return this; }, click: async () => {} });
+    const step = { type: "try_dismiss", candidates: ["#close"], timeout_ms: 20, intent: "Close the notice", destructive: true,
+      validation: { effect: effect({ kind: "save", required_rung: "accepted" }) } };
+    return runPlan(page, [step], {}, 0, `slug-dismiss-${present}`, { tracker: tracker() });
+  };
+  assert.strictEqual((await run(false)).proof.steps[0].verdict, "proven");
+  await assert.rejects(run(true), (err) => err.couldntConfirm === true || err.completionGate === true);
+});
+
+// PG-24: a yes is asked for whether or not a popup is on the page. Leaving it out let a "Delete" two steps on run unasked, and
+// a popup that came late be closed by recovery with nobody asked (review, 2026-12-25).
+test("runPlan: the yes is asked even when the step after it is an absent popup", async () => {
+  const confirm = { type: "agent_span", goal: "Delete the record?", intent: "Confirm before Delete", allowed: [],
+    answer: { on_failure: "abort", schema: { type: "object", properties: { confirmed: { type: "boolean", enum: [true] } }, required: ["confirmed"] } } };
+  const banner = { type: "try_dismiss", candidates: ["#close"], timeout_ms: 20, intent: "Close the banner" };
+  const clicks = [];
+  const run = (steps, opts = {}) => {
+    const page = livePage([CLEAN, CLEAN, CLEAN]);
+    page.locator = () => ({ count: async () => 0, first() { return this; }, click: async () => { clicks.push(1); } });
+    return runPlan(page, steps, {}, 0, "slug-popup-yes", { tracker: tracker(), ...opts });
+  };
+  await assert.rejects(run([confirm, banner, { type: "click", selector: "#delete", destructive: true }]), (e) => e.spanPause === true && e.stepIndex === 0);
+  await assert.rejects(run([{ ...banner, destructive: true }], { guard: { pause: true } }), (e) => e.guardPause === true);
+  assert.deepStrictEqual(clicks, []);
+});
+
 // ── the picker's look probes, through the run loop ─────────────────────────────────────────────
 
 function savePage({ works }) {

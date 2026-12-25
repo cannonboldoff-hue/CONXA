@@ -487,7 +487,7 @@ class CompileFlowMixin:
         replayed_steps = self._flow_replay_decisions(workflow, result, doc, questions, lambda s: find_source_event(s, doc), sink)
         settled_repeat: dict[str, Any] | None = None
         if prior:
-            questions = [q for q in questions if q["kind"] not in _ASKED_BEFORE_COMPILE]
+            questions = [q for q in questions if q["kind"] not in _ASKED_BEFORE_COMPILE or q.get("held")]
             settled_repeat, added = self._flow_settle_repeat(workflow, result["skill_id"])
             replayed_steps += added
             questions += ask(read_skill(result["skill_id"]) or doc, kinds=_REOPENED_KINDS,
@@ -878,6 +878,10 @@ class CompileFlowMixin:
                 return
             self._flow_post_summary(workflow_id, sink)
             return
+        fitting = clarify.without_refused_choice(q, questions)
+        if fitting != (q.get("choices") or []):
+            q["choices"] = fitting
+            clarify_store.update_question(workflow_id, q["id"], choices=fitting)
         if q.get("kind") == "done_when":
             # Its labels were written at compile time; earlier answers may have turned a value into an input since.
             from conxa_core.storage.json_store import read_skill
@@ -1822,6 +1826,31 @@ class CompileFlowMixin:
                 except ValueError as exc:
                     raise _CommandError(str(exc), "The step changed since this was asked, so it could not read the table.") from exc
                 self._log_edit("widen_read_to_rows", skill_id, before, source="clarify", proposal_id=None)
+            elif kind == "send_recorded_file":
+                from conxa_compile.editor.workflow_mutations import recorded_file_input
+
+                doc = read_skill(skill_id) or {}
+                try:
+                    name, inputs = recorded_file_input(doc, op["recorded_file"], op["label"])
+                except ValueError as exc:
+                    raise _CommandError(str(exc), "This computer doesn’t know where that file is, so it can’t always send it.") from exc
+                self.cmd_update_workflow_inputs({"skill_id": skill_id, "inputs": inputs}, rid)
+                self.cmd_patch_step({"skill_id": skill_id, "step_index": index_of(op["step_key"]),
+                                     "patch": {"value": "{{%s}}" % name}}, rid)
+                self._log_edit("send_recorded_file", skill_id, before, source="clarify", proposal_id=None)
+            elif kind == "bind_first_row":
+                # No command door of its own: only the person's "Always the first row" gets here (owner, 2026-12-25).
+                import copy
+
+                from conxa_compile.editor.workflow_mutations import bind_first_row
+
+                doc = read_skill(skill_id) or {}
+                self._push_undo(skill_id, copy.deepcopy(doc))
+                try:
+                    write_skill(skill_id, bind_first_row(doc, index_of(op["step_key"]), op["binding"]))
+                except ValueError as exc:
+                    raise _CommandError(str(exc), "That step can’t follow the first row of a list, so nothing was changed.") from exc
+                self._log_edit("bind_first_row", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "keep_heading_read":
                 # No command door of its own: only the person's "Yes, show it" on a short heading read gets here (BUG-31).
                 import copy

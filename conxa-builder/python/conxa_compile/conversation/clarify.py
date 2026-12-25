@@ -42,10 +42,11 @@ from conxa_core.models.prose_binding import say_text
 MAX_QUESTIONS = 5
 MAX_KNOWN_POPUP_QUESTIONS = 2
 _ASSERTION_TYPES = {"text_present", "url_changed", "url_pattern", "state_changed"}
+# popup sits before confirm: whether a box shows up at all comes before who approves closing it (PG-24).
 # done_when sits before confirm_row: locking an irreversible step to a row is refused until the step has an outcome check.
 _PRIORITY = {
     "human_check": -3, "not_variable": -2.5, "prefilled": 1.9, "unsupported": -2, "coverage": -1, "repeat_rows": -0.5, "upload": 0, "fork": 1, "fork_then": 1.2, "known_popup": 1.5, "confirm": 2, "confirm_row": 2.2, "pick_match": 2.3, "chosen_values": 2.5,
-    "dropped_value": 2.6, "position_capture": 2.4, "test_followup": 2.7, "values": 3, "relative_date": 3.1, "skip_when_empty": 3.2, "missing_item": 3.3, "repeat_typed": 3.4, "output": 3.5, "popup": 4, "done_when": 2.1,
+    "dropped_value": 2.6, "position_capture": 2.4, "test_followup": 2.7, "values": 3, "relative_date": 3.1, "skip_when_empty": 3.2, "missing_item": 3.3, "repeat_typed": 3.4, "output": 3.5, "popup": 1.95, "done_when": 2.1,
 }
 # Ledger passes whose dropped events live on inside a merged step (their value is kept), so a
 # value on one of them is not "lost" and is never asked about. "not_from_user" is the page's own
@@ -98,6 +99,27 @@ def _action_title(step: dict[str, Any]) -> str:
         label = clean_name(next((fp.get(f) for f in fields if str(fp.get(f) or "").strip()), "")).rstrip(" :")
         return f"{_LABELLED_VERBS[act]} {_quoted(label)}" if label else ""
     return ""
+
+
+# An input that is a file, not words: never asked about as a value.
+_FILE_INPUT = re.compile(r"file_path|recorded_file(_\d+)?")
+
+
+def _recorded_files(event: dict[str, Any], session_id: str) -> tuple[str, list[str]]:
+    """What a recorded file pick can be sent again by, and the files' names. The page tells names only, so the first part
+    is "" unless Studio's own picker noted on this computer where the files are. It is a reference to that note, never the
+    path: the question and the workflow go to other computers (PG-20)."""
+    from conxa_compile.compiler.upload_binding import is_recorded_file_metadata, recorded_file_values, upload_recorded_filenames
+
+    value = str((event.get("action") or {}).get("value") or "")
+    pick = (event.get("extras") or {}).get("file_pick")
+    pick_id = str(pick.get("pick_id") or "") if isinstance(pick, dict) else ""
+    ref = f"{session_id}/{pick_id}"
+    here = bool(recorded_file_values([{"id": "file", "recorded_file": ref}], settings.data_dir))
+    names = upload_recorded_filenames(value)
+    if not names and value and not is_recorded_file_metadata(value) and value != "[]":
+        names = [os.path.basename(value.replace("\\", "/"))]
+    return (ref if here else ""), names
 
 
 def step_name(step: dict[str, Any]) -> str:
@@ -281,7 +303,9 @@ def _fork_question(key: str, state: dict[str, Any], fork_copy: ForkCopy | None, 
             detail.append("This is what you clicked while recording.")
         if o.get("role") == "consequential":
             detail.append("Careful: this can change or delete things. If you pick it, it will happen on its own, without asking anyone.")
-        choices.append({"id": f"option:{o['id']}", "label": str(o.get("label") or o["id"]), "detail": " ".join(detail)})
+        # The button pressed while recording comes first: it is what the person showed (PG-23).
+        choices.insert(0 if o.get("recorded") else len(choices),
+                       {"id": f"option:{o['id']}", "label": str(o.get("label") or o["id"]), "detail": " ".join(detail)})
     recorded = next((o for o in options if o.get("recorded") and o.get("steps")), None)
     if recorded is not None and len([s for s in (fork_states or []) if isinstance(s, dict)]) == 1:
         label = str(recorded.get("label") or recorded["id"])
@@ -384,6 +408,16 @@ def _coverage_question(note: str) -> dict[str, Any]:
     )
 
 
+def _search_given_up(steps: list[dict[str, Any]], i: int) -> bool:
+    """Text typed into a search list that was closed with Escape right after, so nothing was picked by it: a run gains
+    nothing from asking for it, so it is not suggested as "different every time" (PG-26)."""
+    typed_in = (steps[i].get("identity_bundle") or {}).get("fingerprint") or {}
+    after = steps[i + 1] if i + 1 < len(steps) else {}
+    key = after.get("value")
+    return (_action_name(steps[i]) in ("type", "fill") and str(typed_in.get("role") or "").lower() in ("combobox", "searchbox")
+            and _action_name(after) == "keyboard_shortcut" and "escape" in str(key or "").lower())
+
+
 def _step_acts(doc: dict[str, Any]) -> dict[str, tuple[set[str], str]]:
     """What each step, nested ones too, acts by: the inputs it uses, and the text of what it types, opens, and finds its
     element or row by. Words that only describe the step do not count."""
@@ -398,7 +432,9 @@ def _step_acts(doc: dict[str, Any]) -> dict[str, tuple[set[str], str]]:
             acts = unquote(json.dumps([step.get(k) for k in ("value", "url", "identity_bundle", "entity_binding")],
                                       default=str, ensure_ascii=False))
             bound = {str(step["input_binding"])} if step.get("input_binding") else set()
-            out[key] = (bound | set(re.findall(r"\{\{\s*(\w+)", acts)), acts.casefold())
+            row = step.get("entity_binding") or {}
+            by_place = {"#place"} if row.get("confirmed") and row.get("position") and not row.get("identifier") else set()
+            out[key] = (bound | by_place | set(re.findall(r"\{\{\s*(\w+)", acts)), acts.casefold())
             for _, body in child_step_lists(step):
                 body = [s for s in body if isinstance(s, dict)]
                 walk(body, [step_id_of(s) or "" for s in body])
@@ -420,10 +456,19 @@ def not_variable_settled(question: dict[str, Any], doc: dict[str, Any] | None) -
     return all(k not in now or (now[k][0] - set(before.get(k) or []) and not (item and item in now[k][1])) for k in keys)
 
 
-def not_variable_question(value: dict[str, Any], step_keys_: list[str], doc: dict[str, Any] | None = None) -> dict[str, Any]:
+def first_row_choice(first_row: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The "Always the first row" option (owner, 2026-12-25), or none when the recorded page does not prove a list
+    (compiler/first_row.py). Its words say what it rests on: the list's order, which is the site's or the person's."""
+    return [{"id": "first_row", "label": "Always the first row", "detail": (
+        "Whatever is on top of the list that day. It is the newest only if the list is sorted newest first. If the list is "
+        "empty, it stops.")}] if first_row else []
+
+
+def not_variable_question(value: dict[str, Any], step_keys_: list[str], doc: dict[str, Any] | None = None,
+                          first_row: dict[str, Any] | None = None) -> dict[str, Any]:
     """The person said "different every time" and the build could not do it (PG-17). Left at a chat line, the workflow
     could be approved and then quietly repeat the recorded item, so it is a question: only the person may say the
-    recorded one is right after all. Its one option edits nothing; until it is taken, test and approve wait."""
+    recorded one is right after all, or that it is always the row on top. Until one is taken, test and approve wait."""
     item = " ".join(str(value.get("literal") or "").split())[:80]
     acts = _step_acts(doc or {})
     return _question(
@@ -431,8 +476,9 @@ def not_variable_question(value: dict[str, Any], step_keys_: list[str], doc: dic
         f"You said “{item}” is different every time. I couldn’t build that, so this workflow would use that same one on every "
         "run, even when there is a newer one. If that is wrong, don’t use it for this task: record it again another way, "
         "or tell me here what to change.",
-        [{"id": "fixed", "label": "Always use the one I recorded", "detail": "Every run uses that same one, never another."}],
-        step_keys_=step_keys_, recorded_item=str(value.get("literal") or ""),
+        [*first_row_choice(first_row),
+         {"id": "fixed", "label": "Always use the one I recorded", "detail": "Every run uses that same one, never another."}],
+        step_keys_=step_keys_, **({"first_row": first_row} if first_row else {}), recorded_item=str(value.get("literal") or ""),
         inputs_before={k: sorted(acts[k][0]) for k in step_keys_ if k in acts},
     )
 
@@ -846,7 +892,7 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
                               if isinstance(a, dict) and not _before_typing(steps, i, str(a.get("target") or "")))
         for inp in doc.get("inputs") or []:
             iid = str(inp.get("id") or "") if isinstance(inp, dict) else ""
-            if iid and iid != "file_path" and "{{" + iid + "}}" not in referenced and not any(
+            if iid and not _FILE_INPUT.fullmatch(iid) and "{{" + iid + "}}" not in referenced and not any(
                     c["assertion"].get("type") == "text_present" and "{{" + iid + "}}" in str(c["assertion"].get("target") or "")
                     for c in checks):
                 words = str((recorded or {}).get(iid) or "")
@@ -954,6 +1000,17 @@ def refresh_question(question: dict[str, Any], doc: dict[str, Any]) -> dict[str,
         return question
     choices, keys = _done_when_choices(doc, question.get("recorded") if isinstance(question.get("recorded"), dict) else None)
     return {**question, "choices": choices, "step_keys": keys} if choices else question
+
+
+def without_refused_choice(question: dict[str, Any], questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The choices of ``question`` that do not take back an answer already given. A date ticked under "Which of these are
+    different every time?" is not offered "No, always 1 Dec" a moment later: taken by mistake, it froze both dates (PG-07)."""
+    choices = question.get("choices") or []
+    ticked = {str(b) for q in questions if q.get("kind") == "values" and q.get("status") == "answered"
+              for b in (q.get("answer") or {}).get("selected") or []}
+    if question.get("kind") != "relative_date" or question.get("binding") not in ticked:
+        return choices
+    return [c for c in choices if c.get("id") != "fixed_date"]
 
 
 _BY_PLACE = re.compile(r"nth-(?:of-type|child)\(|>>\s*nth=|^(?:xpath=)?//?.*\[\d+\]")
@@ -1132,18 +1189,20 @@ def generate_questions(
     # 1 ─ file uploads: the recorded path lives on this computer and won't exist on a customer's.
     for i, s in enumerate(steps):
         if _action_name(s) in ("upload", "upload_intent") and s.get("input_binding") == "file_path":
-            ev = look(s) or {}
-            recorded = str((ev.get("action") or {}).get("value") or "")
-            fname = os.path.basename(recorded.replace("\\", "/")) if recorded else ""
-            label = f"“{fname}”" if fname else "the file"
+            recorded, names = _recorded_files(look(s) or {}, str((doc.get("meta") or {}).get("source_session_id") or ""))
+            label = (f"“{names[0]}”" + (f" and {len(names) - 1} more" if len(names) > 1 else "")) if names else "the file"
+            choices = [{"id": "input", "label": "Let them pick the file each time", "detail": "Best choice. Whoever uses this picks their own file."}]
+            if recorded:
+                choices.append({"id": "fixed", "label": f"Always send {label}",
+                                "detail": "Only works on a computer that has this exact file in the same place."})
             out.append(_question(
-                "upload", f"upload:{keys[i]}", f"Always send {label}, or let whoever uses this pick the file?",
-                f"You chose {label} from your computer while recording. Your customers won\u2019t have that file on their computers.",
-                [
-                    {"id": "input", "label": "Let them pick the file each time", "detail": "Best choice. Whoever uses this picks their own file."},
-                    {"id": "fixed", "label": f"Always send {label}", "detail": "Only works on a computer that has this exact file in the same place."},
-                ],
-                step_keys_=[keys[i]], recorded_value=recorded,
+                "upload", f"upload:{keys[i]}",
+                f"Always send {label}, or let whoever uses this pick the file?" if recorded else "Whoever uses this picks the file each time. Is that right?",
+                f"You chose {label} from your computer while recording. Your customers won\u2019t have that file on their computers."
+                if recorded else f"The recording kept the name of {label}, not where it is on this computer, so it can\u2019t always "
+                "send that one by itself. To always send the same file, record this again.",
+                # A reference, not the path: this question syncs to the cloud, a path on this computer stays here.
+                choices, step_keys_=[keys[i]], recorded_file=recorded, file_names=names,
             ))
 
     # 2 ─ a step that can't be undone: should a person confirm first?
@@ -1306,7 +1365,7 @@ def generate_questions(
     for i, s in enumerate(steps):
         binding = s.get("input_binding")
         hh = s.get("handler_hints") if isinstance(s.get("handler_hints"), dict) else {}
-        if not binding or binding == "file_path" or str(s.get("value") or "") != "{{" + str(binding) + "}}":
+        if not binding or _FILE_INPUT.fullmatch(str(binding)) or str(s.get("value") or "") != "{{" + str(binding) + "}}":
             continue
         control = str(hh.get("control_kind") or "")
         ev = look(s) or {}
@@ -1338,23 +1397,28 @@ def generate_questions(
         if keys[i] in repeat_keys:
             continue  # asked by the repeat question
         candidates.append({"binding": str(binding), "step_key": keys[i], "recorded": recorded,
-                           "fixed_by_event": seq is not None and str(seq) in fixed_events})
+                           "fixed_by_event": seq is not None and str(seq) in fixed_events,
+                           "given_up": _search_given_up(steps, i)})
     # The person's own description said this exact value is the point of the task: leave it unticked.
     fixed_typed = {str(c.get("name")) for c in (understanding or {}).get("candidates") or []
                    if isinstance(c, dict) and c.get("kind") == "typed" and c.get("verdict") == "fixed"}
     seen: set[str] = set()
     uniq = [c for c in candidates if not (c["binding"] in seen or seen.add(c["binding"]))]
+
+    def ticked(c: dict[str, Any]) -> bool:
+        return c["binding"] not in fixed_typed and not c["fixed_by_event"] and not c["given_up"]
+
     if uniq:
         already = [_humanize(str(r["id"])) for r in doc.get("inputs") or [] if isinstance(r, dict) and r.get("id")
-                   and r["id"] != "file_path" and str(r["id"]) not in {c["binding"] for c in candidates}]
+                   and not _FILE_INPUT.fullmatch(str(r["id"])) and str(r["id"]) not in {c["binding"] for c in candidates}]
         out.append(_question(
             "values", "values", "Which of these are different every time?",
             "Tick the ones that are different every time. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it."
             + (" The ones already ticked are my guess; untick any that should stay as you recorded it."
-               if any(c["binding"] not in fixed_typed and not c["fixed_by_event"] for c in uniq) else "")   # EZ-54: a click on a pre-ticked box unticks it
+               if any(ticked(c) for c in uniq) else "")   # EZ-54: a click on a pre-ticked box unticks it
             + (f" ({', '.join(already)} already changes every time.)" if already else ""),
             [{"id": c["binding"], "label": _humanize(c["binding"]), "detail": c["recorded"][:60] or "Text",
-              "selected": c["binding"] not in fixed_typed and not c["fixed_by_event"]} for c in uniq],
+              "selected": ticked(c)} for c in uniq],
             multi=True, step_keys_=[c["step_key"] for c in uniq], recorded={c["binding"]: c["recorded"] for c in uniq},
         ))
 
@@ -1702,7 +1766,7 @@ def typed_in_workflow(doc: dict[str, Any], words: str, skip: str | None = None) 
     if not needle:
         return False
     typed = [str(i.get("default") or "") for i in doc.get("inputs") or []
-             if isinstance(i, dict) and str(i.get("id")) not in (skip, "file_path") and not re.match(r"\s*https?://", str(i.get("default") or ""))]
+             if isinstance(i, dict) and str(i.get("id")) != skip and not _FILE_INPUT.fullmatch(str(i.get("id"))) and not re.match(r"\s*https?://", str(i.get("default") or ""))]
     typed += [str(s.get("value") or "") for s in _steps(doc) if _action_name(s) in ("fill", "type") and "{{" not in str(s.get("value") or "{{")]
     return any(_words_in(t) != needle and re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", _words_in(t)) for t in typed)
 
@@ -1960,6 +2024,12 @@ def step_where_words_appear(doc: dict[str, Any], words: str, memo: dict[str, Any
     # ("Five downloads") was accepted as the proof. Saved copies cannot tell: one copy may be taken after the press.
     if needle in _words_in(_press_time_text(events[cause])):
         return ALREADY_SHOWN
+    # The name of an option, seen in the opened list before it was picked, says nothing about what the pick did (PG-23:
+    # "Escalated" was read off the list of statuses, so it became the proof of an earlier, unrelated click).
+    if any(action(i) in ("select", "select_option", "set_radio") and needle == _words_in(str(
+            (events[i].get("target") or {}).get("inner_text") or (events[i].get("action") or {}).get("value") or ""))
+           for i in range(cause + 1, len(events))):
+        return ALREADY_SHOWN
     seq = (events[cause].get("extras") or {}).get("sequence")
     steps = _steps(doc)
     best = None
@@ -2151,9 +2221,15 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
     ops: list[dict[str, Any]] = []
     keys = question.get("step_keys") or []
 
+    if answer.get("choice") == "first_row" and question.get("first_row") and keys:
+        ops.append({"op": "bind_first_row", "step_key": keys[0], "binding": question["first_row"]})
+        return ops, "Always the first row of the list"
+
     if kind == "upload":
-        if answer.get("choice") == "fixed" and question.get("recorded_value"):
-            ops.append({"op": "patch", "step_key": keys[0], "patch": {"value": question["recorded_value"]}})
+        if answer.get("choice") == "fixed":
+            # With no reference the op fails, so the question stays open instead of quietly meaning something else.
+            ops.append({"op": "send_recorded_file", "step_key": keys[0], "recorded_file": question.get("recorded_file") or "",
+                        "label": "File to send" + "".join(f" ({n})" for n in (question.get("file_names") or [])[:1])})
             ops.append({"op": "drop_inputs", "ids": ["file_path"]})
             return ops, "Always sends the file you recorded"
         return ops, "Whoever uses it picks the file"

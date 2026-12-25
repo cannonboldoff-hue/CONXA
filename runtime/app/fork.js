@@ -243,10 +243,12 @@ function isAskablePopup(probe) {
   return !CONSENT_RE.test([probe.title, probe.text, ...labels].join(" "));
 }
 
+/** Words that say a press removes, changes, sends or pays. Mirrors popup_answers.py::is_risky_label. */
+const risky = (s) => isIrreversibleLabel(s) || CONSEQUENTIAL_RE.test(String(s));
+
 /** May a person's answer be repeated with nobody watching? Never on a popup with a button that can't be undone, never a
  * choice that changes or removes data. A popup whose own words talk about that is repeated only for a "close this". */
 function mayReplay(signature, choice) {
-  const risky = (s) => isIrreversibleLabel(s) || CONSEQUENTIAL_RE.test(String(s));
   const sig = signature || {};
   if (asArray(sig.button_labels).some(isIrreversibleLabel) || risky(choice)) return false;
   return PURE_DISMISS.has(norm(choice)) || !risky([sig.title, ...asArray(sig.message_tokens)].join(" "));
@@ -363,6 +365,7 @@ module.exports = {
   classifySurface,
   mostCautious,
   isIrreversibleLabel,
+  risky,
   CAUTION_ORDER,
   STOP_CHOICE,
   probeLabelsRaw,

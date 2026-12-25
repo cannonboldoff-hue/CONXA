@@ -1386,6 +1386,41 @@ def test_an_address_check_names_the_address():
     assert "text-box" in proposal_summary(p)
 
 
+def test_always_send_this_file_keeps_the_path_out_of_what_syncs(env):
+    """PG-20: the saved workflow, the questions and the conversation go to the cloud; the test card and the run know the file."""
+    from conxa_compile.compiler.upload_binding import remember_picked_paths
+    from conxa_core.storage.json_store import read_skill, write_skill
+    from conxa_core.storage.workflow_store import get_workflow
+    from handlers.protocol import _CommandError
+    from handlers.workflows import _with_recorded_files
+
+    b, wf, _out = env
+    _fake_compile(b, wf)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
+    skill_id = get_workflow(wf.id).skill_id
+    folder = settings.data_dir / "sessions" / "ses1"
+    folder.mkdir(parents=True)
+    file = settings.data_dir / "private place" / "a.txt"
+    file.parent.mkdir()
+    file.write_text("x", encoding="utf-8")
+    ref = f"ses1/{remember_picked_paths(folder, [str(file)])}"
+    doc = read_skill(skill_id)
+    doc["skills"][0]["steps"].append({"step_id": "up1", "action": {"action": "upload"}, "intent": "attach", "value": "{{file_path}}",
+                                      "input_binding": "file_path"})
+    write_skill(skill_id, doc)
+    from conxa_compile.compiler.step_key import step_keys
+
+    key = step_keys(doc["skills"][0]["steps"])[-1]
+    with pytest.raises(_CommandError):   # nothing says where the file is: the question stays open
+        b._run_clarify_ops(skill_id, [{"op": "send_recorded_file", "step_key": key, "recorded_file": "", "label": "x"}], "r")
+    b._run_clarify_ops(skill_id, [{"op": "send_recorded_file", "step_key": key, "recorded_file": ref, "label": "File to send"}], "r")
+    after = read_skill(skill_id)
+    step = after["skills"][0]["steps"][-1]
+    assert step["value"] == "{{recorded_file}}" and step["input_binding"] == "recorded_file"
+    assert "private place" not in json.dumps(after)
+    assert _with_recorded_files(skill_id, {"a": "1", "recorded_file": ""}) == {"a": "1", "recorded_file": str(file)}
+
+
 def test_dropping_an_input_names_its_row_by_the_recorded_value_and_removes_the_input(env):
     """WF-7: a row bound to {{search_by_name}} kept the unticked input alive, so the run still asked for it."""
     from conxa_core.storage.json_store import read_skill, write_skill

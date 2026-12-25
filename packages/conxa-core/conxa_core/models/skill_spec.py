@@ -297,6 +297,13 @@ class EntityBinding(BaseModel):
     # that must be exactly one list on the page; `identifier` stays empty. Set for a captured value whose words change
     # every run. The person's act: inert until `confirmed` (conversation/clarify.py "Always the first result?"). 0 = off.
     position: int = 0
+    # [executor] With `position`: where the clicked element sits inside its row, as a selector from the row
+    # (compiler/first_row.py, "Always the first row"). Taken as it is, whatever words the row shows. "" = not used.
+    spot: str = ""
+    # [executor] With `position`: what the first row must show at the spot, or the run stops ("label" when most rows of the
+    # list share those words, else "tag"/"role"/"controls"; "cells" of the row; "risky" when the recorded
+    # words themselves name removing, sending or paying). compiler/first_row.py::_like.
+    spot_like: dict[str, Any] = Field(default_factory=dict)
 
 
 class HandlerHints(BaseModel):

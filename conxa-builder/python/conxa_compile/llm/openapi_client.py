@@ -109,17 +109,33 @@ def check_step_effects(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]
     """``{ref: {"changes": "yes"|"no"|"unsure", "reason": str}}`` for compiler/second_opinion.py::check_effects.
     Empty when the call fails, which the caller reads as "cannot be undone". An answer that cannot be tied to one
     press is "unsure": two answers for a press cancel each other, and an answer for a press that was not asked about
-    belongs to one that has none."""
+    belongs to one that has none. A press left without a usable answer is asked about once more, by itself: a reply that
+    mixed up its names said "cannot be undone" about buttons that only open a form (PG-24). Never when one of the answers
+    that could not be placed was anything but "no": it may be about this very press, and a second "no" must not undo it."""
+    out, only_no = _ask_step_effects(items)
+    left = [i for i in items if (out.get(str(i["ref"])) or _UNMATCHED) is _UNMATCHED]
+    if left and out and only_no:   # a call that failed outright is not made again here
+        out.update(_ask_step_effects(left)[0])
+    return out
+
+
+_UNMATCHED = {"changes": "unsure", "reason": "the answer could not be matched to this step"}
+
+
+def _ask_step_effects(items: list[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], bool]:
+    """The answers by press, and whether every answer that could not be tied to one press said "no"."""
     data = _call_llm_or_none("effect_check", {"task": "effect_check", "input": {"presses": items}},
                              settings.llm_vision_timeout_ms, error_detail=None)
     asked = {str(i["ref"]) for i in items}
-    unsure = {"changes": "unsure", "reason": "the answer could not be matched to this step"}
+    unsure = _UNMATCHED
     out: dict[str, dict[str, Any]] = {}
-    stray = False
+    given: dict[str, list[Any]] = {}
     for a in _as_list((data or {}).get("answers")):
         if not isinstance(a, dict):
             continue
         ref = str(a.get("ref"))
-        stray = stray or ref not in asked
+        given.setdefault(ref, []).append(a.get("changes"))
         out[ref] = unsure if ref in out else a
-    return {**{ref: unsure for ref in asked if stray}, **{ref: a for ref, a in out.items() if ref in asked}}
+    stray = any(ref not in asked for ref in given)
+    only_no = all(said == "no" for ref, all_said in given.items() if ref not in asked or len(all_said) > 1 for said in all_said)
+    return {**{ref: unsure for ref in asked if stray}, **{ref: a for ref, a in out.items() if ref in asked}}, only_no

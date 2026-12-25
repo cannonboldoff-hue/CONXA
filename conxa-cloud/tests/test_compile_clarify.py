@@ -156,17 +156,17 @@ _SOURCES = {
 
 def test_questions_cover_the_places_only_the_recorder_knows_and_are_capped_and_ordered():
     qs = generate_questions(_invoice_doc(), source_lookup=_lookup(_SOURCES))
-    assert [q["kind"] for q in qs] == ["upload", "confirm", "done_when", "values", "popup"]
+    assert [q["kind"] for q in qs] == ["upload", "popup", "confirm", "done_when", "values"]
     assert len(qs) <= MAX_QUESTIONS
     upload = qs[0]
-    assert "invoice.pdf" in upload["title"] and upload["choices"][0]["id"] == "input"  # the safe default first
-    assert qs[1]["title"] == "“Send invoice” can’t be undone. Should someone approve it before it happens?"
-    values = qs[3]
+    assert "invoice.pdf" in upload["body"] and upload["choices"][0]["id"] == "input"  # the safe default first
+    assert qs[2]["title"] == "“Send invoice” can’t be undone. Should someone approve it before it happens?"
+    values = qs[4]
     assert values["multi"] and [c["id"] for c in values["choices"]] == ["po_number", "description"]
     assert values["choices"][0]["detail"] == "PO-44821"
     # EZ-54: a box the question already ticked is said to be ticked, so a click on it is not read as "tick it"
     assert "already ticked" in values["body"] and all(c["selected"] for c in values["choices"])
-    done = qs[2]
+    done = qs[3]
     # the message is pre-ticked; the address and the two "input shows up" offers are not
     assert [c["selected"] for c in done["choices"]] == [True, False, False, False]
 
@@ -290,10 +290,11 @@ def test_answers_become_only_existing_mutations():
     # keeping everything changes nothing
     assert plan_answer(_q(doc, "values"), {"selected": ["po_number", "description"]}, doc)[0] == []
 
-    # upload: the default asks each run (no op at all); fixed restores the recorded path
+    # upload: the default asks each run (no op at all); fixed sends the recorded file
     assert plan_answer(_q(doc, "upload"), {"choice": "input"}, doc) == ([], "Whoever uses it picks the file")
-    ops, _ = plan_answer(_q(doc, "upload"), {"choice": "fixed"}, doc)
-    assert ops[0] == {"op": "patch", "step_key": keys[3], "patch": {"value": "C:\\Users\\me\\Desktop\\invoice.pdf"}}
+    # the path itself never goes into the workflow, only a reference to what this computer noted (PG-20)
+    ops, _ = plan_answer({**_q(doc, "upload"), "recorded_file": "ses/1"}, {"choice": "fixed"}, doc)
+    assert ops[0] == {"op": "send_recorded_file", "step_key": keys[3], "recorded_file": "ses/1", "label": "File to send (invoice.pdf)"}
 
     # pop-up: both answers are the existing confirm mutation; "one-off" keeps it a step
     assert plan_answer(_q(doc, "popup"), {"choice": "dismiss"}, doc)[0] == [{"op": "confirm_optional", "step_key": keys[4], "keep_as_step": False}]

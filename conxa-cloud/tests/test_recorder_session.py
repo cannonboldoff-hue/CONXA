@@ -801,6 +801,20 @@ def test_resolve_file_pick_is_queued_not_applied_directly() -> None:
     assert paths == ["C:\\downloads\\file.pdf"]
 
 
+def test_a_note_that_cannot_be_written_never_keeps_the_file_from_the_page(monkeypatch) -> None:
+    sess = RecordingSession(session_id="note-fails")
+    chooser = _FakeChooser()
+
+    def fails(*_a):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("conxa_compile.compiler.upload_binding.remember_picked_paths", fails)
+    sess._apply_file_pick(chooser, ["C:\\docs\\a.txt"])
+
+    assert chooser.set_files_calls == [["C:\\docs\\a.txt"]]
+    assert "pick_id" not in sess._pending_file_pick and "disk full" in sess.binding_errors[0]
+
+
 class _FakeDialog:
     """Mimics Playwright's Dialog just enough for _on_dialog/_drain_js_dialog_sync — records
     whether/how it was resolved instead of actually blocking anything."""

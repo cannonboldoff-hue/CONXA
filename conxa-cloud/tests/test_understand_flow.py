@@ -502,6 +502,50 @@ def test_the_question_follows_the_workflow_when_the_step_is_changed_elsewhere(en
     assert not _blocked(wf)
 
 
+def test_always_the_first_row_binds_the_step_and_opens_again_when_that_is_undone(env, monkeypatch):
+    """PG-09 / PG-17 (owner, 2026-12-25)."""
+    b, wf, _ = env
+    qid, card_id, skill_id, at = _blocked_question(b, wf, monkeypatch)
+    row = {"container_selector": "table > tbody > tr:visible", "target": ":scope > td:nth-of-type(2)",
+           "like": {"tag": "td", "role": "", "controls": 0, "cells": 2}}
+    clarify_store.mutate(wf.id, lambda d: d["questions"][0].update(first_row=row))
+    press = {"thread_id": f"wf:{wf.id}", "card_id": card_id, "action": "choose", "payload": {"choice": "first_row"}}
+    # "Send invoice" cannot be undone: refused, and the question stays.
+    assert b.cmd_card_action(press, "r")["ok"] is False
+    assert clarify_store.get_question(wf.id, qid)["status"] == "open" and _blocked(wf)
+    _edit(skill_id, lambda steps: steps[at].update(intent="open_mail", semantic_description="Open the mail", consequence="reversible",
+                                                   signals={"semantic": {"effect_judgement": {"reversible": True, "confidence": 0.95}}}))
+    before = read_skill(skill_id)
+    assert b.cmd_card_action(press, "r")["ok"] is True
+    eb = read_skill(skill_id)["skills"][0]["steps"][at]["entity_binding"]
+    assert (eb["position"], eb["spot"]) == (1, row["target"])
+    assert clarify_store.get_question(wf.id, qid)["status"] == "answered"
+    lifecycle_for_workflow(get_workflow(wf.id))          # every read looks at the workflow again
+    assert clarify_store.get_question(wf.id, qid)["status"] == "answered"
+    write_skill(skill_id, before)                        # Undo
+    assert _blocked(wf) and clarify_store.get_question(wf.id, qid)["status"] == "open"
+
+
+def test_the_first_row_answer_that_fits_no_step_is_asked_again(env, monkeypatch):
+    b, wf, _ = env
+    for event in (7, 99):       # "Send invoice" cannot be undone; nothing was built from event 99
+        _write_session([{"qid": f"value:click:{event}", "kind": "value", "event_ids": [event], "skipped": False, "choice": "first_row",
+                         "first_row": {"container_selector": "tr:visible", "target": ""}}])
+        q = next(q for q in _compile(b, wf, monkeypatch)["questions"] if q["kind"] == "not_variable")
+        assert q["status"] in ("open", "queued") and [c["id"] for c in q["choices"]] == ["fixed"]
+
+
+def test_always_the_same_file_that_was_never_learned_is_asked_again(env):
+    """PG-20: the answer wrote the file's name and size into the step, and every run then missed its file."""
+    _write_session([{"qid": "upload:r1", "kind": "upload", "event_ids": [6], "skipped": False, "choice": "fixed_path"}])
+    from conxa_compile.conversation import clarify, replay
+
+    q = {**clarify._question("upload", "upload:rec1", "t", "b", [{"id": "input", "label": "x"}], step_keys_=["rec1"]), "status": "queued"}
+    doc = {"skills": [{"steps": [{"step_id": "rec1", "action": "upload", "value": "{{file_path}}"}]}]}
+    out = replay.plan(decisions.load(settings.data_dir / "sessions" / "sess1"), doc, [q], lambda _k: 6)
+    assert out["groups"] == [] and q["held"] is True and q["status"] == "queued"
+
+
 def test_a_recording_without_decisions_compiles_as_before(env, monkeypatch):
     b, wf, _ = env
     data = _compile(b, wf, monkeypatch)

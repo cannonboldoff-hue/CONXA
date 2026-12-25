@@ -355,9 +355,11 @@ class TestFlowMixin:
     # ── inputs card ─────────────────────────────────────────────────────────────────────────
 
     def cmd_flow_test_prepare(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
+        from conxa_compile.compiler.upload_binding import recorded_file_values
         from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
         from conxa_compile.editor.source_event import recorded_input_values
         from conxa_compile.editor.workflow_mutations import inputs_a_run_needs, run_produced_names
+        from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -388,8 +390,10 @@ class TestFlowMixin:
         files = _file_inputs(steps)
         better = _understood_names(workflow)
         inputs = []
-        for row in inputs_a_run_needs(doc):
-            if str(row["id"]).lower() in produced:
+        needed = inputs_a_run_needs(doc)
+        here = recorded_file_values(needed, settings.data_dir)   # "Always send this file": never on the card, which syncs
+        for row in needed:
+            if str(row["id"]).lower() in produced or str(row["id"]) in here:
                 continue
             rid_ = str(row["id"])
             # A stored value that is itself a placeholder is nothing typed: show the recorded words instead (T-UX-46).

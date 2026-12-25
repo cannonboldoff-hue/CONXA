@@ -19,6 +19,7 @@ gate result computed against a document that may no longer exist.
 from __future__ import annotations
 
 import copy
+import json
 import uuid
 from typing import Any
 from urllib.parse import urlsplit
@@ -34,7 +35,7 @@ from conxa_compile.editor.capability_manifest import ADDRESS_KEYS, chat_may_writ
 from conxa_compile.editor.describe import describe_step
 from conxa_compile.editor.overlay_identity import bundle_from_descriptor
 from conxa_compile.editor.patch_gate import validate_editor_patch
-from conxa_compile.editor.step_path import StepPathError, get_nested_step, is_best_effort_body, parse_nested_step_path
+from conxa_compile.editor.step_path import StepPathError, get_nested_step, is_best_effort_body, parse_nested_step_path, steps_of
 from conxa_compile.editor.workflow_mutations import (
     _new_manual_step,
     delete_branch_step,
@@ -42,6 +43,7 @@ from conxa_compile.editor.workflow_mutations import (
     insert_branch_step,
     make_table_loop,
     merge_skill_inputs,
+    names_input,
     parameterize_click_text,
     parameterize_literal,
     reorder_branch_steps,
@@ -756,6 +758,13 @@ def gate_structural_proposals(doc: dict[str, Any], raw_proposals: list[Any]) -> 
             try:
                 merge_skill_inputs(doc, inputs, None)  # the same trust boundary the accept runs
             except ValueError:
+                continue
+            # An input no step uses changes nothing, and a later turn then reads it as "the box already exists" (PG-21).
+            # A step this same answer makes use it counts; a "{{name}}" in a step is declared by code anyway.
+            before = [r for r in doc.get("inputs") or [] if isinstance(r, dict)]
+            had = {r.get("id") for r in before}
+            blob = json.dumps([steps_of(doc), [r for r in raw_proposals if r is not raw]], ensure_ascii=False, default=str)
+            if [r for r in inputs if r.get("id") in had or names_input(blob, str(r.get("id")))] == before != inputs:
                 continue
             out.append({**base, "inputs": inputs, "preview": {"before": doc.get("inputs"), "after": inputs}})
 

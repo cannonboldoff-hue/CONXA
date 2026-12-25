@@ -33,7 +33,7 @@ Recorded: Reset (the deliberate wrong click), From and To days picked from the c
 
 **Test:** "The test couldn't run", after 1 min 46 s: "The test browser isn't showing the page at its normal size". The window was on screen when looked at afterwards; why is not known. Not run again.
 
-**Script's own share (not product faults):** the script answered "Always this one" for the company suggestion and the PDF, "Always picks the same suggestion", and "Always the date you picked". A person wanting other companies would answer differently, so the draft is not fit to run as it is. PG-07 had already happened before the last of these.
+**Script's own share (not product faults):** the script answered "Always this one" for the company suggestion and the PDF, "Always picks the same suggestion", and "Always the date you picked". A person wanting other companies would answer differently, so the draft is not fit to run as it is. (Corrected 2026-12-25: PG-07 came from the last of these, see "Batch B fixes".)
 
 **Two earlier starts, both thrown away before building:** a wrong button name in the script; then typed dates, which the BSE page itself loses (clicking a date box moves focus into the calendar, and the next typing lands in "To date"; same in plain Chromium).
 
@@ -220,6 +220,57 @@ Plan and fix: the run now says it waited too long for an answer, that nothing wa
 **PG-19 (fixed).**
 Cause: the card named every finished step that sent a data-changing request, and a Gmail search sends one.
 Plan and fix: a step judged, when the workflow was built, to only open or move to another view is no longer named. A step that may save, was judged unsure, was never judged, or that the person called final is still named. The card does not claim "Nothing was saved or sent" either, because a request did go out.
+
+## Batch B fixes (2026-12-25): PG-07, PG-09, PG-10, PG-20 to PG-24, PG-26
+
+Fixed in code and tests only. Nothing below was retested in the app: it needs a restart of the dev stack and a new recording or "Build again". Tests: `conxa-cloud/tests/test_pilot_batch_b.py`, `test_understand_flow.py`, `runtime/test/unit/test_first_row.js`, `test_effect_probes.js`.
+
+**PG-09 and PG-17: "Always the first row" (owner decision 2026-12-25, built).**
+Offered before the build next to "different every time" for one clicked item, and in the open question "One part can't change each time yet". Its words say it takes whatever is on top, that this is the newest only if the list is sorted newest first, and that an empty list stops the run. Code reads the list off the saved page and offers the choice only when that page proves one list; row state such as "unread" is left out. The step then clicks the recorded spot in the top row, whatever it says. The run stops when there is no row, when two lists show, or when the row lacks that spot, and it waits until the top row reads the same twice. Never for a step that cannot be undone. Undoing it opens the question again.
+The top row must also be the same kind of row (review, 2026-12-25), when it is offered and on every run: when most rows share the clicked control's words ("View"), the top row must show those words; else the same kind of control and as many controls in that cell. A top row with another button there, a button with no name, or a row of headings is never taken; when the page marks no headings and the person did not click the top row, the choice is not offered.
+The run also stops when the top row's link or button has words that remove, send or pay (the word lists popups already use) and the recorded one had none. This can stop a harmless link: a notice titled "Receipt of Order" in S2. A plain cell that is no link or button, such as a mail's subject, is not held to this.
+Checked on the saved pages of S2 (BSE) and S3 (Gmail): the right list was found in each, also with these rules.
+Not covered: a list that stays still for longer before it refreshes can still give the old top row. A step AFTER the row that is named after the recorded item still looks for that item (**PG-32**, new, open): in S3, "Download attachment QA-PG-S3-A.txt" stops on another mail, so S3 cannot pass yet.
+
+**PG-07 (fixed).**
+Cause: both dates did become inputs and were ticked as different every time. The next question, "Is the date always ...?", then offered "No, always 01 Dec 2026", which took the first answer back; the tester's script took it.
+Fix: a date ticked as different every time is no longer offered "always this date".
+Not covered: a wish chat could not apply is still only a chat line.
+
+**PG-10 (fixed).**
+Cause: an input counted as used when its name appeared anywhere, also inside an ordinary word or a web address ("corporate-announcements").
+Fix: only a real use counts. Checked on the S2 workflow: "Announcement" is gone, the other three stay. Not covered: the title still says "download one as a PDF".
+
+**PG-20 (fixed).**
+Cause: the browser tells the page only a file's name and size, not its folder. "Always the same file" stored that name and size as if it were the file.
+Fix: the recording now notes the file's place on this computer only. "Always send this file" is offered only when it is known and the file is still there. The workflow, its questions, the test card and the package hold a reference to that note, never the path (the first version of this fix wrote the path into the saved workflow and the package; the review caught it before anything was committed). The place is filled in on this computer when a test, a run, a list or a schedule starts; a schedule keeps it in its own file on this computer. On any other computer, or once the file is gone, the run asks for the file. An answer given before the build that cannot be applied leaves the question open. A workflow that already has the fault asks for the file at run time.
+A note that cannot be written no longer stops the file from reaching the page while recording.
+Not covered: older recordings, and recordings opened on another computer, must let the person pick the file each time. A file a person types or picks on a test card is still saved in the conversation: PG-34.
+
+**PG-21 (fixed).**
+Cause: chat could add an input no step used; the next chat turn then read it as "the box already exists".
+Fix: a change that only adds an unused input is not offered.
+
+**PG-22 (fixed).**
+Cause: the typed name stayed fixed as "QA-Pilot", and the run looked for the one suggestion holding it; two did.
+Fix: when the typed text is fixed and the recorded suggestion's full words are known and hold it, the run looks for those full words. Two suggestions with the same full words still stop.
+
+**PG-23 (fixed).**
+The button pressed while recording is now the first choice in the question asked before the build. Words that were only seen as an option in an open list, before it was picked, are no longer accepted as proof: the person is asked for other words.
+
+**PG-24 (fixed, one part withdrawn).**
+Causes: (1) closing the popup sent a delete request, so it was judged impossible to undo, and "Only sometimes" kept the check "the app accepted the request", which can never pass when the popup is absent. (2) For "Add" and "Add a line item" the AI's second answer could not be matched to the step, which counts as "cannot be undone".
+Fix: when the popup does not show, nothing was pressed, so there is nothing to prove; when it is closed, the check still applies. "Every time, or only sometimes?" is asked before "Should someone approve it?". A press whose second answer was missing or could not be matched is asked about once more, but only when every answer that could not be matched said "no". Any "yes" or "unsure" among them, or two answers that disagree, keeps "cannot be undone".
+Owner decision 2026-12-25 (yes): do not ask for the yes before closing an "only sometimes" popup that is not on the page. Built, then withdrawn the same day after the safety review: the run asks as before. Two real-browser cases failed. (1) With "confirm Delete", an absent banner, then Delete, the question was taken for the banner's and Delete was pressed unasked. (2) A popup that came later was closed by recovery with nobody asked. (1) needs the guarded step's key on the question; (2) needs every place that closes a popup (recovery, a remembered answer, an Escape press, the AI helper, a run that carries on after a pause) to know about the skipped popup, which is not a small change.
+
+**PG-26 (fixed, one part left).**
+Fix: the first summary no longer says typed and chosen values "stay as recorded"; it says they will be asked about after the build. Text typed in a search list that was closed with Escape is offered unticked.
+Owner decision 2026-12-25 (yes, built): the first message now shows, under the chat's own summary, what the recording really picked from lists, in the page's own words. In L2 that is "example.com", next to "picked a line item".
+Not covered: "Company search" stays ticked; code cannot tell whether it matters. A pick the page draws as a plain button (the company in L2) is not listed.
+
+**PG-33 (fixed).** When a clicked link becomes "open this address", the check that the step can be undone read a place where a built workflow does not keep that judgement, so a link judged impossible to undo could pass. It now uses the same check as "Always the first row".
+
+**PG-34 (found in review, not fixed):** what a person fills in on the test card, a file's full path included, is kept on the card in the conversation (`thread.jsonl`), which syncs to the cloud. The "about to send" list on the pause card shows it too. Smallest fix: keep only the file's name on both cards. That is not a one-line change, because the next test fills the card from the last path and the app sends back what the card shows, so the test must turn the name back into the path on this computer. Also: a problem report hides the values a run was given, but not the path that "Always send this file" fills in later (`run_report.py` does not know it), so a path in a failure message could be sent with the report.
 
 ## PG-11 and PG-12 quick checks (2026-12-25, 0547b30a)
 
