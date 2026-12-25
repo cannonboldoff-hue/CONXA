@@ -5,6 +5,7 @@ Cases and rules: `21-PILOT-GATE.md`. Every result below is a **dev rehearsal** (
 | ID | Date | Build | Verdict | Evidence | Bug ID |
 |---|---|---|---|---|---|
 | S1 | 2026-12-25 | d6e2f8f3 (dev rehearsal) | **FAIL** | Test failed at "Click Complete NAV Report"; never approved or run; no file saved | PG-01, PG-02 |
+| S1 | 2026-12-25 | b043afc0 (dev rehearsal, retest) | **PASS** (file), focus taken once | Saved file byte-identical to a direct AMFI download (1,542,579 bytes, sha256 `d330fbf2…`); no recovery or AI; mouse never moved | PG-03 |
 
 ## S1: download the AMFI NAV file
 
@@ -47,3 +48,28 @@ Smaller: a sign-in page can no longer be saved through a redirect (no second req
 **Not checked:** a new recording, build and run in the real app. PDFs while recording. The S1 workflow must be **recorded again**: its old recording holds no download.
 
 **Limits:** a PDF shown in the viewer is saved only if the browser kept a full copy: one marked "do not store", or a large one (3 MB failed, 1 MB worked in Electron), is not saved. A link the person only wanted to look at is saved as well.
+
+### Retest, 2026-12-25 (b043afc0, recorded again)
+
+The old draft was deleted first. Workflow `QA-PG-S1 AMFI NAV file 20261225042804` (approved, not released, left in the dev app). Script `tools/pilot/S1.mjs`, one attempt.
+
+- Recording: 8 actions, the last one "Downloaded a file". Same wrong click as before.
+- PG-01 and PG-02: fixed here. "How can we tell it worked?" was not asked, the test passed first time, and the run saved the file in `Downloads/Conxa`.
+- Byte compare: identical to a direct download of `NAVAll.txt` taken right after the run.
+
+**PG-03 (open):** during the run the Conxa window took the foreground from the other app once, about 2 s after the engine started (as the first page load finished), and kept it. No mouse movement. Run 1 asks for focus never taken. Seen once; the cause was not looked into. The script presses Run through the app's debug port, which should not move focus.
+
+**Time taken**
+
+| Part | Time |
+|---|---|
+| Recording (by script) | 54 s |
+| Finish to built draft (save 14 s, watching the video 32 s, build 23 s) | 70 s |
+| Test, press to "It works" (47 s before the first step started, 9 s of steps) | 56 s |
+| Run | 9 s |
+
+The 47 s is test preparation and engine start: this dev app holds 223 test workflows, so a pilot computer may differ (not measured).
+
+Still seen: the wrong click (Latest NAV, then Download NAV) is kept as two steps and listed as something the person "always" does.
+
+The dev rehearsal does not cover Run 1's other conditions (clean machine, a non-developer, released installer).
