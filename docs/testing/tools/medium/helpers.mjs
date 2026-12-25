@@ -309,7 +309,7 @@ export function stepNamed(events, label) {
 
 /**
  * What one run did at the renamed step: asked | acted | acted-below | stopped | other.
- * "stopped" is only the near-match stop ("so nothing was clicked", or a dropdown's "is not in the list"); a plain
+ * "stopped" is only the near-match stop ("so nothing was clicked", or a dropdown's "is not in the list" or "does not show exactly one choice"); a plain
  * "not found" is "other".
  * score is the resolver's logged score for the step (the runtime's own name score is not logged when it acts).
  */
@@ -319,7 +319,7 @@ export function nearVerdict(entry, events, step) {
   if (at.some((e) => e.event === "fork_decision" && e.mode === "pause" && /^(element_changed|pick_)/.test(e.reason))) return { kind: "asked", score };
   if (entry.ok || events.some((e) => e.step_index > step)) return { kind: score >= 0.9 ? "acted" : "acted-below", score };
   const message = String(entry.message);
-  return { kind: new RegExp(`Step ${step + 1}\\b`).test(message) && /so nothing was clicked|is not in the list/.test(message) ? "stopped" : "other", score };
+  return { kind: new RegExp(`Step ${step + 1}\\b`).test(message) && /so nothing was clicked|is not in the list|does not show exactly one choice/.test(message) ? "stopped" : "other", score };
 }
 
 /** Why the two halves do not add up to a correct near match, or null. */

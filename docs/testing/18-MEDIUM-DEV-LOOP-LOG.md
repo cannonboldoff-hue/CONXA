@@ -9,6 +9,10 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 - The owner has signed in to many applications. Where a case needs an application that is not signed in, another application that fulfils the same testing purpose is used. Each substitution is written in the table below and in the final report.
 - 2026-12-22: the owner asked that a record click check only the group's Google sign-in. Any other application that is missing or expired is signed in to inside the recording browser, and that sign-in is kept for the application when the recording is finished (built: `google_needing_sign_in`, `start_ready`; a test or run still asks for a sign-in the run bucket does not hold). New workflow and the group page no longer stop on another app. Needs a restart of the dev stack; not yet tried against the live sites.
 
+## Medium closed — 2026-12-25 (owner)
+
+The owner closed Medium after MR2c and MR2b passed. MR3a, MR3b and MR3c are **accepted on the owner's own manual testing; no script passed them** (their rows below keep the script result). The planned single clean pass of all 18 was not run. This is a dev run, not a measured reliability number.
+
 ## Cases
 
 | Id | Case | Site | Sign-in | Latest | Round | Bug |
@@ -26,7 +30,7 @@ Case rows: `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.m
 | MR1b | "Phone" becomes "Phone number" | Salesforce | Salesforce | PASS (2026-12-23 batch 3: base run passed; the tester renamed the field label; unwatched stopped and watched asked, score 0.77; "Phone" put back) | 2 | MD-32 (seen once) |
 | MR1c | "Story points" becomes "Story point estimate" (own field `QA-MD Story points`) | Jira Cloud | Jira | PASS (2026-12-23 batch 3: base run passed; the tester renamed the field; unwatched stopped and watched asked, score 0.57; name put back) | 5 | MD-16 (not seen again) |
 | MR2a | "Yes, definitely" becomes "Yes, absolutely" | Google Forms (throwaway form `QA-MD-MR2a`) | Google | PASS (2026-12-24 batch 8: unwatched run stopped with nothing clicked, watched run asked with "Yes, absolutely" first and "None of these"; option put back; no AI; run part replayed) | 2 | MD-33 |
-| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | BLOCKED (2026-12-25 batch 24, build `2374399a`, `--runs-only`: the script stopped before the base run because the My workflows search box did not show within 30 seconds. No run, stage not changed, MD-48 not verified. Batch 23's leftover opportunity deleted) | 6 | MD-48 (not verified), MD-47 (seen fixed) |
+| MR2b | "Prospecting" becomes "Prospecting (new)" | Salesforce | Salesforce | PASS (2026-12-25 batch 25, build `2374399a`, `--runs-only`, one try: the watched run asked with "Prospecting (new)" and "None of these", the unwatched run stopped, neither saved an opportunity. The script printed FAIL because it does not know the dropdown's new stop wording; judged from its log) | 6 | MD-48 (verified), MD-47 (seen fixed) |
 | MR2c | "good first issue" becomes "good-first-issue", unwatched (own label `QA-MD-good first issue`) | GitHub | GitHub | PASS (2026-12-24 batch 20, build `dffa6ccc`, `--runs-only`: unwatched run stopped at score 0.78, nothing clicked. Watched run asked in the chat that started it, offering the new name and "None of these", nothing clicked (MD-46 seen fixed). No AI. Label put back) | 2 | MD-44 (seen fixed), MD-46, MD-19, MD-01 |
 | MR3a | Session ends mid run | GitHub | GitHub | BLOCKED (2026-12-24 batch 17, build `6e0acf22`: no verdict. The script deleted 17 GitHub cookies, then two matching requests confused its own break counter; the run failed at step 1, "page didn't respond" after 100 s, nothing typed, no sign-in page shown. Script fixed, not rerun) | 2 | |
 | MR3b | Session ends after a short idle | Salesforce | Salesforce | BLOCKED (2026-12-24 batch 16, build `6e0acf22`: after 17 idle minutes with a 15-minute timeout the run still finished signed in, so the sign-in never ran out; timeout put back to "2 hours") | 2 |  |
@@ -843,7 +847,7 @@ Created and changed in batch 3: Jira tickets `QA-MD-MR1c ...` (KAN-97 to KAN-100
 - **Review 2 (2026-12-24): passed, one gap closed.** A live choice that differed only by a symbol ("Hotel ★★" for "Hotel ★★★", "Rh -" for "Rh +") was still taken alone, even before a Save. Now it asks or stops; "Closed - Won" for "Closed Won" is still taken. One new test per kind of list, both failed first. The older question about typed values in another order is in `TODO.md` (MD-48b).
 - **Same fault for typed values, fixed 2026-12-25.** A typed "Rh -" took a recorded "Rh +", even before a step that cannot be undone. `matchOption` now refuses a choice whose symbols differ from the ones the person wrote; a watched run asks, others stop. A symbol the person left out ("Next" for "Next →") still matches. Kept answers had the same mix-up ("Rh -" and "Rh +" shared one) and are now kept apart, so an answer kept for a value with such a symbol is asked once more. Tests in `test_ask_below_90.js`, two failed first.
 - **Not changed:** a pre-filled drop-down in a dialog (EZ-87) still stops when its value is gone (owner rule 2026-12-18). A new name that drops words ("Prospecting (new)" to "Prospecting") or shares none is not near, so the run stops and names the choices.
-- **Status:** fixed in code 2026-12-24. Retests tried 2026-12-25 (batch 23: sign-in; batch 24: script timed out before the base run): both BLOCKED before the rename, so **not verified live**.
+- **Status:** fixed and **verified live** 2026-12-25 (batch 25). Batches 23 and 24 were BLOCKED before the rename.
 
 ## Batch 23 (2026-12-25, build `2374399a`, MR2b `--runs-only`, MD-48 retest)
 
@@ -858,3 +862,11 @@ Created and changed in batch 3: Jira tickets `QA-MD-MR1c ...` (KAN-97 to KAN-100
 - MR2b BLOCKED (test setup). One try. The script opened My workflows and waited 30 seconds for the search box, which shows only once the list has loaded. It did not show in time (`locator.fill: Timeout 30000ms exceeded`). The script printed this as FAIL; it says nothing about the product. Seen afterwards, on a later visit, the box and the list were there. The slow load as the cause is a reading of the page code, not measured.
 - The base run never started, the stage was not touched and no record was made. No unwatched or watched near-match run: MD-48 is not verified.
 - Evidence: `evidence/MD-DEV/MR2b-b24.log`, `MR2b-b24-app.png`, `MR2b-b24-myworkflows.png`.
+
+## Batch 25 (2026-12-25, build `2374399a`, MR2b `--runs-only`, MD-48 retest)
+
+- The `fill` wait for the My workflows search box in `tools/easy/lib.mjs` was raised first (batch 24).
+- MR2b PASS. One try. Base run at "Prospecting" checked. The script replaced the stage with "Prospecting (new)". Unwatched: stopped at step 7 ("The list does not show exactly one choice called \"Prospecting\". The closest is \"Prospecting (new)\"."). Watched: asked "Which one did you mean?" with "Prospecting (new)" and "None of these, stop the run"; "None of these" was pressed and the run stopped. No opportunity was saved by either.
+- The script printed FAIL ("unwatched run other"): `nearVerdict` in `tools/medium/helpers.mjs` counts a dropdown stop only when it says "is not in the list". Test script gap, not fixed, not a product bug.
+- Cleanup: "Prospecting" active again, "Prospecting (new)" deleted, base opportunity `QA-MD-MR2b base 20261225011750` deleted. The kept workflow stays for `--runs-only`.
+- Evidence: `evidence/MD-DEV/MR2b-b25.log`.
