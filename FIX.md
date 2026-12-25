@@ -2,6 +2,11 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Odoo's website now opens in Conxa's browser — 2026-12-25**
+Odoo's website would not open while recording, although it opened in ordinary Chrome. Every browser tells a website which languages the person reads. Conxa's browser sent a shorter list than Chrome does, and Odoo's website refused it. Conxa now sends the list the way Chrome does when you record, sign in, test and watch a run, so other websites that refused it for this reason should open too. It opened in a trial of the same browser window; it has not been tried in the full app yet, which must be restarted first.
+
+— 2026-12-25
+
 **Every company now has the Business plan for now — 2026-12-25**
 Companies on the trial or a smaller plan could be stopped by its limits. For now everyone using the live Conxa gets everything in Business, at no charge, and nobody is stopped because a trial ran out. Business still has its monthly limits.
 

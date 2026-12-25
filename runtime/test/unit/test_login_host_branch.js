@@ -67,6 +67,20 @@ test("without a runId, the login window never attempts the host branch even with
   }
 });
 
+// Some sites drop the connection of a browser that names one bare language ("en-US"), which no ordinary Chrome does.
+test("the login window names its languages as Chrome does, with the fallbacks (PG-11)", async () => {
+  delete process.env.CONXA_HOST_BROWSER_CDP;
+  let languages;
+  const server = require("node:http").createServer((req, res) => { languages = languages || req.headers["accept-language"]; res.end("ok"); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  try {
+    await closeOpened(await _openInteractiveAuthWindow("ws_unit", `http://127.0.0.1:${server.address().port}/`, {}));
+    assert.match(String(languages), /^[\w-]+,.*;q=0\.\d/);
+  } finally {
+    server.close();
+  }
+});
+
 // A host-owned login shares Execute's CDP connection, so "disconnected" never fires when the
 // person just walks away — the wait must end on its own deadline, tear the login down, and
 // say so with a flag beginInteractiveAuth uses to skip its reopen-and-wait-again retry.

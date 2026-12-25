@@ -68,7 +68,8 @@ const realLoad = Module._load;
 Module._load = function (request, ...rest) {
   if (request === "electron") {
     return {
-      session: { fromPartition: (p) => ({ clearStorageData: async () => { cleared.push(p); }, on: (ev, fn) => { if (ev === "will-download") willDownload[p] = fn; } }) },
+      app: { getLocale: () => "en-US" },
+      session: { fromPartition: (p) => ({ getUserAgent: () => "ua", setUserAgent: () => {}, clearStorageData: async () => { cleared.push(p); }, on: (ev, fn) => { if (ev === "will-download") willDownload[p] = fn; } }) },
       WebContentsView: FakeView,
     };
   }
@@ -305,7 +306,7 @@ test("test runs share one persistent partition (warm cache), wiped between runs;
   const modPath = require.resolve("../browser_panel");
   delete require.cache[modPath];
   Module._load = function (request, ...rest) {
-    if (request === "electron") return { session: { fromPartition: (p) => ({ clearStorageData: async () => { cleared.push(p); }, on: () => {} }) }, WebContentsView: FakeView };
+    if (request === "electron") return { app: { getLocale: () => "en-US" }, session: { fromPartition: (p) => ({ getUserAgent: () => "ua", setUserAgent: () => {}, clearStorageData: async () => { cleared.push(p); }, on: () => {} }) }, WebContentsView: FakeView };
     return realLoad.call(this, request, ...rest);
   };
   const panel = require("../browser_panel");
@@ -801,7 +802,7 @@ test("starting a test brings a minimized Studio window back first, so the run ne
   const modPath = require.resolve("../browser_panel");
   delete require.cache[modPath];
   Module._load = function (request, ...rest) {
-    if (request === "electron") return { session: { fromPartition: () => ({ clearStorageData: async () => {}, on: () => {} }) }, WebContentsView: FakeView };
+    if (request === "electron") return { app: { getLocale: () => "en-US" }, session: { fromPartition: () => ({ getUserAgent: () => "ua", setUserAgent: () => {}, clearStorageData: async () => {}, on: () => {} }) }, WebContentsView: FakeView };
     return realLoad.call(this, request, ...rest);
   };
   const panel = require("../browser_panel");

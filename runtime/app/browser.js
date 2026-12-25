@@ -101,7 +101,7 @@ const STEALTH_CONTEXT_OPTIONS = {
     ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   viewport: RUN_VIEWPORT,
-  locale: "en-US",
+  // No `locale`: Playwright would then send that one bare language, which some sites refuse (PG-11). The browser's own is right.
   timezoneId: "America/New_York",
 };
 
@@ -1285,7 +1285,7 @@ async function _openInteractiveAuthWindow(workspace_id, targetUrl, opts = {}) {
   // In-session (the normal case): a sign-in is just another tab of the session's own context, so
   // the cookies it earns are already where the workflow will run. One trade-off, the same one the
   // host branch below documents: the context was built for the RUN, so it does not carry
-  // STEALTH_CONTEXT_OPTIONS (a fixed UA/locale/timezone would change the environment the run
+  // STEALTH_CONTEXT_OPTIONS (a fixed UA/timezone would change the environment the run
   // reports against its recording). A visible Chromium's own UA is not a headless tell, and
   // _maskAutomation still applies per page.
   if (session) {
@@ -1302,7 +1302,7 @@ async function _openInteractiveAuthWindow(workspace_id, targetUrl, opts = {}) {
   // EXEC-41 Stage 2: a login window is just another headed browser, so it gets the exact
   // same host branch as a skill run's own context (see _buildExecContext) — Execute's panel,
   // not a separate OS window, when Execute is the client. One real, accepted trade-off: the
-  // launch path below applies STEALTH_CONTEXT_OPTIONS (a desktop-Chrome UA, viewport, locale,
+  // launch path below applies STEALTH_CONTEXT_OPTIONS (a desktop-Chrome UA, viewport,
   // timezone) via browser.newContext(), which the host branch cannot do — Electron's CDP
   // target has no Target.createBrowserContext (Stage-0 spike), so this reuses Execute's own
   // single context as-is. A bot-protection screen that specifically distrusts Electron's own

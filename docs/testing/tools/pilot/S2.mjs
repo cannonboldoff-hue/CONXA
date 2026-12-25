@@ -22,7 +22,7 @@ await runCase({
   prefix: "QA-PG",
   stateFile: path.join(here, "state.json"),
   runs: 3,
-  choices: [/Dates I give each time/i, /^The newest/i, /first (one|result|row)/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^No, just/i, /^Stop\b/i],
+  choices: [/Dates I give each time/i, /A range I give each time/i, /(a )?different (one|company|suggestion|announcement|file|date)?\s*(each|every) time/i, /(one|company|suggestion) (that )?(matches|containing|with) (what|the)/i, /^The newest/i, /first (one|result|row)/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^No, just/i, /^Stop\b/i],
   vary: [/date|compan|security|wipro|\d{2}\/\d{2}\/\d{4}/i],
   proof: "Total No of Announcements",
   async record(app) {
@@ -52,7 +52,9 @@ await runCase({
   },
   inputs(n) {
     const [company, from, to] = INPUTS[n - 1];
-    return [[/from/i, from], [/^\s*to\b|\bto date|end date/i, to], [/compan|security|name/i, company]];
+    // PG-07: the build may offer no date boxes; S2_DATES=1 types them when it does.
+    const dates = process.env.S2_DATES ? [[/from/i, from], [/^\s*to\b|\bto date|end date/i, to]] : [];
+    return [...dates, [/compan|security|name/i, company]];
   },
   async beforeRun(app, n) {
     log = path.join(os.tmpdir(), `qa-pg-s2-focus-${n}-${Date.now()}.log`);
@@ -64,7 +66,7 @@ await runCase({
     const lines = fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n") : [];
     console.log(`  other-app: ${lines.filter((l) => /READY|FOCUS|BACK/.test(l)).join(" ; ")} ; mouse moves ${lines.filter((l) => /MOUSE/.test(l)).length} (${log})`);
     console.log(`  run message: ${entry.message}`);
-    const [from, to, company] = values.map((v) => v[1]);
+    const [company, from, to] = process.env.S2_DATES ? [values[2][1], values[0][1], values[1][1]] : [values[0][1], "01/12/2026", "20/12/2026"];
     const want = await firstAttachment(company, from, to);
     const live = execFileSync("curl", ["-sfA", "Mozilla/5.0 (qa-replay)", want.url], { maxBuffer: 1 << 26 });
     console.log(`  BSE shows for ${want.picked} ${from}-${to}: ${want.label} ${want.url} ${live.length} bytes sha256 ${sha256(live)}`);

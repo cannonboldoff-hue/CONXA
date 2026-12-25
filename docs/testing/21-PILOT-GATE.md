@@ -31,7 +31,7 @@ Paste this to start the next run:
 - [ ] Publish a release of the build under test.
 - [ ] Make a test company on the live cloud: admin email, plus a different email for the staff person.
 - [ ] Make throwaway accounts and sign in: Gmail (seed it with mail and one attachment), Google Forms, Salesforce Developer org.
-- [ ] Set up Odoo (free trial or Docker) with test customers, items and vendors.
+- [ ] Sign in to a throwaway HubSpot account (owner 2026-12-25: HubSpot replaces Odoo everywhere).
 - [ ] Provide an 8 GB Windows laptop with a fresh user, and a second computer.
 
 **During the runs**
@@ -56,9 +56,9 @@ Record each the way a normal person would, with a wrong click and a corrected ty
 | S3 | Mailroom | Latest mail from a sender, download its attachment (Gmail) | M2 |
 | S4 | Any | Send an intake form (Google Forms) | E2, irreversible |
 | L1 | HR, about 30 steps | Onboard a joiner: personal, contact, job details, photo, login (OrangeHRM demo) | M1 |
-| L2 | Billing, about 35 steps | Add a customer, raise a 3-line invoice with tax, confirm, download PDF (Odoo) | M2, irreversible |
+| L2 | Billing, about 35 steps | Add a company and contact, raise a 3-line invoice or quote with tax, confirm, download PDF (HubSpot; if the free account cannot, a deal with 3 line items) | M2, irreversible |
 | L3 | Service, about 25 steps | Find account, open contact, create case, attach file, set status (Salesforce) | M2 |
-| L4 | Month end, about 40 steps | Five reports, each with date range and filters, export each (Odoo) | M2 |
+| L4 | Month end, about 40 steps | Five reports, each with date range and filters, export each (HubSpot) | M2 |
 
 ## The 7 runs
 
@@ -93,7 +93,7 @@ Release L1 to a group, then a v2, then roll back. Second computer syncs. Remove 
 **Passes when:** each computer has the right version; removed person's workflows leave; schedule runs or alerts; cloud got audit data only; no passwords, cookies or video anywhere in the package.
 
 ### Run 7: a stranger
-Someone who has never seen Conxa gets one sentence: "do this task with it" (a vendor entry in Odoo). No help.
+Someone who has never seen Conxa gets one sentence: "do this task with it" (a company entry in HubSpot). No help.
 **Passes when:** they record, test and submit without reading a selector or log. Note every pause over 30 seconds.
 
 ## Soak

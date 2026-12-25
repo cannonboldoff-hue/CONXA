@@ -281,6 +281,7 @@ _STEALTH_CONTEXT_OPTIONS: dict[str, Any] = {
         else "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     ),
     "viewport": {"width": 1280, "height": 720},
+    # Unlike the runtime's windows, kept here: this hidden browser sends no language at all without it.
     "locale": "en-US",
     "timezone_id": "America/New_York",
 }

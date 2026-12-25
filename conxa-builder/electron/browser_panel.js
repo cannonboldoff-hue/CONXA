@@ -23,7 +23,7 @@
  * Each run gets its own in-memory partition (`conxa-run-<runId>`), so one run's cookies can't reach
  * another's and closing is just "stop referencing these views and wipe the partition".
  */
-const { session, WebContentsView } = require("electron");
+const { app, session, WebContentsView } = require("electron");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
@@ -65,6 +65,14 @@ function init(win, { onTabsChanged, onShortcut } = {}) {
   _onShortcut = onShortcut || null;
 }
 
+// Electron tells a site one bare language ("en-US"); Chrome also names the fallbacks ("en-US,en;q=0.9"), and some sites
+// drop the connection of a browser that does not (PG-11: odoo.com). Only the pages in the panel, not Conxa's own calls.
+function _sendLanguagesLikeChrome(partition) {
+  const locale = app.getLocale();
+  const languages = [...new Set([locale, locale.split("-")[0], "en-US", "en"])];
+  const ses = session.fromPartition(partition);
+  ses.setUserAgent(ses.getUserAgent(), languages.join(","));
+}
 const _partitionFor = (runId) => `conxa-run-${runId}`;
 // Test runs share one on-disk partition so its HTTP cache survives from test to test: a fresh in-memory
 // partition per run re-downloads every asset over cold connections, which is what made tests crawl on a
@@ -758,6 +766,7 @@ function newView(runId, { label, kind = "test", viewport, signIn = false } = {})
     _runs.set(runId, run);
     _addShield(run);
     _hookDownloads(run.partition);
+    _sendLanguagesLikeChrome(run.partition);
     void _dropFinishedRuns(runId);
   }
   const tabId = _createTab(run, runId, label, false, signIn ? "sign_in" : null);
