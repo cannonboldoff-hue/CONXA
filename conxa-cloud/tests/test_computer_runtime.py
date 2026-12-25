@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -395,3 +397,159 @@ def test_the_waiting_line_says_whether_the_person_got_signed_in(monkeypatch, sta
     my_workflows.MyWorkflowsMixin._wait_note({}, "log", "rid")("run", [], state)
     assert lines[-1]["text"] == text
 
+
+def _app_with_a_slow_check(monkeypatch, tmp_path):
+    """A signed-in app whose check for new workflows hangs in the download until ``go`` is set."""
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    checking, go, order = threading.Event(), threading.Event(), []
+    (tmp_path / "data" / "scheduler").mkdir(parents=True)
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "sign_in", lambda *a: None)
+    monkeypatch.setattr(cr, "download", lambda *a: (checking.set(), go.wait(10), order.append("checked")))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [{"workspace_id": "w", "skill": "s", "name": "Pay"}])
+    monkeypatch.setattr(cr, "call_tool", lambda *a: lambda tool, args: order.append("run") or _text("Done."))
+    monkeypatch.setattr(MyWorkflowsMixin, "_note_arrivals", lambda self, flows: None)
+    app = MyWorkflowsMixin()
+    app._cloud_json = lambda *a, **k: {}
+    return app, checking, go, order
+
+
+def test_a_run_started_during_the_check_for_new_workflows_waits_for_it_and_then_runs(monkeypatch, tmp_path):
+    """PG-06: it was refused with "Another workflow is running", though none was."""
+    from handlers import my_workflows as mw
+
+    app, checking, go, order = _app_with_a_slow_check(monkeypatch, tmp_path)
+    held = []   # two starts at once could leave two schedulers, so it happens before the lock is let go
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: held.append(mw._LOCK.locked()))
+    check = threading.Thread(target=app.cmd_my_workflows, args=({"refresh": True}, "1"))
+    check.start()
+    assert checking.wait(5)
+    assert app.cmd_my_workflows({}, "2")["workflows"], "the list on this computer never waits for the check"
+    threading.Timer(0.3, go.set).start()
+    assert app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s"}, "3")["ok"]
+    check.join(5)
+    assert order == ["checked", "run"] and held == [True] and not mw._LOCK.locked() and not mw._CHECKING.is_set()
+
+
+def test_a_second_run_is_still_refused_while_one_is_running(monkeypatch, tmp_path):
+    from handlers import my_workflows as mw
+    from handlers.protocol import _CommandError
+
+    app, _checking, _go, order = _app_with_a_slow_check(monkeypatch, tmp_path)
+    with mw._LOCK, pytest.raises(_CommandError) as refused:
+        app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s"}, "1")
+    assert refused.value.code == "busy" and order == []
+
+
+def _in_background(app, results, log_id, **more):
+    """Press Run in its own thread, as the app does; the outcome lands in ``results``."""
+    from handlers.protocol import _CommandError
+
+    def press():
+        try:
+            results[log_id] = app.cmd_my_workflow_run({"workspace_id": "w", "skill": "s", "log_id": log_id, **more}, log_id)
+        except _CommandError as exc:
+            results[log_id] = exc.code
+    thread = threading.Thread(target=press)
+    thread.start()
+    return thread
+
+
+def _until(ready):
+    for _ in range(500):
+        if ready():
+            return
+        time.sleep(0.01)
+    raise AssertionError("it never happened")
+
+
+def test_only_one_run_waits_for_the_check_and_the_next_is_refused_at_once(monkeypatch, tmp_path):
+    """Both waited, then ran one after the other: a form was sent twice."""
+    from handlers import my_workflows as mw
+
+    app, checking, go, order = _app_with_a_slow_check(monkeypatch, tmp_path)
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: True)
+    check = threading.Thread(target=app.cmd_my_workflows, args=({"refresh": True}, "1"))
+    check.start()
+    assert checking.wait(5)
+    results = {}
+    first = _in_background(app, results, "log-a")
+    _until(lambda: "log-a" in mw._WAITING)
+    second = _in_background(app, results, "log-b")
+    second.join(5)
+    assert results == {"log-b": "busy"}, "refused while the first still waits"
+    go.set()
+    first.join(5), check.join(5)
+    assert results["log-a"]["ok"] and order == ["checked", "run"]
+    assert not mw._WAITING and not mw._LOCK.locked()
+
+
+def test_stop_while_a_run_waits_for_the_check_means_it_never_starts(monkeypatch, tmp_path):
+    from handlers import my_workflows as mw
+
+    app, checking, go, order = _app_with_a_slow_check(monkeypatch, tmp_path)
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: True)
+    check = threading.Thread(target=app.cmd_my_workflows, args=({"refresh": True}, "1"))
+    check.start()
+    assert checking.wait(5)
+    results = {}
+    run = _in_background(app, results, "log-a")
+    _until(lambda: "log-a" in mw._WAITING)
+    assert app.cmd_my_workflow_stop({"log_id": "log-a"}, "2") == {"stopped": True}
+    run.join(5)
+    assert results["log-a"] == {"ok": False, "message": "You stopped this run."}, "it ends without waiting for the check"
+    go.set()
+    check.join(5)
+    assert order == ["checked"] and not mw._WAITING and not mw._LOCK.locked()
+
+
+@pytest.mark.parametrize("ask_first, auto, runs", [
+    ({"ask_first": True}, True, False), ({}, True, False), ({"ask_first": None}, True, False),
+    ({"ask_first": False}, True, True), ({"ask_first": True}, False, True),
+])
+def test_a_start_nobody_pressed_is_judged_by_the_version_that_would_run(monkeypatch, tmp_path, ask_first, auto, runs):
+    """The check can bring a newer version that cannot be undone while "Auto approve" waits: that needs the person's press."""
+    from handlers import my_workflows as mw
+
+    app, checking, go, order = _app_with_a_slow_check(monkeypatch, tmp_path)
+    flow = {"workspace_id": "w", "skill": "s", "name": "Pay", "ask_first": False}
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [flow])
+    monkeypatch.setattr(cr, "download", lambda *a: (checking.set(), go.wait(10), flow.pop("ask_first"), flow.update(ask_first)))
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: True)
+    check = threading.Thread(target=app.cmd_my_workflows, args=({"refresh": True}, "1"))
+    check.start()
+    assert checking.wait(5)
+    results = {}
+    run = _in_background(app, results, "log-a", auto=auto)
+    _until(lambda: "log-a" in mw._WAITING)
+    go.set()
+    run.join(5), check.join(5)
+    assert (order == ["run"]) is runs
+    assert results["log-a"]["ok"] if runs else results["log-a"] == "needs_press"
+    assert not mw._LOCK.locked() and not mw._ACTIVE
+
+
+def test_a_new_computer_gets_no_bell_for_what_its_first_download_brings(monkeypatch, tmp_path):
+    """The list on this computer shows before the download: remembering that empty list made every workflow "new"."""
+    from conxa_compile import notices, own_copies
+    from handlers.my_workflows import MyWorkflowsMixin
+
+    installed = []
+    (tmp_path / "data").mkdir()
+    monkeypatch.setattr(notices.settings, "data_dir", tmp_path / "skill")
+    monkeypatch.setattr(own_copies, "skills", lambda: set())
+    monkeypatch.setattr(cr, "home", lambda: tmp_path)
+    monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
+    monkeypatch.setattr(cr, "sign_in", lambda *a: None)
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: True)
+    monkeypatch.setattr(cr, "download", lambda *a: installed.append({"workspace_id": "w", "skill": f"s{len(installed)}", "name": "Pay"}))
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: list(installed))
+    app = MyWorkflowsMixin()
+    app._cloud_json = lambda *a, **k: {}
+    app.cmd_my_workflows({}, "1")
+    app.cmd_my_workflows({"refresh": True}, "2")
+    assert notices.list_()["notices"] == []
+    app.cmd_my_workflows({"refresh": True}, "3")
+    assert [n["text"] for n in notices.list_()["notices"]] == ["Pay is ready to run."], "a later arrival still rings"

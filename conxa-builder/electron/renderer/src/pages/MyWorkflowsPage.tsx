@@ -31,12 +31,13 @@ export function useRunInChat() {
 
 /** What the admin shared with this person. Run opens a chat; the name opens list runs and schedules. */
 export function MyWorkflowsPage() {
-  // Opening the page checks for new workflows; the list on this computer shows if that fails.
+  // Opening the page checks for new workflows, which can take minutes; the list on this computer shows meanwhile (PG-06).
   const listQ = useQuery({ queryKey: KEY, queryFn: () => myWorkflows(true), staleTime: 5 * 60_000, retry: false })
+  const hereQ = useQuery({ queryKey: ['my-workflows-here'], queryFn: () => myWorkflows(false), enabled: !listQ.data, gcTime: 0, retry: false })
   const [q, setQ] = useState('')
   const runInChat = useRunInChat()
   const busy = listQ.isFetching
-  const workflows = listQ.data?.workflows ?? []
+  const workflows = (listQ.data ?? hereQ.data)?.workflows ?? []
   const problem = listQ.error
   const needle = q.trim().toLowerCase()
   // By name, so a workflow is found in the same place every visit (T-UX-04). Recent ones are under "Recent runs".
@@ -51,6 +52,7 @@ export function MyWorkflowsPage() {
           {problem ? errorMessage(problem, 'Your workflows could not be checked.') : listQ.data?.problem}
         </p>
       )}
+      {busy && workflows.length > 0 && <p role="status" className="text-xs text-[#8e8e8e]">Checking for new workflows…</p>}
       {workflows.length > 0 && (
         <Input aria-label="Search your workflows" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       )}

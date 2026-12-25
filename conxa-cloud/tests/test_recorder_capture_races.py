@@ -207,3 +207,21 @@ def test_a_box_the_sign_in_page_asks_is_answered_by_the_person(tmp_path, monkeyp
     assert _Site.answers == [str(accepted).lower()]
     assert sess.snapshot_events() == []  # a sign-in records nothing
     assert sess.auth_captured and (tmp_path / "state.json").is_file()
+
+
+def test_a_discarded_recording_closes_without_waiting_for_its_last_steps(tmp_path, monkeypatch):
+    """PG-12: Finish waits at least 5 s for late steps and then writes the video; Discard keeps neither."""
+    server, _port = _site_and_headless_browser(monkeypatch)
+    sess = RecordingSession(session_id="thrown-away", start_url=f"http://127.0.0.1:{server.server_address[1]}/", data_root=tmp_path)
+    monkeypatch.setattr(sess, "_final_drain_sync", lambda: pytest.fail("the last steps were waited for"))
+    try:
+        try:
+            asyncio.run(sess.start())
+        except Exception as exc:  # pragma: no cover - depends on the local browser install
+            pytest.skip(f"Chromium unavailable: {exc}")
+        asyncio.run(sess.stop(discard=True))
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert not sess.browser_open and not (tmp_path / "sessions" / "thrown-away" / "videos.json").exists()
+    assert not [e for e in sess.binding_errors if "video" in e or "start_error" in e], sess.binding_errors

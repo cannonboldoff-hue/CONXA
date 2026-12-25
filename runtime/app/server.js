@@ -2088,6 +2088,7 @@ async function _handleToolCall(name, args, extra) {
           runId: _runId,
           // The page height the workflow was recorded at, so a run sees the same page it was built on.
           viewportHeight: primary.entry.manifest?.environment?.viewport?.h,
+          locale: primary.entry.manifest?.environment?.locale, // used only without a window (PG-13)
           noPrompt: trigger === "scheduled", // nobody is there to sign in — report it, never open a window
           minimized: trigger === "scheduled", // a real window, but it never takes the person's focus
         });

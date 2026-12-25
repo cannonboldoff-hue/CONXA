@@ -21,8 +21,9 @@ export type RunAsk = { step_index: number; title: string; message: string; choic
 export type RunAnswer = { step_index: number; choice: string; fills?: Record<string, string> }
 
 /** `ask` means the run is paused on a popup until the person picks one of its choices. */
-export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer, logId?: string) =>
-  cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean; picture?: string }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId })
+/** ``auto``: nobody pressed Run for this one. Refused with `needs_press` when the version that would run now cannot be undone. */
+export const runMyWorkflow = (w: MyWorkflow, inputs: Record<string, string>, answer?: RunAnswer, logId?: string, auto?: boolean) =>
+  cmd<{ ok: boolean; message: string; reason?: string; ask?: RunAsk; popup_sent?: boolean; picture?: string }>('my_workflow_run', { workspace_id: w.workspace_id, skill: w.skill, inputs, answer, log_id: logId, auto })
 
 /** Event `{phase:'run_log', log_id, line}`: one plain line per step. Event `{phase:'run_detail', log_id, entry}`: step codes only. */
 export type PlainLogLine = { step: number; text: string; state: 'running' | 'done' | 'failed' | 'needs_you'; ts: number }

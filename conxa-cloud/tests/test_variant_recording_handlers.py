@@ -38,8 +38,8 @@ class _FakeSess:
     def start(self):
         return None
 
-    def stop(self):
-        return None
+    def stop(self, discard=False):
+        self.discarded = discard
 
     def snapshot_events(self):
         return self._events
@@ -153,6 +153,7 @@ def test_cancelling_a_normal_recording_still_clears_it(wf, monkeypatch):
     _Harness().cmd_cancel_recording({"session_id": "primary", "workflow_id": wf.id}, "rid")
 
     assert get_workflow(wf.id).session_id is None
+    assert sess.discarded, "a thrown-away recording is not finished like one that is kept (PG-12)"
 
 
 # ── BUILD-80: Stop hands over steps still on their way, and says when some were lost ─────────────────────────────

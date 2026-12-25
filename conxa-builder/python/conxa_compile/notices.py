@@ -76,10 +76,18 @@ def mark_read(ids: list[str] | None = None) -> dict[str, Any]:
     return list_()
 
 
+def _seen_path():
+    return settings.data_dir / "shell" / "seen_workflows.json"
+
+
+def seen_before() -> bool:
+    return _seen_path().is_file()
+
+
 def note_arrivals(flows: list[dict[str, Any]]) -> None:
     """Bell lines for what the company released to this person: a new workflow, or a new version of one they have.
     The first look only remembers what is there (nothing is "new" on a fresh install). Names only, never contents."""
-    path = settings.data_dir / "shell" / "seen_workflows.json"
+    path = _seen_path()
     now = {f"{f['workspace_id']}/{f['skill']}": (f.get("version") or "", f.get("name") or f["skill"], f["workspace_id"], f["skill"])
            for f in flows}
     try:

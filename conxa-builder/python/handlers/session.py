@@ -759,7 +759,7 @@ class SessionMixin:
         sess = _recorder_registry.get(session_id)
         is_variant = bool(getattr(sess, "variant_of", None))
         if sess is not None:
-            self._loop.run(sess.stop())
+            self._loop.run(sess.stop(discard=True))
             _recorder_registry.pop(session_id)
         with self._rec_lock:
             if self._active_recording == session_id:

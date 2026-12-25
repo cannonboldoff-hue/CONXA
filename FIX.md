@@ -2,6 +2,56 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**My workflows shows your list at once — 2026-12-26**
+The page could stay empty for minutes while Conxa checked for new workflows. Your list now appears straight away and the check goes on behind it. A task you start during the check waits for it, and you can stop it while it waits. If the check brings a newer version that can do something that cannot be undone, Conxa never starts it by itself: it waits for your press. Checked with tests only, not yet in the app.
+
+— 2026-12-26
+
+**Throwing a recording away no longer waits for its video — 2026-12-26**
+Pressing Discard first finished the whole video, which took about 50 seconds after ten quiet minutes and longer after more. Conxa now drops the video at once. Finish works as before.
+
+— 2026-12-26
+
+**Scheduled lists see websites the way your recording did — 2026-12-26**
+A scheduled list told websites no language, so some could refuse it, and dates could show the day first when your recording had the month first. It now uses the language of your recording. Not yet tried on a real scheduled list.
+
+— 2026-12-26
+
+**Values from an earlier test stay on your computer — 2026-12-26**
+After a failed test, the values you had used in the test before it were sent along with the workflow to your company's Conxa account. A file's full location could be among them. They now stay on your computer.
+
+— 2026-12-26
+
+**A task that opens a PDF no longer stops there — 2026-12-26**
+When a click opened a PDF in a new tab, the test stopped and said the browser was not at its normal size, though nothing was wrong. PDF tabs are now left out of that check, so the file can be saved. Checked with tests only, not yet on the real site.
+
+— 2026-12-26
+
+**Several buttons with the same name are told apart by their section — 2026-12-26**
+A customer page can have an "Add" button in every section, and a run stopped because it could not tell them apart. It now uses the section the button was recorded in. If that is not clear, it asks the person which section, and never guesses.
+
+— 2026-12-26
+
+**You can skip a step that is already done — 2026-12-26**
+When a side panel was already closed, the run only offered to open it again. It now also offers to skip that step and go on. This works when someone is watching, and only for that run.
+
+— 2026-12-26
+
+**A download that arrives late is no longer called a failure — 2026-12-26**
+A run could stop with "the result didn't appear" when the page was slow to answer a click, or when the list was refreshed just before it. If the file has arrived, that is now the proof. If the click was never made, the run looks for the item again.
+
+— 2026-12-26
+
+**A slow page no longer gets the same click twice — 2026-12-26**
+When a button went away for a moment and the page then answered slowly, Conxa could click it twice, or press a "click 3 times" button 5 times and call it done. Now it stops once a click may have sent something, and asks the person to check.
+
+— 2026-12-26
+
+**"Always the first row" now also saves that row's file — 2026-12-26**
+After opening the newest email, the task still looked for the old email's attachment by name and stopped. It now takes the attachment of the email it opened. If that email has no attachment, or more than one, the run stops instead of guessing.
+
+— 2026-12-26
+
 **A task that opens a PDF no longer stops there — 2026-12-26**
 When a click opened a PDF in a new tab, the test stopped and said the browser was not at its normal size, though nothing was wrong. PDF tabs are now left out of that check, so the file can be saved. Checked with tests only, not yet on the real site.
 

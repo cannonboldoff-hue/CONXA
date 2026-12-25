@@ -844,3 +844,27 @@ def test_a_cut_short_copy_never_writes_the_new_label(tmp_path: Path) -> None:
     with pytest.raises(SourceChangedWhileCopying):
         stage_runtime_payload(dest, runtime_dir, app_dir)
     assert _json.loads((dest / "version.json").read_text(encoding="utf-8"))["app_version"] == "old"
+
+
+def test_an_app_update_leaves_the_unchanged_engine_file_alone(tmp_path: Path, monkeypatch) -> None:
+    """PG-06: a fresh copy of the big engine file is scanned by Windows before it starts, on every update of the small one."""
+    from conxa_compile import conxa_runtime
+
+    mk = TestStageRuntimePayload()
+    runtime_dir = mk._make_runtime_dir(tmp_path / "deps")
+    dest = tmp_path / "out"
+    dest.mkdir()
+    copied: list[str] = []
+    real = shutil.copy2
+    monkeypatch.setattr(conxa_runtime.shutil, "copy2", lambda s, d, **k: (copied.append(Path(s).name), real(s, d, **k))[1])
+    exe = lambda: copied.count("conxa-runtime.exe")  # noqa: E731
+    conxa_runtime.stage_runtime_payload(dest, runtime_dir, mk._make_app_dir(tmp_path / "deps", "app-v1"))
+    conxa_runtime.stage_runtime_payload(dest, runtime_dir, mk._make_app_dir(tmp_path / "deps", "app-v2"))
+    assert exe() == 1 and (dest / "conxa-app" / "current").resolve().name == "app-v2"
+
+    newer = mk._make_runtime_dir(tmp_path / "deps", "runtime-v2")   # same size, another build
+    os.utime(newer / "conxa-runtime.exe", (1, 1))
+    conxa_runtime.stage_runtime_payload(dest, newer, mk._make_app_dir(tmp_path / "deps", "app-v2"))
+    (dest / "conxa-runtime.exe").write_bytes(b"ex")                  # a copy that was cut short
+    conxa_runtime.stage_runtime_payload(dest, newer, mk._make_app_dir(tmp_path / "deps", "app-v2"))
+    assert exe() == 3 and (dest / "conxa-runtime.exe").read_bytes() == b"exe"

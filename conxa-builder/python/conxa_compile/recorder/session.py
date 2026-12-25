@@ -514,6 +514,7 @@ class RecordingSession:
     _thread: threading.Thread | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _stop_requested: threading.Event = field(default_factory=threading.Event)
+    _discard: bool = False  # stop(discard=True): nothing of this recording is kept
     _startup_done: threading.Event = field(default_factory=threading.Event)
     _startup_error: str = ""
     _seq: int = 0
@@ -893,7 +894,7 @@ class RecordingSession:
         A videos.json alongside them maps tab_id -> {file, start_wall_ms} for frame_extractor.py
         to pick the right video per event (see RecordedEvent.tab.id).
         """
-        if self.auth_mode:
+        if self.auth_mode or (self._discard and not self.embedded):
             return
         session_dir = self.data_root / "sessions" / self.session_id
         if not session_dir.is_dir():
@@ -3968,14 +3969,15 @@ class RecordingSession:
                     src_page=src_page,
                 )
 
-            self._final_drain_sync()
-            self._save_final_page_sync()
-            self._autosave_storage_state_sync(force=True)
+            if not self._discard:
+                self._final_drain_sync()
+                self._save_final_page_sync()
+                self._autosave_storage_state_sync(force=True)
         except Exception as exc:  # noqa: BLE001
             self._startup_error = format_startup_error(exc)
             self.binding_errors.append(f"start_error: {exc!s}")
             self._startup_done.set()
-            if self.browser_open and self._materialized_or_queued():
+            if self.browser_open and not self._discard and self._materialized_or_queued():
                 try:
                     self._final_drain_sync()   # the error must not cost the steps already taken
                 except Exception as drain_exc:  # noqa: BLE001
@@ -4007,7 +4009,7 @@ class RecordingSession:
         bridge_states = self._bridge_states_sync(flush=True)
         barrier_ok = self._bridges_settled(bridge_states)
         barrier_polled_at = time.monotonic()
-        while True:
+        while not self._discard:
             for page in self._open_pages_sync():
                 try:
                     self._ensure_bridge_installed_sync(page)
@@ -4039,7 +4041,12 @@ class RecordingSession:
         session_dir.mkdir(parents=True, exist_ok=True)
         self._write_diagnostics_sync(session_dir)
 
-    async def stop(self) -> None:
+    async def stop(self, *, discard: bool = False) -> None:
+        """``discard``: the recording is thrown away, so its last steps and its video are not waited for or written."""
+        if discard:
+            self._discard = True
+            for rec in list(self._screencasts.values()):
+                rec.discard()
         self._stop_requested.set()
         if self._thread and self._thread.is_alive():
             # Teardown flushes every tab's video and writes videos.json; the understand step reads

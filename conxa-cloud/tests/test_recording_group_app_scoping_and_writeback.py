@@ -46,7 +46,7 @@ class _FakeSess:
     def start(self):
         return None
 
-    def stop(self):
+    def stop(self, discard=False):
         return None
 
     def snapshot_events(self):

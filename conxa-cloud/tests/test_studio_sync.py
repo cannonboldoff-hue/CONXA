@@ -20,7 +20,7 @@ from app.main import app
 from app.services import access, s3_presign
 from app.services.saas import upsert_billing
 from handlers.protocol import _CommandError
-from services.studio_sync import StudioSync, local_bundles, merge_log
+from services.studio_sync import StudioSync, _workflow_files, local_bundles, merge_log
 
 client = TestClient(app)
 ORG = "org_sync"
@@ -114,6 +114,34 @@ def _make_workflow(world: World, group_id: str = "", signed_off: bool = True) ->
     _grant(world, group.id, {"sam@x.test": ALL, "kim@x.test": ALL})
     world.on("a")
     return workflow.id, group.id
+
+
+def test_the_values_of_the_test_before_a_failed_one_stay_on_this_computer_too(world):
+    """PG-34: after a failed test the values of the one before it, a file's full path among them, went to the cloud."""
+    wid, _gid = _make_workflow(world)
+    workflow = get_workflow(wid)
+    workflow.last_test_status, workflow.passed_before = "failed", {"at": 5.0, "inputs": {"file": "C:/Users/sam/pay.pdf"}}
+    save_workflow(workflow)
+    sent = _workflow_files(get_workflow(wid))["workflow.json"].decode()
+    assert "pay.pdf" not in sent and json.loads(sent)["passed_before"] == {"at": 5.0}
+    assert get_workflow(wid).passed_before["inputs"], "this computer keeps them"
+
+
+def test_a_change_from_another_computer_does_not_lose_the_values_of_the_test_before(world):
+    """They never travel, so a pull puts this computer's own back, only for the very same test."""
+    wid, _gid = _make_workflow(world)
+    before = {"at": 5.0, "inputs": {"file": "C:/Users/sam/pay.pdf"}}
+    save_workflow(get_workflow(wid).model_copy(update={"last_test_status": "failed", "passed_before": before}))
+    world.sync("a")
+    for at, kept in ((5.0, before), (9.0, {"at": 9.0})):
+        world.sync("b", "kim@x.test")
+        world.on("b")
+        there = get_workflow(wid)
+        save_workflow(there.model_copy(update={"name": f"Quote {at}", "passed_before": {**there.passed_before, "at": at}}))
+        world.sync("b", "kim@x.test")
+        world.sync("a")
+        world.on("a")
+        assert get_workflow(wid).name == f"Quote {at}" and get_workflow(wid).passed_before == kept
 
 
 def test_second_computer_gets_the_work_but_never_video_sign_ins_or_test_values(world):

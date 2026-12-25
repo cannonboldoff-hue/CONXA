@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { markRun } from '@/lib/runMarks'
 import { holdsTurn } from '@/lib/runQueue'
 import { setRunOrigin, useBrowserStore } from '@/store/browserStore'
-import type { BackendEvent } from '@/lib/ipc'
+import { CmdError, type BackendEvent } from '@/lib/ipc'
 import { runMyWorkflow, stopMyWorkflow } from '@/api/myWorkflowsApi'
 import { isStructuralLine, settleLines, upsertLine, type RunLine } from '@/lib/runLog'
 import type { MyWorkflow, RunAnswer, RunAsk } from '@/api/myWorkflowsApi'
@@ -12,7 +12,8 @@ export type RunResult = { ok: boolean; message: string; reason?: string; ask?: R
 /** The one run the person started from My workflows or Chat on this computer, until they press Done. */
 /** ``onReplaced``: a run that did not work is about to leave the screen for another one, so its chat keeps a line about it. */
 /** ``path``: the page the card is on; the run's browser belongs there, wherever the person is when it opens (UX-57). */
-type ChatCard = { itemId: string; path?: string; onSuccess: (result: RunResult) => void; onReplaced?: (result: RunResult) => void }
+/** ``onNeedsPress``: given only for a start nobody pressed. The version there now cannot be undone, so nothing ran and the card waits for the person's press. */
+type ChatCard = { itemId: string; path?: string; onSuccess: (result: RunResult) => void; onReplaced?: (result: RunResult) => void; onNeedsPress?: (message: string) => void }
 
 export type ActiveRun = {
   logId: string
@@ -46,9 +47,9 @@ type Store = {
   onEvent: (ev: BackendEvent) => void
 }
 
-async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkflow, inputs: Record<string, string>, logId: string, answer?: RunAnswer) {
+async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkflow, inputs: Record<string, string>, logId: string, answer?: RunAnswer, auto?: boolean) {
   try {
-    const result = await runMyWorkflow(w, inputs, answer, logId)
+    const result = await runMyWorkflow(w, inputs, answer, logId, auto)
     set((s) => (s.active?.logId !== logId ? {} : {
       active: { ...s.active, status: 'finished', result, popupSent: s.active.popupSent || result.popup_sent, lines: settleLines(s.active.lines, result.ask ? 'needs_you' : result.ok ? 'done' : 'failed') },
     }))
@@ -57,6 +58,13 @@ async function drive(set: (fn: (s: Store) => Partial<Store>) => void, w: MyWorkf
     if (result.ok && !result.ask && now?.logId === logId) now.chat?.onSuccess(result)
   } catch (e) {
     const message = e instanceof Error ? e.message : 'This run could not start.'
+    const chat = useRunStore.getState().active?.logId === logId ? useRunStore.getState().active?.chat : undefined
+    if (chat?.onNeedsPress && e instanceof CmdError && e.code === 'needs_press') {
+      markRun(chat.itemId, null)
+      chat.onNeedsPress(message)   // before the run is cleared: that lets waiting lines go on
+      set((s) => (s.active?.logId === logId ? { active: null } : {}))
+      return
+    }
     set((s) => (s.active?.logId !== logId ? {} : {
       active: { ...s.active, status: 'finished', result: { ok: false, message }, lines: settleLines(s.active.lines, 'failed') },
     }))
@@ -72,7 +80,7 @@ export const useRunStore = create<Store>((set, get) => ({
     const logId = crypto.randomUUID()
     set({ active: { logId, workflow, inputs, lines: [], details: [], segment: 0, status: 'running', chat } })
     if (chat) markRun(chat.itemId, 'started')
-    await drive(set, workflow, inputs, logId)
+    await drive(set, workflow, inputs, logId, undefined, Boolean(chat?.onNeedsPress))
   },
   answer: async (answer) => {
     const a = get().active

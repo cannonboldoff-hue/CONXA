@@ -87,6 +87,8 @@ def _workflow_files(workflow: Any) -> dict[str, bytes]:
     record = workflow.model_dump(mode="json")
     for key in _LOCAL_WORKFLOW_FIELDS:
         record.pop(key, None)
+    if record.get("passed_before"):   # it keeps a copy of last_test_inputs, which stay on this computer (PG-34)
+        record["passed_before"].pop("inputs", None)
     record["group_id"] = attribution.cloud_group_id(workflow.group_id)
     files = {"workflow.json": _canonical(record)}
     if workflow.skill_id:
@@ -195,6 +197,9 @@ def _apply_workflow(ident: str, files: dict[str, bytes]) -> None:
     record["workspace_id"] = current.workspace_id if current else LOCAL_WORKSPACE_ID
     record["owner_user_id"] = current.owner_user_id if current else "local"
     record["last_test_inputs"] = current.last_test_inputs if current else {}
+    mine = current.passed_before if current else None
+    if mine and record.get("passed_before") and record["passed_before"].get("at") == mine.get("at"):
+        record["passed_before"]["inputs"] = mine.get("inputs")   # left behind on the way up (PG-34)
     for key in ("session_id", "skill_id"):
         if record.get(key):
             _safe_ident(str(record[key]))

@@ -211,6 +211,14 @@ def _ensure_junction(link_path: Path, target: Path) -> bool:
         return False
 
 
+def _same_copy(source: Path, copy: Path) -> bool:
+    try:
+        a, b = source.stat(), copy.stat()
+    except OSError:
+        return False
+    return (a.st_size, a.st_mtime_ns) == (b.st_size, b.st_mtime_ns)
+
+
 def stage_runtime_payload(
     dest: Path,
     runtime_dir: Path,
@@ -235,8 +243,11 @@ def stage_runtime_payload(
             "Run dependency bootstrap first."
         )
     exe_name = exe.name
-    _info(f"Staging {exe_name} from {exe}")
-    shutil.copy2(exe, dest / exe_name)
+    # Left in place when it is the same file (copy2 sets the time last, so a cut-short copy never matches): Windows scans a
+    # new copy of this 109 MB file before it starts, 5 to 9 s instead of 0.2, and most updates only change the app layer (PG-06).
+    if not _same_copy(exe, dest / exe_name):
+        _info(f"Staging {exe_name} from {exe}")
+        shutil.copy2(exe, dest / exe_name)
     if not exe.is_file() or exe.stat().st_size != (dest / exe_name).stat().st_size:
         # A local build (build-runtime-local.ps1) was still writing it, or replaced it, while it was copied.
         raise SourceChangedWhileCopying(f"{runtime_dir} changed while it was being copied")

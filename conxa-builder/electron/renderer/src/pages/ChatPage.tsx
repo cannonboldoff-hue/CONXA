@@ -109,7 +109,7 @@ export function ChatPage() {
       if (!flow || taken()) return
       // Another run is going: this one waits its turn and says so, instead of staying a card that did nothing (BUG-39).
       if (holdsTurn(useRunStore.getState().active)) useRunQueue.getState().begin(itemId, chatId, [{ workflow: flow, inputs: values, askFirst: false }])
-      else startChatRun(qc, chatId, itemId, flow, values)
+      else startChatRun(qc, chatId, itemId, flow, values, (message) => toast(message))
     } finally {
       releaseRequest(itemId)
     }

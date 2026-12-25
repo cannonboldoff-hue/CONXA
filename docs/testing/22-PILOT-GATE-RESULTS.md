@@ -318,6 +318,48 @@ Cause: "Always the first row" changed only the click on the row. The next click 
 Fix: the answer also lets a later click follow the new file's name ("Download attachment", any file name) when the recording shows three things: the row showed the file's name, the button is named after that file, and that very file came straight from the click. None, or several (a mail with two attachments), stops the run.
 Not covered: any other step named after the old item still looks for it and stops. A workflow that already has the answer needs "Build again".
 
+## Batch D fixes (2026-12-26): PG-05, PG-06, PG-12, PG-13, PG-34
+
+In code and tests only. Nothing below was tried in the app: it needs a restart. Tests: `test_computer_runtime.py`, `test_conxa_runtime.py`, `test_screencast_video.py`, `test_recorder_capture_races.py`, `test_studio_sync.py`, `runtime/test/unit/test_headless_language.js`.
+
+**PG-06 (fixed; how long the check itself takes on a cold start is only partly explained).**
+Evidence, dev account, 134 installed workflows:
+
+| Part | Measured |
+|---|---|
+| Reading the list on this computer | 0.1 s (0.5 s the first time) |
+| First start of a freshly copied engine file (109 MB) | 8.6 s and 4.8 s |
+| Starting the same file again | 0.15 s |
+| Engine start to "workflows indexed", from the 25 December log, app just started | 12, 17 and 60 s |
+| The same, app already warm | 0.5 to 0.9 s |
+
+Cause: the number of workflows is not the reason. The page showed nothing until a whole chain had ended: copy the engine if it changed, sign the computer in, download, start the scheduler. The log fits: in both S1 runs the scheduler came up and the run began 5 to 9 s later. A run pressed during that chain was refused with "Another workflow is running", though none was. Each update of the small engine part also copied the big unchanged file again, and a fresh copy starts slowly (most likely the virus scan).
+Fix: the list on this computer shows at once, with "Checking for new workflows…" above it. One run started meanwhile waits for the check instead of being refused; a second one, a schedule or a sign-in is refused as before. The big file is copied only when it changed.
+After review (same day): Stop ends a run that is still waiting. A start nobody pressed ("Auto approve", or a line going on by itself) is judged again by the version that is there after the check: unless every step of it can be undone, it is not run and the card waits for the person's press. The scheduler is started inside the check again, so two starts can never overlap. A new computer gets no bell for what its first download brings.
+Not explained: about five of the seven minutes on 25 December left no line in any log (07:26:15 to 07:31:10 UTC). A run still waits for the check, so on a very slow start it can still begin late.
+
+**PG-12 (fixed).**
+Evidence: a video holds 25 pictures a second, and the time since the last change on the page is written out only when recording ends. Ending after 10 s, 1 min and 10 min of a still page took 1.1, 5.1 and 48.8 s. An hour would pass the 5 minute limit and end in "still finishing", which is the "stuck". Finish also waits at least 5 s for late steps. Discard did all of it.
+Fix: Discard waits for no late steps, saves no last page and drops the video at once, even when the browser was closed by hand and the video is already being written. Finish is unchanged. A 20 s recording in a plain browser window: 9.4 s before, 3.7 s now (what is left is the browser closing). Not timed in the app's own panel.
+Not covered: Finish after a long still page is as slow as before.
+
+**PG-13 (fixed for runs without a window).**
+Evidence, headless Chromium on this computer: no language list at all, language `en-GB`, 3 December shown as `03/12/2026`. A visible window: `en-US,en;q=0.9` and `12/3/2026`.
+Fix: a browser without a window gets the language the workflow was recorded in (en-US when an older workflow does not say), with the same fallbacks the app's panel sends. Dates and numbers follow it. One browser is never shared by workflows recorded in different languages. The hidden "still signed in?" check gets the list too.
+Not checked: odoo.com itself, a real scheduled list, the nightly check.
+
+**PG-05 (not fixed: could not be confirmed here).** Whether a scheduled run takes the keyboard needs a real scheduled run on a computer in use. Options:
+- (A) Minimize the window again after its page is made. Risk: a minimized page may stop drawing, and steps that wait for drawing would then fail. Needs a full check of the run suite in that state.
+- (B) Open it off the screen, and bring it back when a sign-in is needed. The page keeps drawing. Risk: it may still take the keyboard when it opens.
+- (C) Leave the window as it is and change the words that say it is minimized.
+Recommended: measure one real scheduled run first, then B if it takes the keyboard, otherwise C.
+
+**PG-34 (one leak closed, the rest left).** Not small: a path can reach the conversation from the test card, the pause card, a value taken from chat, and possibly the words of a failed step. The first two need the name turned back into a path when the test starts.
+Found and fixed on the way: the values of the last test are kept off the cloud, but after a failed test a copy of the ones before it was sent. That copy now leaves its values behind, and a change pulled from another computer puts this computer's own values back when it is the same test.
+Plan for the rest: keep the name on both cards; at the start of a test, a name that equals the last value's name means that last path (it is on this computer only); clean paths out of failure messages in one place.
+
+**Found on the way, not fixed:** the height a workflow was recorded at never reaches the browser. The run asks for it, but two calls in `browser.js` (`getCachedBrowser`, `getAuthContext`) do not pass it on, so a scheduled run always sees a page 720 high.
+
 ## PG-11 and PG-12 quick checks (2026-12-25, 0547b30a)
 
 - PG-11: `https://www.odoo.com/` opened in a recording window in one load (title "Open Source ERP and CRM | Odoo").

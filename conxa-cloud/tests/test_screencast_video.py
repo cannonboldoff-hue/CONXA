@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import socket
+import threading
 import time
 
 import pytest
@@ -183,3 +184,28 @@ def test_records_a_page_with_frames_on_the_wall_clock(tmp_path) -> None:
     assert Image.open(after).size == (1280, 720)
     r, _, b = Image.open(after).convert("RGB").getpixel((640, 360))
     assert b > 200 and r < 60
+
+
+def test_a_discarded_video_does_not_write_out_the_idle_time(tmp_path) -> None:
+    """PG-12: an hour with nothing new on the page is 90,000 frames, minutes of encoding, all for a file nobody keeps."""
+    ffmpeg = _find_ffmpeg()
+    if not ffmpeg:
+        pytest.skip("ffmpeg not available")
+    video = sv.ScreencastVideo("ws://unused", tmp_path / "recording.webm", ffmpeg)
+    video.start_wall_ms = int((time.time() - 3600) * 1000)
+    video._write(_jpeg((1280, 720), (1280, 720)), 1.0, time.time() - 3599)
+    failed: list[Exception] = []
+
+    def _stop() -> None:
+        try:
+            video.stop()
+        except Exception as exc:  # noqa: BLE001
+            failed.append(exc)
+
+    finishing = threading.Thread(target=_stop, daemon=True)
+    finishing.start()
+    time.sleep(0.5)  # the padding has begun, as when the browser was closed by hand before Discard
+    video.discard()
+    finishing.join(timeout=5)
+    assert not finishing.is_alive() and video._ff.wait(timeout=5) is not None
+    assert video.frames_written < 90_000

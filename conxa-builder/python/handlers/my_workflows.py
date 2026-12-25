@@ -17,11 +17,38 @@ from handlers.protocol import _CommandError, _emit_event, _safe_id
 _LOCK = threading.Lock()
 # Set while a sign-in window holds the lock, so a busy answer says what to finish (BUG-23).
 _SIGN_IN_OPEN = threading.Event()
+# Set while the check for new workflows holds the lock. It ends by itself, so a run started meanwhile waits for it (PG-06).
+_CHECKING = threading.Event()
+# The one run waiting for that check, by log id. Whoever pops it decides: the run starts it, or Stop ends it.
+_WAITING: dict[str, bool] = {}
+_WAIT_TURN = threading.Lock()
 
 
 def _busy(default: str) -> str:
     return ("Conxa is waiting for you to sign in. Finish it or close the sign-in window, then try again."
             if _SIGN_IN_OPEN.is_set() else default)
+
+
+def _take_lock(log_id: str) -> str:
+    """The lock now, or when the check for new workflows has finished: "ok". "busy" when a run or a sign-in has it, or
+    another run already waits (two presses never become two runs). "stopped" when the person pressed Stop meanwhile."""
+    if not _WAIT_TURN.acquire(blocking=False):
+        return "busy"
+    _WAITING[log_id] = True
+    try:
+        while not _LOCK.acquire(blocking=False):
+            if log_id not in _WAITING:
+                return "stopped"
+            if not _CHECKING.is_set():
+                return "busy"
+            time.sleep(0.05)
+        if _WAITING.pop(log_id, None) is None:
+            _LOCK.release()
+            return "stopped"
+        return "ok"
+    finally:
+        _WAITING.pop(log_id, None)
+        _WAIT_TURN.release()
 
 
 _ARRIVAL_CRON = "*/5 * * * *"
@@ -55,7 +82,7 @@ class MyWorkflowsMixin:
     def cmd_my_workflows(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The installed list. ``refresh`` signs this computer in and downloads first."""
         from conxa_compile import computer_runtime as cr
-        from conxa_compile import own_copies
+        from conxa_compile import notices, own_copies
 
         problem = ""
         try:
@@ -63,6 +90,7 @@ class MyWorkflowsMixin:
             if payload.get("refresh") and not _LOCK.acquire(blocking=False):
                 problem = "Conxa is busy with a run right now. Press Sync again when it finishes."   # never a silent skip (UX-03)
             elif payload.get("refresh"):
+                _CHECKING.set()
                 try:
                     conxa_dir, data_dir = cr.prepare()
                     try:
@@ -75,11 +103,14 @@ class MyWorkflowsMixin:
                     if (data_dir / "scheduler").is_dir():
                         cr.start_scheduler(conxa_dir, data_dir)
                 finally:
-                    _LOCK.release()
+                    _LOCK.release()     # before the flag: a waiting run must not see a held lock and no check
+                    _CHECKING.clear()
         except cr.ComputerRuntimeError as exc:
             problem = str(exc)
         flows = cr.installed_workflows(conxa_dir)
-        if not problem:  # an empty list after a failed sync is not "everything was taken away"
+        # An empty list after a failed sync is not "everything was taken away". Before the first download there is nothing
+        # to compare with: remembering that list would ring for every workflow the download brings.
+        if not problem and (payload.get("refresh") or notices.seen_before()):
             mine = own_copies.skills()  # your own approval is not news
             self._note_arrivals([f for f in flows if f["skill"] not in mine])
         return {"workflows": flows, "problem": problem}
@@ -111,7 +142,10 @@ class MyWorkflowsMixin:
         typed = raw.get("fills") if isinstance(raw, dict) and isinstance(raw.get("fills"), dict) else None
         fills = {str(k): str(v)[:500] for k, v in typed.items()} if typed else None
         log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
-        if not _LOCK.acquire(blocking=False):
+        turn = _take_lock(log_id)
+        if turn == "stopped":
+            return {"ok": False, "message": "You stopped this run."}
+        if turn == "busy":
             raise _CommandError("busy", _busy("Another workflow is running. Wait for it to finish."))
         sink = None
         try:
@@ -121,6 +155,9 @@ class MyWorkflowsMixin:
             if found is None:
                 self._audit_run("run_finished", skill=skill, result="failed", reason="not_available", kind="not_available")
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
+            if payload.get("auto") and found.get("ask_first") is not False:
+                # "Auto approve" judged the version it saw; this one may be newer. The person presses for it.
+                raise _CommandError("needs_press", f"{found['name']} can do something that cannot be undone, so press Run now yourself.")
             started = time.time()
             if answer is None:  # an answer to a question continues a run that already started
                 self._audit_run("run_started", skill=skill, trigger="chat" if log_id else "manual")
@@ -258,7 +295,10 @@ class MyWorkflowsMixin:
 
     def cmd_my_workflow_stop(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Ask the engine to end the run that is showing. Safe to call when nothing is running."""
-        active = _ACTIVE.get(_safe_id(payload.get("log_id"), "log_id"))
+        log_id = _safe_id(payload.get("log_id"), "log_id")
+        if _WAITING.pop(log_id, None):   # it had not started yet, and now never will
+            return {"stopped": True}
+        active = _ACTIVE.get(log_id)
         if not active or not active.get("run_id"):
             return {"stopped": False}
         try:

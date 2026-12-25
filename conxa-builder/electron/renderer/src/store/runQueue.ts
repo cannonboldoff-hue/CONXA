@@ -86,7 +86,12 @@ function pump(itemId: string) {
     patch(itemId, (x) => mark(x, index, { state: 'done' }))
     pump(itemId)
   }
-  void useRunStore.getState().start(item.workflow, item.inputs, { itemId, onSuccess: (r) => void onSuccess(r) })
+  void useRunStore.getState().start(item.workflow, item.inputs, {
+    itemId,
+    onSuccess: (r) => void onSuccess(r),
+    // Judged as safe to start by itself, but the version there now is not: this item waits for its own press.
+    ...(item.askFirst ? {} : { onNeedsPress: () => patch(itemId, (x) => mark(x, index, { state: 'waiting', askFirst: true, pressed: false })) }),
+  })
 }
 
 async function finish(itemId: string) {

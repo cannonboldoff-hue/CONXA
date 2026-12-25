@@ -109,6 +109,7 @@ class ScreencastVideo:
         self._last: tuple[bytes, float, int, int] | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        self._discarded = False
         self._ws = None
         self._ff: subprocess.Popen | None = None
         self._thread: threading.Thread | None = None
@@ -183,7 +184,7 @@ class ScreencastVideo:
         return max(0, math.ceil((ts_s * 1000 - self.start_wall_ms) / 1000 * FPS))
 
     def _emit(self, buf: bytes, fraction: float, count: int, height: int = HEIGHT) -> None:
-        if count <= 0:
+        if count <= 0 or self._discarded:
             return
         if self._ff is None:
             # ffmpeg's crop and output size are fixed per run, so it starts with the first picture it will get.
@@ -197,6 +198,8 @@ class ScreencastVideo:
             buf = reshape(buf, fraction, self._base, height, self._base_h)
             self.frames_reshaped += 1
         for _ in range(count):
+            if self._discarded:
+                return
             self._ff.stdin.write(buf)
         self.frames_written += count
 
@@ -213,6 +216,14 @@ class ScreencastVideo:
                 elif n < last_n:
                     n = last_n  # late frame: replaces the pending one, the clock stays monotonic
             self._last = (buf, fraction, n, height)
+
+    def discard(self) -> None:
+        """Drop the video of a recording being thrown away, from any thread, even while stop() is padding it: writing out
+        ten idle minutes takes about 50 s (PG-12). stop() then fails fast and still closes the connection."""
+        self._discarded = True
+        self._stop.set()
+        if self._ff is not None:
+            self._ff.kill()
 
     def stop(self) -> dict:
         """Stop capturing, pad the video to now, and return {path, start_wall_ms, width, height}

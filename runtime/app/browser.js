@@ -101,7 +101,7 @@ const STEALTH_CONTEXT_OPTIONS = {
     ? "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
   viewport: RUN_VIEWPORT,
-  // No `locale`: Playwright would then send that one bare language, which some sites refuse (PG-11). The browser's own is right.
+  // No `locale`: Playwright would then send that one bare language, which some sites refuse (PG-11). A visible window's own is right; one without a window is given its list in _buildExecContext.
   timezoneId: "America/New_York",
 };
 
@@ -722,8 +722,11 @@ function _sessionKey(workspace_id, opts, headless) {
   const host = !headless && opts.runId && hostBrowser.endpoint() ? `::host:${opts.runId}` : "";
   // A browser checked for fewer apps is never reused for a workflow that needs more.
   const apps = Array.isArray(opts.visitedAppIds) ? `::${[...opts.visitedAppIds].sort().join(",")}` : "";
-  return `${workspace_id}::${opts.groupId || ""}::${sessionBucket.bucketOf(opts.bucket)}::${headless ? "h" : "w"}${host}${apps}`;
+  return `${workspace_id}::${opts.groupId || ""}::${sessionBucket.bucketOf(opts.bucket)}::${headless ? `h:${_headlessLocale(opts)}` : "w"}${host}${apps}`;
 }
+
+// The language the workflow was recorded in; en-US when an older workflow does not say.
+const _headlessLocale = (opts) => (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(opts.locale || "") ? opts.locale : "en-US");
 
 // Registers a new Chromium (or Execute view) for `key`, seeded with `stored`. Reuses a parked one if
 // there is one; refuses (-> { refused, message }) when every slot is leased. The session object
@@ -799,7 +802,7 @@ async function getCachedBrowser(workspace_id, authManager, opts = {}) {
   if (hit) return { ..._sessionResult(hit.session, hit.id), cached: true };
   const result = await getAuthContext(workspace_id, authManager, {
     headless, logFn: opts.logFn, groupId: opts.groupId, runId: opts.runId, noPrompt: opts.noPrompt, minimized: opts.minimized,
-    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket,
+    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket, locale: opts.locale,
   });
   // authPending / refused mean no browser was handed out — nothing to lease.
   return { ...result, cached: false, leaseKey: result.leaseKey || null };
@@ -1267,12 +1270,20 @@ async function _buildExecContext(stored, headless = false, opts = {}) {
       if (opts.logFn) opts.logFn("warn", "host_browser_fallback", { run_id: opts.runId, error: e.message });
     }
   }
+  // Without a window Chromium names no languages, which some sites refuse, and writes dates this computer's way (PG-13).
+  // The list is the one the app's panel sends (browser_panel.js); `--lang` makes the page's own dates and language match.
+  const locale = headless ? _headlessLocale(opts) : "";
+  const languages = [...new Set([locale, locale.split("-")[0], "en-US", "en"])].map((l, i) => (i ? `${l};q=0.${10 - i}` : l)).join(",");
   const browser = await chromium.launch({
     headless,
     // A scheduled run's window opens minimized: it is a real window (a person can sign in on it) but never takes focus.
-    args: ["--disable-blink-features=AutomationControlled", ...(opts.minimized && !headless ? ["--start-minimized"] : [])],
+    args: ["--disable-blink-features=AutomationControlled", ...(opts.minimized && !headless ? ["--start-minimized"] : []),
+      ...(headless ? [`--lang=${locale}`] : [])],
   });
-  const context = await browser.newContext({ storageState: stored, acceptDownloads: true, viewport });
+  const context = await browser.newContext({
+    storageState: stored, acceptDownloads: true, viewport,
+    ...(headless ? { extraHTTPHeaders: { "Accept-Language": languages } } : {}),
+  });
   return { browser, context };
 }
 
@@ -1911,7 +1922,7 @@ async function getAuthContext(workspace_id, authManager, opts = {}) {
   const only = opts.appId ? group.apps.filter((a) => a.id === opts.appId) : null;
   return getGroupAuthContext(workspace_id, only && only.length ? { ...group, apps: only } : group, authManager, {
     headless, logFn, runId: opts.runId, authOnly: opts.authOnly, noPrompt: opts.noPrompt, minimized: opts.minimized,
-    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket, force: opts.force,
+    visitedAppIds: opts.visitedAppIds, bucket: opts.bucket, force: opts.force, locale: opts.locale,
   });
 }
 
