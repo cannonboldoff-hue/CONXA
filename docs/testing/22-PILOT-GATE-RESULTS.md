@@ -10,6 +10,18 @@ Cases and rules: `21-PILOT-GATE.md`. Every result below is a **dev rehearsal** (
 | S1 | 2026-12-25 | 4f8b53d3 (dev rehearsal, PG-03 retest) | **PASS**, focus never taken | Other app stayed in front for the whole run (no focus line in its log; 2 mouse lines of 2 px in the first 4 s); saved file byte-identical to a direct download (1,542,567 bytes, sha256 `d6fcb9bb…`); list ready in 2 s; no recovery or AI | |
 | S2 | 2026-12-25 | 4f8b53d3 (dev rehearsal) | **FAIL** (could not finish) | "Dates I give each time" was chosen; the chat then said no change could be prepared and both dates stayed fixed. Test "couldn't run". Never approved or run; no date range input, so the 3 inputs were not tried | PG-07 |
 | S2 | 2026-12-25 | 4f8b53d3 (dev rehearsal, second batch) | **FAIL** (no download possible); search part right 3/3 | Test stops at the PDF's new tab (PG-08). With the PDF steps removed by chat: 3 runs (Reliance, Infosys, Asian Paints, 3 date ranges) each showed the right company and dates on BSE | PG-08, PG-09, PG-10 |
+| S1 | 2026-12-25 | 0547b30a (dev rehearsal, PG-03 retest, batch 3) | **PASS**, focus never taken | Other app held the front window for the whole run (log: no change after READY), mouse never moved; saved file byte-identical to a direct download (1,542,569 bytes, sha256 `a3d34775…`); run 34 s; no recovery or AI | PG-14 (message) |
+
+**PG-14:** the S1 run saved the exact file, yet ends "Done, please check ... I couldn't confirm that "Click Complete NAV Report ..." finished." Seen in 2 of 2 runs. A person cannot tell this from a real problem.
+
+**PG-06 again:** in one of two tries, about 7 minutes passed between starting the script and the run beginning (the run itself took 42 s). The other try had the list ready in 3 s.
+| S3 | 2026-12-25 | 0547b30a (dev rehearsal) | **FAIL**; run 2 of the second draft saved the older mail's file (possible **WRONG**, owner to judge) | See "S3: latest mail attachment". Draft 1 runs: 1 failed, 2 stopped, 3 stopped. Draft 2: run 1 failed, run 2 old file, run 3 asked twice then failed | PG-15 to PG-19 |
+| S4 | 2026-12-25 | 0547b30a (dev rehearsal) | **PASS** | 3 runs by the run card and 1 from chat; each asked "Yes, go ahead" (recorded answer) and each answer is on the form's Responses page exactly once; chat showed a card with both values filled and did not press Run (Auto approve on). Workflow `…20261225111028`, script `tools/pilot/S4.mjs`; responses deleted | |
+| S2 | 2026-12-25 | 0547b30a (dev rehearsal, person-like answers) | **FAIL** (PG-08 again) | Workflow `…20261225112256`: recorded and built with "A range I give each time" style answers; the test stopped with "not at its normal size" at the PDF's new tab, window visible. The search part passed 3/3 in the earlier batch, so it was not repeated | PG-08 |
+| L1 | 2026-12-25 | 0547b30a (dev rehearsal) | **BLOCKED** | The OrangeHRM demo opens on its sign-in page and no saved sign-in exists for it; the tester does not type passwords. Owner: sign in to it under the Operations group, then run again | |
+| L3 | 2026-12-25 | 0547b30a (dev rehearsal) | **FAIL** (could not finish; nothing wrong written) | See "L3: service case". Test never passed; never approved or run, so the 3 inputs were not tried | PG-20 to PG-23 |
+| L2 | 2026-12-25 | 0547b30a (dev rehearsal, HubSpot free) | **FAIL** (test never passed; nothing wrong written) | See "L2: company, contact, deal". Never approved or run, so the 3 inputs were not tried | PG-24 to PG-26 |
+| L4 | 2026-12-25 | 0547b30a (dev rehearsal, HubSpot free) | **FAIL** (all five exports made, no file saved) | See "L4: five reports". Never approved or run | PG-27 to PG-29, PG-15 |
 
 ## S2: BSE announcements
 
@@ -157,3 +169,60 @@ Reported as PG-08; that number was already taken by the PDF tab, so it is filed 
 **Left as it is:** the hidden check "is this app still signed in?" uses a headless browser, which odoo.com already answered with 403 for other reasons. It may report "could not check" for such a site.
 
 **PG-13 (review of PG-11, 2026-12-25, not fixed): scheduled lists and the nightly check run headless with no locale**, so they send no language list (a site like odoo.com may still refuse them) and may show dates day-first while the recording showed month-first (`scheduled_list.py`, `scoreboard.py`, `attended=False`). Measured with a bare browser, not a real scheduled list. The `browser.js` comment about "the browser's own" language holds only for a visible window.
+
+## S3: latest mail attachment (Gmail)
+
+Script `tools/pilot/S3.mjs`; mail only between the two throwaway accounts (A, B from the second to the first; C first to itself), moved to the bin afterwards.
+
+Recorded both times: Starred then Inbox (wrong click), search typed, newest row opened, attachment downloaded. The recording saw the download.
+
+Draft 1 (`…20261225080405`): the script answered "Always this email" (not a person's answer). Draft 2 (`…20261225090442`): answered "Different every time".
+
+- **PG-15:** the sidebar click was saved as "Inbox 6334 unread". With 6333 unread the test and the first run stop and ask. A scheduled run would stop. The answer given in the test was not used by the first run.
+- **PG-16:** the attachment download click often starts no download (draft 1: first test, run 1; draft 2: run 1; a second try of the same thing worked). The test card says "The file took too long to download" although no download ever started.
+- **PG-17:** "latest mail from a sender" cannot be built. Chat: "I couldn't make "Inbox QA-PG-S3 A …" change each run, so it stays as you recorded", yet the test passes and it can be approved; the only input is the search text. In run 2 a newer mail B had arrived; the run saved mail A's file and ended "Done, please check". In draft 1 the same kind of run 2 stopped ("not on the page"). The app offers no "the newest one".
+- **PG-18:** answering "Is this the right one?" after it expired shows "Something went wrong at this step." and the stored message reads "Call execute_skill again … without resume_from": internal words.
+- **PG-19:** after a failed test the card says pressing Enter on a search "sent something to the app. It may or may not have been saved, so check there".
+- Also seen once: a step failed with "The app could not be reached (the connection dropped before the app answered)" on a plain click (draft 1, run 3). The test input is labelled "Sender email" but holds the whole search text.
+- Watched run 3 asked with ranked rows and "None of these": right behaviour.
+- **PG-14 again:** successful runs end "I couldn't confirm that … finished".
+
+## PG-11 and PG-12 quick checks (2026-12-25, 0547b30a)
+
+- PG-11: `https://www.odoo.com/` opened in a recording window in one load (title "Open Source ERP and CRM | Odoo").
+- PG-12: discarding a short recording took 7 to 9 s until "Start recording" came back (the "discarded" line showed in under 1 s). No hang. A long recording was not timed.
+
+## L3: service case (Salesforce)
+
+Workflow `QA-PG-L3 service case 1798198435792` (34 steps, left in the dev app). Recorded by hand-driven script: search the account, open it, a wrong tab, open the contact, New Case, contact, status Working, subject with a corrected typo, description, Save, open the case, upload a text file, Done, set status Escalated (Salesforce also asked for Case Origin), Save. Answers: "Always the same file", subject and description change each time, "Yes, ask for approval first".
+
+- **PG-20:** with "Always the same file", the built workflow holds no file and asks for none. Test 1: "This workflow needs a value that wasn't given. Fill in every box", with every box filled. The offered fix said "Updated", changed nothing, and test 2 failed the same way.
+- **PG-21:** asked in chat for a file box, the chat said "The box already exists" (it did not). Its second change did add "File path".
+- **PG-22:** then the test stops twice at the contact suggestion "QA-Pilot Lead QA- Pilot Co": "Couldn't tell which of several matching elements to use". One contact of that name. Cause not looked into. Safe stop, nothing saved.
+- **PG-23 (observation):** the question about the upload box offers "Always click Cancel and close" first, although Done was clicked while recording; the tester's script took it, so the draft is wrong on that step. Also the typed proof "Escalated" was tied to the earlier "Click Status New" step.
+
+The case the recording created was deleted.
+
+## L2: company, contact, deal (HubSpot free, in place of Odoo; owner 2026-12-25)
+
+**Account limit.** The free account has no quotes, no line items on a deal page and an empty product library, so the "3 line items" and the PDF could not be done at all. Tested: company (non-English name with `&`, leading-zero postal code, one typo corrected), contact, deal with amount `1,00,000.50`.
+
+- Recording: 37 actions, 5 min 53 s. Built: 40 steps. Three tests:
+  - Tests 1 and 2 stopped at step 3, "Couldn't confirm it worked at Click Close in the mobile app popup". Nothing was written.
+  - After the chat removed the popup step: test 3 created the company (name correct, with the non-English letters), then stopped at the contact's "Add": "Couldn't tell which of several matching elements to use".
+- **PG-24:** a popup answered "Only sometimes" still became a step with a "Someone approves it first" question (it was judged impossible to undo) and a "the app accepted the request" check, and stopped two tests. "Add" and "Add a line item" were judged impossible to undo too. (The tester's script answered "ask for approval" to these; a person might say no.)
+- **PG-25:** a record page has several buttons named "Add", one per card. The built step cannot tell them apart. A watched test did not ask which one; the card only offers Human Edit. Human Edit was not tried.
+- **PG-26:** what was typed into a picker's search box became inputs a person must fill ("Search" = `a`, "Company search"), while the first summary said "Amount" and four others "stay as recorded" without asking. The chat also said the line item "is always that product" although none was ever picked (the search found nothing).
+- Records from the recording and test 3 (2 companies, 1 contact, 1 deal) were deleted and the lists checked. The postal code of the tested company was not checked on the site.
+
+## L4: five reports (HubSpot free dashboard)
+
+**Account limit.** The date range is locked at 30 days (every preset button is disabled), so the Owners filter ("is known") was used instead and there is no date input. No inputs at all, so "3 inputs" does not apply.
+
+- Recording: five "Export unsummarized data", then five downloads from the notifications panel. Built: 32 steps.
+- Test 1 stopped at step 2, the step that closes the assistant panel (already closed). **PG-27:** it asked "Is this the right one?" and offered "Open Breeze Assistant", the opposite action, with no "skip" choice.
+- Test 2 (panel step removed by chat): HubSpot had remembered the owner filter. "Select an operator" was not on the page (skip offered, taken), then Apply stopped: "the result it showed when it was recorded didn't appear". **PG-28:** filter steps do not cope with a filter that is already set.
+- Test 3 (filter steps removed by chat): **all five reports were exported**, each from the right card (checked in the site's notifications for four; the fifth was marked read by the run's click). It then stopped at the first export notice: "the result it showed when it was recorded didn't appear". No file was saved (PG-29). The card says it "may or may not have been saved".
+- The step before it is named `Click "Notifications: 10 unseen"`: an unread count inside a step name (as PG-15).
+- Observation: while recording on HubSpot the recording card said "on the right · www.google.com".
+- Left behind: export notifications and HubSpot's export e-mails to the account's own address (about 15, two earlier recordings were discarded because of the tester's own clicking). The test Owners filter was removed from the dashboard.

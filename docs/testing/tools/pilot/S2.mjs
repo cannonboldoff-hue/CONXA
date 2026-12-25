@@ -22,7 +22,7 @@ await runCase({
   prefix: "QA-PG",
   stateFile: path.join(here, "state.json"),
   runs: 3,
-  choices: [/Dates I give each time/i, /A range I give each time/i, /(a )?different (one|company|suggestion|announcement|file|date)?\s*(each|every) time/i, /(one|company|suggestion) (that )?(matches|containing|with) (what|the)/i, /^The newest/i, /first (one|result|row)/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^No, just/i, /^Stop\b/i],
+  choices: [/Dates I give each time/i, /A range I give each time/i, /(a )?different (one|company|suggestion|announcement|file|date)?\s*(each|every) time/i, /(one|company|suggestion) (that )?(matches|containing|with) (what|the)/i, /^The newest/i, /first (one|result|row)/i, /Whichever .* matches/i, /^Different every time/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^No, just/i, /^Stop\b/i],
   vary: [/date|compan|security|wipro|\d{2}\/\d{2}\/\d{4}/i],
   proof: "Total No of Announcements",
   async record(app) {

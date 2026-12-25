@@ -48,20 +48,38 @@ if (key) {
   prefix: "QA-PG",
   stateFile: path.join(here, "state.json"),
   runs: 3,
-  choices: [/newest|latest|most recent/i, /different (one|message|mail|file|attachment)?\s*(each|every) time/i, /^No, just/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^Stop\b/i],
+  // S3_KEEP=1: note a failed run and go on to the next input (find every fault first).
+  expectStop: () => !!process.env.S3_KEEP,
+  choices: [/newest|latest|most recent/i, /Whichever .* matches/i, /different (one|message|mail|file|attachment)?\s*(each|every) time/i, /^No, just/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^Stop\b/i],
   vary: [/sender|from:|@|search|email|mail/i],
   proof: "QA-PG-S3",
   async record(app) {
     await app.address("mail.google.com/mail/u/0/#inbox");
     const page = app.recPage();
     if (!(await page.title()).includes(TO)) fail(`the recording browser is not on ${TO}`);
-    await app.realClick(page.getByRole("link", { name: /^Starred/ }).first()); // the wrong click
+    await app.realClick(page.getByRole("link", { name: /^Starred/ }).first()); // the wrong click, then back (Starred prefills the search box)
+    await app.realClick(page.getByRole("link", { name: /^Inbox/ }).first());
+    // Gmail can lay its "Loading" bar over the search box after a view change: a person waits for it to go.
+    await page.waitForFunction(() => { const r = document.querySelector("input[name=q]").getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.name === "q"; }, null, { timeout: 60000 })
+      .catch(async () => console.log(`  search box still covered by: ${await page.evaluate(() => { const r = document.querySelector("input[name=q]").getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.outerHTML.slice(0, 400); })}`));
     await app.realClick(page.locator("input[name=q]"));
     await app.type(`${QUERY(FROM)}x`); // the typo, then corrected
     await app.key("{BACKSPACE}");
     await app.key("{ENTER}");
-    await page.waitForURL(/#search/, { timeout: 30000 });
+    await page.waitForURL(/#search\/from/, { timeout: 30000, waitUntil: "commit" }).catch(async (e) => {
+      const shot = path.join(os.tmpdir(), "qa-pg-s3-nosearch.png");
+      await page.screenshot({ path: shot }).catch(() => {});
+      await app.studio.screenshot({ path: shot.replace(".png", "-app.png") }).catch(() => {});
+      console.log(`  no search at ${page.url()} box=${JSON.stringify(await page.locator("input[name=q]").inputValue())} (${shot})\n${await app.text()}`);
+      throw e;
+    });
     await sleep(4000);
+    await page.locator("tr.zA:visible").first().waitFor({ timeout: 30000 }).catch(async (e) => {
+      const shot = path.join(os.tmpdir(), "qa-pg-s3-norows.png");
+      await page.screenshot({ path: shot }).catch(() => {});
+      console.log(`  no rows at ${page.url()} (${shot})`);
+      throw e;
+    });
     await app.realClick(page.locator("tr.zA:visible").first());
     const chip = page.locator(`span.aZo:visible, div.aQH span[download_url]:visible`).first();
     await chip.waitFor({ timeout: 30000 });
@@ -75,9 +93,11 @@ if (key) {
   },
   async beforeRun(app, n) { if (n === 2) await send(app, "B"); },
   async check(entry, added, values) {
+    const fail = (m) => { if (!process.env.S3_KEEP) throw new Error(m); console.log(`  RUN WRONG/FAILED: ${m}`); };
     const want = values[0][1].includes(TO) ? "C" : runsChecked++ ? "B" : "A";
     console.log(`  run message: ${entry.message}`);
     if (added.length !== 1) fail(`the run saved ${added.length} files (${added.join(", ")}), not 1`);
+    if (!added.length) return;
     const got = fs.readFileSync(added[0]);
     console.log(`  saved ${path.basename(added[0])}: ${JSON.stringify(got.toString().slice(0, 80))} sha256 ${sha256(got)}`);
     if (got.toString() !== body(want)) fail(`expected attachment ${want}`);

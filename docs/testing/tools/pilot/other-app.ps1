@@ -12,7 +12,9 @@ $t.Add_Tick({
   $h = [Qa.W]::GetForegroundWindow(); $script:n++
   if ($script:n -eq 2) { [Qa.W]::keybd_event(0x12,0,0,0); [Qa.W]::SetForegroundWindow($f.Handle) | Out-Null; [Qa.W]::keybd_event(0x12,0,2,0); return }
   if ($script:n -lt 6) { return }
-  $mine = $h -eq $f.Handle; if ($script:n -eq 6) { Write-Line "READY mine=$mine"; $script:last = $mine; $script:pos = [Windows.Forms.Cursor]::Position; return }
+  # FG names every change of front window, so the log still says something when this window never got the focus.
+  if ($h -ne $script:h) { $q = 0; [Qa.W]::GetWindowThreadProcessId($h, [ref]$q) | Out-Null; Write-Line "FG $((Get-Process -Id $q -ErrorAction SilentlyContinue).ProcessName)"; $script:h = $h }
+  $mine = $h -eq $f.Handle; if($script:n -eq 6) { Write-Line "READY mine=$mine"; $script:last = $mine; $script:pos = [Windows.Forms.Cursor]::Position; return }
   if ($mine -ne $script:last) { $p = 0; [Qa.W]::GetWindowThreadProcessId($h, [ref]$p) | Out-Null; if ($mine) { Write-Line 'BACK' } else { Write-Line "FOCUS $((Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName)" }; $script:last = $mine }
   $c = [Windows.Forms.Cursor]::Position; if ($c -ne $script:pos) { Write-Line "MOUSE $($c.X),$($c.Y)"; $script:pos = $c }
 })
