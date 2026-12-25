@@ -6,6 +6,26 @@ Cases and rules: `21-PILOT-GATE.md`. Every result below is a **dev rehearsal** (
 |---|---|---|---|---|---|
 | S1 | 2026-12-25 | d6e2f8f3 (dev rehearsal) | **FAIL** | Test failed at "Click Complete NAV Report"; never approved or run; no file saved | PG-01, PG-02 |
 | S1 | 2026-12-25 | b043afc0 (dev rehearsal, retest) | **PASS** (file), focus taken once | Saved file byte-identical to a direct AMFI download (1,542,579 bytes, sha256 `d330fbf2…`); no recovery or AI; mouse never moved | PG-03 |
+| S1 | 2026-12-25 | 4f8b53d3 (dev rehearsal, PG-03 focus retest) | **NOT RUN**: run never pressed, PG-03 still not retested in the app | My workflows showed no list and no Search box for over 180 s after a fresh dev start; the script stopped there. The list was on screen a little later | PG-06 (slow list) |
+| S2 | 2026-12-25 | 4f8b53d3 (dev rehearsal) | **FAIL** (could not finish) | "Dates I give each time" was chosen; the chat then said no change could be prepared and both dates stayed fixed. Test "couldn't run". Never approved or run; no date range input, so the 3 inputs were not tried | PG-07 |
+
+## S2: BSE announcements
+
+Workflow `QA-PG-S2 BSE announcements 20261225054224` (draft 6, left in the dev app). Scripts `tools/pilot/S2.mjs` and `bse.mjs` (what BSE itself shows, for the byte compare).
+
+Recorded: Reset (the deliberate wrong click), From and To days picked from the calendar, "Wipr0" corrected to "Wipro", the suggestion, Submit, the newest announcement's PDF. The recording saw the download.
+
+**PG-07:** asked "The recording searched 1 to 20 December 2026. Which dates should it use each time?", answered "Dates I give each time". After the build the chat said: "The note about dates: no change could be prepared for it", and both date steps use fixed dates. The only input was the company. Ticking From date and To date under "Which of these are different every time?" did not change that. It then asked "Is ... always 24 days before today?" about the two fixed dates.
+
+**Test:** "The test couldn't run", after 1 min 46 s: "The test browser isn't showing the page at its normal size". The window was on screen when looked at afterwards; why is not known. Not run again.
+
+**Script's own share (not product faults):** the script answered "Always this one" for the company suggestion and the PDF, "Always picks the same suggestion", and "Always the date you picked". A person wanting other companies would answer differently, so the draft is not fit to run as it is. PG-07 had already happened before the last of these.
+
+**Two earlier starts, both thrown away before building:** a wrong button name in the script; then typed dates, which the BSE page itself loses (clicking a date box moves focus into the calendar, and the next typing lands in "To date"; same in plain Chromium).
+
+BSE's terms: a web search found no clause against automated use; the terms page itself was not read.
+
+**PG-06 (seen once, dev app only):** after the stack started, My workflows took more than 3 minutes to show the list. This dev app holds over 200 test workflows; not measured on a small account. The page shows only grey bars meanwhile. In the same attempt, VS Code (not Conxa) took focus 3 s in and the mouse was moving, so someone was using the computer.
 
 ## S1: download the AMFI NAV file
 

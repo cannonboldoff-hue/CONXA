@@ -2,6 +2,11 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Choosing your own dates for a stock exchange search did not work in a practice run — 2026-12-25**
+When asked which dates to use each time, "Dates I give each time" was chosen, but the workflow kept the two recorded dates. So someone could not ask for a different period. This is written down to be fixed; nothing in the app has changed yet.
+
+— 2026-12-25
+
 **A run no longer pulls Conxa in front of what you are doing — 2026-12-25**
 If you started a run and went to another program, Conxa could jump in front of it, and what you were typing could land in the wrong place. It happened when the run began and when a website opened a new tab. Now Conxa stays where it is. If a run needs you, its button on the taskbar flashes instead. This has not been tried in the full app yet, and scheduled runs, which use their own window, are still being looked at.
 
