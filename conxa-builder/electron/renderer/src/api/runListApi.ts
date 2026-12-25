@@ -34,6 +34,8 @@ export type ListProgress = {
   unknown: number[]
   results_path: string
   stopped?: string | null
+  /** The "confirm before" questions of the version that was checked. */
+  confirm_goals?: string[]
 }
 export type ListProblem = {
   row: number

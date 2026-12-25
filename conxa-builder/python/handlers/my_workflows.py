@@ -168,6 +168,8 @@ class MyWorkflowsMixin:
                 sink = _log_sink(log_id, rid, active)
             try:
                 result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir, sink), workspace_id, skill, inputs, answer=answer,
+                                         # Nobody pressed for this one: only the steps judged above may run.
+                                         steps_sha=found.get("steps_sha") if payload.get("auto") else None,
                                          **({"fills": fills} if fills else {}), **({} if log_id else {"trigger": "manual"}),
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 if result.get("ok"):
@@ -784,7 +786,8 @@ class MyWorkflowsMixin:
             batch = run_list.open_batch(cr.home() / "lists", str(payload.get("path")), flow["workspace_id"],
                                         flow["skill"], match, restart=bool(payload.get("restart")), readings=readings,
                                         inputs=flow["inputs"], skip=skip, overrides=overrides,
-                                        results_dir=cr.saved_files_folder(flow["name"]))
+                                        results_dir=cr.saved_files_folder(flow["name"]),
+                                        steps_sha=flow.get("steps_sha"), confirm_goals=flow.get("confirm_goals") or [])
         except (run_list.ListError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc
         saved = _saved_matches()
@@ -902,12 +905,16 @@ class MyWorkflowsMixin:
                 sink = _log_sink(log_id, rid, active)
             call = cr.call_tool(conxa_dir, data_dir, sink)
 
+            checked = batch.data.get("steps_sha")
+
             def one_row(values: dict[str, str]) -> dict[str, Any]:
+                if checked != found.get("steps_sha"):   # a newer version came in between the check, or two rows
+                    return {"ok": False, "kind": "workflow_changed", "not_started": True}
                 # A row is a run like any other: the admin sees it start, and it shows under Recent runs.
                 self._audit_run("run_started", skill=skill, trigger="list")
                 started = time.time()
                 result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list",
-                                         approved=bool(payload.get("approved")),
+                                         approved=bool(payload.get("approved")), steps_sha=checked,
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 cr.record_run(cr.home(), {
                     "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],

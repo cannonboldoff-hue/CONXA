@@ -396,6 +396,8 @@ class Batch:
             "failed_rows": sorted(self._line(int(n)) for n, r in rows.items() if r["state"] == "failed"),
             "unknown": sorted(self._line(int(n)) for n, r in rows.items() if r["state"] == "started"),
             "results_path": self.data.get("results_path", ""),
+            # The "confirm before" questions of the steps that were checked: what the one yes is about.
+            "confirm_goals": self.data.get("confirm_goals", []),
         }
 
     def _line(self, number: int) -> int:
@@ -414,6 +416,12 @@ class Batch:
         self._save()   # before the run: whatever happens next, this row is not run again
         result = run(values(rows[number - 1], self.data["match"], self.data.get("readings"), self.data.get("fields"),
                          self.data.get("overrides", {}).get(str(number))))
+        if result.get("kind") == "workflow_changed" and result.get("not_started"):
+            # Nothing ran for this row, so it is not spent: checking the list again carries on from it (PG-35).
+            del state[str(number)]
+            self._save()
+            return {**self.summary(), "row": None, "ok": False,
+                    "stopped": f"Stopped before row {self._line(number)}: this workflow changed. Check the list again."}
         ok = bool(result.get("ok"))
         # "sign_in" is a sign-in that was waited for and never finished: the next row would only wait for it again (MD-13).
         signed_out = result.get("signed_out") or result.get("kind") == "sign_in"
@@ -530,10 +538,11 @@ def cut_off(root: Path) -> list[str]:
 def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dict[str, str], *,
                restart: bool = False, readings: dict[str, dict[str, str]] | None = None,
                inputs: list[dict[str, Any]] | None = None, skip: Any = (),
-               overrides: dict[str, dict[str, str]] | None = None, results_dir: Path | None = None) -> Batch:
+               overrides: dict[str, dict[str, str]] | None = None, results_dir: Path | None = None,
+               steps_sha: str | None = None, confirm_goals: Any = ()) -> Batch:
     """The same file, workflow, match and readings is the same list: reopening it carries on where it was.
     ``inputs`` (the workflow's fields) is not part of that identity: a list already started keeps the tidying
-    it began with."""
+    it began with. ``steps_sha`` and ``confirm_goals`` are the workflow as it was just checked, so each check renews them."""
     path = Path(path)
     sha = _sha(path)
     readings = readings or {}
@@ -549,6 +558,7 @@ def open_batch(root: Path, path: Path, workspace_id: str, skill: str, match: dic
                                 "total": len(rows), "rows": {}})
     if results_dir:
         batch.data["results_dir"] = str(results_dir)   # else beside the list (the watched-folder schedule moves it with the list)
+    batch.data.update(steps_sha=steps_sha, confirm_goals=list(confirm_goals))
     batch.set_choices(set(skip), overrides)
     batch._save()
     return batch

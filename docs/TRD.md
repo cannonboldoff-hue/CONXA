@@ -2475,6 +2475,11 @@ values than there are column names is refused, never cut; UTF-16 with a byte-ord
   unattended list says that stop once (`scheduled_list.py`, status `nothing`) and carries on at a later look, once signed in. A row that finds another run or a schedule call holding
   this computer waits for it (up to 10 minutes) instead of failing the list (2026-12-13). Reopening the same file, workflow and match continues;
   a changed file is a new list.
+- **Judged steps (PG-35, 2026-12-26).** `installed_workflows` returns `steps_sha`, the SHA-256 of the `execution.json` it judged.
+  `list_start` keeps it, with `confirm_goals`, in the journal; each row, and each "Auto approve" run, sends it as `_steps_sha`.
+  After its start-up sync `execute_skill` refuses when the installed file differs (`workflow_changed`): the row is not spent and
+  the list stops until it is checked again. The engine also refuses a `resume_from` whose steps are not the ones the paused run
+  was given. Pressed and scheduled runs (scheduled lists too) send no hash and run what is installed.
 - **Results.** `<name> - results.csv` beside the file (else in the app's folder): the rows, a result and the first line of
   the reply. Cells from the list and from the website are formula-proofed (a plain signed number is left alone).
 - **Dates and numbers (2026-12-06).** A per-field reading (date order DMY/MDY/YMD; number decimal and thousands mark) is guessed by

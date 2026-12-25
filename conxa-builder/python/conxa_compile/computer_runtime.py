@@ -7,6 +7,7 @@ and a run happens here. Nothing here is a Studio test: it is the real run of a r
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import platform
@@ -29,6 +30,9 @@ GUARD_GO, GUARD_STOP = "Yes, go ahead", "No, stop here"
 _GUARD_PENDING: dict[tuple[str, str], dict[str, Any]] = {}   # (workspace, skill) -> the parked step a run is waiting on
 # The first words of a run that finished; the same list as the scheduler's (runtime classifyRunResult).
 _FINISHED = ("Done.", "Done, please check.", "Submitted.")
+# The engine's words when the installed steps are not the ones that were judged (runtime server.js, PG-35).
+_CHANGED_BEFORE = "This workflow changed since it was checked. Nothing was run."
+_CHANGED_WHILE = "This workflow changed while it was waiting, so it ended there."
 _SYNC_TIMEOUT_S = 360  # the runtime's own sync budget is five minutes
 _HISTORY_FILE = "run-history.json"
 _HISTORY_MAX = 50
@@ -422,7 +426,8 @@ def _step_facts(path: Path) -> dict[str, Any]:
     """Which inputs go into an upload, and whether a run may start without the person's press. Anything that
     cannot be read, hands over to an AI or calls another workflow counts as "ask first"."""
     try:
-        steps = json.loads(path.read_text(encoding="utf-8"))
+        raw = path.read_bytes()
+        steps = json.loads(raw)
     except (OSError, ValueError):
         return {"file_inputs": [], "ask_first": True}
     uploads: set[str] = set()
@@ -449,7 +454,9 @@ def _step_facts(path: Path) -> dict[str, Any]:
                 if all(letter in shown for letter in "DMY"):
                     for name in re.findall(r"\{\{\s*(\w+)\s*\}\}", str(node.get("value") or "")):
                         orders[name] = "".join(sorted("DMY", key=shown.index))
-    return {"file_inputs": sorted(uploads), "ask_first": ask_first, "date_orders": orders, "confirm_goals": confirm_goals}
+    return {"file_inputs": sorted(uploads), "ask_first": ask_first, "date_orders": orders, "confirm_goals": confirm_goals,
+            # Exactly the steps judged here: a run started on this judgement runs these or nothing (PG-35).
+            "steps_sha": hashlib.sha256(raw).hexdigest()}
 
 
 def saved_files_folder(workflow_name: str, downloads: Path | None = None) -> Path:
@@ -536,6 +543,7 @@ def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
     *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True, fills: dict[str, str] | None = None,
     on_wait: Callable[[str, list[str], str], None] | None = None, trigger: str = "", approved: bool = False,
+    steps_sha: str | None = None,
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
     sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked; ``fills`` is what
@@ -544,7 +552,8 @@ def run_workflow(
     (a list row): it still opens windows and sign-in. ``on_wait(run_id, app names, state)`` hears the sign-in wait
     begin (``"waiting"``) and end (the run's state then), so the screen can say what the run is waiting for.
     ``approved`` (a list row whose person said yes to the whole list, T-BUG-37) answers the author's "confirm before"
-    steps, and nothing else: any other part an AI does still ends the run."""
+    steps, and nothing else: any other part an AI does still ends the run. ``steps_sha`` is given by a caller that judged
+    the installed steps before starting: the engine refuses when it finds others (``kind: "workflow_changed"``)."""
     # The person started this run and is watching it, so a popup nobody recorded is put to them too.
     args: dict[str, Any] = {"skill": skill, "workspace_id": workspace_id, "inputs": inputs, "watch": attended,
                             "answer_popups": attended and ask}
@@ -552,6 +561,8 @@ def run_workflow(
         args["_trigger"] = "scheduled"   # nobody is there: a question stops the run cleanly and a window never opens
     elif trigger:
         args["_trigger"] = trigger       # "manual" or "list": only what the report calls this run
+    if steps_sha:
+        args["_steps_sha"] = steps_sha
     key = (workspace_id, skill)
     if attended and ask:
         # Before a step that cannot be undone, a person who is watching is asked, as a test asks (UX-19). An engine that
@@ -592,6 +603,15 @@ def run_workflow(
 
     return _outcome(call, key, say_yes(call("execute_skill", args)), attended=attended, ask=ask, on_wait=on_wait,
                     inputs=inputs, say_yes=say_yes)
+
+
+def _changed(message: str) -> dict[str, Any]:
+    """The installed steps were not the ones judged. ``not_started`` when the engine refused before the first step."""
+    if message.startswith(_CHANGED_BEFORE):
+        return {"kind": "workflow_changed", "not_started": True, "reason": f"{_CHANGED_BEFORE} Run it again."}
+    if message.startswith(_CHANGED_WHILE):
+        return {"kind": "workflow_changed", "reason": message.split("\n", 1)[0]}
+    return {}
 
 
 def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[str, str], result: dict[str, Any],
@@ -663,6 +683,8 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
             said = (f"It needed you to do something on the page at step {paused.group(1)}, so it stopped. Run it on its own."
                     if paused.group(2) else f"It wanted your yes or no at step {paused.group(1)}, so it stopped. Run it on its own to answer.")
             return {"ok": False, "message": said, "reason": said, "kind": "needs_answer"}
+        if changed := _changed(message):
+            return {"ok": False, "message": message, **changed}
         out = {"ok": message.startswith(_FINISHED), "message": message}
         if picture := _keep_picture(result):
             out["picture"] = picture
@@ -722,7 +744,8 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
                                  "The sign-in was not finished, so the run did not start."
                                  if lost.get("not_started") or lost.get("step_index") is None else _SIGNED_OUT)
             elif not out["ok"]:   # never leave the card without a reason (BUG-01)
-                out["reason"] = "The run stopped before it finished. Try again; if it happens again, tell your admin."
+                out.update(_changed(message) or {
+                    "reason": "The run stopped before it finished. Try again; if it happens again, tell your admin."})
             return out
 
 

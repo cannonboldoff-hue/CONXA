@@ -62,7 +62,6 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
   const [weekdays, setWeekdays] = useState(false)
   const [scheduled, setScheduled] = useState('')
   const [confirmRestart, setConfirmRestart] = useState(false)
-  const confirms = workflow.confirm_goals ?? []   // the author's "confirm before" steps: one yes covers the whole list
   const qc = useQueryClient()
   // A list keeps running when the person goes to another page (BUG-33): it lives in lib/listRun, not here.
   const live = useListRun()
@@ -187,6 +186,8 @@ export function ListRunner({ workflow, initialPath, auto, chatId }: { workflow: 
 
   // What was just checked ("Start this list over") beats the numbers of a run that has finished; a run in progress beats both (BUG-45).
   const state = (mineRunning ? live?.progress : undefined) ?? progress ?? (checked?.problems.length ? undefined : (checked as ListProgress | undefined)) ?? (mine ? live?.progress : undefined)
+  // The author's "confirm before" steps, from the version that was checked: one yes covers the whole list.
+  const confirms = state?.confirm_goals ?? []
 
   return (
     <div className="space-y-2">

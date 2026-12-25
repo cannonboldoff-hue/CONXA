@@ -6,7 +6,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 111 | PG-33, BUILD-129, EZ-87, EZ-95, EZ-97, EZ-98, EZ-101, EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), RETEST-R4 (2026-12-11) |
+| BUILD — Build Studio | 112 | PG-33, PG-35, BUILD-129, EZ-87, EZ-95, EZ-97, EZ-98, EZ-101, EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), RETEST-R4 (2026-12-11) |
 | EXEC — Execution & Recovery | 43 | RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29), 21 (built parts, 2026-12-06), 44 (built parts, 2026-12-06), 49 (built parts, 2026-12-06), MD-48b (2026-12-25) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
 | RT — Runtime | 19 | PG-04, PG-09, RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29), 10 (built parts, 2026-12-06) |
@@ -24,15 +24,19 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | PROOF — Proof of Done | 1 | PROOF-1 (stages 1–5, proof picker) |
 | APP — App sign-ins | 2 | APP-1, 2 |
 | DASH — Dashboard | 4 | DASH-1, 2, 3, 4 |
-| **Total** | **245** | |
+| **Total** | **246** | |
 
 ---
 
-## BUILD — Build Studio (111 done)
+## BUILD — Build Studio (112 done)
 
 ### PG-33 — A link judged impossible to undo could still become "open this address"
 **Resolved:** 2026-12-25. `workflow_mutations._address_step` read the judgement off the raw step, where a built workflow does not keep it. It and `bind_first_row` now share `cannot_be_undone`. Test: `test_pilot_batch_b.py`.
 - **Original description:** found by reading the code, not reproduced in the app.
+
+### PG-35 — A newer version can run that was never shown
+**Resolved:** 2026-12-26 (except a called workflow, open as PG-36). The app sends the hash of the `execution.json` it judged (`_steps_sha`) for a run started by "Auto approve" and for every list row; the engine compares it after its start-up sync and refuses if the installed steps differ. A list keeps the hash and its "confirm before" questions from its last check, does not spend the refused row, and asks for a new check. An answer never continues a paused run whose steps changed. Pressed and scheduled runs are not held to a version. Tests: `runtime/test/unit/test_judged_version.js`, `test_judged_version.py`. Not tried in the app.
+- **Original description:** S/M. The engine syncs by itself when it starts, and a list lets go of the lock between rows, so the installed version can change after the person judged it; list rows never stop before a step that cannot be undone.
 
 ### BUILD-4 — Wire the "Current identity" summary into Pick Element; show pruned signals in Review Selectors — **Resolved 2026-07-10 (partially by design)
 **Resolved:** 2026-07-10 (partially by design)

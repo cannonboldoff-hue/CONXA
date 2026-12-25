@@ -21,6 +21,7 @@ const hostBrowser = require("./host_browser");
 const { inputsFailingPattern } = require("./interpolate");
 const { DOWNLOAD_WAIT_TIMEOUT_MS } = require("./run_config");
 const { capture } = require("./page_geometry");
+const { createHash } = require("crypto");
 
 // ─── 1. Resolve CONXA_DIR (install, read-only) and CONXA_DATA_DIR (user-writable) ─
 // env.js is the single source of truth for dev/prod path roots. Under the host exe,
@@ -125,6 +126,8 @@ const PROOF_PARK_TTL_MS = Number(process.env.CONXA_PROOF_PARK_TTL_MS) || 900000;
 // BUILD-106 (1): a park key whose question about the page's own OK/Cancel box got no answer in time -> that step's
 // index. The box was answered Cancel and the park closed; the late answer is told the run ended as "couldn't confirm".
 const _unansweredNativeBoxes = new Map();
+// PG-35: park key -> hash of the steps its last fresh run was given. An answer belongs to those steps only.
+const _stepsRun = new Map();
 // RT-3: parks are keyed per skill (`${workspace_id}:${slug}`), not a single process-wide slot —
 // discarding one run's park must never touch a sibling run's parked recovery window.
 // Releases the park's browser lease and host lock (if it held either — see browser.js's
@@ -1154,7 +1157,7 @@ async function _handleToolCall(name, args, extra) {
     const trigger = ["scheduled", "manual", "list"].includes(args._trigger) ? args._trigger : "chat";
     const runs = name === "execute_sequence"
       ? (Array.isArray(args.skills) ? args.skills : [])
-      : [{ skill: args.skill, workspace_id: args.workspace_id, inputs: args.inputs, resume_from: args.resume_from, step_overrides: args.step_overrides, review_results: args.review_results, span_actions: args.span_actions, dry_run: args.dry_run }];
+      : [{ skill: args.skill, workspace_id: args.workspace_id, inputs: args.inputs, resume_from: args.resume_from, step_overrides: args.step_overrides, review_results: args.review_results, span_actions: args.span_actions, dry_run: args.dry_run, _steps_sha: args._steps_sha }];
 
     if (runs.length === 0) return err("No skills provided.");
 
@@ -1208,6 +1211,24 @@ async function _handleToolCall(name, args, extra) {
         return err(`Skill integrity check failed: ${integrityErr.message}. A background re-sync has been triggered — please retry in a moment.`);
       }
 
+      const execPath = path.join(entry.skillDir, "execution.json");
+      let execBytes = null; // read once: what is compared here is what runs
+      try { execBytes = fs.readFileSync(execPath); } catch (_) { /* reported below as damaged files */ }
+      const stepsSha = execBytes && createHash("sha256").update(execBytes).digest("hex");
+      const _stageKey = parkKey(entry.workspace_id || "", entry.slug || "");
+      // `resume_from: 0` is a legitimate resume (the failed step was the very first one) and must
+      // stay distinguishable from "no resume_from given" (a fresh run) — both normalize to index 0,
+      // so track explicitness separately rather than testing `resumeFrom > 0` downstream.
+      const isResume = Number.isInteger(run.resume_from) && run.resume_from >= 0;
+      // PG-35: the sync above (or one in another process) may have installed a newer version than the caller judged,
+      // or than the paused run was given. The app reads these sentences (computer_runtime.py::_changed).
+      const pausedSha = isResume ? _stepsRun.get(_stageKey) : undefined;
+      if ((run._steps_sha && run._steps_sha !== stepsSha) || (pausedSha && pausedSha !== stepsSha)) {
+        if (!isResume && !args._mid_run_reauth) return err("This workflow changed since it was checked. Nothing was run.");
+        await _discardPark(_stageKey, "steps_changed");
+        return err("This workflow changed while it was waiting, so it ended there. Some steps may already be done, so check the app before you run it again.");
+      }
+
       // Runtime compatibility
       const required = entry.manifest.required_runtime || ">=0.0.0";
       if (!IS_LOCAL_DEV_RUNTIME && !semver.satisfies(RUNTIME_VERSION, required))
@@ -1249,7 +1270,6 @@ async function _handleToolCall(name, args, extra) {
       run.inputs = effectiveInputs;
       _redact.noteSecrets(effectiveInputs); // their values never reach a log line
 
-      const execPath = path.join(entry.skillDir, "execution.json");
       const recPath  = path.join(entry.skillDir, "recovery.json");
       let rawExec, rawRec;
       try {
@@ -1257,8 +1277,8 @@ async function _handleToolCall(name, args, extra) {
         // no object wrapper, no execution_plan key. A missing or unparseable file here used to
         // become an EMPTY step array, which then ran and reported "Done." having done nothing —
         // the single most misleading outcome this tool can produce. Fail loudly instead.
-        if (!fs.existsSync(execPath)) throw new Error("execution.json is missing from this skill's files");
-        rawExec = JSON.parse(fs.readFileSync(execPath, "utf8"));
+        if (!execBytes) throw new Error("execution.json is missing from this skill's files");
+        rawExec = JSON.parse(execBytes.toString("utf8"));
         if (!Array.isArray(rawExec)) throw new Error("execution.json is not the expected step-list shape");
         rawRec = fs.existsSync(recPath) ? JSON.parse(fs.readFileSync(recPath, "utf8")) : null;
       } catch (e) {
@@ -1273,7 +1293,6 @@ async function _handleToolCall(name, args, extra) {
       // reported and skipped (the step then fails into a fresh digest next round).
       // PROD-3 "Strict Mode": THIS skill's own manifest ceiling, never looser than the host's.
       const { agentRecoveryEnabled: _entryAgentEnabled } = _effectiveRecoveryTier(entry.manifest);
-      const _stageKey = parkKey(entry.workspace_id || "", entry.slug || "");
       const _resolveCandidateIndex = (stepIdx, candIdx) => {
         const map = _entryAgentEnabled ? recoveryStage.getCandidateMap(_stageKey) : null;
         const hit = map && map[String(candIdx)];
@@ -1310,16 +1329,13 @@ async function _handleToolCall(name, args, extra) {
         _overrideAppliedCount += overrideCount;
       }
 
-      // `resume_from: 0` is a legitimate resume (the failed step was the very first one) and must
-      // stay distinguishable from "no resume_from given" (a fresh run) — both normalize to index 0,
-      // so track explicitness separately rather than testing `resumeFrom > 0` downstream.
-      const isResume = Number.isInteger(run.resume_from) && run.resume_from >= 0;
       resolved.push({
         entry,
         steps,
         inputs:     (run.inputs && typeof run.inputs === "object") ? run.inputs : {},
         resumeFrom: isResume ? run.resume_from : 0,
         isResume,
+        stepsSha,
         // Popup-decision answers keyed by step index ({choice}), parallel to step_overrides above but
         // never run through applyStepOverrides — a popup answer carries no selector for
         // applyStepOverrides to inject.
@@ -1394,6 +1410,8 @@ async function _handleToolCall(name, args, extra) {
     // ever stops being the sole gate — kept as the authoritative admission rather than trusting
     // the earlier advisory check alone.
     if (!runRegistry.begin(exec)) return err(_tooManyRunsMessage());
+    // Only once the run is let in: a refused call leaves an older paused run waiting, with the steps it was given.
+    if (!primary.isResume) _stepsRun.set(parkKey(primary.entry.workspace_id, primary.entry.slug), primary.stepsSha);
 
     // Wall-clock watchdog: trips the same cancel path as a client abort once the execution budget
     // is spent, so the run stops and returns *before* the client's request timeout fires (turning a
