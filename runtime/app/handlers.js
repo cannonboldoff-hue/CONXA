@@ -907,11 +907,15 @@ const HANDLERS = {
 
   // A click the person repeated on purpose ("Add Element" x 50): the compiled step carries `count`. Each click resolves
   // afresh (the page changes under it) and goes through the same click-received check as a single click, with a short
-  // pause so the page can react. Capped, and one failed click stops the run: never "most of them".
+  // pause so the page can react. Capped, and one failed click stops the run: never "most of them". Once one press was made,
+  // `partlyDone` keeps the settle retry and recovery from starting the count over (run.js, cascade.js).
   repeat_click: async (page, step, inputs) => {
     const count = Math.max(1, Math.min(Number(step.count) || 1, MAX_REPEAT_CLICKS));
     for (let n = 0; n < count; n++) {
-      await HANDLERS.click(page, step, inputs);
+      try { await HANDLERS.click(page, step, inputs); } catch (err) {
+        if (n > 0) Object.assign(markMayHaveActed(err), { partlyDone: true, entityAbsent: false });
+        throw err;
+      }
       if (n < count - 1) await page.waitForTimeout(60);
     }
   },

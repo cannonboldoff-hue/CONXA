@@ -40,8 +40,12 @@ function markMayHaveActed(err) {
 // unobscured, and gave up. Nothing was dispatched, so nothing "may have acted" (a click that did fire and then timed out
 // waiting for a navigation says so in its call log and stays marked).
 const NEVER_DISPATCHED_RE = /Timeout \d+ms exceeded[\s\S]*(intercepts pointer events|is not visible|is not enabled|is not stable|element is outside of the viewport)/i;
+// Its call log names the press before it is made ("performing click action"), so a click that timed out without that line
+// was never made: the element had gone from the page again (PG-29).
+const CLICK_TIMED_OUT_RE = /^locator\.(dbl)?click: Timeout \d+ms exceeded[\s\S]*Call log:/i;
 function neverDispatched(err) {
   const msg = String((err && err.message) || "");
+  if (CLICK_TIMED_OUT_RE.test(msg) && !/performing (dbl)?click action/i.test(msg)) return true;
   return NEVER_DISPATCHED_RE.test(msg) && !/scheduled navigations?/i.test(msg);
 }
 

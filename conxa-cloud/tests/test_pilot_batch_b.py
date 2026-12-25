@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 
 import pytest
 
@@ -346,6 +347,35 @@ def test_the_click_follows_the_row_on_top_and_forgets_the_recorded_item():
     assert saved.spot == BINDING["target"] and saved.spot_like == BINDING["like"]   # not lost when the workflow is saved
     with pytest.raises(ValueError):
         bind_first_row(doc, 0, {**BINDING, "like": None})
+
+
+def _save(name, control, **over):
+    step = {"action": "click", "identity_bundle": {"fingerprint": {"tag": "button", "role": "button", "aria_label": control}},
+            "signals": {"semantic": {"effect_judgement": {"reversible": True, "confidence": 0.9}}}, **over}
+    return [step, {"action": "download_observed", "value": json.dumps({"url": "https://x.test/f", "suggested_filename": name})}]
+
+
+def _pattern(steps, row="Mail A Attachment: A.txt"):
+    first = _mail_step()
+    first["identity_bundle"]["fingerprint"]["inner_text"] = row
+    return bind_first_row(_doc(first, *steps), 0, BINDING)["skills"][0]["steps"][1].get("name_pattern") or ""
+
+
+def test_the_file_of_the_first_row_is_saved_whatever_it_is_called():
+    """PG-32: "Download attachment A.txt" looked for the old mail's file on every other mail."""
+    pattern = _pattern(_save("A.txt", "Download attachment A.txt"))
+    assert re.match(pattern, "Download attachment QA report.pdf") and re.match(pattern, "Download attachment A.txt")
+    assert not re.match(pattern, "Download attachment help")
+    assert not re.match(pattern, "Preview attachment A.txt") and not re.match(pattern, "Delete attachment A.txt")
+    # Not the row's own file, not named after the file, no words of its own, or a press that cannot be undone: as recorded.
+    assert not _pattern(_save("form.pdf", "Download form.pdf"))
+    assert not _pattern(_save("A.txt", "Download"))
+    assert not _pattern(_save("A.txt", "A.txt"))
+    assert not _pattern(_save("A.txt", "Download attachment A.txt",
+                              signals={"semantic": {"effect_judgement": {"reversible": False, "confidence": 0.9}}}))
+    # The file did not come straight from this press.
+    save = _save("A.txt", "Download attachment A.txt")
+    assert not _pattern([save[0], {"action": "click"}, save[1]])
 
 
 def test_a_step_that_cannot_be_undone_never_follows_the_first_row():

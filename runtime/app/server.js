@@ -1751,7 +1751,7 @@ async function _handleToolCall(name, args, extra) {
       _park = forkPark;
       clearReviewRetry(primary.entry.slug, primary.resumeFrom);
       // A question about which of several tied options was meant is answered into the pick itself, not into a popup.
-      if (forkPark.forkInfo && forkPark.forkInfo.pickTie && !forkPark.forkInfo.noMemory && validation.choice !== "__stop__") {
+      if (forkPark.forkInfo && forkPark.forkInfo.pickTie && !forkPark.forkInfo.noMemory && !["__stop__", "__skip__"].includes(validation.choice)) {
         try {
           const _s = primary.steps[primary.resumeFrom] || {};
           pickMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, `${_s.source_step_key || String(primary.resumeFrom)}${forkPark.forkInfo.element ? "@element" : ""}`, forkPark.forkInfo.asked, validation.choice);

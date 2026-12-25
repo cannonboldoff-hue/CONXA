@@ -117,6 +117,21 @@ function liveName(fp, node) {
   return (node && ((!(fp && fp.label_tied) && node.unlabelledName) || node.name || node.text)) || "";
 }
 
+// A look-alike named with the section it sits in: how a person is asked about twins with one name (PG-25). "" without either.
+function placedName(fp, node) {
+  const name = str(liveName(fp, node)).trim();
+  const place = str(node && node.sectionHeading).trim();
+  return name && place ? `${name} (under "${place}")` : "";
+}
+
+// Twins as a question can put them, best first: 2 to MAX_PLACED, each under a heading of its own; else null.
+const MAX_PLACED = 8;
+function placedTwins(fp, scored) {
+  const labels = scored.map((x) => placedName(fp, x.c));
+  if (labels.length > MAX_PLACED || labels.some((l) => !l) || new Set(labels.map(norm)).size < labels.length) return null;
+  return scored.map((x, n) => ({ name: labels[n], score: Number(x.s.toFixed(2)) }));
+}
+
 // Weighted agreement between a candidate node and the recorded fingerprint.
 // Returns a score in [0, 1]. Higher = stronger match.
 // How well a live name/text agrees with the recorded one: the same words count fully, words merely contained in
@@ -279,6 +294,16 @@ function resolve(signals, fingerprint, root, opts) {
   const strict = !!options.requireCorroboration;
   const score = (c, many) => scoreCandidate(c, strict ? withoutLostIds(fingerprint || {}, c) : fingerprint, many);
 
+  // A test id that several look-alikes carry (the "Add" on every card of a page) tells none of them apart, so it is left
+  // out where two of them are compared and only the leader sits in the recorded section: counted, it drowned that (PG-25).
+  // Nothing else that differs earns this, and never a step that cannot be undone: they keep the wider gap.
+  const testid = options.irreversible ? "" : norm((fingerprint || {}).data_testid);
+  const section = norm((fingerprint || {}).section_heading);
+  const shares = (c) => !!testid && norm(c.testid) === testid;
+  const inSection = (c) => !!section && norm(c.sectionHeading) === section;
+  const bare = (c) => scoreCandidate(c, { ...fingerprint, data_testid: "" }, true);
+  const lead = (a, b) => (shares(a.c) && shares(b.c) && inSection(a.c) && !inSection(b.c) ? bare(a.c) - bare(b.c) : a.s - b.s);
+
   const ordered = Array.isArray(signals)
     ? signals.filter(s => s && s.selector).slice().sort((a, b) => (b.durability || 0) - (a.durability || 0))
     : [];
@@ -321,7 +346,7 @@ function resolve(signals, fingerprint, root, opts) {
     const scored = candidates
       .map(c => ({ c, s: score(c, true), h: stableHashMatch(c, fingerprint) }))
       .sort((a, b) => b.s - a.s);
-    const margin = scored[0].s - (scored[1] ? scored[1].s : 0);
+    const margin = Math.min(...scored.slice(1).map((x) => lead(scored[0], x)));
     if (margin >= uniqueMargin && scored[0].s >= confidenceThreshold && (isContractSignal(signal) || clearsTie(scored[0].c))) {
       return { node: scored[0].c, score: scored[0].s, margin, signalUsed: signal };
     }
@@ -334,7 +359,7 @@ function resolve(signals, fingerprint, root, opts) {
     if (scored[0].s < confidenceThreshold) continue;
     // The person named one of the look-alikes (now or on an earlier run): exactly one with that name is taken.
     if (options.chosenName) {
-      const named = scored.filter((x) => sameName(options.chosenName, liveName(fingerprint, x.c)));
+      const named = scored.filter((x) => sameName(options.chosenName, liveName(fingerprint, x.c)) || options.chosenName === placedName(fingerprint, x.c));
       if (named.length === 1 && named[0].s >= confidenceThreshold) return { node: named[0].c, score: named[0].s, margin, signalUsed: signal, chosen: true };
     }
     sawAmbiguous = true;
@@ -347,6 +372,7 @@ function resolve(signals, fingerprint, root, opts) {
       top: scored.slice(0, 3).map(x => ({
         role: x.c.role, name: liveName(fingerprint, x.c), score: Number(x.s.toFixed(2)),
       })),
+      placed: placedTwins(fingerprint, scored.filter((x) => x.s >= confidenceThreshold)),
     });
     // still ambiguous → try next signal
   }
@@ -359,4 +385,4 @@ const sameName = (a, b) => textCredit(a, b) === 1;
 
 // Exported (read-only) so tests can pin the exact gate values — a silent drift
 // here would loosen the "never pick candidate[0]" invariant everywhere at once.
-module.exports = { resolve, nameWords, sameName, liveName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };
+module.exports = { resolve, nameWords, sameName, liveName, placedName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };

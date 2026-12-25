@@ -1603,7 +1603,7 @@ function focusedLabel() {
 
 // Page size as [width, height, devicePixelRatio].
 function viewportSize() {
-  return [window.innerWidth, window.innerHeight, window.devicePixelRatio];
+  return [window.innerWidth, window.innerHeight, window.devicePixelRatio, document.contentType];
 }
 
 // Where the page says the mouse arrived, as [x, y], or null. Resolves on the first mousemove.

@@ -1177,6 +1177,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       throw stepFailure(step, i, Object.assign(new Error("Stopped at the question, as you chose."), { forkDecisionNeeded: true }), null, state.warnings);
     }
     ctx.tracker.emit("fork_decided", { si: i, st: "element", mode: "run", src: "human" });
+    if (said === fork.SKIP_CHOICE) return skipMissingStep(ctx, state, step, i, "you chose to skip it, because its button has another name now");
     step._element_answer = said;
   } else if (ctx.savedPicks && step.identity_bundle) {
     step._saved_element = pickMemory.recall(ctx.savedPicks, `${step.source_step_key || String(i)}@element`,
@@ -1712,9 +1713,9 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // The page shows an element with a different name than the recorded one (resolution.js::nameDoubt). Before the cascade:
   // every stage there would refuse the same element again, and the person can be asked (or the run stopped) now.
   if (primaryErr && primaryErr.elementDoubt) {
-    if (!primaryErr.mayHaveActed) askWhichElement(ctx, state, step, page, i, primaryErr.doubt);
+    if (!primaryErr.mayHaveActed) askWhichElement(ctx, state, step, page, i, primaryErr.doubt, await maySkipChanged(ctx, state, step, page, nextStep));
     ctx.tracker.emit("step_fail", { si: i, fc: "element_changed" });
-    throw stepFailure(step, i, Object.assign(primaryErr, { message: elementChangedMessage(i, primaryErr.doubt) }), preShot, state.warnings);
+    throw stepFailure(step, i, Object.assign(primaryErr, { message: elementChangedMessage(i, primaryErr.doubt, !!primaryErr.mayHaveActed) }), preShot, state.warnings);
   }
 
   // PROD-3 — a bound step whose record can't be uniquely located isn't a selector problem the
@@ -1773,8 +1774,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   //     (verifyFail) or the dispatch itself may have fired before throwing (mayHaveActed, same
   //     signal cascade.js's own guard uses at EXEC-24): re-clicking risks a double-submit on a
   //     non-idempotent step (step_utils.js::isNonIdempotent) — so only re-verify, never re-act.
-  const mayHaveActed = !!(primaryErr.verifyFail || primaryErr.mayHaveActed);
-  if (SETTLE_RETRY_ENABLED) {
+  let mayHaveActed = !!(primaryErr.verifyFail || primaryErr.mayHaveActed);
+  if (SETTLE_RETRY_ENABLED && !primaryErr.partlyDone) {
     const settle = await waitForSettle(page, { budgetMs: SETTLE_BUDGET_MS, pollMs: SETTLE_POLL_MS }).catch(() => null);
     if (settle && settle.waitedMs > SETTLE_POLL_MS) {
       if (mayHaveActed) {
@@ -1820,6 +1821,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
           primaryErr.earlyDomSnapshot = await captureEarlyDomSnapshot(page, step, state.inputs);
           primaryErr.failedPage = page;
         }
+        mayHaveActed = !!(primaryErr.verifyFail || primaryErr.mayHaveActed); // this second try may have acted (PG-29)
       }
     }
   }
@@ -1843,6 +1845,26 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     throw stepFailure(step, i, Object.assign(primaryErr, { badInput: true }), preShot, state.warnings);
   }
 
+  // Some presses of a "press it N times" step were made: doing the step again would start the count over, and no check can
+  // tell how many counted.
+  if (primaryErr.partlyDone) throw unconfirmedStop(ctx, state, step, i, preShot, " It was pressed some of the times it should be.");
+
+  // The press ran into its own time limit after it was sent (a busy page answers late), and the file the recording saw
+  // come straight from it is here (fileStepAfter: none was waiting before): it worked (PG-29). Never a press the page
+  // said went to something else.
+  if (mayHaveActed && !primaryErr.verifyFail && !primaryErr.clickNotReceived && completion.notebook && completion.notebook.fileStep && ctx.downloadQueue.length) {
+    const verdict = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { capMs: RECHECK_CAP_MS, openedTab }).catch(() => null);
+    if (verdict && verdict.pass) { // a check the step must meet still counts
+      const gateV = await confirmCompleted(ctx, state, step, i, page, completion, preShot);
+      await proveStep(ctx, state, step, i, { verify: verdict, gate: gateV, preShot, notebook: completion.notebook });
+      ctx.tracker.emit("tier_ok", { si: i, tier: "tier1_compiled_settled" });
+      state.hasExecutedStep = true;
+      state.prevStepType = step.type;
+      state.prevPage = page;
+      return;
+    }
+  }
+
   // The step's action ran and sent data to the app (a save, a submit), but its result never showed. Doing it again
   // could save or send twice, and no recovery stage can tell, so nothing re-runs it: the run stops and says so.
   // Background traffic seen on earlier steps is not counted (evidence.js). Only steps that cannot be done twice
@@ -1850,9 +1872,9 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   if (mayHaveActed && completion.notebook && completion.notebook.mutationStarted()) {
     ctx.tracker.emit("step_fail", { si: i, fc: "sent_no_result" });
     // What actually failed, for the local log: the sentence below replaces it (MD-04: a calendar part never found).
-    // Only the first line and what was waited for, never Playwright's own echo of a typed value.
+    // Only the first line, what was waited for and whether the press was made, never Playwright's own echo of a typed value.
     const why = String((primaryErr && primaryErr.message) || "").split("\n")
-      .filter((line, n) => n === 0 || line.includes("waiting for locator")).join(" ").slice(0, 300);
+      .filter((line, n) => n === 0 || /waiting for locator|performing (dbl)?click action|click action done/.test(line)).join(" ").slice(0, 300);
     appendRecoveryEvent({ event: "recovery_skipped", slug: ctx.slug, step_index: i, reason: "action-sent-request", error: why });
     const cause = Object.assign(new Error(
       "This step sent its data to the app, but the result it showed when it was recorded didn't appear. "
@@ -1874,6 +1896,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   const guard = createActionGuard(step, {
     acted: !!(primaryErr && (primaryErr.mayHaveActed || primaryErr.verifyFail)),
     openedTab,
+    sent: () => !!completion.notebook && completion.notebook.mutationStarted(),
     signature: needsStateChangedBaseline(step) ? stateBaseline : null, // a baseline taken only for text counts is not a page signature
   });
 
@@ -1893,9 +1916,11 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     // rule is stated here instead of inferred from where the cascade stopped.
     if (step.destructive === true) primaryErr.destructiveHalt = true;
     // A recovery stage found only elements with other names (or look-alikes): a person chooses, or the run stops.
-    if (step._doubt) {
-      Object.assign(primaryErr, { elementDoubt: true, doubt: step._doubt, message: elementChangedMessage(i, step._doubt, guard.acted) });
+    if (step._doubt && step._doubt.placed) {
       if (!guard.acted && !mayHaveActed) askWhichElement(ctx, state, step, page, i, step._doubt);
+    } else if (step._doubt) {
+      Object.assign(primaryErr, { elementDoubt: true, doubt: step._doubt, message: elementChangedMessage(i, step._doubt, guard.acted) });
+      if (!guard.acted && !mayHaveActed) askWhichElement(ctx, state, step, page, i, step._doubt, await maySkipChanged(ctx, state, step, page, nextStep));
       ctx.tracker.emit("step_fail", { si: i, fc: "element_changed" });
       throw stepFailure(step, i, primaryErr, preShot, state.warnings);
     }
@@ -1903,12 +1928,13 @@ async function runStepFrame(ctx, state, steps, i, frame) {
         && await missingStepSkipped(ctx, state, step, page, i, nextStep)) return;
     if (primaryErr.decisionDialog) {
       emitAppObs(ctx.tracker, i, safePageUrl(page), primaryErr.decisionDialog.title, primaryErr.decisionDialog.buttons, false);
+      const pressedAndSent = guard.acted && guard.sent(); // both ways on from here do the step again (PG-29)
       // The popup showed after this step began: answer it as saved, then do the step again, once.
-      if (!frame.popupRetried && step.destructive !== true && await applySavedPopup(ctx, state, step, i, page)) {
+      if (!pressedAndSent && !frame.popupRetried && step.destructive !== true && await applySavedPopup(ctx, state, step, i, page)) {
         frame.popupRetried = true;
         return runStepFrame(ctx, state, steps, i, frame);
       }
-      await askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, stateBaseline);
+      if (!pressedAndSent) await askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, stateBaseline);
     }
     ctx.tracker.emit("step_fail", { si: i, fc: mapErrorToCode(primaryErr) });
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
@@ -2549,9 +2575,9 @@ Your answer is kept for this workflow and used next time.`,
   });
 }
 
-function skipMissingStep(ctx, state, step, i) {
-  state.skippedByInput.push({ index: i, intent: step.intent || "", input: "not on the page" });
-  state.warnings.push(`Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} was skipped: it isn't on the page.`);
+function skipMissingStep(ctx, state, step, i, why = "") {
+  state.skippedByInput.push({ index: i, intent: step.intent || "", input: why ? "name changed on the page" : "not on the page" });
+  state.warnings.push(`Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} was skipped: ${why || "it isn't on the page"}.`);
   if (ctx.onPhase) ctx.onPhase(`step_${i}_skipped_missing`, { step: i });
 }
 
@@ -2560,14 +2586,8 @@ function skipMissingStep(ctx, state, step, i) {
 // other run fails as before. Never a step that cannot be undone, never in a loop or a dry run (owner, 2026-12-11).
 // Returns true when the step was skipped; throws the pause when it asks.
 async function missingStepSkipped(ctx, state, step, page, i, next) {
-  if (step.type !== "click" || step.destructive === true || ctx.dryRun || state.loopDepth > 0 || state.forkDepth > 0) return false;
-  // The recorded name as recorded, never with a typed value filled in: it is kept, and sent to the admin.
-  const entry = { step_key: String(step.source_step_key || i), name: String(fingerprintName(asObject(asObject(step.identity_bundle).fingerprint)) || "").slice(0, 200) };
-  if (!entry.name || !next || !next.identity_bundle || (next.tab && next.tab.id) !== (step.tab && step.tab.id)) return false;
-  const nextIsThere = await resolveStep(page, next, state.inputs)
-    .then(async (found) => !!found && await found.first().isVisible())
-    .catch(() => false);
-  if (!nextIsThere) return false;
+  const entry = await skippableStep(ctx, state, step, page, i, next);
+  if (!entry) return false;
   if (stepSkipMemory.has(ctx.stepSkips, entry)) {
     skipMissingStep(ctx, state, step, i);
     return true;
@@ -2597,6 +2617,24 @@ Your answer is kept for this workflow and used next time.`,
   });
 }
 
+// What a "skip it" would be kept under, or null when this step may not be skipped (the rules above).
+async function skippableStep(ctx, state, step, page, i, next) {
+  if (step.type !== "click" || step.destructive === true || ctx.dryRun || state.loopDepth > 0 || state.forkDepth > 0) return null;
+  // The recorded name as recorded, never with a typed value filled in: it is kept, and sent to the admin.
+  const entry = { step_key: String(step.source_step_key || i), name: String(fingerprintName(asObject(asObject(step.identity_bundle).fingerprint)) || "").slice(0, 200) };
+  if (!entry.name || !next || !next.identity_bundle || (next.tab && next.tab.id) !== (step.tab && step.tab.id)) return null;
+  const nextIsThere = await resolveStep(page, next, state.inputs)
+    .then(async (found) => !!found && await found.first().isVisible())
+    .catch(() => false);
+  return nextIsThere ? entry : null;
+}
+
+// The button is there under another name: a panel's one button, "Close helper", reads "Open helper" once the panel is
+// closed (PG-27). The step may be done already, so the question about it also offers to skip it, under the same rules.
+async function maySkipChanged(ctx, state, step, page, next) {
+  return mayAskPerson(ctx, state, step) && !!(await skippableStep(ctx, state, step, page, 0, next));
+}
+
 // What the run says when it stops at a changed element (nothing was clicked, unless `acted`).
 function elementChangedMessage(i, doubt, acted = false) {
   const shown = doubt.candidates.map((c) => `"${c.name}"`).join(" and ");
@@ -2606,7 +2644,7 @@ function elementChangedMessage(i, doubt, acted = false) {
 
 // The element this step used has another name on the page now. A watched run asks which of the candidates it is (nothing
 // has been clicked); every other run stops. Throws the pause; returns when it should not ask.
-function askWhichElement(ctx, state, step, page, i, doubt) {
+function askWhichElement(ctx, state, step, page, i, doubt, maySkip = false) {
   const names = doubt.candidates.map((c) => normLabel(c.name));
   if (!mayAskPerson(ctx, state, step) || names.some((n) => !n) || new Set(names).size < names.length) return;
   // Two items match and none matches are different questions (T-UX-43). A name that came from a run's input is data:
@@ -2614,7 +2652,8 @@ function askWhichElement(ctx, state, step, page, i, doubt) {
   const matching = doubt.candidates.filter((c) => normLabel(c.name).includes(normLabel(doubt.recorded))).length;
   const said = matching >= 2 ? `${matching} items match "${doubt.recorded}". Which one did you mean?`
     : `No item matches "${doubt.recorded}". What the page shows, closest first:`;
-  const data = JSON.stringify((step.identity_bundle || {}).fingerprint || {}).includes("{{");
+  // An answer that names a place on the page is for this step now: kept, it would also answer another step's "Add" (PG-25).
+  const data = !!doubt.placed || JSON.stringify((step.identity_bundle || {}).fingerprint || {}).includes("{{");
   ctx.tracker.emit("fork_paused", { si: i, st: "element", src: "changed" });
   appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: "element_changed", source: "changed" });
   throw Object.assign(new Error("fork_pause"), {
@@ -2625,7 +2664,7 @@ function askWhichElement(ctx, state, step, page, i, doubt) {
     stateBaseline: null,
     info: {
       title: "Is this the right one?",
-      text: `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""}: ${said}${data ? "" : "\n\nYour answer is kept for this workflow and used next time."}`,
+      text: `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""}: ${said}${maySkip ? "\n\nIf this step is already done, skip it. Skipping is for this run only." : ""}${data ? "" : `\n\n${maySkip ? "Any other" : "Your"} answer is kept for this workflow and used next time.`}`,
       noMemory: data,
       reason: "element_changed",
       suggested: null,
@@ -2635,6 +2674,7 @@ function askWhichElement(ctx, state, step, page, i, doubt) {
       asked: String(doubt.recorded),
       stepIntent: step.intent || step.type || "",
       choices: [...doubt.candidates.map(({ name }) => ({ id: name, label: name, role: "normal" })),
+        ...(maySkip ? [{ id: fork.SKIP_CHOICE, label: "Skip this step and go on", role: "normal" }] : []),
         { id: fork.STOP_CHOICE, label: "None of these, stop the run", role: "stop" }],
     },
   });

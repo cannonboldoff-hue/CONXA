@@ -100,6 +100,10 @@ function _matches(live) {
   return Math.abs(live[0] - RUN_VIEWPORT.width) <= 1 && live[1] >= MIN_H;
 }
 
+// The browser's own PDF viewer ignores the view's zoom, so no host can give it the contract width. It holds no
+// page element a step could act on, only the file, so its size is no fault (PG-08).
+const _showsPdf = (live) => Array.isArray(live) && live[3] === "application/pdf";
+
 const PROBE_POINT = { x: 97, y: 61 };
 
 // The invariant that actually matters: a point the runtime aims at is the point the page receives.
@@ -131,7 +135,7 @@ async function checkGeometry(page, { hostOwned, hostRunId } = {}) {
   if (!hostOwned || !hostRunId) return { ok: true };
   const good = async (live) => (_unmeasured(live) || _matches(live)) && (await inputLands(page));
   const first = await evalOn(page, pageScripts.viewportSize).catch(() => EVAL_TIMED_OUT);
-  if (await good(first)) return { ok: true };
+  if (_showsPdf(first) || (await good(first))) return { ok: true };
   try {
     await require("./host_browser").ensureGeometry({ runId: hostRunId });
   } catch (_) {

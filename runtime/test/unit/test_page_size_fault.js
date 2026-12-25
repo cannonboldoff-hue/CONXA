@@ -75,3 +75,12 @@ test("runPlan: a page with no width (the window is minimized) says to bring the 
       && !/Build Studio|the test/.test(err.message),
   );
 });
+
+test("runPlan: a tab showing a PDF is drawn at the pane's own size, and the run goes on (PG-08)", async () => {
+  // Measured in the test browser: the PDF viewer ignores the zoom that gives a web page its width.
+  repairFixesPage = false; repairs.length = 0;
+  const tab = (type) => ({ ...page(), evaluate: async (fn) => (String(fn).includes("devicePixelRatio") ? [806, 702, 1.25, type] : null) });
+  const steps = [{ type: "popup" }];
+  await runPlan(tab("application/pdf"), steps, {}, 0, "slug-size-pdf", OPTS([]));
+  await assert.rejects(runPlan(tab("text/html"), steps, {}, 0, "slug-size-html", OPTS([])), (err) => err.faultKind === "page_size");
+});

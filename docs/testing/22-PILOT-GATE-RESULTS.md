@@ -230,7 +230,7 @@ Offered before the build next to "different every time" for one clicked item, an
 The top row must also be the same kind of row (review, 2026-12-25), when it is offered and on every run: when most rows share the clicked control's words ("View"), the top row must show those words; else the same kind of control and as many controls in that cell. A top row with another button there, a button with no name, or a row of headings is never taken; when the page marks no headings and the person did not click the top row, the choice is not offered.
 The run also stops when the top row's link or button has words that remove, send or pay (the word lists popups already use) and the recorded one had none. This can stop a harmless link: a notice titled "Receipt of Order" in S2. A plain cell that is no link or button, such as a mail's subject, is not held to this.
 Checked on the saved pages of S2 (BSE) and S3 (Gmail): the right list was found in each, also with these rules.
-Not covered: a list that stays still for longer before it refreshes can still give the old top row. A step AFTER the row that is named after the recorded item still looks for that item (**PG-32**, new, open): in S3, "Download attachment QA-PG-S3-A.txt" stops on another mail, so S3 cannot pass yet.
+Not covered: a list that stays still for longer before it refreshes can still give the old top row. A step AFTER the row that is named after the recorded item still looks for that item (**PG-32**, new; the file case is fixed in batch C): in S3, "Download attachment QA-PG-S3-A.txt" stops on another mail.
 
 **PG-07 (fixed).**
 Cause: both dates did become inputs and were ticked as different every time. The next question, "Is the date always ...?", then offered "No, always 01 Dec 2026", which took the first answer back; the tester's script took it.
@@ -271,6 +271,52 @@ Not covered: "Company search" stays ticked; code cannot tell whether it matters.
 **PG-33 (fixed).** When a clicked link becomes "open this address", the check that the step can be undone read a place where a built workflow does not keep that judgement, so a link judged impossible to undo could pass. It now uses the same check as "Always the first row".
 
 **PG-34 (found in review, not fixed):** what a person fills in on the test card, a file's full path included, is kept on the card in the conversation (`thread.jsonl`), which syncs to the cloud. The "about to send" list on the pause card shows it too. Smallest fix: keep only the file's name on both cards. That is not a one-line change, because the next test fills the card from the last path and the app sends back what the card shows, so the test must turn the name back into the path on this computer. Also: a problem report hides the values a run was given, but not the path that "Always send this file" fills in later (`run_report.py` does not know it), so a path in a failure message could be sent with the report.
+
+## Batch C fixes (2026-12-26): PG-08, PG-25, PG-27, PG-28, PG-29, PG-32
+
+Fixed in code and tests only, on stand-in pages. Nothing below was retested in the app or on BSE, HubSpot or Gmail. Tests: `runtime/test/unit/test_pilot_batch_c.js`, `test_page_size_fault.js`, `conxa-cloud/tests/test_pilot_batch_b.py` (PG-32).
+
+**PG-08 (fixed).**
+Cause: the app gives every page its 1280 width by zooming the pane. Chromium's own PDF viewer ignores that zoom, so a PDF tab always reads the pane's real size (806 wide, as in the log) and no repair can change it. Reproduced in a small Electron window: a web page and a text file read 1280, a PDF read 806 at 1.25.
+Fix: a tab whose content is a PDF is not held to the page size. It has nothing a step can find or press; the step after it saves the file from that tab. Every other tab is held to it as before.
+
+**PG-25 (fixed).**
+Cause: the "Add" buttons share one test id. The recorded button's own section, "Contacts (0)", matched one of them, but the shared test id counted for all of them alike and thinned the difference to 0.13 (0.91 against 0.78), under the 0.15 a winner needs. No question came because look-alikes with the same name could not be told apart in a question.
+Fix: when the best match sits in the recorded section and the other one does not, a test id both carry no longer counts in the gap between them. Nothing else earns this: the first version left the id out for any difference, and the review showed it pressing "Edit" beside "Invoice 11" when "Invoice 1" was gone. If there is still no clear winner, a watched run asks by section: `Add (under "Contacts (0)")`. The answer is for this run only, because another "Add" step has the same name. A step that cannot be undone keeps the old gap and never asks.
+Not covered: a run nobody watches still stops when the headings changed. No question when two buttons share a heading, one has none, or there are more than eight.
+
+**PG-27 (fixed, one choice left).**
+Cause: the panel's one button is "Close ..." while it is open and "Open ..." once it is closed. It was found by its test id with a changed name, so the run asked about the change. The skip question exists only for a step whose element is not on the page.
+Fix: the question about a changed name also offers "Skip this step and go on", under the rules of the missing-step skip (the next step's element is on the page; never a step that cannot be undone, never in a loop or dry run). The skip is for this run only.
+The run's warning says the person chose to skip the step, not that the button is gone.
+Not covered: the opposite action is still listed, because only a word list could tell that it is the opposite. A scheduled run still stops there. To decide: may this skip be kept for later runs and sent to the admin, as the missing-step skip is?
+
+**PG-28 (not fixed, needs a decision).**
+Cause: HubSpot keeps the dashboard's filter from the last visit. With "is known" already set, "Select an operator" is not on the page, so that step was skipped with a yes. Pressing Apply then changed nothing, and the step's check is that the address changes (`Verification failed: url_changed`). The run cannot know that "nothing changed" means "already right": a press on a remembered filter can also switch it off or add a second one, which gives a wrong report without an error.
+Options:
+- (A) No build: the author records "clear the filter" first. When there is nothing to clear, the existing skip question handles that step, and a yes is kept. Works today; the author must know about it.
+- (B) Before the first filter step, a watched run that sees the page already at the address recorded after Apply asks "This filter looks already set. Skip these steps?". Needs the build to know which steps belong to the filter. Other runs stop.
+- (C) Every run opens the page at an address without the filter. Only works where the site keeps the filter in the address and not in the account; HubSpot keeps it in the account.
+- (D) Keep stopping, and say why: "The page did not change. The filter may already be set."
+Recommended: A as advice while recording, plus D. B only if pilot customers meet this often.
+
+**PG-29 (two causes closed; which one it was is not proven).**
+Evidence: the first notice was found with no doubt (score 1). The press then ran into its 2.5 second limit, a data request was seen meanwhile, and the run took that as "sent". The saved log did not keep the line that says whether the press was made, and the hang could not be reproduced in Electron. So one of two things happened: the list was redrawn and the notice was never pressed, or it was pressed and the page answered late.
+Fix, one for each:
+- The browser driver writes "performing click action" before every press. A press that timed out without that line was never made, so the element is looked for again instead of being reported as sent.
+- When a press ran out of time after it was made, and the file the recording saw come straight from it has arrived, the file is the proof. It is never pressed again. Not for a step that cannot be undone, not when a file was already waiting, and a check the step must meet still counts.
+- The log now keeps the "performing" line, so the next rehearsal shows which it was.
+
+Review (2026-12-26): the first version could press twice, when the second look found the button and the page then answered late. A button hidden at first had the same fault before this batch. Now the run judges again after its second try whether that press may have acted, and recovery never presses again once a press may have acted and the step sent data to the app. A step that presses one button several times used to start the count over when a press failed part way (5 presses instead of 3, reported as done); it now stops and asks the person to check.
+
+Still open: "sent data" means a request to the page's own site that is not background traffic. A late press that sends only to another site, or nothing, and leaves the page unchanged can still be repeated by recovery, as before this batch.
+
+Not covered: a press that was made and gave no file still stops, as it must. The live count in the button's name stays as decided.
+
+**PG-32 (fixed for the row's own file).**
+Cause: "Always the first row" changed only the click on the row. The next click was still named after the old mail's file.
+Fix: the answer also lets a later click follow the new file's name ("Download attachment", any file name) when the recording shows three things: the row showed the file's name, the button is named after that file, and that very file came straight from the click. None, or several (a mail with two attachments), stops the run.
+Not covered: any other step named after the old item still looks for it and stops. A workflow that already has the answer needs "Build again".
 
 ## PG-11 and PG-12 quick checks (2026-12-25, 0547b30a)
 

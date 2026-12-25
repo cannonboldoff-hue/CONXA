@@ -55,8 +55,10 @@ const DIALOG_CONTAINERS = ['[role="dialog"]', '[role="alertdialog"]', '[aria-mod
 //      guess what, so the ladder stops and the agent tier gets the page as it actually is.
 //
 // Zero-token by construction: both are DOM arithmetic already computed elsewhere in the runtime.
-function createActionGuard(step, { acted = false, signature = null, openedTab = null } = {}) {
+function createActionGuard(step, { acted = false, signature = null, openedTab = null, sent = null } = {}) {
   return {
+    // Did this step send data to the app since it began? Then a press that may have acted is never made again (PG-29).
+    sent: typeof sent === "function" ? sent : () => false,
     openedTab, // the tab this step opens, for its checks (run.js::openedTabOf)
     // Only step types where a second dispatch duplicates an effect are guarded at all; a
     // fill/select/hover recovers exactly as aggressively as it always has.
@@ -95,14 +97,15 @@ async function guardDecision(page, step, inputs, baseline, guard) {
       guard.blocked = "action-may-have-taken-effect";
       return "blocked";
     }
-    if (!held) return "go";
+    if (!held && !guard.sent()) return "go";
   }
 
   // No post-condition to settle it, or only ones that would hold had the action done nothing. A page that moved after a possible dispatch is the only
   // evidence available, and it is ambiguous by nature — so treat it as "may already have acted"
   // and stop rather than clicking again to find out.
   const now = await capturePreStepSignature(page);
-  if (signatureChanged(guard.signature, now)) {
+  // Asked after the page was read: a busy page reports its request only once it answers again.
+  if (guard.sent() || signatureChanged(guard.signature, now)) {
     guard.blocked = "action-may-have-taken-effect";
     return "blocked";
   }
@@ -195,6 +198,7 @@ async function dispatchReidentified(page, step, syntheticStep, inputs, baseline,
     return "acted";
   } catch (err) {
     if (guard && err && err.mayHaveActed) guard.acted = true;
+    if (guard && err && err.partlyDone) guard.blocked = "action-may-have-taken-effect"; // some of the presses were made
     return false;
   }
 }

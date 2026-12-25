@@ -320,6 +320,7 @@ function stillShowing(answered, probe) {
 // Reserved id for "stop the run" in a pause's choice list. Not a slug, so it can never collide
 // with an option id derived from a button label.
 const STOP_CHOICE = "__stop__";
+const SKIP_CHOICE = "__skip__"; // "skip this step", next to the elements a changed-element question offers (PG-27)
 
 function probeLabelsRaw(probe) {
   return asArray(probe && probe.controls)
@@ -368,6 +369,7 @@ module.exports = {
   risky,
   CAUTION_ORDER,
   STOP_CHOICE,
+  SKIP_CHOICE,
   probeLabelsRaw,
   pauseChoices,
   agentPopupChoices,

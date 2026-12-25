@@ -2066,6 +2066,30 @@ def _address_step(step: dict[str, Any], literal: str, token: str) -> dict[str, A
 _ITEM_CHECKS = frozenset({"text_present", "text_absent", "url_pattern", "value_equals"})
 
 
+def _follow_row_file(steps: list[dict[str, Any]], row_words: str) -> None:
+    """After "Always the first row", a later click that saves the recorded row's own file ("Download attachment A.txt")
+    takes the one control with the same words around another file's name (PG-32); none or several stop the run, and so
+    does a control whose words hold no file name ("Open settings"). Only when the recording shows it three times over:
+    the row showed the file's name, the control is named after it, and that very file came straight from the click.
+    Anything else named after the old item stays as recorded."""
+    for i, step in enumerate(steps):
+        if action_name(step).lower() not in ("click", "dblclick") or cannot_be_undone(step):
+            continue
+        came = next((s for s in steps[i + 1:] if action_name(s).lower() not in ("tab_open", "popup")), None)
+        if came is None or action_name(came).lower() != "download_observed":
+            continue
+        try:
+            name = _words(json.loads(str(came.get("value") or "{}")).get("suggested_filename"))
+        except (ValueError, AttributeError):
+            continue
+        fp = (step.get("identity_bundle") or {}).get("fingerprint") or {}
+        words = _words(fp.get("aria_label") or fp.get("inner_text"))
+        if not re.search(r"\.\w+$", name) or name not in row_words or words.count(name) != 1:
+            continue
+        if re.search(r"[^\W\d_]{2,}", words.replace(name, "")):    # words of its own say what the control does
+            step["name_pattern"] = r"^\s*" + re.escape(words).replace(re.escape(name), r".+\.\w+") + r"\s*$"
+
+
 def bind_first_row(document: dict[str, Any], step_index: int, binding: dict[str, Any]) -> dict[str, Any]:
     """The person's "Always the first row" (owner, 2026-12-25): the click acts on the row on top of the recorded list, at
     the spot that was clicked, instead of on the recorded item. ``binding`` is what compiler/first_row.py read off the
@@ -2085,6 +2109,7 @@ def bind_first_row(document: dict[str, Any], step_index: int, binding: dict[str,
                               "spot_like": dict(binding.get("like") or {}), "self_target": not spot, "confirmed": True}
     bundle = step.get("identity_bundle") or {}
     was = bundle.get("fingerprint") or {}
+    _follow_row_file(steps[step_index + 1:], _words(was.get("inner_text") or was.get("aria_label")))
     # The signal is only what an older runtime reads: it looks for it inside the first row, and nowhere else.
     step["identity_bundle"] = {
         **bundle, "stable_hash": "", "compat_fingerprint": "", "guid_like_attrs": [],

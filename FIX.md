@@ -2,6 +2,36 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A task that opens a PDF no longer stops there — 2026-12-26**
+When a click opened a PDF in a new tab, the test stopped and said the browser was not at its normal size, though nothing was wrong. PDF tabs are now left out of that check, so the file can be saved. Checked with tests only, not yet on the real site.
+
+— 2026-12-26
+
+**Several buttons with the same name are told apart by their section — 2026-12-26**
+A customer page can have an "Add" button in every section, and a run stopped because it could not tell them apart. It now uses the section the button was recorded in. If that is not clear, it asks the person which section, and never guesses.
+
+— 2026-12-26
+
+**You can skip a step that is already done — 2026-12-26**
+When a side panel was already closed, the run only offered to open it again. It now also offers to skip that step and go on. This works when someone is watching, and only for that run.
+
+— 2026-12-26
+
+**A download that arrives late is no longer called a failure — 2026-12-26**
+A run could stop with "the result didn't appear" when the page was slow to answer a click, or when the list was refreshed just before it. If the file has arrived, that is now the proof. If the click was never made, the run looks for the item again.
+
+— 2026-12-26
+
+**A slow page no longer gets the same click twice — 2026-12-26**
+When a button went away for a moment and the page then answered slowly, Conxa could click it twice, or press a "click 3 times" button 5 times and call it done. Now it stops once a click may have sent something, and asks the person to check.
+
+— 2026-12-26
+
+**"Always the first row" now also saves that row's file — 2026-12-26**
+After opening the newest email, the task still looked for the old email's attachment by name and stopped. It now takes the attachment of the email it opened. If that email has no attachment, or more than one, the run stops instead of guessing.
+
+— 2026-12-26
+
 **A link that cannot be undone is no longer turned into a page address — 2026-12-25**
 When you say that a clicked item changes every time, Conxa can open its page directly instead of clicking the link. It could miss that the link does something that cannot be undone. It now checks this properly and keeps the click.
 

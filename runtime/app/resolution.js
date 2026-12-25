@@ -3,7 +3,7 @@
 // primary identity-bundle resolution, the pre-action GATE, the agent-override
 // uniqueness gate, and the frame-scoped DOM inventory used by failure payloads.
 const pageScripts = require("./page_scripts");
-const { resolve: resolveSignals, nameWords, sameName, liveName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
+const { resolve: resolveSignals, nameWords, sameName, liveName, placedName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
 const { fingerprintName, stripKeyboardShortcutTail, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
@@ -532,7 +532,7 @@ function nameDoubt(step, recordedFp, result, inputs) {
     || sameButRunDate(recorded, live, inputs, isCut(recorded) ? same : sameName)
     || sameLinkOtherCount(step, recordedFp, result, recorded, live)) return null;
   const chosen = step._element_answer || step._saved_element;
-  if (chosen && sameName(chosen, live)) {
+  if (chosen && (sameName(chosen, live) || chosen === placedName(recordedFp, node))) {
     if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;
     return null;
   }
@@ -543,7 +543,15 @@ function nameDoubt(step, recordedFp, result, inputs) {
 }
 
 // The look-alikes a tie was between (2-3, each named and told apart by its words), closest first; else null.
+// Twins with one name are told apart by the section each sits in, when every one has its own (PG-25).
 function tieDoubt(recorded, tied) {
+  const byWords = tieByWords(recorded, tied);
+  if (byWords || !recorded) return byWords;
+  const twins = (tied || []).find((t) => t.placed && t.placed.length > 1);
+  return twins ? { recorded, candidates: twins.placed, placed: true } : null;
+}
+
+function tieByWords(recorded, tied) {
   const seen = new Set();
   const candidates = [];
   for (const t of tied || []) {
@@ -671,7 +679,7 @@ async function resolveStep(page, step, inputs, scrollState) {
   const recordedFp = bundleFingerprint(bundle, interpolate, inputs);
   const fp = landmark ? landmarkFingerprint(recordedFp, step) : recordedFp;
   const cap = landmark ? LANDMARK_CAP + 1 : undefined;
-  const resolveOpts = { ...(landmark ? { requireCorroboration: true } : {}),
+  const resolveOpts = { irreversible: step.destructive === true, ...(landmark ? { requireCorroboration: true } : {}),
     ...(step._element_answer || step._saved_element ? { chosenName: step._element_answer || step._saved_element } : {}) };
   // Inside the bound row, a recorded absolute XPath is read from that row (BUILD-117 (3)).
   if (roots !== frameRoots) signals = await rowRelativeSignals(roots, signals);
@@ -708,7 +716,7 @@ async function resolveStep(page, step, inputs, scrollState) {
     outcome: result && result.node ? "found" : result && result.ambiguous ? "ambiguous" : "miss",
     ...(result && result.node ? { score: Number(result.score.toFixed(2)), margin: Number(result.margin.toFixed(2)), signal: result.signalUsed && result.signalUsed.selector } : {}),
     unique_margin: DEFAULT_UNIQUE_MARGIN,
-    ...(result && result.tied ? { tied: result.tied } : {}),
+    ...(result && result.tied ? { tied: result.tied.map(({ placed, ...t }) => t) } : {}),
     signals: signals.map(s => ({ selector: s.selector, matches: (map[s.selector] || []).length })),
     ...frames,
   });
