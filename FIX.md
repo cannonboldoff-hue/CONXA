@@ -2,6 +2,36 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa no longer keeps quiet when it cannot use a different item each time — 2026-12-25**
+You could tell Conxa that an email is different every time, and if it could not build that, it said so once in the chat and still let you approve. A later run then saved the attachment of an older email and looked finished. Now it is a question you must answer before testing or approving: always use the recorded one, or change the workflow. An unrelated change does not make the question go away. It cannot yet pick "the newest one" by itself. This has not been tried in the full app yet.
+
+— 2026-12-25
+
+**A file is no longer lost after a run stops to ask you something — 2026-12-25**
+When a run stopped to ask a question and you answered, the next download often never arrived and the run failed after two minutes. The part of the run that was waiting was still taking the file. Now the run that carries on gets it. This has not been tried in the full app yet.
+
+— 2026-12-25
+
+**A changing unread count no longer stops a run — 2026-12-25**
+A link such as "Inbox, 6332 unread" was treated as a different link once the number changed, so Conxa asked every time and a scheduled run would stop. Now it knows the link by its address and its visible words, and ignores the count. Buttons that show only a count, such as a notification bell, still ask. This has not been tried in the full app yet.
+
+— 2026-12-25
+
+**A saved file now counts as proof that the download worked — 2026-12-25**
+Runs that saved exactly the right file still ended with "Done, please check", so you could not tell a good run from a bad one. Now the saved file itself confirms the click that asked for it. Scheduled runs, which stopped at such a click, can finish too. This has not been tried in the full app yet.
+
+— 2026-12-25
+
+**Answering a question too late is now explained in plain words — 2026-12-25**
+If you answered after the run had stopped waiting, it said only that something went wrong. Now it says that it waited too long, that nothing was done after the question, and that you can run it again. If it was waiting for you to do something on the page, it tells you to check the app first. This has not been tried in the full app yet.
+
+— 2026-12-25
+
+**A search is no longer listed as something that may have been saved — 2026-12-25**
+After a failed test, Conxa told people to check whether a simple search had been saved. It now leaves out steps that only search or open something, and still lists every step that might have changed your data. This has not been tried in the full app yet.
+
+— 2026-12-25
+
 **Odoo's website now opens in Conxa's browser — 2026-12-25**
 Odoo's website would not open while recording, although it opened in ordinary Chrome. Every browser tells a website which languages the person reads. Conxa's browser sent a shorter list than Chrome does, and Odoo's website refused it. Conxa now sends the list the way Chrome does when you record, sign in, test and watch a run, so other websites that refused it for this reason should open too. It opened in a trial of the same browser window; it has not been tried in the full app yet, which must be restarted first.
 

@@ -430,10 +430,12 @@ class UnderstandFlowMixin:
             for q in questions:
                 if g.get("qid") and q["id"] == g["qid"]:
                     q.update(status="answered", answer=g["answer"], receipt=g["receipt"])
-        if failed_values:
-            names = ", ".join(f"“{v['literal']}”" for v in failed_values[:3])
-            self._flow_say(workflow.id, f"I couldn’t make {names} change each run, so it stays as you recorded. "
-                           "You can change it in Human Edit.", sink)
+        from conxa_compile.conversation.clarify import not_variable_question
+        from conxa_core.storage.json_store import read_skill
+
+        built = (read_skill(result["skill_id"]) or doc) if failed_values else doc   # with the answers that did fit in place
+        questions += [not_variable_question(v, [k for k, seq in seq_by_key.items() if seq in (v.get("event_ids") or [])], built)
+                      for v in failed_values]
         for u in plan.get("unapplied") or []:
             # An answer that matched nothing is never dropped quietly.
             self._flow_say(workflow.id, f"Your answer about {replay.SUBJECT.get(u['kind'], 'that step')} didn’t match anything "

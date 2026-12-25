@@ -493,6 +493,9 @@ class CompileFlowMixin:
             questions += ask(read_skill(result["skill_id"]) or doc, kinds=_REOPENED_KINDS,
                              typed_fixed_events=self._flow_typed_fixed_events(workflow),
                              skip_events=self._flow_asked_before_events(workflow))
+            # A search suggestion's own question ("should it pick the one that shows it?") already settles that same step.
+            settles = {k for q in questions if q["kind"] == "pick_match" for k in q["step_keys"]}
+            questions = [q for q in questions if q["kind"] != "not_variable" or not settles & set(q["step_keys"])]
             if settled_repeat is not None:
                 questions = [q for q in questions if q["id"] != settled_repeat["id"]] + [settled_repeat]
             questions.sort(key=lambda q: clarify._PRIORITY[q["kind"]])
@@ -1402,7 +1405,18 @@ class CompileFlowMixin:
         question = clarify_store.get_question(workflow_id, qid)
         thread = _thread(workflow_id)
         replaced = (ts.get_card(thread, q_card) or {}).get("state") == "reverted"   # a rebuild asked it afresh (MD-38)
-        if question is None or question.get("status") == "answered" or replaced:
+        settled = False
+        if question is not None and question.get("kind") == "not_variable" and not replaced:
+            # Only a change that made the step follow an input, or took it out, answers this one (PG-17). Any other wish
+            # leaves the workflow repeating the recorded item, so the question stays.
+            settled = clarify.not_variable_settled(question, read_skill(get_workflow(workflow_id).skill_id))
+            if not settled and question.get("status") != "answered":
+                clarify_store.update_question(workflow_id, qid, status="open")
+                harness.update_card(thread, q_card, sink=sink, state="open", error="", actions=["choose"],
+                                    note="That change is made, but this part still uses the one you recorded on every run.")
+                return
+            settled = settled and "by_code" in (question.get("answer") or {})
+        if question is None or (question.get("status") == "answered" and not settled) or replaced:
             return  # answered another way meanwhile: the change stands on its own
         # "Which of these are different every time?" asks about many things, and a typed wish may settle only one of
         # them. It stays open for the ticks, never counted as answered (T-BUG-28).
@@ -1465,12 +1479,34 @@ class CompileFlowMixin:
         close its card, or it would sit pinned and unanswerable."""
         from conxa_compile.conversation import clarify_store, harness, thread_store as ts
 
+        self._sync_not_variable_cards(workflow_id, sink)
         for q in (clarify_store.load(workflow_id) or {}).get("questions") or []:
             if isinstance(q, dict) and q.get("status") == "superseded" and q.get("card_id"):
                 card = ts.get_card(_thread(workflow_id), q["card_id"])
                 if card and card.get("state") in ("open", "failed"):
                     harness.update_card(_thread(workflow_id), q["card_id"], sink=sink, state="reverted", actions=[],
                                         receipt=q.get("receipt") or "No longer needed")
+
+    def _sync_not_variable_cards(self, workflow_id: str, sink: Any) -> None:
+        """The card of a "can't change each time yet" question follows what code found in the workflow (PG-17)."""
+        from conxa_compile.conversation import clarify_store, harness, thread_store as ts
+        from conxa_core.storage.json_store import read_skill
+        from conxa_core.storage.workflow_store import get_workflow
+
+        workflow = get_workflow(workflow_id)
+        if workflow is None or not workflow.skill_id:
+            return
+        clarify_store.sync_not_variable(workflow_id, lambda: read_skill(workflow.skill_id))
+        for q in (clarify_store.load(workflow_id) or {}).get("questions") or []:
+            if not (isinstance(q, dict) and q.get("kind") == "not_variable" and q.get("card_id")):
+                continue
+            state = (ts.get_card(_thread(workflow_id), q["card_id"]) or {}).get("state")
+            if "by_code" in (q.get("answer") or {}) and state in ("open", "failed"):
+                harness.update_card(_thread(workflow_id), q["card_id"], sink=sink, state="answered", receipt=q["receipt"],
+                                    answer=q["answer"], actions=[], note="", can_reopen=False)
+            elif q.get("status") == "open" and state in ("answered", "reverted"):
+                harness.update_card(_thread(workflow_id), q["card_id"], sink=sink, state="open", receipt=None, answer=None,
+                                    actions=["choose"], note="This part still uses the one you recorded on every run, so this is open again.")
 
     def _reask_unanswered(self, workflow_id: str, sink: Any) -> None:
         """A question nobody answered keeps coming back: opening the conversation again (after a restart, a

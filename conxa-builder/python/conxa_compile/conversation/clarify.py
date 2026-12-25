@@ -44,7 +44,7 @@ MAX_KNOWN_POPUP_QUESTIONS = 2
 _ASSERTION_TYPES = {"text_present", "url_changed", "url_pattern", "state_changed"}
 # done_when sits before confirm_row: locking an irreversible step to a row is refused until the step has an outcome check.
 _PRIORITY = {
-    "human_check": -3, "prefilled": 1.9, "unsupported": -2, "coverage": -1, "repeat_rows": -0.5, "upload": 0, "fork": 1, "fork_then": 1.2, "known_popup": 1.5, "confirm": 2, "confirm_row": 2.2, "pick_match": 2.3, "chosen_values": 2.5,
+    "human_check": -3, "not_variable": -2.5, "prefilled": 1.9, "unsupported": -2, "coverage": -1, "repeat_rows": -0.5, "upload": 0, "fork": 1, "fork_then": 1.2, "known_popup": 1.5, "confirm": 2, "confirm_row": 2.2, "pick_match": 2.3, "chosen_values": 2.5,
     "dropped_value": 2.6, "position_capture": 2.4, "test_followup": 2.7, "values": 3, "relative_date": 3.1, "skip_when_empty": 3.2, "missing_item": 3.3, "repeat_typed": 3.4, "output": 3.5, "popup": 4, "done_when": 2.1,
 }
 # Ledger passes whose dropped events live on inside a merged step (their value is kept), so a
@@ -381,6 +381,59 @@ def _coverage_question(note: str) -> dict[str, Any]:
             {"id": "complete", "label": "Yes, that’s everything", "detail": "The recording shows what I wanted."},
             {"id": "incomplete", "label": "No, a part is missing", "detail": "Tell me in the chat what\u2019s missing, or add or record it in the editor."},
         ],
+    )
+
+
+def _step_acts(doc: dict[str, Any]) -> dict[str, tuple[set[str], str]]:
+    """What each step, nested ones too, acts by: the inputs it uses, and the text of what it types, opens, and finds its
+    element or row by. Words that only describe the step do not count."""
+    from urllib.parse import unquote
+
+    from conxa_core.models.step_identity import step_id_of
+
+    out: dict[str, tuple[set[str], str]] = {}
+
+    def walk(steps: list[Any], keys: list[str]) -> None:
+        for key, step in zip(keys, steps):
+            acts = unquote(json.dumps([step.get(k) for k in ("value", "url", "identity_bundle", "entity_binding")],
+                                      default=str, ensure_ascii=False))
+            bound = {str(step["input_binding"])} if step.get("input_binding") else set()
+            out[key] = (bound | set(re.findall(r"\{\{\s*(\w+)", acts)), acts.casefold())
+            for _, body in child_step_lists(step):
+                body = [s for s in body if isinstance(s, dict)]
+                walk(body, [step_id_of(s) or "" for s in body])
+
+    top = _steps(doc)
+    walk(top, step_keys(top))
+    return out
+
+
+def not_variable_settled(question: dict[str, Any], doc: dict[str, Any] | None) -> bool:
+    """Whether the workflow itself now answers a ``not_variable`` question: every step it names is gone, or acts by an
+    input it did not use when the question was asked and no longer names the recorded item. Anything else, an unrelated
+    change included, settles nothing."""
+    keys = question.get("step_keys") or []
+    if not keys or doc is None or any("#" in k for k in keys):   # a derived key changes with the step: absence proves nothing
+        return False
+    now, before = _step_acts(doc), question.get("inputs_before") or {}
+    item = json.dumps(str(question.get("recorded_item") or ""), ensure_ascii=False)[1:-1].casefold()
+    return all(k not in now or (now[k][0] - set(before.get(k) or []) and not (item and item in now[k][1])) for k in keys)
+
+
+def not_variable_question(value: dict[str, Any], step_keys_: list[str], doc: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The person said "different every time" and the build could not do it (PG-17). Left at a chat line, the workflow
+    could be approved and then quietly repeat the recorded item, so it is a question: only the person may say the
+    recorded one is right after all. Its one option edits nothing; until it is taken, test and approve wait."""
+    item = " ".join(str(value.get("literal") or "").split())[:80]
+    acts = _step_acts(doc or {})
+    return _question(
+        "not_variable", f"not_variable:{value['ref']}", "One part can’t change each time yet",
+        f"You said “{item}” is different every time. I couldn’t build that, so this workflow would use that same one on every "
+        "run, even when there is a newer one. If that is wrong, don’t use it for this task: record it again another way, "
+        "or tell me here what to change.",
+        [{"id": "fixed", "label": "Always use the one I recorded", "detail": "Every run uses that same one, never another."}],
+        step_keys_=step_keys_, recorded_item=str(value.get("literal") or ""),
+        inputs_before={k: sorted(acts[k][0]) for k in step_keys_ if k in acts},
     )
 
 
@@ -809,7 +862,7 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
 
 # Kinds whose body quotes raw typed values, and choice labels that are page text or value names:
 # those are never sent to a model, never reworded. Everything else may have its wording rewritten.
-_NO_REWORD_KINDS = {"dropped_value", "test_followup", "input_check", "prefilled"}
+_NO_REWORD_KINDS = {"dropped_value", "not_variable", "test_followup", "input_check", "prefilled"}
 _QUOTED = re.compile(r"“[^”]+”")
 
 
@@ -2063,7 +2116,7 @@ def describes_a_check(text: str) -> bool:
     return bool(_CHECK_WISH.search(str(text or "")))
 
 
-_SAFETY_KINDS = frozenset({"confirm", "confirm_before", "fork"})  # confirm_before: the same question asked before the build
+_SAFETY_KINDS = frozenset({"confirm", "confirm_before", "fork", "not_variable"})  # confirm_before: the same question asked before the build
 
 
 def is_safety_question(question: dict[str, Any]) -> bool:
@@ -2205,6 +2258,9 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
             ops.append({"op": "delete_step", "step_key": keys[0]})
             return ops, "Left out: nothing is read back there"
         return ops, "Reads it from the same place"
+
+    if kind == "not_variable":
+        return ops, "Always the one you recorded"
 
     if kind == "unsupported":
         return ops, "Kept without the drawing" if question.get("drawing", True) else "Kept without it"

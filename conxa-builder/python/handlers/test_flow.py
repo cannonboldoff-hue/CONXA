@@ -116,6 +116,27 @@ def _changed_before_failure(rows: list[dict[str, Any]], failing: dict[str, Any] 
     return list(dict.fromkeys(out))
 
 
+def _only_looks_keys(skill_id: str) -> set[str]:
+    """Step keys of steps that only open or move to another view (a search, a tab), by the judgement made when the
+    workflow was built. Such a press may send a request too (a mailbox search does), but it saves nothing, so the failed
+    card does not ask the person to check it (PG-19). The person's own "can't be undone" beats it."""
+    try:
+        from conxa_compile.compiler.action_semantics import judged_irreversible
+        from conxa_compile.conversation import clarify
+        from conxa_core.storage.json_store import read_skill
+
+        steps = clarify._steps(read_skill(skill_id) or {})
+        out = set()
+        for key, step in zip(clarify.step_keys(steps), steps):
+            signals = step.get("signals") or {}
+            judgement = (signals.get("semantic") or {}).get("effect_judgement") or {}
+            if judgement.get("kind") in ("opens", "moves_forward") and judged_irreversible({**signals, "action": step.get("action")}) is False:
+                out.add(key)
+        return out
+    except Exception:  # noqa: BLE001 -- unknown: name the step, as before
+        return set()
+
+
 def _built_package_has(output_path: str, slug: str) -> bool:
     """True when the built package holds this workflow's runnable skill (skills/<slug>/execution.json)."""
     try:
@@ -1051,6 +1072,7 @@ class TestFlowMixin:
                    names: dict[str, tuple[str, bool]] | None = None) -> str:
         from conxa_compile.conversation import harness
         from conxa_compile.conversation.failure_summary import summarize
+        from conxa_core.storage.workflow_store import get_workflow
 
         facts = self._tf_run_facts(workflow_id)
         failing = _pick_failing_row(rows, facts.get("failed_step_key"), facts.get("failed_at"), names)
@@ -1060,6 +1082,10 @@ class TestFlowMixin:
         # the failing step's action may already have happened: a failure AT such a step may have half-happened.
         changed = _changed_before_failure(rows, failing, facts.get("changed_keys") or [], names or {})
         nothing_sent = not any(r.get("destructive") for r in rows) and not facts["took_effect"] and not changed
+        workflow = get_workflow(workflow_id) if changed else None
+        if workflow and workflow.skill_id:
+            looks = _only_looks_keys(workflow.skill_id)
+            changed = _changed_before_failure(rows, failing, [k for k in facts.get("changed_keys") or [] if k not in looks], names or {})
         # "Couldn't confirm" / "Partly done" already read in plain words and say something an ordinary
         # failure summary would flatten: the work may have happened. Keep their own sentences.
         own = outcome in ("couldnt_confirm", "partly_done")

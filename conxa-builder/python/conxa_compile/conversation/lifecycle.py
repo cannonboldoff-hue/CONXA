@@ -392,6 +392,12 @@ def lifecycle_for_workflow(workflow: Any, *, own_reply: bool = False) -> dict[st
     except Exception:  # noqa: BLE001 — a group/auth read failing must not hide the workflow
         auth_missing = False
     try:
+        from conxa_core.storage.json_store import read_skill
+
+        clarify_store.sync_not_variable(workflow.id, lambda: read_skill(workflow.skill_id) if workflow.skill_id else None)
+    except Exception:  # noqa: BLE001 — the question then stays as it was
+        pass
+    try:
         clarify = clarify_store.summary(workflow.id)
     except Exception:  # noqa: BLE001
         clarify = None

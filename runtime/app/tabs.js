@@ -363,4 +363,25 @@ async function closeExtraTabs(openedTabs, keep) {
   }
 }
 
-module.exports = { createTabRegistry, resolveStepPage, stepNamesTab, stepInheritsPage, tabOpenTimeoutMs, closeExtraTabs, isShieldPage, shownAnswer, tabsNow, ignoreOpenTabs, freshTabs };
+// One execute call's listeners on the pages it watches. The pages outlive the call when a run pauses to ask the person,
+// so the call that carries on takes them over: with both calls listening, the paused one claimed the run's download and
+// the live one waited for it until the time limit (PG-16). `listen(page, on)` attaches through `on(event, fn)`.
+function pageListeners(listen) {
+  const held = new Map(); // page -> [[event, fn]]
+  const attach = (pg) => {
+    if (held.has(pg)) return;
+    const own = [];
+    held.set(pg, own);
+    listen(pg, (event, fn) => { pg.on(event, fn); own.push([event, fn]); });
+  };
+  // Stops listening everywhere. -> the pages still open, for the next call to attach to.
+  attach.release = () => {
+    const pages = [...held.keys()];
+    for (const [pg, own] of held) for (const [event, fn] of own) pg.off(event, fn);
+    held.clear();
+    return pages.filter((pg) => !pg.isClosed());
+  };
+  return attach;
+}
+
+module.exports = { pageListeners, createTabRegistry, resolveStepPage, stepNamesTab, stepInheritsPage, tabOpenTimeoutMs, closeExtraTabs, isShieldPage, shownAnswer, tabsNow, ignoreOpenTabs, freshTabs };

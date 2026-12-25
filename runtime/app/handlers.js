@@ -2035,6 +2035,7 @@ function applyStepOverrides(steps, overrides, opts = {}) {
 
 module.exports = {
   restoreClipboard,
+  openedInTab,
   readExtractRows,
   NOOP_STEP_TYPES,
   PRE_DISPATCH_STEP_TYPES,

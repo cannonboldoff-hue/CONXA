@@ -247,6 +247,40 @@ test("near-misses that are the same name never ask", async () => {
   await icon.close();
 });
 
+test("PG-15: a link at its recorded address whose unread count changed is the same link; nothing else is", async () => {
+  const link = (extra = {}, sig = {}, fp = {}) => ({ type: "click", identity_bundle: {
+    signals: [{ engine: "attr", selector: 'a[href="https://m.test/#inbox"]', durability: 0.96, unique_at_compile: true, ...sig },
+      { engine: "xpath", selector: "//a[1]", durability: 0.01, unique_at_compile: true }],
+    fingerprint: { role: "link", tag: "a", inner_text: "Inbox", aria_label: "Inbox 6332 unread", section_heading: "", ...fp } }, ...extra });
+  const a = (name, text = "Inbox", href = "https://m.test/#inbox") => `<a href="${href}"${name ? ` aria-label="${name}"` : ""}>${text}</a>`;
+  const found = async (html, step) => {
+    const page = await page_(html);
+    const err = await doubtOf(step, page);
+    await page.close();
+    return !err;
+  };
+  assert.ok(await found(a("Inbox 6331 unread"), link()));
+  assert.ok(await found(a("Inbox 12,045 unread"), link({ _strict_pick: true })));
+  assert.ok(await found(a(""), link()), "nothing unread any more");
+  assert.ok(await found(a("Inbox 3 unread"), link({}, {}, { aria_label: "" })), "nothing was unread when recorded");
+  // Another address, other words, a number the person can see, a step that can't be undone, an address that was shared.
+  assert.ok(!await found(a("Inbox 6331 unread", "Inbox", "https://m.test/#other"), link()));
+  assert.ok(!await found(a("Inbox 6331 archived"), link()));
+  assert.ok(!await found(a("Item 28", "Item 28"), link({}, {}, { inner_text: "Item 27", aria_label: "Item 27" })));
+  assert.ok(!await found(a("Inbox 6331 unread"), link({ destructive: true })));
+  // A number inside a code is not a count, whether it changed or the code is gone.
+  const code = (name) => link({}, {}, { inner_text: "Open", aria_label: name });
+  assert.ok(!await found(a("Open AB1002", "Open"), code("Open AB1001")));
+  assert.ok(!await found(a("Open INV-1002", "Open"), code("Open INV-1001")));
+  assert.ok(!await found(a("", "Open"), code("Open AB1001")));
+  // The same address: a number the person can see is still compared; one only a screen reader hears is not, as the link
+  // leads to the very place that was recorded.
+  assert.ok(!await found(a("", "Invoice 1002"), link({}, {}, { inner_text: "Invoice 1001", aria_label: "" })));
+  assert.ok(await found(a("Invoice 1002", "Invoice"), link({}, {}, { inner_text: "Invoice", aria_label: "Invoice 1001" })));
+  assert.ok(!await found(a("Inbox 6331 unread"), link({}, { unique_at_compile: false })));
+  assert.ok(!await found('<button aria-label="Open item 28">Open</button>', button("Open", { aria_label: "Open item 27" }, "button")));
+});
+
 test("a rename heals only once the person has said yes", async () => {
   const html = "<h2>Reports</h2><label>Client name <input></label><button type=button>Show full report</button>";
   const fp = { section_heading: "Reports", label_text: "Client name" };

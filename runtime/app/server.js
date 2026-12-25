@@ -291,6 +291,7 @@ let createTracker;
 let mapErrorToCode;
 let drainSpill;
 let closeExtraTabs;
+let pageListeners;
 let policyGate;
 
 try {
@@ -308,7 +309,7 @@ try {
   ({ resolveTargetHosts } = require("./target_hosts"));
   callWorkflow = require("./call_workflow");
   ({ createTracker, mapErrorToCode, drainSpill } = require("./tracker"));
-  ({ closeExtraTabs } = require("./tabs"));
+  ({ closeExtraTabs, pageListeners } = require("./tabs"));
   policyGate = require("./policy_gate");
 } catch (e) {
   log("error", "runtime_bootstrap_failed", { error: e.message, stack: e.stack });
@@ -1642,8 +1643,8 @@ async function _handleToolCall(name, args, extra) {
         appendRecoveryEvent({ event: "span_resume_refused", slug: primary.entry.slug, step_index: primary.resumeFrom });
         await _endEarly("span_resume_refused");
         return err(
-          `The agent span at step ${primary.resumeFrom + 1} has expired. Call execute_skill again for ` +
-          `"${primary.entry.slug}" without resume_from to restart the skill from the beginning.`
+          `The run waited too long for an answer at step ${primary.resumeFrom + 1}, so it ended there. ` +
+          "Something may already have been done on the page while it waited, so check the app before you run it again."
         );
       }
       const round = await agentSpanMod.applyRound(
@@ -1710,8 +1711,8 @@ async function _handleToolCall(name, args, extra) {
         ), structuredContent: { outcome: "couldnt_confirm" } };
       }
       return err(
-        `The popup decision for step ${primary.resumeFrom + 1} has expired or was never opened. Call ` +
-        `execute_skill again for "${primary.entry.slug}" without resume_from to restart the skill from the beginning.`
+        `The question at step ${primary.resumeFrom + 1} waited too long for an answer, so the run ended there. ` +
+        "Nothing was done after it asked. Run it again to start from the beginning."
       );
     }
     if (_resumeForkStep) {
@@ -1812,8 +1813,8 @@ async function _handleToolCall(name, args, extra) {
         await _tracker.flush();
         _tracker.destroy();
         return err(
-          `The hand-over window for step ${primary.resumeFrom + 1} has expired or was never opened. Call ` +
-          `execute_skill again for "${primary.entry.slug}" without resume_from to restart the skill from the beginning.`
+          `The run waited too long for an answer at step ${primary.resumeFrom + 1}, so it ended there. ` +
+          "Something may already have been done on the page while it waited, so check the app before you run it again."
         );
       }
       clearTimeout(handoverPark.timer);
@@ -2193,18 +2194,18 @@ async function _handleToolCall(name, args, extra) {
 
       // Attach page diagnostic listeners — called on initial page and again after re-auth context rebuild.
       // (declared above, outside the try block, so catch{}'s cleanup calls can see it — see comment there.)
-      _attachPageListeners = (pg) => {
+      _attachPageListeners = pageListeners((pg, on) => {
         pageStatus.attach(pg); // EXEC-49: lets a failing step tell the app's own refusal (403, 429, 5xx) from a moved element
-        pg.on("console", msg => {
+        on("console", msg => {
           if (["error", "warning"].includes(msg.type()) && runtimeLog.consoleErrors.length < 50)
             runtimeLog.consoleErrors.push({ type: msg.type(), text: msg.text() });
         });
-        pg.on("pageerror",     e  => { if (runtimeLog.pageErrors.length < 20) runtimeLog.pageErrors.push(e.message); });
-        pg.on("requestfailed", req => {
+        on("pageerror",     e  => { if (runtimeLog.pageErrors.length < 20) runtimeLog.pageErrors.push(e.message); });
+        on("requestfailed", req => {
           if (runtimeLog.failedRequests.length < 30)
             runtimeLog.failedRequests.push({ url: req.url(), failure: req.failure()?.errorText });
         });
-        pg.on("download", (download) => {
+        on("download", (download) => {
           let resolveEntry;
           const entryPromise = new Promise(resolve => { resolveEntry = resolve; });
           _downloadQueue.push(entryPromise);
@@ -2236,13 +2237,15 @@ async function _handleToolCall(name, args, extra) {
         // dialog_accept/dialog_dismiss steps (handlers.js) drain this — without a listener here
         // Playwright silently auto-DISMISSES any native alert/confirm/prompt, which is the
         // opposite of what a recorded "accept" step expects.
-        pg.on("dialog", (dialog) => { _dialogQueue.push(dialog); });
+        on("dialog", (dialog) => { _dialogQueue.push(dialog); });
         // A recorded "File upload" menu click opens the OS picker. Listening here suppresses
         // that native dialog so the run cannot hang in watch mode; the compiled upload step
         // then setInputFiles on the hidden <input type=file>.
-        pg.on("filechooser", () => {});
-      };
+        on("filechooser", () => {});
+      });
 
+      // Taken over in one go, with nothing awaited between: a page with no dialog listener has its box answered for it.
+      if (_park && _park.attachPageListeners) _park.attachPageListeners.release().forEach(_attachPageListeners);
       _attachPageListeners(page);
       // A host panel keeps a transparent shield over the run's page so a stray click or hover is never taken for
       // a step; the panel adds it only when asked (handover.js lifts it for a hand-over and puts it back).

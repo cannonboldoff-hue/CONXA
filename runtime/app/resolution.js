@@ -472,7 +472,25 @@ function sameUpToCut(a, b) {
   const n = Math.min(a.length, b.length);
   return n > MAX_NAME_CHARS && sameName(a.slice(0, n), b.slice(0, n));
 }
-function nameDoubt(step, recordedFp, node, inputs) {
+// PG-15: a link that still leads to its recorded address and still shows the same words is the recorded link; a number
+// in the unseen part of its name is a live count ("Inbox 6332 unread", later "Inbox 6331 unread", or "Inbox" with none).
+// The address must be the one signal that found it, unique when recorded and now: words alone never tell a count from an
+// item's number ("Open item 27"), so a button, or a link found any other way, still asks or stops.
+function sameLinkOtherCount(step, fp, result, recorded, live) {
+  const signal = asObject(result.signalUsed);
+  if (step.destructive === true || result.margin !== 1 || signal.unique_at_compile !== true
+    || !/^a\[href="(?!#|javascript:)[^"{]*[^"#]"\]$/i.test(String(signal.selector))) return false;
+  const shown = normLabel(fp.inner_text);
+  if (!shown || /\p{N}/u.test(shown) || shown !== normLabel(result.node.text)) return false;
+  // Only a number that is a word of its own, as written: "AB1001" and "INV-1001" are codes.
+  if ([recorded, live].some((name) => /\S0|0\S/.test(String(name).replace(/\p{N}[\p{N}.,]*/gu, "0")))) return false;
+  const [was, now] = [recorded, live].map((name) => normLabel(name).replace(/\p{N}[\p{N}.,]*/gu, "0"));
+  const counted = (name) => name.startsWith(`${shown} `) && /\p{N}/u.test(name);
+  return counted(was) ? now === was || now === shown : was === shown && counted(now);
+}
+
+function nameDoubt(step, recordedFp, result, inputs) {
+  const node = result.node;
   // A row that follows an input (build.py::_follow_searched_row) holds this run's words, never the recorded ones.
   if (rowFollowsInput(step)) return null;
   const recorded = recordedName(step, recordedFp);
@@ -484,7 +502,8 @@ function nameDoubt(step, recordedFp, node, inputs) {
   const templated = String(asObject(asObject(step.identity_bundle).fingerprint).inner_text || "").includes("{{");
   // The live words are read up to LIVE_TEXT_CHARS, so longer recorded ones are compared up to there too.
   if (sameName(stripKeyboardShortcutTail(recorded.slice(0, LIVE_TEXT_CHARS)), live) || (templated && same(recorded, live))
-    || sameButRunDate(recorded, live, inputs, isCut(recorded) ? same : sameName)) return null;
+    || sameButRunDate(recorded, live, inputs, isCut(recorded) ? same : sameName)
+    || sameLinkOtherCount(step, recordedFp, result, recorded, live)) return null;
   const chosen = step._element_answer || step._saved_element;
   if (chosen && sameName(chosen, live)) {
     if (!step._element_answer) step._element_note = `"${recorded}" is now "${live}", as you chose.`;
@@ -687,7 +706,7 @@ async function resolveStep(page, step, inputs, scrollState) {
     }
   }
   if (result && result.node && result.node._loc) {
-    const doubt = nameDoubt(step, recordedFp, result.node, inputs);
+    const doubt = nameDoubt(step, recordedFp, result, inputs);
     if (doubt) {
       step._doubt = doubt; // a recovery stage acts on a copy of the step: cascade.js hands this back
       throw Object.assign(new Error(`"${doubt.recorded}" is not on the page; the closest is "${doubt.candidates[0].name}"`),

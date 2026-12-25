@@ -547,6 +547,33 @@ def test_nothing_sent_is_false_when_the_runtime_says_the_action_may_have_happene
     assert "popup" in card["summary"] and "Something went wrong" not in card["summary"]
 
 
+def test_a_search_that_sent_a_request_is_not_named_as_something_that_may_have_been_saved(env, monkeypatch):
+    # PG-19: Enter on a mailbox search sends a request too; the failed card said it "may or may not have been saved".
+    from conxa_core.storage.json_store import read_skill, write_skill
+
+    b, wf, _out = env
+    judged = {"reversible": True, "kind": "moves_forward", "confidence": 0.85}
+
+    def card(judgement, key="a"):
+        doc = read_skill("skill_t1")
+        doc["skills"][0]["steps"] = [
+            {"action": {"action": "keyboard_shortcut"}, "intent": "run_the_search", "step_id": "a", "signals": {"semantic": {"effect_judgement": judgement}}},
+            {"action": {"action": "click"}, "intent": "open_it", "step_id": "b"}]
+        write_skill("skill_t1", doc)
+        monkeypatch.setattr(b, "_tf_run_facts", lambda wid: {"kind": None, "took_effect": False, "surface": None, "message": "",
+                                                             "failed_step_key": "b", "failed_at": 1, "changed_keys": [key]})
+        _fake_test(b, steps=[("run_the_search", False), ("open_it", False)], error="Element not found (resolve miss)")
+        assert b._tf_run_test(wf.id, {}, guard=True, show_browser=False, attempt=1, auto=False) == "failed"
+        return _cards(wf.id, "test_run")[-1]
+
+    looked = card(judged)
+    assert looked["changed_steps"] == []
+    assert looked["nothing_sent"] is False   # a request did go out, so the card does not claim the opposite either
+    # Anything that may save, was not sure, was never judged, or the person called final is still named.
+    for other in ({**judged, "kind": "saves"}, {**judged, "kind": "other"}, {**judged, "confidence": 0.4}, {}, {**judged, "person": "irreversible"}):
+        assert len(card(other)["changed_steps"]) == 1, other
+
+
 def test_stop_pressed_while_thinking_posts_no_editor_link_either(env, monkeypatch):
     b, wf, _out = env
     posted = []

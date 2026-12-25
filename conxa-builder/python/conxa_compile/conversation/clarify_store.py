@@ -138,6 +138,23 @@ def answer_question(workflow_id: str, question_id: str, *, answer: Any, receipt:
     mutate(workflow_id, edit)
 
 
+def sync_not_variable(workflow_id: str, read_doc: Callable[[], dict[str, Any] | None]) -> None:
+    """Keep each "can't change each time yet" question (PG-17) true to the workflow: closed by code once its step follows
+    an input or is gone, open again when that is undone. The person's own "always the recorded one" is never touched."""
+    from conxa_compile.conversation import clarify
+
+    asked = [q for q in (load(workflow_id) or {}).get("questions") or [] if isinstance(q, dict) and q.get("kind") == "not_variable"]
+    if not asked or (doc := read_doc()) is None:
+        return
+    for q in asked:
+        settled, answer = clarify.not_variable_settled(q, doc), q.get("answer") or {}
+        if settled and q.get("status") in ("open", "queued"):
+            update_question(workflow_id, q["id"], status="answered", answer={"by_code": True}, receipt="It no longer uses the recorded one")
+        elif not settled and (q.get("status") == "superseded"   # its step only moved, into a repeated step for example
+                              or q.get("status") == "answered" and ("by_code" in answer or "change" in answer)):
+            update_question(workflow_id, q["id"], status="open" if q.get("card_id") else "queued", answer=None, receipt="")
+
+
 def mark_stale(workflow_id: str, live_keys: set[str], *, why: str = "The steps this was about were re-recorded",
                keep: str | None = None) -> int:
     """Flag answered/skipped questions whose steps no longer exist (a segment was re-recorded over

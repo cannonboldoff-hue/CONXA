@@ -11,6 +11,7 @@ from conxa_compile.conversation import timeline_understanding as tu
 from conxa_compile.conversation.lifecycle import lifecycle_for_workflow, not_watched
 from conxa_compile.video import track_a, track_b
 from conxa_core.config import settings
+from conxa_core.storage.json_store import read_skill, write_skill
 from conxa_core.storage.workflow_store import get_workflow, save_workflow
 from services.video_analysis_client import VideoUnavailable
 from tests.test_compile_flow import _cards, _texts, env  # noqa: F401 -- env is a fixture
@@ -390,13 +391,115 @@ def test_decisions_are_replayed_onto_the_compiled_steps_and_not_asked_again(env,
     by_kind = {q["kind"]: q for q in data["questions"]}
     assert by_kind["confirm"]["status"] == "answered" and by_kind["confirm"]["receipt"] == "Someone approves it first"
     assert data["added_steps"] == 1                                               # the confirm step the answer inserted
-    # a value that could not be applied is said once in the chat, never asked a second time
+    # a value that could not be made different each time is a question of its own (PG-17), never only a chat line
     assert "chosen_values" not in by_kind and "upload" not in by_kind and "coverage" not in by_kind
-    assert any("couldn’t make “no-such-text” change each run" in t for t in _texts(wf.id, "assistant_message"))
+    assert by_kind["not_variable"]["status"] == "open" and "“no-such-text”" in by_kind["not_variable"]["body"]
     # what Q1 cannot ask (typed text, here) is asked after the build; the three kinds Q1 did ask are not repeated
     assert "values" in by_kind
     assert {q["kind"] for q in data["questions"]} <= {"fork", "fork_then", "known_popup", "popup", "confirm", "values", "relative_date",
-                                                      "skip_when_empty", "missing_item", "output", "done_when", "dropped_value"}
+                                                      "skip_when_empty", "missing_item", "output", "done_when", "dropped_value", "not_variable"}
+
+
+def test_a_different_one_each_time_that_could_not_be_built_blocks_test_and_approve(env, monkeypatch):
+    """PG-17: the workflow could be approved, and a later run saved the older mail's file as done."""
+    from conxa_compile.conversation import clarify, scoring, unknowns
+
+    b, wf, _ = env
+    mail = "Inbox QA A - a message. Attachment: QA-A.txt"
+    _write_session([{"qid": "value:click:7", "kind": "value", "event_ids": [7], "skipped": False, "choice": "varies",
+                     "values": [{"ref": "click:7", "name": "email", "literal": mail, "kind": "click", "event_ids": [7]}]}])
+    data = _compile(b, wf, monkeypatch)
+    q = next(q for q in data["questions"] if q["kind"] == "not_variable")
+    assert q["status"] in ("open", "queued") and q["step_keys"] and mail in q["body"]
+    # Never pre-answered, never kept from an earlier build, and typed words never land on its only option.
+    assert "not_variable" in unknowns.SAFETY_KINDS and scoring.decide(q, {})["action"] == "ask"
+    for words in ("different every time", "no", "the newest one", "yes, the newest"):
+        assert clarify.answer_from_words(q, words)[0] is None
+    clarify_store.mutate(wf.id, lambda d: d.update(questions=[{**q, "status": "open"}]))
+    allowed = lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
+    assert "answer_clarify" in allowed and not {"test", "approve"} & set(allowed)
+    clarify_store.answer_question(wf.id, q["id"], answer={"choice": "fixed"}, receipt="", added_steps=0)
+    assert "test" in lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
+    assert clarify.plan_answer(q, {"choice": "fixed"}, {}) == ([], "Always the one you recorded")
+
+
+def _blocked_question(b, wf, monkeypatch):
+    """A built workflow whose third step could not change each time, its question on screen and nothing else open."""
+    from conxa_compile.conversation import harness
+
+    _write_session([{"qid": "value:click:7", "kind": "value", "event_ids": [7], "skipped": False, "choice": "varies",
+                     "values": [{"ref": "click:7", "name": "email", "literal": "QA mail A", "kind": "click", "event_ids": [7]}]}])
+    data = _compile(b, wf, monkeypatch)
+    q = next(q for q in data["questions"] if q["kind"] == "not_variable")
+    skill_id = get_workflow(wf.id).skill_id
+    doc = read_skill(skill_id)
+    steps = doc["skills"][0]["steps"]
+    for i, s in enumerate(steps):
+        s["step_id"] = f"rec{i}"
+    target = next(i for i, s in enumerate(steps) if s.get("intent") == "send_invoice")
+    write_skill(skill_id, doc)
+    card = harness.post_card(f"wf:{wf.id}", "clarify_question", "open", question_id=q["id"], refs={"question_id": q["id"]}, actions=["choose"])
+    card_id = card["card_id"]
+    clarify_store.mutate(wf.id, lambda d: d.update(questions=[{**q, "status": "open", "card_id": card_id, "step_keys": [f"rec{target}"], "inputs_before": {}}]))
+    return q["id"], card_id, skill_id, target
+
+
+def _edit(skill_id, change):
+    doc = read_skill(skill_id)
+    change(doc["skills"][0]["steps"])
+    write_skill(skill_id, doc)
+
+
+def _blocked(wf):
+    return not {"test", "approve"} & set(lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"])
+
+
+def test_an_unrelated_wish_never_closes_the_question_about_the_recorded_item(env, monkeypatch):
+    """PG-17 review: any applied wish, even a new description, closed it and unblocked test and approve."""
+    from conxa_compile.conversation import thread_store as ts
+
+    b, wf, _ = env
+    qid, card_id, skill_id, at = _blocked_question(b, wf, monkeypatch)
+    wish = {"refs": {"question_id": qid, "question_card_id": card_id}, "summaries": ["Reworded"], "own_text": "the newest"}
+    _edit(skill_id, lambda steps: steps[at].update(semantic_description="Send {{po_number}}"))   # words about the step, not how it acts
+    b._close_question_by_wish(wf.id, wish, "r", None)
+    card = ts.get_card(f"wf:{wf.id}", card_id)
+    assert clarify_store.get_question(wf.id, qid)["status"] == "open" and _blocked(wf)
+    assert card["state"] == "open" and "still uses the one you recorded" in card["note"]
+    # One of the step's values follows an input, but the recorded item is still in its address: not settled.
+    _edit(skill_id, lambda steps: steps[at].update(url="https://x.test/QA%20mail%20A?d={{po_number}}"))
+    b._close_question_by_wish(wf.id, wish, "r", None)
+    assert _blocked(wf)
+    # The change the person needed: the step acts by an input.
+    _edit(skill_id, lambda steps: steps[at].update(url="https://x.test/{{email}}"))
+    b._close_question_by_wish(wf.id, wish, "r", None)
+    assert clarify_store.get_question(wf.id, qid)["status"] == "answered"
+    assert ts.get_card(f"wf:{wf.id}", card_id)["state"] == "answered"
+
+
+def test_the_question_follows_the_workflow_when_the_step_is_changed_elsewhere(env, monkeypatch):
+    from conxa_compile.conversation import thread_store as ts
+
+    b, wf, _ = env
+    qid, card_id, skill_id, at = _blocked_question(b, wf, monkeypatch)
+    before = read_skill(skill_id)
+    inside = {"action": {"action": "for_each"}, "step_id": "loop", "for_each": {"steps": [before["skills"][0]["steps"][at]]}}
+    _edit(skill_id, lambda steps: steps.__setitem__(at, inside))
+    clarify_store.mark_stale(wf.id, {"loop"})
+    b._close_superseded_cards(wf.id, None)
+    assert ts.get_card(f"wf:{wf.id}", card_id)["state"] == "open"
+    assert _blocked(wf)                                  # inside a repeated step it still uses the recorded item
+    _edit(skill_id, lambda steps: steps.pop(at))
+    assert not _blocked(wf)
+    b._close_superseded_cards(wf.id, None)
+    assert ts.get_card(f"wf:{wf.id}", card_id)["state"] == "answered"
+    write_skill(skill_id, before)                        # Undo
+    assert _blocked(wf)
+    b._close_superseded_cards(wf.id, None)
+    assert ts.get_card(f"wf:{wf.id}", card_id)["state"] == "open"
+    # The person's own "always the recorded one" is never taken back by code.
+    clarify_store.answer_question(wf.id, qid, answer={"choice": "fixed"}, receipt="", added_steps=0)
+    assert not _blocked(wf)
 
 
 def test_a_recording_without_decisions_compiles_as_before(env, monkeypatch):

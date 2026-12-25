@@ -34,7 +34,7 @@ const text = (body, headers = {}) => (res) => { res.writeHead(200, { "content-ty
 const html = (body) => (res) => { res.writeHead(200, { "content-type": "text/html" }); res.end(body); };
 
 // `answer(path, how many times it was asked, method)` serves every address but the first page.
-async function run(home, answer, steps) {
+async function run(home, answer, steps, how = {}) {
   const asked = [];
   const server = http.createServer((req, res) => {
     if (req.url === "/") return html(`<h1>Download</h1>${home}`)(res);
@@ -58,9 +58,9 @@ async function run(home, answer, steps) {
     listen(page);
     context.on("page", listen);
     let error = null;
-    await runPlan(page, [{ type: "navigate", url: `http://127.0.0.1:${server.address().port}/` }, ...steps], inputs, 0, "opened-file",
-      { downloadQueue: queue, dialogQueue: [], context }).catch((e) => { error = e; });
-    return { error, bytes: saved(), files: saved().map(String), names, asked, left: queue.length };
+    const done = await runPlan(page, [{ type: "navigate", url: `http://127.0.0.1:${server.address().port}/` }, ...steps], inputs, 0, "opened-file",
+      { downloadQueue: queue, dialogQueue: [], context, ...how }).catch((e) => { error = e; });
+    return { error, notes: done && done.proof.notes, bytes: saved(), files: saved().map(String), names, asked, left: queue.length };
   } finally {
     await browser.close();
     server.close();
@@ -105,6 +105,44 @@ test("a file that cannot be copied exactly is not saved, and the run says so", a
   const r = await run(PLAIN, () => text(bad, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }), [click(), ...OPENS, FILE]);
   assert.match(String(r.error), /no exact copy could be saved/);
   assert.deepStrictEqual(r.files, []);
+});
+
+// PG-14: the run saved the exact file and still said "I couldn't confirm that ... finished"; a scheduled run stopped there.
+const SAVED = { ...FILE, source_step_key: "k-file" };
+const SENT = { type: "download_observed", source_step_key: "k-file", tab: TAB0, value: JSON.stringify({ url: "http://x/r.csv", suggested_filename: "r.csv" }) };
+const attached = () => text(REPORT, { "content-disposition": 'attachment; filename="r.csv"' });
+// As on the real sites: the file comes only after the wait for a first sign that the click did something is over.
+const LATE = '<a href="#" onclick="setTimeout(() => { location = \'/r.csv\'; }, 3800); return false">Complete NAV Report</a>';
+const named_ = (name, more = {}) => ({ ...click(), identity_bundle: named("link", name), label: name, ...more });
+
+test("PG-14: a file that was saved confirms the click it came from, watched or scheduled", async () => {
+  for (const how of [{}, { scheduled: true }]) {
+    const tab = passed(await run(PLAIN, () => text(REPORT), [click(), ...OPENS, SAVED], how));
+    assert.deepStrictEqual([tab.files, tab.notes], [[REPORT], []]);
+    const sent = passed(await run(LATE, attached, [click(), SENT], how));
+    assert.deepStrictEqual([sent.files, sent.notes], [[REPORT], []]);
+  }
+});
+
+test("PG-14: no file, or a file that was there before the click, confirms nothing", async () => {
+  const dead = '<a href="#" onclick="return false">Complete NAV Report</a>';
+  for (const how of [{}, { scheduled: true }]) {
+    const none = await run(dead, attached, [click(), SENT], how);
+    assert.match(String(none.error), /Expected a file download at this step/);
+  }
+  // A click nobody could judge ("can this be undone?") is not proven by the file either.
+  const unknown = await run(LATE, attached, [{ ...click(), consequence_unknown: true }, SENT]);
+  assert.deepStrictEqual([unknown.files.length, unknown.notes.length], [1, 1]);
+  // The page sends a file by itself before the click that does nothing.
+  const early = `${dead}<a href="/early.csv" id="e">Early</a><button onclick="e.click()">First</button>`;
+  const first = { ...click("", "button"), identity_bundle: named("button", "First") };
+  const wait = { type: "wait", value: "800" };
+  const r = await run(early, attached, [first, wait, click(), SENT]);
+  assert.strictEqual(r.files.length, 1);
+  assert.strictEqual(r.notes.length, 1, "the dead click is still not confirmed");
+  // Two presses, one of them dead: the first press's file does not stand for both.
+  const two = await run(`<a href="/r.csv">One</a>${dead}`, attached, [named_("One"), click(), SENT, { ...SENT, source_step_key: "k-file-2" }]);
+  assert.match(String(two.error), /Expected a file download at this step/);
 });
 
 test("in a loop each row saves the file its own click opened", async () => {

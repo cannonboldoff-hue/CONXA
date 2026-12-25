@@ -46,3 +46,24 @@ def test_a_covered_click_is_not_blamed_on_the_page_responding():
     assert "covering" in out and "respond" not in out
     assert "respond" not in summarize("locator.click: Timeout 2500ms exceeded.\n  - <div> intercepts pointer events")
     assert "respond" in summarize("locator.click: Timeout 2500ms exceeded.")
+
+
+def test_an_answer_given_too_late_is_said_in_plain_words():
+    """PG-18: a question answered after its page was closed read "Something went wrong at this step"."""
+    from pathlib import Path
+
+    from conxa_compile.conversation.failure_summary import summarize
+
+    said = "The question at step 2 waited too long for an answer, so the run ended there. Nothing was done after it asked."
+    assert "waited too long for an answer" in summarize(said)
+    assert "waited too long" in summarize("The pause before step 3 has expired or was never opened. Run the test again")
+    # The run history keeps the runtime's own words, so those must be plain too.
+    server = (Path(__file__).parents[2] / "runtime" / "app" / "server.js").read_text(encoding="utf-8")
+    refused = server[server.index('event: "fork_resume_refused"'):][:2000]
+    assert "waited too long for an answer" in refused and "without resume_from" not in refused
+    # A hand-over or an AI part: the person or the AI may have acted on the page meanwhile, so nothing is claimed undone.
+    for event in ("span_resume_refused", "handover_resume_refused"):
+        late = server[server.index(f'event: "{event}"'):][:900]
+        assert "check the app before you run it again" in late and "resume_from to restart" not in late and "Nothing was done" not in late
+    late = summarize("The run waited too long for an answer at step 2, so it ended there. Something may already have been done on the page while it waited, so check the app before you run it again.")
+    assert "check the app before you run it again" in late and "Nothing was done" not in late

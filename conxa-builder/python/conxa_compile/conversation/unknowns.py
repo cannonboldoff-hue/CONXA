@@ -25,7 +25,7 @@ FACET_OF_KIND: dict[str, str] = {
     "relative_date": "provenance", "repeat_rows": "variability", "pick_match": "variability",
     "skip_when_empty": "input_domain", "test_followup": "variability", "input_check": "input_domain", "prefilled": "variability",
     "missing_item": "alternatives", "fork": "alternatives", "fork_then": "alternatives", "known_popup": "alternatives",
-    "popup": "alternatives", "popup_dismiss": "alternatives", "repeat_typed": "variability",
+    "popup": "alternatives", "popup_dismiss": "alternatives", "repeat_typed": "variability", "not_variable": "variability",
     "confirm": "consequence", "confirm_before": "consequence", "confirm_row": "consequence",
     "output": "postcondition", "done_when": "postcondition", "position_capture": "postcondition",
     "dropped_value": "scope", "coverage": "scope", "unsupported": "scope", "human_check": "alternatives",
@@ -35,9 +35,9 @@ FACET_OF_KIND: dict[str, str] = {
 # follow-up are different questions about one step).
 _PART = {"repeat_rows": "repeat", "confirm_before": "confirm", "popup_dismiss": "popup", "value": "value", "chosen_values": "value", "values": "value"}
 # Never dropped, never pre-answered: a decision popup is not answered for anyone, an irreversible step always asks.
-SAFETY_KINDS = frozenset({"fork", "fork_then", "known_popup", "confirm", "confirm_before", "confirm_row", "unsupported", "human_check", "position_capture", "prefilled"})
+SAFETY_KINDS = frozenset({"fork", "fork_then", "known_popup", "confirm", "confirm_before", "confirm_row", "unsupported", "human_check", "position_capture", "prefilled", "not_variable"})
 # Questions that change nothing by design (they only inform): they cannot be "vacuous".
-ADVISORY_KINDS = frozenset({"coverage", "dropped_value", "input_check", "note", "unsupported"})
+ADVISORY_KINDS = frozenset({"coverage", "dropped_value", "input_check", "note", "unsupported", "not_variable"})
 _PHASE_OPEN = ("open", "queued")
 
 

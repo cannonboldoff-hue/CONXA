@@ -46,6 +46,11 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
      "A step that can’t be undone comes straight after a part the AI agent does on its own, so the test stopped before anything ran. Put a normal step between them."),
     (re.compile(r"uses the AI agent more than \d+ times in one run", re.I),
      "This workflow uses the AI agent more than 5 times in one run, so the test stopped before the next one instead of running on. Remove or merge some of the parts the AI agent does on its own."),
+    # The question's page is closed after a while; an answer after that has nothing left to act on (PG-18).
+    (re.compile(r"waited too long for an answer.*may already have been done", re.I | re.S),
+     "The run waited too long, so it ended there. Something may already have been done while it waited, so check the app before you run it again."),
+    (re.compile(r"waited too long for an answer|has expired or was never opened", re.I),
+     "The run waited too long for an answer, so it ended at that question. Nothing was done after it asked. Run it again to start from the beginning."),
     (re.compile(r"Execution cancelled", re.I), "The test was stopped before it finished."),
     (re.compile(r"Runtime tool call timed out", re.I), "The test stopped responding and was cancelled."),
 ]

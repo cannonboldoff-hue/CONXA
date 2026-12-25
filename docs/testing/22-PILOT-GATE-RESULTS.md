@@ -187,6 +187,40 @@ Draft 1 (`…20261225080405`): the script answered "Always this email" (not a pe
 - Watched run 3 asked with ranked rows and "None of these": right behaviour.
 - **PG-14 again:** successful runs end "I couldn't confirm that … finished".
 
+## Batch A fixes (2026-12-25): PG-14 to PG-19
+
+Fixed in code and tests only. Nothing below was retested in the app: it needs a restart of the dev stack, and "Build again" for PG-17.
+
+**PG-17 (fixed: it can no longer be silent; the "newest one" choice needs a decision).**
+Cause: the mail row was recorded with only its place in the list, no words that name the mail, so "different every time" could not be built. That failure became one chat line, and nothing held back the test or Approve. The run then opened the row in the recorded place, or the recorded mail.
+Plan and fix: the same failure is now an open question, "One part can't change each time yet". Test and Approve wait until the person picks "Always use the one I recorded" or changes the workflow. Typed words never count as that choice. A typed change closes the question only when the step then acts by an input and no longer names the recorded item, or is gone; code checks this each time the workflow's state is read, so undoing the change opens it again. Any other change leaves it open and says so (review, 2026-12-25). It is not asked when the search-suggestion question already covers the same step.
+Not covered: drafts built before this need "Build again"; wishes chat could not apply (PG-07) and answers about uploads or confirmations that could not be applied are still only a chat message.
+Decision for the owner, how to offer "the newest one" for a row in a list (also PG-09): (A) "Always the first row", shown to the person as exactly that, right only when the list is sorted newest first; (B) read the dates in the list and take the latest, stop when they cannot be read or two are equal; (C) do not offer it, the question above stays. Recommended: A, with the words on the choice saying it depends on the sort order.
+
+**PG-16 (fixed).**
+Cause: the download did start. After a run stopped to ask and went on, the page listeners of the paused call were still attached. Both calls then asked the browser panel for the same file, and the panel gives it once; when the old call won, the live one waited 120 seconds. All 3 failures were in runs that had stopped to ask (of 4 such runs, 3 failed); the runs that never stopped all saved the file.
+Plan and fix: the resumed call removes the old listeners first and listens to the same open pages itself.
+Not covered: a file the person downloads by hand while the run is waiting for an answer is not picked up by the resumed run. Not seen in any log.
+
+**PG-15 (fixed for links; the bell in PG-29 needs a decision).**
+Cause: the link's name for screen readers holds a live count ("Inbox 6332 unread"). With another count the name differs, so the step scored under 0.90 and asked, or stopped when nobody watched. The kept answer held the count too, so it was out of date at the next mail.
+Plan and fix: a link counts as the same one when all of these hold: it was found by its recorded address, which was the only such link when recorded and is now; its visible words are the same and hold no number; its name starts with those visible words and differs only in a number after them that stands alone as a word ("AB1001" and "INV-1001" are codes and still ask or stop). A step that cannot be undone never uses this. Everything else asks or stops as before ("Item 27" is not "Item 28").
+Known and accepted: a link that shows only "Invoice" but is named "Invoice 1001" is still the same link when it is named "Invoice 1002", if its address is the recorded one: it leads to the same place.
+Not covered: "Notifications: 10 unseen" (PG-29) is a button with no visible words, so nothing on the page proves the number is a count and not a code. Options: (A) also accept a button found by its unique test id when only the number differs; (B) leave it asking or stopping. A relaxes "exact numbers come first" for buttons, so it is the owner's call. The step's name still shows the recorded count.
+
+**PG-14 (fixed).**
+Cause: a click is watched for 3 seconds for a first sign that it did something. These files came later, so the click was "couldn't confirm", and the file saved by the very next step was never counted. A scheduled run stopped at that click.
+Plan and fix: when the recording saw the file come straight from the click, the saved file proves the click. It proves nothing if a file or a tab was already waiting before the click, if the step cannot be undone or nobody could judge that, or if only some of several files came. No file still fails the run as before.
+Not covered: inside a repeated step (as before, those clicks are not judged this way). A file an earlier action started that arrives only after this click can prove this click even when it did nothing; it would need each file tied to the click that asked for it.
+
+**PG-18 (fixed).**
+Cause: the reply to a late answer was written for an AI, and no plain sentence existed for it.
+Plan and fix: the run now says it waited too long for an answer, that nothing was done after it asked, and to run it again. The run history keeps the same plain words. A hand-over or an AI part answered too late says instead that something may already have been done while it waited, so check the app before running again.
+
+**PG-19 (fixed).**
+Cause: the card named every finished step that sent a data-changing request, and a Gmail search sends one.
+Plan and fix: a step judged, when the workflow was built, to only open or move to another view is no longer named. A step that may save, was judged unsure, was never judged, or that the person called final is still named. The card does not claim "Nothing was saved or sent" either, because a request did go out.
+
 ## PG-11 and PG-12 quick checks (2026-12-25, 0547b30a)
 
 - PG-11: `https://www.odoo.com/` opened in a recording window in one load (title "Open Source ERP and CRM | Odoo").

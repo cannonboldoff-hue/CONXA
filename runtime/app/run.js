@@ -98,6 +98,7 @@ const {
   enrichStepsWithRecovery,
   applyStepOverrides,
   answerDialog,
+  openedInTab,
   recordedDialogType,
   promptAnswer,
   restoreClipboard,
@@ -633,6 +634,8 @@ function laterCheckOf(effect) {
 // step itself, for a row, is as harmless. Top level only, someone watching, never in a dry run.
 const HOLDS_STEPS = new Set(["for_each", "for_each_rows", "call_workflow", "outcome_fork", "wait_for_one_of", "agent_span", "handover"]);
 function canWaitForLaterStep(ctx, state, step, i, check) {
+  // The recorded file is saved by the very next step and nothing is pressed in between, so a scheduled run may look too.
+  if (check.id === FILE_SAVED) return !ctx.dryRun && !state.proof.pending;
   if (ctx.dryRun || ctx.scheduled || state.loopDepth > 0 || state.forkDepth > 0 || state.proof.pending) return false;
   const steps = asArray(ctx.steps);
   if (steps[i] !== step) return false;
@@ -644,6 +647,25 @@ function canWaitForLaterStep(ctx, state, step, i, check) {
   if (!steps.slice(i + 1, at).every(harmless)) return false;
   // The file case: the proving step is the upload of what this step downloaded, which cannot happen without the file.
   return check.probe.row_step ? harmless(steps[at]) && !steps[at].on_missing : steps[at].destructive !== true;
+}
+
+// The step that saves the file step `i` made (PG-14): the recording saw the file come straight from it, with nothing but
+// the new tab noted in between. A file that is really saved is the result itself. Null when it would prove nothing: a
+// file or a tab was already waiting before the step acted, or the step cannot be undone. After several files only the
+// last one counts, so two presses are never both proven by the first press's file. Top level only.
+// shortcut: a file an EARLIER action started, arriving only after this click, still proves this click even if it did
+// nothing; tie each file to the click that asked for it if that is ever met.
+const FILE_SAVED = "file_saved";
+function fileStepAfter(ctx, state, steps, i) {
+  if (!proof.safeToRepeat(steps[i]) || steps[i].consequence_unknown === true || state.loopDepth > 0 || state.forkDepth > 0 || !Array.isArray(ctx.downloadQueue) || ctx.downloadQueue.length) return null;
+  let n = i + 1;
+  while (steps[n] && (steps[n].type === "tab_open" || steps[n].type === "popup")) n++;
+  let last = null;
+  for (; steps[n] && steps[n].type === "download_observed"; n++) last = steps[n];
+  if (!last || !last.source_step_key) return null;
+  const known = new Set(ctx.tabs.pages.values());
+  const waiting = [...tabsNow(ctx.tabs).keys()].some((p) => !known.has(p));
+  return openedInTab(last) && (waiting || ctx.tabs.pages.has(asObject(last.tab).id)) ? null : last;
 }
 
 // The tab step `i` opens, for reading its checks on (PG-01): the step after it is the recorded tab, opened by the site
@@ -765,6 +787,9 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
       signedOut: !!onPage && landedAsRecorded(step, onPage) }));
   }
 
+  const file = notebook && notebook.fileStep;
+  if (file) checks.push({ id: FILE_SAVED, rung: "result_exists", witness: "filesystem", role: "support", answer: "cant_tell" });
+
   const required = proof.requiredRungFor(step, { full, hasRequiredAssertion: hasReq });
   // A raised quorum only counts when a proven test run raised it (a check carries its `calibration_basis`).
   const quorum = effect && effect.quorum
@@ -816,6 +841,7 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   // A later step that needs what this one made can still prove it once it has run (resolveLaterProofs).
   let later = laterCheckOf(effect);
   if (later && later.probe.row_step && !(notebook && notebook.rowWasAbsent)) later = null;
+  if (file) later = { id: FILE_SAVED, probe: { type: "later_step", step: file.source_step_key } };
   const holdFor = (note) => state.proof.later.push({
     at: state.proof.steps.length - 1, key: String(later.probe.step || later.probe.row_step), checkId: later.id, note, checks, required, quorum,
   });
@@ -831,6 +857,7 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
     // The next step's own checks (or a popup it owns) take over. If none of the later steps' checks confirms anything,
     // the run says "please check" for this one (resolveLaterProofs; owner decision 2026-11-21, BUILD-106 (2)).
     (state.proof.waits = state.proof.waits || []).push({ at: state.proof.steps.length - 1, note: proof.unconfirmedNote(step, i) });
+    if (file) holdFor(proof.unconfirmedNote(step, i));
     return;
   }
   if (String(j.verdict).startsWith("failed_")) {
@@ -891,7 +918,7 @@ function resolveLaterProofs(state, ran, { final = true } = {}) {
   // yes to more than "it ran" (a recorded popup's answer, the result showing). Otherwise: "please check" for it.
   const confirms = (s) => s.verdict === "proven" && s.checks.some((c) => c.answer === "yes" && c.rung !== "performed" && c.role !== "veto");
   for (const w of state.proof.waits || []) {
-    if (!state.proof.steps.slice(w.at + 1).some(confirms)) state.proof.notes.push(w.note);
+    if (!state.proof.steps.slice(w.at).some(confirms)) state.proof.notes.push(w.note);
   }
   state.proof.waits = [];
 }
@@ -1563,6 +1590,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   if (COMPLETION_GATE_ENABLED && isNonIdempotent(step)) {
     const notebook = await openNotebook(ctx, page, null, uploadFileName(step, state.inputs, ctx.steps) || identityNeedle(step, state.inputs));
     completion = { baseline: await captureCompletionBaseline(page, notebook), sinceMs: Date.now(), attempted: true, notebook };
+    if (notebook) notebook.fileStep = fileStepAfter(ctx, state, steps, i);
     // The words the person typed as proof are read off the page afterwards: what the page said before is kept to compare.
     if (notebook && hasTypedWords(step.validation && step.validation.effect)) notebook.blocksBefore = await readBlocks(page);
     // What the app already says is wrong, so the look after the plan's last step (or an upload) counts only what is new.

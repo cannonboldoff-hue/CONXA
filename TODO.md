@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 7 |
-| PILOT — P1 · Should fix | Before pilot | 33 |
+| PILOT — P1 · Should fix | Before pilot | 36 |
 | PILOT — P2 · Verify live & polish | Before pilot | 19 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 20 |
-| **Total** | | **102** |
+| **Total** | | **105** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -43,8 +43,11 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (34 items)
+## PILOT — P1: Should fix before the pilot (37 items)
 
+- **[Teach] "The newest one each time" for a row in a list (PG-17, PG-09, 2026-12-25).** M, owner decision. A run cannot yet be told to take the latest mail or announcement; the build now asks instead of silently repeating the recorded one. Options and a recommendation are in `docs/testing/22-PILOT-GATE-RESULTS.md`, "Batch A fixes".
+- **[Run] A button whose name is only a live count still asks or stops (PG-15, PG-29, 2026-12-25).** S, owner decision. "Notifications: 10 unseen" has no visible words, so the number cannot be told from a code. Links are fixed. Options are in the same place.
+- **[Run] Live retest of the batch A fixes (PG-14 to PG-19, 2026-12-25).** S. Tests only so far: rerun S1 and S3 after a restart and "Build again", with a run that stops to ask before the download, and one scheduled download.
 - **[Run] PG-05 A scheduled run's window is not minimized (found with PG-03, 2026-12-25).** S/M. `browser.js` launches with `--start-minimized` and the docs say the window never takes focus, but Playwright opens its own window later and sizes it, so it is a normal window. Seen by listing the windows of the same launch on a separate Windows desktop, not in a real scheduled run; whether it takes the keyboard from the person could not be measured there. Creating the window minimized did not help: setting the page size brings it back to normal. Under a visible run the engine also still calls `bringToFront()` on these windows. **Done when:** a scheduled run on a real computer never takes the focus, and its sign-in wait still brings the window up.
 
 Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day plan the pilot needs, and the signing and legal items.
