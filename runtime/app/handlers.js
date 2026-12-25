@@ -40,7 +40,7 @@ const {
   dateFromOffset,
   MAX_NAV_CLICKS,
 } = require("./date_picker");
-const { ACT_AT_SCORE, isCutLabel, normLabel, matchOption, reordered, droppedSymbols, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
+const { ACT_AT_SCORE, isCutLabel, normLabel, matchOption, droppedSymbols, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector } = require("./choice");
 const {
   PRIMARY,
   markMayHaveActed,
@@ -406,9 +406,8 @@ function _optionMissing(label, shown, more) {
 // The recorded words are not in the list the page shows now (MD-48: a renamed choice). The same rules as for the recorded
 // options decide on the live ones: a saved answer or a sure match is taken; else the error names the near ones, and
 // run.js decides whether to ask. A step that cannot be undone takes nothing but the recorded words.
-// Only the person takes a choice that is another recorded one, or the same words in another order ("USD to INR", "INR to
-// USD"), or one whose symbols differ ("Rh +", "Rh -"): the recorded choice going away does not make its neighbour a new
-// name for it.
+// Only the person takes a choice that is another recorded one, or one whose symbols differ ("Rh +", "Rh -"): the recorded
+// choice going away does not make its neighbour a new name for it. (Another word order is matchOption's rule.)
 function _liveLabel(step, inputs, choice, option, texts) {
   const shown = asArray(texts).map((t) => String(t || "").replace(/\s+/g, " ").trim()).filter(Boolean);
   if (step.destructive === true || liveOptionHits(option.label, texts).length > 1) throw _optionMissing(option.label, shown);
@@ -417,7 +416,7 @@ function _liveLabel(step, inputs, choice, option, texts) {
     const { label } = _resolveChoiceOption(step, inputs, { options: shown.map((words) => ({ label: words, value: words })) }, recorded).option;
     const wanted = step._pick_answer != null ? step._pick_answer : recorded || interpolate(step.value || "", inputs);
     const another = asArray(choice.options).some((o) => o && o.label !== option.label && normLabel(o.label) === normLabel(label));
-    if (label !== step._pick_answer && label !== step._saved_pick && (another || reordered(wanted, label) || droppedSymbols(wanted) !== droppedSymbols(label))) {
+    if (label !== step._pick_answer && label !== step._saved_pick && (another || droppedSymbols(wanted) !== droppedSymbols(label))) {
       step._pick_note = null;
       step._picked_label = option.label;
       throw Object.assign(new Error("not sure"), { tiedLabels: [label], pickAsked: interpolate(step.value || "", inputs), pickNear: true });

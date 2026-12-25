@@ -390,7 +390,7 @@ export async function connect(port) {
     const started = Date.now() / 1000;
     // Started from My workflows, not by typing: the chat's model once picked a different, similarly named workflow (EZ-94).
     await go("#/my-workflows");
-    await studio.getByPlaceholder("Search", { exact: true }).fill(name);
+    await studio.getByPlaceholder("Search", { exact: true }).fill(name, { timeout: 180000 }); // the box shows only once the list has loaded
     await sleep(1500);
     const rows = studio.locator("main button:visible").filter({ hasText: /^Run$/ });
     await rows.first().waitFor({ timeout: 60000 }).catch(() => {}); // a just approved copy is installed a moment later

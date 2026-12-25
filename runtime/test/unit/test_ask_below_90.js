@@ -29,7 +29,7 @@ test("minScore: a near match under the bar is not picked, and no looser rung ans
   assert.strictEqual(matchOption("QR", opts("QR Recent", "Annual"), { minScore: ACT_AT_SCORE }), null);
   assert.strictEqual(matchOption("QR", opts("QR Recent", "Annual")).label, "QR Recent");     // without the bar, as before
   assert.strictEqual(matchOption("Maharastra", opts("Maharashtra", "Karnataka"), { minScore: ACT_AT_SCORE }).label, "Maharashtra");
-  assert.strictEqual(matchOption("Ltd Pvt", opts("Pvt Ltd", "Other"), { minScore: ACT_AT_SCORE }).label, "Pvt Ltd");
+  assert.strictEqual(matchOption("Ltd Pvt", opts("Pvt Ltd", "Other"), { minScore: ACT_AT_SCORE }), null);   // another order (MD-48b)
   assert.strictEqual(matchOption("male", opts("Male", "Female"), { minScore: ACT_AT_SCORE }).label, "Male");      // exact never asks
   assert.strictEqual(matchOption("Next", opts("Next →"), { strict: true, minScore: ACT_AT_SCORE }).label, "Next →");   // the arrow is not a word
 });
@@ -55,6 +55,29 @@ test("a pick: an exact one acts, a near one under the bar is named for a questio
   const slip = run("Maharastra", ["Maharashtra", "Karnataka"]);
   assert.strictEqual(slip.option.label, "Maharashtra");
   assert.match(slip.step._pick_note, /closest match/);
+});
+
+// MD-48b, owner 2026-12-25: the same words in another order can be the opposite choice.
+test("typed words in another order than the recorded choice are never taken alone, only asked about", () => {
+  const { matchOptions } = require("../../app/choice");
+  for (const [asked, label] of [["INR to USD", "USD to INR"], ["Sharma Rahul", "Rahul Sharma"], ["Sharma, Rahul", "Rahul Sharma"], ["1 May", "May 1"]]) {
+    const { err, step } = run(asked, [label, "Other"]);
+    assert.ok(err && err.badInput, `${asked} took ${label}`);
+    assert.deepStrictEqual([err.tiedLabels, err.pickNear, err.pickAsked], [[label], true, asked]);
+    assert.strictEqual(step._pick_note, null);
+    const slug = { kind: "select", options: [{ label: "A choice", value: label.toLowerCase().replace(/ /g, "_") }] };
+    assert.throws(() => _resolveChoiceOption({ value: asked }, {}, slug), /The closest is/, `${asked} by value`);
+    assert.strictEqual(matchOptions([asked], opts(label, "Other"), { minScore: ACT_AT_SCORE }), null);
+    const watched = { answerPopups: true, slug: "s", tracker: { emit() {} } };
+    const ask = (ctx) => askWhichOption(ctx, { loopDepth: 0, forkDepth: 0 }, { type: "select" }, {}, 0, err);
+    assert.throws(() => ask(watched), (e) => e.forkPause && e.info.choices[0].label === label);
+    assert.doesNotThrow(() => ask({ ...watched, answerPopups: false }));   // nobody watching: no question, the run stops
+    assert.strictEqual(run(asked, [label, "Other"], { _pick_answer: label }).option.label, label);
+    assert.strictEqual(run(asked, [label, "Other"], { _saved_pick: label }).option.label, label);   // the kept answer, next time
+  }
+  assert.strictEqual(run("usd to inr", ["USD to INR", "INR to USD"]).option.label, "USD to INR");
+  assert.strictEqual(run("Annual Report 2025", ["Annual Report for 2025"]).option, undefined);   // under the bar, as before
+  assert.strictEqual(run("Annual Tax Report 2025", ["Annual Tax Report, 2025 Q"]).option.label, "Annual Tax Report, 2025 Q");
 });
 
 test("a pick before a step that cannot be undone: a near match is named but never taken", () => {

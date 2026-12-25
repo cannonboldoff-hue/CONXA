@@ -120,10 +120,10 @@ function nearScore(userValue, option) {
   return best;
 }
 
-/** True when `text` has every word asked for, but not in the order asked: "Checking to Savings" for "Savings to Checking". */
-function reordered(asked, text) {
-  const words = _norm(asked).split(" ");
-  const have = _norm(text).split(" ");
+/** True when `text` has every word asked for, but not in the order asked: "Checking to Savings" for "Savings to Checking". Both normalised. */
+function _reordered(asked, text) {
+  const words = asked.split(" ");
+  const have = text.split(" ");
   let at = 0;
   for (const w of have) if (at < words.length && _sameWord(w, words[at])) at++;
   return at < words.length && words.every((w) => _hasWord(have, w));
@@ -200,8 +200,9 @@ function matchOption(userValue, options, { strict = false, onTie = null, minScor
     for (const [read, fits] of [[(o) => _norm(o.label), () => true], [(o) => _norm(o.value), byValue]]) {
       hit = _rung(opts, (o) => fits(o) && _codesAgree(normRaw, read(o)) && !_addsNegation(normRaw, read(o)) && rule(read(o)));
       if (hit === AMBIGUOUS) return tied();
-      // Not sure enough: stop here, a looser rung must not answer instead.
-      if (hit) return minScore && _nearScore(normRaw, read(hit), rung === 2) < minScore ? null : hit;
+      // Not sure enough, or the same words in another order ("INR to USD", owner 2026-12-25): stop here, a looser rung
+      // must not answer instead.
+      if (hit) return minScore && (_nearScore(normRaw, read(hit), rung === 2) < minScore || _reordered(normRaw, read(hit))) ? null : hit;
     }
   }
 
@@ -269,4 +270,4 @@ function optionSelector(option, choice) {
   return `input[type="${kind}"][name="${esc(choice.group_key)}"][value="${esc(option.value)}"]`;
 }
 
-module.exports = { normLabel: _norm, isCutLabel, ACT_AT_SCORE, nearScore, matchOption, reordered, droppedSymbols, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };
+module.exports = { normLabel: _norm, isCutLabel, ACT_AT_SCORE, nearScore, matchOption, droppedSymbols, tiedLabels, nearPickNote, nearPickNotes, matchOptions, optionsSummary, optionSelector };
