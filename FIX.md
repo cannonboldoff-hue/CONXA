@@ -2,6 +2,11 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Every company now has the Business plan for now — 2026-12-25**
+Companies on the trial or a smaller plan could be stopped by its limits. For now everyone using the live Conxa gets everything in Business, at no charge, and nobody is stopped because a trial ran out. Business still has its monthly limits.
+
+— 2026-12-25
+
 **Choosing your own dates for a stock exchange search did not work in a practice run — 2026-12-25**
 When asked which dates to use each time, "Dates I give each time" was chosen, but the workflow kept the two recorded dates. So someone could not ask for a different period. This is written down to be fixed; nothing in the app has changed yet.
 

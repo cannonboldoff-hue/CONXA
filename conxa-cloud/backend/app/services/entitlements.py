@@ -317,6 +317,15 @@ def usage_window_for_billing(billing: dict[str, Any]) -> tuple[str, str]:
 
 
 def normalize_plan(billing: dict[str, Any]) -> str:
+    """The plan in force. For now every company in production has at least Business."""
+    plan = _billed_plan(billing)
+    # shortcut: Business free for all in production (owner, 2026-12-25); remove when charging starts.
+    if settings.environment == "prod" and plan not in ("enterprise", "development"):
+        return "pro"
+    return plan
+
+
+def _billed_plan(billing: dict[str, Any]) -> str:
     """Resolves a billing record to its effective plan, honoring
     ``plan_expires_at`` — a time-boxed manual grant (see
     ``entitlement_routes.post_assign_plan``) that has passed reverts to
@@ -640,6 +649,8 @@ def plan_status(workspace_id: str) -> dict[str, Any]:
         ends = _positive_epoch(billing.get("plan_expires_at"))
         if ends is None and billing.get("cancel_at_period_end"):
             ends = _positive_epoch(billing.get("current_period_end"))
+    if plan == "pro" and settings.environment == "prod":
+        ends = None  # an old grant or cancelled plan's date must not stop runs while Business is free
     return {"plan": plan, "active": not trial_expired(billing),
             "paid_until": int(ends) if ends is not None else None}
 
