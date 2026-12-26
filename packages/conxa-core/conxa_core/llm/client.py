@@ -496,7 +496,9 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                 "changes nothing; a graphql address can read or change data, so judge it by what the press does; no "
                 "request listed proves nothing. form_method post usually saves something. box is the box the button sat "
                 "in: a button that only moves to the next part of that box, closes it or puts something off changes "
-                "nothing. Answer unsure when you cannot tell. Return strict JSON: {\"answers\": [{\"ref\": string, "
+                "nothing. opened is the title of a form or panel that was first seen right after the press: requests that "
+                "load that form or its lists (records, owners, associations to choose from) are not a change, but a press "
+                "that also saves or sends still means yes. Answer unsure when you cannot tell. Return strict JSON: {\"answers\": [{\"ref\": string, "
                 "\"changes\": \"yes\"|\"no\"|\"unsure\", \"reason\": one plain sentence}]}."
             )},
             {"role": "user", "content": json.dumps(data or payload, ensure_ascii=False)},

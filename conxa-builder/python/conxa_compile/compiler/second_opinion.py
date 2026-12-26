@@ -235,13 +235,28 @@ def _name(step: dict[str, Any]) -> str:
     return str((action.get("action") if isinstance(action, dict) else action) or "")
 
 
+def _panel_opened(steps: list[SkillStep], i: int) -> str:
+    """The heading of the embedded page the person went on in, when nothing before this press was done in it: the press
+    brought it up, so the requests that loaded it follow the press (PG-38, HubSpot's "Add"). "" when there is none."""
+    def frame(s: SkillStep) -> tuple[str, ...]:
+        return tuple(f.url_pattern or f.url or "" for f in s.identity_bundle.frame_chain or [])
+
+    after = next((s for s in steps[i + 1:] if not is_marker_action(_name({"action": s.action}))), None)
+    if after is None or (after.tab or {}).get("id") != (steps[i].tab or {}).get("id"):
+        return ""
+    there = frame(after)
+    if not any(there) or any(frame(s) == there for s in steps[: i + 1]):
+        return ""
+    return str(after.identity_bundle.fingerprint.section_heading or "")[:80]
+
+
 def check_effects(steps: list[SkillStep]) -> int:
     """A second, narrow question to the model (owner, 2026-12-17): "does this press create, send, pay, delete or save
     anything?" Asked about a press it first judged undoable although the recording shows a form post, a request or a
     box, and about every press inside a popup's options, which the first pass never sees. A yes, "unsure" or no answer
     means it cannot be undone. Meaning only; a person's own answer is never touched. Returns how many were written."""
     asked: list[tuple[dict[str, Any], dict[str, Any], bool]] = []  # (signals, what is sent, first judged undoable)
-    for step in steps:
+    for i, step in enumerate(steps):
         for body, popup in [(None, False), *((b, True) for b in popup_option_steps(step))]:
             signals = body.setdefault("signals", {}) if popup else step.signals
             if not isinstance(signals, dict) or _name(body if popup else {"action": step.action}) not in _CHECKED_ACTIONS:
@@ -255,6 +270,8 @@ def check_effects(steps: list[SkillStep]) -> int:
             text = fp.get("inner_text") or fp.get("aria_label") if popup else fp.inner_text or fp.aria_label
             item = {"ref": str(len(asked)), "button": str(text or "")[:120],
                     "intent": str((body if popup else {"intent": step.intent}).get("intent") or ""), **facts}
+            if not popup and (panel := _panel_opened(steps, i)):
+                item["opened"] = panel
             asked.append((signals, item, not popup))
     if not asked:
         return 0

@@ -83,3 +83,23 @@ def test_a_practice_demo_test_run_reports_nothing(tmp_path, monkeypatch):
     assert json.loads(pack.read_text())["tracking"]["enabled"] is True
     _no_demo_tracking("demo", pack)
     assert json.loads(pack.read_text())["tracking"] == {"enabled": False}
+
+
+def test_the_model_is_told_which_panel_the_press_brought_up(monkeypatch):
+    """PG-38: HubSpot's "Add" loads its new form with POSTs to addresses named "associations", so the second question
+    called it a change. Said only of an embedded page no earlier step was in; the model still answers."""
+    seen = []
+    monkeypatch.setattr(openapi_client, "check_step_effects",
+                        lambda items: seen.extend(items) or {i["ref"]: {"changes": "yes"} for i in items})
+
+    def press(name, heading, frame="", tab="tab_0"):
+        return _press(facts={"requests_sent": ["POST /api/associations/:id"]}, tab={"id": tab}, identity_bundle={
+            "fingerprint": {"inner_text": name, "section_heading": heading},
+            "frame_chain": [{"url_pattern": frame}] if frame else []})
+
+    steps = [press("Add", "Deals (0)"), press("Create new", "Create Deal", "/deal/embed"),
+             press("Create", "Create Deal", "/deal/embed"), press("Add", "Deals (1)"),
+             press("Create new", "Create Deal", "/deal/embed"), press("Go", "Report", "/report", tab="tab_1")]
+    second_opinion.check_effects(steps)
+    assert [i.get("opened") for i in seen] == ["Create Deal", None, None, None, None, None]
+    assert not any(_judgement(s.signals)["reversible"] for s in steps), "a yes still means it cannot be undone"
