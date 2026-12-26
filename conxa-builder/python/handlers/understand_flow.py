@@ -428,9 +428,11 @@ class UnderstandFlowMixin:
         """Apply the pre-compile answers to the compiled workflow through the same edits a button uses.
         Marks the compile-time questions they answer, and adds a question for anything that could not
         be applied. Returns the steps added. Never raises: the compile stands whatever happens here."""
+        from conxa_compile.compiler.first_row import offered
         from conxa_compile.compiler.step_key import step_keys
         from conxa_compile.conversation import decisions, replay
         from conxa_core.config import settings
+        from conxa_core.storage.snapshots import read_dom_snapshot
 
         try:
             said_cut = any(d.get("kind") == "task_start" and d.get("choice") == "cut"
@@ -444,6 +446,14 @@ class UnderstandFlowMixin:
                 return 0
             steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
             seq_by_key = {k: ((look(s) or {}).get("extras") or {}).get("sequence") for k, s in zip(step_keys(steps), steps)}
+            for d in stored:
+                # "Always the first row" is the person's answer; what a first row must show is code's own reading of the
+                # recorded page. Read again on every build, or "Build again" keeps what an older version read (PG-39).
+                if d.get("choice") == "first_row":
+                    source = next((look(s) for k, s in zip(step_keys(steps), steps) if seq_by_key[k] in (d.get("event_ids") or [])), None)
+                    saved = str(((source or {}).get("snapshot") or {}).get("dom_hash") or "")
+                    if saved and read_dom_snapshot(str(workflow.session_id), saved) is not None:
+                        d["first_row"] = offered(source, str(workflow.session_id))   # None: the person is asked again
             plan = replay.plan(stored, doc, questions, lambda key: seq_by_key.get(key), look)
         except Exception:  # noqa: BLE001
             import traceback
@@ -465,7 +475,6 @@ class UnderstandFlowMixin:
         from conxa_core.storage.json_store import read_skill
 
         built = (read_skill(result["skill_id"]) or doc) if failed_values else doc   # with the answers that did fit in place
-        from conxa_compile.compiler.first_row import offered
         from conxa_compile.editor.workflow_mutations import bind_first_row
 
         for v in failed_values:

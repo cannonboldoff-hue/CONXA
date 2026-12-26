@@ -42,7 +42,7 @@ def test_every_action_becomes_a_step_with_its_own_identity_frame_and_the_words_t
     assert agree["identity_bundle"]["frame_chain"] or agree.get("frame")
     assert all("tab" not in s for s in entry["steps"])   # the run puts them on the step's own tab
     assert "{{" not in json.dumps(entry["steps"])   # the check after typing names the words too
-    # runtime/test/unit/test_learned_steps.js runs exactly these steps on a page.
+    # runtime/test/unit/test_learned_steps_repeat.js runs exactly these steps on a page.
     assert entry["steps"] == json.loads((FIXTURE.parent / "handover_steps.json").read_text(encoding="utf-8"))
     assert shape.clean(entry)["steps"] == entry["steps"] and shape.types_text(entry)
 

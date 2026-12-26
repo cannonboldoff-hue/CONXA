@@ -13,7 +13,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | PROD — Product | 7 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3), 11 (built parts, 2026-12-06), 17 (built parts, 2026-12-06) |
 | ARCH — Architecture | 3 | ARCH-1, 2, 3 |
 | MCP — MCP | 1 | MCP-4 |
-| TEST — Testing & Cleanup | 7 | TEST-6, 11, 12, 14, 15, TEST-FLAKE, 4 (2026-11-29) |
+| TEST — Testing & Cleanup | 8 | TEST-6, 11, 12, 14, 15, TEST-FLAKE, 4 (2026-11-29), TEST-SPEED |
 | REC — Recorder | 1 | REC-STALE-1 |
 | AUTH — Authentication | 24 | AUTH-1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24 (2, 3), 24 (1, 4, 5), 25, 26 |
 | DEAD — Tech debt | 1 | DEAD-1 |
@@ -2249,7 +2249,7 @@ Terms sections `build-studio-license`, `build-studio-restrictions`, `ownership-a
 
 ---
 
-## TEST — Testing & Cleanup (7 done)
+## TEST — Testing & Cleanup (8 done)
 
 ### TEST-4 — Studio deps-cache version picker can select a stale runtime/app-layer build
 **Resolved:** 2026-11-29 — one build picker for test, sandbox and Build Installer: a local build wins, else the highest release (`716ca9d0`, `test_conxa_runtime.py`).
@@ -2289,6 +2289,13 @@ Closed from evidence, not re-run as one recording: the old WF-9 gauntlet was spl
 ### TEST-FLAKE — Two timing-based tests failed about 1 run in 3
 **Resolved:** 2026-11-18
 `test_route_stops_when_total_budget_exhausted` now runs on a fake clock (no real wait, no OS timer tick); `test_native_input_records_single_debounced_type` uses a 400 ms debounce and waits for the event instead of a fixed 200 ms. Five runs in a row pass.
+
+### TEST-SPEED — The full tests take over 10 minutes (owner, 2026-12-27)
+
+**[Hygiene]** `runtime/test/unit/test_learned_steps.js` takes about 6 minutes alone and holds up `npm test` (about 7.5 minutes; Python about 4). Split it into about four files. No check removed.
+
+**Resolved:** 2026-12-27
+**Fix:** `npm test` went from 453 s (2053 tests, last commit) to 407 s (2073 tests), same computer, nothing else running. The learned-steps file is now four files, but that alone saved nothing (493 s and 510 s): the last file to finish was `test_verify.js`, which waited three times 60 s in a row on a mock. Those three now wait together, and the pilot popups (three files) and renamed choices (two files) are split too. What the files share sits in `runtime/test/fixtures/*_page.js` and `renamed_choice_cases.js`. Every check is kept. **Left as it is:** the added test times divided by the 11 files that run at once come to about 5.5 minutes on this computer, so more splitting gains little; npm and Python one after the other are still about 10 minutes. While fixing, run only the tests near the change.
 
 ## REC — Recorder (1 done)
 

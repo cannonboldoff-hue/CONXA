@@ -271,15 +271,17 @@ export function TestRunCard({ threadId, item }: CardProps) {
   if (state === 'running') {
     // The engine opened a sign-in window and is waiting for the person (EZ-24): say which app, not "Getting ready".
     const signIn = Array.isArray(item.waiting_sign_in) ? (item.waiting_sign_in as { name: string; host?: string }[]) : null
+    const yours = item.waiting_you === true
     const signInWhere = signIn?.length ? signIn.map((a) => (a.host ? `${a.name} (${a.host})` : a.name)).join(' and ') : 'the app'
     return (
       <CardShell
         glyph="run"
         title={auto ? `Re-testing · attempt ${attempt}` : 'Test running'}
-        meta={`${signIn ? 'Waiting for you to sign in' : !rows.length ? 'Getting ready' : total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}`}
+        meta={`${signIn ? 'Waiting for you to sign in' : yours ? 'Waiting for you' : !rows.length ? 'Getting ready' : total ? `Step ${rows.length} of ${total}` : `${plural(rows.length, 'step')} so far`}`}
         footer={<Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestStop(wf))}>Stop test</Button>}
       >
         {signIn && <p role="status" className="text-[var(--text-secondary)]">Please sign in to {signInWhere} in the browser window that just opened. The test carries on by itself when you are done.</p>}
+        {yours && <p role="status" className="text-[var(--text-secondary)]">Waiting for you: do your part in the window on the right, then press Done there.</p>}
         {!signIn && !rows.length && <p role="status" className="text-[var(--text-secondary)]">Building a fresh test copy and opening the page. This can take a minute.</p>}
         {rowList}
       </CardShell>

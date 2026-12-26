@@ -274,6 +274,8 @@ class MyWorkflowsMixin:
         then settles that line when the wait is over. App names only; never an address."""
         def note(run_id: str, apps: list[str], state: str) -> None:
             active["run_id"] = run_id
+            if state == "your_part":   # not a sign-in: the step's own line in the log says what the person does
+                return
             if state == "waiting":
                 names = ", ".join(a[:40] for a in apps) or "the website"
                 text, row_state = f"Waiting for you: sign in to {names} in the window on the right. The run carries on after.", "needs_you"

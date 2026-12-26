@@ -122,7 +122,7 @@ const {
 } = require("./uploads");
 const handover = require("./handover");
 const agentSpan = require("./agent_span");
-const { popupInTheWay, asksToSignIn } = require("./dismiss_patterns");
+const { popupInTheWay, printed, asksToSignIn } = require("./dismiss_patterns");
 
 // checkRetryBudget is exported for server.js's budget enforcement; kept under its
 // own name to make the "budget is checked there, not here" split explicit.
@@ -764,7 +764,9 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   // (owner decision 2026-11-29). Steps that are safe to repeat keep the old reading.
   // A data request alone does not show that an ordinary click with no checks of its own finished (LFB-019).
   const weak = requestOnlyWeak(gate, verify, { effect, hasReq, safe: proof.safeToRepeat(step) });
-  const g = weak ? "cant_tell" : gateAnswer(gate);
+  // Nor does a quiet screen after a short new line and no more: "Not saved" is quiet too (PG-45).
+  const onlyALine = !!verify && asArray(verify.results).some((r) => r.onlyALine);
+  const g = weak || (onlyALine && gate) ? "cant_tell" : gateAnswer(gate);
   if (g) checks.push({ rung: "completed", witness: "renderer", role: "support", answer: g });
   if (heldValue) checks.push({ rung: "completed", witness: "target", role: "support", answer: "yes" });
   // A file pick the page keeps for a later press is proven by the box holding the files, read back (handlers.js). It
@@ -998,6 +1000,9 @@ function raceCancel(stepPromise, cancelCheck) {
 // test, which waits inside the call instead) ends the run in plain words rather than leaving a park.
 async function waitForPerson(ctx, state, step, i, page) {
   const armed = await handover.arm(ctx.context, page, step, ctx.runCtx && ctx.runCtx.runId, ctx);
+  // The app hears of it now, not when this wait is over two minutes later (PG-47). A hand-over step said so as it started.
+  const top = state.stepPath[0];
+  if (step.waitFor && ctx.onPhase) ctx.onPhase(`step_${top}_handover_start`, { step: top, waiting: step.waitFor });
   let timer;
   let poll;
   const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(null), handover.HANDOVER_INCALL_MS); });
@@ -1020,6 +1025,7 @@ async function waitForPerson(ctx, state, step, i, page) {
   }
   if (winner) {
     await armed.disarm();
+    if (step.waitFor && ctx.onStep) ctx.onStep(top, { path: [top] }); // the step's own line again
     if (armed.notKept()) state.warnings.push(armed.notKept());
     return { winner, didStep: armed.didStep() };
   }
@@ -1625,8 +1631,11 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     await noteTypedBox(ctx, state, step, page);
     failOnUnexpectedAlert(ctx, state, step, i, nextStep, preShot);
     await askAboutNativeQuestion(ctx, state, step, i, page, nextStep, queuedBefore, stateBaseline);
+    // "Close it if it shows up" met another popup, or one only a person may answer: nothing was pressed, so "it is gone"
+    // is not this step's to prove (PG-50). If it is in the way, the next step names it and puts it to the person.
+    const leftOpen = step.type === "try_dismiss" && io.nothingToClose && (io.otherPopup || io.leftOpen);
     // Phase 8: independent post-condition verification.
-    const verdict = await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { openedTab });
+    const verdict = leftOpen ? { pass: true, results: [] } : await verifyStep(page, step, state.inputs, stateBaseline, ctx.dialogQueue, { openedTab });
     // Fleet-visible audit: one event per step that actually carries assertions, pass or fail,
     // so advisory-assertion decay shows up as a drift signal before it becomes a hard failure.
     emitVerifyResult(ctx, i, verdict);
@@ -1642,6 +1651,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       // (PG-24). Its other checks (the box is gone) were read above. A popup that was closed is proven as always.
       state.notShown = [...asArray(state.notShown).filter((late) => late.step !== step), { step, page }]; // it may show later (closeLate)
       if (io.otherPopup) state.warnings.push(`A popup ("${io.otherPopup}") was left open: it is not the one that was closed while recording.`);
+      else if (io.leftOpen) state.warnings.push("A popup was left open: only a person may answer it.");
       if (completion.notebook) closeNotebook(ctx, completion.notebook);
       await proveStep(ctx, state, { ...step, destructive: false, validation: { ...asObject(step.validation), effect: null } }, i, { verify: verdict });
     } else {
@@ -1722,7 +1732,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
         delete state.inputs[doneKey];
         return runStepFrame(ctx, state, steps, i, frame);
       }
-      const asked = { ...step, type: "handover", message: step.message || `“${step.intent || "This step"}”: its record isn't on the page. Fix that, then click Done.` };
+      const asked = { ...step, type: "handover", waitFor: "record", message: step.message || `“${step.intent || "This step"}”: its record isn't on the page. Fix that, then click Done.` };
       const waited = await waitForPerson(ctx, state, asked, i, page);
       if (waited.winner) {
         ctx.tracker.emit("handover_resumed", { si: i, via: waited.winner, inCall: true, reason: "on_missing" });
@@ -1922,6 +1932,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
         frame.lateClosed = true;
         return runStepFrame(ctx, state, steps, i, frame);
       }
+      // Typing the same words again changes nothing, so a box that did not keep them may be filled again (PG-46).
+      const mayRepeat = (!guard.acted && !mayHaveActed) || (primaryErr.verifyFail && ["fill", "type"].includes(step.type));
       const pressedAndSent = guard.acted && guard.sent(); // both ways on from here do the step again (PG-29)
       // The popup showed after this step began: answer it as saved, then do the step again, once.
       if (!pressedAndSent && !frame.popupRetried && step.destructive !== true && await applySavedPopup(ctx, state, step, i, page, primaryErr.decisionDialog)) {
@@ -1929,7 +1941,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
         return runStepFrame(ctx, state, steps, i, frame);
       }
       if (!pressedAndSent) await askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, stateBaseline);
-      if (!guard.acted && !mayHaveActed && await popupHandedOver(ctx, state, step, page, i, primaryErr.decisionDialog, frame)) {
+      if (mayRepeat && await popupHandedOver(ctx, state, step, page, i, primaryErr.decisionDialog, frame)) {
         return runStepFrame(ctx, state, steps, i, frame);
       }
     }
@@ -2247,8 +2259,8 @@ async function observeDialog(page, ctx) {
     return { native: true, title: type, text: String(message || ""), controls };
   }
   try {
-    const probe = await evalOn(page, pageScripts.dialogProbe);
-    return probe && probe !== EVAL_TIMED_OUT ? probe : null;
+    const probe = await evalOn(page, pageScripts.dialogProbe, true);
+    return probe && probe !== EVAL_TIMED_OUT ? printed(probe) : null;
   } catch (_) {
     return null;
   }
@@ -2705,6 +2717,13 @@ async function askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, base
 // steps done so far; it travels with the inputs over every pause, so none that cannot be undone is done again after one.
 const byHandNow = (state, id) => { state.inputs.__by_hand = [...asArray(state.inputs.__by_hand), ...(id ? [id] : [])]; };
 
+// The popup in the way (`popup`, popupInTheWay) as the memory reads it: the fuller reading of one the site marked, when
+// that is the same one and not another panel, else what was seen in the way.
+async function readPopup(page, ctx, popup) {
+  const marked = await observeDialog(page, ctx);
+  return marked && (!popup || marked.title === popup.title || fork.probeLabelsRaw(marked).join("|") === asArray(popup.buttons).join("|")) ? marked : popup;
+}
+
 const mayHandOver = (ctx, state, step) => !!ctx.context && (ctx.hostOwned || ctx.watch !== false) && mayAskPerson(ctx, state, step);
 
 // An earlier "close it if it shows up" step that found nothing at its own place: is its popup the one there now?
@@ -2729,15 +2748,15 @@ async function popupHandedOver(ctx, state, step, page, i, popup, frame) {
   delete state.inputs[doneKey];
   if (before || !mayHandOver(ctx, state, step)) return false;
   frame.popupHandled = true;
-  const signature = popupMemory.signatureOf(await observeDialog(page, ctx) || popup);
-  const asked = { ...step, type: "handover", message: `A popup${popup.title ? ` ("${popup.title}")` : ""} is in the way. Answer or close it, then click Done.`,
+  const signature = popupMemory.signatureOf(await readPopup(page, ctx, popup));
+  const asked = { ...step, type: "handover", waitFor: "popup", message: `A popup${popup.title ? ` ("${popup.title}")` : ""} is in the way. Answer or close it, then click Done.`,
     learn: signature.button_labels.length ? {
       isStep: (payload) => pressedStep(step, payload, signature.button_labels),
       signature, step_key: stepKeyOf(step, i), ask: "What should happen when this popup shows up again?",
       choices: [{ id: "once", label: "Just once" }, { id: "sometimes", label: "Sometimes: do the same if it shows up" }, { id: "always", label: "Every time: wait for it" }],
       gone: async () => {
-        const now = await observeDialog(page, ctx) || await popupInTheWay(page, step, state.inputs).catch(() => null);
-        return !now || !popupMemory.samePopup(popupMemory.signatureOf(now), signature);
+        const now = await readPopup(page, ctx, await popupInTheWay(page, step, state.inputs));
+        return !now || !popupMemory.stillThere(popupMemory.signatureOf(now), signature);
       },
     } : null };
   const waited = await waitForPerson(ctx, state, asked, i, page);
@@ -2789,7 +2808,7 @@ async function stepDoneByHand(ctx, state, step, i, page) {
   const entry = learnedSteps.forStep(ctx.learned, stepKeyOf(step, i));
   if (entry && await runLearned(ctx, state, step, i, page, entry, null)) return true;
   if (!ctx.keepLearned || !mayHandOver(ctx, state, step)) return false;
-  const asked = { ...step, type: "handover", byHand: true, message: `This page is not as it was recorded, so ${step.intent ? `"${step.intent}"` : `step ${i + 1}`} can't be done. Do that one step yourself, then click Done.`,
+  const asked = { ...step, type: "handover", byHand: true, waitFor: "page", message: `This page is not as it was recorded, so ${step.intent ? `"${step.intent}"` : `step ${i + 1}`} can't be done. Do that one step yourself, then click Done.`,
     learn: { signature: null, step_key: stepKeyOf(step, i), ask: "What should happen the next time this is missing?",
       choices: [{ id: "once", label: "Just once: ask me again" }, { id: "always", label: "Every time: do what I did" }], gone: async () => true } };
   const waited = await waitForPerson(ctx, state, asked, i, page);
@@ -2823,10 +2842,12 @@ async function applySavedPopup(ctx, state, step, i, page, popup = null) {
   // "Every time": this popup belongs before this step, so give it a few seconds to show. Missing, the step goes ahead.
   const due = have.filter((a) => a.signature && a.often === "always" && a.step_key === stepKeyOf(step, i));
   if (!popup && !probe && due.length && !ctx.dryRun) {
-    await pollPositive(async () => !!(probe = await observeDialog(page, ctx)), POPUP_WAIT_MS).catch(() => {});
+    // One the site did not mark is seen only by what it covers.
+    await pollPositive(async () => !!((probe = await observeDialog(page, ctx)) || (popup = await popupInTheWay(page, step, state.inputs))), POPUP_WAIT_MS).catch(() => {});
   }
-  const byHand = learnedSteps.forPopup(ctx.learned, popupMemory.signatureOf(probe || popup || {}));
-  if (byHand) return runLearned(ctx, state, step, i, page, byHand, probe || popup);
+  const there = await readPopup(page, ctx, popup);
+  const byHand = learnedSteps.forPopup(ctx.learned, popupMemory.signatureOf(there || {}));
+  if (byHand) return runLearned(ctx, state, step, i, page, byHand, there);
   const saved = popupMemory.match(ctx.popupAnswers, probe);
   if (!saved) return false;
   const title = probe.title || "a popup";

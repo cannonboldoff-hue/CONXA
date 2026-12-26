@@ -50,7 +50,7 @@ class PlainLog:
                 r["state"] = "done"
                 changed.append(dict(r))
         if self.rows and self.rows[-1]["step"] == row["step"]:  # a resume starts the same step again
-            self.rows[-1]["state"] = row["state"]
+            self.rows[-1].update(state=row["state"], text=row["text"])   # or now waits for the person, or goes on after them
             return changed + [dict(self.rows[-1])]
         self.rows.append(row)
         return changed + [dict(row)]

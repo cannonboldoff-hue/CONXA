@@ -35,11 +35,19 @@ async function asksPassword(frame) {
   return unread ? null : false;
 }
 
+/** A probed popup with all its words and boxes turned into a fingerprint (`print`): what they hold goes no further. */
+function printed({ words, boxes, ...popup }) {
+  return words === undefined ? popup : { ...popup, print: crypto.createHash("sha256").update(JSON.stringify([words, boxes || []])).digest("hex") };
+}
+
 // The popup, null when there is none, undefined when the page did not answer in time.
 async function look(place, frame, own) {
   const found = await evalOn(place, pageScripts.coverProbe, own, LOOK_MS);
   if (found === EVAL_TIMED_OUT) return undefined;
-  return found && { ...found, password: await asksPassword(frame) };
+  // `controls`: the buttons as dialogProbe gives them, so what is kept about a popup reads both the same way (PG-48).
+  if (!found) return found;
+  const popup = { ...found, controls: found.buttons.map((name) => ({ name })), password: await asksPassword(frame) };
+  return own ? popup : printed(popup);
 }
 
 // The popup over what `target` (a locator) points at, or over the middle of the page. For a target in a frame, a popup
@@ -54,7 +62,8 @@ async function popupOver(page, target) {
   return null;
 }
 
-/** The popup in the way of `step`: { title, text, buttons, dialog, fields, password }, or null. It is only read. */
+/** The popup in the way of `step`: { title, text, buttons, controls, dialog, modal, covers, fields, password },
+ * or null. It is only read. */
 async function popupInTheWay(page, step, inputs) {
   try {
     for (const target of await stepTargets(page, step, inputs)) {
@@ -130,4 +139,4 @@ function asksToSignIn(popup) {
   return SIGN_IN_TITLE.test(popup.title) && !popup.buttons.some((b) => NOT_NOW.test(b));
 }
 
-module.exports = { hideAds, popupAt, otherPopup, popupFingerprint, popupInTheWay, onlyPersonAnswers, asksToSignIn };
+module.exports = { hideAds, printed, popupAt, otherPopup, popupFingerprint, popupInTheWay, onlyPersonAnswers, asksToSignIn };

@@ -178,8 +178,8 @@ async function capturePreStepSignature(page, countTexts = [], absentTargets = []
     // {textLen:0, interactiveCount:0} here used to almost always read as "changed" against any
     // real page, which is a false positive on the exact guard meant to catch a repeated action.
     if (!sig || sig === EVAL_TIMED_OUT) return null;
-    const { textLen, interactiveCount } = sig;
-    return { url, textLen, interactiveCount, ...(counts ? { counts, pageCounts } : {}), ...(present ? { present } : {}), ...(popups !== null ? { popups } : {}) };
+    const { textLen, interactiveCount, lines } = sig;
+    return { url, textLen, interactiveCount, ...(lines ? { lines } : {}), ...(counts ? { counts, pageCounts } : {}), ...(present ? { present } : {}), ...(popups !== null ? { popups } : {}) };
   } catch (_) {
     return null;
   }
@@ -206,6 +206,15 @@ function watchedAbsents(step, inputs) {
     if (t && !out.includes(t)) out.push(t);
   }
   return out;
+}
+
+// A line of words that was not there, on top of those that were ("Old drafts deleted"): the page did change (PG-45), but it
+// never proves a step, for "Not saved" or another person's chat line is one too. A line that only changed its words in
+// place ("just now", "2 min ago") adds none.
+function lineAppeared(before, after) {
+  if (!Array.isArray(before) || !Array.isArray(after) || after.length <= before.length) return false;
+  const had = new Set(before);
+  return after.some((l) => !had.has(l));
 }
 
 // EXEC-24 — "has the page moved since we last looked?" using the signature above. This is the
@@ -347,6 +356,7 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
   // always has, but it is not counted as proof.
   let cantTell = false;
   let fresh = false;
+  let onlyALine = false; // "the page changed" rests on a short new line alone (lineAppeared)
   let unchanged = false; // passed only because the address already asked for this: never counts as "it landed"
 
   try {
@@ -458,12 +468,12 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
           if (typeof baseline.popups === "number" && typeof popups === "number" && popups > baseline.popups) return true;
           const after = await capturePreStepSignature(page);
           if (!after) cantTell = true;
-          return !after
-            ? true
-            : after.url !== baseline.url ||
-              after.interactiveCount !== baseline.interactiveCount ||
-              Math.abs(after.textLen - baseline.textLen) > STATE_CHANGED_TEXT_LEN_TOLERANCE;
+          if (after && lineAppeared(baseline.lines, after.lines)) onlyALine = true;
+          return !after || signatureChanged(baseline, after);
         }, timeout);
+        // Waited to the end for a real change first. Not a failure then, and no proof either.
+        if (ok) onlyALine = false;
+        else if (onlyALine) ok = cantTell = true;
       }
     } else {
       // An unrecognized type is a compiler/runtime version mismatch, not "nothing to check" —
@@ -485,7 +495,7 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
   const answer = !recognized ? "cant_tell" : !ok ? "no" : cantTell || capped ? "cant_tell" : "yes";
   // `fresh` says "this finds the result itself". A control's label never does.
   const findsTheResult = fresh && answer === "yes" && a.source !== "control";
-  return { type, target, required, ok, recognized, answer, ...(findsTheResult ? { fresh: true } : {}), ...(unchanged ? { unchanged: true } : {}), elapsed_ms: Date.now() - startedAt };
+  return { type, target, required, ok, recognized, answer, ...(findsTheResult ? { fresh: true } : {}), ...(unchanged ? { unchanged: true } : {}), ...(onlyALine ? { onlyALine: true } : {}), elapsed_ms: Date.now() - startedAt };
 }
 
 // What a set of results proves, in the same four answers. Any required "no" is a "no"; otherwise one
@@ -593,6 +603,7 @@ module.exports = {
   normText,
   capturePreStepSignature,
   signatureChanged,
+  lineAppeared,
   VERIFY_POLL_INTERVAL_MS,
   pollPositive,
   pollNegative,

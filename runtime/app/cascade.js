@@ -21,7 +21,7 @@ const { rootCandidates, landmarkRole } = require("./resolution");
 const { fingerprintName, stripKeyboardShortcutTail } = require("./accessible_name");
 const { walkHoverChain } = require("./locators");
 const { executeStep } = require("./handlers");
-const { verifyStep, provesLanded, hasRequiredAssertion, capturePreStepSignature, signatureChanged } = require("./assertions");
+const { verifyStep, provesLanded, hasRequiredAssertion, capturePreStepSignature, signatureChanged, lineAppeared } = require("./assertions");
 const { hideAds, popupAt, popupInTheWay } = require("./dismiss_patterns");
 const { evalOn, countOn } = require("./page_eval");
 const { capture } = require("./page_geometry");
@@ -103,7 +103,7 @@ async function guardDecision(page, step, inputs, baseline, guard) {
   // and stop rather than clicking again to find out.
   const now = await capturePreStepSignature(page);
   // Asked after the page was read: a busy page reports its request only once it answers again.
-  if (guard.sent() || signatureChanged(guard.signature, now)) {
+  if (guard.sent() || signatureChanged(guard.signature, now) || (guard.signature && now && lineAppeared(guard.signature.lines, now.lines))) {
     guard.blocked = "action-may-have-taken-effect";
     return "blocked";
   }
@@ -264,12 +264,18 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
     // L1 retry entirely and let the cascade fall through to L2's resolution-changing mechanisms
     // (a11y re-probe, re-hover, dialog scope) below, each of which re-verifies the
     // post-condition via recoverWithSelector before reporting success.
+    // A box filled under a popup that keeps the keyboard, or empties it, failed because of the popup (PG-46). Only for
+    // typing, which may be done again (a pick from a list may send something each time), and never for what the box opened itself (a calendar): that covers and blocks nothing.
+    if (primaryErr && primaryErr.verifyFail && ["fill", "type"].includes(step.type)) {
+      const popup = await popupInTheWay(page, step, inputs);
+      if (popup && (popup.covers || popup.modal)) Object.assign(primaryErr, { unknownOverlay: true, decisionDialog: popup });
+    }
     return false;
   }
   // A popup in the way is only named here: run.js puts it to a person, or the run stops (owner, 2026-12-26).
   const namePopup = async () => {
     const popup = await popupInTheWay(page, step, inputs);
-    if (primaryErr) Object.assign(primaryErr, { unknownOverlay: true }, popup ? { decisionDialog: { title: popup.title, buttons: popup.buttons, password: popup.password } } : {});
+    if (primaryErr) Object.assign(primaryErr, { unknownOverlay: true }, popup ? { decisionDialog: popup } : {});
     if (popup) appendRecoveryEvent({ event: "tier1_popup_left_alone", slug, step_index: stepIndex, title: popup.title, buttons: popup.buttons });
     return !!popup;
   };

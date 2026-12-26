@@ -373,7 +373,7 @@ def _write_session(decs):
 def _compile(b, wf, monkeypatch):
     from tests.test_compile_flow import SOURCES, _fake_compile
 
-    sources = {**SOURCES, "send_invoice": {"action": {"value": None}, "extras": {"sequence": 7}}}
+    sources = {**SOURCES, "send_invoice": {"action": {"value": None}, "extras": {"sequence": 7}, "snapshot": {"dom_hash": "saved"}}}
     monkeypatch.setattr("conxa_compile.editor.source_event.find_source_event", lambda step, doc: sources.get(step.get("intent")))
     _fake_compile(b, wf)
     b.cmd_flow_compile({"workflow_id": wf.id}, "rid")
@@ -533,6 +533,27 @@ def test_the_first_row_answer_that_fits_no_step_is_asked_again(env, monkeypatch)
                          "first_row": {"container_selector": "tr:visible", "target": ""}}])
         q = next(q for q in _compile(b, wf, monkeypatch)["questions"] if q["kind"] == "not_variable")
         assert q["status"] in ("open", "queued") and [c["id"] for c in q["choices"]] == ["fixed"]
+
+
+def test_a_new_build_reads_the_first_row_again_and_keeps_the_answer(env, monkeypatch):
+    """PG-39: "Build again" bound what an older version had read off the page, so its fix never reached the workflow."""
+    from conxa_compile.compiler import first_row
+    from conxa_compile.conversation import replay
+
+    b, wf, _ = env
+    old = {"container_selector": "tr:visible", "target": "", "like": {"tag": "a"}}
+    seen = []
+    plan = replay.plan
+    monkeypatch.setattr(replay, "plan", lambda stored, *a, **k: seen.append(stored[0]["first_row"]) or plan(stored, *a, **k))
+    new = {**old, "like": {"tag": "a", "lead": "Download PDF for"}}
+    # The page is read again; a page that no longer proves a first row gives none (the person is asked again); only a page
+    # that is not on this computer leaves what was stored.
+    for page, fresh, want in (("<html>", new, new), ("<html>", None, None), (None, None, old)):
+        monkeypatch.setattr("conxa_core.storage.snapshots.read_dom_snapshot", lambda sid, h, page=page: page)
+        monkeypatch.setattr(first_row, "offered", lambda ev, sid, fresh=fresh: fresh)
+        _write_session([{"qid": "value:click:7", "kind": "value", "event_ids": [7], "skipped": False, "choice": "first_row", "first_row": old}])
+        _compile(b, wf, monkeypatch)
+        assert seen.pop() == want
 
 
 def test_always_the_same_file_that_was_never_learned_is_asked_again(env):

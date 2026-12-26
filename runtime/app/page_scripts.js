@@ -545,8 +545,11 @@ function cellByColumn(row, column) {
 // Cheap, deterministic snapshot of page shape used only to answer "did anything happen" for the
 // state_changed assertion. No LLM, no DOM diffing — three counters compared before vs. after.
 function preStepSignature(sel) {
+  const text = document.body && document.body.innerText || "";
   return {
-    textLen: (document.body && document.body.innerText || "").length,
+    textLen: text.length,
+    // The lines that say something, without their numbers: a clock or a counter that moves on is the same line.
+    lines: text.split("\n").map((l) => l.replace(/[0-9\s]+/g, " ").trim()).filter((l) => /\p{L}/u.test(l)).slice(0, 5000),
     interactiveCount: document.querySelectorAll(sel).length,
   };
 }
@@ -664,7 +667,7 @@ function inventoryEntryForElement(el) {
 // Returns null when no visible dialog is open, else the topmost modal (or, with none, the last
 // dialog in DOM order) as { title, text, controls: [{ tag, role, name, text, testid, id }],
 // hasFields, modal, live, progress }.
-function dialogProbe() {
+function dialogProbe(full) {
   const SEL = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
   const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
   function visible(el) {
@@ -711,7 +714,7 @@ function dialogProbe() {
     });
   const FIELD_SEL = 'input:not([type="button"]):not([type="submit"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable="true"]';
   const hasFields = !!dlg.querySelector(FIELD_SEL);
-  // The popup's text boxes, by the words a person sees on them. What is in them is never read.
+  // The popup's text boxes, by the words a person sees on them. What is in them is never read here.
   const fields = [];
   let hasPassword = false;
   let otherFields = false;
@@ -765,7 +768,18 @@ function dialogProbe() {
   const blocks_reason = measured.why;
   const live =!!dlg.closest('[aria-live]:not([aria-live="off"]),[role="status"],[role="alert"],[role="log"]');
   const progress = !!dlg.querySelector('[role="progressbar"],progress,[aria-busy="true"]');
-  return { title: title.slice(0, 120), text: clean(dlg.innerText).slice(0, 300), controls, hasFields, fields, hasPassword, otherFields, modal, blocks, blocks_reason, live, progress };
+  // `full`: all it says, web components included, and its boxes as they stand (never a password), read as coverProbe reads
+  // them, to tell it from another popup (popup_memory.js).
+  const said = (n) => [n.innerText, ...[n, ...n.querySelectorAll("*")].filter((x) => x.shadowRoot).flatMap((x) => [...x.shadowRoot.children].map(said))].join(" ");
+  const deep = (root, sel) => {
+    const found = Array.from(root.querySelectorAll(sel));
+    for (const n of [root, ...root.querySelectorAll("*")]) if (n.shadowRoot) found.push(...deep(n.shadowRoot, sel));
+    return found;
+  };
+  const boxes = () => deep(dlg, 'input:not([type="button"]):not([type="submit"]):not([type="hidden"]), textarea, select, [contenteditable="true"]').filter(visible)
+    .map((b) => [b.tagName, b.type || "", clean((b.labels && b.labels[0] && b.labels[0].textContent) || b.getAttribute("aria-label") || b.getAttribute("placeholder")),
+      b.type === "password" ? "" : /^(checkbox|radio)$/.test(b.type) ? b.checked : b.tagName === "SELECT" ? [...b.selectedOptions].map((o) => clean(o.textContent)) : clean(b.value)]);
+  return { title: title.slice(0, 120), text: clean(dlg.innerText).slice(0, 300), ...(full ? { words: clean(said(dlg)), boxes: boxes() } : {}), controls, hasFields, fields, hasPassword, otherFields, modal, blocks, blocks_reason, live, progress };
 }
 
 // A spot where a resting pointer cannot open anything: a point that reaches the page itself (or inert text), outside any
@@ -1663,7 +1677,8 @@ function coverProbe(el, own) {
     return found;
   };
   const over = (x, y, anyLayer) => {
-    let hit = document.elementFromPoint(x, y);
+    // Under Conxa's own bar: what it lies over is what is in the way.
+    let hit = document.elementsFromPoint(x, y).find((n) => !n.closest("#__conxa_handover_banner__")) || null;
     while (hit && hit.shadowRoot) {
       const inner = hit.shadowRoot.elementFromPoint(x, y);
       if (!inner || inner === hit) break;
@@ -1695,6 +1710,7 @@ function coverProbe(el, own) {
   }
   const r = el && el.getBoundingClientRect();
   if (!layer) layer = r ? over(r.left + r.width / 2, r.top + r.height / 2, true) : null;
+  const covers = !own && !!layer; // something lies over the element itself
   mask = !!layer && !clean(layer.innerText) && !deep(layer, `${BUTTON}, input, iframe`).some(shown);
   if (!own && (!layer || mask)) {
     const middle = over(window.innerWidth / 2, window.innerHeight / 2, mask);
@@ -1712,8 +1728,13 @@ function coverProbe(el, own) {
   const by = inner.getAttribute("aria-labelledby") && inner.getRootNode().getElementById(inner.getAttribute("aria-labelledby").split(/\s+/)[0]);
   const heading = deep(layer, "h1,h2,h3,h4,[role=heading]").find(shown);
   const title = clean(by && by.textContent) || clean(inner.getAttribute("aria-label")) || clean(heading && heading.textContent);
-  return { title: (title || text).slice(0, 120), text: text.slice(0, 300), ...(own ? { words: text.slice(0, 20000) } : {}), buttons: buttons.filter(Boolean),
-    dialog: inner.matches(DIALOG), fields: deep(layer, 'input:not([type="button"]):not([type="submit"]):not([type="hidden"]), textarea, select').some(shown) };
+  // All it says, web components included, and its boxes as they stand (never a password): to tell it from another popup.
+  const said = (n) => [n.innerText, ...[n, ...n.querySelectorAll("*")].filter((x) => x.shadowRoot).flatMap((x) => [...x.shadowRoot.children].map(said))].join(" ");
+  const boxes = own ? [] : deep(layer, 'input:not([type="button"]):not([type="submit"]):not([type="hidden"]), textarea, select, [contenteditable="true"]').filter(shown)
+    .map((b) => [b.tagName, b.type || "", clean((b.labels && b.labels[0] && b.labels[0].textContent) || b.getAttribute("aria-label") || b.getAttribute("placeholder")),
+      b.type === "password" ? "" : /^(checkbox|radio)$/.test(b.type) ? b.checked : b.tagName === "SELECT" ? [...b.selectedOptions].map((o) => clean(o.textContent)) : clean(b.value)]);
+  return { title: (title || text).slice(0, 120), text: text.slice(0, 300), ...(own ? { words: text.slice(0, 20000) } : { words: clean(said(layer)), boxes }), buttons: buttons.filter(Boolean),
+    dialog: inner.matches(DIALOG), modal: inner.matches('[aria-modal="true"], dialog:modal'), covers, fields: deep(layer, 'input:not([type="button"]):not([type="submit"]):not([type="hidden"]), textarea, select').some(shown) };
 }
 
 function holdsButtons(el) {

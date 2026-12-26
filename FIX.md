@@ -2,6 +2,26 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa still asks before a step that can't be undone, after you sign in — 2026-12-26**
+If a run you were watching paused for a sign-in, or waited more than two minutes for you, it then stopped asking before sending or deleting something. It now keeps asking until the run ends.
+— 2026-12-26
+
+**Popups the website did not label are handled properly — 2026-12-26**
+Some popups took over two minutes before Conxa said it was waiting for you, and the message wrongly said "sign in". Now it says within seconds that it is your turn, asks how often to do the same, and repeats what you did only when every word and box of the popup is the same. An answer you gave to any other popup is held to the same rule. It also names a popup that opens while it is typing, and one that is not the popup you recorded.
+— 2026-12-26
+
+**Picking "the one that matches" works — 2026-12-26**
+When you told Conxa to pick the suggestion that matches what was typed, every run stopped with an odd error. It now waits for the list and picks the one that matches. If several match, it still stops rather than guess.
+— 2026-12-26
+
+**Clearer messages during a test — 2026-12-26**
+A question about a button was called a popup, and the screen said "Nothing has changed yet" after files had already been made. Both are corrected. When a short message such as "Old drafts deleted" is all that appears, Conxa no longer says that nothing changed; it says it could not confirm the step, because "Not saved" is a short message too. The list of steps that can't be undone names the page of each one.
+— 2026-12-26
+
+**"Build again" now picks up fixes for "Always the first row" — 2026-12-26**
+A workflow that opens the first row of a list kept using old details even after Build again, so it could refuse a harmless download. Build again now reads the recorded page afresh. Checked with tests only, not yet on the live website.
+— 2026-12-26
+
 **Conxa closes only the popup you showed it — 2026-12-26**
 A step that closes a popup could press the same button on a different popup, such as a warning that a return was not filed. Now it first checks that it is the popup you closed while recording. Any other popup is left open and named. Workflows made before today need "Build again" before they close popups by themselves.
 — 2026-12-26

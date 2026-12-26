@@ -611,13 +611,14 @@ class TestFlowMixin:
             # `inner_*` marks a step inside a popup answer or loop: its row is the plan step that holds it.
             if entry.get("step") is None or not phase.endswith("_start") or phase.startswith("inner_"):
                 return
+            yours = phase.endswith("_handover_start")   # the page is the person's now: say so on the card at once (PG-47)
             for r in rows:
                 if r["status"] == "running":
                     r["status"] = "done"
             if rows and rows[-1]["index"] == int(entry["step"]):
                 # A resume (each agent round, a released guard) starts the same step again: one row, not two (WF-13).
                 rows[-1]["status"] = "running"
-                push(step_total=entry.get("step_total"), waiting_sign_in=None)
+                push(**({"step_total": entry["step_total"]} if entry.get("step_total") else {}), waiting_sign_in=None, waiting_you=yours)
                 return
             parts = str(entry.get("phase", "")).split("_")  # step_<i>_<type>_start
             kind = parts[2] if len(parts) >= 4 else "step"
@@ -626,11 +627,11 @@ class TestFlowMixin:
             rows.append({"index": int(entry["step"]), "name": name, "nested": nested,
                          "status": "running", "destructive": bool(entry.get("destructive")),
                          "step_key": key})
-            push(step_total=entry.get("step_total"), waiting_sign_in=None)
+            push(step_total=entry.get("step_total"), waiting_sign_in=None, waiting_you=yours)
 
         typed: dict[str, str] = {}  # what the person typed into a popup's boxes, from the last answer
-        taught: list[dict[str, Any]] = []  # popup answers given during this test; kept in the workflow when it ends
         how_often = {"is": ""}        # and how often that answer applies later: once, sometimes, always
+        taught: list[dict[str, Any]] = []  # popup answers given during this test; kept in the workflow when it ends
 
         def wait_decision(kind: str) -> str:
             ev = threading.Event()
@@ -641,8 +642,8 @@ class TestFlowMixin:
                 waiter = _waiters.pop(workflow_id, {}) or {}
             typed.clear()
             typed.update(waiter.get("fills") or {})
-            return waiter.get("decision") or "end_here"
             how_often["is"] = waiter.get("often") or ""
+            return waiter.get("decision") or "end_here"
 
         def settle() -> None:
             """A step is only known to have finished when the next one starts or the run pauses."""
@@ -695,8 +696,10 @@ class TestFlowMixin:
                                              "reason": fork.get("reason"), "native": bool(fork.get("native")),
                                              "fields": fork.get("fields") or []},
                  actions=["fork_choose", "end_here"])
-            harness.log_event(thread, "Paused — a popup needs your decision", glyph="warn", sink=sink,
-                              subject=str(fork.get("title") or "a popup"))
+            # Not every question is about a popup: which element, which option, a step whose button is not there (PG-52).
+            popup = not str(fork.get("reason") or "").startswith(("element_", "pick_", "step_"))
+            harness.log_event(thread, "Paused — a popup needs your decision" if popup else "Paused — a step needs your answer",
+                              glyph="warn", sink=sink, subject=str(fork.get("title") or "a popup"))
             decision = wait_decision("fork")
             if decision.startswith("fork:"):
                 push(state="running", fork=None, actions=["stop"])
@@ -1141,8 +1144,8 @@ class TestFlowMixin:
             w["decision"] = decision
             fills = payload.get("fills")
             w["fills"] = {str(k): str(v)[:500] for k, v in fills.items()} if isinstance(fills, dict) else {}
-            w["event"].set()
             w["often"] = str(payload.get("often") or "")
+            w["event"].set()
         return {"ok": True}
 
     def cmd_flow_test_stop(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:

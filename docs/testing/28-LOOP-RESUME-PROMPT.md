@@ -38,3 +38,6 @@ Standing rules: never type passwords or codes, pass a CAPTCHA or make a payment;
 
 - Popup and choice basics pass. Failing: PG-44 to PG-52, PG-25/38 (HubSpot "Add"), PG-39 (BSE first row), PG-41 (hover). L1, L3 wait for sign-ins.
 - Next: Opus fixes, Opus review, commit, rebuild, Sonnet retests.
+- Owner signed in to Salesforce and OrangeHRM (2026-12-26): test L1 and L3 in the next retest.
+- PG-25/38: owner chose B (2026-12-26): untick "can't be undone" for the deal "Add" on the grouped card; the retest checks the run then asks which button. No scoring change.
+- Owner rule (2026-12-27): finish the current fix, then add no features; fix only faults that make Conxa do something wrong (wrong record, wrong button, false "done"). Safe stops are logged for after the pilot.

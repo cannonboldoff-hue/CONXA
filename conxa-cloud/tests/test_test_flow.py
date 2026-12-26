@@ -958,15 +958,6 @@ def test_an_agent_popup_never_goes_to_the_person_hook_and_a_human_popup_never_to
     c = Calls([DONE, DONE])
     c.drive(_agent_fork_result(), fork_hook=lambda f: pytest.fail("person asked"), answer_popup=lambda f, content: "Open app")
     c.drive(_fork_result(), fork_hook=lambda f: "keep_both", answer_popup=lambda f, content: pytest.fail("model asked"))
-def test_a_popup_only_a_person_may_answer_goes_to_the_person_and_says_so():
-    # PG-42: a notice or a form in the way (the runtime sends requires_human) is never closed by the model.
-    r = _agent_fork_result(step=2)
-    r["_meta"]["conxa/fork"].update({"requires_human": True, "signature": {"title": "Tip", "labels": ["Open app"]}})
-    c = Calls([DONE])
-    c.drive(r, fork_hook=lambda f: "Open app", answer_popup=lambda f, content: pytest.fail("model asked"))
-    assert c.args[0]["review_results"] == {"2": {"choice": "Open app", "by": "person"}}
-
-
 
 
 def test_with_let_ai_answer_off_the_person_answers_an_agent_popup_and_with_nobody_to_ask_the_test_ends():
@@ -985,6 +976,15 @@ def test_with_let_ai_answer_off_the_person_answers_an_agent_popup_and_with_nobod
     c = Calls([DONE])
     _, stopped = c.drive(r, fork_hook=lambda f: "__stop__", answer_popup=None)
     assert stopped["declined"] is True and c.args[0]["review_results"] == {"2": {"choice": "__stop__"}}
+
+
+def test_a_popup_only_a_person_may_answer_goes_to_the_person_and_says_so():
+    # PG-42: a notice or a form in the way (the runtime sends requires_human) is never closed by the model.
+    r = _agent_fork_result(step=2)
+    r["_meta"]["conxa/fork"].update({"requires_human": True, "signature": {"title": "Tip", "labels": ["Open app"]}})
+    c = Calls([DONE])
+    c.drive(r, fork_hook=lambda f: "Open app", answer_popup=lambda f, content: pytest.fail("model asked"))
+    assert c.args[0]["review_results"] == {"2": {"choice": "Open app", "by": "person"}}
 
 
 def test_the_standin_choosing_stop_or_an_unlisted_button_ends_the_test():

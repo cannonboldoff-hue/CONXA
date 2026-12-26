@@ -15,15 +15,17 @@ const fileFor = (dataDir, workspaceId, slug) => path.join(dataDir, "popups", saf
 const words = (list) => (Array.isArray(list) ? list : []).map(fork.norm).filter(Boolean).sort().join("|");
 
 function signatureOf(probe) {
+  const fields = probe && Array.isArray(probe.fields) ? probe.fields : []; // a popup the site did not mark has no list of its boxes
   return {
     title: fork.valueFreeTitle(probe && probe.title),
     button_labels: fork.probeLabelsRaw(probe),
-    field_labels: ((probe && probe.fields) || []).map((f) => f.label),
+    field_labels: fields.map((f) => f.label),
     message_tokens: fork.messageTokens(probe && probe.text),
     // Everything the popup says, numbers and names included, as a fingerprint: the words themselves are never kept.
+    // `print` is all of it (dismiss_patterns.js::printed); `text` is only its start.
     exact: crypto.createHash("sha256").update(JSON.stringify([
-      squeeze(probe && probe.title), squeeze(probe && probe.text), fork.probeLabelsRaw(probe).map(squeeze),
-      ((probe && probe.fields) || []).map((f) => squeeze(f.label))])).digest("hex"),
+      squeeze(probe && probe.title), (probe && probe.print) || squeeze(probe && probe.text), fork.probeLabelsRaw(probe).map(squeeze),
+      fields.map((f) => squeeze(f.label))])).digest("hex"),
   };
 }
 const squeeze = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
@@ -32,6 +34,11 @@ const squeeze = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 // there was a fingerprint matches nothing, so the person is asked again.
 function samePopup(a, b) {
   return !!a.exact && a.exact === b.exact && words(a.button_labels) === words(b.button_labels);
+}
+
+/** Is popup `now` still the one of `before`, whatever was ticked or typed in it since? */
+function stillThere(now, before) {
+  return now.title === before.title && words(now.button_labels) === words(before.button_labels);
 }
 
 /** What a memory holds for this version of the workflow: a newer released version starts afresh. */
@@ -99,4 +106,4 @@ function forget(dataDir, workspaceId, slug) {
   try { fs.unlinkSync(fileFor(dataDir, workspaceId, slug)); } catch (_) {}
 }
 
-module.exports = { signatureOf, samePopup, ofVersion, match, load, remember, drop, forget };
+module.exports = { signatureOf, samePopup, stillThere, ofVersion, match, load, remember, drop, forget };

@@ -814,10 +814,18 @@ function suggestionWords(step, inputs) {
   return String(raw == null ? "" : raw).trim();
 }
 
+function confirmedPick(step) {
+  const eb = asObject(step.entity_binding);
+  return eb.self_target === true && eb.confirmed === true && !!eb.container_selector && !!eb.identifier;
+}
+
 // The one suggestion on show that contains the typed value (any letter case). None or several fail the step.
 async function pickSuggestion(page, step, inputs, name) {
   const value = suggestionWords(step, inputs);
   if (!value) throw Object.assign(new Error(`Input "${name}" is empty, so no suggestion can be picked.`), { badInput: true });
+  // The person confirmed this row as the pick: the list is already looked in by that rule, and the row it finds is the
+  // option itself, so searching for an option inside it found nothing (PG-51).
+  if (confirmedPick(step)) { await withLocator(page, step, inputs, PRIMARY, 0, (locator) => clickWithWitness(locator)); return; }
   const options = `[role="option"]:has-text(${JSON.stringify(value)})`;
   // withLocator refuses a selector that matches several options.
   await runLocatorStep(page, stepWithSelector(step, options), inputs, (first) => clickWithWitness(first));
@@ -1462,7 +1470,7 @@ const HANDLERS = {
         if (!locator) continue;
         const other = await otherPopup(locator.first(), String(step.popup || ""));
         if (other && ctx) ctx.otherPopup = other;
-        if (other || await onlyPersonAnswers(locator.first())) { showed = false; continue; }
+        if (other || await onlyPersonAnswers(locator.first())) { showed = false; if (ctx) ctx.leftOpen = true; continue; }
         await locator.first().click({ timeout: SECONDARY_ACTION_TIMEOUT_MS });
         return;
       } catch (_) {

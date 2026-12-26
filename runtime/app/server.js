@@ -2665,7 +2665,7 @@ async function _handleToolCall(name, args, extra) {
           && (!_popup || (trigger !== "scheduled" && addressHoldsTheStep(primary.steps, runErr.failedAt, _siFailedPage, primary.inputs)
             && await _siFailedPage.goto(runErr.login_url, { waitUntil: "domcontentloaded" }).then(() => true, () => false)))) {
         const _appName = (runErr.apps && runErr.apps[0] && (runErr.apps[0].name || runErr.apps[0].id)) || "your";
-        const _askStep = { type: "handover", message: `${_appName === "your" ? "Your" : _appName + "'s"} sign-in ran out. Sign in on this page and the run carries on by itself (or click Done).` };
+        const _askStep = { type: "handover", waitFor: "sign_in", message: `${_appName === "your" ? "Your" : _appName + "'s"} sign-in ran out. Sign in on this page and the run carries on by itself (or click Done).` };
         // The person finishing the sign-in is seen without a click on Done: the page has left the sign-in wall for a
         // real page that is not asking for a code.
         const _parkedUrl = _siFailedPage.url();
@@ -2708,6 +2708,7 @@ async function _handleToolCall(name, args, extra) {
           return _handleTool("execute_skill", {
             skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt, _si_resumed: true, answer_popups: args.answer_popups,
             _run_id: _runId, _trigger: trigger, _bucket: args._bucket, inputs: args.inputs, watch: true, dry_run: args.dry_run,
+            _pause_before_irreversible: args._pause_before_irreversible, _guard_release: args._guard_release, _guard_skip: args._guard_skip,
             ...(args._sign_in_here ? { _sign_in_here: true, wait_for_auth: args.wait_for_auth } : {}),
           });
         };
@@ -2980,6 +2981,9 @@ async function _handleToolCall(name, args, extra) {
               // The original call's inputs — dropping these meant a resumed run either failed
               // the required-input check or filled every remaining {{placeholder}} with "".
               inputs: args.inputs,
+              // The rest of the run asks as it did before the wait: about a popup, and before a step that can't be undone.
+              answer_popups: args.answer_popups,
+              _pause_before_irreversible: args._pause_before_irreversible, _guard_release: args._guard_release, _guard_skip: args._guard_skip,
               watch: true,
               dry_run: runErr.dryRun,
             }).catch((e) => log("error", "handover_self_resume_failed", { error: e && e.message }));

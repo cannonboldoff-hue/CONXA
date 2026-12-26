@@ -355,6 +355,7 @@ async function buildHandoverRequest(page, step, stepIndex, opts = {}) {
     _meta: {
       "conxa/handover": {
         step_index: stepIndex,
+        waiting: (step && step.waitFor) || "step", // what for: "sign_in" | "popup" | "record" | "page" | "step"
         message,
         run_id: opts.runId || null,
         resume_http: opts.httpPort ? { port: opts.httpPort, token: opts.token, path: `/resume/${opts.runId}` } : null,

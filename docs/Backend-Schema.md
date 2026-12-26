@@ -1232,7 +1232,7 @@ handover_resume_when_timeout_ms: int | None  # must be > 0 when present
 a popup answer's `review_results` there is nothing to pass alongside `resume_from` — and in practice a
 resume is normally self-driven (the runtime process itself calls `execute_skill` again the moment
 a signal fires, per §10.10), not agent-initiated. A pause response carries `_meta: {"conxa/handover":
-{step_index, message, run_id, resume_http: {port, token, path} | null, resume_file}}` for a
+{step_index, waiting ("sign_in" | "popup" | "record" | "page" | "step"), message, run_id, resume_http: {port, token, path} | null, resume_file}}` for a
 programmatic caller.
 
 **Not built (deliberate, tracked in `TODO.md`):** a compile-time guard rejecting a `handover` step

@@ -198,7 +198,8 @@ def _doubted(step: dict[str, Any]) -> bool:
 
 def page_name(step: dict[str, Any]) -> str:
     """Where a step (or a timeline row) happens, as a person reads an address: no scheme, no query."""
-    url = str(step.get("url") or "")
+    # A built step keeps the page it was done on in its signals; only one that opens a page has an address of its own (PG-44).
+    url = str(step.get("url") or ((step.get("signals") or {}).get("context") or {}).get("page_url") or "")
     return re.sub(r"^https?://(www\.)?", "", url.split("?")[0].split("#")[0]).rstrip("/")[:80] if url.startswith("http") else ""
 
 

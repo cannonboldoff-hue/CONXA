@@ -563,7 +563,7 @@ def run_workflow(
     the person typed into the popup's text boxes and ``often`` ("once", "sometimes", "always") how often the answer
     applies later. ``attended=False``
     is a scheduled run: no window, no question to ask. ``ask=False`` is a person's run that must not stop to ask
-    (a list row): it still opens windows and sign-in. ``on_wait(run_id, app names, state)`` hears the sign-in wait
+    (a list row): it still opens windows and sign-in. ``on_wait(run_id, app names, state)`` hears the wait for a person
     begin (``"waiting"``) and end (the run's state then), so the screen can say what the run is waiting for.
     ``approved`` (a list row whose person said yes to the whole list, T-BUG-37) answers the author's "confirm before"
     steps, and nothing else: any other part an AI does still ends the run. ``steps_sha`` is given by a caller that judged
@@ -686,9 +686,13 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
     waiting = (result.get("_meta") or {}).get(_AWAITING_META)
     # A run parked for the person at the keyboard (a sign-in that ran out mid-run) carries on by itself, so it is
     # followed like a sign-in wait, never reported as failed while it waits (T-BUG-53). A list row never waits.
-    if not waiting and attended and ask and (result.get("_meta") or {}).get("conxa/handover"):
+    parked_for = "waiting"
+    if not waiting and attended and ask and (handed := (result.get("_meta") or {}).get("conxa/handover")):
         if parked := re.search(r"run_id:\s*([\w-]+)", _text(result)):
             waiting = {"run_id": parked.group(1), "apps": []}
+            # Anything but a sign-in (a popup, a step to do by hand): the step's own line already says what to do (PG-49).
+            if isinstance(handed, dict) and handed.get("waiting", "sign_in") != "sign_in":
+                parked_for = "your_part"
     if not waiting:
         message = _text(result)
         # A pause nobody here can answer (a list row, a schedule) is written for an AI: the person gets the fact, not
@@ -714,7 +718,7 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
                 out["reason"], kind = "You stopped this run before it finished.", "stopped_by_person"
         return {**out, "kind": str(kind)} if kind and not out["ok"] else out
     if on_wait:
-        on_wait(str(waiting["run_id"]), [str(n) for n in waiting.get("apps") or []], "waiting")
+        on_wait(str(waiting["run_id"]), [str(n) for n in waiting.get("apps") or []], parked_for)
     # shortcut: a parked hand-over is followed for 30 minutes; a longer wait reads as not finished.
     deadline = time.monotonic() + 1800
     while True:
@@ -727,7 +731,7 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
             time.sleep(2)   # still waiting for the person: a paused run answers at once, so do not spin
             continue
         if state not in ("running", "awaiting_auth"):
-            if on_wait:
+            if on_wait and parked_for == "waiting":
                 on_wait(str(waiting["run_id"]), [], str(state or "failed"))
             message = str(status.get("summary") or "The run could not be followed.")
             lost = status.get("sign_in") if isinstance(status.get("sign_in"), dict) else None

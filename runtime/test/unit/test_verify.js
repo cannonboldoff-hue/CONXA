@@ -1,6 +1,7 @@
 "use strict";
 
 const test = require("node:test");
+const { describe } = test;
 const assert = require("node:assert");
 
 const { verifyStep, capturePreStepSignature } = require("../../app/run");
@@ -26,6 +27,47 @@ function mockPage(url, counts = {}, values = {}) {
   };
 }
 
+// Each of these waits out the whole 60 s a page may take to load, on a mock that does nothing meanwhile: they wait together.
+describe("a check on the address that never comes true", { concurrency: true }, () => {
+  test("url_pattern assertion fails when url does not match", { timeout: 70000 }, async () => {
+    const page = mockPage("https://app.example.com/orders/cart");
+    const step = { type: "click", validation: { assertions: [
+      { type: "url_pattern", target: "/orders/.*/confirmed", required: true, timeout_ms: 50 },
+    ] } };
+    const r = await verifyStep(page, step, {});
+    assert.strictEqual(r.pass, false);
+    assert.strictEqual(r.channel, "url_pattern");
+  });
+
+  test("url_changed fails when the page stayed put", { timeout: 70000 }, async () => {
+    const page = mockPage("https://app.example.com/form");
+    const step = { type: "click", validation: { assertions: [
+      { type: "url_changed", target: "https://app.example.com/form", required: true, timeout_ms: 50 },
+    ] } };
+    const r = await verifyStep(page, step, {}, { url: "https://app.example.com/form" });
+    assert.strictEqual(r.pass, false);
+    assert.strictEqual(r.channel, "url_changed");
+  });
+
+  test("verifyStep evaluates every assertion and returns a full audit, not just the first failure", async () => {
+    const page = mockPage("https://app.example.com/orders/cart", { ".confirm-banner": 0 });
+    const step = { type: "click", validation: { assertions: [
+      { type: "url_pattern", target: "/orders/cart", required: true },           // passes
+      { type: "url_pattern", target: "/orders/.*/confirmed", required: true, timeout_ms: 50 }, // fails (required)
+      { type: "selector_present", target: ".confirm-banner", required: false, timeout_ms: 20 }, // fails (advisory)
+    ] } };
+    const r = await verifyStep(page, step, {});
+    assert.strictEqual(r.pass, false);
+    assert.strictEqual(r.channel, "url_pattern");
+    assert.strictEqual(r.results.length, 3);
+    assert.deepStrictEqual(r.results.map(x => x.ok), [true, false, false]);
+    assert.deepStrictEqual(r.results.map(x => x.required), [true, true, false]);
+    for (const result of r.results) {
+      assert.ok(typeof result.elapsed_ms === "number");
+    }
+  });
+});
+
 test("no assertions → pass", async () => {
   const page = mockPage("https://app.example.com/done");
   const r = await verifyStep(page, { type: "click" }, {});
@@ -39,16 +81,6 @@ test("url_pattern assertion passes when url matches", async () => {
   ] } };
   const r = await verifyStep(page, step, {});
   assert.strictEqual(r.pass, true);
-});
-
-test("url_pattern assertion fails when url does not match", { timeout: 70000 }, async () => {
-  const page = mockPage("https://app.example.com/orders/cart");
-  const step = { type: "click", validation: { assertions: [
-    { type: "url_pattern", target: "/orders/.*/confirmed", required: true, timeout_ms: 50 },
-  ] } };
-  const r = await verifyStep(page, step, {});
-  assert.strictEqual(r.pass, false);
-  assert.strictEqual(r.channel, "url_pattern");
 });
 
 test("hash url_pattern assertion honours the short compiler timeout", async () => {
@@ -70,16 +102,6 @@ test("url_changed passes when the page navigated away from the pre-action URL", 
   ] } };
   const r = await verifyStep(page, step, {}, { url: "https://app.example.com/form" });
   assert.strictEqual(r.pass, true);
-});
-
-test("url_changed fails when the page stayed put", { timeout: 70000 }, async () => {
-  const page = mockPage("https://app.example.com/form");
-  const step = { type: "click", validation: { assertions: [
-    { type: "url_changed", target: "https://app.example.com/form", required: true, timeout_ms: 50 },
-  ] } };
-  const r = await verifyStep(page, step, {}, { url: "https://app.example.com/form" });
-  assert.strictEqual(r.pass, false);
-  assert.strictEqual(r.channel, "url_changed");
 });
 
 test("url_changed prefers the live baseline over the recorded target", async () => {
@@ -335,24 +357,6 @@ test("selector_absent does not false-pass on a flicker (reappears during the sta
 });
 
 // ─── full assertion audit (Phase A) ───────────────────────────────────────────
-
-test("verifyStep evaluates every assertion and returns a full audit, not just the first failure", async () => {
-  const page = mockPage("https://app.example.com/orders/cart", { ".confirm-banner": 0 });
-  const step = { type: "click", validation: { assertions: [
-    { type: "url_pattern", target: "/orders/cart", required: true },           // passes
-    { type: "url_pattern", target: "/orders/.*/confirmed", required: true, timeout_ms: 50 }, // fails (required)
-    { type: "selector_present", target: ".confirm-banner", required: false, timeout_ms: 20 }, // fails (advisory)
-  ] } };
-  const r = await verifyStep(page, step, {});
-  assert.strictEqual(r.pass, false);
-  assert.strictEqual(r.channel, "url_pattern");
-  assert.strictEqual(r.results.length, 3);
-  assert.deepStrictEqual(r.results.map(x => x.ok), [true, false, false]);
-  assert.deepStrictEqual(r.results.map(x => x.required), [true, true, false]);
-  for (const result of r.results) {
-    assert.ok(typeof result.elapsed_ms === "number");
-  }
-});
 
 test("no-assertions verdict carries an empty results array", async () => {
   const page = mockPage("https://app.example.com/done");

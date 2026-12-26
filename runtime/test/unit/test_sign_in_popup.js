@@ -126,6 +126,12 @@ test("a popup met after the sign-in is asked about like in any watched run", asy
   assert.match(r.text, /paused/, r.text);
 });
 
+test("a run that asks before a step that can't be undone still asks after the sign-in", async (t) => {
+  const r = await run(t, { popupOn: "open" }, [press("Look"), once], { _pause_before_irreversible: true });
+  assert.deepStrictEqual(r.seen.did, ["signed in", "Look"], r.text);
+  assert.ok(r.meta["conxa/guard"], r.text);
+});
+
 test("a password to approve a payment is the person's to answer: no sign-in, no login page", async (t) => {
   const r = await run(t, { popupOn: "open", password: "Enter your password to approve this payment" }, [once], { _trigger: "scheduled", _sign_in_here: undefined, answer_popups: undefined });
   assert.deepStrictEqual(r.seen.did, []);
