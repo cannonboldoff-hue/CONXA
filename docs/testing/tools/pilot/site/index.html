@@ -1,0 +1,22 @@
+<!doctype html><meta charset=utf-8><title>QA-PG request desk</title>
+<style>body{font:16px sans-serif;margin:30px}label,button,select,input{display:block;margin:10px 0;font-size:16px}dialog{padding:24px}</style>
+<h1>QA-PG request desk</h1>
+<label for=who>Requester name</label><input id=who autocomplete=off>
+<button id=more type=button>Show more options</button>
+<div id=extra hidden><p>Extra options are optional.</p></div>
+<label for=region>Region</label><select id=region><option value="">Choose</option><option value=n>North</option><option value=s>South</option></select>
+<button id=preview type=button>Preview</button><p id=pv></p>
+<button id=send type=button>Submit request</button><p id=done></p>
+<dialog id=dlg></dialog>
+<script>
+const $=id=>document.getElementById(id), log=o=>fetch('/log',{method:'POST',body:JSON.stringify(o)});
+more.onclick=()=>{extra.hidden=false;log({act:'more'})};
+preview.onclick=()=>{pv.textContent='Preview: '+who.value+' / '+region.selectedOptions[0].text;log({act:'preview'});if(cfg.popup&&!cfg.popup.at)popup()};
+send.onclick=()=>{done.textContent='Request received';log({act:'submit',who:who.value,region:region.value,regionText:region.selectedOptions[0].text})};
+function popup(){const p=cfg.popup;dlg.innerHTML='<h2>'+p.title+'</h2>'+(p.password?'<input type=password aria-label=Password>':'');
+ for(const b of p.buttons){const e=document.createElement('button');e.textContent=b;e.onclick=()=>{log({act:'popup',button:b});dlg.close()};dlg.append(e)}dlg.showModal()}
+let cfg={};
+fetch('/variant.json',{cache:'no-store'}).then(r=>r.json()).then(c=>{cfg=c;
+ if(c.moreGone)more.remove(); if(c.popup&&c.popup.at==='more')more.addEventListener('click',popup); if(c.previewName)preview.textContent=c.previewName; if(c.sendName)send.textContent=c.sendName;
+ if(c.north)region.options[1].text=c.north});
+</script>

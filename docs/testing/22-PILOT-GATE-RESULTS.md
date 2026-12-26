@@ -399,3 +399,40 @@ The case the recording created was deleted.
 - The step before it is named `Click "Notifications: 10 unseen"`: an unread count inside a step name (as PG-15).
 - Observation: while recording on HubSpot the recording card said "on the right · www.google.com".
 - Left behind: export notifications and HubSpot's export e-mails to the account's own address (about 15, two earlier recordings were discarded because of the tester's own clicking). The test Owners filter was removed from the dashboard.
+
+## Retest of the failed cases, 2026-12-26 (dev rehearsal, build 03912117)
+
+| ID | Verdict | Evidence | Bug ID |
+|---|---|---|---|
+| L3 | **BLOCKED** | The recording browser opens Salesforce on its login page ("To access this page, you have to log in to Salesforce"). The tester types no password. Recording discarded; nothing written. Owner: sign in under the Operations group, then run L3 again | |
+| L2 | **FAIL** (stops at the deal's "Add"; nothing wrong written) | HubSpot free, deal in place of 3 line items. Built 28 steps with 7 inputs. Test with new inputs (name with `Å` and `&`, postal `007001`, amount `1,00,000.50`): company and contact created once each with the right names, then "Couldn't tell which of several matching elements to use" at "Click Add in the deals section". Log: 0.91 against 0.78, margin 0.13, the same figures as PG-25. Never approved, so the released runs and the other inputs were not tried. Test records and the recording's records deleted | PG-25 (not fixed on the real site), PG-37, PG-38 |
+
+**PG-37 (new, L2 first build):** every question was answered and each card shows its answer, yet the workflow says "1 question needs you". "Answer questions" shows nothing, also after reopening, so it cannot be tested or approved without "Build again". In `clarify.json` the yes for "Click Create to save the deal" is still `applying` with no answer, while the event log and the ledger say it was answered at 23:36:47 UTC and its pause step is in the built workflow (`added_steps` 3 instead of 4). The record was overwritten afterwards by an older copy; which writer did it is not known. Answers were given about 5 to 10 s apart (by script). Workflow `fa90f13c…`.
+
+**PG-25 again, and PG-38:** batch C did not fix it on HubSpot: the recorded "Add" still beats the others by 0.13. No question was asked although the test was watched, because "Click Add in the deals section to open its menu" is judged as cannot-be-undone (it also got its own "Someone approves it first" pause). **PG-38:** a press that only opens a panel is judged irreversible, so it asks for a yes and may never ask which one (same family as PG-24).
+| S2 | **FAIL** (2 of 3 inputs right; 1 stopped safely) | Recorded again, "Always the first row", both dates and company as inputs; test passed and approved (the PDF tab now passes, PG-08). Infosys 01-15 Dec and Asian Paints 01-20 Dec: saved file byte-identical to BSE's newest attachment. Reliance 01/11-30/11: stopped at the attachment step, twice the same, although BSE shows a top row with an attachment there (same cells as the recorded one). Nothing written; mouse never moved. Workflow `QA-PG-S2 BSE announcements 20261225235901` | PG-39; PG-08 closed |
+
+**PG-39 (new):** "Always the first row" stops for one company with "The first row of the list is not ready, or does not have the part that was clicked" (Reliance Industries, 01/11/2026 to 30/11/2026, two runs of two). The message gives two causes and the log (`resolve` miss, `entity_binding.position`) does not say which.
+| S3 | **PASS** after two chat edits (first test failed twice) | "Always the first row", test input holds the whole search text. Test failed at the recorded wrong click ("Starred"), then at "Click Inbox"; both removed by asking in chat. Then 3 runs: A saved, B (arrived later) saved as the newest, C for the other sender: each file byte-identical; no recovery or AI. Mails binned in both accounts. Workflow `QA-PG-S3 latest mail attachment 20261226002050` | PG-40; PG-17 and PG-16 closed |
+
+**PG-40 (new):** a recorded wrong click in a side menu (Starred, then Inbox) stays in the workflow. "Starred" is judged cannot-be-undone (it asked for a yes before it) and its step could not be confirmed, and "Click Inbox" on a run that already starts in the inbox "sent data" but showed nothing new. The person has to know to ask chat to remove both.
+| L4 | **FAIL** (five exports made, no file saved) | HubSpot free, date range locked and filters already saved in the account, so no filter steps and no inputs. Recorded: close assistant panel, five exports, bell, five "Download" buttons (recording saw five files). First test: the closed assistant panel step passed, then stopped at the first "Download": "What this step needs to click or fill wasn't found" (`resolve` miss on `sidebar-popover-cta`). Never approved. Workflow `QA-PG-L4 five reports 20261226r` | PG-41; PG-28 not retested; PG-27 and PG-29 not reached the same way |
+
+**PG-41 (new):** a button that shows only while the mouse is over a row (HubSpot's "Download" on an export notice) is recorded as a click, without the hover. The run opens the notices panel and the button is not there. Five extra report exports were sent to the account by this test.
+
+| Case | Result | Evidence |
+|---|---|---|
+| Run 5b (site changes, person answers) | **PASS**, one finding (PG-42) | Local page `tools/pilot/site`, checked by its action log. Renamed button, renamed list option, missing optional button, unrecorded popup: scheduled run before the answer stops; watched run asks; the next watched and scheduled runs repeat the answer. "None of these" stops and is asked again. Send button renamed to "Delete request": stops, nothing sent. Popup with a "Delete draft" button: stops, never asked. Workflow with a "yes before this step" cannot be scheduled (stated on screen). |
+
+**PG-42 (new):** a popup "Sign in again" with a password box and buttons "Later"/"Sign in" was closed by the run on its own (`layer1_ladder` `dismiss-overlay`), the run went on and reported "Done" with no warning. Nobody was asked.
+
+Notes: a popup that opens just before a step that cannot be undone is only met at that step, so it is never asked: the run stops with "Something was covering" and does not name the popup.
+
+| Run 5 break | Result | Evidence |
+|---|---|---|
+| S4, connection cut just after Submit | **PASS** | The form's answer reached Google, then the reply was cut. Run stopped "Couldn't confirm… It was not tried again"; one request sent; one response on the Responses page, then deleted |
+| L1 (popup, slow network, field removed or added) | **BLOCKED** | L1 was never recorded (no OrangeHRM sign-in) |
+| L3 (field renamed, option changed, signed out) | **BLOCKED** | No Salesforce sign-in |
+| L2 (new terms popup) | **NOT RUN** | L2 has no passing workflow (PG-25, PG-38). Unrecorded popups were tried on the Run 5b page instead |
+
+Note: a first try of the S4 break, with the cut set up on the whole browser before the run, ended "The page didn't respond in time" at the first step; that was the test harness, not counted.

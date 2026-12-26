@@ -50,7 +50,7 @@ if (key) {
   runs: 3,
   // S3_KEEP=1: note a failed run and go on to the next input (find every fault first).
   expectStop: () => !!process.env.S3_KEEP,
-  choices: [/newest|latest|most recent/i, /Whichever .* matches/i, /different (one|message|mail|file|attachment)?\s*(each|every) time/i, /^No, just/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^Stop\b/i],
+  choices: [/Always the first row/i, /newest|latest|most recent/i, /Whichever .* matches/i, /different (one|message|mail|file|attachment)?\s*(each|every) time/i, /^No, just/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^Stop\b/i],
   vary: [/sender|from:|@|search|email|mail/i],
   proof: "QA-PG-S3",
   async record(app) {

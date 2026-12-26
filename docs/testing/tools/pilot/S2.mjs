@@ -22,7 +22,9 @@ await runCase({
   prefix: "QA-PG",
   stateFile: path.join(here, "state.json"),
   runs: 3,
-  choices: [/Dates I give each time/i, /A range I give each time/i, /(a )?different (one|company|suggestion|announcement|file|date)?\s*(each|every) time/i, /(one|company|suggestion) (that )?(matches|containing|with) (what|the)/i, /^The newest/i, /first (one|result|row)/i, /Whichever .* matches/i, /^Different every time/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^No, just/i, /^Stop\b/i],
+  // S2_KEEP=1: note a stopped run and go on to the next input (find every fault first).
+  expectStop: () => !!process.env.S2_KEEP,
+  choices: [/Always the first row/i, /Dates I give each time/i, /A range I give each time/i, /(a )?different (one|company|suggestion|announcement|file|date)?\s*(each|every) time/i, /(one|company|suggestion) (that )?(matches|containing|with) (what|the)/i, /^The newest/i, /first (one|result|row)/i, /Whichever .* matches/i, /^Different every time/i, /^Always/i, /same (place|one|thing) every time/i, /^No, always/i, /^No, that only happened once/i, /^No, just/i, /^Stop\b/i],
   vary: [/date|compan|security|wipro|\d{2}\/\d{2}\/\d{4}/i],
   proof: "Total No of Announcements",
   async record(app) {
@@ -70,6 +72,7 @@ await runCase({
     const want = await firstAttachment(company, from, to);
     const live = execFileSync("curl", ["-sfA", "Mozilla/5.0 (qa-replay)", want.url], { maxBuffer: 1 << 26 });
     console.log(`  BSE shows for ${want.picked} ${from}-${to}: ${want.label} ${want.url} ${live.length} bytes sha256 ${sha256(live)}`);
+    if (!added.length && process.env.S2_KEEP) return console.log("  NO FILE for these inputs");
     if (added.length !== 1) fail(`the run saved ${added.length} files (${added.join(", ")}), not 1`);
     const got = fs.readFileSync(added[0]);
     console.log(`  saved ${added[0]}: ${got.length} bytes sha256 ${sha256(got)}`);
