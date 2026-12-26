@@ -97,6 +97,7 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
                                     inputs=inputs)
         if call is None:
             conxa_dir, data_dir = cr.prepare()
+            cr.keep_leftovers(data_dir)
             call = cr.call_tool(conxa_dir, data_dir)
         last: dict[str, Any] = {}
         ran = 0

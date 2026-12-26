@@ -278,6 +278,8 @@ def _build_delta(workspace_id: str, since_map: dict[str, str], allowed: set[str]
             entry["forget_popups"] = gone
         if gone := forgotten_popup_answers(workspace_id, entry["name"], "skippable_steps"):
             entry["forget_skips"] = gone
+        if gone := forgotten_popup_answers(workspace_id, entry["name"], "learned_steps"):
+            entry["forget_learned"] = [{"id": g["id"]} for g in gone]
     return {"skills": skills_out}
 
 

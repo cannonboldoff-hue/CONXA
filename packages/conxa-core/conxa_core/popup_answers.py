@@ -49,15 +49,20 @@ def may_replay(signature: dict[str, Any], choice: str) -> bool:
 def _identity(signature: Any) -> tuple[Any, ...]:
     sig = signature if isinstance(signature, dict) else {}
     words = lambda key: tuple(sorted(str(w).strip().lower() for w in sig.get(key) or []))  # noqa: E731
+    if sig.get("exact"):   # the popup word for word (runtime/app/popup_memory.js::signatureOf)
+        return (str(sig["exact"]),)
     return (str(sig.get("title") or "").strip().lower(), words("button_labels"), words("field_labels"))
 
 
-def with_answer(answers: Any, signature: Any, choice: str, fills: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+def with_answer(answers: Any, signature: Any, choice: str, fills: dict[str, Any] | None = None,
+                often: str | None = None, step_key: str | None = None) -> list[dict[str, Any]]:
     """``answers`` with this one first, replacing any earlier answer to the same popup. Raises ValueError for a choice
     that is not on the popup or may never be repeated."""
     if not isinstance(signature, dict):
         raise ValueError("popup_signature_required")
     clean: dict[str, Any] = {"title": str(signature.get("title") or "")[:120]}
+    if re.fullmatch(r"[0-9a-f]{64}", str(signature.get("exact") or "")):   # without it no run repeats the answer
+        clean["exact"] = signature["exact"]
     for key, most in (("button_labels", 12), ("field_labels", 12), ("message_tokens", 200)):   # all words: they tell untitled popups apart
         clean[key] = [str(w)[:120] for w in signature.get(key) or []][:most]
     if choice not in clean["button_labels"]:
@@ -66,4 +71,6 @@ def with_answer(answers: Any, signature: Any, choice: str, fills: dict[str, Any]
         raise ValueError("popup_choice_cannot_be_repeated")
     typed = {label: str(fills[label])[:500] for label in clean["field_labels"] if (fills or {}).get(label)}
     others = [a for a in answers or [] if _identity(a.get("signature")) != _identity(clean)]
-    return [{"signature": clean, "choice": choice, "fills": typed}, *others][:50]
+    # "Every time" waits a few seconds for the popup before that step; anything else answers it when it shows.
+    every = {"often": "always", "step_key": str(step_key)[:120]} if often == "always" and step_key else {}
+    return [{"signature": clean, "choice": choice, "fills": typed, **every}, *others][:50]

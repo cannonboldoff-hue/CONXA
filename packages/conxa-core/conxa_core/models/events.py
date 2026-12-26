@@ -429,6 +429,8 @@ class RecordedEvent(BaseModel):
     # before this existed, and on every non-MCQ action regardless of recording age.
     choice_context: ChoiceContext | None = None
     dialog_context: DialogContext | None = None
+    # What the popup it was made in said ({title, message}), marked as a dialog or not. Compile-time evidence only.
+    popup_seen: dict[str, str] | None = None
     # What the page said in response (a new alert / status line / invalid-field message), as words only.
     surface_context: SurfaceContext | None = None
     # What the page showed while a long action finished (progress, then the final message), as words only.

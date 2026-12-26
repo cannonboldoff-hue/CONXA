@@ -29,7 +29,7 @@ from conxa_compile.policy.intent_ontology import sanitize_intent_token
 # a confirmation or a hand-over to a person must never be switchable by an input, or a destructive step
 # after it could run unguarded.
 _RUN_IF = frozenset({"run_if"})
-_ON_MISSING = frozenset({"on_missing"})
+_ON_MISSING = frozenset({"on_missing", "may_be_missing"})
 NAVIGATE_ALLOWED_KEYS = frozenset({"intent", "semantic_description", "action", "url", "validation", "recovery", "frame"}) | _RUN_IF
 SCROLL_ALLOWED_KEYS = frozenset({"intent", "semantic_description", "action", "frame"}) | _RUN_IF
 WAIT_SCREENSHOT_ALLOWED_KEYS = frozenset({"intent", "semantic_description", "action", "validation", "recovery", "value", "frame"}) | _RUN_IF
@@ -350,6 +350,9 @@ def _validate_branch_patch(kind: str, raw: Any) -> None:
         return
 
     if kind == "try_dismiss":
+        # Which popup it may close is a fingerprint code took from the popup itself; a made-up one closes nothing.
+        if "popup" in raw and not re.fullmatch(r"[0-9a-f]{64}", str(raw["popup"])):
+            raise ValueError("branch_popup_invalid")
         candidates = raw.get("candidates")
         if candidates is not None:
             if not isinstance(candidates, list):
@@ -358,9 +361,6 @@ def _validate_branch_patch(kind: str, raw: Any) -> None:
                 text = str(c or "").strip()
                 if text and not selector_passes_filters(text):
                     raise ValueError(f"branch_candidate_{i}_failed_quality_gates")
-        fallback_escape = raw.get("fallback_escape")
-        if fallback_escape is not None and not isinstance(fallback_escape, bool):
-            raise ValueError("branch_fallback_escape_must_be_boolean")
         return
 
     if kind == "wait_for_one_of":
@@ -594,6 +594,12 @@ def validate_editor_patch(
         bound = (_merge_step_shell(step, patch).get("entity_binding") or {})
         if patch.get("on_missing") in ("skip", "ask") and not (isinstance(bound, dict) and bound.get("container_selector")):
             raise ValueError("on_missing_needs_a_bound_record")
+
+    if "may_be_missing" in patch:
+        if not isinstance(patch["may_be_missing"], bool):
+            raise ValueError("may_be_missing_must_be_boolean")
+        if patch["may_be_missing"] and _is_destructive({**step, **patch}, policy):
+            raise ValueError("may_be_missing_not_for_irreversible")
 
     merged = _merge_step_shell(step, patch)
     # "Can be undone" is judged by the answer being written, not by the one it replaces: a step the person had marked

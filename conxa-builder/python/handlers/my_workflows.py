@@ -142,6 +142,7 @@ class MyWorkflowsMixin:
             answer = (raw["step_index"], raw["choice"])
         typed = raw.get("fills") if isinstance(raw, dict) and isinstance(raw.get("fills"), dict) else None
         fills = {str(k): str(v)[:500] for k, v in typed.items()} if typed else None
+        often = raw.get("often") if isinstance(raw, dict) and raw.get("often") in ("once", "sometimes", "always") else None
         log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
         turn = _take_lock(log_id)
         if turn == "stopped":
@@ -168,10 +169,12 @@ class MyWorkflowsMixin:
                 active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
                 sink = _log_sink(log_id, rid, active)
             try:
+                if answer is None:
+                    cr.keep_leftovers(data_dir)
                 result = cr.run_workflow(cr.call_tool(conxa_dir, data_dir, sink), workspace_id, skill, inputs, answer=answer,
                                          # Nobody pressed for this one: only the steps judged above may run.
                                          steps_sha=found.get("steps_sha") if payload.get("auto") else None,
-                                         **({"fills": fills} if fills else {}), **({} if log_id else {"trigger": "manual"}),
+                                         **({"fills": fills} if fills else {}), **({"often": often} if often else {}), **({} if log_id else {"trigger": "manual"}),
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 if result.get("ok"):
                     result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
@@ -195,15 +198,20 @@ class MyWorkflowsMixin:
             self._notify_run(found["name"], workspace_id, skill, log_id, result)
             asked = _ASKED_POPUPS.pop((workspace_id, skill, answer[0]), None) if answer else None
             if (result.get("ask") or {}).get("signature"):
-                _ASKED_POPUPS[(workspace_id, skill, result["ask"]["step_index"])] = result["ask"]["signature"]
+                _ASKED_POPUPS[(workspace_id, skill, result["ask"]["step_index"])] = {**result["ask"]["signature"], "step_key": result["ask"].get("step_key")}
             skip = _ASKED_SKIPS.pop((workspace_id, skill, answer[0]), None) if answer else None
             if (result.get("ask") or {}).get("skip_step"):
                 _ASKED_SKIPS[(workspace_id, skill, result["ask"]["step_index"])] = result["ask"]["skip_step"]
             if skip and answer[1] == "skip" and (result.get("ok") or "ask" in result) and self._send_skipped_step(skill, skip):
                 result = {**result, "popup_sent": True}
             # Sent only when the run got past the popup: it finished, or went on to ask something else.
-            if asked and (result.get("ok") or "ask" in result) and self._send_popup_answer(skill, asked, answer[1], fills):
+            if asked and often != "once" and (result.get("ok") or "ask" in result) and self._send_popup_answer(skill, asked, answer[1], fills, often):
                 result = {**result, "popup_sent": True}
+            sent, not_kept = self._keep_done_by_hand(data_dir, bool(result.get("ok") or "ask" in result))
+            if sent:
+                result = {**result, "popup_sent": True}
+            if not_kept:
+                result = {**result, "message": f"{result['message']}\n\n{not_kept}".strip()}
             return result
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
             self._end_log(sink, log_id, rid, {"ok": False})
@@ -214,7 +222,29 @@ class MyWorkflowsMixin:
             _ACTIVE.pop(log_id, None)
             _LOCK.release()
 
-    def _send_popup_answer(self, skill: str, signature: dict[str, Any], choice: str, fills: dict[str, str] | None) -> bool:
+    def _keep_done_by_hand(self, data_dir: Any, went_on: bool) -> tuple[bool, str]:
+        """Turn what the person did by hand in a run into steps for later runs on this computer, and send it to the admin
+        when the run got past it. Anything typed, and what the page said, stays here. Whether one is now
+        waiting for the admin, and what to tell the person when one could not be kept."""
+        from conxa_compile import learned_steps
+        from conxa_core.learned_steps import shareable
+
+        sent, not_kept = False, ""
+        for made in learned_steps.take_pending(data_dir):
+            if made["entry"] is None:
+                not_kept = "What you did by hand can't be remembered, so Conxa asks again next time."
+            entry = shareable({k: v for k, v in made["entry"].items() if k != "version"}) if went_on and made["entry"] else None
+            if entry is None:
+                continue
+            try:
+                reply = self._cloud_json("/api/v1/workflows/v2/learned-steps", method="POST", body={"skill_slug": made["skill"], "entry": entry})
+            except Exception:  # noqa: BLE001 -- shortcut: not retried when offline, as for popup answers
+                continue
+            sent = sent or reply.get("status") == "waiting_for_admin"
+        return sent, not_kept
+
+    def _send_popup_answer(self, skill: str, signature: dict[str, Any], choice: str, fills: dict[str, str] | None,
+                           often: str | None = None) -> bool:
         """Send a popup answer to the admin as a waiting version; true when it is now waiting. Best effort: the answer
         already works on this computer."""
         from conxa_core.popup_answers import may_replay
@@ -223,7 +253,8 @@ class MyWorkflowsMixin:
             return False
         try:
             reply = self._cloud_json("/api/v1/workflows/v2/popup-answers", method="POST",
-                                     body={"skill_slug": skill, "signature": signature, "choice": choice, "fills": fills or {}})
+                                     body={"skill_slug": skill, "choice": choice, "fills": fills or {}, "often": often or "sometimes",
+                                           "signature": {k: v for k, v in signature.items() if k != "step_key"}, "step_key": signature.get("step_key") or ""})
         except Exception:  # noqa: BLE001 -- shortcut: not retried when offline, queue it like submit_pending if that bites
             return False
         return reply.get("status") == "waiting_for_admin"
@@ -919,6 +950,7 @@ class MyWorkflowsMixin:
             if log_id:
                 active = _ACTIVE[log_id] = {"run_id": None, "stop": cr.call_tool(conxa_dir, data_dir)}
                 sink = _log_sink(log_id, rid, active)
+            cr.keep_leftovers(data_dir)
             call = cr.call_tool(conxa_dir, data_dir, sink)
 
             checked = batch.data.get("steps_sha")

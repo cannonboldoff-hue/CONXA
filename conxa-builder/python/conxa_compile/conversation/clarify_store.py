@@ -101,6 +101,9 @@ def summary(workflow_id: str) -> dict[str, Any] | None:
     if data is None:
         return None
     qs = [q for q in data.get("questions") or [] if isinstance(q, dict)]
+    # Questions on one card (clarify.one_card) are one question to the person.
+    waiting = {q.get("id") for q in qs if q.get("status") in ("open", "queued", "applying")}
+    qs = [q for q in qs if q.get("asked_with") in (None, q.get("id")) or q["asked_with"] not in waiting]
     out = {
         "queued": sum(1 for q in qs if q.get("status") == "queued"),
         # An answer being applied is still open as far as the lifecycle goes: Test must not slip
@@ -144,9 +147,15 @@ def update_question(workflow_id: str, question_id: str, **changes: Any) -> dict[
 
 def answer_question(workflow_id: str, question_id: str, *, answer: Any, receipt: str, added_steps: int) -> bool:
     """Mark a question answered and add the steps its answer added, in one locked write. False when it was not saved."""
+    return answer_questions(workflow_id, {question_id: (answer, receipt)}, added_steps)
+
+
+def answer_questions(workflow_id: str, answers: dict[str, tuple[Any, str]], added_steps: int) -> bool:
+    """``answer_question`` for every question on one shared card, all or none."""
     def edit(data: dict[str, Any]) -> None:
         for q in data.get("questions") or []:
-            if isinstance(q, dict) and q.get("id") == question_id:
+            if isinstance(q, dict) and q.get("id") in answers:
+                answer, receipt = answers[q["id"]]
                 q.update(status="answered", answer=answer, receipt=receipt, base_version=None, applying_since=None)
         data["added_steps"] = int(data.get("added_steps") or 0) + added_steps
 

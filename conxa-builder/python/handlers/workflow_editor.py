@@ -378,7 +378,8 @@ class WorkflowEditorMixin:
             raise _CommandError("skill_not_found", f"No skill {skill_id}")
         self._push_undo(skill_id, copy.deepcopy(doc))
         try:
-            doc = confirm_optional_interstitial(doc, step_index, keep_as_step=keep_as_step)
+            doc = confirm_optional_interstitial(doc, step_index, keep_as_step=keep_as_step,
+                                                may_be_missing=payload.get("may_be_missing"))
         except ValueError as exc:
             raise _CommandError(str(exc), f"Could not confirm optional interstitial: {exc}") from exc
         write_skill(skill_id, doc)

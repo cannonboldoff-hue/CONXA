@@ -2013,6 +2013,9 @@
       date_context: dateContext,
       choice_context: choiceContext,
       dialog_context: dialogContext,
+      popup_seen: (function () { try { return popupWords(el); } catch (_e) { return null; } })(),
+      // A box the page itself marks for a one-time code or a card. Only a hand-over reads it (handover_recorder.js).
+      ...(/\b(one-time-code|cc-[a-z-]+)\b/i.test(el.getAttribute("autocomplete") || "") ? { private_box: true } : {}),
       dialog_pickers: dialogPickers,
       // EZ-87: which dialog box (the same node, same token) this action was made in, however deep.
       dialog_ref: _dialogOf(el) ? elementRef(_dialogOf(el)) : null,
@@ -2819,6 +2822,28 @@
       modal,
       buttons,
     };
+  }
+
+  // What the popup an action was made in says. A run compares it before it repeats a recorded close
+  // (runtime/app/page_scripts.js::popupWords is the same function; change both together).
+  function popupWords(el) {
+    const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+    const up = (n) => n.parentElement || (n.getRootNode() || {}).host || null;
+    const isDialog = (n) => /^(alert)?dialog$/i.test(n.getAttribute("role") || "") || n.getAttribute("aria-modal") === "true"
+      || (n.tagName === "DIALOG" && n.hasAttribute("open"));
+    let box = null;
+    for (let n = el, depth = 0; n && depth < 10 && !box; n = up(n), depth++) if (isDialog(n)) box = n;
+    for (let n = el; n && !box && n !== document.body && n !== document.documentElement; n = up(n)) {
+      // A close button often floats by itself: its layer is the first one that says more than the button does.
+      if (clean(n.textContent) === clean(el.textContent)) continue;
+      const css = window.getComputedStyle(n);
+      if (["fixed", "sticky"].includes(css.position) || (css.position === "absolute" && Number(css.zIndex) > 0) || /\b(cookie|consent|gdpr|onetrust|truste|banner)\b/i.test(`${n.id || ""} ${n.getAttribute("class") || ""}`)) box = n;
+    }
+    if (!box) return null;
+    const by = box.getAttribute("aria-labelledby") && document.getElementById(box.getAttribute("aria-labelledby").split(/\s+/)[0]);
+    const heading = box.querySelector("h1,h2,h3,h4,[role=heading]");
+    const title = clean(by && by.textContent) || clean(box.getAttribute("aria-label")) || clean(heading && heading.textContent);
+    return { title: title.slice(0, 120), message: clean(box.textContent).slice(0, 300) };
   }
 
   /** Walk up from el (bounded) looking for a dialog/consent-banner container. Returns

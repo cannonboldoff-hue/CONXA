@@ -711,6 +711,7 @@ def step_to_dto(
         entity_binding=_entity_binding_view(step),
         run_if=step.get("run_if") if isinstance(step.get("run_if"), dict) else {},
         on_missing=str(step.get("on_missing") or "") or None,
+        may_be_missing=step.get("may_be_missing") is True,
         extract=step.get("extract") if isinstance(step.get("extract"), dict) else {},
         branch_summary=branch_summary,
         branch_steps=branch_steps,

@@ -81,6 +81,18 @@ def _spot_facts(row: Tag, spot: str) -> dict[str, Any] | None:
             "cells": len(row.find_all(True, recursive=False)) if row.name == "tr" else 0, "control": at is not None}
 
 
+def _lead(row: Tag, spot: str, label: str) -> str:
+    """The control's own words, when the rest of its name is text its row shows elsewhere: "Download PDF for" of
+    "Download PDF for Change of Transfer Agent". Those other words name the item, not what the press does (PG-39)."""
+    el = row.select_one(spot) if spot else row
+    if el is None:
+        return ""
+    it = next((a for a in [el, *el.parents] if soupsieve.match(_CONTROLS, a)), el)
+    around = " ".join(" ".join(str(t) for t in row.find_all(string=True) if not any(p is it for p in t.parents)).split())
+    words = label.split()
+    return next((" ".join(words[:n]) for n in range(1, len(words)) if f" {' '.join(words[n:])} " in f" {around} "), "")
+
+
 def _headings(row: Tag) -> bool:
     cells = row.find_all(True, recursive=False)
     return bool(cells) and all(c.name == "th" or c.get("role") == "columnheader" for c in cells)
@@ -110,11 +122,13 @@ def _like(row: Tag, top: Tag, rows: list[Tag], spot: str) -> dict[str, Any] | No
     named = button or (same > 0 and (same * 2 >= len(others) if here["control"] else same == len(others) > 1))
     if here["label"] != there["label"] and (named or (here["control"] and same)):
         return None
-    # Words that remove, send or pay are only ever pressed when the recorded control had such words itself.
-    risky = here["control"] and is_risky_label(here["label"])
-    if there["control"] and is_risky_label(there["label"]) and not risky:
+    # Words that remove, send or pay are only ever pressed when the recorded control had such words itself. Words it
+    # takes from its own row are the item's, as long as every such control starts the same way.
+    lead = _lead(row, spot, here["label"]) if here["control"] else ""
+    risky = here["control"] and is_risky_label(lead or here["label"])
+    if there["control"] and is_risky_label(there["label"]) and not risky and not (lead and _lead(top, spot, there["label"]) == lead):
         return None
-    extra = {"risky": True} if risky else {}
+    extra = {"risky": True} if risky else {"lead": lead} if lead else {}
     if named:
         return {"label": here["label"], "cells": here["cells"], **extra}
     if not _no_headings_on_top(row, top) or any(here[k] != there[k] for k in ("tag", "role", "controls")):

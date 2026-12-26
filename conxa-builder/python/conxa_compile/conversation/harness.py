@@ -335,6 +335,14 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
     # Only the person's own words answer a card or start an action; Studio's hidden follow-up never does (BUILD-98 (3)).
     routable = not anchor and not hidden
     open_question = next((c for c in reversed(items) if c.get("kind") == "card" and c.get("state") == "open" and c.get("choices")), None)
+    if (open_question is not None and card_executor is not None and routable
+            and (open_question.get("refs") or {}).get("question_ids")):
+        # One card about several steps: read by code, never by a model, and only when the words are plain.
+        result = card_executor(open_question, "own", {"custom_text": message})
+        why = "" if (result or {}).get("ok") else str((result or {}).get("message") or "")
+        if why:
+            push(emit_item(sink, thread_id, ts.append(thread_id, "assistant_message", text=why)))
+        return {"turn_id": turn_id, "status": "done", "reply": why, "items": new_items, "result": result}
     if open_question is not None and card_executor is not None and routable and open_question.get("multi"):
         # A tick-list can't be answered by one mapped choice (reading "yes" as "tick nothing" would
         # silently change the workflow), so a typed reply only points back at the card.
@@ -663,6 +671,10 @@ def map_free_text_to_choice(card: dict[str, Any], text: str) -> str | list[str] 
     allowed = {str(c["id"]) for c in choices}
     needle = text.strip().lower()
     multi = bool(card.get("multi"))
+    from conxa_compile.conversation.clarify import often_from_words
+
+    if often := often_from_words(card, text):
+        return often
     for c in choices:
         if needle in (str(c["id"]).lower(), str(c.get("label") or "").strip().lower()):
             return [str(c["id"])] if multi else str(c["id"])

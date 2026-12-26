@@ -16,6 +16,7 @@ const {
 const { asObject, asArray, unique, looksNumeric } = require("./step_utils");
 const { pollPositive } = require("./assertions");
 const { shownAnswer } = require("./tabs");
+const { onlyPersonAnswers, otherPopup } = require("./dismiss_patterns");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -1459,14 +1460,14 @@ const HANDLERS = {
         showed = true;
         const locator = (await locatorCandidates(page, probeSpec, inputs, selector))[0];
         if (!locator) continue;
+        const other = await otherPopup(locator.first(), String(step.popup || ""));
+        if (other && ctx) ctx.otherPopup = other;
+        if (other || await onlyPersonAnswers(locator.first())) { showed = false; continue; }
         await locator.first().click({ timeout: SECONDARY_ACTION_TIMEOUT_MS });
         return;
       } catch (_) {
         // best-effort — try the next candidate
       }
-    }
-    if (step.fallback_escape !== false && (await evalOn(page, pageScripts.typedDialogProbe).catch(() => false)) !== true) {
-      await page.keyboard.press("Escape").catch(() => {});
     }
     if (ctx && !showed) ctx.nothingToClose = true; // it did not show up: the step has no result to prove (run.js, PG-24)
   },
@@ -1977,14 +1978,6 @@ function enrichStepsWithRecovery(steps, recovery) {
 // it to the derived selector captured when that digest was built. The mapping is looked up,
 // never trusted blindly — the derived selector still goes through validateOverrideSelector's
 // uniqueness-margin gate on resume, exactly like an explicit one.
-//
-// EXEC-30: `dismiss` is a SEPARATE field from the target override above — it names a control
-// to click BEFORE the step's own action runs, for an unrecorded overlay blocking the target
-// (never the target itself). Composable with a target override in the same entry: "clear this
-// modal, THEN retarget the step". `{ escape: true }` is the plain-Escape form (no selector to
-// gate — run.js's dispatch treats it identically to the Tier A ladder's own Escape press).
-// The derived selector is NOT trusted here either: run.js routes it through
-// dismiss_patterns.js's isSafeDismissLabel gate at the moment it's clicked.
 const AGENT_VERDICT_KINDS = ["fault", "decision", "drift"];
 
 function applyStepOverrides(steps, overrides, opts = {}) {
@@ -2012,29 +2005,12 @@ function applyStepOverrides(steps, overrides, opts = {}) {
         patch = { ...(patch || {}), _agent_verdict: { kind: verdict.kind, why: String(verdict.why || "").replace(/\s+/g, " ").trim().slice(0, 200) } };
       }
 
-      const dismiss = rawVal.dismiss;
-      if (dismiss && typeof dismiss === "object") {
-        let dismissSelector = null;
-        if (typeof dismiss.selector === "string" && dismiss.selector.trim()) {
-          dismissSelector = dismiss.selector.trim();
-        } else if (Number.isInteger(dismiss.candidate_index) && typeof opts.resolveCandidateIndex === "function") {
-          dismissSelector = opts.resolveCandidateIndex(idx, dismiss.candidate_index);
-        }
-        if (dismissSelector) {
-          patch = { ...(patch || {}), _dismiss_selector: dismissSelector };
-        } else if (dismiss.escape === true) {
-          patch = { ...(patch || {}), _dismiss_escape: true };
-        }
-      }
     }
 
     if (typeof selector === "string" && selector.trim()) {
       patch = { ...(patch || {}), _explicit_selector: selector.trim() };
     }
     if (!patch) continue;
-    // A dismiss-only override still needs the parked failed page adopted on resume (the
-    // overlay it targets only exists there) — server.js's _resumeOverride check reads this
-    // same flag, so it must be set whether or not a target selector was also given.
     out[idx] = { ...out[idx], ...patch, _agent_override: true };
   }
   return out;

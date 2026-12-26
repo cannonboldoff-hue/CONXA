@@ -144,7 +144,8 @@ export function CompileCard({ threadId, item }: CardProps) {
   )
 }
 
-type Choice = { id: string; label: string; detail?: string; selected?: boolean }
+/** `row`: on one card about several steps, the step this choice answers; `group` is what that step is called. */
+type Choice = { id: string; label: string; detail?: string; selected?: boolean; row?: string; group?: string; group_detail?: string }
 
 /** One Clarify question. It only shows an answer as applied once the backend has finished applying it. */
 export function ClarifyQuestionCard(props: CardProps) {
@@ -242,6 +243,10 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
     )
   }
 
+  // One card about several steps, each with its own single choice ("How often should each of these happen?").
+  const rows = [...new Set(choices.map((c) => c.row).filter(Boolean))]
+  const unanswered = rows.filter((r) => !choices.some((c) => c.row === r && picked.has(c.id))).length
+
   const customText = qKind === 'done_when' ? custom.trim() : ''
 
   // A single-choice option answers the moment it is picked; a tick-list is sent by the next arrow.
@@ -274,8 +279,8 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
         <>
           <Button variant="ghost" size="icon-sm" disabled={busy || !prevId} onClick={() => void goPrev()} aria-label="Previous question"
             title={prevReopens ? 'Go back to the previous question and choose again' : undefined}><ChevronLeft /></Button>
-          {multi && <Button variant="ghost" size="icon-sm" disabled={busy} onClick={next} aria-label="Confirm and go to the next question"><ChevronRight /></Button>}
-          {multi && <span className="text-xs text-[var(--text-meta)]">{demoAnswers ? 'Press the arrow.' : choices.length > 0 ? 'Tick what applies, then press the arrow.' : 'Type what you’ll see, then press the arrow.'}</span>}
+          {multi && <Button variant="ghost" size="icon-sm" disabled={busy || unanswered > 0} onClick={next} aria-label="Confirm and go to the next question"><ChevronRight /></Button>}
+          {multi && <span className="text-xs text-[var(--text-meta)]">{demoAnswers ? 'Press the arrow.' : rows.length > 0 ? 'Pick one for each step, then press the arrow.' : choices.length > 0 ? 'Tick what applies, then press the arrow.' : 'Type what you’ll see, then press the arrow.'}</span>}
           {canCheck && <Button variant="outline" size="sm" disabled={busy} onClick={() => send('checked')}>I’ve checked it — it’s right</Button>}
           {state === 'failed' && typeof item.error === 'string' && <span className="basis-full text-xs text-status-error">✕ {item.error}</span>}
           {typeof item.note === 'string' && item.note && <span className="basis-full text-xs text-[var(--text-meta)]">{item.note}</span>}
@@ -283,14 +288,21 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
       }
     >
       <ul className="space-y-1.5" role={multi ? 'group' : 'radiogroup'} aria-label={title}>
-        {choices.map((c) => {
+        {choices.map((c, i) => {
           const on = multi ? picked.has(c.id) : single === c.id
           return (
             <li key={c.id}>
+              {c.row && c.row !== choices[i - 1]?.row && (
+                <p className={cn('mb-1.5', i > 0 && 'mt-4')}>
+                  <span className="block font-medium text-[var(--text-primary)]">{c.group}</span>
+                  {c.group_detail && <span className="block text-xs text-[var(--text-meta)]">{c.group_detail}</span>}
+                </p>
+              )}
               <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2', on ? 'border-white/25 bg-white/[0.07]' : 'border-[var(--border-default)] hover:bg-white/[0.04]')}>
                 <input
-                  type={multi ? 'checkbox' : 'radio'}
-                  name={String(item.card_id)}
+                  type={multi && !c.row ? 'checkbox' : 'radio'}
+                  name={c.row ? `${String(item.card_id)}:${c.row}` : String(item.card_id)}
+                  aria-label={c.group ? `${c.group}: ${c.label}` : undefined}
                   className="mt-1 accent-white"
                   checked={on}
                   disabled={busy || (demoLocked && (multi || !isAllowedAnswer(demoAnswers ?? [], c.label)))}
@@ -298,6 +310,7 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
                     if (!multi) return void pick(c.id)
                     setPicked((prev) => {
                       const next = new Set(prev)
+                      if (c.row) return new Set([...[...next].filter((id) => choices.find((x) => x.id === id)?.row !== c.row), c.id])
                       if (next.has(c.id)) next.delete(c.id)
                       else next.add(c.id)
                       return next

@@ -55,14 +55,19 @@ def test_a_destructive_step_never_asks():
 def test_the_question_is_in_plain_words_and_the_answer_makes_it_optional():
     doc = _doc(_click("Take me to my board", _notice()))
     (q,) = [q for q in generate_questions(doc) if q["kind"] == "popup"]
-    assert q["title"].startswith("Does ") and q["title"].endswith("appear every time, or only sometimes?")
-    assert [c["label"] for c in q["choices"]] == ["Only sometimes", "Every time"]
+    assert q["title"].startswith("How often should ") and q["title"].endswith(" happen?")
+    assert [c["label"] for c in q["choices"]] == ["Just once", "Sometimes", "Every time"]
+    assert plan_answer(q, {"choice": "drop"}, doc)[0] == [{"op": "delete_step", "step_key": q["step_keys"][0]}]
     ops, _ = plan_answer(q, {"choice": "dismiss"}, doc)
     assert ops == [{"op": "confirm_optional", "step_key": q["step_keys"][0], "keep_as_step": False}]
     made = confirm_optional_interstitial(doc, 0)["skills"][0]["steps"][0]
     assert made["action"]["action"] == "try_dismiss"
     kept = confirm_optional_interstitial(doc, 0, keep_as_step=True)
-    assert kept == doc  # "every time" changes nothing
+    assert kept == doc
+    (every,), _ = plan_answer(q, {"choice": "once"}, doc)   # "every time": the same click, and a run may go on without it
+    assert every["keep_as_step"] and every["may_be_missing"]
+    waits = confirm_optional_interstitial(doc, 0, keep_as_step=True, may_be_missing=True)["skills"][0]["steps"][0]
+    assert waits["action"]["action"] == "click" and waits["may_be_missing"] is True
 
 
 def test_answering_before_the_question_cannot_make_an_unjudged_step_optional():
@@ -89,4 +94,23 @@ def test_a_recorder_flagged_got_it_is_asked_every_time_or_sometimes_and_never_ma
     assert step.action["action"] == "click" and not step.branch
     ask = _click("Got it", optional_hint={"container_signal": ".tour"})
     (q,) = [q for q in generate_questions(_doc(ask)) if q["kind"] == "popup"]
-    assert q["title"] == "Does “Got it” appear every time, or only sometimes?" or q["title"].endswith("appear every time, or only sometimes?")
+    assert "Got it" in q["title"] and q["title"].startswith("How often should ")
+
+
+def test_a_recorded_close_carries_which_popup_it_may_close_for_sometimes_and_every_time():
+    """Another popup can have the same button ("Close"): the run compares before it presses (owner, 2026-12-26)."""
+    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step as packed
+
+    mark = "a" * 64
+    def step(label, **extra):
+        made = _click(label, _notice() if label != "Send" else None, **extra)
+        made["signals"]["popup"] = mark
+        return made
+    sometimes = packed(confirm_optional_interstitial(_doc(step("Close")), 0)["skills"][0]["steps"][0])
+    every = packed(confirm_optional_interstitial(_doc(step("Close")), 0, keep_as_step=True, may_be_missing=True)["skills"][0]["steps"][0])
+    assert [(s["type"], s["popup"]) for s in (sometimes, every)] == [("try_dismiss", mark)] * 2
+    assert every["timeout_ms"] == 4000 > sometimes["timeout_ms"]   # "every time" waits for it
+    assert every["candidates"] == ['internal:role=button[name="Close"]']
+    # Not a close, or never answered "every time": the click it was.
+    assert packed({**step("Send"), "may_be_missing": True})["type"] == "click"
+    assert packed(step("Close"))["type"] == "click"

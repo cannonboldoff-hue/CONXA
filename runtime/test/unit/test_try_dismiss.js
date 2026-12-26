@@ -11,6 +11,7 @@ function fakePage() {
   const locator = (where, found) => ({
     count: async () => (found ? 1 : 0),
     first() { return this; },
+    elementHandle: async () => ({ ownerFrame: async () => null, evaluate: async () => null }), // it sits in no popup
     click: async () => { if (!found) throw new Error("nothing there"); clicks.push(where); },
   });
   const frame = { locator: (sel) => locator("frame " + sel, sel === "#close") };

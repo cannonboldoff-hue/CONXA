@@ -70,6 +70,16 @@ test("another button at that spot of the first row is never pressed, nor the hea
     assert.strictEqual(await (await find({ ...shape, risky: true })).innerText(), "Delete");
     await table(row("Mail B"), row("Mail A"));
     assert.strictEqual(await (await find(shape)).innerText(), "Mail B");
+    // PG-39: words the control takes from its row name the item. Only behind the recorded words, and only words the row shows.
+    const named = (title, name) => `<td>${title}</td><td><a href="#" aria-label="${name}"><i>x</i></a></td>`;
+    const led = { ...shape, lead: "Download PDF for" };
+    await table(named("Change of <b>Transfer</b> Agent", "Download PDF for Change of Transfer Agent"));
+    assert.ok(await find(led));
+    await assert.rejects(find(shape), /name may mean it changes, sends or removes/);
+    for (const [title, name] of [["Report", "Delete PDF for Report"], ["Report", "Download PDF for Report and delete"], ["Delete", "Delete"], ["Delete", "Delete Download PDF for"]]) {
+      await table(named(title, name));
+      await refused(find(led));
+    }
     // A plain cell that is no control holds the item's own words ("Please send ..."): not a button's.
     await table("<td>Bank</td><td>Please send the order</td>");
     assert.ok(await find({ tag: "td", role: "", controls: 0, cells: 2 }, ":scope > td:nth-of-type(2)"));

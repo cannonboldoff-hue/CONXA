@@ -401,6 +401,8 @@ def _copy_saved_common(step: dict[str, Any], out: dict[str, Any]) -> dict[str, A
     # on_missing only means something on a step bound to a record (see resolution.js::entityRoots).
     if step.get("on_missing") in ("skip", "ask") and "entity_binding" in out:
         out["on_missing"] = step["on_missing"]
+    if step.get("may_be_missing") is True and not out.get("destructive"):
+        out["may_be_missing"] = True
     return out
 
 
@@ -479,10 +481,10 @@ def _saved_branch_step(step: dict[str, Any], action: str) -> dict[str, Any] | No
         if not candidates:
             return None
         out = {"type": "try_dismiss", "candidates": candidates}
+        if branch.get("popup"):
+            out["popup"] = str(branch["popup"])
         if timeout_ms is not None:
             out["timeout_ms"] = timeout_ms
-        if branch.get("fallback_escape") is False:
-            out["fallback_escape"] = False
         return _copy_saved_common(step, out)
 
     if action == "wait_for_one_of":
@@ -657,10 +659,29 @@ def _saved_fork_step(step: dict[str, Any]) -> dict[str, Any] | None:
     return _copy_saved_common(step, out)
 
 
+def _every_time_close(step: dict[str, Any]) -> dict[str, Any] | None:
+    """A recorded "close" the person answered "Every time" for: wait a few seconds for that popup, close it, go on without
+    it. As a plain click it would press the same button on any other popup, so it runs as the close that checks which one
+    it is. None for every other step."""
+    popup = str((step.get("signals") or {}).get("popup") or "")
+    if step.get("may_be_missing") is not True or not popup:
+        return None
+    from conxa_compile.compiler.second_opinion import build_try_dismiss_from_hint
+    from conxa_compile.conversation.clarify import is_dismiss_click
+
+    if not is_dismiss_click(step):
+        return None
+    branch = {**build_try_dismiss_from_hint(_step_selector(step), popup)["branch"], "timeout_ms": 4000}
+    out = _saved_branch_step({**step, "branch": branch}, "try_dismiss")
+    return None if out is None or out.get("destructive") else out
+
+
 def _saved_step_to_execution_step(step: dict[str, Any]) -> dict[str, Any] | None:
     action = normalize_action_kind(_step_action_name(step))
     if not is_supported_action(action):
         return None
+    if (close := _every_time_close(step)) is not None:
+        return close
 
     if is_marker_action(action):
         out: dict[str, Any] = {"type": action, "recording_marker": True}

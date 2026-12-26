@@ -31,7 +31,9 @@ const { probePresent } = require("./handlers");
 const { resolveStepPage } = require("./tabs");
 const { evalOn } = require("./page_eval");
 const { capture } = require("./page_geometry");
+const fork = require("./fork");
 const hostBrowser = require("./host_browser");
+const recorder = require("./handover_recorder");
 
 const CONXA_DIR = process.env.CONXA_DATA_DIR || path.join(os.homedir(), ".conxa");
 const RESUME_DIR = path.join(CONXA_DIR, "resume");
@@ -80,12 +82,37 @@ function _bannerScript(message, bindingName) {
       btn.type = "button";
       btn.textContent = "Done — resume workflow";
       btn.style.cssText = "background:#4f8cff;color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;flex:0 0 auto";
-      btn.addEventListener("click", () => {
-        btn.disabled = true;
-        btn.textContent = "Resuming…";
-        try { window[${binding}]("done"); } catch (_) {}
-      });
+      // What Conxa may ask after Done ("next time this shows up?"): the runtime answers each press with the next
+      // question, or with nothing when the run goes on.
+      const show = (next) => {
+        msg.textContent = next.text;
+        el.querySelectorAll("button").forEach((b) => b.remove());
+        for (const c of next.choices) {
+          const b = btn.cloneNode(false);
+          b.disabled = false;
+          b.textContent = c.label;
+          b.addEventListener("click", (ev) => press(ev, b, c.id));
+          el.appendChild(b);
+        }
+      };
+      const press = async (ev, b, op) => {
+        if (!ev.isTrusted) return; // the page's own script never answers for the person
+        el.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+        b.textContent = "Resuming…";
+        try { const next = await window[${binding}](op); if (next && next.choices) show(next); } catch (_) {}
+      };
+      btn.addEventListener("click", (ev) => press(ev, btn, "done"));
       el.appendChild(msg);
+      // The bar may lie over the very button the person needs.
+      const move = document.createElement("a");
+      move.textContent = "Move this bar";
+      move.style.cssText = "color:#fff;text-decoration:underline;cursor:pointer;margin-left:auto;white-space:nowrap";
+      move.addEventListener("click", () => {
+        const down = el.style.top === "0px";
+        el.style.top = down ? "auto" : "0px";
+        el.style.bottom = down ? "0px" : "auto";
+      });
+      el.appendChild(move);
       el.appendChild(btn);
       document.documentElement.appendChild(el);
     };
@@ -138,10 +165,45 @@ async function arm(context, page, step, runId, host) {
     const opener = typeof p.opener === "function" ? await p.opener().catch(() => null) : null;
     return !!opener && own.includes(opener);
   };
+  // What the person does is recorded only where it can be used again (`step.learn`, set by run.js).
+  const learn = step && step.learn && host && typeof host.keepLearned === "function" ? step.learn : null;
+  const recording = learn ? await recorder.start(page).catch(() => null) : null;
+  let done = null; // the recording once Done was pressed, while its questions are open
+  let often = "";
+  let risky = false;
+  // Did the person do the step itself too? Read live: it counts however the pause ends, and after Done as well.
+  const didStep = () => !!(recording && learn.isStep && recording.pressed().some((p) => learn.isStep(p)));
+  let notKept = "";
+  const cannotKeep = (why) => { if (why && !notKept) notKept = `What you did by hand can't be remembered (${why}), so Conxa asks again next time.`; };
+  const finish = (how) => {
+    if (how && done.unusable) cannotKeep(done.unusable);
+    else if (how) {
+      const { gone, isStep, ...where } = learn;
+      try { host.keepLearned({ ...where, often: how, sent: done.sent || risky, url: done.url, started_at: done.startedAt, events: done.events }); } catch (_) { cannotKeep("it could not be saved"); }
+    }
+    fire("banner");
+  };
   await context.exposeBinding(bindingName, async (source, op) => {
     const mine = await isRunPage(source && source.page);
     if (op === "ping") return !settled && mine;
-    if (mine) fire("banner");
+    if (!mine || settled) return undefined;
+    if (op === "done") {
+      done = recording ? await recording.read().catch(() => null) : null;
+      cannotKeep(done && (done.unusable || (didStep() ? "the next step was done too" : "")));
+      if (!done || notKept || !done.events.some((e) => e.payload.action) || !(await learn.gone())) { finish(""); return undefined; }
+      return { text: learn.ask, choices: learn.choices };
+    }
+    if (!done) return undefined;
+    if (op === "sometimes" || op === "always") {
+      often = op;
+      await done.settled(); // a request sent a moment after the press counts too
+      const pressed = done.events.map((e) => e.payload).filter((p) => p.action).map((p) => String((p.target || {}).inner_text || ""));
+      if (!done.sent && !pressed.some(fork.risky)) { finish(often); return undefined; }
+      risky = true;
+      return { text: "What you did may not be possible to undo. Do it in later runs without asking you?",
+        choices: [{ id: "yes", label: "Yes, without asking" }, { id: "once", label: "No, ask me each time" }] };
+    }
+    finish(op === "yes" ? often : "");
     return undefined;
   }).catch(() => {});
   await context.addInitScript(_bannerScript(message, bindingName)).catch(() => {});
@@ -212,6 +274,7 @@ async function arm(context, page, step, runId, host) {
 
   const disarm = async () => {
     if (autoTimer) clearInterval(autoTimer);
+    if (recording) recording.stop();
     context.off("page", onNewPage);
     // Playwright has no removeBinding — the exposed function outlives disarm(), but its ping now
     // answers false (and `fire` is a no-op), so a stale init script draws nothing.
@@ -224,7 +287,7 @@ async function arm(context, page, step, runId, host) {
     await hostInput(false);
   };
 
-  return { signal, disarm, message, httpPort, token, cmdFile, runId };
+  return { signal, disarm, didStep, notKept: () => notKept, message, httpPort, token, cmdFile, runId };
 }
 
 // After the signal fires (or after a resumed call re-adopts a parked hand-over): confirm the

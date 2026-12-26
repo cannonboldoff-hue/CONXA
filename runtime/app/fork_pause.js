@@ -36,7 +36,7 @@ function clearReviewRetry(slug, stepIndex) {
 
 // Accept either {choice: "<id>"} or the bare id string -- an MCP agent will do both.
 // `fields` are the popup's offered text boxes: `fills` may only hold text for those.
-function validateForkAnswer(answer, validIds, fields = []) {
+function validateForkAnswer(answer, validIds, fields = [], personOnly = false) {
   const raw = (answer && typeof answer === "object") ? answer.choice : answer;
   if (typeof raw !== "string" || !raw.trim()) {
     return { valid: false, choice: null, errors: ['answer must be {"choice": "<one of the listed choices>"}'] };
@@ -44,6 +44,9 @@ function validateForkAnswer(answer, validIds, fields = []) {
   const choice = raw.trim();
   if (!validIds.includes(choice)) {
     return { valid: false, choice: null, errors: [`"${choice}" is not one of the listed choices: ${validIds.join(", ")}`] };
+  }
+  if (personOnly && choice !== "__stop__" && (!answer || answer.by !== "person")) {
+    return { valid: false, choice: null, errors: ['only the user may answer this popup: ask them, then send "by": "person" with their choice'] };
   }
   const fills = {};
   for (const f of fields || []) {
@@ -152,8 +155,11 @@ async function buildAgentRequest(page, stepIndex, info, opts, { url, choices, li
     (goal ? `Workflow: ${goal}\n` : "") +
     (info.stepIntent ? `Step: ${info.stepIntent}\n` : "") +
     `${popup}${actedNote}\n` +
-    `Decide using what the user is trying to get done. If you are not sure which button is right, ` +
-    `ASK THE USER in the chat before answering -- it is their data. Pick only a button from this list:\n` +
+    (info.personOnly
+      ? `Only the user may answer it: ask them in the chat which button to press, and answer with "by": "person". `
+      : `Decide using what the user is trying to get done. If you are not sure which button is right, ` +
+        `ASK THE USER in the chat before answering -- it is their data. `) +
+    `Pick only a button from this list:\n` +
     `${lines.join("\n")}\n\n` +
     ((info.fields || []).length
       ? `It has these text boxes: ${info.fields.map((f) => `"${f.label}"`).join(", ")}. To type in them add "fills": { "<box>": "<text>" } to your answer.\n\n`
@@ -185,8 +191,8 @@ async function buildAgentRequest(page, stepIndex, info, opts, { url, choices, li
         choices: choices.map((c) => ({ id: c.id, label: c.label, role: c.role })),
         ...((info.fields || []).length ? { fields: info.fields.map((f) => ({ label: f.label, kind: f.kind })) } : {}),
         // What a "keep this answer" needs: which popup it was.
-        ...(info.signature ? { signature: info.signature } : {}),
-        requires_human: false,
+        ...(info.signature ? { signature: info.signature, step_key: info.stepKey } : {}),
+        requires_human: !!info.personOnly,
         agent: true,
       },
     },

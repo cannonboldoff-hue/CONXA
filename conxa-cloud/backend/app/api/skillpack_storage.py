@@ -35,7 +35,8 @@ def skillpack_files_ns(slug: str) -> str:
 
 
 # What a run can add to a manifest, and where the ones the admin turned down are listed.
-_FORGOTTEN_NS = {"popup_answers": "skillpack_popup_forgotten", "skippable_steps": "skillpack_skip_forgotten"}
+_FORGOTTEN_NS = {"popup_answers": "skillpack_popup_forgotten", "skippable_steps": "skillpack_skip_forgotten",
+                 "learned_steps": "skillpack_learned_forgotten"}
 
 
 def _from_runs_in(slug: str, skill_slug: str, version: str, key: str) -> list[dict[str, Any]]:
@@ -52,7 +53,7 @@ def forget_popup_answers(slug: str, skill_slug: str, dropped_version: str, live_
     live one has not, so each computer deletes its own copy at its next sync (popup_memory.js / step_skip_memory.js)."""
     for key, ns in _FORGOTTEN_NS.items():
         live = _from_runs_in(slug, skill_slug, live_version, key)
-        gone = [{**a, "id": uuid.uuid4().hex} for a in _from_runs_in(slug, skill_slug, dropped_version, key) if a not in live]
+        gone = [{"id": uuid.uuid4().hex, **a} for a in _from_runs_in(slug, skill_slug, dropped_version, key) if a not in live]
         if gone:
             db_set(ns, f"{slug}:{skill_slug}", [*gone, *forgotten_popup_answers(slug, skill_slug, key)][:50])
 

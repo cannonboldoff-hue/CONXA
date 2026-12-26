@@ -621,22 +621,14 @@ def test_questions_past_the_cap_are_queued_then_asked_without_being_requested(en
     _fake_compile(b, wf, doc_fn=many)
     b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
     data = clarify_store.load(wf.id)
-    assert [q["status"] for q in data["questions"]] == ["open"] * 5 + ["queued"] * 3
-    assert clarify_store.summary(wf.id)["unanswered"] == 8        # held back is not answered
+    assert [q["status"] for q in data["questions"]] == ["open"] * 8
+    assert clarify_store.summary(wf.id)["unanswered"] == 1        # eight steps, one card
     first = _cards(wf.id, "clarify_question")[0]
-    assert first["total"] == 8  # every question still to answer, held-back ones too: the header counts the same
+    assert first["total"] == 1 and len(first["choices"]) == 8     # held-back ones too: the header counts the same
     from conxa_core.storage.workflow_store import get_workflow
 
-    for _ in range(5):
-        assert "test" not in lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
-        card = [c for c in _cards(wf.id, "clarify_question") if c["state"] == "open"][0]
-        b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": card["card_id"], "action": "choose", "payload": {"choice": "no"}}, "r")
-    # nothing was asked for: the held-back three come forward on their own, and still block the test
-    assert [q["status"] for q in clarify_store.load(wf.id)["questions"]][5:] == ["open"] * 3
     assert "test" not in lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
-    for _ in range(3):
-        card = [c for c in _cards(wf.id, "clarify_question") if c["state"] == "open"][0]
-        b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": card["card_id"], "action": "choose", "payload": {"choice": "no"}}, "r")
+    b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": first["card_id"], "action": "choose", "payload": {"selected": []}}, "r")
     assert clarify_store.summary(wf.id)["unanswered"] == 0
     assert "test" in lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
 
@@ -722,7 +714,7 @@ def test_an_answer_that_could_not_be_saved_is_never_shown_as_answered(env, monke
     _fake_compile(b, wf)
     b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
     q1 = _cards(wf.id, "clarify_question")[0]
-    monkeypatch.setattr(clarify_store, "answer_question", lambda *a, **k: False)
+    monkeypatch.setattr(clarify_store, "answer_questions", lambda *a, **k: False)
     r = b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": q1["card_id"], "action": "choose", "payload": {"choice": "yes"}}, "r")
     assert r["ok"] is False
     card = _cards(wf.id, "clarify_question")[0]

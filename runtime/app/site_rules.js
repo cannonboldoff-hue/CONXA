@@ -5,9 +5,7 @@
 // 1. Dates and numbers are typed the way the SITE writes them (read from what was recorded), not the way the caller wrote them.
 // 2. A row in a table is found by its content across the pages the table has, up to a bound.
 // 3. "Page ready" means the network is quiet, nothing says it is busy and the page stopped changing, for a bounded time.
-// 4. A cookie banner may be accepted (owner, 2026-12-06). Terms of service and every other agreement are never accepted,
-//    and a decision popup is never touched.
-// 5. A download counts only when the file is there and not empty.
+// 4. A download counts only when the file is there and not empty.
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
@@ -121,42 +119,9 @@ function pageReady(samples, { quietMs = 600, maxMs = 15000 } = {}) {
   return last.t - started >= maxMs ? { ready: false, gaveUp: true } : { ready: false };
 }
 
-// ── 4. cookie banners and notices ────────────────────────────────────────────────────────────────────────────────────
-
-const NOTICE_HINT = /\b(cookie|cookies|privacy|consent|gdpr|we use|tracking|notice)\b/i;
-const DECLINE = /^(reject( all| non-?essential)?|decline( all)?|deny|only (necessary|essential)( cookies)?|necessary only|no thanks|not now|dismiss|close|got it|×|x)$/i;
-const ACCEPT = /\b(accept|agree|allow|ok|yes|continue|enable|opt in)\b/i;
-const DECISION = /\b(delete|remove|replace|overwrite|discard|pay|send|submit|publish|confirm|save|keep both|cancel subscription)\b/i;
-
-const COOKIE_NOTICE = /\bcookies?\b|\bgdpr\b|\btracking technolog|\b(value|respects?) your privacy\b|\bprivacy (preference|choice|setting)s?\b/i;
-const AGREEMENT = /\bterms\b|\bconditions\b|\bt ?& ?cs?\b|\btos\b|\beula\b|\bagreements?\b|\bcontracts?\b|\blicen[cs](e|es|ing)\b/i;
-const ACCEPTS = /\b(accept|agree|allow|enable|opt[\s-]?in|ok|okay|yes|got it|understood|understand|continue)\b/i;
-// An "accept" that also does something else, or says no, is not an accept of cookies.
-const NOT_AN_ACCEPT = /\b(delete|remove|replace|overwrite|discard|pay|buy|purchase|order|checkout|subscribe|send|submit|publish|transfer|cancel|decline|reject|don'?t|do not|opt[\s-]?out)\b/i;
-// "Save preferences" and "Confirm my choices" belong to a cookie notice; any other save, confirm or delete does not.
-const PREFERENCE = /\b(preferences?|choices?|settings?|selections?|cookies?)\b/i;
-
-/** May the button labelled `label` be pressed to accept this notice? Only when the words around it (`text`) are about
- * cookies and not about terms or any other agreement, and none of its `buttons` makes it a decision. */
-function mayAcceptCookies(text, label, buttons) {
-  const words = `${text || ""} ${label || ""}`;
-  if (!COOKIE_NOTICE.test(String(text || "")) || AGREEMENT.test(words)) return false;
-  if ((buttons || []).some((b) => DECISION.test(b) && !DECLINE.test(b) && !PREFERENCE.test(b))) return false;
-  return ACCEPTS.test(String(label || "")) && !NOT_AN_ACCEPT.test(String(label));
-}
-
-/** For a notice with `text` and visible `buttons` (labels): the way to refuse or close it, or null when it offers none.
- * It never picks an "accept" (that is mayAcceptCookies) and no run calls it yet. */
-function noticeButton(text, buttons) {
-  const labels = (buttons || []).map((b) => String(b || "").trim()).filter(Boolean);
-  if (!NOTICE_HINT.test(String(text || "")) || labels.some((l) => DECISION.test(l) && !DECLINE.test(l))) return null;
-  const pick = labels.find((l) => DECLINE.test(l) && !ACCEPT.test(l.replace(/^got it$/i, "")));
-  return pick || null;
-}
-
-// ── 5. a file that arrived ───────────────────────────────────────────────────────────────────────────────────────────
+// ── 4. a file that arrived ───────────────────────────────────────────────────────────────────────────────────────────
 
 /** `stat` is {exists, size}. A file that is not there, or empty, is not a download. */
 const fileArrived = (stat) => !!(stat && stat.exists === true && Number(stat.size) > 0);
 
-module.exports = { parseDate, dateShape, formatDate, numberShape, formatNumber, findRowAcrossPages, pageReady, mayAcceptCookies, noticeButton, fileArrived, MONTHS };
+module.exports = { parseDate, dateShape, formatDate, numberShape, formatNumber, findRowAcrossPages, pageReady, fileArrived, MONTHS };

@@ -24,7 +24,8 @@ import { tourActive, useTourStore } from '@/store/tourStore'
 import { useBrowserStore } from '@/store/browserStore'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { OutputsView } from '@/components/myWorkflows/RunOutputs'
-import { PopupFields } from '@/components/myWorkflows/RunQuestion'
+import type { Often } from '@/api/myWorkflowsApi'
+import { OftenPicker, PopupFields } from '@/components/myWorkflows/RunQuestion'
 import type { PopupField } from '@/api/myWorkflowsApi'
 
 const workflowIdOf = (threadId: string) => threadId.replace(/^wf:/, '')
@@ -237,6 +238,7 @@ const ROW_GLYPH: Record<Row['status'], StatusKind> = { running: 'run', done: 'ok
 /** One test attempt, from start to result. Pauses, failures and passes are all states of this one card. */
 export function TestRunCard({ threadId, item }: CardProps) {
   const [popupText, setPopupText] = useState<Record<string, string>>({})
+  const [often, setOften] = useState<Often>('sometimes')
   const wf = workflowIdOf(threadId)
   const { busy, run } = useAction(threadId)
   const lifecycleQ = useQuery({ queryKey: ['lifecycle', workflowIdOf(threadId)], queryFn: () => getLifecycle(workflowIdOf(threadId)), retry: false })
@@ -338,6 +340,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
         }
       >
         {fork.fields?.length ? <div className="mb-3"><PopupFields fields={fork.fields} values={popupText} onChange={setPopupText} /></div> : null}
+        {fork.unknown && !fork.native && <div className="mb-3"><OftenPicker value={often} onChange={setOften} /></div>}
         <ul className="space-y-1.5" role="radiogroup" aria-label={fork.title || 'Choose'}>
           {choices.map((c) => (
             <li key={c.id}>
@@ -348,7 +351,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
                   className="mt-1 accent-white"
                   checked={false}
                   disabled={busy}
-                  onChange={() => run(() => flowTestDecision(wf, `fork:${c.id}`, fork.fields?.length ? popupText : undefined))}
+                  onChange={() => run(() => flowTestDecision(wf, `fork:${c.id}`, fork.fields?.length ? popupText : undefined, fork.unknown && !fork.native ? often : undefined))}
                 />
                 <span className="min-w-0">
                   <span className="block text-[var(--text-primary)]">{c.label}</span>
@@ -359,7 +362,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
             </li>
           ))}
         </ul>
-        {fork.unknown && !fork.native && <p className="mt-2 text-xs text-[var(--text-meta)]">Your answer is added to the workflow, so this popup is answered the same way next time.</p>}
+        {fork.unknown && !fork.native && <p className="mt-2 text-xs text-[var(--text-meta)]">Unless you pick “Just once”, your answer is added to the workflow.</p>}
         <div className="mt-3">{rowList}</div>
       </CardShell>
     )

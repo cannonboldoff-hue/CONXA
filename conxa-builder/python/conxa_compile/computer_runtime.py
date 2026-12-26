@@ -294,7 +294,11 @@ def sign_in(api: Callable[..., dict[str, Any]], conxa_dir: Path, data_dir: Path)
 
 def _env(data_dir: Path) -> dict[str, str]:
     # A run must not make the person's computer feel slow (runtime/app/low_priority.js).
-    return {"CONXA_DATA_DIR": str(data_dir), "CONXA_LOW_PRIORITY": "1"}
+    # The recorder's page script lets a hand-over be recorded (learned_steps.py); without it nothing is learned.
+    from conxa_compile.learned_steps import write_bridge
+
+    bridge = write_bridge(data_dir)
+    return {"CONXA_DATA_DIR": str(data_dir), "CONXA_LOW_PRIORITY": "1", **({"CONXA_RECORDER_BRIDGE": str(bridge)} if bridge else {})}
 
 
 def _engine(conxa_dir: Path, data_dir: Path, *command: str) -> subprocess.CompletedProcess | None:
@@ -318,10 +322,19 @@ def _engine(conxa_dir: Path, data_dir: Path, *command: str) -> subprocess.Comple
     )
 
 
+def keep_leftovers(data_dir: Path) -> None:
+    """What a person did by hand in a run the app did not see the end of (it was closed, or the run went on by itself)
+    becomes steps before the next run, which would otherwise ask them again."""
+    from conxa_compile.learned_steps import take_pending
+
+    take_pending(data_dir)
+
+
 def start_scheduler(conxa_dir: Path, data_dir: Path) -> bool:
     """Make sure scheduled runs will fire, now and after the computer restarts. Starting one that is already
     running changes nothing. The start-at-login entry carries this account's folders (the engine reads them from
     the environment this call gives it); it is written on every start, so one that was lost comes back."""
+    keep_leftovers(data_dir)
     done = _engine(conxa_dir, data_dir, "runner", "start")
     started = done is not None and done.returncode == 0
     if started:
@@ -543,11 +556,12 @@ def run_workflow(
     call: Callable[[str, dict[str, Any]], dict[str, Any]], workspace_id: str, skill: str, inputs: dict[str, Any],
     *, answer: tuple[int, str] | None = None, attended: bool = True, ask: bool = True, fills: dict[str, str] | None = None,
     on_wait: Callable[[str, list[str], str], None] | None = None, trigger: str = "", approved: bool = False,
-    steps_sha: str | None = None,
+    steps_sha: str | None = None, often: str | None = None,
 ) -> dict[str, Any]:
     """``{"ok", "message"}``, plus ``ask`` when a popup needs the person's decision. A run waiting for the person to
     sign in to a website is followed to its end. ``answer`` (step, choice) continues a run that asked; ``fills`` is what
-    the person typed into the popup's text boxes. ``attended=False``
+    the person typed into the popup's text boxes and ``often`` ("once", "sometimes", "always") how often the answer
+    applies later. ``attended=False``
     is a scheduled run: no window, no question to ask. ``ask=False`` is a person's run that must not stop to ask
     (a list row): it still opens windows and sign-in. ``on_wait(run_id, app names, state)`` hears the sign-in wait
     begin (``"waiting"``) and end (the run's state then), so the screen can say what the run is waiting for.
@@ -584,7 +598,8 @@ def run_workflow(
         else:
             # The person clicked this answer in the app: the run log says so (BUG-13), as a test's answer does.
             args.update(resume_from=step, review_results={str(step): {"choice": choice, "by": "person",
-                                                                       **({"fills": fills} if fills else {})}})
+                                                                       **({"fills": fills} if fills else {}),
+                                                                       **({"often": often} if often else {})}})
     yes: dict[str, Any] = {}
 
     def say_yes(reply: dict[str, Any]) -> dict[str, Any]:
@@ -663,7 +678,7 @@ def _outcome(call: Callable[[str, dict[str, Any]], dict[str, Any]], key: tuple[s
         return {"ok": False, "message": "This run is waiting for your decision.",
                 "ask": {**{k: fork.get(k) for k in ("step_index", "title", "message", "choices")},
                         # An unrecorded popup also carries its text boxes and which popup it is; a missing step, which one.
-                        **{k: fork[k] for k in ("fields", "signature", "skip_step") if fork.get(k)}}}
+                        **{k: fork[k] for k in ("fields", "signature", "skip_step", "step_key") if fork.get(k)}}}
     if "conxa/session_expired" in (result.get("_meta") or {}):
         lost = result["_meta"]["conxa/session_expired"] or {}
         return {"ok": False, "message": _text(result), "signed_out": True, **_sign_in_facts(lost),

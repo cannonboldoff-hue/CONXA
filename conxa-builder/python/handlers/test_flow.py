@@ -630,6 +630,7 @@ class TestFlowMixin:
 
         typed: dict[str, str] = {}  # what the person typed into a popup's boxes, from the last answer
         taught: list[dict[str, Any]] = []  # popup answers given during this test; kept in the workflow when it ends
+        how_often = {"is": ""}        # and how often that answer applies later: once, sometimes, always
 
         def wait_decision(kind: str) -> str:
             ev = threading.Event()
@@ -641,6 +642,7 @@ class TestFlowMixin:
             typed.clear()
             typed.update(waiter.get("fills") or {})
             return waiter.get("decision") or "end_here"
+            how_often["is"] = waiter.get("often") or ""
 
         def settle() -> None:
             """A step is only known to have finished when the next one starts or the run pauses."""
@@ -700,8 +702,10 @@ class TestFlowMixin:
                 push(state="running", fork=None, actions=["stop"])
                 choice = decision[len("fork:"):]
                 if fork.get("signature") and choice != "__stop__":
-                    fork["fills"] = dict(typed)
-                    taught.append({"signature": fork["signature"], "choice": choice, "fills": fork["fills"]})
+                    fork["fills"], fork["often"] = dict(typed), how_often["is"]
+                    if how_often["is"] != "once":
+                        taught.append({"signature": fork["signature"], "choice": choice, "fills": fork["fills"],
+                                       "often": how_often["is"], "step_key": fork.get("step_key")})
                 return choice
             return "__stop__"
 
@@ -1006,7 +1010,8 @@ class TestFlowMixin:
         kept = 0
         for answer in taught if doc else []:
             try:
-                doc = add_popup_answer(doc, answer["signature"], answer["choice"], answer.get("fills"))
+                doc = add_popup_answer(doc, answer["signature"], answer["choice"], answer.get("fills"),
+                                       answer.get("often"), answer.get("step_key"))
                 kept += 1
             except ValueError:
                 continue
@@ -1137,6 +1142,7 @@ class TestFlowMixin:
             fills = payload.get("fills")
             w["fills"] = {str(k): str(v)[:500] for k, v in fills.items()} if isinstance(fills, dict) else {}
             w["event"].set()
+            w["often"] = str(payload.get("often") or "")
         return {"ok": True}
 
     def cmd_flow_test_stop(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:

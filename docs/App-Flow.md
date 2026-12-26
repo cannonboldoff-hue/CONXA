@@ -406,6 +406,14 @@ human confirmation."
 
 **Auto-build on sign-off (2026-07 workflow redesign, Phase 1):** sign-off no longer just flips a flag. `cmd_sign_off_workflow` re-checks, after persisting `signed_off`/`edited_at`, whether every workflow belonging to the workflow is compiled and signed off — the same condition `workflow_builder.build_workflow` already gates on (§8). If so, it calls `build_workflow` itself, so the package exists the moment the gate is satisfied instead of requiring a separate visit to a build page (there is no such page anymore — see §8). The gate itself is unchanged; this only moves *when* the already-existing build call happens to fire.
 
+**Once, sometimes, every time (owner, 2026-12-26).** While building, Conxa asks how often a recorded popup should happen, and
+the same for a click the AI was unsure about. Questions of one kind come as one card with a row per step ("Which of these
+steps can’t be undone?" with the doubtful ones ticked), and a plain typed answer in chat gives the same result; an unclear one
+leaves the card open. During a watched run, a popup that was not recorded is asked about, or the person deals with it on the
+page and presses Done; Conxa then asks how often that should happen and repeats it on this computer. The admin gets it as a
+waiting version, unless something was typed by hand or the steps only make sense with what the page showed; those stay on
+this computer. If Conxa could not remember what was done, it says so. Nobody watching and no saved answer: the run stops and names the popup.
+
 Deterministic Human Edit actions are available without quota: patch, reorder, delete, input edits, validation edits, sign-off, and editing a step's selectors and validation by hand. LLM-assisted actions such as selector regeneration (the 1-click fix), visual re-anchor, semantic repair, and raw-recording recompile require remaining Human Edit pool.
 
 **Human Review Copilot (BUILD-26, 2026-09-10):** Human Edit gains a conversation. A floating

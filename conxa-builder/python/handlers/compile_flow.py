@@ -849,7 +849,7 @@ class CompileFlowMixin:
         thread = _thread(workflow_id)
         for q in changed:
             card = ts.get_card(thread, q["card_id"]) if q.get("card_id") else None
-            if card is None or card.get("state") != "open":
+            if card is None or card.get("state") != "open" or (card.get("refs") or {}).get("question_ids"):
                 continue  # not on screen yet, or answered meanwhile: the stored wording is enough
             fields: dict[str, Any] = {"title": q["title"], "body": q["body"]}
             if not q.get("multi"):
@@ -897,19 +897,28 @@ class CompileFlowMixin:
             return  # its card is already on screen: asking again would only stack a second copy
         # Every question the person will have to answer, the queued ones too: the same count the header ("N questions
         # need you") uses, so the two never disagree and the total only grows when a new question really appears.
-        asked = [x for x in questions if x.get("status") not in ("assumed", "superseded")]   # carried ones count: the header counts them
+        # A practice demo's answers are fixed, one card at a time.
+        members = [q] if self._demo_blocked(workflow_id) else clarify.same_card(q, questions)
+        shared = [m["id"] for m in members] if len(members) > 1 else []
+        shown = {"title": q["title"], "body": q["body"], "choices": q["choices"], "multi": bool(q.get("multi")),
+                 **(clarify.one_card(members) if shared else {})}
+        asked = [x for x in questions if x.get("status") not in ("assumed", "superseded")   # carried ones count: the header counts them
+                 and (x is q or (x["id"] not in shared and x.get("asked_with") in (None, x["id"])))]
         number = asked.index(q) + 1
         card = harness.post_card(
-            _thread(workflow_id), "clarify_question", "open", sink=sink, refs={"question_id": q["id"]},
-            question_id=q["id"], question_kind=q["kind"], title=q["title"], body=q["body"], choices=q["choices"],
-            multi=bool(q.get("multi")), index=number, total=len(asked), step_keys=q.get("step_keys") or [],
+            _thread(workflow_id), "clarify_question", "open", sink=sink,
+            refs={"question_id": q["id"], **({"question_ids": shared} if shared else {})},
+            question_id=q["id"], question_kind=q["kind"], **shown, index=number, total=len(asked),
+            step_keys=[k for m in members for k in m.get("step_keys") or []],
             # Before the workflow is built a typed wish has nothing to change, so the box is offered only when
             # typing is the only way to answer.
             can_type=bool(getattr(get_workflow(workflow_id), "skill_id", None)) or not q["choices"],
             actions=["choose"],
         )
-        clarify_store.update_question(workflow_id, q["id"], card_id=card["card_id"])
-        _clarify_events().log(workflow_id, "shown", q)
+        for m in members:
+            clarify_store.update_question(workflow_id, m["id"], card_id=card["card_id"], status="open",
+                                          asked_with=q["id"] if shared else None)
+            _clarify_events().log(workflow_id, "shown", m)
 
     def _flow_offer_list(self, workflow_id: str, doc: dict[str, Any], sink: Any) -> None:
         """"A list given each time", answered about a recording that made the entry only once: the build has no repeat
@@ -1131,6 +1140,25 @@ class CompileFlowMixin:
             clarify_store.update_question(workflow_id, qid, own_pending=False)
             self._flow_post_next_question(workflow_id, sink)
             return {"ok": True}
+        shared = (card.get("refs") or {}).get("question_ids") or []
+        # The questions on this card; one whose step was re-recorded away meanwhile is left out.
+        members = [q for i in shared if (q := clarify_store.get_question(workflow_id, i)) and q.get("status") != "superseded"] or [question]
+        if shared and action == "own":
+            rows = clarify.rows_from_words(members, str(body.get("custom_text") or ""))
+            if rows is None:
+                why = "I couldn’t tell which steps you meant, so this is still open. Choose on the card, or type the step’s name."
+                harness.update_card(thread_id, card_id, sink=sink, state="open", note="")   # still open: a second try is typed or ticked
+                return {"ok": False, "code": "answer_unclear", "message": why}
+            action, body = "choose", {"selected": rows}
+        if shared and action in ("choose", "retry"):
+            # Nothing ticked is an answer only when the card said so; a reply without its rows is none at all.
+            rows = body.get("selected")
+            answers = clarify.split_answer(members, [str(x) for x in rows]) if isinstance(rows, list) else None
+            if answers is None:
+                why = "Pick one answer for each step."
+                harness.update_card(thread_id, card_id, sink=sink, state="open", note="")   # still open: a second try is typed or ticked
+                return {"ok": False, "code": "answer_unclear", "message": why}
+            body = {**body, "answers": answers}
         if question.get("phase") == "pre_compile":
             return self._pre_compile_answer(thread_id, card, question, action, body, sink)
         flags = runtime_state.get_flags(workflow_id)
@@ -1144,12 +1172,12 @@ class CompileFlowMixin:
 
         if action == "checked":
             # Only offered after an interrupted apply: the person looked at the workflow and says it is right.
-            if not clarify_store.answer_question(workflow_id, qid, answer={"checked": True}, receipt="Checked by hand in Human Edit",
-                                                 added_steps=0):
+            if not clarify_store.answer_questions(workflow_id, {m["id"]: ({"checked": True}, "Checked by hand in Human Edit") for m in members}, 0):
                 why = "This could not be saved here just now. Confirm it again in a few minutes."
                 harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["checked"], error=why)
                 return {"ok": False, "code": "interrupted", "message": why}
-            clarify_store.ledger_set(workflow_id, question, "answered", "checked")
+            for m in members:
+                clarify_store.ledger_set(workflow_id, m, "answered", "checked")
             harness.update_card(thread_id, card_id, sink=sink, state="answered", receipt="Checked by hand in Human Edit",
                                 answer={"checked": True}, actions=[])
             self._flow_post_next_question(workflow_id, sink)
@@ -1210,7 +1238,11 @@ class CompileFlowMixin:
             why = clarify.proof_needed_sentence(question, missing, doc)
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
             return {"ok": False, "code": "answer_needs_words", "message": why}
-        ops, receipt = clarify.plan_answer(question, answer, doc)
+        answers = body.get("answers") or [answer]
+        planned = [clarify.plan_answer(q, a, doc) for q, a in zip(members, answers)]
+        # The later step first: two steps with one address are told apart by their order, and a left-out one shifts it.
+        ops = [op for one, _ in reversed(planned) for op in one]
+        receipt = planned[0][1] if not shared else clarify.shared_receipt(members, [r for _, r in planned])
         base_version = (doc.get("meta") or {}).get("version")
         # Written before the edits, so a stop in the middle leaves a trace the next try can read. Working the answer out
         # can take a minute (it reads the recording's saved pages): a build that ran, an edit or a second press in that
@@ -1219,24 +1251,28 @@ class CompileFlowMixin:
 
         def claim(data: dict[str, Any]) -> None:
             flags = runtime_state.get_flags(workflow_id)
-            q = next((x for x in data.get("questions") or [] if isinstance(x, dict) and x.get("id") == qid), None)
+            ids = [m["id"] for m in members]
+            live = [x for x in data.get("questions") or [] if isinstance(x, dict) and x.get("id") in ids]
+            q = next((x for x in live if x.get("id") == members[0]["id"]), None)
             now = read_skill(workflow.skill_id) or {}
             if flags.get("compiling") or flags.get("queued"):
                 refused.append({"ok": False, "code": "building", "message": _BUILDING})
-            elif q is None or q.get("card_id") != card_id:
+            elif q is None or any(x.get("card_id") != card_id for x in live):
                 refused.append({"ok": False, "code": "replaced", "message": _REPLACED})
-            elif not _answerable(q):
+            elif not all(_answerable(x) for x in live):
                 refused.append({"ok": False, "code": "not_open", "message": "This question was already answered."})
             elif q.get("status") == "applying" and q.get("base_version") != (now.get("meta") or {}).get("version"):
                 # An earlier try stopped part-way after it had already changed the workflow. Running the
                 # answer again could add its steps twice, so hand the decision to the person.
-                q.update(status="open", base_version=None, applying_since=None)
+                for x in live:
+                    x.update(status="open", base_version=None, applying_since=None)
                 refused.append({"ok": False, "code": "interrupted", "message": "An earlier try stopped part-way."})
             elif (now.get("meta") or {}).get("version") != base_version:
                 refused.append({"ok": False, "code": "workflow_changed",
                                 "message": "The workflow changed while this was being saved. Press it again."})
             else:
-                q.update(status="applying", base_version=base_version, applying_since=time.time())
+                for x in live:
+                    x.update(status="applying", base_version=base_version, applying_since=time.time())
 
         if clarify_store.mutate(workflow_id, claim) is None:
             return {"ok": False, "code": "replaced", "message": _REPLACED}
@@ -1250,25 +1286,27 @@ class CompileFlowMixin:
         try:
             added = self._run_clarify_ops(workflow.skill_id, ops, rid)
         except _CommandError as exc:
-            clarify_store.update_question(workflow_id, qid, status="open", base_version=None, applying_since=None)
+            for m in members:
+                clarify_store.update_question(workflow_id, m["id"], status="open", base_version=None, applying_since=None)
             stale = exc.code == "proposal_stale"
             harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["choose"],
                                 error="The workflow changed in Human Edit, so this answer no longer fits." if stale else exc.message)
             return {"ok": False, "code": exc.code, "message": exc.message}
-        if not clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=added):
+        if not clarify_store.answer_questions(workflow_id, {m["id"]: (a, r) for m, a, (_, r) in zip(members, answers, planned)}, added):
             # The workflow has the change, the question file does not: never shown as answered while it still counts as open (PG-37).
             why = "Your answer changed the workflow, but could not be saved here. Check the workflow in Human Edit, then confirm it here in a few minutes."
             harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["checked"], error=why)
             return {"ok": False, "code": "interrupted", "message": why}
         self._drop_wish_cards(workflow_id, qid, sink)
-        clarify_store.ledger_set(workflow_id, question, "answered", answer.get("choice") or answer.get("selected"), answer=answer)
         from conxa_compile.conversation import answer_memory
 
-        if not self._demo_blocked(workflow_id):   # a practice demo teaches the app nothing
-            answer_memory.remember(answer_memory.host_of(doc), question, answer)       # next workflow on this app asks less
-        _clarify_events().answered(workflow_id, question, answer)
+        for q, a in zip(members, answers):
+            clarify_store.ledger_set(workflow_id, q, "answered", a.get("choice") or a.get("selected"), answer=a)
+            if not self._demo_blocked(workflow_id):   # a practice demo teaches the app nothing
+                answer_memory.remember(answer_memory.host_of(doc), q, a)       # next workflow on this app asks less
+            _clarify_events().answered(workflow_id, q, a)
         harness.update_card(thread_id, card_id, sink=sink, state="answered", receipt=receipt, actions=[],
-                            step_keys=question.get("step_keys") or [], can_reopen=can_reopen)
+                            step_keys=[k for m in members for k in m.get("step_keys") or []], can_reopen=can_reopen)
         if any(op.get("op") == "wrap_rows_loop" for op in ops):
             # Questions about the copies that became one repeated step have nothing left to ask; the re-check below
             # asks again about the repeated step itself (for example, approve before it starts).
@@ -1599,7 +1637,7 @@ class CompileFlowMixin:
                 if q.get("status") in ("answered", "skipped", "applying") or q.get("id") == qid:
                     reopened.add(q["id"])
                     q.update(status="open", answer=None, receipt="", own_pending=False, base_version=None, applying_since=None)
-                if q.get("id") != qid and q.get("card_id"):
+                if q.get("id") != qid and q.get("card_id") not in (None, card["card_id"]):   # one card may hold several
                     later_cards.add(q["card_id"])
                     q["card_id"] = None
             data["added_steps"] = int(snap.get("added_steps") or 0)
@@ -1636,7 +1674,9 @@ class CompileFlowMixin:
         card_of: dict[str, dict[str, Any]] = {}
         for it in ts.fold(ts.read_raw(thread_id)):
             if it.get("kind") == "card" and it.get("card_type") == "clarify_question":
-                card_of[str((it.get("refs") or {}).get("question_id") or it.get("question_id") or "")] = it
+                refs = it.get("refs") or {}
+                for asked in refs.get("question_ids") or [refs.get("question_id") or it.get("question_id") or ""]:
+                    card_of[str(asked)] = it
         later_cards: set[str] = set()
         for k, q in enumerate(qs):
             shown = card_of.get(q["id"])
@@ -1646,7 +1686,7 @@ class CompileFlowMixin:
                     q["status"] = "skipped" if shown.get("state") == "skipped" else "answered"
             elif shown:
                 q.update(status="open", answer=None, receipt="")
-                if k > i:
+                if k > i and shown["card_id"] != card["card_id"]:
                     later_cards.add(shown["card_id"])
                     q["card_id"] = None
         # Every after-the-build question card is history now: the rebuild writes new ones.
@@ -1881,7 +1921,8 @@ class CompileFlowMixin:
                 self._log_edit("keep_heading_read", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "confirm_optional":
                 self.cmd_confirm_optional_interstitial(
-                    {"skill_id": skill_id, "step_index": index_of(op["step_key"]), "keep_as_step": bool(op.get("keep_as_step"))}, rid)
+                    {"skill_id": skill_id, "step_index": index_of(op["step_key"]), "keep_as_step": bool(op.get("keep_as_step")),
+                     "may_be_missing": op.get("may_be_missing")}, rid)
                 self._log_edit("confirm_optional_interstitial", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "delete_step":
                 self.cmd_delete_step({"skill_id": skill_id, "step_index": index_of(op["step_key"])}, rid)

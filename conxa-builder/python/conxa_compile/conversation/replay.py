@@ -21,11 +21,11 @@ from conxa_compile.editor.workflow_mutations import click_text_label
 _MAP: dict[str, tuple[str, dict[str, str]]] = {
     "upload": ("upload", {"each_run": "input", "fixed_path": "fixed"}),
     "confirm_before": ("confirm", {"confirm": "yes", "no_confirm": "no"}),
-    "popup_dismiss": ("popup", {"dismiss": "dismiss", "keep": "once"}),
+    "popup_dismiss": ("popup", {"drop": "drop", "dismiss": "dismiss", "keep": "every"}),
 }
 _FORK_CHOICES = {"by_input", "ask_human", "stop"}     # a pre-compile "btn:<label>" is mapped to the compiled option below
 # Pre-compile choices that ask the workflow to change (the others say "leave it as recorded").
-_CHANGES = {"each_run", "confirm", "dismiss"}
+_CHANGES = {"each_run", "confirm", "dismiss", "drop"}
 # What an unapplied answer was about, in words a person recognises.
 SUBJECT = {"upload": "the file", "confirm_before": "checking before a step", "popup_dismiss": "the popup", "value": "the fixed choice"}
 
@@ -169,4 +169,6 @@ def plan(
             answer = {"selected": [c["id"] for c in values_q["choices"] if c["id"] not in pinned]}
             ops, receipt = clarify.plan_answer(values_q, answer, doc)
             groups.append({"label": "Always the recorded choice", "ops": ops, "receipt": receipt, "qid": None, "answer": None, "value": None})
-    return {"groups": groups, "unapplied": unapplied}
+    # Left-out steps go last, the later one first: two steps with one address are told apart by their order.
+    drops = [g for g in groups if any(o.get("op") == "delete_step" for o in g["ops"])]
+    return {"groups": [g for g in groups if g not in drops] + drops[::-1], "unapplied": unapplied}

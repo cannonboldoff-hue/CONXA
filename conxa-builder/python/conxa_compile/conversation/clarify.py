@@ -190,6 +190,18 @@ def is_dismiss_click(step: dict[str, Any]) -> bool:
     return bool(match and _DISMISS_CLICK.match(match.group(1).strip())) or _judged_closes_notice(step)
 
 
+def _doubted(step: dict[str, Any]) -> bool:
+    """The second opinion doubts this click belongs in every run (owner, 2026-12-26). Only ever a reason to ask."""
+    semantic = (step.get("signals") or {}).get("semantic")
+    return isinstance(semantic, dict) and semantic.get("maybe_not_every_time") is True and step.get("consequence") != "irreversible"
+
+
+def page_name(step: dict[str, Any]) -> str:
+    """Where a step (or a timeline row) happens, as a person reads an address: no scheme, no query."""
+    url = str(step.get("url") or "")
+    return re.sub(r"^https?://(www\.)?", "", url.split("?")[0].split("#")[0]).rstrip("/")[:80] if url.startswith("http") else ""
+
+
 _FINISHES_A_PANEL = re.compile(r"^(done|ok|apply|save|create|confirm|select|set)\b", re.I)
 
 
@@ -285,6 +297,114 @@ def human_check_sentence(dropped: list[dict[str, Any]] | None) -> str:
     if not any(isinstance(d, dict) and d.get("pass") == "human_check" for d in dropped or []):
         return ""
     return "A robot check (like “I’m not a robot”) can’t be done automatically, so it was left out."
+
+
+# Kinds where the same question about several steps is one card with a row per step (owner, 2026-12-26). The questions
+# stay one per step behind it, so what reads an answer per step is unchanged. Value: (ticked, unticked) choice ids; None =
+# each row offers its own choices.
+_ONE_CARD: dict[str, tuple[str, str] | None] = {"confirm": ("yes", "no"), "confirm_before": ("confirm", "no_confirm"),
+                                                "popup": None, "popup_dismiss": None}
+
+
+def same_card(question: dict[str, Any], questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The unanswered questions that go on one card with this one, itself first; only itself when there is no other."""
+    if question.get("kind") not in _ONE_CARD:
+        return [question]
+    return [question, *(q for q in questions if q is not question and q.get("kind") == question["kind"]
+                        and q.get("status") in ("open", "queued"))]
+
+
+def one_card(members: list[dict[str, Any]]) -> dict[str, Any]:
+    """Title, body and rows of the card for ``members``. Doubtful steps start ticked, so not touching a row keeps it asking."""
+    ticks = _ONE_CARD[members[0]["kind"]]
+    seen: dict[tuple[str, str], int] = {}
+    rows = []
+    for q in members:
+        name = str(q.get("step_name") or (q.get("target") and _quoted(q["target"])) or q["title"])
+        where = str(q.get("page") or "")
+        n = seen[name, where] = seen.get((name, where), 0) + 1
+        rows.append((q, name, " · ".join(filter(None, (where, f"time {n}" if n > 1 else "")))))
+    if ticks:
+        return {"title": "Which of these steps can’t be undone?", "multi": True,
+                "body": "A ticked step stops and asks for a yes before it happens. An unticked one goes ahead on its own.",
+                "choices": [{"id": q["id"], "label": name, "detail": where, "selected": True} for q, name, where in rows]}
+    return {"title": "How often should each of these happen?", "multi": True, "body": "Pick one answer for each step.",
+            "choices": [{**c, "id": f"{q['id']}={c['id']}", "group": name, "group_detail": where, "row": q["id"]}
+                        for q, name, where in rows for c in q["choices"]]}
+
+
+def split_answer(members: list[dict[str, Any]], selected: list[str]) -> list[dict[str, Any]] | None:
+    """One answer per member from what was ticked on the shared card; None when a row has no answer, or more than one."""
+    ticks = _ONE_CARD[members[0]["kind"]]
+    if ticks:
+        return [{"choice": ticks[0] if q["id"] in selected else ticks[1]} for q in members]
+    out = []
+    for q in members:
+        picked = [c["id"] for c in q["choices"] if f"{q['id']}={c['id']}" in selected]
+        if len(picked) != 1:
+            return None
+        out.append({"choice": picked[0]})
+    return out
+
+
+def shared_receipt(members: list[dict[str, Any]], receipts: list[str]) -> str:
+    """What was decided, step by step: "Someone approves it first: Send, Delete. ..."."""
+    said: dict[str, list[str]] = {}
+    for q, r in zip(members, receipts):
+        said.setdefault(r, []).append(str(q.get("step_name") or q.get("target") or q["title"]))
+    return ". ".join(f"{r}: {', '.join(names)}" for r, names in said.items())
+
+
+# How often, in the person's own words. "Once" is "Just once": it must never be read as "Every time" (owner, 2026-12-26).
+_OFTEN_WORDS = {"once": "drop", "one time": "drop", "this time": "drop", "sometimes": "dismiss", "every time": "every",
+                "each time": "every", "always": "every"}
+
+
+def often_from_words(question: dict[str, Any], text: str) -> str | None:
+    """The choice id plain words name on a "how often" question, or None. A card asked before "every" had its own id
+    keeps the old one ("once")."""
+    ids = {str(c.get("id")) for c in question.get("choices") or [] if isinstance(c, dict)}
+    if "drop" not in ids or "dismiss" not in ids:
+        return None
+    said = " ".join(w for w in _WORD_SPLIT.split(str(text).lower()) if w and w not in ("just", "only", "the"))
+    pick = _OFTEN_WORDS.get(said)
+    if pick == "every" and "every" not in ids:
+        return next((i for i in ("once", "keep") if i in ids), None)
+    return pick
+
+
+def rows_from_words(members: list[dict[str, Any]], text: str) -> list[str] | None:
+    """What typed words tick on the shared card, or None when they are not plain: never a guess about a step that can't
+    be undone. "all", "none", "only Send", "all except Send"; for how often, one answer for every row ("all sometimes").
+    A name alone ("Send") says nothing about the other rows, so it is not enough."""
+    if words_unusable({"multi": True}, text):
+        return None
+    low = " ".join(str(text).lower().split())
+    said = [w for w in _WORD_SPLIT.split(low) if w]
+    words = set(said) - _FILLER_WORDS
+    every, none = bool(words & _ALL_WORDS), bool(words & _NONE_WORDS)
+    if not _ONE_CARD[members[0]["kind"]]:
+        choice = often_from_words(members[0], " ".join(w for w in said if w not in _ALL_WORDS | {"of", "them", "these"})) if every else None
+        return [f"{q['id']}={choice}" for q in members] if choice else None
+    if every != none and not words - _ALL_WORDS - _NONE_WORDS:
+        return [q["id"] for q in members] if every else []
+    exceptions = re.split(r"\b(?:except|but not|apart from)\b", low)
+    if none or len(exceptions) > 2 or (len(exceptions) == 1 and (words & _NO_WORDS or not {"only", "just"} & set(said))):
+        return None
+    names = {q["id"]: re.sub(r"(?i)^(?:click|double-click|press|choose|select|pick|type|enter|tick|open|upload) ", "", str(q.get("step_name") or q.get("target") or "")).strip(" “”\"").lower() for q in members}
+    # Every word must be read, and one name must mean one row. Longest first: "Send invoice" is not also "Send".
+    left, named = exceptions[-1], []
+    for i, name in sorted(names.items(), key=lambda n: -len(n[1])):
+        found = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", left) if name else left
+        if found != left or (name and name in [names[n] for n in named]):
+            named.append(i)
+            left = found
+    unread = {w for w in _WORD_SPLIT.split(left) if w} - _FILLER_WORDS - _YES_WORDS - {"ask", "before", "for"}
+    if not named or unread or len({names[i] for i in named}) != len(named):
+        return None
+    if len(exceptions) == 1:
+        return [q["id"] for q in members if q["id"] in named]
+    return [q["id"] for q in members if q["id"] not in named] if {w for w in _WORD_SPLIT.split(exceptions[0]) if w} & _ALL_WORDS else None
 
 
 ForkCopy = Callable[[dict[str, Any]], "str | None"]
@@ -1229,7 +1349,7 @@ def generate_questions(
                     {"id": "yes", "label": "Yes, ask for approval first", "detail": "One yes or no question before the list starts."},
                     {"id": "no", "label": "No, just do it", "detail": "It goes ahead on its own, whether or not someone is watching."},
                 ],
-                step_keys_=[keys[i]], step_name=name, cannot_undo=True,
+                step_keys_=[keys[i]], step_name=name, cannot_undo=True, page=page_name(s),
                 prompt=f"About to go through every row of the list, each ending with “{name}”, which can’t be undone. "
                        "Should it go ahead?",
             ))
@@ -1241,7 +1361,7 @@ def generate_questions(
                 {"id": "yes", "label": "Yes, ask for approval first", "detail": f"A yes or no question appears before “{name}”."},
                 {"id": "no", "label": "No, just do it", "detail": "It goes ahead on its own, whether or not someone is watching."},
             ],
-            step_keys_=[keys[i]], step_name=name, cannot_undo=True,
+            step_keys_=[keys[i]], step_name=name, cannot_undo=True, page=page_name(s),
         ))
 
     # 2b ─ a step that can't be undone and acts on one row of a list: is it the right row? The publish gate and the
@@ -1642,26 +1762,24 @@ def generate_questions(
         if 0 <= i < len(steps) and isinstance(kp.get("popup"), dict):
             out.append(_known_popup_question(keys[i], step_name(steps[i]), kp["popup"]))
 
-    # 4 ─ pop-ups the recorder saw but only a person can classify.
+    # 4 ─ pop-ups the recorder saw, and clicks the second opinion doubts belong in every run: only a person can say how often.
     for i, s in enumerate(steps):
         seen = isinstance(s.get("optional_hint"), dict) and s["optional_hint"]
-        dismiss = is_dismiss_click(s)
-        if (seen or dismiss) and not is_own_panel(steps, i):
+        popup = bool(seen or is_dismiss_click(s))
+        if (popup or _doubted(s)) and not is_own_panel(steps, i):
             name = step_name(s)
-            seen = seen and not dismiss  # a "close it" click is always asked "every time, or only sometimes?" (EZ-76)
             out.append(_question(
-                "popup", f"popup:{keys[i]}",
-                f"A small window popped up at “{name}”. Should it be closed whenever it shows up?" if seen
-                else f"Does “{name}” appear every time, or only sometimes?",
-                "You saw it while recording. Only you know if it appears every time or only sometimes." if seen
-                else "A pop-up, tour or banner often shows only the first time. If it is missing next time and this step is required, the run fails.",
+                "popup", f"popup:{keys[i]}", f"How often should “{name}” happen?",
+                "A pop-up, tour or banner often shows only the first time." if popup
+                else "I’m not sure this belongs in every run.",
                 [
-                    {"id": "dismiss", "label": "Yes, close it if it shows up" if seen else "Only sometimes",
-                     "detail": "If it’s there it gets closed. If not, it carries on."},
-                    {"id": "once", "label": "No, that only happened once" if seen else "Every time",
-                     "detail": "Keep it as a normal step."},
+                    {"id": "drop", "label": "Just once",
+                     "detail": "Only for this recording. It is left out, and you are asked again if it shows up."},
+                    {"id": "dismiss", "label": "Sometimes", "detail": "If it’s there it gets done. If not, it carries on."},
+                    {"id": "every", "label": "Every time",
+                     "detail": "It waits a few seconds for it. If it’s missing, it carries on when the next step is there."},
                 ],
-                step_keys_=[keys[i]],
+                step_keys_=[keys[i]], step_name=name, page=page_name(s), popup=popup,
             ))
 
     # 5 ─ how do we know it worked? Only checks the compiler already wrote, never new selectors.
@@ -2119,6 +2237,9 @@ def answer_from_words(question: dict[str, Any], text: str) -> tuple[dict[str, An
     choices = [c for c in question.get("choices") or [] if isinstance(c, dict) and c.get("id")]
     if not choices:
         return None, unclear
+    often = often_from_words(question, low)
+    if often:
+        return {"choice": often}, ""
 
     def unique_partial(word_set: set[str], among: list[dict[str, Any]]) -> dict[str, Any] | None:
         # "email" → "User email", "made-up" → "Made-up sample details": every word sits in exactly one option.
@@ -2475,9 +2596,19 @@ def plan_answer(question: dict[str, Any], answer: dict[str, Any], doc: dict[str,
         return ops, "Left out"
 
     if kind == "popup":
-        once = answer.get("choice") == "once"
-        ops.append({"op": "confirm_optional", "step_key": keys[0], "keep_as_step": once})
-        return ops, "Kept as a normal step" if once else "Closed whenever it shows up"
+        choice = answer.get("choice")
+        if choice == "drop":
+            ops.append({"op": "delete_step", "step_key": keys[0]})
+            return ops, "Just once: left out"
+        if choice in ("every", "once"):   # "once": the id older cards carry for "Every time"
+            # A popup may be gone next time. An ordinary click that is missing stops the run or asks, as any step does.
+            ops.append({"op": "confirm_optional", "step_key": keys[0], "keep_as_step": True, "may_be_missing": question.get("popup") is not False})
+            return ops, "Every time"
+        if question.get("popup") is False:
+            ops.append({"op": "confirm_optional", "step_key": keys[0], "keep_as_step": True, "may_be_missing": True})
+        else:
+            ops.append({"op": "confirm_optional", "step_key": keys[0], "keep_as_step": False})
+        return ops, "Sometimes: done if it shows up"
 
     if kind == "values":
         selected = set(answer.get("selected") or [])

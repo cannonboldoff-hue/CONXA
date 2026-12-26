@@ -124,7 +124,7 @@ def test_accept_overlay_branch_proposal_inserts_a_try_dismiss_step(backend, monk
             "overlay_id": "ov1", "after_step_key": None, "proposal_id": "p1",
             "patch": {
                 "intent": "try_dismiss_interstitial",
-                "branch": {"candidates": ["internal:testid=[data-testid=\"accept-btn\"]", "#cookie-banner"], "timeout_ms": 3000, "fallback_escape": True},
+                "branch": {"candidates": ["internal:testid=[data-testid=\"accept-btn\"]", "#cookie-banner"], "timeout_ms": 3000},
                 "recovery": {"intent": "try_dismiss_interstitial", "final_intent": "try_dismiss_interstitial",
                              "anchors": [], "strategies": [], "confidence_threshold": 0.85,
                              "max_attempts": 0, "require_diverse_attempts": False},

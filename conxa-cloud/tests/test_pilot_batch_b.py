@@ -416,3 +416,19 @@ def test_the_open_question_offers_it_and_a_bound_row_settles_it():
     assert ops[0]["op"] == "bind_first_row" and receipt == "Always the first row of the list"
     assert not clarify.not_variable_settled(q, doc)
     assert clarify.not_variable_settled(q, bind_first_row(doc, 0, BINDING))
+
+
+def _named_after(title, lead="Download PDF for"):
+    return f'<td>{title}</td><td><a aria-label="{lead} {title}" href="#"><i></i></a></td>'
+
+
+def test_words_the_button_takes_from_its_row_are_the_items_own():
+    """PG-39 (BSE): "Download ... for Change In The Office Of ... Transfer Agent" read as a button that transfers."""
+    html = _rows(_named_after("Transfer of shares"), _named_after("Board meeting"), _named_after("Results"), head=HEAD)
+    like = first_row.find(_press(2), html)["like"]
+    assert like == {"tag": "a", "role": "", "controls": 1, "cells": 2, "lead": "Download PDF for"}
+    # Recorded on the "Transfer" row: the item's word does not make every other button allowed.
+    assert "risky" not in first_row.find(_press(1), html)["like"]
+    # What the button itself says still counts, on either row.
+    assert first_row.find(_press(2), _rows(_named_after("Board", "Delete"), _named_after("Results"), head=HEAD)) is None
+    assert first_row.find(_press(1), _rows(_named_after("A", "Delete"), _named_after("B", "Delete"), head=HEAD))["like"]["risky"] is True

@@ -67,6 +67,7 @@ from conxa_compile.llm import model_ledger
 from conxa_compile.compiler.second_opinion import (
     apply_effect_judgements,
     check_effects,
+    popup_fingerprint,
     popup_option_steps,
     apply_second_opinion,
     archive_flagged_steps,
@@ -1668,6 +1669,10 @@ def _build_step(
     # outlives compilation.
     if isinstance(ev.get("dialog_context"), dict):
         signals = {**signals, "dialog_context": ev["dialog_context"]}
+    # Which popup it was, for a recorded close (older recordings: a marked dialog only).
+    popup = popup_fingerprint(ev.get("popup_seen") or ev.get("dialog_context"))
+    if popup:
+        signals = {**signals, "popup": popup}
     facts = _click_facts(ev)
     if facts:
         signals = {**signals, "click_facts": facts}

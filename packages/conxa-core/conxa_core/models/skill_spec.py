@@ -404,6 +404,9 @@ class SkillStep(BaseModel):
     # [contract] Run this step only when an input says so -- {input, op: not_empty | equals | not_equals,
     # value?}. Reads the run's inputs only, never the page. Never set on a confirmation or hand-over.
     run_if: dict[str, Any] = Field(default_factory=dict)
+    # [contract] The person said this step may not always show up (owner, 2026-12-26). A run that cannot find it goes on
+    # only when the next step's own element is on the page. Ignored on a step that cannot be undone.
+    may_be_missing: bool = False
     validation: ValidationBlock = Field(default_factory=ValidationBlock)     # [contract] (see ValidationBlock)
     recovery: RecoveryBlock = Field(default_factory=RecoveryBlock)           # [contract] (see RecoveryBlock)
     confidence_protocol: dict[str, Any] = Field(default_factory=dict)        # [contract]

@@ -280,6 +280,18 @@ event `popup_answer_submitted`.
 Each skill entry of the sync delta carries `forget_popups` **only when non-empty**: `[{id, signature, choice, fills}]`,
 answers the admin rejected or rolled back (KV `skillpack_popup_forgotten`, key `{slug}:{skill_slug}`, newest 50).
 
+Since 2026-12-26 a popup's `signature` also holds `exact` (64 hex characters over its title, text, buttons and boxes); an
+answer without it is never repeated. The body takes `often` (`sometimes` or `always`) and `step_key`; an `always` answer is
+stored with both, any other without. "Just once" is never sent.
+
+`manifest.json` also carries `"learned_steps"` **only when non-empty**: what someone did by hand in a run,
+`[{"id", "often": "sometimes"|"always", "step_key", "signature"|null, "steps": [...]}]`. `POST
+/api/v1/workflows/{gen}/learned-steps` `{skill_slug, entry}` works like `popup-answers` (audit event
+`learned_steps_submitted`). `conxa_core/learned_steps.py` allows plain page actions only; an entry with typed text, page words or an
+undeclared risk is refused (`422 learned_steps_hold_page_text`, checked with `shareable`), other errors are `learned_step_not_allowed`, `learned_step_field_not_allowed`,
+`learned_steps_required`, `learned_steps_incomplete` and `popup_signature_required`. The sync delta carries `forget_learned`
+`[{id}]` (KV `skillpack_learned_forgotten`). A step may carry `may_be_missing: true` (never with `destructive`).
+
 `manifest.json` also carries `"skippable_steps"` **only when non-empty**: `[{"step_key", "name"}]`, steps a person said to
 skip when their button is not on the page. `POST /api/v1/workflows/{gen}/skippable-steps` `{skill_slug, step_key, name}`
 works like `popup-answers` (same statuses and errors, audit event `skipped_step_submitted`). The sync delta carries
@@ -714,7 +726,7 @@ conditional/branch action kinds — `if_present`, `try_dismiss`, `wait_for_one_o
 | `action` | `branch` keys | Probe target |
 |---|---|---|
 | `if_present` | `steps` (nested SkillStep dicts), `timeout_ms` | `SkillStep.target`/`identity_bundle` (the step's own) |
-| `try_dismiss` | `candidates` (selector strings), `timeout_ms`, `fallback_escape` | each candidate, in order |
+| `try_dismiss` | `candidates` (selector strings), `timeout_ms`, `popup` (fingerprint of the popup it may close, 64 hex) | each candidate, in order |
 | `wait_for_one_of` | `options` (`[{selector, steps?}]`), `timeout_ms`, `required` | each option's `selector` |
 
 Nested `steps` entries are raw dicts in the same shape as a saved `SkillStep`
@@ -788,14 +800,9 @@ optional_hint: dict | None   # {"kind": "try_dismiss", "container_signal": "<sel
 - Either way the hint is consumed exactly once, and there is no un-confirm command: reversing a
   conversion means editing the step back by hand.
 
-**Not to be confused with runtime-replay overlay dismissal (EXEC-30).** `optional_hint`/
-`try_dismiss` above are compile-time, human-confirmed mechanisms for an interstitial *seen during
-recording*. A separate, later mechanism handles an overlay the recording never saw at all: at
-replay, `execute_skill`'s `step_overrides["<idx>"].dismiss` (`{ candidate_index }` / `{ selector }`
-/ `{ escape: true }`) lets the Tier B agent clear an unrecognized popup before retrying the
-recorded step, gated so only a close/cancel/skip-style control is ever clicked. See
-`docs/TRD.md` §10.1 for the full mechanism and the `overlay_dismissed`/`overlay_dismiss_rejected`
-telemetry codes above.
+**At replay** an overlay the recording never saw is never closed by the run, a cookie banner included; it
+is left for a person (only an ad frame from a known ad network is hidden) (`docs/TRD.md` §10.3). `step_overrides["<idx>"].dismiss` and its
+telemetry codes were removed on 2026-12-26.
 
 ### 3.4e Multi-Tab Context (TabContext)
 
@@ -1680,8 +1687,6 @@ says whether an accepted proposal actually worked, not just that a reviewer like
 | `proof` | What a step proved (Proof of Done, `runtime/app/proof.js`), once per step that was judged | `si`, `rung` (highest proved: `performed`/`accepted`/`completed`/`result_exists`, or null), `v` (verdict: `proven`/`still_working`/`failed_nothing_happened`/`failed_may_have_happened`/`blocked`/`partly_done`/`couldnt_confirm`), `w` (witnesses that answered yes) |
 | `completion` | Completion gate ran after a step that can start work (upload, submit, click…); `st` is `done`, `failed`, `timed_out`, `still_working`, `no_sign`, `cant_tell` or `handoff` | `si`, `mode` (`short`/`full`), `st`, `waited` (ms) |
 | `repair_event` | A step was recovered — drift signal for the admin flywheel queue | `step_id`, `tier` (`L1`/`L2` inside Tier A, or agent for B), `method`, `score`, `margin`, `stable_hash_match`, `stable_hash`, `drift_hint`, `app_version_fingerprint` |
-| `overlay_dismissed` | (EXEC-30) A `step_overrides.dismiss` pick cleared an unrecognized overlay before the resumed step's own action | `si`, `src` (`"agent"`) |
-| `overlay_dismiss_rejected` | (EXEC-30) A `dismiss` pick was refused — no match on the live page, or its label read as a commit action | `si`, `why` (`"no-match"` \| `"unsafe-label"`) |
 
 **`recovery.json` per-step field changes (2026-09).** Added: `recorded_context` — where the target sat on the page at recording time (`parent`, `siblings` capped at 8, `index_in_parent`, `form_context`), so the agent recovery tier can compare the live page against the recorded structure instead of only describing the present. Removed: `fallback.text_variants` and `selector_context.alternatives`, which fed the two Layer 2 guessing stages deleted from the runtime cascade — nothing reads them. `selector_context.primary`, `anchors` and `visual_ref` are unchanged, as is the execution step's unrelated `target.fallback_selectors` (a *primary resolution* input, despite the similar name). Added (2026-11-24, RECOV-2 phase 4): `recorded_context.ancestors` — up to 6 `{tag, id?, classes?, text?}` objects, nearest container first, from the recording's ancestor chain (`text` ≤ 60 chars, scrubbed; no `outer_html`; no `text` on a record-bound step); absent when the recording is gone or the step has no `source_event`. Added (2026-09-10, BUILD-25 stage e): `phase` — the compiler's second-opinion pass's `label_phase` finding (§3.9), present only on a step the pass labeled; read by `failure_response.js::phaseHintBlock` as a workflow-position prior for the agent tier.
 
@@ -2803,7 +2808,7 @@ test run (`overlays.jsonl`, below), never a selector the model invented:
  "primitive": "try_dismiss", "overlay_id": "a1b2c3d4e5f6", "after_step_key": "h1#1",
  "patch": {"intent": "try_dismiss_interstitial",
            "branch": {"candidates": ["internal:testid=[data-testid=\"accept-btn\"]", "#cookie-banner"],
-                       "timeout_ms": 3000, "fallback_escape": true},
+                       "timeout_ms": 1000},
            "recovery": {...}},
  "nested_step": null,
  "why": "seen dismissing a step on run r_abc123", "preview": {"before": null, "after": "Insert try_dismiss after step h1#1"}}

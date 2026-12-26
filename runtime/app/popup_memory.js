@@ -4,6 +4,7 @@
 // An answer is {signature, choice, fills}: which popup, the button pressed, and any text typed into it. A popup with a
 // password box is never remembered. A published workflow carries the same shape in its manifest (popup_answers).
 
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const fork = require("./fork");
@@ -19,17 +20,22 @@ function signatureOf(probe) {
     button_labels: fork.probeLabelsRaw(probe),
     field_labels: ((probe && probe.fields) || []).map((f) => f.label),
     message_tokens: fork.messageTokens(probe && probe.text),
+    // Everything the popup says, numbers and names included, as a fingerprint: the words themselves are never kept.
+    exact: crypto.createHash("sha256").update(JSON.stringify([
+      squeeze(probe && probe.title), squeeze(probe && probe.text), fork.probeLabelsRaw(probe).map(squeeze),
+      ((probe && probe.fields) || []).map((f) => squeeze(f.label))])).digest("hex"),
   };
 }
+const squeeze = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 
-// The same popup: same title, same buttons, same boxes. With no title, its words must be the same too.
+// The same popup, word for word: title, text, buttons, boxes and every number (owner, 2026-12-26). An answer kept before
+// there was a fingerprint matches nothing, so the person is asked again.
 function samePopup(a, b) {
-  const title = fork.norm(fork.valueFreeTitle(a.title));
-  return title === fork.norm(fork.valueFreeTitle(b.title))
-    && words(a.button_labels) === words(b.button_labels)
-    && words(a.field_labels) === words(b.field_labels)
-    && (!!title || words(a.message_tokens) === words(b.message_tokens));
+  return !!a.exact && a.exact === b.exact && words(a.button_labels) === words(b.button_labels);
 }
+
+/** What a memory holds for this version of the workflow: a newer released version starts afresh. */
+const ofVersion = (list, version) => (version === undefined ? list : list.filter((e) => e && e.version === version));
 
 /** The saved answer for the popup on screen, or null. Checked against the live popup every time. */
 function match(answers, probe) {
@@ -41,20 +47,21 @@ function match(answers, probe) {
     && fork.mayReplay(seen, a.choice)) || null;
 }
 
-function load(dataDir, workspaceId, slug) {
+function load(dataDir, workspaceId, slug, version) {
   try {
     const got = JSON.parse(fs.readFileSync(fileFor(dataDir, workspaceId, slug), "utf8"));
-    return Array.isArray(got) ? got : [];
+    return ofVersion(Array.isArray(got) ? got : [], version);
   } catch (_) {
     return []; // none yet, or unreadable: the person is asked again, which is safe
   }
 }
 
 /** Keep one answer (newest first, one per popup). Returns false for an answer that may never be replayed. */
-function remember(dataDir, workspaceId, slug, { signature, choice, fills }) {
+function remember(dataDir, workspaceId, slug, { signature, choice, fills, version, often, step_key }) {
   if (!signature || !fork.mayReplay(signature, choice)) return false;
-  const kept = load(dataDir, workspaceId, slug).filter((a) => !(a && a.signature && samePopup(a.signature, signature)));
-  kept.unshift({ signature, choice, fills: fills || {} });
+  const kept = load(dataDir, workspaceId, slug, version).filter((a) => !(a && a.signature && samePopup(a.signature, signature)));
+  // `often: "always"` waits a few seconds for the popup at that step; anything else answers it only when it shows.
+  kept.unshift({ signature, choice, fills: fills || {}, version, ...(often === "always" ? { often, step_key } : {}) });
   const file = fileFor(dataDir, workspaceId, slug);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file + ".tmp", JSON.stringify(kept.slice(0, MAX_KEEP)));
@@ -92,4 +99,4 @@ function forget(dataDir, workspaceId, slug) {
   try { fs.unlinkSync(fileFor(dataDir, workspaceId, slug)); } catch (_) {}
 }
 
-module.exports = { signatureOf, match, load, remember, drop, forget };
+module.exports = { signatureOf, samePopup, ofVersion, match, load, remember, drop, forget };

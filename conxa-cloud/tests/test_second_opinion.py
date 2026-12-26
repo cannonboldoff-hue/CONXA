@@ -663,10 +663,10 @@ class BuildTryDismissFromHintTests(unittest.TestCase):
     """One builder, two callers (the compiler's pass and the editor's
     confirm_optional_interstitial) — they cannot produce different shapes."""
 
-    def test_dedupes_and_drops_blanks(self) -> None:
-        built = build_try_dismiss_from_hint("#same", "#same")
+    def test_the_only_candidate_is_the_button_the_person_pressed(self) -> None:
+        built = build_try_dismiss_from_hint("#same")
         self.assertEqual(built["branch"]["candidates"], ["#same"])
-        self.assertEqual(build_try_dismiss_from_hint("", "  ")["branch"]["candidates"], [])
+        self.assertEqual(build_try_dismiss_from_hint("  ")["branch"]["candidates"], [])
 
     def test_editor_confirmation_produces_the_same_branch(self) -> None:
         from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
@@ -681,7 +681,7 @@ class BuildTryDismissFromHintTests(unittest.TestCase):
         }
         out = confirm_optional_interstitial(doc, 0)
         step = out["skills"][0]["steps"][0]
-        built = build_try_dismiss_from_hint("#cookie-ok", ".cookie-banner")
+        built = build_try_dismiss_from_hint("#cookie-ok")
         self.assertEqual(step["branch"], built["branch"])
         self.assertEqual(step["intent"], built["intent"])
         self.assertEqual(step["recovery"], built["recovery"])
@@ -731,7 +731,7 @@ class ValidateFindingsTests(unittest.TestCase):
     def test_colliding_binding_name_dropped(self) -> None:
         self.assertEqual(self._validate([{"step_key": "k2", "kind": "rename_binding", "proposed": "email_2"}]), [])
 
-    def test_suggest_optional_without_recorder_hint_dropped(self) -> None:
+    def test_suggest_optional_without_recorder_hint_dropped_unless_a_click(self) -> None:
         self.assertEqual(self._validate([{"step_key": "k1", "kind": "suggest_optional", "proposed": "true"}]), [])
 
     def test_suggest_optional_with_recorder_hint_survives(self) -> None:

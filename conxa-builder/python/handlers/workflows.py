@@ -499,6 +499,7 @@ def _drive_runtime_pauses(
             else:
                 mark(f"Waiting for your decision on “{fork['title'] or 'a popup'}”…")
                 choice = fork_hook(fork) if fork_hook is not None else _FORK_STOP
+                by_person = bool(fork.get("signature"))  # an unrecorded popup only a person may answer
             valid = {c["id"] for c in fork["choices"]}
             if choice not in valid or choice == _FORK_STOP:
                 if fork["native"]:
@@ -513,6 +514,7 @@ def _drive_runtime_pauses(
                                 "remaining": 0, "run_id": "", "declined": True}
             run_args = {**run_args, "resume_from": fork["step_index"],
                         "review_results": {str(fork["step_index"]): {"choice": choice, **({"by": "person"} if by_person else {}),
+                                                                     **({"often": fork["often"]} if fork.get("often") else {}),
                                                                      **({"fills": fork["fills"]} if fork.get("fills") else {})}}}
             result = call(run_args)
             continue

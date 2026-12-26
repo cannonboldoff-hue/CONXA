@@ -321,9 +321,9 @@ def gate_overlay_proposals(
             primitive = "try_dismiss"
 
         if primitive == "try_dismiss":
-            if not container_signal and not control_selector:
+            if not control_selector:
                 continue
-            built = build_try_dismiss_from_hint(control_selector, container_signal)
+            built = build_try_dismiss_from_hint(control_selector, str(overlay.get("popup") or ""))
             scaffold = _new_manual_step("try_dismiss", "")
             merged_patch = {"intent": built["intent"], "branch": built["branch"], "recovery": built["recovery"]}
             nested_step = None
@@ -505,6 +505,7 @@ _FIELD_WORDS = {
     "semantic_description": "the step's description",
     "input_binding": "which input it fills in",
     "on_missing": "what happens when it isn't there",
+    "may_be_missing": "whether it always shows up",
     "consequence": "whether it can be undone",
     "entity_binding.confirmed": "the row it acts on",
     "handler_hints.hover_chain": "what it hovers over first",

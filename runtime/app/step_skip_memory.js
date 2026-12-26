@@ -6,6 +6,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { ofVersion } = require("./popup_memory");
 
 const MAX_KEEP = 50;
 const safe = (s) => String(s || "_").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 80);
@@ -18,10 +19,10 @@ function write(file, value) {
   fs.renameSync(file + ".tmp", file);
 }
 
-function load(dataDir, workspaceId, slug) {
+function load(dataDir, workspaceId, slug, version) {
   try {
     const got = JSON.parse(fs.readFileSync(fileFor(dataDir, workspaceId, slug), "utf8"));
-    return Array.isArray(got) ? got : [];
+    return ofVersion(Array.isArray(got) ? got : [], version);
   } catch (_) {
     return []; // none yet, or unreadable: the person is asked again, which is safe
   }
@@ -29,9 +30,9 @@ function load(dataDir, workspaceId, slug) {
 
 const has = (list, entry) => (Array.isArray(list) ? list : []).some((e) => same(e, entry));
 
-function remember(dataDir, workspaceId, slug, { step_key, name }) {
-  const kept = load(dataDir, workspaceId, slug).filter((e) => e && e.step_key !== step_key);
-  write(fileFor(dataDir, workspaceId, slug), [{ step_key, name }, ...kept].slice(0, MAX_KEEP));
+function remember(dataDir, workspaceId, slug, { step_key, name }, version) {
+  const kept = load(dataDir, workspaceId, slug, version).filter((e) => e && e.step_key !== step_key);
+  write(fileFor(dataDir, workspaceId, slug), [{ step_key, name, version }, ...kept].slice(0, MAX_KEEP));
 }
 
 /** Delete this computer's copy of skips the admin rejected or rolled back (sent by sync, each with an id).

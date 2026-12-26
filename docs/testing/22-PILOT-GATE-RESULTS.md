@@ -436,3 +436,12 @@ Notes: a popup that opens just before a step that cannot be undone is only met a
 | L2 (new terms popup) | **NOT RUN** | L2 has no passing workflow (PG-25, PG-38). Unrecorded popups were tried on the Run 5b page instead |
 
 Note: a first try of the S4 break, with the cut set up on the whole browser before the run, ended "The page didn't respond in time" at the first step; that was the test harness, not counted.
+
+## Fixes for PG-37 to PG-42, 2026-12-26 (tests only, not retested on the sites)
+
+- **PG-42 fixed (owner's design, 2026-12-26).** A run closes no popup by itself, cookie banners included; only an ad frame from a known ad network is hidden. Every popup nobody recorded or answered is left for a person; nobody there means the run stops and names it. A sign-in popup sends a watched run's page to the app's own login page, and the run carries on after the sign-in.
+- **PG-37 fixed.** Not an older copy: the save itself failed, unnoticed, while the background sync had the file open on Windows. Saving is tried again for 5 s, and a failed save is told to the person. Stuck workflows need "Build again".
+- **PG-38 changed, PG-25 follows from it.** The first judgement was right ("only opens the menu", 0.85). The second question overturned it because the four requests that loaded the panel are POSTs, one to an address with "associations". The question now also says that a form was first seen after the press. The model still decides, so only a rebuild with the real AI can prove it. PG-25's own fix skips steps that cannot be undone on purpose.
+- **PG-39 fixed.** The top announcement was "Change In The Corporate Office Address Of Registrar And Transfer Agent"; the link's name holds that title, and "Transfer" read as a button that transfers. Needs "Build again". The message now gives one reason.
+- **PG-41 not fixed.** A fix was built and withdrawn after review: it could press the button of another row's card, and it took slow menus for hovers. What a safe one needs is in `TODO.md`.
+- **PG-40 and PG-36 not built.** PG-40 needs an owner decision (options in `TODO.md`). PG-36 is not small: pinning the called workflow's exact steps makes every release of it stop its callers until they are built again.

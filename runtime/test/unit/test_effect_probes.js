@@ -261,7 +261,9 @@ test("runPlan: an upload whose only 'accepted' request was background traffic is
 test("runPlan: a popup that did not show up has nothing to prove; one that was closed still has", async () => {
   const run = (present) => {
     const page = livePage([CLEAN, CLEAN, CLEAN]);
-    page.locator = () => ({ count: async () => (present ? 1 : 0), first() { return this; }, click: async () => {} });
+    page.locator = () => ({ count: async () => (present ? 1 : 0), first() { return this; }, click: async () => {},
+      elementHandle: async () => ({ ownerFrame: async () => null, evaluate: async () => null }) // it sits in no popup
+    });
     const step = { type: "try_dismiss", candidates: ["#close"], timeout_ms: 20, intent: "Close the notice", destructive: true,
       validation: { effect: effect({ kind: "save", required_rung: "accepted" }) } };
     return runPlan(page, [step], {}, 0, `slug-dismiss-${present}`, { tracker: tracker() });

@@ -34,6 +34,7 @@ then builds the branch through build_try_dismiss_from_hint below.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Any
@@ -71,24 +72,27 @@ def rename_binding_in_step(step: SkillStep, old: str, new: str) -> None:
         a.expected = rewrite_placeholder(a.expected, old, new)
 
 
-def build_try_dismiss_from_hint(primary_selector: str, container_signal: str) -> dict[str, Any]:
+def popup_fingerprint(said: Any) -> str:
+    """The popup a recorded close was made in, title and text without the numbers in them, as a fingerprint: the words are
+    never shipped. Mirrors runtime/app/dismiss_patterns.js::popupFingerprint. "" when the recording did not see one."""
+    if not isinstance(said, dict) or not (said.get("title") or said.get("message")):
+        return ""
+    words = re.sub(r"[0-9\s]+", "", f"{said.get('title') or ''}|{said.get('message') or ''}")
+    return hashlib.sha256(words.encode("utf-8")).hexdigest()
+
+
+def build_try_dismiss_from_hint(primary_selector: str, popup: str = "") -> dict[str, Any]:
     """The try_dismiss shape a recorder optional_hint converts into.
 
-    Seeds the branch's candidates with the step's own recorded selector plus the
-    recorder's observed container_signal, mirroring the scaffold
-    _new_manual_step builds for a manually-inserted branch step. Returns plain
-    data so both callers can apply it in their own shape — the compiler onto a
-    SkillStep model, the editor onto a saved step dict.
+    Its only candidate is the button the person pressed. The popup's own box is never one: a click on the box lands
+    on whatever is in its middle (owner, 2026-12-26). ``popup`` (popup_fingerprint) says which popup it may close; without
+    it a run closes none and leaves the popup to a person. Returns plain data so both callers can apply it in their own
+    shape — the compiler onto a SkillStep model, the editor onto a saved step dict.
     """
-    seen: set[str] = set()
-    candidates: list[str] = []
-    for c in (str(primary_selector or "").strip(), str(container_signal or "").strip()):
-        if c and c not in seen:
-            seen.add(c)
-            candidates.append(c)
+    button = str(primary_selector or "").strip()
     return {
         "intent": TRY_DISMISS_INTENT,
-        "branch": {"candidates": candidates, "timeout_ms": 3000, "fallback_escape": True},
+        "branch": {"candidates": [button] if button else [], "timeout_ms": 1000, **({"popup": popup} if popup else {})},
         "recovery": no_recovery_block(TRY_DISMISS_INTENT),
     }
 
@@ -138,9 +142,13 @@ def _apply_one(step: SkillStep, kind: str, current: str, proposed: str) -> bool:
         return True
 
     # `suggest_optional` is deliberately not applied (owner, 2026-12-17, EZ-76): the model only suggests, and only the
-    # person's answer to "does it appear every time, or only sometimes?" makes a step optional
-    # (editor/workflow_mutations.py::confirm_optional_interstitial). The recorder's hint stays on the step so that
-    # question is asked (conversation/clarify.py, "popup").
+    # person's answer to "how often should this happen?" makes a step optional
+    # (editor/workflow_mutations.py::confirm_optional_interstitial). The recorder's hint, or this mark on a step the
+    # recorder saw nothing special about, stays on the step so that question is asked (conversation/clarify.py, "popup").
+    if kind == "suggest_optional":
+        if not step.optional_hint and str((step.action or {}).get("action") or "") in ("click", "dblclick"):
+            step.signals.setdefault("semantic", {})["maybe_not_every_time"] = True
+        return False
 
     if kind == "suggest_assertion":
         try:

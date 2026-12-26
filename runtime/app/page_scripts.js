@@ -792,14 +792,6 @@ function neutralPoint() {
 // is offline. Deliberately NOT loose page text: a plain "Required" label is not evidence of a fault.
 // Re-parsed standalone in the page realm like every function here, so it closes over nothing.
 // Returns { offline, alerts: string[], invalid: string[] } (at most 4 of each, 200 chars each).
-// A visible dialog holding something typed and not saved: Escape there asks to throw it away (T-BUG-19, T-BUG-20).
-function typedDialogProbe() {
-  return Array.from(document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]'))
-    .filter((d) => d.getClientRects().length > 0)
-    .some((d) => Array.from(d.querySelectorAll('input:not([type]), input[type="text"], input[type="email"], textarea, [contenteditable="true"]'))
-      .some((el) => String(el.value || el.innerText || "").trim() !== ""));
-}
-
 // `arg.typed`: the values this run put in (never passwords or other secrets). Refusals tied to a box holding one come
 // back apart: `mine` when the page's markup ties them to it (any language counts), `near` when only their place does
 // (plain lines in the box's own wrapper: only their words can count, fault_classify.js).
@@ -1616,50 +1608,116 @@ function firstMouseMove() {
   });
 }
 
-// A dismiss candidate's label, whether it sits in dialog chrome, and the notice around it (its words and buttons).
-// The notice is the outermost box that calls itself a cookie or consent notice, never looking past a dialog and never
-// the whole page; a button with no such box gets its parent. Called via Locator.evaluate(el, dialogSel).
-function dismissLabelInfo(el, dialogSel) {
-  const name = (b) => (b.getAttribute("aria-label") || b.innerText || b.getAttribute("title") || "").trim().slice(0, 120);
-  const noticeSel = '[id*="cookie" i], [class*="cookie" i], [id*="consent" i], [class*="consent" i], [id*="onetrust" i], '
-    + '[id*="cybot" i], [id*="truste" i], [id*="iubenda" i], [id*="qc-cmp" i], [class*="cmplz" i]';
-  let box = null;
-  for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
-    const dialog = n.matches(dialogSel);
-    if (dialog || n.matches(noticeSel)) box = n;
-    if (dialog) break;
-  }
-  if (!box && el.parentElement !== document.body) box = el.parentElement;
-  return {
-    label: name(el),
-    inDialogChrome: !!el.closest(dialogSel),
-    // Long enough for a whole consent text, so a line about terms near its end is read too.
-    noticeText: box ? String(box.innerText || "").replace(/\s+/g, " ").slice(0, 20000) : "",
-    noticeButtons: box ? Array.from(box.querySelectorAll('button, [role="button"]')).filter((b) => b.getClientRects().length).slice(0, 30).map(name) : [],
+// Hides (never presses) the layers that hold nothing but an advert network's own frame. An advert is known by where its
+// frame comes from, never by its words; anything else in the layer (text, a button, another frame) and it is no advert.
+// shortcut: only an open frame with an address is known; add a host when a site shows another network's cover.
+function hideAds(hosts) {
+  const isAd = (frame) => {
+    try {
+      const host = new URL(frame.src).hostname;
+      return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+    } catch (_) { return false; }
   };
+  // An advert's layer: the network's frame and the bare boxes round it, nothing else. A picture, a word, a web component,
+  // anything that can be pressed, or one more box that shows, and it may be the site speaking.
+  const bare = (n) => ["DIV", "SPAN", "INS", "CENTER"].includes(n.tagName) && !n.shadowRoot
+    && !Array.from(n.attributes).some((a) => /^(on|aria-|role$|title$|tabindex$)/i.test(a.name))
+    && window.getComputedStyle(n).backgroundImage === "none"
+    && ["::before", "::after"].every((p) => ["none", "normal", '""'].includes(window.getComputedStyle(n, p).content))
+    && Array.from(n.childNodes).every((t) => t.nodeType !== 3 || !t.nodeValue.trim());
+  const inert = (n) => ["SCRIPT", "STYLE", "NOSCRIPT", "LINK"].includes(n.tagName);
+  const onlyAds = (layer) => [layer, ...layer.querySelectorAll("*")].every((n) => inert(n)
+    || (n.tagName === "IFRAME" ? isAd(n) : bare(n) && Array.from(n.querySelectorAll("iframe")).some(isAd)));
+  let hidden = 0;
+  for (const frame of Array.from(document.querySelectorAll("iframe")).filter(isAd)) {
+    let layer = null;
+    for (let n = frame; n && n !== document.body && n !== document.documentElement && onlyAds(n); n = n.parentElement) {
+      if (window.getComputedStyle(n).position === "fixed") layer = n;
+    }
+    const box = layer && layer.getBoundingClientRect();
+    if (!box || !box.width || !box.height) continue;
+    layer.style.setProperty("display", "none", "important");
+    hidden += 1;
+  }
+  return hidden;
 }
 
-// The one open window (a dialog, modal or tour card) with nothing to fill in, and its buttons, each marked
-// data-conxa-b="<n>" so the caller can press the one it picks. null when there is not exactly one such window.
-function infoDialogProbe(dialogSel) {
+// The popup that lies over `el` (what a step is after), or, without one, over the middle of the page: { title, text,
+// buttons }, marked data-conxa-popup. null when nothing is there but the page, a bar at its top or an empty mask.
+// Without `el` only a box the site calls a dialog counts: any other layer may be the page itself.
+// `own`: the popup `el` (a recorded close button) sits in, instead of one over it.
+function coverProbe(el, own) {
+  const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+  const BUTTON = 'button, [role="button"], input[type="button"], input[type="submit"]'
+    + (own ? ', a:not([href]), a[href^="#"], a[href^="javascript:"], a[class*="btn" i], a[class*="button" i]' : "");
+  const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const out = (n) => n.parentElement || (n.getRootNode() || {}).host;
+  const within = (n, layer) => { for (let p = n; p; p = out(p)) if (p === layer) return true; return false; };
   const shown = (n) => {
     const r = n.getBoundingClientRect(), cs = window.getComputedStyle(n);
     return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none";
   };
-  document.querySelectorAll("[data-conxa-b]").forEach((n) => n.removeAttribute("data-conxa-b")); // marks from an earlier look
-  const all = Array.from(document.querySelectorAll(dialogSel)).filter(shown);
-  const inner = all.filter((d) => !all.some((o) => o !== d && d.contains(o)));
-  if (inner.length !== 1) return null;
-  const box = inner[0];
-  if (Array.from(box.querySelectorAll("input, textarea, select, [contenteditable]")).some((f) => {
-    const t = String(f.type || "").toLowerCase();
-    return t !== "hidden" && shown(f) && f.getAttribute("contenteditable") !== "false";
-  })) return null;
-  const name = (b) => (b.getAttribute("aria-label") || b.innerText || b.getAttribute("title") || b.value || "").trim().slice(0, 120);
-  // A link drawn as a button ("Renew plan") is an action too: counted, it makes the window a choice left to the person.
-  const buttons = Array.from(box.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"], a[href]')).filter(shown);
-  buttons.forEach((b, i) => b.setAttribute("data-conxa-b", String(i)));
-  return { text: String(box.innerText || "").replace(/\s+/g, " ").slice(0, 2000), buttons: buttons.map(name) };
+  const deep = (root, sel) => {
+    const found = Array.from(root.querySelectorAll(sel));
+    for (const n of [root, ...root.querySelectorAll("*")]) if (n.shadowRoot) found.push(...deep(n.shadowRoot, sel));
+    return found;
+  };
+  const over = (x, y, anyLayer) => {
+    let hit = document.elementFromPoint(x, y);
+    while (hit && hit.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    if (!hit || (el && within(hit, el))) return null;
+    let layer = null;
+    for (let n = hit; n && n !== document.body && n !== document.documentElement; n = out(n)) {
+      if (el && within(el, n)) break;
+      if (n.matches(DIALOG)) layer = n;
+      else if (anyLayer && ["fixed", "sticky", "absolute"].includes(window.getComputedStyle(n).position)) layer = n;
+    }
+    return layer;
+  };
+  for (const n of deep(document, "[data-conxa-popup]")) n.removeAttribute("data-conxa-popup");
+  let layer = null;
+  let mask = false;
+  if (own) {
+    // The dialog round it, else the nearest layer; a fixed one round that is the whole popup, unless it holds the page's own
+    // menu or main part.
+    for (let n = out(el); n && n !== document.body && n !== document.documentElement; n = out(n)) {
+      const at = window.getComputedStyle(n).position;
+      const holdsMore = clean(n.innerText) !== clean(el.innerText) || deep(n, "input, iframe").some(shown);
+      const whole = at === "fixed" && holdsMore && !(layer && deep(n, 'main, nav, [role="main"], [role="navigation"]').length);
+      if (whole || n.matches(DIALOG) || (!layer && holdsMore && ["fixed", "sticky", "absolute"].includes(at))) layer = n;
+      if (n.matches(DIALOG)) break;
+    }
+    if (!layer) return null;
+  }
+  const r = el && el.getBoundingClientRect();
+  if (!layer) layer = r ? over(r.left + r.width / 2, r.top + r.height / 2, true) : null;
+  mask = !!layer && !clean(layer.innerText) && !deep(layer, `${BUTTON}, input, iframe`).some(shown);
+  if (!own && (!layer || mask)) {
+    const middle = over(window.innerWidth / 2, window.innerHeight / 2, mask);
+    layer = middle !== layer ? middle : null;
+    layer = layer || (mask ? deep(document, DIALOG).filter((n) => shown(n) && !(el && within(el, n))).pop() : null);
+  }
+  if (!layer || layer.id === "__conxa_handover_banner__") return null;
+  const box = layer.getBoundingClientRect();
+  if (!own && !layer.matches(DIALOG) && box.top <= 0 && box.height > 0 && box.height < 120) return null;
+  const buttons = deep(layer, BUTTON).filter((b) => shown(b) && !(own && b.closest('nav, [role="navigation"]'))).slice(0, 8).map((b) => clean(b.getAttribute("aria-label")) || clean(b.innerText || b.value));
+  const text = clean(layer.innerText);
+  if (!text && !buttons.length && !deep(layer, "input, iframe").some(shown)) return null;
+  layer.setAttribute("data-conxa-popup", "");
+  const inner = layer.matches(DIALOG) ? layer : deep(layer, DIALOG).find(shown) || layer;
+  const by = inner.getAttribute("aria-labelledby") && inner.getRootNode().getElementById(inner.getAttribute("aria-labelledby").split(/\s+/)[0]);
+  const heading = deep(layer, "h1,h2,h3,h4,[role=heading]").find(shown);
+  const title = clean(by && by.textContent) || clean(inner.getAttribute("aria-label")) || clean(heading && heading.textContent);
+  return { title: (title || text).slice(0, 120), text: text.slice(0, 300), ...(own ? { words: text.slice(0, 20000) } : {}), buttons: buttons.filter(Boolean),
+    dialog: inner.matches(DIALOG), fields: deep(layer, 'input:not([type="button"]):not([type="submit"]):not([type="hidden"]), textarea, select').some(shown) };
+}
+
+function holdsButtons(el) {
+  return !!el.querySelector('button, [role="button"], input');
 }
 
 function acceptsMultiple(el) {
@@ -1689,6 +1747,9 @@ function rowSpotFacts(row, spot) {
   const cell = inside.find((a) => a.matches(CELLS)) || row;
   const it = at || el;
   const image = it.querySelector("img[alt]");
+  const around = [];
+  const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) if (!it.contains(texts.currentNode)) around.push(texts.currentNode.nodeValue);
   const words = [it.getAttribute("aria-label"), it.textContent, it.getAttribute("title"), it.getAttribute("value"), image && image.getAttribute("alt")];
   const parts = Array.from(row.children);
   return {
@@ -1698,6 +1759,7 @@ function rowSpotFacts(row, spot) {
     controls: cell.querySelectorAll(CONTROLS).length,
     cells: row.tagName === "TR" ? parts.length : 0,
     control: !!at,
+    around: around.join(" ").replace(/\s+/g, " ").trim(),
     headings: parts.length > 0 && parts.every((c) => c.tagName === "TH" || c.getAttribute("role") === "columnheader"),
   };
 }
@@ -1931,7 +1993,42 @@ function tabName() {
   return window.name;
 }
 
+/** A frame element as the recorder describes it (recorder/session.py): what names it, and where it is. */
+function frameAttrs(el) {
+  const out = {};
+  for (const name of ["id", "data-test-id", "data-selenium-test", "name", "title", "aria-label", "src"]) out[name] = el.getAttribute(name) || "";
+  return out;
+}
+function frameRect(el) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left || 0, y: r.top || 0, w: r.width || 0, h: r.height || 0 };
+}
+
+/** What the popup round `el` says, or null. The recorder has the same function (recorder/bridge.js); change both together. */
+function popupWords(el) {
+  const clean = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const up = (n) => n.parentElement || (n.getRootNode() || {}).host || null;
+  const isDialog = (n) => /^(alert)?dialog$/i.test(n.getAttribute("role") || "") || n.getAttribute("aria-modal") === "true"
+    || (n.tagName === "DIALOG" && n.hasAttribute("open"));
+  let box = null;
+  for (let n = el, depth = 0; n && depth < 10 && !box; n = up(n), depth++) if (isDialog(n)) box = n;
+  for (let n = el; n && !box && n !== document.body && n !== document.documentElement; n = up(n)) {
+    // A close button often floats by itself: its layer is the first one that says more than the button does.
+    if (clean(n.textContent) === clean(el.textContent)) continue;
+    const css = window.getComputedStyle(n);
+    if (["fixed", "sticky"].includes(css.position) || (css.position === "absolute" && Number(css.zIndex) > 0) || /\b(cookie|consent|gdpr|onetrust|truste|banner)\b/i.test(`${n.id || ""} ${n.getAttribute("class") || ""}`)) box = n;
+  }
+  if (!box) return null;
+  const by = box.getAttribute("aria-labelledby") && document.getElementById(box.getAttribute("aria-labelledby").split(/\s+/)[0]);
+  const heading = box.querySelector("h1,h2,h3,h4,[role=heading]");
+  const title = clean(by && by.textContent) || clean(box.getAttribute("aria-label")) || clean(heading && heading.textContent);
+  return { title: title.slice(0, 120), message: clean(box.textContent).slice(0, 300) };
+}
+
 module.exports = {
+  popupWords,
+  frameAttrs,
+  frameRect,
   rowSpotFacts,
   anyBoxHoldsShown,
   rowHeading,
@@ -1971,7 +2068,6 @@ module.exports = {
   pickSignature,
   coveringOwnLabel,
   coveredByOwnControl,
-  infoDialogProbe,
   preStepSignature,
   settleSignature,
   environmentSignature,
@@ -1982,7 +2078,6 @@ module.exports = {
   dialogProbe,
   neutralPoint,
   faultProbe,
-  typedDialogProbe,
   completionProbe,
   INVENTORY_SELECTOR,
   scrollVirtualContainerStep,
@@ -1999,7 +2094,9 @@ module.exports = {
   focusedLabel,
   viewportSize,
   firstMouseMove,
-  dismissLabelInfo,
+  hideAds,
+  holdsButtons,
+  coverProbe,
   acceptsMultiple,
   chosenFileNames,
   elementText,

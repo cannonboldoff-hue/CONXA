@@ -488,7 +488,7 @@ class UnderstandFlowMixin:
     def _pre_compile_answer(self, thread_id: str, card: dict[str, Any], question: dict[str, Any],
                             action: str, body: dict[str, Any], sink: Any) -> dict[str, Any]:
         """Store the answer as a decision (nothing is applied), then ask the next question or compile."""
-        from conxa_compile.conversation import clarify_events, clarify_store, decisions, harness
+        from conxa_compile.conversation import clarify, clarify_events, clarify_store, decisions, harness
         from conxa_core.config import settings
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -528,15 +528,22 @@ class UnderstandFlowMixin:
         if action not in ("choose", "retry"):
             raise _CommandError("card_action_unsupported", f"A question can’t “{action}”.")
         answer = {"choice": body.get("choice")} if body.get("choice") else {"selected": list(body.get("selected") or [])}
-        decisions.record(session_dir, question, answer)
-        picked = set(answer.get("selected") or []) | {answer.get("choice")}
-        receipt = ", ".join(c["label"] for c in question.get("choices") or [] if c.get("id") in picked) or "Noted"
-        if not clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=0):
+        shared = body.get("answers")   # one card about several steps (clarify.one_card): one answer per question
+        members = [clarify_store.get_question(workflow_id, i) for i in card["refs"]["question_ids"]] if shared else [question]
+        answers = shared or [answer]
+        receipts = []
+        for q, a in zip(members, answers):
+            decisions.record(session_dir, q, a)
+            picked = set(a.get("selected") or []) | {a.get("choice")}
+            receipts.append(", ".join(c["label"] for c in q.get("choices") or [] if c.get("id") in picked) or "Noted")
+        receipt = receipts[0] if not shared else clarify.shared_receipt(members, receipts)
+        if not clarify_store.answer_questions(workflow_id, {q["id"]: (a, r) for q, a, r in zip(members, answers, receipts)}, 0):
             why = "Your answer could not be saved here just now. Pick it again."
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why)
             return {"ok": False, "code": "interrupted", "message": why}
-        clarify_store.ledger_set(workflow_id, question, "answered", answer.get("choice") or answer.get("selected"))
-        clarify_events.answered(workflow_id, question, answer)
+        for q, a in zip(members, answers):
+            clarify_store.ledger_set(workflow_id, q, "answered", a.get("choice") or a.get("selected"))
+            clarify_events.answered(workflow_id, q, a)
         harness.update_card(thread_id, card_id, sink=sink, state="answered", receipt=receipt, answer=answer, actions=[],
                             can_reopen=True)
         self._flow_post_next_question(workflow_id, sink)

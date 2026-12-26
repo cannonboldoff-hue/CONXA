@@ -9,6 +9,7 @@ const { noteAccess } = require("./access_refused");
 const agentSignin = require("./agent_signin");
 const popupMemory = require("./popup_memory");
 const stepSkipMemory = require("./step_skip_memory");
+const learnedSteps = require("./learned_steps");
 const { loadInstallId } = require("./install_identity");
 
 // Prefer the host-bridged instance (bootstrap.js sets this) so every layer shares one
@@ -164,6 +165,15 @@ async function _syncCompany(skillPacksDir, workspace_id, log, artifactTasks = nu
       stepSkipMemory.drop(process.env.CONXA_DATA_DIR, workspace_id, s.name, s.forget_skips);
     } catch (e) {
       log(`[sync:warn] ${workspace_id}/${s.name}: could not forget a skipped step — ${e.message}`);
+    }
+  }
+  // And for what a person did by hand.
+  for (const s of delta.skills) {
+    if (!process.env.CONXA_DATA_DIR || !s || !s.name || !s.forget_learned) continue;
+    try {
+      learnedSteps.drop(process.env.CONXA_DATA_DIR, workspace_id, s.name, s.forget_learned);
+    } catch (e) {
+      log(`[sync:warn] ${workspace_id}/${s.name}: could not forget learned steps — ${e.message}`);
     }
   }
   const changed = (delta.skills || []).filter((s) => s.action === "update");

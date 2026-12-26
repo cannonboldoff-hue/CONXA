@@ -33,6 +33,7 @@ const fork = require("./fork");
 const pickMemory = require("./pick_memory");
 const popupMemory = require("./popup_memory");
 const stepSkipMemory = require("./step_skip_memory");
+const learnedSteps = require("./learned_steps");
 const { fingerprintName } = require("./accessible_name");
 const { normLabel } = require("./choice");
 const pageStatus = require("./page_status");
@@ -85,6 +86,7 @@ const {
   watchedTexts,
   watchedAbsents,
   pollNegative,
+  pollPositive,
   countTextAcross,
 } = require("./assertions");
 const {
@@ -120,8 +122,7 @@ const {
 } = require("./uploads");
 const handover = require("./handover");
 const agentSpan = require("./agent_span");
-const { dismissAgentNominated } = require("./dismiss_patterns");
-const learnedDismissals = require("./learned_dismissals");
+const { popupInTheWay, asksToSignIn } = require("./dismiss_patterns");
 
 // checkRetryBudget is exported for server.js's budget enforcement; kept under its
 // own name to make the "budget is checked there, not here" split explicit.
@@ -243,6 +244,7 @@ function stepFailure(step, stepIndex, cause, preShot, warnings) {
       err.faultKind = cause.faultKind;
     }
     if (cause.decisionDialog) err.decisionDialog = cause.decisionDialog;
+    if (cause.signInPopup) err.signInPopup = true;
     if (cause.leftOpenSurface) err.leftOpenSurface = cause.leftOpenSurface;
   }
   return err;
@@ -1016,7 +1018,11 @@ async function waitForPerson(ctx, state, step, i, page) {
     clearTimeout(timer);
     clearInterval(poll);
   }
-  if (winner) { await armed.disarm(); return { winner }; }
+  if (winner) {
+    await armed.disarm();
+    if (armed.notKept()) state.warnings.push(armed.notKept());
+    return { winner, didStep: armed.didStep() };
+  }
   const nested = state.loopDepth > 0 || state.forkDepth > 0;
   if (!nested && !handover.noPark()) return { armed };
   await armed.disarm();
@@ -1071,6 +1077,8 @@ async function executeOneStep(ctx, state, steps, i) {
     if (e && typeof e === "object" && !e.failedPage && frame.page && !(typeof frame.page.isClosed === "function" && frame.page.isClosed())) {
       e.failedPage = frame.page;
     }
+    // `failedAt` is the place in the list the step sits in, a loop's own list too; this is the step of the whole plan.
+    if (e && typeof e === "object" && e.planStep === undefined) e.planStep = state.stepPath[0];
     throw e;
   } finally {
     if (steps[i] && typeof steps[i] === "object") { delete steps[i]._picked_label; delete steps[i]._pick_answer; delete steps[i]._saved_pick; delete steps[i]._element_answer; delete steps[i]._saved_element; delete steps[i]._doubt; }
@@ -1301,6 +1309,16 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     if (await answerBlockingPopup(ctx, state, step, page, i, openedTabOf(ctx, steps, i))) return;
   }
 
+  if (state.inputs.__by_hand_note) { state.warnings.push(state.inputs.__by_hand_note); delete state.inputs.__by_hand_note; }
+
+  // Parked for the person to do this very step (stepDoneByHand), and they did: it is never done again.
+  if (state.inputs[`__handover_did_${i}`] === true) {
+    delete state.inputs[`__handover_did_${i}`];
+    state.warnings.push(`Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} was done by hand.`);
+    Object.assign(state, { hasExecutedStep: true, prevStepType: step.type, prevPage: page });
+    return;
+  }
+
   // A popup the person answered before can show at any time: answer it the same way before this step.
   if (!POPUP_OWNERS.has(step.type)) await applySavedPopup(ctx, state, step, i, page);
 
@@ -1507,48 +1525,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     return;
   }
 
-  // EXEC-30 — agent-nominated overlay dismissal (Tier B closing edge). applyStepOverrides
-  // (handlers.js) stamped this step with _dismiss_selector/_dismiss_escape when the previous
-  // failure response's step_overrides carried a `dismiss` entry for this index. Runs exactly
-  // once — the override only ever lands on the resumed index — BEFORE the step's own action,
-  // never in place of it: whether or not the dismissal actually clicked something, the
-  // recorded step still runs immediately after.
-  if (step._dismiss_selector || step._dismiss_escape) {
-    // The same rule as the Tier 1 ladder (cascade.js): a popup asking for a decision is never
-    // dismissed on anyone's behalf, not even by an agent's nomination. Only a person answers it.
-    const liveDialog = await evalOn(page, pageScripts.dialogProbe).catch(() => null);
-    if (liveDialog && liveDialog !== EVAL_TIMED_OUT && fork.isDecisionDialog(liveDialog)) {
-      appendRecoveryEvent({ event: "overlay_dismiss_rejected", slug: ctx.slug, step_index: i, reason: "decision_dialog" });
-      step._dismiss_rejected = "decision_dialog";
-      delete step._dismiss_selector;
-      delete step._dismiss_escape;
-    }
-  }
   if (state.armedFork && step.type !== "outcome_fork") await handleLateFork(ctx, state, steps, i, step, page);
-  if (step._dismiss_selector || step._dismiss_escape) {
-    if (step._dismiss_escape) {
-      if ((await evalOn(page, pageScripts.typedDialogProbe).catch(() => false)) !== true) await page.keyboard.press("Escape").catch(() => {});
-      appendRecoveryEvent({ event: "tierb_overlay_dismissed", slug: ctx.slug, step_index: i, method: "escape", source: "agent" });
-      ctx.tracker.emit("overlay_dismissed", { si: i, src: "agent" });
-    } else {
-      const result = await dismissAgentNominated(page, step._dismiss_selector).catch(err => ({ ok: false, reason: "error", message: err && err.message }));
-      if (result.ok) {
-        learnedDismissals.record(page.url(), result.selector);
-        appendRecoveryEvent({ event: "tierb_overlay_dismissed", slug: ctx.slug, step_index: i,
-          selector: result.selector, label: result.label, source: "agent" });
-        ctx.tracker.emit("overlay_dismissed", { si: i, src: "agent" });
-      } else {
-        appendRecoveryEvent({ event: "overlay_dismiss_rejected", slug: ctx.slug, step_index: i, reason: result.reason });
-        ctx.tracker.emit("overlay_dismiss_rejected", { si: i, why: result.reason });
-        // Ride along on the step object (already carried forward as err.failedStep on a
-        // later failure) so the next failure response can explain the refusal — no new
-        // plumbing through stepFailure needed.
-        step._dismiss_rejected = result.reason;
-      }
-    }
-    await page.waitForTimeout(150).catch(() => {}); // let the DOM settle before the real attempt
-  }
-
   // The page must still be the size the workflow was recorded at: a step on a drifted page (zoomed,
   // clipped) would click the wrong place or find nothing. The host panel repairs it; if it can't, stop.
   const geometry = await checkGeometry(page, ctx);
@@ -1663,6 +1640,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     if (step.type === "try_dismiss" && io.nothingToClose) {
       // "Close it if it shows up", and it did not: nothing was pressed, so "the app accepted the request" can never come
       // (PG-24). Its other checks (the box is gone) were read above. A popup that was closed is proven as always.
+      state.notShown = [...asArray(state.notShown).filter((late) => late.step !== step), { step, page }]; // it may show later (closeLate)
+      if (io.otherPopup) state.warnings.push(`A popup ("${io.otherPopup}") was left open: it is not the one that was closed while recording.`);
       if (completion.notebook) closeNotebook(ctx, completion.notebook);
       await proveStep(ctx, state, { ...step, destructive: false, validation: { ...asObject(step.validation), effect: null } }, i, { verify: verdict });
     } else {
@@ -1759,7 +1738,11 @@ async function runStepFrame(ctx, state, steps, i, frame) {
   // fix — running it anyway just burns ~10s against a login page before server.js's own
   // isAuthFailure check (which triggers the re-auth window) gets a turn. Skip straight to
   // stepFailure so that check runs immediately.
-  if (await isAuthFailure(page, steps, step)) {
+  // A popup asking for the same thing is one too: the run goes to the site's own login page (server.js), never the popup.
+  const signIn = await signInPopup(ctx, state, steps, step, page);
+  if (signIn || await isAuthFailure(page, steps, step)) {
+    if (signIn) Object.assign(primaryErr, { signInPopup: true, decisionDialog: { title: signIn.title, buttons: signIn.buttons } });
+    if (primaryErr.mayHaveActed || primaryErr.verifyFail) primaryErr.actionMayHaveTakenEffect = true;
     ctx.tracker.emit("step_fail", { si: i, fc: "auth_failure" });
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
   }
@@ -1926,15 +1909,29 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     }
     if (primaryErr.resolveMiss && !guard.acted && !mayHaveActed && !primaryErr.decisionDialog
         && await missingStepSkipped(ctx, state, step, page, i, nextStep)) return;
+    if (primaryErr.resolveMiss && !guard.acted && !mayHaveActed && !primaryErr.decisionDialog && await stepDoneByHand(ctx, state, step, i, page)) {
+      state.hasExecutedStep = true;
+      state.prevStepType = step.type;
+      state.prevPage = page;
+      return;
+    }
     if (primaryErr.decisionDialog) {
       emitAppObs(ctx.tracker, i, safePageUrl(page), primaryErr.decisionDialog.title, primaryErr.decisionDialog.buttons, false);
+      // "Close it if it shows up", and it shows only now: done as recorded, then this step again, once.
+      if (!guard.acted && !mayHaveActed && !frame.lateClosed && await closeLate(ctx, state, i, page)) {
+        frame.lateClosed = true;
+        return runStepFrame(ctx, state, steps, i, frame);
+      }
       const pressedAndSent = guard.acted && guard.sent(); // both ways on from here do the step again (PG-29)
       // The popup showed after this step began: answer it as saved, then do the step again, once.
-      if (!pressedAndSent && !frame.popupRetried && step.destructive !== true && await applySavedPopup(ctx, state, step, i, page)) {
+      if (!pressedAndSent && !frame.popupRetried && step.destructive !== true && await applySavedPopup(ctx, state, step, i, page, primaryErr.decisionDialog)) {
         frame.popupRetried = true;
         return runStepFrame(ctx, state, steps, i, frame);
       }
       if (!pressedAndSent) await askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, stateBaseline);
+      if (!guard.acted && !mayHaveActed && await popupHandedOver(ctx, state, step, page, i, primaryErr.decisionDialog, frame)) {
+        return runStepFrame(ctx, state, steps, i, frame);
+      }
     }
     ctx.tracker.emit("step_fail", { si: i, fc: mapErrorToCode(primaryErr) });
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
@@ -2488,7 +2485,7 @@ async function runVariantBranchStep(ctx, state, step, page, i) {
 // one of the popup's own visible buttons, deciding from the user's goal and asking the user when unsure.
 // Never offered when any button looks irreversible (delete, pay, send, publish...), never inside a
 // loop or an option body (a pause there has no cursor to resume from), never in a dry run: those stop.
-function agentPopupPause(ctx, state, step, page, i, probe, { acted = false, known = false, baseline = null } = {}) {
+function agentPopupPause(ctx, state, step, page, i, probe, { acted = false, known = false, baseline = null, personOnly = false } = {}) {
   const title = (probe && probe.title) || "a popup";
   const stop = (why) => {
     ctx.tracker.emit("fork_decided", { si: i, st: "unknown", mode: "stop", src: "agent_gate" });
@@ -2521,11 +2518,12 @@ function agentPopupPause(ctx, state, step, page, i, probe, { acted = false, know
       unknown: true,
       knownFromMap: !!known,
       agent: true,
+      ...(personOnly ? { personOnly: true } : {}), // a notice or a form in the way: no model closes it, only a person
       acted: !!acted,
       ...(probe && probe.native ? { native: true } : {}), // the page's own OK/Cancel box: answered by run.js, not clicked
       ...(probe && probe.shim ? { shim: true } : {}), // refused in the page (armBoxShim): OK runs the step again with OK armed
       // The popup's text boxes the person may type into, and what identifies it, so the answer can be kept.
-      ...(probe && !probe.native ? { fields: asArray(probe.fields), signature: popupMemory.signatureOf(probe) } : {}),
+      ...(probe && !probe.native ? { fields: asArray(probe.fields), signature: popupMemory.signatureOf(probe), stepKey: stepKeyOf(step, i) } : {}),
       stepIntent: step.intent || step.type || "",
       choices,
     },
@@ -2582,17 +2580,18 @@ function skipMissingStep(ctx, state, step, i, why = "") {
 }
 
 // A click whose button is not there (a banner that does not always show), when the next step's own element is on the
-// page. A step a person already said to skip is skipped, a scheduled run too; otherwise a watched run asks, and every
+// page. A step the author said may be missing, or a person already said to skip, is skipped, a scheduled run too; otherwise a watched run asks, and every
 // other run fails as before. Never a step that cannot be undone, never in a loop or a dry run (owner, 2026-12-11).
 // Returns true when the step was skipped; throws the pause when it asks.
 async function missingStepSkipped(ctx, state, step, page, i, next) {
   const entry = await skippableStep(ctx, state, step, page, i, next);
   if (!entry) return false;
-  if (stepSkipMemory.has(ctx.stepSkips, entry)) {
+  if (step.may_be_missing === true || stepSkipMemory.has(ctx.stepSkips, entry)) {
     skipMissingStep(ctx, state, step, i);
     return true;
   }
   if (!mayAskPerson(ctx, state, step)) return false;
+  if (learnedSteps.forStep(ctx.learned, stepKeyOf(step, i))) return false; // the person already showed what to do instead
   ctx.tracker.emit("fork_paused", { si: i, st: "skip", src: "missing" });
   appendRecoveryEvent({ event: "fork_decision", slug: ctx.slug, step_index: i, mode: "pause", reason: "step_missing", source: "missing" });
   throw Object.assign(new Error("fork_pause"), {
@@ -2686,12 +2685,121 @@ function askWhichElement(ctx, state, step, page, i, doubt, maySkip = false) {
 async function askAboutBlockingPopup(ctx, state, step, page, i, primaryErr, baseline = null) {
   if (!ctx.answerPopups || step.destructive === true) return;
   const blocking = await observeDialog(page, ctx);
-  if (blocking && fork.isAskablePopup(blocking)) {
+  if (!blocking) return;
+  if (primaryErr.unknownOverlay) {
+    // Asked by its buttons only when it is the popup in the way, and all of them may be answered so. Else handed over.
+    if ((primaryErr.decisionDialog || {}).password) return; // also one in a frame, which `blocking` cannot see
+    const labels = fork.probeLabelsRaw(blocking);
+    if (labels.join("|") !== asArray((primaryErr.decisionDialog || {}).buttons).join("|")) return;
+    if (labels.some(fork.isIrreversibleLabel) && mayHandOver(ctx, state, step)) return;
+  }
+  if (fork.isAskablePopup(blocking) || (primaryErr.unknownOverlay && fork.answeredByButtons(blocking))) {
     // A step the popup made fail is done again after the answer. Only a popup left open by a step that already
     // passed (`leftBehind`) is re-checked without repeating it.
-    agentPopupPause(ctx, state, step, page, i, blocking, { acted: !!primaryErr.leftBehind, baseline });
+    agentPopupPause(ctx, state, step, page, i, blocking, { acted: !!primaryErr.leftBehind, baseline, personOnly: !fork.isDecisionDialog(blocking) });
   }
 }
+
+// The person did something on the page, or it was done again from memory. The plan does not show what it was, so a run
+// that needs a new sign-in never starts over after it: it could be done twice (server.js). Holds the ids of the learned
+// steps done so far; it travels with the inputs over every pause, so none that cannot be undone is done again after one.
+const byHandNow = (state, id) => { state.inputs.__by_hand = [...asArray(state.inputs.__by_hand), ...(id ? [id] : [])]; };
+
+const mayHandOver = (ctx, state, step) => !!ctx.context && (ctx.hostOwned || ctx.watch !== false) && mayAskPerson(ctx, state, step);
+
+// An earlier "close it if it shows up" step that found nothing at its own place: is its popup the one there now?
+async function closeLate(ctx, state, i, page) {
+  if (ctx.dryRun) return false;
+  for (const late of asArray(state.notShown).filter((one) => one.page === page)) {
+    const io = { downloadQueue: ctx.downloadQueue, dialogQueue: ctx.dialogQueue, runKeep: state };
+    await executeStep(page, { ...late.step, timeout_ms: 1000 }, state.inputs, io).catch(() => { io.nothingToClose = true; });
+    if (io.nothingToClose) continue;
+    state.notShown = state.notShown.filter((one) => one !== late);
+    appendRecoveryEvent({ event: "late_popup_closed", slug: ctx.slug, step_index: i });
+    return true;
+  }
+  return false;
+}
+
+// A popup its buttons cannot answer for the person (a form, one the site did not mark, one that pays or deletes): the
+// person deals with it on the page and clicks Done, once per step. True when they did and the step may be tried again.
+async function popupHandedOver(ctx, state, step, page, i, popup, frame) {
+  const doneKey = `__handover_done_${i}`; // set when the run was parked for this and came back (server.js)
+  const before = frame.popupHandled || Object.prototype.hasOwnProperty.call(state.inputs, doneKey);
+  delete state.inputs[doneKey];
+  if (before || !mayHandOver(ctx, state, step)) return false;
+  frame.popupHandled = true;
+  const signature = popupMemory.signatureOf(await observeDialog(page, ctx) || popup);
+  const asked = { ...step, type: "handover", message: `A popup${popup.title ? ` ("${popup.title}")` : ""} is in the way. Answer or close it, then click Done.`,
+    learn: signature.button_labels.length ? {
+      isStep: (payload) => pressedStep(step, payload, signature.button_labels),
+      signature, step_key: stepKeyOf(step, i), ask: "What should happen when this popup shows up again?",
+      choices: [{ id: "once", label: "Just once" }, { id: "sometimes", label: "Sometimes: do the same if it shows up" }, { id: "always", label: "Every time: wait for it" }],
+      gone: async () => {
+        const now = await observeDialog(page, ctx) || await popupInTheWay(page, step, state.inputs).catch(() => null);
+        return !now || !popupMemory.samePopup(popupMemory.signatureOf(now), signature);
+      },
+    } : null };
+  const waited = await waitForPerson(ctx, state, asked, i, page);
+  if (!waited.winner) throw Object.assign(new Error("handover_pause"), { handoverPause: true, stepIndex: i, step: asked, page, armed: waited.armed, dryRun: ctx.dryRun });
+  byHandNow(state);
+  ctx.tracker.emit("handover_resumed", { si: i, via: waited.winner, inCall: true, reason: "popup" });
+  if (waited.didStep) state.inputs[`__handover_did_${i}`] = true; // the step was done by hand too: never done again
+  return true;
+}
+
+// Did the person press this step's own element, not the popup's (`buttons`: what those are called), while the page was theirs?
+function pressedStep(step, payload, buttons) {
+  const name = normLabel(fingerprintName(asObject(asObject(step.identity_bundle).fingerprint)));
+  const target = asObject(payload.target);
+  return !!name && payload.action.action === step.type
+    && !payload.dialog_ref && !(payload.popup_seen && buttons.some((b) => normLabel(b) === name))
+    && [target.inner_text, target.aria_label, target.label_text, target.value_label].some((n) => normLabel(n) === name);
+}
+
+const POPUP_WAIT_MS = 4000;
+const stepKeyOf = (step, i) => String(step.source_step_key || i);
+
+// Do again what a person did by hand on an earlier run, as full steps on this step's own tab. Something that cannot be
+// undone is done at most once in a run, whatever shows up again. True when it was done.
+async function runLearned(ctx, state, step, i, page, entry, popup) {
+  const risky = entry.steps.some((s) => s.destructive === true);
+  if (ctx.dryRun || state.loopDepth > 0 || state.forkDepth > 0 || (risky && asArray(state.inputs.__by_hand).includes(entry.id))) return false;
+  byHandNow(state, entry.id);
+  const title = popup ? popup.title || "a popup" : step.intent || `step ${i + 1}`;
+  appendRecoveryEvent({ event: "learned_steps", slug: ctx.slug, step_index: i, count: entry.steps.length });
+  // The person said yes to doing it without asking, so a test's own pause does not stop inside it.
+  const own = structuredClone(entry.steps).map((s) => ({ ...s, tab: step.tab, ...(s.destructive ? { run_without_asking: true } : {}) }));
+  state.forkDepth = (state.forkDepth || 0) + 1;
+  try {
+    for (let j = 0; j < own.length; j++) await executeOneStep(ctx, state, own, j);
+  } finally {
+    state.forkDepth -= 1;
+  }
+  if (popup && await observeDialog(page, ctx)) await confirmForkDialogClosed(ctx, state, step, page, i, fork.surfaceSignature(popup), title, "what you did before");
+  state.warnings.push(popup ? `The "${title}" popup was dealt with the way it was done by hand before.`
+    : `Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} was done the way it was done by hand before: the page is not as recorded.`);
+  return true;
+}
+
+// The page is not as recorded: this step's own element is nowhere. Done by hand on an earlier run, it is done that way
+// again; otherwise the watching person does it, once. True when the step was done. Never a step that cannot be undone.
+async function stepDoneByHand(ctx, state, step, i, page) {
+  if (step.destructive === true || !BY_HAND.has(step.type)) return false;
+  const entry = learnedSteps.forStep(ctx.learned, stepKeyOf(step, i));
+  if (entry && await runLearned(ctx, state, step, i, page, entry, null)) return true;
+  if (!ctx.keepLearned || !mayHandOver(ctx, state, step)) return false;
+  const asked = { ...step, type: "handover", byHand: true, message: `This page is not as it was recorded, so ${step.intent ? `"${step.intent}"` : `step ${i + 1}`} can't be done. Do that one step yourself, then click Done.`,
+    learn: { signature: null, step_key: stepKeyOf(step, i), ask: "What should happen the next time this is missing?",
+      choices: [{ id: "once", label: "Just once: ask me again" }, { id: "always", label: "Every time: do what I did" }], gone: async () => true } };
+  const waited = await waitForPerson(ctx, state, asked, i, page);
+  if (!waited.winner) throw Object.assign(new Error("handover_pause"), { handoverPause: true, stepIndex: i, step: asked, page, armed: waited.armed, dryRun: ctx.dryRun });
+  byHandNow(state);
+  ctx.tracker.emit("handover_resumed", { si: i, via: waited.winner, inCall: true, reason: "page_differs" });
+  state.warnings.push(`Step ${i + 1}${step.intent ? ` (${step.intent})` : ""} was done by hand.`);
+  return true;
+}
+const BY_HAND = new Set(["click", "dblclick", "type", "fill", "select", "select_option", "set_radio", "set_checkbox", "check", "uncheck"]);
 
 const DIALOG_SELECTOR = 'dialog[open], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
 
@@ -2708,9 +2816,17 @@ async function fillPopupFields(page, probe, fills) {
 
 // A popup the person answered on an earlier run (popup_memory.js, or the workflow's own popup_answers): type what they
 // typed and press what they pressed. Needs nobody watching. Returns true when the popup was answered.
-async function applySavedPopup(ctx, state, step, i, page) {
-  if (!ctx.popupAnswers || !ctx.popupAnswers.length) return false;
-  const probe = await observeDialog(page, ctx);
+async function applySavedPopup(ctx, state, step, i, page, popup = null) {
+  const have = [...asArray(ctx.popupAnswers), ...asArray(ctx.learned)];
+  if (!have.length) return false;
+  let probe = await observeDialog(page, ctx);
+  // "Every time": this popup belongs before this step, so give it a few seconds to show. Missing, the step goes ahead.
+  const due = have.filter((a) => a.signature && a.often === "always" && a.step_key === stepKeyOf(step, i));
+  if (!popup && !probe && due.length && !ctx.dryRun) {
+    await pollPositive(async () => !!(probe = await observeDialog(page, ctx)), POPUP_WAIT_MS).catch(() => {});
+  }
+  const byHand = learnedSteps.forPopup(ctx.learned, popupMemory.signatureOf(probe || popup || {}));
+  if (byHand) return runLearned(ctx, state, step, i, page, byHand, probe || popup);
   const saved = popupMemory.match(ctx.popupAnswers, probe);
   if (!saved) return false;
   const title = probe.title || "a popup";
@@ -3106,7 +3222,7 @@ async function runForkAnswer(ctx, state, step, page, i, states, choice) {
   await confirmForkDialogClosed(ctx, state, step, page, i, fork.surfaceSignature(probe), title, choice);
 }
 
-async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans, savedPicks, popupAnswers, stepSkips } = {}) {
+async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPhase, cancelCheck, deadlineAt, scheduled, tracker, downloadQueue, dialogQueue, structuralFingerprint, environmentFingerprint, watch, runId, hostOwned, hostRunId, dataDir, dryRun, isResume, context, guard, stopBefore, resumeLoop, appKnowledge: knowledge, callees, answerPopups, agentSpans, savedPicks, popupAnswers, stepSkips, learned, keepLearned } = {}) {
   // BUILD-26 stage (f): threaded into recoverStep -> cascade.js's dismiss-overlay remedy, which
   // is the one place the runtime captures an unexpected overlay's identity even on a run that
   // ultimately passes. Optional — omitted (e.g. a Studio caller that predates this) simply
@@ -3256,6 +3372,8 @@ async function runPlan(startPage, steps, inputs, startFrom, slug, { onStep, onPh
     callStack: [slug],
     savedPicks: savedPicks || null, // pick_memory.js: options a person chose on earlier runs
     popupAnswers: popupAnswers || null, // popup_memory.js: how a person answered popups nobody recorded
+    learned: learned || null, // learned_steps.js: what a person did by hand on an earlier run
+    keepLearned: keepLearned || null,
     stepSkips: stepSkips || null, // step_skip_memory.js: steps a person said to skip when they are not on the page
     answerPopups: answerPopups === true, // EXEC-49: an MCP client may be asked about an unrecorded question popup
     // BUILD-110 (1): the boxes a later send re-reads.
@@ -3512,10 +3630,36 @@ async function isAuthFailure(page, steps, step = null) {
   // when no step of this plan types into one, so a workflow that signs in on its own is never read as expired.
   if (!hop && planTypesPassword(steps)) return false;
   try {
-    return (await countOn(page.locator(hop ? "input[type=password]" : "input[type=password]:visible"))) > 0;
+    if (!((await countOn(page.locator(hop ? "input[type=password]" : "input[type=password]:visible"))) > 0)) return false;
+    // A popup's password box that approves one action (a payment) says nothing about the sign-in.
+    const popup = hop ? null : await popupInTheWay(page, step || {}, {});
+    return !(popup && popup.password && !asksToSignIn(popup));
   } catch (_) {
     return false; // can't tell: an address alone is not proof the session died
   }
+}
+
+// The popup asking the person to sign in again that stopped this step, or null. Not when the workflow signs in by itself,
+// nor when the person answered this popup before (that answer is used instead).
+async function signInPopup(ctx, state, steps, step, page) {
+  if (planTypesPassword(steps)) return null;
+  const popup = await popupInTheWay(page, step, state.inputs);
+  if (!asksToSignIn(popup)) return null;
+  return ctx.popupAnswers && popupMemory.match(ctx.popupAnswers, await observeDialog(page, ctx)) ? null : popup;
+}
+
+// The same address, its query (often the record) included. Only a slash at the end of the path makes no difference.
+function sameAddress(a, b) {
+  const whole = (u) => { const { origin, pathname, search, hash } = new URL(u); return origin + pathname.replace(/\/$/, "") + search + hash; };
+  try { return whole(a) === whole(b); } catch (_) { return false; }
+}
+
+// After a sign-in on the login page, can the run open the stopped page's address again and go on at step `i`? Only when
+// nothing before it did more than open that very address and look: a click or another address may have set something the
+// site keeps for the old sign-in (the chosen client), and anything typed is gone.
+function addressHoldsTheStep(steps, i, page, inputs) {
+  return steps.slice(0, i).every((s) => ["wait", "wait_until", "scroll", "extract", "screenshot"].includes(s.type)
+    || (s.type === "navigate" && sameAddress(interpolate(String(s.url || ""), inputs || {}), page.url())));
 }
 
 // Does any step of this plan (nested bodies included) act on a password box, as recorded?
@@ -3527,6 +3671,8 @@ function planTypesPassword(steps) {
 }
 
 module.exports = {
+  addressHoldsTheStep,
+  sameAddress,
   requestOnlyWeak, // exported for tests only
   waitForPageToAnswer,
   spanBeforeIrreversible,

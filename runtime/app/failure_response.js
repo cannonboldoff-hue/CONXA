@@ -236,28 +236,18 @@ async function gatherInventory(page, err, deps) {
   return { inventory: Array.isArray(inventory) ? inventory : null, overlay };
 }
 
-// EXEC-30 — say the overlay is there, and how to clear it. Only emitted when the live probe
+// EXEC-30 — say the overlay is there, and that only a person deals with it. Only emitted when the live probe
 // actually found one. Distinct from frameNotFoundNoteText/overrideNoteText but same shape:
 // appended into `notes`.
-function overlayNoteText(overlay, resumeKey) {
+function overlayNoteText(overlay) {
   if (!overlay) return "";
   const label = overlay.text ? ` ("${overlay.text.slice(0, 80)}")` : "";
   return `\n\nNote: something is currently covering the page${label} — rows tagged [overlay] in ` +
-    `the ranked element list below belong to it. If this looks like an incidental popup (a promo, ` +
-    `a consent banner, a permission prompt) rather than something the recorded workflow expects, ` +
-    `you may dismiss it before retrying: add "dismiss": { "candidate_index": <index> } (or ` +
-    `{ "selector": "…" }, or { "escape": true }) inside step_overrides["${resumeKey}"], alongside ` +
-    `or instead of a target override. Only nominate a close/cancel/skip/dismiss control — never ` +
-    `accept/confirm/agree/submit/delete/pay/subscribe or any other commit-style control; the ` +
-    `runtime refuses those regardless. If the overlay is asking you to commit to something ` +
-    `(confirm, accept, pay, delete) rather than merely blocking the view, it is not incidental — ` +
-    `do not dismiss it, stop and tell the user instead. A popup that offers several buttons to ` +
-    `choose between (for example Replace / Keep both / Cancel) is always such a decision: the ` +
-    `runtime will not dismiss it even if you nominate it, so ask the user which button to press.`;
+    `the ranked element list below belong to it. The runtime closes no popup by itself: ` +
+    `do not nominate any of its controls. Tell the user what it says, so they can deal ` +
+    `with it and run again.`;
 }
 
-// EXEC-30 — the PREVIOUS round's dismiss nomination was refused. Tell the agent why, the same
-// way overrideNoteText explains a rejected target pick, so it doesn't just repeat the mistake.
 // EXEC-49 P5 (G8): lets the agent say "this is not a moved element" instead of guessing a candidate.
 // Caution-only on the runtime side: a verdict ends the run with the agent's reason.
 function verdictNoteText() {
@@ -265,22 +255,6 @@ function verdictNoteText() {
     `changed so this step no longer makes sense, do NOT pick an element. Answer with ` +
     `step_overrides: { "<index>": { "verdict": { "kind": "fault" | "decision" | "drift", "why": "<one sentence for the user>" } } } ` +
     `and the run will stop with your reason.`;
-}
-
-function dismissRejectedNoteText(err) {
-  const reason = err && err.failedStep && err.failedStep._dismiss_rejected;
-  if (!reason) return "";
-  if (reason === "no-match") {
-    return `\n\nYour previous dismiss nomination matched no element on the current page — the ` +
-      `overlay may have already closed, or the selector/index was stale. Check the current ` +
-      `[overlay] rows before nominating again.`;
-  }
-  if (reason === "unsafe-label") {
-    return `\n\nYour previous dismiss nomination was refused: its label reads as a commit action ` +
-      `(accept/confirm/submit/delete/etc.), not an incidental dismissal, so the runtime would not ` +
-      `click it. Only nominate a close/cancel/skip-style control.`;
-  }
-  return `\n\nYour previous dismiss nomination could not be applied (${reason}).`;
 }
 
 // Secondary, and only when it actually differs from the current one: the inventory at the
@@ -683,7 +657,7 @@ async function buildFailureResponse(page, err, resolvedEntry, runTracker, steps,
 
   const contextSections = buildContextSections(err, steps, failedAt, viewport, scrollY, stepAssertions);
   const notes = `${frameNotFoundNoteText(err)}${overrideNoteText(err)}` +
-    `${overlayNoteText(overlay, resumeKey)}${dismissRejectedNoteText(err)}${verdictNoteText()}`;
+    `${overlayNoteText(overlay)}${verdictNoteText()}`;
 
   const earlyDiffers = earlySnapshotDiffers(err, currentInventory);
 
@@ -777,7 +751,6 @@ module.exports = {
   phaseHintBlock,
   gatherInventory,
   overlayNoteText,
-  dismissRejectedNoteText,
   _writeStudioEvidence,
   failureKind,
   inputRefs,

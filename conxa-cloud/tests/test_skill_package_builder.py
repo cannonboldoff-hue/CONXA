@@ -210,11 +210,6 @@ class TestBranchStepSerialization:
         assert out["candidates"] == ["#accept-cookies", ".cookie .accept"]
         assert out["timeout_ms"] == 800
 
-    def test_try_dismiss_carries_fallback_escape_false(self):
-        step = {"action": "try_dismiss", "branch": {"candidates": ["#x"], "fallback_escape": False}}
-        out = _saved_step_to_execution_step(step)
-        assert out["fallback_escape"] is False
-
     def test_try_dismiss_dropped_when_no_candidates(self):
         assert _saved_step_to_execution_step({"action": "try_dismiss", "branch": {}}) is None
 
@@ -435,14 +430,14 @@ class TestBranchStepSerialization:
         doc = confirm_optional_interstitial(doc, 0)
         step = doc["skills"][0]["steps"][0]
         assert step["action"]["action"] == "try_dismiss"
-        assert step["branch"]["candidates"] == [".gdpr-consent button", '[role="dialog"]']
+        assert step["branch"]["candidates"] == [".gdpr-consent button"]
         assert step["optional_hint"] is None  # consumed by confirmation
 
         saved_step = dict(step)
         saved_step["action"] = step["action"]["action"]
         out = _saved_step_to_execution_step(saved_step)
         assert out["type"] == "try_dismiss"
-        assert out["candidates"] == [".gdpr-consent button", '[role="dialog"]']
+        assert out["candidates"] == [".gdpr-consent button"]
 
     def test_confirm_optional_interstitial_rejects_step_without_hint(self):
         import sys

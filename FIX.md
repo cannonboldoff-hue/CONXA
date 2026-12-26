@@ -2,6 +2,58 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa closes only the popup you showed it — 2026-12-26**
+A step that closes a popup could press the same button on a different popup, such as a warning that a return was not filed. Now it first checks that it is the popup you closed while recording. Any other popup is left open and named. Workflows made before today need "Build again" before they close popups by themselves.
+— 2026-12-26
+
+**What you do by hand is remembered more carefully — 2026-12-26**
+Codes and card details typed by hand are never kept. What a page shows, such as client names, is not sent to your admin. If you did the step yourself, Conxa does not press it a second time, and it tells you when it could not remember what you did.
+— 2026-12-26
+
+**Typing "once" now means just once — 2026-12-26**
+Answering "once" in words was read as "every time". It now means just once. When several steps are asked about together, naming one step no longer changes the answer for the others; say "only Send" to pick just that one.
+— 2026-12-26
+
+**Conxa never closes a popup by itself — 2026-12-26**
+A popup asking for a password was once closed by the run itself, and the run still said Done. Conxa no longer closes any popup on its own, cookie banners included; it only hides adverts from known advert companies. If you are watching, you decide. If nobody is watching, the run stops and tells you which popup is open.
+
+— 2026-12-26
+
+**You choose: just once, sometimes, or every time — 2026-12-26**
+When you record a popup, Conxa asks how often it should be handled. "Sometimes" means only when it shows up, and "Every time" means wait a few seconds for it and then carry on. If a normal step is missing, Conxa carries on only when it can see the next step is ready, so a task does not quietly go wrong. Checked with tests only, not yet in the app.
+
+— 2026-12-26
+
+**One question instead of the same one three times — 2026-12-26**
+Conxa used to ask "can this be undone?" again for every step it was unsure about. Now it is one list. The steps it doubts are already ticked, and each line names the page and the button.
+
+— 2026-12-26
+
+**What you do by hand in a run is remembered — 2026-12-26**
+If something new appears while you watch a run, you deal with it on the page and press Done. Conxa records what you did the same way it records a new task, asks how often it should happen, and does it for you next time. Passwords and codes are never kept, and others get it only after your admin says yes. Checked with tests only, not yet in the app.
+
+— 2026-12-26
+
+**When a site asks you to sign in again, you get its real sign-in page — 2026-12-26**
+If a "please sign in again" popup appears during a run you are watching, Conxa opens the site's own sign-in page. You sign in there, and Conxa sees it and carries on where it stopped. If it cannot carry on there, it starts again, but only if nothing that cannot be undone was already done; otherwise it stops and tells you. A send or pay button is never pressed twice because of this. Checked with tests only, not yet in the app.
+
+— 2026-12-26
+
+**Your answer to a question is no longer lost — 2026-12-26**
+Sometimes you answered a question, the answer was used, and Conxa still said one question needed you, with nothing left to answer. This happened when the file with your answers was busy for a moment while being saved. Conxa now tries again, and tells you if it could not save. A workflow that is already stuck needs "Build again" once.
+
+— 2026-12-26
+
+**The first row works when its title has a word like Transfer — 2026-12-26**
+With "Always the first row", a run stopped when the newest item was called something like "Change of Transfer Agent", because Conxa took "Transfer" for what the button does. It now tells the title of the item from the words of the button. A button that itself says delete, send or pay still stops the run. If a run does stop here, the message now gives one reason. Build the workflow again to use this.
+
+— 2026-12-26
+
+**A button that only opens a form is less likely to need a yes — 2026-12-26**
+An Add button that only opened a form was marked as something that cannot be undone, because the page loaded its lists right after the press. Conxa now also tells the AI, while building, that a form opened after the press. If the AI is not sure, you are still asked. Not yet tried with the real AI or on the real site.
+
+— 2026-12-26
+
 **The practice demos pass their own test — 2026-12-26**
 A practice demo could fail its test even though the screen showed the reply was sent, because Conxa mistook the website's own background chatter for the send. Practice now ignores that chatter, names drop-down boxes by their label only, and no longer warns that made-up data was really changed. A new user can finish the practice without a false failure.
 — 2026-12-26

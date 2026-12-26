@@ -243,6 +243,13 @@ function isAskablePopup(probe) {
   return !CONSENT_RE.test([probe.title, probe.text, ...labels].join(" "));
 }
 
+/** A popup in a step's way that its own buttons can answer, so the answer can be kept for later runs: at least one named
+ * button, at most three named boxes to type in, no password, not a tray that only shows progress. */
+function answeredByButtons(probe) {
+  return !!probe && !probe.native && !probe.hasPassword && !probe.otherFields && !isProgressSurface(probe)
+    && asArray(probe.fields).length <= 3 && probeLabelsRaw(probe).length > 0;
+}
+
 /** Words that say a press removes, changes, sends or pays. Mirrors popup_answers.py::is_risky_label. */
 const risky = (s) => isIrreversibleLabel(s) || CONSEQUENTIAL_RE.test(String(s));
 
@@ -356,6 +363,7 @@ function pauseChoices(state, probe) {
 module.exports = {
   isDecisionDialog,
   isAskablePopup,
+  answeredByButtons,
   mayReplay,
   isProgressSurface,
   blocksPage,

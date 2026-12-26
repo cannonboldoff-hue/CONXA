@@ -42,7 +42,7 @@ test("a click is aimed at the paragraph, not at the placeholder that takes no cl
   }
 });
 
-test("the dismiss ladder never presses Escape over a dialog holding unsaved typing", async () => {
+test("the recovery ladder never presses Escape over a popup", async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
@@ -52,10 +52,10 @@ test("the dismiss ladder never presses Escape over a dialog holding unsaved typi
     const run = () => layer1Ladder(page, { type: "click", selector: "#b" }, {}, "s", 0, "#b", err());
     await page.setContent(html("a draft"));
     await run();
-    assert.strictEqual(await page.evaluate(() => window.esc), 0, "unsaved typing: no Escape");
+    assert.strictEqual(await page.evaluate(() => window.esc), 0, "unsaved typing");
     await page.setContent(html(""));
     await run();
-    assert.strictEqual(await page.evaluate(() => window.esc), 1, "nothing typed: the old remedy stands");
+    assert.strictEqual(await page.evaluate(() => window.esc), 0, "nothing typed");
   } finally {
     await browser.close();
   }

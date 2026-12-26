@@ -20,6 +20,7 @@ function mockPage({ present = {}, clickThrows = {} } = {}) {
     locator: (sel) => ({
       count: async () => (present[sel] ? 1 : 0),
       first: () => ({
+        elementHandle: async () => ({ ownerFrame: async () => null, evaluate: async () => null }), // it sits in no popup
         click: async () => {
           if (clickThrows[sel]) throw new Error(clickThrows[sel]);
           clicks.push(sel);
@@ -116,19 +117,10 @@ test("try_dismiss clicks the first present candidate and stops", async () => {
   assert.deepStrictEqual(page._escapes, []);
 });
 
-test("try_dismiss swallows total absence and falls back to Escape", async () => {
+test("try_dismiss swallows total absence and never presses Escape", async () => {
   const page = mockPage({ present: {} });
   const step = { type: "try_dismiss", timeout_ms: 10, candidates: ["#accept-cookies"] };
   await assert.doesNotReject(executeStep(page, step, {}));
-  assert.deepStrictEqual(page._escapes, ["Escape"]);
-});
-
-test("try_dismiss honors fallback_escape:false", async () => {
-  const page = mockPage({ present: {} });
-  const step = {
-    type: "try_dismiss", timeout_ms: 10, candidates: ["#accept-cookies"], fallback_escape: false,
-  };
-  await executeStep(page, step, {});
   assert.deepStrictEqual(page._escapes, []);
 });
 

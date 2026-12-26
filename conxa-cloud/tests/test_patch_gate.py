@@ -394,7 +394,7 @@ def _try_dismiss_step(*, branch=None) -> dict:
         "signals": {},
         "validation": {"wait_for": {"type": "none"}, "assertions": []},
         "recovery": {"strategies": [], "max_attempts": 0, "confidence_threshold": 0.85, "require_diverse_attempts": False, "anchors": []},
-        "branch": branch if branch is not None else {"candidates": [], "timeout_ms": 3000, "fallback_escape": True},
+        "branch": branch if branch is not None else {"candidates": [], "timeout_ms": 3000},
     }
 
 
@@ -437,11 +437,6 @@ class TestBranchStepPatches:
         step = _try_dismiss_step()
         with pytest.raises(ValueError, match="branch_candidate_0_failed_quality_gates"):
             validate_editor_patch(step, {"branch": {"candidates": ["div"]}}, {})
-
-    def test_try_dismiss_fallback_escape_must_be_boolean(self):
-        step = _try_dismiss_step()
-        with pytest.raises(ValueError, match="branch_fallback_escape_must_be_boolean"):
-            validate_editor_patch(step, {"branch": {"fallback_escape": "yes"}}, {})
 
     def test_wait_for_one_of_option_requires_selector(self):
         step = _wait_for_one_of_step()

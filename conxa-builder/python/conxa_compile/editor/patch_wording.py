@@ -66,9 +66,9 @@ _WORDING: dict[str, str] = {
     "branch_timeout_ms_out_of_range": "The branch timeout must be between 0 and 60,000 ms.",
     "branch_if_present_steps_not_patchable_here": "Edit the steps inside this branch from the branch step list, not here.",
     "branch_candidates_must_be_array": "Something went wrong saving this branch's options. Please try again.",
-    "branch_fallback_escape_must_be_boolean": "Something went wrong saving this branch's settings. Please try again.",
     "branch_options_must_be_array": "Something went wrong saving this branch's options. Please try again.",
     "branch_required_must_be_boolean": "Something went wrong saving this branch's settings. Please try again.",
+    "branch_popup_invalid": "Something went wrong saving this branch's settings. Please try again.",
     # Agent-driven part
     "agent_span_step_allows_only_agent_span_fields": "Only the agent part's own settings can be edited for this step.",
     "agent_span_step_cannot_patch_recovery": "Recovery can't be edited on an agent-driven step.",
@@ -137,6 +137,8 @@ _WORDING: dict[str, str] = {
     "run_if_op_invalid": "Choose how the condition compares the input from the list.",
     "run_if_value_required": "Enter the value the condition should compare against.",
     "on_missing_invalid": "Choose what happens when the element is missing from the list.",
+    "may_be_missing_must_be_boolean": "Choose whether this step may be missing.",
+    "may_be_missing_not_for_irreversible": "A step that can't be undone is never left out by itself, so it can't be marked as one that may be missing.",
     "on_missing_needs_a_bound_record": "Skipping a missing element only works for a step tied to a specific row. Tie it to a row first.",
 }
 

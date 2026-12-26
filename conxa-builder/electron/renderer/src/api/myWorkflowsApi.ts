@@ -18,7 +18,9 @@ export type RunChoice = { id: string; label: string; role?: string }
 export type PopupField = { label: string; kind: string }
 /** `fields` and `signature` come with a popup nobody recorded: its text boxes, and which popup it is. */
 export type RunAsk = { step_index: number; title: string; message: string; choices: RunChoice[]; fields?: PopupField[]; signature?: Record<string, unknown> }
-export type RunAnswer = { step_index: number; choice: string; fills?: Record<string, string> }
+/** How often a popup's answer applies: not again, whenever the popup shows, or waited for at this step. */
+export type Often = 'once' | 'sometimes' | 'always'
+export type RunAnswer = { step_index: number; choice: string; fills?: Record<string, string>; often?: Often }
 
 /** `ask` means the run is paused on a popup until the person picks one of its choices. */
 /** ``auto``: nobody pressed Run for this one. Refused with `needs_press` when the version that would run now cannot be undone. */

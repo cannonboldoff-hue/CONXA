@@ -109,7 +109,7 @@ RUNTIME_NOTES: dict[str, str] = {
         "time (same value and selector), so it DOES execute. Not insertable by hand."
     ),
     "if_present": "Best-effort probe + body; NEVER enters the Tier 1-4 recovery cascade.",
-    "try_dismiss": "Best-effort candidates + Escape fallback; never enters the recovery cascade.",
+    "try_dismiss": "Best-effort: presses only its own candidates; never enters the recovery cascade.",
     "wait_for_one_of": "Races each option's probe up to timeout_ms; never enters the recovery cascade.",
     "for_each": (
         "max_iterations is REQUIRED at runtime — a missing cap fails the whole run, not just the "

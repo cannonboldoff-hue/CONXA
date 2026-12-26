@@ -22,13 +22,11 @@ const { fingerprintName, stripKeyboardShortcutTail } = require("./accessible_nam
 const { walkHoverChain } = require("./locators");
 const { executeStep } = require("./handlers");
 const { verifyStep, provesLanded, hasRequiredAssertion, capturePreStepSignature, signatureChanged } = require("./assertions");
-const { dismissKnownOverlay, dismissInfoDialog } = require("./dismiss_patterns");
-const learnedDismissals = require("./learned_dismissals");
+const { hideAds, popupAt, popupInTheWay } = require("./dismiss_patterns");
 const { evalOn, countOn } = require("./page_eval");
 const { capture } = require("./page_geometry");
 const pageScripts = require("./page_scripts");
 const { recordOverlayObservation } = require("./overlay_capture");
-const { isAskablePopup } = require("./fork");
 
 const INTERACTIVE_STEP_TYPES = new Set([
   "click", "dblclick", "right_click", "repeat_click",
@@ -268,6 +266,14 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
     // post-condition via recoverWithSelector before reporting success.
     return false;
   }
+  // A popup in the way is only named here: run.js puts it to a person, or the run stops (owner, 2026-12-26).
+  const namePopup = async () => {
+    const popup = await popupInTheWay(page, step, inputs);
+    if (primaryErr) Object.assign(primaryErr, { unknownOverlay: true }, popup ? { decisionDialog: { title: popup.title, buttons: popup.buttons, password: popup.password } } : {});
+    if (popup) appendRecoveryEvent({ event: "tier1_popup_left_alone", slug, step_index: stepIndex, title: popup.title, buttons: popup.buttons });
+    return !!popup;
+  };
+  let ads = 0;
   try {
     if (remedy === "scroll-into-view" && primarySelector) {
       // Scroll within the step's own resolved frame, not blindly the top-level page — a
@@ -280,54 +286,10 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
         await scrollRoots[0].locator(primarySelector).first().scrollIntoViewIfNeeded({ timeout: SECONDARY_ACTION_TIMEOUT_MS });
       }
     } else if (remedy === "dismiss-overlay") {
-      // A popup that is asking the person to CHOOSE (Replace / Keep both / Cancel, Discard / Keep
-      // editing ...) is not in the way of the workflow, it is part of it -- and Escape, a generic
-      // close button, or a learned dismissal would each quietly pick "cancel" on their behalf.
-      // Refuse all three, say why, and leave the step failing as an INTERCEPTED click so it
-      // escalates (Tier B / a person) instead of acting. Consent banners and plain close-me popups
-      // are not decision dialogs and keep the zero-token known-pattern dismissal below.
-      try {
-        const live = await evalOn(page, pageScripts.dialogProbe);
-        if (live && isAskablePopup(live)) {
-          if (primaryErr) {
-            primaryErr.unknownOverlay = true;
-            primaryErr.decisionDialog = { title: live.title, buttons: (live.controls || []).map((c) => c.name || c.text).filter(Boolean) };
-          }
-          appendRecoveryEvent({ event: "tier1_dismiss_refused_decision_dialog", slug, step_index: stepIndex,
-            title: live.title, buttons: (live.controls || []).map((c) => c.name || c.text).filter(Boolean) });
-          return false;
-        }
-      } catch (_) {}
-      // Historical remedy first, unchanged: Escape closes OS-style dialogs.
-      // Not while a dialog holds something typed and unsaved: there Escape only raises "Your changes won't be saved",
-      // a decision for the person (the same rule as try_dismiss).
-      if ((await evalOn(page, pageScripts.typedDialogProbe).catch(() => false)) !== true) await page.keyboard.press("Escape").catch(() => {});
-      // EXEC-5 known-pattern ladder: a never-recorded popup is usually built from one of a
-      // few ubiquitous consent toolkits — try their cookie-accept / close affordances, each read before it is clicked, (plus anything
-      // previously learned on THIS host) before giving up on Tier 1. Zero-token by
-      // construction; reactive only (we got here because something actually intercepted).
-      let dismissHit = null;
-      try {
-        const learned = learnedDismissals.selectorsFor(page.url());
-        dismissHit = await dismissKnownOverlay(page, { learned });
-        if (!dismissHit) {
-          // A plain tour or tip window with one "got it" style button (EZ-44): no question, it is not a decision.
-          const info = await dismissInfoDialog(page);
-          if (info) dismissHit = { selectors: [], source: "info_dialog" };
-        }
-        if (dismissHit) {
-          // Record every clicked candidate: the winning tail matters, and refreshing each
-          // keeps the replay order stable for the next interception on this host.
-          for (const selector of dismissHit.selectors) learnedDismissals.record(page.url(), selector);
-          appendRecoveryEvent({ event: "tier1_dismiss_pattern", slug,
-            step_index: stepIndex, pattern: dismissHit.selectors.join(" | "), source: dismissHit.source });
-        } else if (primaryErr) {
-          // EXEC-30: an INTERCEPTED failure that no known pattern could clear — flag it so the
-          // agent tier's failure payload can say "this looks like an unrecognized overlay"
-          // instead of a bare element-not-found, and offer the dismiss override.
-          primaryErr.unknownOverlay = true;
-        }
-      } catch (_) {}
+      // Only an advert network's own layer is ever moved out of the way; every popup is left for a person.
+      ads = await hideAds(page);
+      if (ads) appendRecoveryEvent({ event: "tier1_ad_hidden", slug, step_index: stepIndex, count: ads });
+      const popup = !ads && await namePopup();
       // BUILD-26 stage (f): capture what covered the target, here — the one point the runtime
       // already knows something intercepted a click (an INTERCEPTED classification) — and on
       // the recovered-and-passed path too, not only on eventual failure. `_writeStudioEvidence`
@@ -339,11 +301,12 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
           if (probe) {
             recordOverlayObservation({
               dataDir: runCtx.dataDir, runId: runCtx.runId, slug, stepIndex,
-              probe, dismissed: !!dismissHit,
+              probe, dismissed: ads > 0, popup: await popupAt(page, probe.container && probe.container.signal),
             });
           }
         } catch (_) {}
       }
+      if (popup) return false;
     } else if (remedy === "wait-stable" || remedy === "wait-enabled") {
       await page.waitForTimeout(300);
     } else if (remedy === "wait-navigation") {
@@ -359,6 +322,7 @@ async function layer1Ladder(page, step, inputs, slug, stepIndex, primarySelector
   const ok = await recoverWithSelector(page, step, inputs, primarySelector, () => {
     appendRecoveryEvent({ event: "layer1_ladder", slug, step_index: stepIndex, remedy });
   }, baseline, guard);
+  if (!ok && ads) await namePopup(); // a popup was under the advert
   return ok ? remedy : false;
 }
 

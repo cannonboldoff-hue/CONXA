@@ -120,7 +120,7 @@ test("only text for offered boxes is accepted", () => {
 
 test("an answer the admin turned down is deleted once; answering again is remembered", () => {
   const dir = process.env.CONXA_DATA_DIR;
-  const signature = { title: "Rate us?", button_labels: ["Not now", "Rate"], field_labels: [], message_tokens: [] };
+  const signature = { title: "Rate us?", button_labels: ["Not now", "Rate"], field_labels: [], message_tokens: [], exact: "a".repeat(64) };
   const answer = { signature, choice: "Not now" };
   assert.strictEqual(mem.remember(dir, "ws", "turned-down", answer), true);
   assert.strictEqual(mem.drop(dir, "ws", "turned-down", [{ id: "a", signature, choice: "Rate", fills: {} }]), 0); // another answer stays
@@ -129,4 +129,17 @@ test("an answer the admin turned down is deleted once; answering again is rememb
   mem.remember(dir, "ws", "turned-down", answer);
   assert.strictEqual(mem.drop(dir, "ws", "turned-down", [{ id: "b", ...answer, fills: {} }]), 0);
   assert.strictEqual(mem.load(dir, "ws", "turned-down").length, 1);
+});
+
+test("an answer is reused only for the same words, and only in the version it was given in (owner, 2026-12-26)", () => {
+  const dir = process.env.CONXA_DATA_DIR;
+  const box = (message) => mem.signatureOf({ title: "Fee due", text: message, buttons: ["Accept", "Later"], fields: [] });
+  assert.ok(box("Pay 100").exact);
+  assert.strictEqual(mem.samePopup(box("Pay 100"), box("Pay 100")), true);
+  assert.strictEqual(mem.samePopup(box("Pay 100"), box("Pay 900")), false);
+  const { exact, ...old } = box("Pay 100");
+  assert.strictEqual(mem.samePopup(old, old), false); // kept before the words were compared: asked again
+  mem.remember(dir, "ws", "versions", { signature: box("Pay 100"), choice: "Later", version: "1.0.0", often: "always", step_key: "s1" });
+  assert.strictEqual(mem.load(dir, "ws", "versions", "1.0.0").length, 1);
+  assert.strictEqual(mem.load(dir, "ws", "versions", "1.0.1").length, 0);
 });

@@ -30,7 +30,7 @@ from conxa_compile.compiler.action_semantics import file_version
 from conxa_compile.compiler.destructive_semantics import label_has_destructive_word
 from conxa_compile.compiler.entity_binding import CONTROL_ROLES
 from conxa_compile.compiler.selector_filters import scrub_email
-from conxa_compile.conversation.clarify import _question
+from conxa_compile.conversation.clarify import _question, page_name
 from conxa_compile.display_text import display_label, has_machine_words, person_text
 
 TASK = "timeline_understanding"
@@ -80,8 +80,9 @@ RULES: dict[str, dict[str, Any]] = {
                     ("no_confirm", "No, just do it", "It runs on its own.")],
         "guesses": {"confirm", "no_confirm"}, "unsafe": {"no_confirm"}, "page_decides": False},
     "popup_dismiss": {
-        "choices": [("dismiss", "Yes, close it", "If it shows up, it is closed. If not, it carries on."),
-                    ("keep", "No, leave it", "It does nothing special about it.")],
+        "choices": [("drop", "Just once", "Only for this recording. It is left out."),
+                    ("dismiss", "Sometimes", "If it shows up, it is done. If not, it carries on."),
+                    ("keep", "Every time", "It waits a few seconds for it, then carries on.")],
         "guesses": {"dismiss", "keep"}, "unsafe": set(), "page_decides": True},
     "fork": {
         "choices": [("by_input", "Let whoever uses it decide each time", "They get a question to answer before it starts."),
@@ -115,7 +116,7 @@ def _note_facet(q: dict[str, Any], choices: list[dict[str, Any]], report: dict[s
 _FALLBACK_PROMPT = {
     "upload": "Is the file the same every time?",
     "confirm_before": "Should it check with someone before this step?",
-    "popup_dismiss": "A message box appeared here. Should it close it when it shows up?",
+    "popup_dismiss": "A message box appeared here. How often should it be dealt with?",
     "fork": "A message box asked for a decision. What should happen when it does?",
 }
 _UPLOAD_ACTIONS = ("upload", "upload_intent")
@@ -519,7 +520,8 @@ def _choices_for(effect: str, offered: Any) -> list[dict[str, Any]]:
     out = []
     for cid, label, detail in RULES[effect]["choices"]:
         mine = given.get(cid) or {}
-        out.append({"id": cid, "label": _text(mine.get("label"), 90) or label, "detail": detail})
+        # How often a popup is dealt with is code's three answers, in code's words (owner, 2026-12-26).
+        out.append({"id": cid, "label": (effect != "popup_dismiss" and _text(mine.get("label"), 90)) or label, "detail": detail})
     return out
 
 
@@ -1247,7 +1249,7 @@ def questions_from_understanding(und: dict[str, Any], merged: list[dict[str, Any
             q["kind"], qid, q["prompt"], q.get("why") or "", [dict(c) for c in q["choices"]],
             phase="pre_compile", best_guess=q["best_guess"], row_ref=q["row"],
             event_ids=[q["event_id"]] if q.get("event_id") is not None else [],
-            target=rows.get(q["row"], {}).get("target") or "", **extra))
+            target=rows.get(q["row"], {}).get("target") or "", page=page_name(rows.get(q["row"], {})), **extra))
     for n, q in enumerate(out):
         q["status"] = "open" if n < MAX_QUESTIONS else "queued"
     return out

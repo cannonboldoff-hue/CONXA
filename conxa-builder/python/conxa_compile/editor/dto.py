@@ -139,6 +139,7 @@ class StepEditorDTO(BaseModel):
     # patchable (patch_gate already validates them); {} / None when the step carries none.
     run_if: dict[str, Any] = Field(default_factory=dict)
     on_missing: str | None = None
+    may_be_missing: bool = False
     extract: dict[str, Any] = Field(default_factory=dict)
     # {kind, probe, step_count} when this step is a branch action (if_present/try_dismiss/
     # wait_for_one_of); None for ordinary steps.

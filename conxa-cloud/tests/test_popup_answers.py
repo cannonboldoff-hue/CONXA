@@ -161,6 +161,44 @@ def test_the_app_sends_an_answer_once_the_run_got_past_the_popup():
 
     assert MyWorkflowsMixin._send_popup_answer(App(), "pay", RATE, "Not now", None) is True
     assert sent == [("/api/v1/workflows/v2/popup-answers",
-                     {"skill_slug": "pay", "signature": RATE, "choice": "Not now", "fills": {}})]
+                     {"skill_slug": "pay", "signature": RATE, "choice": "Not now", "fills": {}, "often": "sometimes", "step_key": ""})]
     assert MyWorkflowsMixin._send_popup_answer(App(), "pay", {"button_labels": ["Delete"]}, "Delete", None) is False
     assert len(sent) == 1
+
+
+EXACT = "a" * 64
+
+
+def test_the_same_title_with_other_words_is_another_popup_and_every_time_names_its_step():
+    from conxa_core.popup_answers import with_answer
+
+    have = with_answer([], {**RATE, "exact": EXACT}, "Rate")
+    have = with_answer(have, {**RATE, "exact": "b" * 64}, "Not now", None, "always", "s4")
+    assert [(a["choice"], a.get("often"), a.get("step_key")) for a in have] == [("Not now", "always", "s4"), ("Rate", None, None)]
+    assert have[0]["signature"]["exact"] == "b" * 64
+
+
+def test_what_was_done_by_hand_waits_for_the_admin_and_a_rejection_is_forgotten(monkeypatch, tmp_path):
+    _released_workflow(monkeypatch, tmp_path)
+
+    def send(entry):
+        return client.post("/api/v1/workflows/v2/learned-steps", json={"skill_slug": "pay", "entry": entry})
+
+    pay = {"type": "click", "label": "Pay fee", "destructive": True, "selector": 'internal:role=button[name="Pay fee"]', "identity_bundle": {
+        "signals": [{"engine": "role", "selector": 'internal:role=button[name="Pay fee"]'}],
+        "fingerprint": {"role": "button", "inner_text": "Pay fee"}, "frame_chain": [], "shadow_path": []}}
+    entry = {"id": "e1", "often": "sometimes", "step_key": "s2", "signature": {"title": "Fee due", "button_labels": ["Pay"], "exact": EXACT},
+             "steps": [pay]}
+    assert send(entry).json() == {"version": "1.0.1", "status": "waiting_for_admin"}
+    assert release_channel.get_stable_version("wrk_local", "pay") == "1.0.0"
+    assert _manifest("1.0.1")["learned_steps"][0]["id"] == "e1"
+    note = _versions()["1.0.1"]["popup_notes"][0]
+    assert 'On the popup "Fee due"' in note and "may not be possible to undo" in note
+    # Typed text and page words stay on the computer, a risk is always declared, nothing but plain page actions gets in.
+    for bad in ({**pay, "destructive": False}, {**pay, "label": "Pay fee for Asha Traders"}, {**pay, "intent": "pay_asha"}):
+        assert send({**entry, "steps": [bad]}).status_code == 422
+    assert send({**entry, "steps": [{"type": "type", "value": "private"}]}).status_code == 422
+    assert send({**entry, "steps": [{"type": "navigate", "url": "https://x.test"}]}).status_code == 422
+    assert client.post("/api/v1/workflows/v2/releases/1.0.1/reject?skill_slug=pay", json={"reason": "no"}).status_code == 200
+    delta = skillpack_update_routes._build_delta("wrk_local", {})["skills"][0]
+    assert delta["forget_learned"] == [{"id": "e1"}]

@@ -23,7 +23,7 @@ function overlayId(containerSignal, runId) {
 // runs/{run_id}/_evidence/ today, and it only runs on a failure — so this must create the
 // directory itself: a passing run, the case this module exists to capture, never touches that
 // path otherwise.
-function recordOverlayObservation({ dataDir, runId, slug, stepIndex, probe, dismissed }) {
+function recordOverlayObservation({ dataDir, runId, slug, stepIndex, probe, dismissed, popup }) {
   try {
     if (!dataDir || !runId || !probe || !probe.container) return;
     const signal = probe.container.signal || null;
@@ -51,6 +51,7 @@ function recordOverlayObservation({ dataDir, runId, slug, stepIndex, probe, dism
       ts: new Date().toISOString(),
       dismissed: !!dismissed,
       container: probe.container,
+      popup: popup || "", // its fingerprint, so a close made from this closes this popup only
       controls: probe.controls || [],
     };
     fs.appendFileSync(file, `${JSON.stringify(record)}\n`);

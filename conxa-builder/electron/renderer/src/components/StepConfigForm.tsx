@@ -69,6 +69,7 @@ type FormValues = {
   run_if_op: 'not_empty' | 'equals' | 'not_equals'
   run_if_value: string
   on_missing: '' | 'skip' | 'ask' | 'fail'
+  may_be_missing: boolean
   extract_source: 'text' | 'value' | 'attribute'
   extract_attribute: string
   extract_pattern: string
@@ -188,6 +189,7 @@ const emptyForm: FormValues = {
   run_if_op: 'not_empty',
   run_if_value: '',
   on_missing: '',
+  may_be_missing: false,
   extract_source: 'text',
   extract_attribute: '',
   extract_pattern: '',
@@ -276,6 +278,7 @@ function defaultsFromStep(step: StepEditorDTO): FormValues {
     run_if_op: (step.run_if?.op as FormValues['run_if_op']) || 'not_empty',
     run_if_value: String(step.run_if?.value || ''),
     on_missing: (step.on_missing as FormValues['on_missing']) || '',
+    may_be_missing: step.may_be_missing === true,
     extract_source: (step.extract?.source as FormValues['extract_source']) || 'text',
     extract_attribute: String(step.extract?.attribute || ''),
     extract_pattern: String(step.extract?.pattern || ''),
@@ -672,6 +675,7 @@ function buildStepPatch(step: StepEditorDTO, values: FormValues): Record<string,
   }
   if (canEditField('validation') && edited('assertions')) patch.validation = { assertions: values.assertions }
   if (edited('run_if_input', 'run_if_op', 'run_if_value', 'on_missing')) Object.assign(patch, conditionPatch(step, values))
+  if (edited('may_be_missing')) patch.may_be_missing = values.may_be_missing
   if (canSetConsequence(step) && edited('cannot_undo')) patch.consequence = values.cannot_undo ? 'irreversible' : 'reversible'
   return patch
 }
@@ -1260,6 +1264,15 @@ export const StepConfigForm = memo(forwardRef<StepConfigFormHandle, Props>(
                 Looks only at what the person running it supplied, never at the page. Leave the input name empty to always run.
               </p>
             </div>
+          ) : null}
+          {actionKind === 'click' && canHaveCondition && !step.safety?.destructive ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" {...methods.register('may_be_missing')} />
+              <span>
+                This step may not always show up
+                <span className="text-muted-foreground block text-xs">If it isn’t there, the run goes on only when the next step is on the page.</span>
+              </span>
+            </label>
           ) : null}
           {isBoundStep && canHaveCondition ? (
             <div className="grid gap-2">

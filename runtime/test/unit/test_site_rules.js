@@ -16,10 +16,6 @@ test("numbers are written the way the site writes them", () => {
   for (const c of cases.number_format) assert.strictEqual(r.formatNumber(c.value, r.numberShape(c.example)), c.out, JSON.stringify(c));
 });
 
-test("a cookie notice is declined or closed; accept and decision popups are never pressed", () => {
-  for (const c of cases.notice) assert.strictEqual(r.noticeButton(c.text, c.buttons), c.out, JSON.stringify(c));
-});
-
 test("the page is ready only when it is quiet, calm and unchanged, and giving up is said", () => {
   for (const c of cases.ready) assert.deepStrictEqual(r.pageReady(c.samples), c.out, c.name);
 });
@@ -77,8 +73,4 @@ test("a second copy of a row on a later page is seen", async () => {
   assert.deepStrictEqual(await walk([["a"], ["b"], ["T"]]), { kind: "found", page: 3, row: "T" });
   assert.deepStrictEqual(await walk([["T"], ["b"]]), { kind: "found", page: 1, row: "T" });
   assert.deepStrictEqual(await walk([["T"], ["b"], ["c"]], 2), { kind: "unknown", pages: 2 });
-});
-
-test("cookie notices may be accepted; terms, agreements and decisions never", () => {
-  for (const c of cases.accept_cookies) assert.strictEqual(r.mayAcceptCookies(c.text, c.label, c.buttons), c.out, JSON.stringify(c));
 });

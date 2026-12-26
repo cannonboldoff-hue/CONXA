@@ -256,6 +256,15 @@ function baseSelector(step, inputs) {
   return interpolate(step.selector || "", inputs);
 }
 
+// Where the step's element may be, by its first few recorded addresses: to see what lies over it, never to act on it.
+async function stepTargets(page, step, inputs) {
+  const roots = await rootCandidates(page, step, inputs).catch(() => []);
+  const selectors = unique([baseSelector(step, inputs), ...compiledSelectors(step, inputs)]).filter(Boolean).slice(0, 3);
+  const signals = selectors.length ? [] : asArray(asObject(step.identity_bundle).signals).slice(0, 3);
+  return roots.flatMap((root) => [...selectors.map((s) => root.locator(s)),
+    ...signals.map((sig) => signalToLocator(root, sig, interpolate, inputs)).filter(Boolean)]);
+}
+
 function stepSelector(step, inputs) {
   const compiled = compiledSelectors(step, inputs);
   return compiled[0] || baseSelector(step, inputs);
@@ -366,6 +375,7 @@ module.exports = {
   withLocatorPair,
   compiledSelectors,
   baseSelector,
+  stepTargets,
   stepSelector,
   stepWithSelector,
   textSelector,

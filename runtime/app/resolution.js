@@ -198,17 +198,28 @@ async function firstRowSpot(step, eb, row, frames) {
   await new Promise((r) => setTimeout(r, FIRST_ROW_STILL_MS));
   const holds = async () => text !== EVAL_TIMED_OUT && (await read()) === text;
   const spot = eb.spot ? row.locator(eb.spot) : row;
-  const { risky: wasRisky, ...shape } = asObject(eb.spot_like);
+  const { risky: wasRisky, lead, ...shape } = asObject(eb.spot_like);
   const like = Object.entries(shape);
+  // The words the press is judged by: its own (`lead`, "Download PDF for"), when all the rest of its name is text the row
+  // shows elsewhere. An item called "Change of Transfer Agent" does not make its download a transfer (PG-39).
+  const ownWords = (f) => {
+    const rest = lead && f.label.startsWith(`${lead} `) ? f.label.slice(lead.length + 1) : "";
+    return rest && ` ${f.around} `.includes(` ${rest} `) ? lead : f.label;
+  };
+  let why = "is not ready";
   const asRecorded = async () => {
     const facts = await evalOn(row, pageScripts.rowSpotFacts, eb.spot || "").catch(() => null);
-    return !!facts && facts !== EVAL_TIMED_OUT && !facts.headings && like.length > 0 && like.every(([k, v]) => facts[k] === v)
-      // Its words changed into ones that remove, send or pay: a different press, even when the row looks the same.
-      && (wasRisky === true || !facts.control || !risky(facts.label));
+    if (!facts || facts === EVAL_TIMED_OUT || facts.headings || !like.length || !like.every(([k, v]) => facts[k] === v)) return false;
+    // Its words changed into ones that remove, send or pay: a different press, even when the row looks the same.
+    if (wasRisky === true || !facts.control || !risky(ownWords(facts))) return true;
+    why = "has a button or link there whose name may mean it changes, sends or removes something, which the recorded one did not";
+    return false;
   };
-  const found = (await holds()) && (await countOn(spot).catch(() => 0)) === 1 && (await asRecorded());
+  const still = await holds();
+  if (still) why = "does not have the part that was clicked";
+  const found = still && (await countOn(spot).catch(() => 0)) === 1 && (await asRecorded());
   appendRecoveryEvent({ event: "resolve", outcome: found ? "found" : "miss", signal: "entity_binding.position", ...frames });
-  if (!found) throw Object.assign(new Error("The first row of the list is not ready, or does not have the part that was clicked"), { resolveMiss: true });
+  if (!found) throw Object.assign(new Error(`The first row of the list ${why}`), { resolveMiss: true });
   step._still_there = holds;
   return spot;
 }

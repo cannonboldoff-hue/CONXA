@@ -192,7 +192,8 @@ def _validate_findings(
                 continue
             seen_new_names.add(proposed)
         elif kind == "suggest_optional":
-            if step_key not in optional_hint_keys:
+            # The recorder flagged it, or it is a plain click the model is unsure about: either way only a question.
+            if step_key not in optional_hint_keys and str(steps_by_key[step_key].get("action") or "") not in ("click", "dblclick"):
                 _log(report, "override", "unobserved_optional", step_key)
                 continue
             if proposed.lower() != "true":

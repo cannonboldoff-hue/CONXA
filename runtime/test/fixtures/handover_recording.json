@@ -1,0 +1,668 @@
+{
+ "often": "always",
+ "step_key": "s3",
+ "sent": false,
+ "url": "http://desk.test/orders",
+ "started_at": 1798279268993,
+ "version": "1.0.0",
+ "signature": {
+  "title": "Why are you here?",
+  "button_labels": [
+   "Continue"
+  ],
+  "field_labels": [
+   "Reason"
+  ],
+  "message_tokens": [],
+  "exact": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+ },
+ "events": [
+  {
+   "payload": {
+    "action": {
+     "action": "click",
+     "timestamp": "2026-12-26T10:01:09.625Z",
+     "value": null
+    },
+    "target": {
+     "tag": "input",
+     "id": "reason",
+     "classes": [],
+     "inner_text": "",
+     "role": "textbox",
+     "aria_label": null,
+     "name": "reason",
+     "placeholder": null,
+     "label_text": "Reason",
+     "label_nearby": false,
+     "alt": null,
+     "title": null,
+     "value_label": null,
+     "attributes": {}
+    },
+    "selectors": {
+     "css": "#reason",
+     "xpath": "/html[1]/body[1]/div[1]/label[1]/input[1]",
+     "text_based": "",
+     "aria": "input[name=\"reason\"]"
+    },
+    "context": {
+     "parent": "label",
+     "siblings": [],
+     "index_in_parent": 0,
+     "form_context": null
+    },
+    "semantic": {
+     "normalized_text": "",
+     "role": "textbox",
+     "input_type": "text",
+     "intent_hint": "provide_input"
+    },
+    "anchors": [
+     {
+      "element": "Orders",
+      "relation": "above"
+     },
+     {
+      "element": "Why are you here? Reason Continue",
+      "relation": "inside"
+     },
+     {
+      "element": "Why are you here?",
+      "relation": "above"
+     }
+    ],
+    "shadow_path": [],
+    "section_heading": "Why are you here?",
+    "column_header": "",
+    "form_method": "",
+    "link_get": false,
+    "opens_popup": false,
+    "doc_id": "z790g8ngmy491odu",
+    "visual_placeholder": {
+     "bbox": {
+      "x": 59,
+      "y": 252,
+      "w": 177,
+      "h": 21
+     },
+     "viewport": "1280x720",
+     "scroll_position": "0,0"
+    },
+    "page": {
+     "url": "http://desk.test/orders",
+     "title": ""
+    },
+    "optionality": "stochastic",
+    "branch_hint": {
+     "kind": "try_dismiss",
+     "container_signal": "[role=\"dialog\"]"
+    },
+    "date_context": null,
+    "choice_context": null,
+    "dialog_context": {
+     "kind": "dom",
+     "container_signal": "[role=\"dialog\"]",
+     "role": "dialog",
+     "title": "Why are you here?",
+     "message": "Why are you here?Reason Continue",
+     "has_fields": true,
+     "modal": true,
+     "buttons": [
+      {
+       "tag": "button",
+       "role": "button",
+       "name": "Continue",
+       "text": "Continue",
+       "testid": "",
+       "id": "",
+       "chosen": false
+      }
+     ]
+    },
+    "dialog_pickers": null,
+    "dialog_ref": "z5lfrxi9:1",
+    "ancestors": [
+     {
+      "tag": "label",
+      "id": "",
+      "classes": [],
+      "outer_html": "<label>Reason <input id=\"reason\" name=\"reason\"></label>"
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "classes": [],
+      "outer_html": "<div role=\"dialog\" aria-modal=\"true\"><h2>Why are you here?</h2><label>Reason <input id=\"reason\" name=\"reason\"></label><iframe name=\"terms\" src=\"/inner\"></iframe><button onclick=\"this.closest('div').remove()\">Continue</button></div>"
+     },
+     {
+      "tag": "body",
+      "id": "",
+      "classes": [],
+      "outer_html": "<body><h1>Orders</h1><div role=\"dialog\" aria-modal=\"true\"><h2>Why are you here?</h2><label>Reason <input id=\"reason\" name=\"reason\"></label><iframe name=\"terms\" src=\"/inner\"></iframe><button onclick=\"this.closest('div').remove()\">Continue</button></div></body>"
+     }
+    ],
+    "surrounding_text": "Reason",
+    "dom_signature_short": "5041c484",
+    "element_ref": "z5lfrxi9:2",
+    "stands_in_for": null,
+    "state_change": {
+     "before": "http://desk.test/orders||1f6b9fab",
+     "after": ""
+    },
+    "bridge": "z5lfrxi9",
+    "seq": 1,
+    "uid": "z5lfrxi9-1"
+   },
+   "frames": []
+  },
+  {
+   "payload": {
+    "action": {
+     "action": "type",
+     "timestamp": "2026-12-26T10:01:09.998Z",
+     "value": "Quarterly audit"
+    },
+    "target": {
+     "tag": "input",
+     "id": "reason",
+     "classes": [],
+     "inner_text": "",
+     "role": "textbox",
+     "aria_label": null,
+     "name": "reason",
+     "placeholder": null,
+     "label_text": "Reason",
+     "label_nearby": false,
+     "alt": null,
+     "title": null,
+     "value_label": null,
+     "attributes": {}
+    },
+    "selectors": {
+     "css": "#reason",
+     "xpath": "/html[1]/body[1]/div[1]/label[1]/input[1]",
+     "text_based": "",
+     "aria": "input[name=\"reason\"]"
+    },
+    "context": {
+     "parent": "label",
+     "siblings": [],
+     "index_in_parent": 0,
+     "form_context": null
+    },
+    "semantic": {
+     "normalized_text": "",
+     "role": "textbox",
+     "input_type": "text",
+     "intent_hint": "provide_input"
+    },
+    "anchors": [
+     {
+      "element": "Orders",
+      "relation": "above"
+     },
+     {
+      "element": "Why are you here? Reason Continue",
+      "relation": "inside"
+     },
+     {
+      "element": "Why are you here?",
+      "relation": "above"
+     }
+    ],
+    "shadow_path": [],
+    "section_heading": "Why are you here?",
+    "column_header": "",
+    "form_method": "",
+    "link_get": false,
+    "opens_popup": false,
+    "doc_id": "z790g8ngmy491odu",
+    "visual_placeholder": {
+     "bbox": {
+      "x": 59,
+      "y": 252,
+      "w": 177,
+      "h": 21
+     },
+     "viewport": "1280x720",
+     "scroll_position": "0,0"
+    },
+    "page": {
+     "url": "http://desk.test/orders",
+     "title": ""
+    },
+    "optionality": "stochastic",
+    "branch_hint": {
+     "kind": "try_dismiss",
+     "container_signal": "[role=\"dialog\"]"
+    },
+    "date_context": null,
+    "choice_context": null,
+    "dialog_context": {
+     "kind": "dom",
+     "container_signal": "[role=\"dialog\"]",
+     "role": "dialog",
+     "title": "Why are you here?",
+     "message": "Why are you here?Reason Continue",
+     "has_fields": true,
+     "modal": true,
+     "buttons": [
+      {
+       "tag": "button",
+       "role": "button",
+       "name": "Continue",
+       "text": "Continue",
+       "testid": "",
+       "id": "",
+       "chosen": false
+      }
+     ]
+    },
+    "dialog_pickers": null,
+    "dialog_ref": "z5lfrxi9:1",
+    "ancestors": [
+     {
+      "tag": "label",
+      "id": "",
+      "classes": [],
+      "outer_html": "<label>Reason <input id=\"reason\" name=\"reason\"></label>"
+     },
+     {
+      "tag": "div",
+      "id": "",
+      "classes": [],
+      "outer_html": "<div role=\"dialog\" aria-modal=\"true\"><h2>Why are you here?</h2><label>Reason <input id=\"reason\" name=\"reason\"></label><iframe name=\"terms\" src=\"/inner\"></iframe><button onclick=\"this.closest('div').remove()\">Continue</button></div>"
+     },
+     {
+      "tag": "body",
+      "id": "",
+      "classes": [],
+      "outer_html": "<body><h1>Orders</h1><div role=\"dialog\" aria-modal=\"true\"><h2>Why are you here?</h2><label>Reason <input id=\"reason\" name=\"reason\"></label><iframe name=\"terms\" src=\"/inner\"></iframe><button onclick=\"this.closest('div').remove()\">Continue</button></div></body>"
+     }
+    ],
+    "surrounding_text": "Reason",
+    "dom_signature_short": "f02dc9e4",
+    "element_ref": "z5lfrxi9:2",
+    "stands_in_for": null,
+    "state_change": {
+     "before": "http://desk.test/orders||1f6b9fab",
+     "after": "http://desk.test/orders||1f6b9fab",
+     "dom_diff": null,
+     "result_diff": null
+    },
+    "post_condition": {
+     "classified_effect": "value_set",
+     "value_readback": "Quarterly audit",
+     "url_delta": null,
+     "dialog_signal": null
+    },
+    "surface_context": null,
+    "bridge": "z5lfrxi9",
+    "seq": 2,
+    "uid": "z5lfrxi9-2"
+   },
+   "frames": []
+  },
+  {
+   "payload": {
+    "action": {
+     "action": "click",
+     "timestamp": "2026-12-26T10:01:10.019Z",
+     "value": null
+    },
+    "target": {
+     "tag": "button",
+     "id": "agree",
+     "classes": [],
+     "inner_text": "I agree",
+     "role": "button",
+     "aria_label": null,
+     "name": null,
+     "placeholder": null,
+     "label_text": null,
+     "label_nearby": true,
+     "alt": null,
+     "title": null,
+     "value_label": null,
+     "attributes": {}
+    },
+    "selectors": {
+     "css": "#agree",
+     "xpath": "/html[1]/body[1]/button[1]",
+     "text_based": "text=\"I agree\"",
+     "aria": null
+    },
+    "context": {
+     "parent": "body",
+     "siblings": [],
+     "index_in_parent": 0,
+     "form_context": null
+    },
+    "semantic": {
+     "normalized_text": "i agree",
+     "role": "button",
+     "input_type": null,
+     "intent_hint": "activate_control"
+    },
+    "anchors": [
+     {
+      "element": "body",
+      "relation": "inside"
+     }
+    ],
+    "shadow_path": [],
+    "section_heading": "",
+    "column_header": "",
+    "form_method": "",
+    "link_get": false,
+    "opens_popup": false,
+    "doc_id": "j2k6eccomy491oe1",
+    "visual_placeholder": {
+     "bbox": {
+      "x": 8,
+      "y": 8,
+      "w": 58,
+      "h": 21
+     },
+     "viewport": "300x150",
+     "scroll_position": "0,0"
+    },
+    "page": {
+     "url": "http://desk.test/inner",
+     "title": ""
+    },
+    "optionality": null,
+    "branch_hint": null,
+    "date_context": null,
+    "choice_context": null,
+    "dialog_context": null,
+    "dialog_pickers": null,
+    "dialog_ref": null,
+    "ancestors": [
+     {
+      "tag": "body",
+      "id": "",
+      "classes": [],
+      "outer_html": "<body><button id=\"agree\" onclick=\"this.remove()\">I agree</button></body>"
+     }
+    ],
+    "surrounding_text": "",
+    "dom_signature_short": "50f8163c",
+    "element_ref": "z8kb724x:1",
+    "stands_in_for": null,
+    "state_change": {
+     "before": "http://desk.test/inner||103bea78",
+     "after": ""
+    },
+    "bridge": "z8kb724x",
+    "seq": 1,
+    "uid": "z8kb724x-1"
+   },
+   "frames": [
+    {
+     "url": "http://desk.test/inner",
+     "attrs": {
+      "id": "",
+      "data-test-id": "",
+      "data-selenium-test": "",
+      "name": "terms",
+      "title": "",
+      "aria-label": "",
+      "src": "/inner"
+     },
+     "rect": {
+      "x": 236.109375,
+      "y": 113.34375,
+      "w": 304,
+      "h": 154
+     }
+    }
+   ]
+  },
+  {
+   "payload": {
+    "_amend": "z8kb724x-1",
+    "target_label_text": null,
+    "state_change": {
+     "before": "http://desk.test/inner||103bea78",
+     "after": "http://desk.test/inner||1505",
+     "dom_diff": {
+      "added": [],
+      "removed": [
+       "button|||I agree"
+      ]
+     },
+     "result_diff": null
+    },
+    "post_condition": {
+     "classified_effect": "content_change",
+     "value_readback": null,
+     "url_delta": null,
+     "dialog_signal": null
+    },
+    "surface_context": null,
+    "date_field_after": null
+   },
+   "frames": [
+    {
+     "url": "http://desk.test/inner",
+     "attrs": {
+      "id": "",
+      "data-test-id": "",
+      "data-selenium-test": "",
+      "name": "terms",
+      "title": "",
+      "aria-label": "",
+      "src": "/inner"
+     },
+     "rect": {
+      "x": 236.109375,
+      "y": 113.34375,
+      "w": 304,
+      "h": 154
+     }
+    }
+   ]
+  },
+  {
+   "payload": {
+    "_amend": "z5lfrxi9-1",
+    "target_label_text": null,
+    "state_change": {
+     "before": "http://desk.test/orders||1f6b9fab",
+     "after": "http://desk.test/orders||1f6b9fab",
+     "dom_diff": {
+      "added": [
+       "input|||Quarterly audit"
+      ],
+      "removed": [
+       "input|||"
+      ]
+     },
+     "result_diff": null
+    },
+    "post_condition": {
+     "classified_effect": "content_change",
+     "value_readback": null,
+     "url_delta": null,
+     "dialog_signal": null
+    },
+    "surface_context": null,
+    "date_field_after": null
+   },
+   "frames": []
+  },
+  {
+   "payload": {
+    "action": {
+     "action": "click",
+     "timestamp": "2026-12-26T10:01:10.854Z",
+     "value": null
+    },
+    "target": {
+     "tag": "button",
+     "id": null,
+     "classes": [],
+     "inner_text": "Continue",
+     "role": "button",
+     "aria_label": null,
+     "name": null,
+     "placeholder": null,
+     "label_text": null,
+     "label_nearby": true,
+     "alt": null,
+     "title": null,
+     "value_label": null,
+     "attributes": {}
+    },
+    "selectors": {
+     "css": "html > body > div > button",
+     "xpath": "/html[1]/body[1]/div[1]/button[1]",
+     "text_based": "text=\"Continue\"",
+     "aria": null
+    },
+    "context": {
+     "parent": "div[role=dialog]",
+     "siblings": [
+      "h2:Why are you here?",
+      "label:Reason",
+      "iframe:"
+     ],
+     "index_in_parent": 3,
+     "form_context": null
+    },
+    "semantic": {
+     "normalized_text": "continue",
+     "role": "button",
+     "input_type": null,
+     "intent_hint": "activate_control"
+    },
+    "anchors": [
+     {
+      "element": "Orders",
+      "relation": "above"
+     },
+     {
+      "element": "Why are you here? Reason Continue",
+      "relation": "inside"
+     },
+     {
+      "element": "Why are you here?",
+      "relation": "above"
+     }
+    ],
+    "shadow_path": [],
+    "section_heading": "Why are you here?",
+    "column_header": "",
+    "form_method": "",
+    "link_get": false,
+    "opens_popup": false,
+    "doc_id": "z790g8ngmy491odu",
+    "visual_placeholder": {
+     "bbox": {
+      "x": 540,
+      "y": 252,
+      "w": 69,
+      "h": 21
+     },
+     "viewport": "1280x720",
+     "scroll_position": "0,0"
+    },
+    "page": {
+     "url": "http://desk.test/orders",
+     "title": ""
+    },
+    "optionality": "stochastic",
+    "branch_hint": {
+     "kind": "try_dismiss",
+     "container_signal": "[role=\"dialog\"]"
+    },
+    "date_context": null,
+    "choice_context": null,
+    "dialog_context": {
+     "kind": "dom",
+     "container_signal": "[role=\"dialog\"]",
+     "role": "dialog",
+     "title": "Why are you here?",
+     "message": "Why are you here?Reason Continue",
+     "has_fields": true,
+     "modal": true,
+     "buttons": [
+      {
+       "tag": "button",
+       "role": "button",
+       "name": "Continue",
+       "text": "Continue",
+       "testid": "",
+       "id": "",
+       "chosen": true
+      }
+     ]
+    },
+    "dialog_pickers": null,
+    "dialog_ref": "z5lfrxi9:1",
+    "ancestors": [
+     {
+      "tag": "div",
+      "id": "",
+      "classes": [],
+      "outer_html": "<div role=\"dialog\" aria-modal=\"true\"><h2>Why are you here?</h2><label>Reason <input id=\"reason\" name=\"reason\"></label><iframe name=\"terms\" src=\"/inner\"></iframe><button onclick=\"this.closest('div').remove()\">Continue</button></div>"
+     },
+     {
+      "tag": "body",
+      "id": "",
+      "classes": [],
+      "outer_html": "<body><h1>Orders</h1><div role=\"dialog\" aria-modal=\"true\"><h2>Why are you here?</h2><label>Reason <input id=\"reason\" name=\"reason\"></label><iframe name=\"terms\" src=\"/inner\"></iframe><button onclick=\"this.closest('div').remove()\">Continue</button></div></body>"
+     }
+    ],
+    "surrounding_text": "Why are you here?",
+    "dom_signature_short": "f02dc9e4",
+    "element_ref": "z5lfrxi9:3",
+    "stands_in_for": null,
+    "state_change": {
+     "before": "http://desk.test/orders||1f6b9fab",
+     "after": ""
+    },
+    "bridge": "z5lfrxi9",
+    "seq": 3,
+    "uid": "z5lfrxi9-3"
+   },
+   "frames": []
+  },
+  {
+   "payload": {
+    "_amend": "z5lfrxi9-3",
+    "target_label_text": null,
+    "state_change": {
+     "before": "http://desk.test/orders||1f6b9fab",
+     "after": "http://desk.test/orders||ac047198",
+     "dom_diff": {
+      "added": [],
+      "removed": [
+       "input|||Quarterly audit",
+       "button|||Continue"
+      ]
+     },
+     "result_diff": {
+      "added": [],
+      "removed": [
+       "Why are you here?"
+      ]
+     }
+    },
+    "post_condition": {
+     "classified_effect": "dialog_closed",
+     "value_readback": null,
+     "url_delta": null,
+     "dialog_signal": null
+    },
+    "surface_context": null,
+    "date_field_after": null
+   },
+   "frames": []
+  }
+ ],
+ "workspace_id": "ws",
+ "skill": "wf"
+}

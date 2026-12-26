@@ -63,7 +63,7 @@ export function RunLog({ onDone, onRunAgain, progress }: {
         <RunQuestion
           ask={ask}
           disabled={false}
-          onChoose={(choice, fills) => void answer({ step_index: ask.step_index, choice, fills })}
+          onChoose={(choice, fills, often) => void answer({ step_index: ask.step_index, choice, fills, often })}
           onStop={abandon}
         />
       )}

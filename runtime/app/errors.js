@@ -57,6 +57,12 @@ function plainCause(err) {
     const words = String(err.dialogPendingMessage || "").trim().slice(0, 200);
     return { summary: `The page asked${words ? ` "${words}"` : " a question"} in its own OK/Cancel box. Nobody could answer it during this run, so Cancel was pressed and the run stopped.`, detail };
   }
+  // A popup only a person may answer was in the way (cascade.js): say which, a step that cannot be undone included.
+  if (err && err.decisionDialog) {
+    const { title, buttons = [] } = err.decisionDialog;
+    return { summary: `A popup${title ? ` ("${title}")` : ""} is open and needs an answer from a person${buttons.length ? ` (${buttons.map((b) => `"${b}"`).join(", ")})` : ""}. `
+      + `${err.actionMayHaveTakenEffect ? "Something was already clicked or typed, so check the app before running this again." : "It was left as it is, and this step was not done."}`, detail };
+  }
   for (const [flag, summary] of BY_FLAG) {
     if (!err || !err[flag]) continue;
     // "Nothing was clicked" is about the last look only: an earlier press on this step may have gone through.

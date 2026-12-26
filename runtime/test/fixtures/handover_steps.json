@@ -1,0 +1,382 @@
+[
+ {
+  "type": "focus",
+  "selector": "role=textbox[name=\"Reason\"]",
+  "identity_bundle": {
+   "signals": [
+    {
+     "engine": "role",
+     "selector": "internal:role=textbox[name=\"Reason\"]",
+     "durability": 0.95,
+     "orthogonality_class": "semantic-aria",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "relational",
+     "selector": "internal:role=textbox[name=\"Reason\"] >> right-of=internal:text=\"Orders\"",
+     "durability": 0.75,
+     "orthogonality_class": "spatial-anchor",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "css-id",
+     "selector": "#reason",
+     "durability": 0.45,
+     "orthogonality_class": "structural",
+     "unique_at_compile": true,
+     "source": "compiler"
+    }
+   ],
+   "fingerprint": {
+    "role": "textbox",
+    "tag": "input",
+    "inner_text": "",
+    "aria_label": "",
+    "name": "reason",
+    "placeholder": "",
+    "label_text": "Reason",
+    "label_tied": true,
+    "alt": "",
+    "title": "",
+    "value_label": "",
+    "element_id": "reason",
+    "data_testid": "",
+    "input_type": "text",
+    "css_class_tokens": [],
+    "anchor_phrases": [
+     "Orders",
+     "Why are you here? Reason Continue",
+     "Why are you here?"
+    ],
+    "position_hint": {
+     "x_pct": 0.046,
+     "y_pct": 0.315
+    },
+    "section_heading": "Why are you here?"
+   },
+   "stable_hash": "9986f9d4540cdc6c331bd206c3b8d49353c5fcbdcb02b62685e10cd5e970e5d5",
+   "frame_chain": [],
+   "shadow_path": [],
+   "compat_fingerprint": "",
+   "guid_like_attrs": [],
+   "destructive": false
+  },
+  "handler_hints": {
+   "hover_chain": [],
+   "virtualized_container": "",
+   "allow_forced_action": false,
+   "repeat_count": 1,
+   "new_tab": false,
+   "suggestion_input": "",
+   "suggestion_after_typed": false,
+   "control_kind": "",
+   "date_picker": {},
+   "choice": {},
+   "recheck_typed": []
+  }
+ },
+ {
+  "type": "type",
+  "selector": "role=textbox[name=\"Reason\"]",
+  "value": "Quarterly audit",
+  "identity_bundle": {
+   "signals": [
+    {
+     "engine": "role",
+     "selector": "internal:role=textbox[name=\"Reason\"]",
+     "durability": 0.95,
+     "orthogonality_class": "semantic-aria",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "relational",
+     "selector": "internal:role=textbox[name=\"Reason\"] >> right-of=internal:text=\"Orders\"",
+     "durability": 0.75,
+     "orthogonality_class": "spatial-anchor",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "css-id",
+     "selector": "#reason",
+     "durability": 0.45,
+     "orthogonality_class": "structural",
+     "unique_at_compile": true,
+     "source": "compiler"
+    }
+   ],
+   "fingerprint": {
+    "role": "textbox",
+    "tag": "input",
+    "inner_text": "",
+    "aria_label": "",
+    "name": "reason",
+    "placeholder": "",
+    "label_text": "Reason",
+    "label_tied": true,
+    "alt": "",
+    "title": "",
+    "value_label": "",
+    "element_id": "reason",
+    "data_testid": "",
+    "input_type": "text",
+    "css_class_tokens": [],
+    "anchor_phrases": [
+     "Orders",
+     "Why are you here? Reason Continue",
+     "Why are you here?"
+    ],
+    "position_hint": {
+     "x_pct": 0.046,
+     "y_pct": 0.315
+    },
+    "section_heading": "Why are you here?"
+   },
+   "stable_hash": "9986f9d4540cdc6c331bd206c3b8d49353c5fcbdcb02b62685e10cd5e970e5d5",
+   "frame_chain": [],
+   "shadow_path": [],
+   "compat_fingerprint": "",
+   "guid_like_attrs": [],
+   "destructive": false
+  },
+  "handler_hints": {
+   "hover_chain": [],
+   "virtualized_container": "",
+   "allow_forced_action": false,
+   "repeat_count": 1,
+   "new_tab": false,
+   "suggestion_input": "",
+   "suggestion_after_typed": false,
+   "control_kind": "",
+   "date_picker": {},
+   "choice": {},
+   "recheck_typed": []
+  },
+  "validation": {
+   "assertions": [
+    {
+     "type": "value_equals",
+     "target": "role=textbox[name=\"Reason\"]",
+     "expected": "Quarterly audit",
+     "timeout_ms": 5000,
+     "required": true,
+     "source": "",
+     "goal": false,
+     "start_origin": ""
+    }
+   ]
+  }
+ },
+ {
+  "type": "click",
+  "selector": "role=button[name=\"I agree\"]",
+  "identity_bundle": {
+   "signals": [
+    {
+     "engine": "role",
+     "selector": "internal:role=button[name=\"I agree\"]",
+     "durability": 0.95,
+     "orthogonality_class": "semantic-aria",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "text_based",
+     "selector": "internal:text=\"I agree\"",
+     "durability": 0.85,
+     "orthogonality_class": "visible-text",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "relational",
+     "selector": "internal:role=button[name=\"I agree\"] >> right-of=internal:text=\"body\"",
+     "durability": 0.75,
+     "orthogonality_class": "spatial-anchor",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "css-id",
+     "selector": "#agree",
+     "durability": 0.45,
+     "orthogonality_class": "structural",
+     "unique_at_compile": true,
+     "source": "compiler"
+    }
+   ],
+   "fingerprint": {
+    "role": "button",
+    "tag": "button",
+    "inner_text": "I agree",
+    "aria_label": "",
+    "name": "",
+    "placeholder": "",
+    "label_text": "",
+    "label_tied": false,
+    "alt": "",
+    "title": "",
+    "value_label": "",
+    "element_id": "agree",
+    "data_testid": "",
+    "input_type": "",
+    "css_class_tokens": [],
+    "anchor_phrases": [
+     "body"
+    ],
+    "position_hint": {
+     "x_pct": 0.191,
+     "y_pct": 0.151
+    },
+    "section_heading": ""
+   },
+   "stable_hash": "003c4cd7f4f5708f0a5f8c7136676ab93ddc84caea4bb6fe62e9e5c4b6b1e544",
+   "frame_chain": [
+    {
+     "signals": [
+      {
+       "engine": "name",
+       "selector": "iframe[name=\"terms\"]",
+       "durability": 0.95,
+       "orthogonality_class": "semantic-aria",
+       "unique_at_compile": false,
+       "source": "compiler"
+      },
+      {
+       "engine": "css-structural",
+       "selector": "iframe[src=\"/inner\"]",
+       "durability": 0.5,
+       "orthogonality_class": "structural",
+       "unique_at_compile": false,
+       "source": "compiler"
+      }
+     ],
+     "url": "http://desk.test/inner",
+     "url_pattern": "^http://desk\\.test/inner$"
+    }
+   ],
+   "shadow_path": [],
+   "compat_fingerprint": "",
+   "guid_like_attrs": [],
+   "destructive": false
+  },
+  "handler_hints": {
+   "hover_chain": [],
+   "virtualized_container": "",
+   "allow_forced_action": false,
+   "repeat_count": 1,
+   "new_tab": false,
+   "suggestion_input": "",
+   "suggestion_after_typed": false,
+   "control_kind": "",
+   "date_picker": {},
+   "choice": {},
+   "recheck_typed": []
+  },
+  "label": "Click “I agree”"
+ },
+ {
+  "type": "click",
+  "selector": "role=button[name=\"Continue\"]",
+  "identity_bundle": {
+   "signals": [
+    {
+     "engine": "role",
+     "selector": "internal:role=button[name=\"Continue\"]",
+     "durability": 0.95,
+     "orthogonality_class": "semantic-aria",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "text_based",
+     "selector": "internal:text=\"Continue\"",
+     "durability": 0.85,
+     "orthogonality_class": "visible-text",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "relational",
+     "selector": "internal:role=button[name=\"Continue\"] >> right-of=internal:text=\"Orders\"",
+     "durability": 0.75,
+     "orthogonality_class": "spatial-anchor",
+     "unique_at_compile": true,
+     "source": "compiler"
+    },
+    {
+     "engine": "css-structural",
+     "selector": "html > body > div > button",
+     "durability": 0.3,
+     "orthogonality_class": "structural",
+     "unique_at_compile": true,
+     "source": "compiler"
+    }
+   ],
+   "fingerprint": {
+    "role": "button",
+    "tag": "button",
+    "inner_text": "Continue",
+    "aria_label": "",
+    "name": "",
+    "placeholder": "",
+    "label_text": "",
+    "label_tied": false,
+    "alt": "",
+    "title": "",
+    "value_label": "",
+    "element_id": "",
+    "data_testid": "",
+    "input_type": "",
+    "css_class_tokens": [],
+    "anchor_phrases": [
+     "Orders",
+     "Why are you here? Reason Continue",
+     "Why are you here?"
+    ],
+    "position_hint": {
+     "x_pct": 0.422,
+     "y_pct": 0.315
+    },
+    "section_heading": "Why are you here?"
+   },
+   "stable_hash": "246c0d6f53ea40d201d030e45efed703f4c53df6f97ea94ca0f089b0744d3819",
+   "frame_chain": [],
+   "shadow_path": [],
+   "compat_fingerprint": "",
+   "guid_like_attrs": [],
+   "destructive": false
+  },
+  "handler_hints": {
+   "hover_chain": [],
+   "virtualized_container": "",
+   "allow_forced_action": false,
+   "repeat_count": 1,
+   "new_tab": false,
+   "suggestion_input": "",
+   "suggestion_after_typed": false,
+   "control_kind": "",
+   "date_picker": {},
+   "choice": {},
+   "recheck_typed": []
+  },
+  "validation": {
+   "assertions": [
+    {
+     "type": "selector_absent",
+     "target": "[role=\"dialog\"]",
+     "expected": "",
+     "timeout_ms": 5000,
+     "required": true,
+     "source": "",
+     "goal": false,
+     "start_origin": ""
+    }
+   ]
+  },
+  "label": "Click “Continue”"
+ }
+]

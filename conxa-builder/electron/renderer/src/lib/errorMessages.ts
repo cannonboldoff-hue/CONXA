@@ -143,7 +143,6 @@ export const errorMessages: Record<string, string> = {
   branch_if_present_steps_not_patchable_here:
     "Edit the steps inside this branch from the branch step list, not here.",
   branch_candidates_must_be_array: "Something went wrong saving this branch's options. Please try again.",
-  branch_fallback_escape_must_be_boolean: "Something went wrong saving this branch's settings. Please try again.",
   branch_options_must_be_array: "Something went wrong saving this branch's options. Please try again.",
   branch_required_must_be_boolean: "Something went wrong saving this branch's settings. Please try again.",
   primary_selector_failed_quality_gates:

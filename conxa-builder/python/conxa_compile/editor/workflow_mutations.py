@@ -724,7 +724,7 @@ def apply_variant_observation(
 
 
 def confirm_optional_interstitial(
-    document: dict[str, Any], step_index: int, keep_as_step: bool = False
+    document: dict[str, Any], step_index: int, keep_as_step: bool = False, may_be_missing: bool | None = None
 ) -> dict[str, Any]:
     """Human-gated resolution of a recorder-flagged optional interstitial (recording-next-steps.md
     Priority 2; SkillStep.optional_hint).
@@ -734,7 +734,8 @@ def confirm_optional_interstitial(
 
     keep_as_step=True is the reviewer's "No" answer (mandatory Human Edit review questions): the
     hint is cleared without converting the step, so it never resurfaces as a pending question,
-    but the step's action/branch are left exactly as compiled.
+    but the step's action/branch are left exactly as compiled. ``may_be_missing`` (with keep_as_step) also writes
+    whether a run may go on without it.
     """
     doc = dict(document)
     skills = list(doc.get("skills") or [])
@@ -751,24 +752,24 @@ def confirm_optional_interstitial(
         # nothing, "skip it when missing" builds the same branch from the step's own selector alone.
         from conxa_compile.conversation.clarify import is_dismiss_click
 
-        if not is_dismiss_click(step):
-            raise ValueError("step_has_no_optional_hint")
-        if keep_as_step:
-            return document
+        if may_be_missing is None:
+            if not is_dismiss_click(step):
+                raise ValueError("step_has_no_optional_hint")
+            if keep_as_step:
+                return document
         hint = {}
 
     if not keep_as_step:
         target = step.get("target") if isinstance(step.get("target"), dict) else {}
-        built = build_try_dismiss_from_hint(
-            str(target.get("primary_selector") or ""),
-            str(hint.get("container_signal") or ""),
-        )
+        built = build_try_dismiss_from_hint(str(target.get("primary_selector") or ""), str((step.get("signals") or {}).get("popup") or ""))
         action = dict(step.get("action") if isinstance(step.get("action"), dict) else {})
         action["action"] = "try_dismiss"
         step["action"] = action
         step["intent"] = built["intent"]
         step["branch"] = built["branch"]
         step["recovery"] = built["recovery"]
+    elif may_be_missing is not None:
+        step["may_be_missing"] = may_be_missing
     step["optional_hint"] = None  # consumed by this confirmation
 
     steps[step_index] = step
@@ -890,7 +891,7 @@ def _new_manual_step(action_kind: str, page_url: str) -> dict[str, Any]:
         if kind == "if_present":
             step["branch"] = {"steps": [], "timeout_ms": 3000}
         elif kind == "try_dismiss":
-            step["branch"] = {"candidates": [], "timeout_ms": 3000, "fallback_escape": True}
+            step["branch"] = {"candidates": [], "timeout_ms": 3000}
         else:  # wait_for_one_of
             step["branch"] = {"options": [], "timeout_ms": 5000, "required": True}
     if kind == "call_workflow":
@@ -2584,12 +2585,13 @@ def make_table_loop(document: dict[str, Any], from_key: str, to_key: str, column
 
 
 def add_popup_answer(
-    document: dict[str, Any], signature: dict[str, Any], choice: str, fills: dict[str, Any] | None = None
+    document: dict[str, Any], signature: dict[str, Any], choice: str, fills: dict[str, Any] | None = None,
+    often: str | None = None, step_key: str | None = None,
 ) -> dict[str, Any]:
     """A person's answer to a popup nobody recorded, kept in the workflow so every computer repeats it
     (runtime/app/popup_memory.js reads ``popup_answers`` from the manifest). One answer per popup, newest wins.
     A choice that deletes, replaces, pays or sends is refused: that popup is asked about every time."""
-    return {**document, "popup_answers": with_answer(document.get("popup_answers"), signature, choice, fills)}
+    return {**document, "popup_answers": with_answer(document.get("popup_answers"), signature, choice, fills, often, step_key)}
 
 
 def remove_popup_answer(document: dict[str, Any], index: int) -> dict[str, Any]:

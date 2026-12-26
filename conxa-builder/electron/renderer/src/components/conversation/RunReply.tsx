@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, runChatNote, type ChatReply, type MyWorkflow } from '@/api/myWorkflowsApi'
+import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, runChatNote, type ChatReply, type MyWorkflow, type Often } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { workflowPath as path } from '@/pages/MyWorkflowsPage'
 import { finishRun } from '@/pages/MyWorkflowRunPage'
@@ -10,7 +10,7 @@ import { runBlock } from '@/api/myWorkflowsApi'
 import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
 import { ReportProblemButton, reportOf } from '@/components/myWorkflows/ReportProblemButton'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
-import { PopupFields, REMEMBER_NOTE, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
+import { OftenPicker, PopupFields, REMEMBER_NOTE, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { startChatRun } from '@/lib/chatRun'
 import { givenInputs } from '@/lib/runLog'
@@ -357,6 +357,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
   const stop = useRunStore((s) => s.stop)
   const abandon = useRunStore((s) => s.abandon)
   const [fills, setFills] = useState<Record<string, string>>({})
+  const [often, setOften] = useState<Often>('sometimes')
   if (!run) return null
   const given = givenInputs(run.workflow.inputs, run.inputs)
   const finished = run.status === 'finished'
@@ -385,6 +386,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
         footer={<Button variant="ghost" size="sm" onClick={abandon}>Stop this run</Button>}
       >
         {ask.fields?.length ? <div className="mb-3"><PopupFields fields={ask.fields} values={fills} onChange={setFills} /></div> : null}
+        {ask.signature && <div className="mb-3"><OftenPicker value={often} onChange={setOften} /></div>}
         <ul className="space-y-1.5" role="radiogroup" aria-label={ask.title || 'Choose'}>
           {ask.choices.map((c) => (
             <li key={c.id}>
@@ -392,7 +394,8 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
               <button type="button" role="radio" aria-checked={false}
                 className="flex w-full cursor-pointer items-start gap-2.5 rounded-[8px] border border-[var(--border-default)] px-3 py-2 text-left hover:bg-white/[0.04]"
                 onClick={() => {
-                  void answer({ step_index: ask.step_index, choice: c.id, fills: ask.fields?.length ? fills : undefined })
+                  void answer({ step_index: ask.step_index, choice: c.id, fills: ask.fields?.length ? fills : undefined, often: ask.signature ? often : undefined })
+                  setOften('sometimes')
                   setFills({})
                 }}>
                 <span aria-hidden className="mt-1 size-3 shrink-0 rounded-full border border-white/60" />

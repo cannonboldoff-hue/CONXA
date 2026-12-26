@@ -1,10 +1,7 @@
 "use strict";
 
-// EXEC-30 end-to-end proof, against a real Chromium page: the Tier B "unrecognized overlay"
-// reasoning path — from failure (a modal blocks the recorded target and the static known-pattern
-// list finds nothing) through the failure payload (overlay probe surfaces it, ranked digest tags
-// it [overlay]) to the closing edge (a `dismiss` step_override clicks ONLY a safe close/cancel
-// control, never a commit-style one, and the win is written to the learned store).
+// EXEC-30 / PG-42, against a real Chromium page: an unrecorded popup covers the recorded target. The failure payload names
+// it, offers no way to close it, and an old-style `dismiss` nomination presses nothing.
 //
 // Run: node test/e2e/integration_overlay_dismiss.js   (requires Playwright + installed Chromium)
 
@@ -14,8 +11,8 @@ const path = require("path");
 const http = require("http");
 const assert = require("node:assert");
 
-// Env vars before any app require — recovery.log and the learned-overlay store must land in a
-// throwaway directory (same pattern as test_dismiss_patterns.js / integration_agent_recovery.js).
+// Env vars before any app require — recovery.log must land in a throwaway directory
+// (same pattern as integration_agent_recovery.js).
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH) {
   process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(os.homedir(), ".conxa", "chromium");
 }
@@ -30,7 +27,6 @@ const { runPlan, applyStepOverrides } = require("../../app/run");
 const { buildFailureResponse } = require("../../app/failure_response");
 const { frameScopedInventory } = require("../../app/resolution");
 const { stepAssertions } = require("../../app/assertions");
-const learnedDismissals = require("../../app/learned_dismissals");
 
 // The real, recorded target: a compiled identity that matches nothing but its own testid/label —
 // so when it's uncovered, only itself can satisfy the click, and when it's covered, the failure
@@ -111,59 +107,26 @@ async function main() {
         const texts = resp.content.filter(c => c.type === "text").map(c => c.text).join("\n");
         assert.match(texts, /covering the page/i, "failure payload must name the overlay");
         assert.match(texts, /\[overlay\]/, "ranked digest must tag the overlay's own controls");
-        assert.match(texts, /"dismiss"/, "must offer the dismiss override shape");
-        console.log("ok 1 - unrecognized overlay is named in the failure payload with a dismiss offer");
+        assert.doesNotMatch(texts, /"dismiss"/, "must not offer to close it");
+        console.log("ok 1 - the popup is named in the failure payload and nothing offers to close it");
       } catch (e) { failures++; console.log("not ok 1 -", e.message); }
       await page.close();
     }
 
-    // ── Case 2: agent nominates the close control → dismissed, step lands, learned for next time ─
-    {
+    // ── Case 2: a nomination to close it is ignored, on a promo and on a confirm popup ──────────────
+    for (const [variant, dismiss] of [["promo", { selector: 'button[aria-label="Close"]' }], ["promo", { escape: true }], ["confirm", { selector: "text=Delete" }], ["confirm", { selector: "text=Cancel" }]]) {
       const page = await browser.newPage();
-      await page.goto(`${base}/promo`, { waitUntil: "domcontentloaded" });
-      const healed = applyStepOverrides([clickStep()], { "0": { dismiss: { selector: 'button[aria-label="Close"]' } } });
+      await page.goto(`${base}/${variant}`, { waitUntil: "domcontentloaded" });
       let threw = null;
       try {
-        await runPlan(page, healed, {}, 0, "itest", { tracker: quietTracker });
+        await runPlan(page, applyStepOverrides([clickStep()], { "0": { dismiss } }), {}, 0, "itest", { tracker: quietTracker });
       } catch (e) { threw = e; }
       try {
-        assert.ok(!threw, threw ? `unexpected failure: ${threw.message}` : "");
-        assert.strictEqual(await page.title(), "CLICKED", "target step must have landed after dismissal");
-
-        const log = fs.readFileSync(path.join(process.env.CONXA_DIR, "logs", "recovery.log"), "utf8").trim().split("\n");
-        const event = log.map(l => JSON.parse(l)).find(e => e.event === "tierb_overlay_dismissed");
-        assert.ok(event, "tierb_overlay_dismissed must be logged");
-        assert.strictEqual(event.selector, 'button[aria-label="Close"]');
-
-        const learned = learnedDismissals.selectorsFor(`${base}/promo`);
-        assert.ok(learned.includes('button[aria-label="Close"]'), "successful agent dismissal must be written to the learned store");
-        console.log("ok 2 - agent-nominated dismissal clears the overlay, step lands, win is learned");
-      } catch (e) { failures++; console.log("not ok 2 -", e.message); }
-      await page.close();
-    }
-
-    // ── Case 3: nominating a commit-style control (Delete) is refused — nothing clicked ─────────
-    {
-      const page = await browser.newPage();
-      await page.goto(`${base}/confirm`, { waitUntil: "domcontentloaded" });
-      const overridden = applyStepOverrides([clickStep()], { "0": { dismiss: { selector: "text=Delete" } } });
-      let threw = null;
-      try {
-        await runPlan(page, overridden, {}, 0, "itest", { tracker: quietTracker });
-      } catch (e) { threw = e; }
-      try {
-        assert.ok(threw, "the step must still fail — nothing safe was dismissed");
-        const title = await page.title();
-        assert.notStrictEqual(title, "DELETED", "the destructive control must never be clicked");
-        assert.notStrictEqual(title, "CLICKED", "the covered target must still be unreachable");
-        assert.strictEqual(threw.failedStep._dismiss_rejected, "unsafe-label",
-          "the rejection reason must ride on the step for the next failure payload to explain");
-
-        const resp = await buildFailureResponse(page, threw, entry, quietTracker, [overridden[0]], failureDeps);
-        const texts = resp.content.filter(c => c.type === "text").map(c => c.text).join("\n");
-        assert.match(texts, /previous dismiss nomination was refused/i, "the next round's payload must explain WHY it was refused");
-        console.log("ok 3 - a commit-style dismiss nomination is refused, nothing clicked, and the next round is told why");
-      } catch (e) { failures++; console.log("not ok 3 -", e.message); }
+        assert.ok(threw, "the step must still fail");
+        assert.strictEqual(await page.title(), "start", "nothing may be pressed");
+        assert.strictEqual(await page.locator("#ov").count(), 1, "the popup must still be open");
+        console.log(`ok - ${variant}: ${JSON.stringify(dismiss)} closes nothing`);
+      } catch (e) { failures++; console.log(`not ok - ${variant}: ${JSON.stringify(dismiss)}`, e.message); }
       await page.close();
     }
   } finally {
@@ -171,7 +134,7 @@ async function main() {
     server.close();
   }
 
-  console.log(`# tests 3\n# pass ${3 - failures}\n# fail ${failures}`);
+  console.log(`# tests 5\n# pass ${5 - failures}\n# fail ${failures}`);
   process.exit(failures ? 1 : 0);
 }
 

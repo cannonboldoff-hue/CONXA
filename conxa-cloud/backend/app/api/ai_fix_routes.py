@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from conxa_core.db import db_get, db_list_kv, db_set
+from conxa_core import learned_steps
 from conxa_core.popup_answers import with_answer
 from conxa_core.workspace import workspace_dir_slug
 
@@ -81,11 +82,13 @@ class PopupAnswerBody(BaseModel):
     signature: dict[str, Any]
     choice: str = Field(..., min_length=1, max_length=120)
     fills: dict[str, str] = Field(default_factory=dict)
+    often: str = Field("sometimes", max_length=20)
+    step_key: str = Field("", max_length=120)
 
 
 def _popup_note(answer: dict[str, Any]) -> str:
     typed = "".join(f', and type "{text[:80]}" in "{box}"' for box, text in answer["fills"].items())
-    return f'On the popup "{answer["signature"]["title"] or "with no title"}" press "{answer["choice"]}"{typed}'
+    return f'On the popup "{answer["signature"]["title"] or "with no title"}" press "{answer["choice"]}"{typed}{", every time" if answer.get("often") else ""}'
 
 
 @router.post("/{installer_version}/popup-answers")
@@ -94,7 +97,7 @@ def post_popup_answer(installer_version: str, body: PopupAnswerBody, request: Re
     only thing it adds is that answer. A version already waiting is kept: the answer is added on top of it."""
     return _add_from_run(
         installer_version, body.skill_slug, request, "popup_answers",
-        lambda have: with_answer(have, body.signature, body.choice, body.fills),
+        lambda have: with_answer(have, body.signature, body.choice, body.fills, body.often, body.step_key),
         lambda answer, _files: _popup_note(answer), audit="popup_answer_submitted", what="A popup answer")
 
 
@@ -113,6 +116,27 @@ def post_skippable_step(installer_version: str, body: SkippedStepBody, request: 
         installer_version, body.skill_slug, request, "skippable_steps",
         lambda have: [entry, *(e for e in have or [] if e.get("step_key") != body.step_key)][:50],
         _skip_note, audit="skipped_step_submitted", what="A step to skip")
+
+
+class LearnedStepsBody(BaseModel):
+    skill_slug: str = Field(..., min_length=1, max_length=64)
+    entry: dict[str, Any]
+
+
+@router.post("/{installer_version}/learned-steps")
+def post_learned_steps(installer_version: str, body: LearnedStepsBody, request: Request) -> dict[str, Any]:
+    """What someone did by hand when a run met something not recorded. Same path as a popup answer: plain page actions
+    only, nothing typed and nothing the page said, and nobody else gets it before the admin releases it."""
+    try:
+        entry = learned_steps.clean(body.entry)
+        if learned_steps.shareable(entry) != entry:
+            raise ValueError("learned_steps_hold_page_text")   # or typed text, or a risk that was not declared
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _add_from_run(
+        installer_version, body.skill_slug, request, "learned_steps",
+        lambda have: learned_steps.with_entry(have, body.entry),
+        lambda entry, _files: learned_steps.note(entry), audit="learned_steps_submitted", what="Something done by hand")
 
 
 def _skip_note(entry: dict[str, Any], files: dict[str, bytes]) -> str:

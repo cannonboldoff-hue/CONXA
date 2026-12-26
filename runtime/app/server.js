@@ -128,6 +128,18 @@ const PROOF_PARK_TTL_MS = Number(process.env.CONXA_PROOF_PARK_TTL_MS) || 900000;
 const _unansweredNativeBoxes = new Map();
 // PG-35: park key -> hash of the steps its last fresh run was given. An answer belongs to those steps only.
 const _stepsRun = new Map();
+// Open `url` again: true when the page ends up there, and not at a sign-in or a start page it was sent on to.
+async function _opensAt(page, url) {
+  try {
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    if (!sameAddress(page.url(), url)) return false;
+    await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {}); // a page can send itself on by script
+    return sameAddress(page.url(), url);
+  } catch (_) {
+    return false;
+  }
+}
+
 // RT-3: parks are keyed per skill (`${workspace_id}:${slug}`), not a single process-wide slot —
 // discarding one run's park must never touch a sibling run's parked recovery window.
 // Releases the park's browser lease and host lock (if it held either — see browser.js's
@@ -267,6 +279,8 @@ let appendRecoveryEvent;
 let clearRetryBudget;
 let checkRetryBudget;
 let isAuthFailure;
+let addressHoldsTheStep;
+let sameAddress;
 let stepAssertions;
 let frameScopedInventory;
 let uniqueDownloadName;
@@ -305,7 +319,7 @@ try {
   skillLoader  = require("./skill_loader");
   sync         = require("./sync");
   authManager  = require("./auth_manager");
-  ({ runPlan, enrichStepsWithRecovery, applyStepOverrides, appendRecoveryEvent, clearRetryBudget, checkRetryBudget, isAuthFailure, stepAssertions, frameScopedInventory, uniqueDownloadName, sweepOldRuns, extractZipOnce, declaredOutputNames, flattenAnswer, dismissNativeQuestions, scheduleRefusal } = require("./run"));
+  ({ runPlan, enrichStepsWithRecovery, applyStepOverrides, appendRecoveryEvent, clearRetryBudget, checkRetryBudget, isAuthFailure, addressHoldsTheStep, sameAddress, stepAssertions, frameScopedInventory, uniqueDownloadName, sweepOldRuns, extractZipOnce, declaredOutputNames, flattenAnswer, dismissNativeQuestions, scheduleRefusal } = require("./run"));
   ({ getCachedBrowser, releaseCachedBrowser, teardownExecBrowser, captureReAuth, saveReAuthState, gracefulShutdown,
      getAuthContext, awaitAuthPending, describeAuthWait, authAppStatus, getGroupAuthStatus,
      _resolveGroup: resolveGroup } = require("./browser"));
@@ -511,7 +525,7 @@ function _producedInputs(primary) {
   }
   // Files downloaded before the pause: a later upload step reads them (handlers.js download_observed).
   for (const [k, v] of Object.entries(primary.inputs || {})) {
-    if (/^downloaded_file(_\d+)?(_dir)?$/.test(k) || k === "__downloadCount") out[k] = v;
+    if (/^downloaded_file(_\d+)?(_dir)?$/.test(k) || k === "__downloadCount" || k === "__by_hand") out[k] = v; // by hand: see run.js::byHandNow
   }
   return out;
 }
@@ -734,6 +748,8 @@ async function _buildFailureResponse(page, errObj, resolvedEntry, runTracker, st
 const pickMemory = require("./pick_memory");
 const popupMemory = require("./popup_memory");
 const stepSkipMemory = require("./step_skip_memory");
+const learnedSteps = require("./learned_steps");
+const _versionOf = (entry) => String(((entry && entry.manifest) || {}).version || ""); // answers kept for one version are never used in another
 const { validateForkAnswer, buildForkRequest, checkReviewRetry, clearReviewRetry, REVIEW_RETRY_MAX } = require("./fork_pause");
 const appKnowledgeFile = require("./app_knowledge");
 const proofMod = require("./proof");
@@ -1735,7 +1751,7 @@ async function _handleToolCall(name, args, extra) {
     }
     if (_resumeForkStep) {
       const forkPark = _peekForkPark;
-      const validation = validateForkAnswer(primary.reviewResults[_forkAnswerKey], forkPark.forkChoices || [], (forkPark.forkInfo || {}).fields);
+      const validation = validateForkAnswer(primary.reviewResults[_forkAnswerKey], forkPark.forkChoices || [], (forkPark.forkInfo || {}).fields, !!(forkPark.forkInfo || {}).personOnly);
       if (!validation.valid) {
         if (!checkReviewRetry(primary.entry.slug, primary.resumeFrom)) {
           clearReviewRetry(primary.entry.slug, primary.resumeFrom);
@@ -1772,7 +1788,7 @@ async function _handleToolCall(name, args, extra) {
       if (forkPark.forkInfo && forkPark.forkInfo.pickTie && !forkPark.forkInfo.noMemory && !["__stop__", "__skip__"].includes(validation.choice)) {
         try {
           const _s = primary.steps[primary.resumeFrom] || {};
-          pickMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, `${_s.source_step_key || String(primary.resumeFrom)}${forkPark.forkInfo.element ? "@element" : ""}`, forkPark.forkInfo.asked, validation.choice);
+          pickMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, `${_s.source_step_key || String(primary.resumeFrom)}${forkPark.forkInfo.element ? "@element" : ""}`, forkPark.forkInfo.asked, validation.choice, _versionOf(primary.entry));
         } catch (_) { /* not remembered: the next run asks again */ }
       }
       const _fi = forkPark.forkInfo || {};
@@ -1780,7 +1796,7 @@ async function _handleToolCall(name, args, extra) {
       // Only a person's "skip it" is kept for later runs.
       if (_fi.skipStep && validation.choice !== "__stop__" && (primary.reviewResults[_forkAnswerKey] || {}).by === "person") {
         try {
-          stepSkipMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, _fi.skipStep);
+          stepSkipMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, _fi.skipStep, _versionOf(primary.entry));
         } catch (_) { /* not remembered: the next run asks again */ }
       }
       if (forkPark.forkInfo && forkPark.forkInfo.agent) {
@@ -1794,9 +1810,12 @@ async function _handleToolCall(name, args, extra) {
         if (validation.choice !== "__stop__") {
           if (validation.fills) primary.inputs[`__fork_fills_${primary.resumeFrom}`] = validation.fills;
           // Only a person's answer is kept for later runs, never a model's.
-          if ((primary.reviewResults[_forkAnswerKey] || {}).by === "person" && _fi.signature) {
+          if ((primary.reviewResults[_forkAnswerKey] || {}).by === "person" && _fi.signature
+              && primary.reviewResults[_forkAnswerKey].often !== "once") {
             try {
-              popupMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, { signature: _fi.signature, choice: validation.choice, fills: validation.fills });
+              popupMemory.remember(CONXA_DATA_DIR, primary.entry.workspace_id, primary.entry.slug, { signature: _fi.signature, choice: validation.choice, fills: validation.fills,
+                version: _versionOf(primary.entry), often: primary.reviewResults[_forkAnswerKey].often,
+                step_key: (primary.steps[primary.resumeFrom] || {}).source_step_key || String(primary.resumeFrom) });
             } catch (_) { /* not remembered: the next run asks again */ }
           }
         }
@@ -1819,9 +1838,17 @@ async function _handleToolCall(name, args, extra) {
     const _resumeHandoverStep = resolved.length === 1 && primary.isResume
       && primary.steps[primary.resumeFrom]
       && (primary.steps[primary.resumeFrom].type === "handover" || primary.steps[primary.resumeFrom].on_missing === "ask"
-        || (_getParkedRecovery(_parkKey) || {}).signInStepIndex === primary.resumeFrom);
+        || (_getParkedRecovery(_parkKey) || {}).handoverStepIndex === primary.resumeFrom);
     if (_resumeHandoverStep) {
-      const handoverPark = _getParkedRecovery(_parkKey);
+      let handoverPark = _getParkedRecovery(_parkKey);
+      // The person signed in on the login page after a sign-in popup: open the stopped page again. A step is never tried
+      // on any other page, so when that address does not open the run ends here.
+      let _notBack = false;
+      if (handoverPark && handoverPark.returnTo) {
+        if (handoverPark.armed) await handoverPark.armed.disarm().catch(() => {});
+        _notBack = !(await _opensAt(handoverPark.page, handoverPark.returnTo));
+        if (_notBack) { await _discardPark(_parkKey, "not_back"); handoverPark = null; }
+      }
       if (!handoverPark) {
         appendRecoveryEvent({ event: "handover_resume_refused", slug: primary.entry.slug, step_index: primary.resumeFrom });
         _runTracker.emit("wf_fail", { dur: Date.now() - _wfStartAt, fsi: primary.resumeFrom, fc: "handover_resume_refused" });
@@ -1830,8 +1857,9 @@ async function _handleToolCall(name, args, extra) {
         await _receiptFlush;
         await _tracker.flush();
         _tracker.destroy();
-        return err(
-          `The run waited too long for an answer at step ${primary.resumeFrom + 1}, so it ended there. ` +
+        return err(_notBack
+          ? `The page of step ${primary.resumeFrom + 1} did not open again after the sign-in, so the run ended there. Check the app before you run it again.`
+          : `The run waited too long for an answer at step ${primary.resumeFrom + 1}, so it ended there. ` +
           "Something may already have been done on the page while it waited, so check the app before you run it again."
         );
       }
@@ -1842,7 +1870,11 @@ async function _handleToolCall(name, args, extra) {
       // listeners have done their job the moment either path reaches this line.
       if (handoverPark.armed) await handoverPark.armed.disarm().catch(() => {});
       _park = handoverPark;
-      primary.inputs[`__handover_done_${primary.resumeFrom}`] = true;
+      // Either the way is clear and the step is tried again, or the person did the step itself.
+      const _did = handoverPark.didStep || !!(handoverPark.armed && handoverPark.armed.didStep());
+      if (handoverPark.armed && handoverPark.armed.notKept()) primary.inputs.__by_hand_note = handoverPark.armed.notKept();
+      primary.inputs[`${_did ? "__handover_did_" : "__handover_done_"}${primary.resumeFrom}`] = true;
+      if (!args._si_resumed) primary.inputs.__by_hand = [...((handoverPark.producedInputs || {}).__by_hand || [])];
       _runTracker.emit("handover_resumed", { si: primary.resumeFrom });
     }
 
@@ -2329,10 +2361,14 @@ async function _handleToolCall(name, args, extra) {
             structuralFingerprint: entry.manifest && entry.manifest.structural_fingerprint,
             environmentFingerprint: entry.manifest && entry.manifest.environment,
             appKnowledge: appKnowledgeFile.load(entry.skillDir),
-            savedPicks: pickMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug),
+            savedPicks: pickMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug, _versionOf(entry)),
             // This computer's own answers first, then the ones published with the workflow.
-            popupAnswers: [...popupMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug), ...((entry.manifest || {}).popup_answers || [])],
-            stepSkips: [...stepSkipMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug), ...((entry.manifest || {}).skippable_steps || [])],
+            popupAnswers: [...popupMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug, _versionOf(entry)), ...((entry.manifest || {}).popup_answers || [])],
+            stepSkips: [...stepSkipMemory.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug, _versionOf(entry)), ...((entry.manifest || {}).skippable_steps || [])],
+            // What a person did by hand on an earlier run, and where to keep what they do on this one.
+            learned: learnedSteps.usable([...learnedSteps.load(CONXA_DATA_DIR, entry.workspace_id, entry.slug, _versionOf(entry)), ...((entry.manifest || {}).learned_steps || [])]),
+            // Only when the app gave the recorder: a test never passes on something a person did by hand.
+            keepLearned: !process.env.CONXA_RECORDER_BRIDGE ? null : (seen) => learnedSteps.savePending(CONXA_DATA_DIR, entry.workspace_id, entry.slug, { ...seen, version: _versionOf(entry) }),
             watch,
             runId: _runId,
             hostOwned: _hostOwned,
@@ -2385,7 +2421,7 @@ async function _handleToolCall(name, args, extra) {
           // Multi-tab: check auth on the tab the step actually failed on, not always the
           // initial tab — a login redirect in a second tab would otherwise go undetected.
           const _failedPage = runErr.failedPage || page;
-          if (failedStep !== null && await isAuthFailure(_failedPage, steps, runErr.failedStep || null)) {
+          if (failedStep !== null && (runErr.signInPopup || await isAuthFailure(_failedPage, steps, runErr.failedStep || null))) {
             // The page that actually bounced to a login screen is the right host to resolve
             // the dead app from — for a group pack, entry.manifest.target_url is the START
             // app, which is wrong when a SIBLING app's session is the one that died (see
@@ -2394,7 +2430,8 @@ async function _handleToolCall(name, args, extra) {
             appendRecoveryEvent({ event: "auth_failure_detected", slug: entry.slug, step_index: failedStep });
             const refreshResult = await captureReAuth(entry.workspace_id, loginUrl, authManager, SESSIONS_DIR, log, {
               groupId: entry.manifest && entry.manifest.group_id,
-              fallbackUrl: entry.manifest?.target_url,
+              // A popup names no app by itself: only the app this very page belongs to may give the login address.
+              fallbackUrl: runErr.signInPopup ? null : entry.manifest?.target_url,
               bucket: args._bucket,
             });
             // captureReAuth couldn't tie the failing page to any app this group actually
@@ -2402,14 +2439,17 @@ async function _handleToolCall(name, args, extra) {
             // (see its comment). Don't dress up an unrelated step failure as a session expiry
             // for a made-up app; fall through to the real error below instead.
             if (refreshResult.unresolved) runErr.authHostNote = refreshResult.note;
-            if (!refreshResult.unresolved) {
+            // A sign-in popup of an app whose login address is not known: stop and name the popup, never guess an address.
+            if (!refreshResult.unresolved && !(runErr.signInPopup && !(refreshResult.appId && refreshResult.loginUrl))) {
               throw Object.assign(
                 new Error(refreshResult.message),
                 {
                   session_expired: true,
                   apps: _appRefs([{ id: refreshResult.appId, name: refreshResult.appName }]),
                   login_url: refreshResult.loginUrl || loginUrl,
-                  failedAt: failedStep,
+                  failedAt: Number.isInteger(runErr.planStep) ? runErr.planStep : failedStep,
+                  signInPopup: runErr.signInPopup === true,
+                  mayHaveActed: runErr.actionMayHaveTakenEffect === true,
                   fromEntry: entry,
                   // No window was opened for this failure (see captureReAuth) — the shared
                   // session_expired handler below must not tell the user "once signed in", since
@@ -2593,6 +2633,11 @@ async function _handleToolCall(name, args, extra) {
       // no recovery payload, just a clear instruction to sign in and re-run. Handled here
       // rather than in _buildFailureResponse because the pre-run auth-pending case (session
       // expired before any step ran) never has a `page` to build a response around.
+      const _harmless = (s) => !!s && proofMod.safeToRepeat(s) && s.consequence_unknown !== true
+        && !["send", "delete"].includes(proofMod.effectKind(s));
+      // With every step inside it. What a called workflow or an agent did is not known here, so it counts as harm.
+      const _inside = (s) => [s.body, s.steps, s.options, s.states].filter(Array.isArray).flat().filter(Boolean);
+      const _harmlessAll = (s) => _harmless(s) && !["call_workflow", "agent_span"].includes(s.type) && s.role !== "consequential" && _inside(s).every(_harmlessAll);
       // Watched, in the person's own panel, and starting over is not safe (something earlier changed a thing) but
       // nothing earlier was irreversible (spec O-9): keep the page, let the person sign in again on it, then carry
       // on at the step that met the login wall. Same park as a hand-over; only the resume differs.
@@ -2603,12 +2648,22 @@ async function _handleToolCall(name, args, extra) {
       // The sign-in page met again at the step the person just signed in for (wrong password, a site that never lets
       // them in) fails the run: waiting again could loop for ever.
       // A list row never parks or starts over for a sign-in: it reports it, so the list stops and names it (MD-13).
+      // A step that cannot be undone and may already have been pressed is never done again, by resuming or by restarting.
+      // A repeated or conditional step may have done some of its own steps before it stopped.
+      const _onceOnly = !!_siStep && (!!runErr.mayHaveActed || _inside(_siStep).length > 0 || _siStep.type === "call_workflow") && !_harmlessAll(_siStep);
+      // A sign-in popup: the page goes to the app's own login page, and later back to its address, so only when that
+      // address is all the step needs. Once per run, and never with nobody there. Steps before it are not repeated.
+      const _popup = runErr.signInPopup === true;
+      const _returnTo = _popup && _siFailedPage ? _siFailedPage.url() : null;
       if (runErr.session_expired && runErr.authWindowOpened === false && (_hostOwned || watch) && trigger !== "list"
-          && !(args._si_resumed && runErr.failedAt === args.resume_from)
+          && !(args._si_resumed && (_popup || runErr.failedAt === args.resume_from)) && !_onceOnly
           && resolved.length === 1 && _siStep && !_siStep.body && !_siStep.options && !_siStep.steps
           && _siFailedPage === page && !(typeof _siFailedPage.isClosed === "function" && _siFailedPage.isClosed())
-          && primary.steps.slice(0, runErr.failedAt).every((s) => !!s && s.destructive !== true && s.consequence_unknown !== true
-            && !["send", "delete"].includes(proofMod.effectKind(s)))) {
+          && (_popup || primary.steps.slice(0, runErr.failedAt).every((s) => !!s && s.destructive !== true && s.consequence_unknown !== true
+            && !["send", "delete"].includes(proofMod.effectKind(s))))
+          && !primary.inputs.__by_hand
+          && (!_popup || (trigger !== "scheduled" && addressHoldsTheStep(primary.steps, runErr.failedAt, _siFailedPage, primary.inputs)
+            && await _siFailedPage.goto(runErr.login_url, { waitUntil: "domcontentloaded" }).then(() => true, () => false)))) {
         const _appName = (runErr.apps && runErr.apps[0] && (runErr.apps[0].name || runErr.apps[0].id)) || "your";
         const _askStep = { type: "handover", message: `${_appName === "your" ? "Your" : _appName + "'s"} sign-in ran out. Sign in on this page and the run carries on by itself (or click Done).` };
         // The person finishing the sign-in is seen without a click on Done: the page has left the sign-in wall for a
@@ -2616,7 +2671,9 @@ async function _handleToolCall(name, args, extra) {
         const _parkedUrl = _siFailedPage.url();
         const _signedInNow = async () => {
           const u = _siFailedPage.url();
-          if (!/^https?:/i.test(u) || u === _parkedUrl || await isAuthFailure(_siFailedPage, primary.steps, _siStep)) return false;
+          if (!/^https?:/i.test(u) || u === _parkedUrl) return false;
+          if (_popup && (u === runErr.login_url || new URL(u).host !== new URL(_returnTo).host)) return false; // still on the way
+          if (await isAuthFailure(_siFailedPage, primary.steps, _siStep)) return false;
           const pause = await evalOn(_siFailedPage, pageScripts.pauseSignProbe, undefined, 1200).catch(() => null);
           return !(pause && pause !== EVAL_TIMED_OUT && loginSignals.looksPaused(pause));
         };
@@ -2635,7 +2692,7 @@ async function _handleToolCall(name, args, extra) {
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
           page: _siFailedPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch,
-          handoverStepIndex: _failedAt, signInStepIndex: _failedAt, timer, producedInputs: _producedInputs(primary),
+          handoverStepIndex: _failedAt, returnTo: _returnTo, timer, producedInputs: _producedInputs(primary),
           pageFingerprint: await capturePageFingerprint(_siFailedPage),
           leaseKey: _leaseKey, hostRelease: null,
           attachPageListeners: _attachPageListeners, trackOpenedTab: _trackOpenedTab, armed });
@@ -2649,7 +2706,7 @@ async function _handleToolCall(name, args, extra) {
               runErr.apps && runErr.apps[0] && runErr.apps[0].id, _context, _hostOwned, [_siFailedPage], authManager, log, args._bucket);
           } catch (e) { log("warn", "sign_in_save_failed", { error: e && e.message }); }
           return _handleTool("execute_skill", {
-            skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt, _si_resumed: true,
+            skill: primary.entry.slug, workspace_id: primary.entry.workspace_id, resume_from: _failedAt, _si_resumed: true, answer_popups: args.answer_popups,
             _run_id: _runId, _trigger: trigger, _bucket: args._bucket, inputs: args.inputs, watch: true, dry_run: args.dry_run,
             ...(args._sign_in_here ? { _sign_in_here: true, wait_for_auth: args.wait_for_auth } : {}),
           });
@@ -2700,11 +2757,9 @@ async function _handleToolCall(name, args, extra) {
         // The page was closed above, so the retry cannot resume mid-way: a resumed step would meet a
         // blank tab, and anything an earlier step produced (a downloaded file) is gone. It restarts
         // from the top — only when every earlier step is safe to do twice.
-        const _harmless = (s) => !!s && proofMod.safeToRepeat(s) && s.consequence_unknown !== true
-          && !["send", "delete"].includes(proofMod.effectKind(s));
         // A sign-in missing before the first step (notStarted) has no failedAt and nothing to repeat.
-        const _restartable = runErr.notStarted || (failedAt !== null && Array.isArray(primary.steps)
-          && primary.steps.slice(0, failedAt).every(_harmless));
+        const _restartable = runErr.notStarted || (failedAt !== null && !_onceOnly && Array.isArray(primary.steps)
+          && !primary.inputs.__by_hand && primary.steps.slice(0, failedAt).every(_harmlessAll));
         // A person is watching (their own panel, not a scheduled run) and nothing with an effect ran: starting over
         // is the one safe answer (spec O-9), for any app, learned sign-in or not, and it asks no AI.
         if (runErr.authWindowOpened === false && trigger !== "scheduled" && trigger !== "list" && _hostOwned
@@ -2731,7 +2786,7 @@ async function _handleToolCall(name, args, extra) {
         // The run's page is closed, so resume_from would only meet a blank tab: start over instead.
         const resumeHint = runErr.authWindowOpened === false
           ? ` Call authenticate for "${(runErr.fromEntry || primary.entry).slug}" so the user sees the sign-in screen, then call execute_skill again without resume_from` +
-            (_restartable ? "." : ` — but ask the user first: earlier steps already ran and may not be safe to repeat.`) +
+            (_restartable ? "." : _onceOnly ? ` — but ask the user first: step ${failedAt + 1} can't be undone and may already have been done, so check the app.` : ` — but ask the user first: earlier steps already ran and may not be safe to repeat.`) +
             ` Do not use any other browser tool for this task.`
           : (_effAgentEnabled && failedAt !== null
               ? ` Once signed in, call execute_skill again for "${(runErr.fromEntry || primary.entry).slug}" with resume_from: ${failedAt}.`
@@ -2900,7 +2955,7 @@ async function _handleToolCall(name, args, extra) {
         }, HANDOVER_PARK_TTL_MS);
         if (timer.unref) timer.unref();
         _setParkedRecovery(_parkKey, { slug: primary.entry.slug, workspace_id: primary.entry.workspace_id,
-          page: _handoverPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch, handoverStepIndex: runErr.stepIndex, timer, producedInputs: _producedInputs(primary),
+          page: _handoverPage, context: _context, browser: _browser, hostOwned: _hostOwned, runId: _hostRunId, watch, handoverStepIndex: runErr.stepIndex, didStep: !!(runErr.step && runErr.step.byHand), timer, producedInputs: _producedInputs(primary),
           pageFingerprint: await capturePageFingerprint(_handoverPage),
           leaseKey: _leaseKey, hostRelease: null,
           attachPageListeners: _attachPageListeners, trackOpenedTab: _trackOpenedTab,
