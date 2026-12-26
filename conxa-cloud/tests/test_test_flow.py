@@ -18,7 +18,7 @@ sys.path.insert(0, _PY_DIR)
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage.json_store import read_skill, write_skill  # noqa: E402
 from conxa_core.storage.workflow_store import get_workflow, save_workflow, set_workflow_test_result  # noqa: E402
-from conxa_compile.conversation import clarify_store, runtime_state, studio_settings, thread_store as ts  # noqa: E402
+from conxa_compile.conversation import clarify_store, runtime_state, thread_store as ts  # noqa: E402
 from conxa_compile.conversation.lifecycle import lifecycle_for_workflow  # noqa: E402
 from handlers import test_flow  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
@@ -470,14 +470,6 @@ def test_approval_needs_a_passing_test_then_signs_off_and_sends_to_the_admin(env
     assert (lc["stage"], lc["substate"]) == ("approve", "approved")
 
 
-def test_the_autofix_switch_defaults_on_and_is_stored_locally(env):
-    b, _wf, _out = env
-    assert b.cmd_get_studio_settings({}, "r")["settings"] == {"autofix_enabled": True}
-    assert b.cmd_set_studio_settings({"autofix_enabled": False, "bogus": 1}, "r")["settings"] == {"autofix_enabled": False}
-    assert studio_settings.load()["autofix_enabled"] is False
-    assert b.cmd_set_studio_settings({"autofix_enabled": "no"}, "r")["settings"]["autofix_enabled"] is False  # wrong type ignored
-
-
 # ── find the cause (formerly auto-fix) ───────────────────────────────────────────────────────────
 
 
@@ -713,7 +705,6 @@ def test_pressing_apply_on_a_change_card_retests_and_otherwise_posts_the_usual_s
 
 def test_a_second_failure_investigates_again_with_no_attempt_cap(env, monkeypatch):
     b, wf, _out = env
-    monkeypatch.setattr(studio_settings, "load", lambda: {"autofix_enabled": True})
     monkeypatch.setattr(b, "_tf_run_test", lambda *a, **k: "failed")
     monkeypatch.setattr(b, "_tf_input_check", lambda *a: False)
     rounds: list = []
@@ -721,15 +712,6 @@ def test_a_second_failure_investigates_again_with_no_attempt_cap(env, monkeypatc
     for _ in range(6):
         b._tf_background(wf.id, {}, True, False)
     assert len(rounds) == 6
-
-
-def test_the_find_the_cause_switch_off_means_a_failure_is_only_reported(env, monkeypatch):
-    b, wf, _out = env
-    monkeypatch.setattr(studio_settings, "load", lambda: {"autofix_enabled": False})
-    monkeypatch.setattr(b, "_tf_run_test", lambda *a, **k: "failed")
-    monkeypatch.setattr(b, "_tf_input_check", lambda *a: False)
-    monkeypatch.setattr(b, "_tf_investigate", lambda wid: pytest.fail("the switch is off"))
-    b._tf_background(wf.id, {}, True, False)
 
 
 # ── a value the person typed is blamed before the workflow is edited ─────────────────────────────
@@ -742,7 +724,6 @@ def _failed_find(env, monkeypatch, tested):
     save_workflow(w)
     evidence = {"runtime_evidence": {"failure_kind": "ambiguous", "input_refs": [{"id": "po_number", "empty": False}]}}
     monkeypatch.setattr("conxa_compile.editor.evidence.build_evidence_bundle", lambda *a, **k: evidence)
-    monkeypatch.setattr(studio_settings, "load", lambda: {"autofix_enabled": True})
     monkeypatch.setattr(b, "_tf_run_test", lambda *a, **k: "failed")
     return b, wf
 
@@ -808,7 +789,6 @@ def test_evidence_without_the_new_keys_leaves_autofix_untouched(env, monkeypatch
     w.last_test_run_id = "r_1"
     save_workflow(w)
     monkeypatch.setattr("conxa_compile.editor.evidence.build_evidence_bundle", lambda *a, **k: {"runtime_evidence": {"message": "old runtime"}})
-    monkeypatch.setattr(studio_settings, "load", lambda: {"autofix_enabled": True})
     monkeypatch.setattr(b, "_tf_run_test", lambda *a, **k: "failed")
     ran = []
     monkeypatch.setattr(b, "_tf_investigate", lambda *a: ran.append(a))

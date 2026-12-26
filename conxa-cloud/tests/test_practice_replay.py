@@ -233,3 +233,11 @@ def test_a_loose_match_ignores_a_double_click_on_a_drop_down_and_a_click_into_a_
     by_hand = [_ev(0, "dblclick", "Sort"), run[0], box(4, "click", "First day"), run[1], box(5, "click", "Last day"), run[2]]
     assert replay.fingerprint(run, loose=True) == replay.fingerprint(by_hand, loose=True)
     assert replay.fingerprint(run, loose=True) != replay.fingerprint([run[0], run[2]], loose=True)
+
+
+def test_only_a_practice_test_is_filled_with_new_values():
+    from types import SimpleNamespace
+
+    practice = SimpleNamespace(target_url="https://www.conxa.in/practice/helpdesk/inbox")
+    assert replay.test_values(practice)["handled_by"] == "Omar Haddad"
+    assert replay.test_values(SimpleNamespace(target_url="https://app.example.com/inbox")) == {}

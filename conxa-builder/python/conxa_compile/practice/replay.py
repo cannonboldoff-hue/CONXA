@@ -163,6 +163,23 @@ def demo_for(url: str | None) -> str | None:
     return DEMO_START_PATHS.get(path)
 
 
+# What a practice test fills in instead of the recording, so the person watches the workflow do a new case (the practice
+# guide locks the form, so they cannot type one). Left as recorded: the product and deal stage (the recorded total is
+# part of a check), the sort order, the manager view and the billing order ticks (they decide which rows are used).
+TEST_VALUES = {
+    "onboarding": {"full_name": "Sam Patel", "email": "sam@example.com", "company": "Globex Ltd"},
+    "support": {"handled_by": "Omar Haddad", "priority": "Low", "topic": "Account",
+                "ready_made_reply": "Fixed, please check"},
+    "leave": {"type_of_leave": "Annual", "first_day": "2026-12-14", "last_day": "2026-12-15"},
+}
+
+
+def test_values(workflow: Any) -> dict[str, str]:
+    """``{input id: value}`` for a practice demo's test form; empty for every real workflow."""
+    url = getattr(workflow, "protected_url", None) or getattr(workflow, "target_url", None)
+    return TEST_VALUES.get(demo_for(url) or "", {})
+
+
 def is_demo(workflow: Any) -> bool:
     """A workflow that starts on a practice page is a practice demo: the practice company is only a lesson."""
     return demo_for(getattr(workflow, "protected_url", None) or getattr(workflow, "target_url", None)) is not None

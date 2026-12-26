@@ -16,6 +16,9 @@ import { claimRequest, holdsTurn, releaseRequest } from '@/lib/runQueue'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
+import { PracticeChat } from '@/components/tour/PracticeChat'
+import { inPracticeChat } from '@/lib/tourScripts'
+import { tourActive, useTourStore } from '@/store/tourStore'
 import { requestToStart } from '@/lib/thread'
 
 /** Ideas under a new Chat-tab chat's composer. */
@@ -85,6 +88,7 @@ export function ChatPage() {
     saveAutoApprove(on)
   }
   const plan = chat ? chat.mode !== 'run' : false
+  const practice = useTourStore((s) => tourActive(s) && inPracticeChat(s.demo, s.step))
 
   // "Auto approve": what the person's presses would have done. Anything doubtful stays as a card to press.
   const approve = useCallback(async (reply: ChatReply, itemId: string) => {
@@ -173,6 +177,8 @@ export function ChatPage() {
     qc.invalidateQueries({ queryKey: ['chats'] })
     navigate(`/chat/${made.id}`, { replace: true, state: { first: text, files } })
   }
+
+  if (practice) return <PracticeChat />
 
   return (
     <>

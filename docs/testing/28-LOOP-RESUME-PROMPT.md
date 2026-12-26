@@ -41,3 +41,8 @@ Standing rules: never type passwords or codes, pass a CAPTCHA or make a payment;
 - Owner signed in to Salesforce and OrangeHRM (2026-12-26): test L1 and L3 in the next retest.
 - PG-25/38: owner chose B (2026-12-26): untick "can't be undone" for the deal "Add" on the grouped card; the retest checks the run then asks which button. No scoring change.
 - Owner rule (2026-12-27): finish the current fix, then add no features; fix only faults that make Conxa do something wrong (wrong record, wrong button, false "done"). Safe stops are logged for after the pilot.
+
+## 2026-12-27, commit `918e23bf`
+
+- Committed: PG-39 and PG-44 to PG-52, popup fingerprint fix, faster engine tests. Commit set alone: runtime 2075, Python 5404 + 1 load flake that passes alone, typecheck and screen checks clean.
+- Next: rebuild the dev app, Sonnet retest (include L1, L3; PG-25/38 by unticking the card), then fix together with the two known wrong-behaviour items at the top of TODO P0.

@@ -1246,7 +1246,7 @@ def questions_from_understanding(und: dict[str, Any], merged: list[dict[str, Any
             extra["items"] = [{"ref": c["ref"], "name": c["name"], "literal": c["literal"], "recorded": c["recorded"],
                                "kind": c["kind"], "event_ids": c.get("event_ids") or []}]
         out.append(_question(
-            q["kind"], qid, q["prompt"], q.get("why") or "", [dict(c) for c in q["choices"]],
+            q["kind"], qid, q["prompt"], "", [dict(c) for c in q["choices"]],
             phase="pre_compile", best_guess=q["best_guess"], row_ref=q["row"],
             event_ids=[q["event_id"]] if q.get("event_id") is not None else [],
             target=rows.get(q["row"], {}).get("target") or "", page=page_name(rows.get(q["row"], {})), **extra))

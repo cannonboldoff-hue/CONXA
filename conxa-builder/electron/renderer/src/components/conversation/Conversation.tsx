@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Paperclip, ShieldCheck, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { AssistantMessage, ConversationDivider, EventRow, ThreadSkeleton, UserMessage } from '@/components/conversation/parts'
+import { AssistantMessage, ConversationDivider, EventRow, QuestionDock, ThreadSkeleton, UserMessage } from '@/components/conversation/parts'
 import { cardComponent } from '@/components/conversation/cards'
 import { RunReply } from '@/components/conversation/RunReply'
 import { SavedFile, splitSavedFiles } from '@/components/myWorkflows/SavedFile'
@@ -239,7 +239,7 @@ export function Conversation({
   const loadOlder = useThreadStore((s) => s.loadOlder)
   const send = useThreadStore((s) => s.send)
   const scroller = useRef<HTMLDivElement>(null)
-  const [folded, setFolded] = useState<string>()
+  const [dock, setDock] = useState<HTMLDivElement | null>(null)
   const [pinned, setPinned] = useState(true)
   const pinnedRef = useRef(true)
   pinnedRef.current = pinned
@@ -313,6 +313,7 @@ export function Conversation({
   }
 
   return (
+    <QuestionDock.Provider value={dock}>
     <div className="flex h-full min-h-0 flex-col">
       <div ref={scroller} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto" role="log" aria-live="polite" aria-label="Conversation">
         <div className="mx-auto w-full max-w-[44rem] space-y-5 px-4 py-6">
@@ -360,17 +361,12 @@ export function Conversation({
           </Button>
         )}
       </div>
-      {liveQuestion && (
-        <div className="mx-auto max-h-[60vh] w-full max-w-[44rem] overflow-y-auto px-4 pt-2 [&_footer]:sticky [&_footer]:bottom-0 [&_footer]:bg-[var(--bg-surface)] [&_footer]:py-2" aria-label="Question waiting for your answer">
-          {/* It can be folded to one line while the person looks at the test or the results (T-UX-38). */}
-          <button type="button" className="ml-auto block text-xs text-[var(--text-meta)] underline"
-            onClick={() => setFolded(folded === liveQuestion.card_id ? undefined : liveQuestion.card_id)}>
-            {folded === liveQuestion.card_id ? `Show the question: ${String(liveQuestion.title ?? '')}` : 'Hide for now'}
-          </button>
-          {folded !== liveQuestion.card_id && <ItemView key={liveQuestion.card_id ?? liveQuestion.id} threadId={threadId} item={liveQuestion} />}
-        </div>
-      )}
+      {/* Every waiting question sits here: a build question below, and a run's question through `Docked`. */}
+      <div ref={setDock} className="mx-auto max-h-[60vh] w-full max-w-[44rem] shrink-0 overflow-y-auto px-4 pt-2 empty:hidden [&_footer]:sticky [&_footer]:bottom-0 [&_footer]:bg-[var(--bg-surface)] [&_footer]:py-2" aria-label="Question waiting for your answer">
+        {liveQuestion && <ItemView key={liveQuestion.card_id ?? liveQuestion.id} threadId={threadId} item={liveQuestion} />}
+      </div>
       <Composer {...composerProps} />
     </div>
+    </QuestionDock.Provider>
   )
 }

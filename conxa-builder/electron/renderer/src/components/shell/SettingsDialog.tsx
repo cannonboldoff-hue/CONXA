@@ -1,11 +1,11 @@
 import { tourActive, useTourStore } from '@/store/tourStore'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { LogOut, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { accessMe } from '@/api/accessApi'
 import { companyAi, testCompanyAi, type AiJob } from '@/api/companyAiApi'
-import { getStudioSettings, setStudioSettings } from '@/api/conversationApi'
+import { getStudioSettings } from '@/api/conversationApi'
 import { errorMessage } from '@/api/workflowApi'
 import { ArchivedTab } from '@/components/shell/ArchivedTab'
 import { ImpactTab, UsageTab } from '@/components/shell/PersonalTabs'
@@ -23,7 +23,6 @@ const TABS: { id: SettingsTab; label: string; blurb: string }[] = [
   { id: 'account', label: 'Account', blurb: 'The account you are signed in with on this machine.' },
   { id: 'usage', label: 'Usage', blurb: "What you have used so far. Only your own, not the company's." },
   { id: 'impact', label: 'Impact', blurb: 'What your runs have done for you.' },
-  { id: 'testing', label: 'Testing', blurb: 'How tests behave after something fails.' },
   { id: 'archived', label: 'Archived', blurb: 'Chats and workflows you archived. Unarchive puts them back in the sidebar.' },
   { id: 'about', label: 'About', blurb: 'Details to include when you contact support.' },
 ]
@@ -151,33 +150,18 @@ function AccountTab() {
   )
 }
 
-/** The find-the-cause switch: after a failed test, explain why and propose one fix; nothing changes until the person presses Apply. */
-function TestingTab() {
-  const qc = useQueryClient()
-  const q = useStudioStatus()
-  const m = useMutation({
-    mutationFn: (autofix_enabled: boolean) => setStudioSettings({ autofix_enabled }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['studio-settings'] }),
-  })
-  const on = q.data?.settings.autofix_enabled ?? true
-  return (
-    <label className={cn(BOX, 'flex cursor-pointer items-start gap-4 p-4 text-sm')}>
-      <input type="checkbox" className="mt-1 accent-white" checked={on} disabled={q.isLoading || m.isPending} onChange={(e) => m.mutate(e.target.checked)} />
-      <span>
-        <span className="block text-[var(--text-primary)]">Find the cause when a test fails</span>
-        <span className="block text-[var(--text-meta)]">
-          After a test fails, Conxa explains what went wrong and proposes a fix. Nothing changes until you press Apply; then it tests again.
-          Re-tests always pause before steps that can’t be undone. Approving stays your decision.
-        </span>
-      </span>
-    </label>
-  )
-}
-
 function AboutTab() {
   const touring = useTourStore((s) => tourActive(s))   // a demo in progress cannot be swapped for another
-  // The practice teaches building, so only people who build are offered it.
-  const canBuild = allowedModes(useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data).includes('builder')
+  // People who build replay a building demo; people who only run replay the Chat guide.
+  const allowed = allowedModes(useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data)
+  const canBuild = allowed.includes('builder')
+  const replay = () => {
+    useShellStore.getState().setSettingsOpen(false)
+    const tour = useTourStore.getState()
+    if (!canBuild) return tour.start('chat')
+    tour.setMode('beginner')
+    tour.setPicking(true)
+  }
   const studio = useStudioStatus().data
   const staleCode = studio?.stale_code
   const { status, currentVersion, check, startDownload, install } = useUpdater()
@@ -228,10 +212,10 @@ function AboutTab() {
           {(isAvailable || hasError) && <Button size="sm" onClick={startDownload}>Update now</Button>}
         </div>
       </Row>
-      {canBuild && (
+      {allowed.length > 0 && (
         <Row label="Practice tour">
-          <Button variant="outline" size="sm" disabled={touring} onClick={() => { useShellStore.getState().setSettingsOpen(false); useTourStore.getState().setMode('beginner'); useTourStore.getState().setPicking(true) }}>
-            Replay a demo
+          <Button variant="outline" size="sm" disabled={touring} onClick={replay}>
+            {canBuild ? 'Replay a demo' : 'Replay the guide'}
           </Button>
         </Row>
       )}
@@ -254,8 +238,8 @@ function AboutTab() {
   )
 }
 
-/** Settings as a popup over whatever the person was doing (Settings mockup): Account, Usage, Testing,
- *  About. Closing it returns to exactly where they were. */
+/** Settings as a popup over whatever the person was doing (Settings mockup): Account, Usage, Impact,
+ *  Archived, About. Closing it returns to exactly where they were. */
 export function SettingsDialog() {
   const open = useShellStore((s) => s.settingsOpen)
   const tab = useShellStore((s) => s.settingsTab)
@@ -304,7 +288,6 @@ export function SettingsDialog() {
             {current.id === 'account' && <AccountTab />}
             {current.id === 'usage' && <UsageTab />}
             {current.id === 'impact' && <ImpactTab />}
-            {current.id === 'testing' && <TestingTab />}
             {current.id === 'archived' && <ArchivedTab />}
             {current.id === 'about' && <AboutTab />}
           </div>

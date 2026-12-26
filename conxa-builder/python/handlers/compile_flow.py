@@ -528,8 +528,6 @@ class CompileFlowMixin:
             shown += 1
             if shown > clarify.MAX_QUESTIONS:
                 q["status"] = "queued"
-        # Saved in their plain template wording; the friendlier wording (_flow_reword) is written over it before the
-        # first card is posted, below.
         clarify_store.save(workflow_id, {
             "skill_id": result["skill_id"], "version": result.get("version"), "recorded_actions": recorded_actions,
             "added_steps": replayed_steps, "step_count_at_compile": len(steps), "questions": questions,
@@ -582,12 +580,6 @@ class CompileFlowMixin:
         open_qs = [q for q in questions if q.get("status") == "open"]
         coverage = understood.get("coverage") or {}
         recap_why: list[str] = []
-        # The friendlier wording is asked for alongside the recap and waited for before the first card is posted, so a
-        # card never shows one wording and then changes under the person (BUILD-93 (4)). Wording only: when the call
-        # fails, the plain template wording stands.
-        reword = threading.Thread(target=self._flow_reword_safe, args=(workflow_id, sink), daemon=True) if questions else None
-        if reword is not None:
-            reword.start()
         from conxa_compile.conversation.plain_words import with_no_file_note
         from handlers.test_flow import input_labels
 
@@ -614,8 +606,6 @@ class CompileFlowMixin:
                                    if x.get("status") not in ("assumed", "superseded", "answered") and not x.get("carried")]),
             "question_titles": [str(q.get("title")) for q in open_qs][:4],
         }
-        if reword is not None:
-            reword.join()   # bounded by the model call's own timeout
         runtime_state.set_flags(workflow_id, understanding=False)
         if cant:
             harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=cant))
@@ -804,57 +794,6 @@ class CompileFlowMixin:
                 d["assumptions"] = [*(d.get("assumptions") or []), *assumptions]
 
         clarify_store.mutate(workflow_id, add)
-
-    def _flow_reword_safe(self, workflow_id: str, sink: Any) -> None:
-        try:
-            self._flow_reword(workflow_id, sink)
-        except Exception:  # noqa: BLE001 -- wording only; the template questions already stand
-            import traceback
-
-            traceback.print_exc()
-
-    def _flow_reword(self, workflow_id: str, sink: Any) -> None:
-        """One cached model call rewords every question that is still unanswered; the answer is
-        validated field by field (``clarify.apply_reworded``) and the card already on screen is
-        revised in place. A question answered while the call was running is left exactly as it was."""
-        import json
-
-        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
-        from conxa_compile.llm.clarify_question_copy import reword_questions
-
-        pending = [q for q in (clarify_store.load(workflow_id) or {}).get("questions") or []
-                   if isinstance(q, dict) and q.get("status") in ("open", "queued")]
-        reworded = reword_questions(pending) if pending else None
-        if reworded is None:
-            return
-        changed: list[dict[str, Any]] = []
-        ledger: dict[str, Any] = {}  # fields that kept the template wording, counted (llm/model_ledger)
-
-        def edit(data: dict[str, Any]) -> None:
-            live = [q for q in data.get("questions") or [] if isinstance(q, dict) and q.get("status") in ("open", "queued")]
-            before = {q["id"]: json.dumps([q["title"], q["body"], q["choices"]], sort_keys=True) for q in live}
-            clarify.apply_reworded(live, reworded, ledger)
-            changed.extend(dict(q) for q in live if json.dumps([q["title"], q["body"], q["choices"]], sort_keys=True) != before[q["id"]])
-
-        clarify_store.mutate(workflow_id, edit)
-        if ledger:
-            from conxa_compile.llm import model_ledger
-            from conxa_core.config import settings
-            from conxa_core.storage.workflow_store import get_workflow
-
-            workflow = get_workflow(workflow_id)
-            if workflow is not None and workflow.session_id:
-                model_ledger.append(settings.data_dir / "sessions" / workflow.session_id,
-                                    model_ledger.entry("clarify_question_copy", ledger, applied=len(changed)))
-        thread = _thread(workflow_id)
-        for q in changed:
-            card = ts.get_card(thread, q["card_id"]) if q.get("card_id") else None
-            if card is None or card.get("state") != "open" or (card.get("refs") or {}).get("question_ids"):
-                continue  # not on screen yet, or answered meanwhile: the stored wording is enough
-            fields: dict[str, Any] = {"title": q["title"], "body": q["body"]}
-            if not q.get("multi"):
-                fields["choices"] = q["choices"]  # a tick-list's labels never change, so its ticks are never reset
-            harness.update_card(thread, q["card_id"], sink=sink, **fields)
 
     def _flow_post_next_question(self, workflow_id: str, sink: Any, *, promote_assumed: bool = False) -> None:
         from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts

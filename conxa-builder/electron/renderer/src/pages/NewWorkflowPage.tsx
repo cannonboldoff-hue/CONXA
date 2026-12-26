@@ -15,6 +15,7 @@ import { useShellStore } from '@/store/shellStore'
 import { useBrowserStore } from '@/store/browserStore'
 import { tourActive, useTourStore } from '@/store/tourStore'
 import { cn } from '@/lib/utils'
+import { nextName } from '@/lib/tourScripts'
 
 /** http(s) with a non-empty host; local pages (localhost, 127.0.0.1) are fine. */
 function isWebUrl(s: string): boolean {
@@ -63,13 +64,18 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
       navigate(`/w/${workflow.id}`, { state: { startRecording: true } })
     },
     // Someone took the name a moment ago: ask again.
-    onError: (e) => { if ((e as { code?: string }).code === 'name_taken') { setTakenName(sent); setAsked(false) } },
+    onError: (e) => {
+      if ((e as { code?: string }).code !== 'name_taken') return
+      if (practice) { retryName(sent); return }
+      setTakenName(sent); setAsked(false)
+    },
   })
 
   // Send the name: ask the server whether it is free (offline never blocks), then ask who may run it.
   const check = useMutation({
     mutationFn: async (n: string) => (await nameCheck(n).catch(() => ({ available: null }))).available,
     onSuccess: (available, n) => {
+      if (available === false && practice) { retryName(n); return }
       if (available === false) { setTakenName(n); setSent(''); return }
       setTakenName('')
       if (practice?.group_id) create.mutate(practice.group_id)
@@ -77,6 +83,13 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
       else setAsked(true)
     },
   })
+  // The practice locks the name box, so a taken name is never handed back: take the next number instead.
+  const retryName = (taken: string) => {
+    const next = nextName(taken)
+    setName(next)
+    setSent(next)
+    check.mutate(next)
+  }
   const send = () => {
     const n = name.trim()
     if (!n || check.isPending || create.isPending) return

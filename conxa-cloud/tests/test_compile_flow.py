@@ -753,39 +753,6 @@ def test_two_writers_to_the_question_file_do_not_lose_each_others_change(env):
     assert got[a] == "a39" and got[c] == "c39"
 
 
-# ── BUILD-93 (4): a question card is posted in its final wording (it replaced BUILD-55 A4's reword-in-place) ──
-
-
-def test_the_first_question_is_posted_already_reworded_and_never_changes_wording_on_screen(env, monkeypatch):
-    b, wf, _out = env
-
-    def fake(task, payload, timeout_ms, **k):
-        return {"questions": [{"id": q["id"], "title": "Friendly: " + q["title"]} for q in payload["input"]["questions"]]}
-
-    monkeypatch.setattr("conxa_compile.llm.clarify_question_copy.call_llm", fake)
-    _fake_compile(b, wf)
-    assert b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")["ok"]
-    card = _cards(wf.id, "clarify_question")[0]
-    assert card["title"].startswith("Friendly:") and card["state"] == "open"
-    # every revision of the card on record carries the final wording: it never showed the template first
-    revisions = [r for r in ts.read_raw(f"wf:{wf.id}") if r.get("card_id") == card["card_id"] and "title" in r]
-    assert revisions and all(r["title"].startswith("Friendly:") for r in revisions)
-    assert all(q["title"].startswith("Friendly:") for q in clarify_store.load(wf.id)["questions"])  # later ones too
-
-
-def test_a_failed_wording_call_leaves_the_plain_wording_and_the_questions_still_come(env, monkeypatch):
-    b, wf, _out = env
-
-    def fake(task, payload, timeout_ms, **k):
-        raise RuntimeError("cloud_unreachable")
-
-    monkeypatch.setattr("conxa_compile.llm.clarify_question_copy.call_llm", fake)
-    _fake_compile(b, wf)
-    assert b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")["ok"]
-    card = _cards(wf.id, "clarify_question")[0]
-    assert card["state"] == "open" and not card["title"].startswith("Friendly")
-
-
 # ── BUILD-55 B5: a check cut short by a restart is rebuilt when the workflow is opened ─────
 
 

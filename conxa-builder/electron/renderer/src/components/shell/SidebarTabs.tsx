@@ -45,6 +45,7 @@ export function SidebarTabs({ allowed, rail }: { allowed: ShellMode[]; rail: boo
             ref={(el) => { refs.current[t.mode] = el }}
             role="tab"
             type="button"
+            data-tour={t.mode === 'chat' ? 'tab-chat' : undefined}
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             title={rail ? t.label : undefined}

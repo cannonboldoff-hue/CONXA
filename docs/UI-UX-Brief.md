@@ -48,9 +48,15 @@ The production source of truth is:
 
 ## 2. Build Studio Screens
 
-### 2.0 Guided tour (BUILD-79)
+### 2.0 Welcome and guided tour (BUILD-79)
 
-First-launch choice ("I'm new, show me how" / "I've done this before"), a demo picker (four business processes), and a spotlight overlay (`components/tour/TourLayer.tsx`): everything is dimmed except the control the step names, one plain sentence beside it, "Step N of M". The recording and question steps are locked to their card in the left column, never to the browser (a native view covers anything drawn over it); the browser shows its own blue notes from the practice site and ignores clicks off the next control. Only the closing step is free-roam, with its note bottom right. No skip link. The lock never lifts on its own: until the control is on screen the whole window is blocked, and the record step points at "Finish and save" only (Pause and Discard are off). If a control is missing for 15 s the note says so and offers "Leave the tour". During a question the expected answers are the only clickable options and tick boxes are fixed, and the typed-answer box is off. In the browser panel every shortcut (Ctrl+T/W/L/R/Tab, Alt+Left/Right, F5), the right-click menu, new tabs and popups, the address bar and back/forward/reload are off for the whole tour. The window itself stays free: the person can always minimize, maximize, resize, move or close it during the tour. The tour runs on past the test: Approve (the practice workflow is not really approved: `cmd_flow_approve` signs nothing off for a demo), then the sidebar's Publish, which opens the Publish page; in a tour that page is a pretend one (`PracticePublishPage`: version, note, Publish button; nothing is sent anywhere). Filling it and pressing Publish ends in a blue pop-up in the tour's colour that says: "In real life, ask your admin to release the workflows so they reach your users." Replay (disabled while a tour runs): Settings → About → "Replay a demo".
+**Shown once, on a computer that has not run Conxa before** (`lib/tourScripts.ts::welcomeFor`), whichever tab it would open on. People who build are asked "I'm new, show me how" / "I've done this before"; the builder page then says: show it once, answer a few questions, test and approve, and your admin releases it. Staff who only run see three picture cards (sign in to your apps, run it, schedule it), each opening its page, and no practice.
+
+**Tour.** A demo picker (four business processes) and a spotlight (`components/tour/TourLayer.tsx`): everything is dimmed except the control the step names, one short sentence beside it, "Step N of M". Steps: **Send** on the normal New workflow chat (name, group and practice page filled in), sign in to the practice company, record, answer, Test it, Run test, Approve, closing pop-up. The recording and question steps are locked to their card in the left column, never to the browser (a native view covers anything drawn over it); the browser shows the practice site's blue notes and ignores clicks off the next control. No skip link. The lock never lifts on its own; if a control is missing for 15 s the note offers "Leave the tour". During a question the expected answers are the only clickable options. In the browser panel shortcuts, the right-click menu, new tabs, popups and the address bar are off; the window itself can always be minimized, resized or closed. Approval in a demo signs nothing off. If Conxa is closed mid-demo, the next start offers the picker again. If the practice group cannot be made, the picker says so and can be closed. Replay: Settings → About → "Replay a demo" (people who build only).
+
+**Practice chat (2026-12-26).** While a guide is on its Chat steps the Chat tab shows `components/tour/PracticeChat.tsx` in place of the real chat, labelled “Practice chat. Nothing really runs here.” It plays like a real chat: the request types itself in the composer, the person presses **Send**, a short thinking pause, then the reply with the filled-in details (read-only) and **Run now**. Then a drawn browser opens beside the chat, a pointer types each detail and presses each button, the card says **Done**, and Conxa says it was practice. No model, no run, nothing saved; the new-case values live in `lib/tourScripts.ts`.
+
+---
 
 ### 2.1 Setup Wizard (`SetupWizard.tsx`)
 
@@ -314,6 +320,8 @@ Compile/Re-compile opens a log panel under the workflow's row on the Group Page 
 ---
 
 ### 2.9a My workflows (`MyWorkflowsPage.tsx`, route `/my-workflows`) — added 2026-12-05
+
+**Report this problem** (2026-12-25): a quiet button on every ended run, good ones too (the chat's run card, the run page, each line of Recent runs). It opens Report a bug (`/report-bug`, open to staff as well) with the note filled in and the run's log in an editable box: "This goes to the Conxa team when you press Send report, and not before." The person can change it or press **Remove this log**. This form has no AI tidy-up and no workflow picker. After sending it says "Report sent".
 
 What the admin shared with this person, run on this computer. Opening the page (and **Refresh**) signs the computer in and downloads. Each workflow is a card with its inputs (passwords hidden), a **Run** button, and a plain result line; the engine's own message is behind that line. A result also lists any saved files and warnings. **Recent runs** below shows the last 50 runs on this computer (name, time, how long, done or not); typed values are never kept. A person with run permission and no Builder seat sees only this page, with **Sign out** beside Refresh. Asking during a run comes later (LF-6). The app is called **Conxa** on screen since 2026-12-05; older mentions of "Build Studio" in this brief mean the same app.
 
@@ -985,7 +993,7 @@ Saved status and Versions popover beside the workflow title; quiet update banner
 ## Changes of 2026-12-13
 
 - Run cards keep the last picture of the page; failed runs in Recent runs say why in one sentence, the raw reply stays behind the summary line.
-- The pinned question above the composer can be folded ("Hide for now"). Enum inputs are dropdowns. My workflows is ordered by name.
+- The pinned question above the composer cannot be hidden. A question asked during a test or a Chat run also waits above the message box; the thread keeps a “paused” card with the steps. A question is one plain sentence with short choices; its paragraph is empty unless it holds a fact the answer needs (`clarify.py`), and no model rewords it. With several questions its card has back and forward arrows: picking an option selects it and the forward arrow sends it; a lone single-choice question answers on the click. Enum inputs are dropdowns. My workflows is ordered by name.
 - Settings > About shows the engine version; the window opens at its last size.
 
 

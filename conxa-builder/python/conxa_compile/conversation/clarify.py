@@ -327,9 +327,9 @@ def one_card(members: list[dict[str, Any]]) -> dict[str, Any]:
         rows.append((q, name, " · ".join(filter(None, (where, f"time {n}" if n > 1 else "")))))
     if ticks:
         return {"title": "Which of these steps can’t be undone?", "multi": True,
-                "body": "A ticked step stops and asks for a yes before it happens. An unticked one goes ahead on its own.",
+                "body": "Ticked steps wait for a yes.",
                 "choices": [{"id": q["id"], "label": name, "detail": where, "selected": True} for q, name, where in rows]}
-    return {"title": "How often should each of these happen?", "multi": True, "body": "Pick one answer for each step.",
+    return {"title": "How often should each of these happen?", "multi": True, "body": "",
             "choices": [{**c, "id": f"{q['id']}={c['id']}", "group": name, "group_detail": where, "row": q["id"]}
                         for q, name, where in rows for c in q["choices"]]}
 
@@ -458,7 +458,7 @@ def _fork_question(key: str, state: dict[str, Any], fork_copy: ForkCopy | None, 
             title = str(reworded).strip()
     return _question(
         "fork", f"fork:{key}:{state['id']}", title,
-        "You saw this message box while recording, but it might not always show up. Tell me what to do when it does. If it doesn\u2019t show up, I\u2019ll just carry on.",
+        "",
         choices, step_keys_=[key], fork_state_id=state["id"],
         input_name="on_" + (re.sub(r"[^a-z0-9]+", "_", popup.lower()).strip("_") or "popup")[:40],
         # Context for the wording call only (the popup's own buttons); nothing reads it back as a choice.
@@ -482,7 +482,7 @@ def _fork_then_question(key: str, state: dict[str, Any]) -> dict[str, Any] | Non
     return _question(
         "fork_then", f"fork_then:{key}:{state['id']}",
         f"If someone picks {names} instead{f' of “{recorded}”' if recorded else ''}, do the next steps still make sense?",
-        (f"The “{popup}” message box" if sig.get("title") else "This message box") + " can go different ways. You only recorded one of them, so I can\u2019t be sure the steps after it fit the others.",
+        "",
         [
             {"id": "same", "label": "Yes, carry on with the same steps", "detail": "It continues exactly as recorded after any choice."},
             {"id": "stop", "label": "No, stop there", "detail": "If someone picks another choice, the choice is made and the run stops. Nothing after it runs."},
@@ -509,7 +509,7 @@ def _known_popup_question(key: str, name: str, popup: dict[str, Any]) -> dict[st
     return _question(
         "known_popup", f"known_popup:{key}:{popup.get('id')}",
         f"Your other workflows sometimes see a message box{called} after “{name}”. Should this one be ready for it too?",
-        f"It has these buttons: {', '.join(labels)}. It didn’t appear while you recorded this one, but it could show up when someone really uses it.",
+        f"Buttons: {', '.join(labels)}.",
         [
             {"id": "add", "label": "Yes, be ready for it", "detail": "If it shows up, a person gets asked what to do. If not, it carries on. This adds a short pause at this step."},
             {"id": "skip", "label": "No, skip it", "detail": "If it ever shows up, it will stop and ask a person for help."},
@@ -521,10 +521,10 @@ def _known_popup_question(key: str, name: str, popup: dict[str, Any]) -> dict[st
 def _coverage_question(note: str) -> dict[str, Any]:
     return _question(
         "coverage", "coverage", "Does this cover everything you wanted?",
-        f"{note} If a part is missing, add it now, before you try it out. That way the try-out checks the whole job.",
+        note,
         [
-            {"id": "complete", "label": "Yes, that’s everything", "detail": "The recording shows what I wanted."},
-            {"id": "incomplete", "label": "No, a part is missing", "detail": "Tell me in the chat what\u2019s missing, or add or record it in the editor."},
+            {"id": "complete", "label": "Yes, that’s everything", "detail": ""},
+            {"id": "incomplete", "label": "No, a part is missing", "detail": ""},
         ],
     )
 
@@ -594,11 +594,9 @@ def not_variable_question(value: dict[str, Any], step_keys_: list[str], doc: dic
     acts = _step_acts(doc or {})
     return _question(
         "not_variable", f"not_variable:{value['ref']}", "One part can’t change each time yet",
-        f"You said “{item}” is different every time. I couldn’t build that, so this workflow would use that same one on every "
-        "run, even when there is a newer one. If that is wrong, don’t use it for this task: record it again another way, "
-        "or tell me here what to change.",
+        f"I couldn’t make it change, so every run would use “{item}”.",
         [*first_row_choice(first_row),
-         {"id": "fixed", "label": "Always use the one I recorded", "detail": "Every run uses that same one, never another."}],
+         {"id": "fixed", "label": "Always use the one I recorded", "detail": ""}],
         step_keys_=step_keys_, **({"first_row": first_row} if first_row else {}), recorded_item=str(value.get("literal") or ""),
         inputs_before={k: sorted(acts[k][0]) for k in step_keys_ if k in acts},
     )
@@ -615,9 +613,9 @@ def _chosen_values_question(understanding: dict[str, Any]) -> dict[str, Any] | N
     limits = [str(c.get("recorded") or "") for c in understanding.get("candidates") or []
               if isinstance(c, dict) and c.get("kind") == "click" and not c.get("supported")
               and c.get("verdict") in ("varies", "unsure")]
-    body = "Tick the ones that are different every time. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it."
+    body = ""
     if limits:
-        body += " I can\u2019t make a clicked item change yet, so these stay the same as you recorded: " + ", ".join(f"“{l}”" for l in limits[:3]) + "."
+        body = "A clicked item can\u2019t change yet, so these stay as recorded: " + ", ".join(f"“{l}”" for l in limits[:3]) + "."
     kinds = {"url": "Web address", "row": "Item in a list", "click": "Something you clicked"}
     return _question(
         "chosen_values", "chosen_values", "Which of these are different every time?", body,
@@ -650,10 +648,10 @@ def test_followup_question(doc: dict[str, Any], step_key: str, tested_inputs: di
     return _question(
         "test_followup", f"test_followup:{step_key}:{binding}",
         f"The try-out got stuck at “{name}”. Is the “{_humanize(binding).lower()}” really different every time?",
-        f"In the try-out you typed “{tested[:60]}”, but while recording you typed “{recorded[:60]}”. If it is always “{recorded[:60]}”, I\u2019ll stop asking for it.",
+        f"You tried “{tested[:60]}”. You recorded “{recorded[:60]}”.",
         [
-            {"id": "varies", "label": "Yes, it is different every time", "detail": "Whoever uses it will still type it in. The problem may be something else."},
-            {"id": "fixed", "label": f"No, always “{recorded[:40]}”", "detail": "I\u2019ll always use what you recorded and stop asking."},
+            {"id": "varies", "label": "Yes, it is different every time", "detail": ""},
+            {"id": "fixed", "label": f"No, always “{recorded[:40]}”", "detail": ""},
         ],
         step_keys_=[step_key], binding=binding, recorded_value=recorded,
     )
@@ -695,8 +693,7 @@ def input_check_question(suspects: list[dict[str, Any]], input_defs: list[dict[s
         else (f"The try-out couldn\u2019t pick out exactly one {names}: none or more than one matched. "
               "Did you type the right thing?") if failure_kind == "entity_not_found"
         else f"The try-out couldn\u2019t find the {names} on the page. Did you type the right thing?",
-        " ".join(sentences) + (" If you are sure it is right, answer yes and I will look at the step that reads the page."
-                               if read_failed else " The workflow itself may be fine."),
+        " ".join(sentences),
         [
             {"id": "wrong", "label": "No, I typed it wrong. Let me try again", "detail": "I\u2019ll reopen the try-out and point to the box to fix."},
             {"id": "right", "label": "Yes, it was right. Fix the workflow instead", "detail": "I\u2019ll look for the problem in the steps."},
@@ -782,8 +779,7 @@ def proof_question(doc: dict[str, Any]) -> dict[str, Any] | None:
     name = step_name(dict(_proof_steps(_steps(doc)))[unproven[0]])
     return _question(
         "done_when", "done_when", "How can we tell it worked?",
-        f"\u201c{name}\u201d can\u2019t be undone, and nothing yet shows that it worked. Type a few words you see on the "
-        "screen once it has, like a heading or a message.",
+        f"Step \u201c{name}\u201d can\u2019t be undone.",
         [], multi=True, step_keys_=[unproven[0]], needs_proof=True,
     )
 
@@ -1028,14 +1024,14 @@ def _done_when_choices(doc: dict[str, Any], recorded: dict[str, Any] | None = No
 
 
 # Kinds whose body quotes raw typed values, and choice labels that are page text or value names:
-# those are never sent to a model, never reworded. Everything else may have its wording rewritten.
+# their wording is part of what the question is about.
 _NO_REWORD_KINDS = {"dropped_value", "not_variable", "test_followup", "input_check", "prefilled"}
 _QUOTED = re.compile(r"“[^”]+”")
 
 
 def situation_sig(q: dict[str, Any]) -> str:
     """What a question is about, so a settled answer can tell whether it still fits after a rebuild: the kind,
-    its choices and its steps, plus the wording for kinds that quote recorded values (those are never reworded)."""
+    its choices and its steps, plus the wording for kinds that quote recorded values."""
     import hashlib
     import json
 
@@ -1045,73 +1041,6 @@ def situation_sig(q: dict[str, Any]) -> str:
     if q.get("kind") == "prefilled":   # an old tick must never land on another dropdown after a re-record
         parts.append([(it.get("label"), it.get("value")) for it in q.get("items") or []])
     return hashlib.sha1(json.dumps(parts, default=str).encode("utf-8")).hexdigest()[:16]
-
-
-def reword_payload(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """What a model may see to reword: title, body, and (single-choice only) each fixed choice.
-    Multi-choice labels are value names and fork ``option:`` labels are the popup's own buttons, so
-    they are left out and stay exactly as built."""
-    out = []
-    for q in questions:
-        if q.get("kind") in _NO_REWORD_KINDS or q.get("status") not in ("open", "queued"):
-            continue
-        item: dict[str, Any] = {"id": q["id"], "title": q["title"], "body": q["body"]}
-        if q.get("popup_buttons"):
-            item["popup_buttons"] = list(q["popup_buttons"])
-        if not q.get("multi"):
-            item["choices"] = [{"id": c["id"], "label": c["label"], "detail": c.get("detail", "")}
-                               for c in q["choices"] if not str(c["id"]).startswith("option:")]
-        out.append(item)
-    return out
-
-
-def apply_reworded(questions: list[dict[str, Any]], reworded: Any, report: dict[str, Any] | None = None) -> None:
-    """Fold a model's friendlier wording into ``questions`` (in place), field by field.
-
-    Only title, body and the label/detail of existing single-choice options can change; ids, order,
-    what each choice does and every key besides those are code's. A field is taken only when it is a
-    non-empty string of sane length, has no ``{{`` placeholder and keeps every “quoted” item of the
-    original (so a recorded name or value can't be dropped or invented); anything else keeps the
-    template text. Never raises. ``report`` (llm/model_ledger) counts every field that kept its
-    template: ``shape.malformed_reply``, ``reference.unknown_question``, ``override.reword_rejected``."""
-    from conxa_compile.llm.model_ledger import log as _ledger_log  # noqa: PLC0415 -- clarify is imported very early
-
-    if not isinstance(reworded, dict) or not isinstance(reworded.get("questions"), list):
-        if reworded:
-            _ledger_log(report, "shape", "malformed_reply")
-        return
-    by_id = {str(r.get("id")): r for r in reworded["questions"] if isinstance(r, dict)}
-    allowed = {item["id"] for item in reword_payload(questions)}
-
-    def ok(new: Any, old: str, limit: int, qid: str) -> bool:
-        good = (isinstance(new, str) and 0 < len(new.strip()) <= limit and "{{" not in new
-                and all(m in new for m in _QUOTED.findall(old)))
-        if not good:
-            _ledger_log(report, "override", "reword_rejected", qid)
-        return good
-
-    for q in questions:
-        r = by_id.get(q["id"])
-        if q["id"] in allowed and r is None:
-            _ledger_log(report, "reference", "unknown_question", q["id"])
-            continue
-        if r is None or q["id"] not in allowed:
-            continue
-        if ok(r.get("title"), q["title"], 200, q["id"]):
-            q["title"] = r["title"].strip()
-        if ok(r.get("body"), q["body"], 500, q["id"]):
-            q["body"] = r["body"].strip()
-        if q.get("multi"):
-            continue
-        new_choices = {str(c.get("id")): c for c in r.get("choices") or [] if isinstance(c, dict)}
-        for c in q["choices"]:
-            n = new_choices.get(str(c["id"]))
-            if n is None or str(c["id"]).startswith("option:"):
-                continue
-            if ok(n.get("label"), c["label"], 90, q["id"]):
-                c["label"] = n["label"].strip()
-            if (n.get("detail") == "" and not c.get("detail")) or ok(n.get("detail"), c.get("detail", ""), 220, q["id"]):
-                c["detail"] = str(n.get("detail") or "").strip()
 
 
 def refresh_question(question: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any]:
@@ -1207,12 +1136,12 @@ def generate_questions(
         cols = ", ".join(_humanize(c["name"]).lower() for c in repeat["columns"])
         out.append(_question(
             "repeat_rows", f"repeat_rows:{repeat['start_key']}",
-            f"You did the same thing {n} times, with a different {cols} each time. Should it work for a whole list?",
-            "With a list, it does this once for each line you give it.",
+            f"You did this {n} times with a different {cols}. Do it for a whole list?",
+            "",
             [
                 {"id": "list", "label": "Yes, for any list I give it",
-                 "detail": f"Your {n} are filled in to start. You can change them each time."},
-                {"id": "same", "label": f"No, only these {n}", "detail": f"Every time, it does the same {n} again."},
+                 "detail": f"Starts with your {n}."},
+                {"id": "same", "label": f"No, only these {n}", "detail": ""},
             ],
             step_keys_=[repeat["start_key"]], suggestion=repeat,
         ))
@@ -1254,13 +1183,12 @@ def generate_questions(
         before = [k for k, st in zip(keys, steps) if isinstance(st.get("source_event"), int) and isinstance(at, int)
                   and st["source_event"] < at]
         anchor = before[-1] if before else (keys[0] if keys else None)
-        can = "A person can do it each time this is used: I can add a hand-over step where it was. " if anchor else ""
         out.append(_question(
             "human_check", "human_check", "A robot check can’t be done automatically",
-            f"{human_check_sentence(dropped)} {can}Without it, the site may refuse to go on.",
-            [*([{"id": "handover", "label": "Add a hand-over step", "detail": "Each time, the workflow waits while a person does the robot check."}]
+            f"{human_check_sentence(dropped)} Without it, the site may refuse to go on.",
+            [*([{"id": "handover", "label": "Add a hand-over step", "detail": "It waits while a person does the check."}]
                if anchor else []),
-             {"id": "leave", "label": "Leave it out", "detail": "The workflow skips the robot check."}],
+             {"id": "leave", "label": "Leave it out", "detail": ""}],
             step_keys_=[anchor] if anchor else [],
         ))
 
@@ -1280,11 +1208,10 @@ def generate_questions(
     if lost:
         shown = ", ".join(f"“{str(d['value'])[:40]}”" for d in lost[:3])
         out.append(_question(
-            "dropped_value", "dropped_value", "A few things you typed are not in the workflow. Is that okay?",
-            f"You typed these while recording, but they are not in the workflow: {shown}. "
-            "If one of them should be there, add it in the editor or record that part again.",
+            "dropped_value", "dropped_value", "Some things you typed are not in the workflow. Is that okay?",
+            f"Not in it: {shown}.",
             [
-                {"id": "ok", "label": "Okay", "detail": "Nothing changes. The workflow stays as it is now."},
+                {"id": "ok", "label": "Okay", "detail": ""},
             ],
         ))
 
@@ -1298,11 +1225,11 @@ def generate_questions(
             name = _humanize(str(s.get("value") or "value")).lower()
             out.append(_question(
                 "position_capture", f"position_capture:{keys[i]}",
-                f"I can only find the {name} by its place on the page. Is it always in the same place?",
-                "On a different record that place could hold something else, and the workflow would read the wrong thing.",
+                f"Is the {name} always in the same place on the page?",
+                "",
                 [
-                    {"id": "keep", "label": "Yes, it is always there", "detail": "The value is read from the same place every time."},
-                    {"id": "remove", "label": "No, leave it out", "detail": "Nothing is read back. Record that part again to add it."},
+                    {"id": "keep", "label": "Yes, it is always there", "detail": ""},
+                    {"id": "remove", "label": "No, leave it out", "detail": "Nothing is read back."},
                 ],
                 step_keys_=[keys[i]],
             ))
@@ -1312,16 +1239,14 @@ def generate_questions(
         if _action_name(s) in ("upload", "upload_intent") and s.get("input_binding") == "file_path":
             recorded, names = _recorded_files(look(s) or {}, str((doc.get("meta") or {}).get("source_session_id") or ""))
             label = (f"“{names[0]}”" + (f" and {len(names) - 1} more" if len(names) > 1 else "")) if names else "the file"
-            choices = [{"id": "input", "label": "Let them pick the file each time", "detail": "Best choice. Whoever uses this picks their own file."}]
+            choices = [{"id": "input", "label": "Let them pick the file each time", "detail": ""}]
             if recorded:
                 choices.append({"id": "fixed", "label": f"Always send {label}",
-                                "detail": "Only works on a computer that has this exact file in the same place."})
+                                "detail": "Only works on a computer that has this exact file."})
             out.append(_question(
                 "upload", f"upload:{keys[i]}",
                 f"Always send {label}, or let whoever uses this pick the file?" if recorded else "Whoever uses this picks the file each time. Is that right?",
-                f"You chose {label} from your computer while recording. Your customers won\u2019t have that file on their computers."
-                if recorded else f"The recording kept the name of {label}, not where it is on this computer, so it can\u2019t always "
-                "send that one by itself. To always send the same file, record this again.",
+                "" if recorded else f"To always send {label}, record this again.",
                 # A reference, not the path: this question syncs to the cloud, a path on this computer stays here.
                 choices, step_keys_=[keys[i]], recorded_file=recorded, file_names=names,
             ))
@@ -1344,11 +1269,10 @@ def generate_questions(
             out.append(_question(
                 "confirm", f"confirm:{keys[i]}",
                 f"Each row of the list ends with “{name}”, which can’t be undone. Should someone approve before it starts?",
-                "It will stop once before the first row, say what is about to happen, and wait for a yes or no. "
-                "It can’t stop between rows.",
+                "",
                 [
-                    {"id": "yes", "label": "Yes, ask for approval first", "detail": "One yes or no question before the list starts."},
-                    {"id": "no", "label": "No, just do it", "detail": "It goes ahead on its own, whether or not someone is watching."},
+                    {"id": "yes", "label": "Yes, ask for approval first", "detail": "It asks once, before the first row."},
+                    {"id": "no", "label": "No, just do it", "detail": "Even when nobody is watching."},
                 ],
                 step_keys_=[keys[i]], step_name=name, cannot_undo=True, page=page_name(s),
                 prompt=f"About to go through every row of the list, each ending with “{name}”, which can’t be undone. "
@@ -1357,10 +1281,10 @@ def generate_questions(
             continue
         out.append(_question(
             "confirm", f"confirm:{keys[i]}", f"“{name}” can\u2019t be undone. Should someone approve it before it happens?",
-            f"It will stop just before “{name}”, show what is about to happen, and wait for a yes or no from whoever is using it.",
+            "",
             [
-                {"id": "yes", "label": "Yes, ask for approval first", "detail": f"A yes or no question appears before “{name}”."},
-                {"id": "no", "label": "No, just do it", "detail": "It goes ahead on its own, whether or not someone is watching."},
+                {"id": "yes", "label": "Yes, ask for approval first", "detail": ""},
+                {"id": "no", "label": "No, just do it", "detail": "Even when nobody is watching."},
             ],
             step_keys_=[keys[i]], step_name=name, cannot_undo=True, page=page_name(s),
         ))
@@ -1383,22 +1307,20 @@ def generate_questions(
             label = _humanize(named.group(1)).lower()
             out.append(_question(
                 "confirm_row", f"confirm_row:{keys[i]}", f"Should “{name}” only act on the row that shows the {label} it is given?",
-                f"This step can’t be undone. Each run it looks for the one row that shows the {label} it was given. If no row "
-                f"shows it, or more than one does, it stops instead of guessing.{_twin_rows_sentence(eb, doc)}",
+                f"This step can’t be undone.{_twin_rows_sentence(eb, doc)}",
                 [
-                    {"id": "yes", "label": "Yes, only that row", "detail": f"Locks it to the row that shows the {label}."},
-                    {"id": "no", "label": "No, it should pick a different row", "detail": "Nothing changes here. Choose the right row in the editor before this can be published."},
+                    {"id": "yes", "label": "Yes, only that row", "detail": "If none or several rows show it, it stops."},
+                    {"id": "no", "label": "No, it should pick a different row", "detail": "Choose the right row in the editor before publishing."},
                 ],
                 step_keys_=[keys[i]], step_name=name,
             ))
             continue
         out.append(_question(
             "confirm_row", f"confirm_row:{keys[i]}", f"Is the row with “{_readable(ident)[:60]}” the one “{name}” should act on?",
-            "This step can’t be undone, so it only ever acts on the row with that text. If the text matches no row, or more than one, it stops instead of guessing."
-            + _twin_rows_sentence(eb, doc),
+            f"This step can’t be undone.{_twin_rows_sentence(eb, doc)}",
             [
-                {"id": "yes", "label": "Yes, that’s the row", "detail": "Locks it to that row."},
-                {"id": "no", "label": "No, it should pick a different row", "detail": "Nothing changes here. Choose the right row in the editor before this can be published."},
+                {"id": "yes", "label": "Yes, that’s the row", "detail": "If none or several rows show it, it stops."},
+                {"id": "no", "label": "No, it should pick a different row", "detail": "Choose the right row in the editor before publishing."},
             ],
             step_keys_=[keys[i]], step_name=name,
         ))
@@ -1419,12 +1341,10 @@ def generate_questions(
         same = (f"Only ever picks the suggestion that reads “{picked[:60]}”. If none or several do, it stops."
                 if picked else f"Always picks “{name}”, whatever is typed.")
         out.append(_question(
-            "pick_match", f"pick_match:{keys[i]}", f"When this runs with another {label}, should it pick the suggestion that shows it?",
-            f"While recording, you typed a {label} and then picked “{name}” from the list that appeared. If you say yes, each "
-            f"run picks the one suggestion that shows what it was given. If none shows it, or more than one does, it stops "
-            f"instead of guessing.{_twin_rows_sentence(eb, doc)}",
+            "pick_match", f"pick_match:{keys[i]}", f"With a different {label}, pick the suggestion that shows it?",
+            _twin_rows_sentence(eb, doc).strip(),
             [
-                {"id": "yes", "label": "Yes, pick the one that shows it", "detail": "Follows the value each run is given."},
+                {"id": "yes", "label": "Yes, pick the one that shows it", "detail": "If none or several show it, it stops."},
                 {"id": "no", "label": "No, always pick the same one", "detail": same},
             ],
             step_keys_=[keys[i]], step_name=name, picked_text=picked,
@@ -1439,13 +1359,11 @@ def generate_questions(
             continue
         name, nth = step_name(s), _ORDINALS[place - 1]
         out.append(_question(
-            "pick_match", f"pick_match:{keys[i]}", f"Always the {nth} result?",
-            f"While recording, “{name}” read a value from the {nth} result in the list. That value changes every run, so "
-            f"it can’t be found by its words. If you say yes, each run reads it from the {nth} result, whatever it "
-            f"shows. If there is no such list, or it has fewer results, it stops instead of guessing.",
+            "pick_match", f"pick_match:{keys[i]}", f"Should “{name}” always read the {nth} result?",
+            "",
             [
-                {"id": "yes", "label": f"Yes, always the {nth} one", "detail": f"Reads it from the {nth} result each run."},
-                {"id": "no", "label": "No, find it the way it was recorded", "detail": "Nothing changes here."},
+                {"id": "yes", "label": f"Yes, always the {nth} one", "detail": "If there is no such result, it stops."},
+                {"id": "no", "label": "No, find it the way it was recorded", "detail": ""},
             ],
             step_keys_=[keys[i]], step_name=name, position=place,
         ))
@@ -1470,13 +1388,11 @@ def generate_questions(
         name = step_name(steps[i])
         column = " and the ".join(dict.fromkeys(str(steps[j]["extract"]["column"]) for j in row_steps))
         out.append(_question(
-            "pick_match", f"pick_match:{keys[i]}", f"Should it always read the row with “{ident[:60]}”?",
-            f"While recording, “{name}” read the {column} of the row that shows “{ident[:60]}”. If it should always be that "
-            f"row, say yes. If it should read the row for a name that is given each time, choose the second answer: whoever "
-            f"runs it types the name. If no row shows it, or more than one does, it stops instead of guessing.{_twin_rows_sentence(eb, doc)}",
+            "pick_match", f"pick_match:{keys[i]}", f"Should “{name}” always read the row with “{ident[:60]}”?",
+            _twin_rows_sentence(eb, doc).strip(),
             [
-                {"id": "yes", "label": "Yes, always that row", "detail": f"Reads the {column} of the row with “{ident[:60]}”."},
-                {"id": "input", "label": "No, the row for a name I type each time", "detail": f"Whoever runs it types the name; it reads the {column} of that row."},
+                {"id": "yes", "label": "Yes, always that row", "detail": f"Reads its {column}."},
+                {"id": "input", "label": "No, the row for a name I type each time", "detail": ""},
             ],
             step_keys_=[keys[j] for j in row_steps], step_name=name, read_row=True, row_text=ident, input_name=next(free),
         ))
@@ -1534,10 +1450,8 @@ def generate_questions(
                    and not _FILE_INPUT.fullmatch(str(r["id"])) and str(r["id"]) not in {c["binding"] for c in candidates}]
         out.append(_question(
             "values", "values", "Which of these are different every time?",
-            "Tick the ones that are different every time. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it."
-            + (" The ones already ticked are my guess; untick any that should stay as you recorded it."
-               if any(ticked(c) for c in uniq) else "")   # EZ-54: a click on a pre-ticked box unticks it
-            + (f" ({', '.join(already)} already changes every time.)" if already else ""),
+            " ".join(filter(None, ("The ones already ticked are my guess." if any(ticked(c) for c in uniq) else "",
+                                   f"{', '.join(already)} already changes every time." if already else ""))),
             [{"id": c["binding"], "label": _humanize(c["binding"]), "detail": c["recorded"][:60] or "Text",
               "selected": ticked(c)} for c in uniq],
             multi=True, step_keys_=[c["step_key"] for c in uniq], recorded={c["binding"]: c["recorded"] for c in uniq},
@@ -1556,25 +1470,20 @@ def generate_questions(
         label = step_name(s)
         hint = (s.get("signals") or {}).get("extract_hint") or {}
         what = "table or list" if hint.get("rows") else ""
-        why = (f"While recording you chose to read the table or list \u201c{label}\u201d. Whoever uses this workflow gets every row back when it is done."
-               if what else
-               f"While recording you chose to read \u201c{label}\u201d from the screen. Whoever uses this workflow can get that text back when it is done.")
         choices = [
-            {"id": "keep", "label": "Yes, show it", "detail": "It is handed back with a name, and later steps can use it too."},
-            {"id": "remove", "label": "No, don\u2019t show it", "detail": "I\u2019ll remove the step that reads it."},
+            {"id": "keep", "label": "Yes, show it", "detail": ""},
+            {"id": "remove", "label": "No, don\u2019t show it", "detail": ""},
         ]
         if hint.get("short"):
-            why += " It only read a short heading or a word or two. If you meant the table or list under it, choose the table below."
             choices.insert(1, {"id": "table", "label": "I meant the table or list under it",
-                               "detail": "It will read every row of the table or list just below that heading."})
+                               "detail": "Every row below that heading."})
         if hint.get("list_item"):
-            why += " It read one item out of a list. If you meant every item of the list, choose the list below."
             choices.insert(1, {"id": "list", "label": "I meant the whole list",
-                               "detail": "It will read every item of that list, whatever you search for."})
+                               "detail": "Every item in it."})
         out.append(_question(
             "output", f"output:{keys[i]}", f"Show the {what} \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?" if what
             else f"Show \u201c{_humanize(str(s['value']))}\u201d to the user when it finishes?",
-            why,
+            "",
             choices,
             step_keys_=[keys[i]], output_name=str(s["value"]), **({"short": True} if hint.get("short") else {}),
         ))
@@ -1602,8 +1511,8 @@ def generate_questions(
             if rel_seen > 2:
                 cut("relative_date")
                 continue
-            when = ("today" if days == 0 else f"{abs(days)} day{'s' if abs(days) != 1 else ''} "
-                    f"{'after' if days > 0 else 'before'} today")
+            when = ("The day it runs" if days == 0 else f"{abs(days)} day{'s' if abs(days) != 1 else ''} "
+                    f"{'after' if days > 0 else 'before'} the day it runs")
             name = step_name(s)
             binding = str(s.get("input_binding") or "")
             recorded = str(picker.get("recorded_value") or "")[:10]
@@ -1611,13 +1520,13 @@ def generate_questions(
             # may still turn the date into an input, or out of one, after this card was made (WF-2 E: "always this date"
             # was missing and "different every time" was the only other answer).
             out.append(_question(
-                "relative_date", f"relative_date:{keys[i]}", f"Is “{name}” always {when}?",
-                f"You picked {picked.strftime('%d %b %Y')}, and today is {today.strftime('%d %b %Y')}. "
-                "If it is always counted from the day someone uses it, nobody has to type a date.",
+                "relative_date", f"relative_date:{keys[i]}",
+                f"You picked {picked.strftime('%d %b %Y')}{f' for “{_humanize(binding)}”' if binding else ''}. What date next time?",
+                "",
                 [
-                    {"id": "relative", "label": f"Yes, always {when}", "detail": "I’ll work out the date on the day. Nothing to type."},
-                    {"id": "fixed_date", "label": f"No, always {picked.strftime('%d %b %Y')}", "detail": "It stays exactly as you recorded it."},
-                    {"id": "fixed_input", "label": "No, it is different every time", "detail": "Whoever uses it will pick the date."},
+                    {"id": "relative", "label": when, "detail": ""},
+                    {"id": "fixed_date", "label": f"Always {picked.strftime('%d %b %Y')}", "detail": ""},
+                    {"id": "fixed_input", "label": "Ask each time", "detail": ""},
                 ],
                 step_keys_=[keys[i]], days=days, binding=binding, recorded_value=recorded,
             ))
@@ -1642,10 +1551,10 @@ def generate_questions(
             name = step_name(s)
             out.append(_question(
                 "skip_when_empty", f"skip_when_empty:{keys[i]}", f"If the “{_humanize(binding).lower()}” is left blank, should we skip “{name}”?",
-                "Sometimes whoever uses this may have nothing to put here. Skipping stops it from typing nothing into the box.",
+                "",
                 [
-                    {"id": "skip", "label": "Yes, skip it if blank", "detail": f"“{name}” only happens when something is typed in."},
-                    {"id": "run", "label": "No, always do it", "detail": "It happens even if the box is blank."},
+                    {"id": "skip", "label": "Yes, skip it if blank", "detail": ""},
+                    {"id": "run", "label": "No, always do it", "detail": ""},
                 ],
                 step_keys_=[keys[i]], binding=binding,
             ))
@@ -1664,11 +1573,10 @@ def generate_questions(
         typing_asked.add((box, value))  # one question for this repeat, not one for each later typing
         out.append(_question(
             "repeat_typed", f"repeat_typed:{keys[i]}", f"You typed “{value}” into the same box twice. Keep both?",
-            "The recording shows the same words typed twice into one box. Every run would type them twice, which can "
-            "leave them doubled up in the box.",
+            "",
             [
-                {"id": "both", "label": "Keep both", "detail": "Type it twice on every run, as recorded."},
-                {"id": "one", "label": "Keep one", "detail": "Type it once. This second typing is removed."},
+                {"id": "both", "label": "Keep both", "detail": "It types it twice, as recorded."},
+                {"id": "one", "label": "Keep one", "detail": ""},
             ],
             step_keys_=[keys[i]],
         ))
@@ -1691,12 +1599,11 @@ def generate_questions(
         name = step_name(s)
         out.append(_question(
             "missing_item", f"missing_item:{keys[i]}", f"What should “{name}” do if the item can\u2019t be found on the page?",
-            "This step works on one particular item. It might be gone, for example if someone already dealt with it."
-            + _twin_rows_sentence(s["entity_binding"], doc),
+            _twin_rows_sentence(s["entity_binding"], doc).strip(),
             [
-                {"id": "skip", "label": "Skip it and keep going", "detail": "Only when the list is showing and the item is clearly not in it."},
-                {"id": "ask", "label": "Stop and ask a person", "detail": "It waits with the browser open until someone sorts it out."},
-                {"id": "fail", "label": "Stop and show an error", "detail": "Treat a missing item as a problem."},
+                {"id": "skip", "label": "Skip it and keep going", "detail": "Only if the list shows and the item is not in it."},
+                {"id": "ask", "label": "Stop and ask a person", "detail": ""},
+                {"id": "fail", "label": "Stop and show an error", "detail": ""},
             ],
             step_keys_=[keys[j] for j in row_steps],
         ))
@@ -1726,13 +1633,12 @@ def generate_questions(
                  for n, ((label, value), at) in enumerate(found.items())]
         out.append(_question(
             "prefilled", "prefilled", "The page had already filled these in. Which must be set every time?",
-            "You didn\u2019t pick them yourself, and next time the page may fill in something else, such as the one used last. "
-            "Tick each one that must be what you see here. Leave them all unticked if none.",
+            "",
             [c for it in items for c in (
                 {"id": it["ref"], "label": f"{it['label']}: always {_quoted(it['value'])}",
-                 "detail": "Checked and set before the form is sent. If it can\u2019t be set, the run stops."},
+                 "detail": "If it can\u2019t be set, the run stops."},
                 {"id": f"ask:{it['ref']}", "label": f"{it['label']}: different each time",
-                 "detail": "Whoever runs it says which one."})],
+                 "detail": ""})],
             multi=True, items=items, event_ids=sorted({a["event"] for it in items for a in it["at"]}),
         ))
 
@@ -1771,14 +1677,13 @@ def generate_questions(
             name = step_name(s)
             out.append(_question(
                 "popup", f"popup:{keys[i]}", f"How often should “{name}” happen?",
-                "A pop-up, tour or banner often shows only the first time." if popup
-                else "I’m not sure this belongs in every run.",
+                "",
                 [
                     {"id": "drop", "label": "Just once",
-                     "detail": "Only for this recording. It is left out, and you are asked again if it shows up."},
-                    {"id": "dismiss", "label": "Sometimes", "detail": "If it’s there it gets done. If not, it carries on."},
+                     "detail": "It is left out."},
+                    {"id": "dismiss", "label": "Sometimes", "detail": "Done only if it shows up."},
                     {"id": "every", "label": "Every time",
-                     "detail": "It waits a few seconds for it. If it’s missing, it carries on when the next step is there."},
+                     "detail": "It waits for it, then carries on."},
                 ],
                 step_keys_=[keys[i]], step_name=name, page=page_name(s), popup=popup,
             ))
@@ -1794,11 +1699,7 @@ def generate_questions(
     if done_choices:
         out.append(_question(
             "done_when", "done_when", "How can we tell it worked?",
-            "At the end of your recording I noticed these. Tick the ones that should be true when it works. If a ticked one is not true, it counts as failed. "
-            "What should be on the screen at the end is also checked again once the whole run has finished. "
-            "You can also type your own words in the box under the options."
-            + (" Anything that can\u2019t be undone needs its own \u201capp confirms\u201d tick, or words you type."
-               if irreversible_without_proof(doc) else ""),
+            "",
             done_choices, multi=True, step_keys_=done_keys, needs_proof=bool(irreversible_without_proof(doc)),
             # What each input was when recorded: if a later answer fixes it ("nothing changes"), a ticked
             # "you see it on the screen" checks those words, not an input that no longer exists.
@@ -1809,9 +1710,7 @@ def generate_questions(
         # message). Without asking, every test ends "couldn't confirm" and the person was never given the chance.
         out.append(_question(
             "done_when", "done_when", "How can we tell it worked?",
-            "Type a few words you see on the screen once it has worked, like a heading or a message. "
-            "Words still on the screen at the end are checked again once the whole run has finished. "
-            "If you leave this empty, a test can only say it ran, not that it worked.",
+            "",
             [], multi=True, step_keys_=[unproven_end], needs_proof=bool(irreversible_without_proof(doc)),
         ))
 

@@ -129,7 +129,7 @@ def _place_doc(position=1, confirmed=False):
 
 def test_a_value_read_from_a_place_in_a_list_asks_always_that_place_and_only_yes_turns_it_on():
     q = next(q for q in clarify.generate_questions(_place_doc(), limit=None) if q["kind"] == "pick_match")
-    assert q["title"] == "Always the first result?" and q["position"] == 1
+    assert q["title"].endswith("always read the first result?") and q["position"] == 1
     assert [c["id"] for c in q["choices"]] == ["yes", "no"]
     key = step_keys(_place_doc()["skills"][0]["steps"])[0]
     ops, receipt = clarify.plan_answer(q, {"choice": "yes"}, _place_doc())
@@ -138,7 +138,7 @@ def test_a_value_read_from_a_place_in_a_list_asks_always_that_place_and_only_yes
     assert clarify.plan_answer(q, {"choice": "no"}, _place_doc()) == ([], "Finds it the way it was recorded")
     # the wording follows the recorded place; a confirmed one is not asked again
     third = next(q for q in clarify.generate_questions(_place_doc(3), limit=None) if q["kind"] == "pick_match")
-    assert third["title"] == "Always the third result?"
+    assert third["title"].endswith("always read the third result?")
     assert not any(q["kind"] == "pick_match" for q in clarify.generate_questions(_place_doc(confirmed=True), limit=None))
 
 

@@ -457,7 +457,7 @@ def test_a_whole_table_is_compiled_as_a_rows_read_and_a_heading_read_gets_a_warn
     ]}]}
     qs = [q for q in generate_questions(doc) if q["kind"] == "output"]
     assert "table or list" in qs[0]["title"]
-    assert "short heading" in qs[1]["body"]
+    assert "table" in [c["id"] for c in qs[1]["choices"]]
 
 
 def test_a_list_capture_keeps_the_link_button_classes_the_person_pressed():

@@ -1,6 +1,6 @@
 "use client"
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import { usePractice } from "./_data/store"
 import { PracticeGuide } from "./_guide"
 
@@ -13,6 +13,11 @@ const NAV = [
 
 export function PracticeShell({ children }: { children: ReactNode }) {
   const { reset } = usePractice()
+  useEffect(() => {
+    // Started: tells the reload-if-stuck script in layout.tsx to stay out of the way.
+    ;(window as { __practiceReady?: boolean }).__practiceReady = true
+    sessionStorage.removeItem("practice_reloads")
+  }, [])
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" style={{ colorScheme: "light" }}>
       <div className="bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">

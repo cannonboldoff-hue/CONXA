@@ -389,6 +389,9 @@ class TestFlowMixin:
         from_recording = recorded_input_values(doc)
         files = _file_inputs(steps)
         better = _understood_names(workflow)
+        from conxa_compile.practice import replay
+
+        new_case = replay.test_values(workflow)
         inputs = []
         needed = inputs_a_run_needs(doc)
         here = recorded_file_values(needed, settings.data_dir)   # "Always send this file": never on the card, which syncs
@@ -397,7 +400,8 @@ class TestFlowMixin:
                 continue
             rid_ = str(row["id"])
             # A stored value that is itself a placeholder is nothing typed: show the recorded words instead (T-UX-46).
-            value = next((v for v in (last.get(rid_), recorded.get(rid_), row.get("default"), from_recording.get(rid_))
+            value = next((v for v in (new_case.get(rid_), last.get(rid_), recorded.get(rid_), row.get("default"),
+                                      from_recording.get(rid_))
                           if v not in (None, "") and "{{" not in str(v)), "")
             columns = [str(c) for c in row.get("columns") or []] if row.get("type") == "rows" else []
             if columns:
@@ -424,13 +428,13 @@ class TestFlowMixin:
         go_ahead = [clarify.step_name(s) for k, s in zip(clarify.step_keys(steps), steps) if k in go_keys]
         harness.emit_item(sink, _thread(workflow_id), ts.append(
             _thread(workflow_id), "assistant_message",
-            text="Let’s test it. Fill in the inputs the way a real request would — I’ve put your recorded values in to start."))
+            text="Let’s test it. I’ve filled in different values from the ones you recorded, so you see it do a new case."
+            if new_case else
+            "Let’s test it. Fill in the inputs the way a real request would — I’ve put your recorded values in to start."))
         if workflow.last_test_status == "failed":   # any edit resets it, so "failed" means nothing changed since
             harness.emit_item(sink, _thread(workflow_id), ts.append(
                 _thread(workflow_id), "assistant_message",
                 text="Nothing has changed since the last failed test. With the same values it will most likely fail the same way."))
-        from conxa_compile.practice import replay
-
         # Practice data is made up: neither this nor the "did the real thing" warning means anything there.
         read_notice = "" if replay.is_demo(workflow) else _result_notice(steps, irreversible)
         if read_notice:
@@ -505,14 +509,11 @@ class TestFlowMixin:
             outcome = self._tf_run_test(workflow_id, inputs, guard=guard, show_browser=show_browser, attempt=1, auto=False,
                                         use_ai=use_ai)
             if outcome == "failed":
-                from conxa_compile.conversation import studio_settings
-
                 # A value the person typed is the first suspect for a step that couldn't find its
                 # element: ask before proposing to rewrite steps that may be fine.
                 if self._tf_input_check(workflow_id, inputs):
                     return
-                if studio_settings.load().get("autofix_enabled"):
-                    self._tf_investigate(workflow_id)
+                self._tf_investigate(workflow_id)
         except Exception:  # noqa: BLE001 — never take the engine down from a background test
             import traceback
 
@@ -1325,7 +1326,6 @@ class TestFlowMixin:
     # ── settings ────────────────────────────────────────────────────────────────────────────
 
     def cmd_get_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        from conxa_compile.conversation import studio_settings
         from conxa_compile.conxa_runtime import _bootstrap_app_dir
         from conxa_compile.saved_session import unsealed_sessions
         from conxa_core.config import settings
@@ -1333,14 +1333,9 @@ class TestFlowMixin:
         # The engine that runs the steps, shown in About so support can be told (T-UX-11).
         app_dir = _bootstrap_app_dir()
         engine = re.search(r"\d+\.\d+\.\d+", app_dir.name) if app_dir else None
-        return {"settings": studio_settings.load(), "stale_code": stale_studio_code(),
+        return {"stale_code": stale_studio_code(),
                 "engine_version": engine.group(0) if engine else "",
                 "unlocked_sign_ins": len(unsealed_sessions(settings.data_dir))}
-
-    def cmd_set_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        from conxa_compile.conversation import studio_settings
-
-        return {"settings": studio_settings.update(**{k: v for k, v in payload.items() if k != "type"})}
 
     # ── auto-fix ────────────────────────────────────────────────────────────────────────────
 

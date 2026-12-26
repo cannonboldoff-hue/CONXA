@@ -564,7 +564,7 @@ def test_a_picked_date_near_today_is_offered_as_relative_and_the_answer_unbinds_
     doc = _date_doc()
     today = datetime.date(2026, 10, 24)
     q = next(q for q in generate_questions(doc, today=today, limit=None) if q["kind"] == "relative_date")
-    assert "7 days after today" in q["title"] and q["days"] == 7
+    assert q["choices"][0]["label"] == "7 days after the day it runs" and q["days"] == 7
     key = step_keys(doc["skills"][0]["steps"])[0]
     ops, _ = plan_answer(q, {"choice": "relative"}, doc)
     assert ops == [{"op": "set_date_offset", "step_key": key, "days": 7}, {"op": "drop_inputs", "ids": ["due_date"]}]
@@ -593,34 +593,6 @@ def test_capabilities_needed_names_the_new_engine_features():
     ]
     assert capabilities_needed(steps) == {"date_offset", "ask_missing", "templated_click"}
     assert capabilities_needed([{"action": {"action": "click"}, "identity_bundle": {"signals": [], "fingerprint": {"inner_text": "Save"}}}]) == set()
-
-
-def test_reworded_questions_are_validated_field_by_field():
-    from conxa_compile.conversation.clarify import apply_reworded, reword_payload
-
-    qs = [
-        {"id": "c", "kind": "confirm", "status": "open", "multi": False, "title": "“Send invoice” can’t be undone.", "body": "Draft body.",
-         "choices": [{"id": "yes", "label": "Yes", "detail": "Asks first."}, {"id": "no", "label": "No", "detail": ""}]},
-        {"id": "v", "kind": "values", "status": "open", "multi": True, "title": "Which change?", "body": "Tick them.",
-         "choices": [{"id": "po", "label": "Po number", "detail": "PO-1"}]},
-        {"id": "d", "kind": "dropped_value", "status": "open", "multi": False, "title": "T", "body": "typed “secret”", "choices": []},
-    ]
-    assert [i["id"] for i in reword_payload(qs)] == ["c", "v"]          # typed values never leave the machine
-    assert "choices" not in reword_payload(qs)[1]                         # multi-choice labels are value names
-    apply_reworded(qs, {"questions": [
-        {"id": "c", "title": "Heads up: “Send invoice” can’t be taken back.", "body": "{{x}}",         # placeholder: rejected
-         "choices": [{"id": "yes", "label": "Yes, ask someone first", "detail": "A yes/no box appears."},
-                     {"id": "no", "label": "", "detail": ""}, {"id": "ghost", "label": "Invented", "detail": "x"}]},
-        {"id": "v", "title": "Which of these change?", "body": "Tick them.", "choices": [{"id": "po", "label": "HACK", "detail": "HACK"}]},
-        {"id": "d", "title": "HACK", "body": "HACK"},
-    ]})
-    assert qs[0]["title"].startswith("Heads up") and qs[0]["body"] == "Draft body."
-    assert [c["label"] for c in qs[0]["choices"]] == ["Yes, ask someone first", "No"] and len(qs[0]["choices"]) == 2
-    assert qs[1]["title"] == "Which of these change?" and qs[1]["choices"][0]["label"] == "Po number"
-    assert qs[2]["title"] == "T"
-    apply_reworded(qs, {"questions": [{"id": "c", "title": "Dropped the quoted name"}]})  # a quoted item missing: rejected
-    assert qs[0]["title"].startswith("Heads up")
-    apply_reworded(qs, None)  # a failed call changes nothing
 
 
 @patch.object(settings, "compile_keep_every_action", False)
@@ -761,7 +733,7 @@ def test_a_picked_date_can_always_be_kept_exactly_as_recorded():
     key = step_keys(doc["skills"][0]["steps"])[0]
     q = next(q for q in generate_questions(doc, today=datetime.date(2026, 10, 24), limit=None) if q["kind"] == "relative_date")
     assert [c["id"] for c in q["choices"]] == ["relative", "fixed_date", "fixed_input"]
-    assert next(c for c in q["choices"] if c["id"] == "fixed_date")["label"] == "No, always 31 Oct 2026"
+    assert next(c for c in q["choices"] if c["id"] == "fixed_date")["label"] == "Always 31 Oct 2026"
     ops, receipt = plan_answer(q, {"choice": "fixed_date"}, doc)
     assert ops == [{"op": "patch", "step_key": key, "patch": {"value": "2026-10-31"}}, {"op": "drop_inputs", "ids": ["due_date"]}]
     assert receipt == "Always the date you picked"
@@ -1200,4 +1172,3 @@ def test_a_read_back_found_only_by_its_place_is_put_to_the_person():
     ops, _ = plan_answer(asked[0], {"choice": "remove"}, {})
     assert ops[0]["op"] == "delete_step"
     assert not generate_questions({"skills": [{"steps": [step('[data-testid="pop"]')]}]}, kinds={"position_capture"})
-

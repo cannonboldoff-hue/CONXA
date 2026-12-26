@@ -94,22 +94,6 @@ def test_second_opinion_guard_without_a_report_is_unchanged():
                               step_keys_in_workflow={"k1"}, steps_context=[]) == []
 
 
-def test_reworded_questions_count_every_field_that_kept_its_template():
-    from conxa_compile.conversation import clarify
-
-    qs = [{"id": "q1", "kind": "value", "status": "open", "title": "Is “Q3” fixed?", "body": "Body",
-           "choices": [{"id": "fixed", "label": "Fixed", "detail": ""}]}]
-    report: dict = {}
-    clarify.apply_reworded(qs, {"questions": [{"id": "q1", "title": "no quote here", "body": "Nicer body",
-                                               "choices": [{"id": "fixed", "label": "Keep it", "detail": ""}]}]}, report)
-    assert qs[0]["title"] == "Is “Q3” fixed?"            # lost the quoted value: template kept, and counted
-    assert qs[0]["body"] == "Nicer body" and qs[0]["choices"][0]["label"] == "Keep it"
-    assert ml.flat(report) == {"override.reword_rejected": 1}
-    bad: dict = {}
-    clarify.apply_reworded(qs, "nonsense", bad)
-    assert ml.flat(bad) == {"shape.malformed_reply": 1}
-
-
 def test_intent_router_counts_what_it_refuses_but_not_a_plain_chat_answer():
     from conxa_compile.conversation.intent_router import route_intent
 

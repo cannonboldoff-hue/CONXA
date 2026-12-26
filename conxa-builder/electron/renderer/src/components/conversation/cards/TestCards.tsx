@@ -14,7 +14,7 @@ import {
 } from '@/api/conversationApi'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { CardShell, Disclosure } from '@/components/conversation/parts'
+import { CardShell, Docked, Disclosure } from '@/components/conversation/parts'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { useOpenEdit } from '@/components/conversation/cards/CompileClarifyCards'
 import type { CardProps } from '@/components/conversation/cards/ChangeAndDraftCards'
@@ -288,9 +288,15 @@ export function TestRunCard({ threadId, item }: CardProps) {
     )
   }
 
+  // While it waits, the question sits above the message box and the steps stay here.
+  const paused = <CardShell glyph="run" title="Test paused" meta={`${plural(rows.filter((r) => r.status === 'done').length, 'step')} passed`}>{rowList}</CardShell>
+
   if (state === 'waiting_guard' || state === 'waiting_confirm') {
     const confirm = state === 'waiting_confirm'
     return (
+      <>
+      {paused}
+      <Docked>
       <CardShell
         glyph="warn"
         title={confirm ? 'A person needs to confirm' : `Paused before “${String(item.paused_before ?? 'a step')}”`}
@@ -315,8 +321,9 @@ export function TestRunCard({ threadId, item }: CardProps) {
           </dl>
         )}
         {!confirm && item.same_as_last === true && <p className="mt-2 text-xs text-status-warn">▲ The last test used these same values, so this may save the same thing twice.</p>}
-        <div className="mt-3">{rowList}</div>
       </CardShell>
+      </Docked>
+      </>
     )
   }
 
@@ -327,6 +334,9 @@ export function TestRunCard({ threadId, item }: CardProps) {
     const choices = (fork.choices ?? []).filter((c) => c.id !== '__stop__' || /^(element_|pick_)/.test(String((fork as { reason?: string }).reason ?? '')))
     // The page's own OK/Cancel box has no title of its own ("confirm"): say what it is, and show its words below.
     return (
+      <>
+      {paused}
+      <Docked>
       <CardShell
         glyph="warn"
         title={fork.title || (fork.native ? 'The page is asking you: OK or Cancel?' : 'The page needs your decision')}
@@ -336,7 +346,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
           <>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => flowTestDecision(wf, 'end_here'))}>End the test here</Button>
             <span className="text-xs text-[var(--text-meta)]">
-              {fork.native ? 'Conxa never answers this for you. Your choice is pressed on the page.' : 'The test waits on the page. Nothing has changed yet.'}
+              {fork.native ? 'Conxa never answers this for you. Your choice is pressed on the page.' : 'The test waits on the page. Nothing more is done until you answer.'}
             </span>
           </>
         }
@@ -365,8 +375,9 @@ export function TestRunCard({ threadId, item }: CardProps) {
           ))}
         </ul>
         {fork.unknown && !fork.native && <p className="mt-2 text-xs text-[var(--text-meta)]">Unless you pick “Just once”, your answer is added to the workflow.</p>}
-        <div className="mt-3">{rowList}</div>
       </CardShell>
+      </Docked>
+      </>
     )
   }
 

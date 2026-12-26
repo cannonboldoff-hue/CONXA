@@ -249,16 +249,20 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
 
   const customText = qKind === 'done_when' ? custom.trim() : ''
 
-  // A single-choice option answers the moment it is picked; a tick-list is sent by the next arrow.
+  // With several questions both arrows show, and the next arrow sends every answer. A lone single choice has no
+  // arrows: picking it answers.
+  const several = Number(item.total) > 1 || Boolean(prevId)
+  const arrows = multi || several
+  // A tick-list is sent by the next arrow.
   const pick = async (id: string) => {
     setSingle(id)
     await send('choose', { choice: id })
     setSingle('')
   }
-  // Every question must be answered: there is no skip. A tick-list is sent by the arrow, a single choice by picking it.
-  const next = () => send('choose', { selected: [...picked], ...(customText ? { custom_text: customText } : {}) })
+  // Every question must be answered: there is no skip.
+  const next = () => multi ? send('choose', { selected: [...picked], ...(customText ? { custom_text: customText } : {}) }) : pick(single)
   const canCheck = Array.isArray(item.actions) && item.actions.includes('checked')
-  // Every question reads the same: what Conxa noticed, where this sits in the run of questions, then the question.
+  // Where this sits in the run of questions, then the question.
   const body = typeof item.body === 'string' ? item.body : ''
   const index = Number(item.index) || 0
   const lead = body || index ? (
@@ -277,10 +281,9 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
       title={title}
       footer={
         <>
-          <Button variant="ghost" size="icon-sm" disabled={busy || !prevId} onClick={() => void goPrev()} aria-label="Previous question"
-            title={prevReopens ? 'Go back to the previous question and choose again' : undefined}><ChevronLeft /></Button>
-          {multi && <Button variant="ghost" size="icon-sm" disabled={busy || unanswered > 0} onClick={next} aria-label="Confirm and go to the next question"><ChevronRight /></Button>}
-          {multi && <span className="text-xs text-[var(--text-meta)]">{demoAnswers ? 'Press the arrow.' : rows.length > 0 ? 'Pick one for each step, then press the arrow.' : choices.length > 0 ? 'Tick what applies, then press the arrow.' : 'Type what you’ll see, then press the arrow.'}</span>}
+          {arrows && <Button variant="ghost" size="icon-sm" disabled={busy || !prevId} onClick={() => void goPrev()} aria-label="Previous question"
+            title={prevReopens ? 'Go back to the previous question and choose again' : undefined}><ChevronLeft /></Button>}
+          {arrows && <Button variant="ghost" size="icon-sm" disabled={busy || (multi ? unanswered > 0 : !single)} onClick={() => void next()} aria-label="Confirm and go to the next question"><ChevronRight /></Button>}
           {canCheck && <Button variant="outline" size="sm" disabled={busy} onClick={() => send('checked')}>I’ve checked it — it’s right</Button>}
           {state === 'failed' && typeof item.error === 'string' && <span className="basis-full text-xs text-status-error">✕ {item.error}</span>}
           {typeof item.note === 'string' && item.note && <span className="basis-full text-xs text-[var(--text-meta)]">{item.note}</span>}
@@ -307,7 +310,7 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
                   checked={on}
                   disabled={busy || (demoLocked && (multi || !isAllowedAnswer(demoAnswers ?? [], c.label)))}
                   onChange={() => {
-                    if (!multi) return void pick(c.id)
+                    if (!multi) return arrows ? setSingle(c.id) : void pick(c.id)
                     setPicked((prev) => {
                       const next = new Set(prev)
                       if (c.row) return new Set([...[...next].filter((id) => choices.find((x) => x.id === id)?.row !== c.row), c.id])
@@ -339,8 +342,8 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
           onKeyDown={(e) => {
             if (e.key === 'Enter') void (qKind === 'done_when' ? next() : sendOwn())
           }}
-          aria-label={qKind === 'done_when' ? 'Or type words you should see on the screen when it works, and press Enter' : 'Or type what you want instead and press Enter'}
-          placeholder={qKind === 'done_when' ? 'Or type words you should see on the screen when it works, and press Enter…' : 'Or type what you want instead and press Enter…'}
+          aria-label={qKind === 'done_when' ? 'Words you see on screen when it works, then press Enter' : 'Something else, then press Enter'}
+          placeholder={qKind === 'done_when' ? 'Words you see on screen when it works…' : 'Something else…'}
           className="mt-3 w-full rounded-[8px] border border-[var(--border-default)] bg-transparent px-3 py-2 text-sm text-[var(--text-primary)]"
         />
       )}

@@ -130,7 +130,7 @@ def test_the_github_to_drive_recording_now_asks_which_repository_and_says_what_i
     q = next(q for q in qs if q["kind"] == "chosen_values")
     assert q["multi"] and [c["selected"] for c in q["choices"]] == [True]
     assert q["choices"][0]["detail"] == "Web address: github/gitignore"
-    assert "these stay the same as you recorded: “Android.gitignore”" in q["body"]   # honest about what can't change yet
+    assert "these stay as recorded: “Android.gitignore”" in q["body"]   # honest about what can't change yet
 
 
 def test_unsure_is_listed_unticked_and_fixed_is_not_asked():

@@ -31,9 +31,10 @@ const RUN_CARDS = [
   { Icon: CalendarClock, title: 'Schedule it', to: '/schedule' },
 ]
 
-/** Staff who only run: three pictures, each opening its place. Shown once. */
+/** Staff who only run: three pictures, each opening its place, and a short practice in Chat. Shown once. */
 function RunWelcome() {
   const seeIntro = useTourStore((s) => s.seeIntro)
+  const start = useTourStore((s) => s.start)
   const navigate = useNavigate()
   const go = (to: string) => { seeIntro(); navigate(to) }
   return (
@@ -53,7 +54,10 @@ function RunWelcome() {
             </button>
           ))}
         </div>
-        <Button variant="brand" className="self-start" onClick={() => go('/chat')}>Got it</Button>
+        <div className="flex gap-2.5">
+          <Button variant="brand" onClick={() => { start('chat'); go('/chat') }}>Show me how</Button>
+          <Button variant="ghost" onClick={() => go('/chat')}>Got it</Button>
+        </div>
       </div>
     </div>
   )

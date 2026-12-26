@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronRight, Pencil } from 'lucide-react'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { Button } from '@/components/ui/button'
@@ -172,6 +173,14 @@ export function CardShell({
       {footer && <footer className="mt-4 flex flex-wrap items-center gap-2">{footer}</footer>}
     </section>
   )
+}
+
+/** The spot above the message box where a question waits. A thread provides it; without one the card stays in place. */
+export const QuestionDock = createContext<HTMLElement | null>(null)
+
+export function Docked({ children }: { children: ReactNode }) {
+  const dock = useContext(QuestionDock)
+  return dock ? createPortal(children, dock) : <>{children}</>
 }
 
 /** A closed-by-default "Technical details" / "Show exact change" row. One look for every disclosure in the thread. */

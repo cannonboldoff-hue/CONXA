@@ -1,11 +1,11 @@
 import { create } from 'zustand'
-import type { DemoId } from '@/lib/tourScripts'
+import type { GuideId } from '@/lib/tourScripts'
 import { MODE_STORAGE_KEY } from '@/lib/shellMode'
 
 // Tour progress is a per-viewer convenience: it lives only in localStorage, never in a build or publish output.
 const KEY = 'conxa.tour.v1'
 
-type Persisted = { mode: 'beginner' | 'experienced' | null; demo: DemoId | null; step: number; done: DemoId[]; introSeen: boolean }
+type Persisted = { mode: 'beginner' | 'experienced' | null; demo: GuideId | null; step: number; done: GuideId[]; introSeen: boolean }
 const EMPTY: Persisted = { mode: null, demo: null, step: 0, done: [], introSeen: false }
 
 /** True on a computer that used Conxa before this launch: the shell remembers its tab on every run. Read once, at
@@ -24,9 +24,9 @@ function load(): Persisted {
     if (!p) return EMPTY
     return {
       mode: p.mode === 'beginner' || p.mode === 'experienced' ? p.mode : null,
-      demo: (p.demo as DemoId) ?? null,
+      demo: (p.demo as GuideId) ?? null,
       step: Number.isInteger(p.step) && (p.step as number) >= 0 ? (p.step as number) : 0,
-      done: Array.isArray(p.done) ? (p.done as DemoId[]) : [],
+      done: Array.isArray(p.done) ? (p.done as GuideId[]) : [],
       introSeen: p.introSeen === true,
     }
   } catch {
@@ -39,7 +39,7 @@ type TourState = Persisted & {
   picking: boolean
   setMode: (m: 'beginner' | 'experienced') => void
   setPicking: (p: boolean) => void
-  start: (d: DemoId) => void
+  start: (d: GuideId) => void
   setStep: (i: number) => void
   finish: () => void
   seeIntro: () => void
@@ -63,7 +63,7 @@ export const useTourStore = create<TourState>((set, get) => {
     mode: saved.demo ? 'experienced' : saved.mode,
     demo: null,
     step: 0,
-    picking: saved.demo !== null,
+    picking: saved.demo !== null && saved.demo !== 'chat',   // the Chat guide has no picker: Settings replays it
     setMode: (mode) => upd({ mode, picking: mode === 'beginner' && !get().demo }),
     setPicking: (picking) => set({ picking }),
     start: (demo) => upd({ mode: 'beginner', demo, step: 0, picking: false }),

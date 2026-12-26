@@ -5,7 +5,7 @@ import { errorMessage } from '@/api/workflowApi'
 import { workflowPath as path } from '@/pages/MyWorkflowsPage'
 import { finishRun } from '@/pages/MyWorkflowRunPage'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
-import { CardShell } from '@/components/conversation/parts'
+import { CardShell, Docked } from '@/components/conversation/parts'
 import { runBlock } from '@/api/myWorkflowsApi'
 import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
 import { ReportProblemButton, reportOf } from '@/components/myWorkflows/ReportProblemButton'
@@ -378,6 +378,12 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
   )
   if (ask) {
     return (
+      <>
+      <CardShell glyph="run" title="Run paused">
+        {given.length > 0 && <p className="mb-2 break-words text-xs text-[var(--text-secondary)]">This run uses — {given.join(' · ')}</p>}
+        {steps}
+      </CardShell>
+      <Docked>
       <CardShell
         glyph="warn"
         title={ask.title || 'The page needs your decision'}
@@ -408,9 +414,9 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
           ))}
         </ul>
         {ask.signature && <p className="mt-2 text-xs text-[var(--text-meta)]">{REMEMBER_NOTE}</p>}
-        {given.length > 0 && <p className="mb-2 break-words text-xs text-[var(--text-secondary)]">This run uses — {given.join(' · ')}</p>}
-        <div className="mt-3">{steps}</div>
       </CardShell>
+      </Docked>
+      </>
     )
   }
   return (

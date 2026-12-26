@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.llm.client import _openai_messages_for_task  # noqa: E402
-from conxa_compile.conversation import clarify, understanding  # noqa: E402
+from conxa_compile.conversation import understanding  # noqa: E402
 from conxa_compile.llm import workflow_review  # noqa: E402
 
 
@@ -130,59 +130,6 @@ def test_review_inputs_ask_about_addresses_rows_and_clicks_but_not_typed_values(
     inputs = understanding.review_inputs(_doc())
     assert [c["kind"] for c in inputs["candidates"]] == ["url"] and "ends_with_checks" in inputs
     assert understanding.review_inputs({"skills": [{"steps": []}], "inputs": []}) == {}
-
-
-# ── the wording call ────────────────────────────────────────────────────────────────────────
-
-
-def _questions():
-    return [clarify._question("coverage", "coverage", "Does this cover everything you wanted?", "Draft body.",
-                              [{"id": "complete", "label": "Yes", "detail": ""}, {"id": "incomplete", "label": "No", "detail": ""}])]
-
-
-def test_the_wording_call_is_cached_on_the_exact_drafts(monkeypatch):
-    from conxa_compile.llm import clarify_question_copy as mod
-
-    calls: list[dict] = []
-
-    def fake(task, payload, timeout_ms, **k):
-        calls.append(payload)
-        return {"questions": [{"id": "coverage", "title": "Is that everything?", "body": "Anything missing?"}]}
-
-    monkeypatch.setattr(mod, "call_llm", fake)
-    first = mod.reword_questions(_questions())
-    second = mod.reword_questions(_questions())
-    assert len(calls) == 1 and first == second and "_v" not in second
-    changed = _questions()
-    changed[0]["body"] = "A different draft."
-    mod.reword_questions(changed)
-    assert len(calls) == 2
-
-
-def test_a_failed_or_empty_wording_call_is_not_cached(monkeypatch):
-    from conxa_compile.llm import clarify_question_copy as mod
-
-    answers = iter([RuntimeError("down"), {"questions": []}, {"questions": [{"id": "coverage", "title": "T"}]}])
-
-    def fake(*a, **k):
-        a_ = next(answers)
-        if isinstance(a_, Exception):
-            raise a_
-        return a_
-
-    monkeypatch.setattr(mod, "call_llm", fake)
-    assert mod.reword_questions(_questions()) is None
-    assert mod.reword_questions(_questions()) == {"questions": []}
-    assert mod.reword_questions(_questions())["questions"][0]["title"] == "T"     # the earlier two did not poison the cache
-
-
-def test_popup_buttons_reach_the_wording_call_as_context_only():
-    state = {"id": "s1", "signature": {"title": "File exists", "button_labels": ["Replace", "Keep both"]},
-             "options": [{"id": "replace", "label": "Replace"}, {"id": "keep", "label": "Keep both"}]}
-    q = clarify._fork_question("k", state, None)
-    item = next(i for i in clarify.reword_payload([q]))
-    assert item["popup_buttons"] == ["Replace", "Keep both"]
-    assert all(not c["id"].startswith("option:") for c in item["choices"])     # the popup's own buttons are never reworded
 
 
 # ── the review reads the understanding, and is asked once more when a reply is unreadable ──────────

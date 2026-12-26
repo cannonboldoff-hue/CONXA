@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { addGroupApp, createGroup, fetchGroups } from '@/api/groupsApi'
 import { useShellStore } from '@/store/shellStore'
 import { cmd } from '@/lib/ipc'
-import { DEMOS, getDemo, stepsFor, type DemoId } from '@/lib/tourScripts'
+import { DEMOS, getDemo, guideSteps, type DemoId } from '@/lib/tourScripts'
 import { tourActive, useTourStore } from '@/store/tourStore'
 
 type Rect = { x: number; y: number; w: number; h: number }
@@ -41,13 +41,18 @@ export function DemoPicker() {
   const start = useTourStore((s) => s.start)
   const setPicking = useTourStore((s) => s.setPicking)
   const [problem, setProblem] = useState('')
+  // Setting a demo up takes a few seconds; a second press would reset the practice halfway through.
+  const starting = useRef(false)
+  const [waiting, setWaiting] = useState(false)
   const navigate = useNavigate()
   const qc = useQueryClient()
   const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
   // The practice runs in its own group, which Conxa makes here so the person never has to.
   const begin = async (id: DemoId) => {
     const demo = getDemo(id)
-    if (!demo) return
+    if (!demo || starting.current) return
+    starting.current = true
+    setWaiting(true)
     setProblem('')
     try {
       const found = (await fetchGroups()).groups.find((g) => g.name === 'Practice')
@@ -67,6 +72,9 @@ export function DemoPicker() {
     } catch {
       setProblem('The practice could not be set up. Check your connection and try again.')
       return
+    } finally {
+      starting.current = false
+      setWaiting(false)
     }
     start(id)
     navigate('/new')
@@ -83,14 +91,16 @@ export function DemoPicker() {
             <button
               key={d.id}
               type="button"
+              disabled={waiting}
               onClick={() => void begin(d.id)}
-              className="rounded-[10px] border border-[var(--border-default)] px-4 py-3 text-left outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-brand/55"
+              className="disabled:opacity-50 rounded-[10px] border border-[var(--border-default)] px-4 py-3 text-left outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-brand/55"
             >
               <span className="block text-sm font-medium text-[var(--text-primary)]">{d.title}</span>
               <span className="block text-xs text-[var(--text-secondary)]">{d.blurb}</span>
             </button>
           ))}
         </div>
+        {waiting && <p role="status" className="text-sm text-[var(--text-secondary)]">Getting your practice ready…</p>}
         {problem && <p role="alert" className="text-sm text-status-error">✕ {problem}</p>}
         {(canCancel || problem) && <Button variant="ghost" className="justify-self-end" onClick={() => setPicking(false)}>Not now</Button>}
       </DialogContent>
@@ -110,7 +120,8 @@ export function TourOverlay() {
   const setStep = useTourStore((s) => s.setStep)
   const finish = useTourStore((s) => s.finish)
   const active = tourActive({ mode, demo: demoId })
-  const steps = useMemo(() => { const d = getDemo(demoId); return d ? stepsFor(d) : [] }, [demoId])
+  const steps = useMemo(() => guideSteps(demoId), [demoId])
+  const navigate = useNavigate()
   const step = active ? steps[stepIdx] : undefined
   const [rects, setRects] = useState<Rect[]>([])
   const [gaveUp, setGaveUp] = useState(false)
@@ -122,6 +133,10 @@ export function TourOverlay() {
   }
   const advanceRef = useRef(advance)
   advanceRef.current = advance
+
+  useEffect(() => {
+    if (step?.path) navigate(step.path)
+  }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A note drawn inside the sign-in browser (main process allows it only on the practice website).
   useEffect(() => {
@@ -192,7 +207,8 @@ export function TourOverlay() {
   useEffect(() => {
     if (!locked) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || !inside(e.target, targetIds)) { e.stopPropagation(); e.preventDefault() }
+      // The note's own button (Next) stays usable from the keyboard.
+      if (e.key === 'Escape' || !inside(e.target, [...targetIds, 'tour-note'])) { e.stopPropagation(); e.preventDefault() }
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
@@ -217,7 +233,7 @@ export function TourOverlay() {
       <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/50">
         <div role="status" className="w-[420px] rounded-[14px] bg-[#22d3ee] px-6 py-5 text-[#06080b] shadow-2xl">
           <p className="text-lg font-semibold">Practice finished</p>
-          <p className="mt-2 text-sm leading-snug">You taught Conxa a whole job, tested it and approved it. This was only practice, so nothing was sent to anyone.</p>
+          <p className="mt-2 text-sm leading-snug">{step.detail}</p>
           <p className="mt-2 text-sm font-semibold leading-snug">{step.text}</p>
           <div className="mt-4 flex items-center justify-between text-xs text-[#06080b]/70">
             <span>Step {stepIdx + 1} of {steps.length}</span>
@@ -258,6 +274,7 @@ export function TourOverlay() {
       {!quiet && (
         <div
           role="status"
+          data-tour="tour-note"
           className="fixed z-[9999] w-[340px] rounded-[12px] bg-[#22d3ee] px-4 py-3 text-sm font-medium leading-snug text-[#06080b] shadow-xl"
           style={{ ...noteStyle, pointerEvents: 'auto' }}
         >

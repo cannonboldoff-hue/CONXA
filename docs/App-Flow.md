@@ -100,9 +100,11 @@ sequenceDiagram
 
 ---
 
-### 1a. Beginner first-run tour (BUILD-79)
+### 1a. First-run welcome and practice tour (BUILD-79)
 
-On first launch the person chooses "I'm new" or "I've done this before". New people pick one of four practice processes (customer onboarding, support triage, monthly report + invoice, leave request) and a locked spotlight walks them: New group → name → add the practice company → sign in → New workflow → record on the practice site → answer every question → first test. Experienced people see the normal first-launch page. While recording, the spotlight stays on the Recording card (left) and the practice site draws blue notes in the browser that say what to click or type next; every other click, in the app or the browser, does nothing, so every person records the same steps. Those identical recordings are compiled from stored model answers when they match the demo (no wait, no model cost); anything different uses the model as usual (BUILD-118). Replay: Settings → About. Progress is stored locally only.
+On a computer that has not run Conxa before, `/` opens `/welcome` once. Staff who only run get three cards (sign in to apps, run, schedule). People who build choose "I'm new" or "I've done this before". New people pick one of four practice processes and a locked spotlight walks them: New workflow chat (filled in) → Send → sign in to the practice company (asked before recording, never Google) → record on the practice site → answer every question → test → Approve. Experienced people see the builder's how-to-start page. While recording, the spotlight stays on the Recording card and the practice site draws blue notes in the browser that say what to click or type next; every other click does nothing, so every person records the same steps. Those identical recordings are compiled from stored model answers when they match the demo; a demo never asks a model (BUILD-118, BUILD-120). Replay: Settings → About. Progress is stored locally only.
+
+**Chat in the guides (2026-12-26).** After Approve, a practice demo goes on in Chat: click the Chat tab → **Send** (the request types itself) → check the filled-in details → **Run now** → watch a pretend browser do the job → **Done**. Staff who only run get the same three Chat steps from **Show me how** on the welcome screen, or later from Settings → About. Nothing really runs, no model is asked and nothing is saved.
 
 ## 3. Create a Workflow
 
@@ -404,8 +406,6 @@ way a branch step gets created from a live recording without hand-editing JSON: 
 converts a flagged step on its own, honoring "branch steps compile only from observed states +
 human confirmation."
 
-**Auto-build on sign-off (2026-07 workflow redesign, Phase 1):** sign-off no longer just flips a flag. `cmd_sign_off_workflow` re-checks, after persisting `signed_off`/`edited_at`, whether every workflow belonging to the workflow is compiled and signed off — the same condition `workflow_builder.build_workflow` already gates on (§8). If so, it calls `build_workflow` itself, so the package exists the moment the gate is satisfied instead of requiring a separate visit to a build page (there is no such page anymore — see §8). The gate itself is unchanged; this only moves *when* the already-existing build call happens to fire.
-
 **Once, sometimes, every time (owner, 2026-12-26).** While building, Conxa asks how often a recorded popup should happen, and
 the same for a click the AI was unsure about. Questions of one kind come as one card with a row per step ("Which of these
 steps can’t be undone?" with the doubtful ones ticked), and a plain typed answer in chat gives the same result; an unclear one
@@ -413,6 +413,8 @@ leaves the card open. During a watched run, a popup that was not recorded is ask
 page and presses Done; Conxa then asks how often that should happen and repeats it on this computer. The admin gets it as a
 waiting version, unless something was typed by hand or the steps only make sense with what the page showed; those stay on
 this computer. If Conxa could not remember what was done, it says so. Nobody watching and no saved answer: the run stops and names the popup.
+
+**Auto-build on sign-off (2026-07 workflow redesign, Phase 1):** sign-off no longer just flips a flag. `cmd_sign_off_workflow` re-checks, after persisting `signed_off`/`edited_at`, whether every workflow belonging to the workflow is compiled and signed off — the same condition `workflow_builder.build_workflow` already gates on (§8). If so, it calls `build_workflow` itself, so the package exists the moment the gate is satisfied instead of requiring a separate visit to a build page (there is no such page anymore — see §8). The gate itself is unchanged; this only moves *when* the already-existing build call happens to fire.
 
 Deterministic Human Edit actions are available without quota: patch, reorder, delete, input edits, validation edits, sign-off, and editing a step's selectors and validation by hand. LLM-assisted actions such as selector regeneration (the 1-click fix), visual re-anchor, semantic repair, and raw-recording recompile require remaining Human Edit pool.
 
@@ -1103,6 +1105,7 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
    If a popup nobody recorded appears, the run asks: the person picks one of its buttons and fills any text box it has. Conxa remembers that on this computer and does the same next time, in scheduled runs too (never for anything that deletes, pays or sends). When the run gets past the popup, the answer is also sent to the admin, and the run says so. On the website it shows as a new version waiting, with what will be pressed and typed; if the admin releases it, everyone gets it. If the admin rejects it, or rolls it back later, every computer forgets it at its next sync and asks again.
    If something a step clicks is not on the page (a banner that does not always show) and the next step can go ahead, a watched run asks "Skip it and go on?". A yes is remembered and sent to the admin the same way as a popup answer.
 5. **Recent runs** on the same page shows the last 50 runs. They are kept only on this computer (`computer/run-history.json` in the account folder), without the values typed into the form.
+6. If a run failed or its result is wrong, **Report this problem** opens a report with that run's log. The person reads it, removes what should not leave, and presses **Send report**; it goes to the Conxa team by email. What the run read off the page is never in it. Typed values are hidden when the report is made from the run's own card.
 
 ## 19. Shell redesign flows (2026-12-06)
 - **Saving.** Edits to a workflow sync in the background; the title bar says Saved, Saving, "Will save when back online" or "Not saved to the cloud yet. We'll keep trying." A Versions list shows older saves.
