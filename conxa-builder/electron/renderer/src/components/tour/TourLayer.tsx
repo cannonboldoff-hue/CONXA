@@ -20,6 +20,17 @@ const PATIENT_GIVE_UP_MS = 300000
 
 const sel = (id: string) => `[data-tour~="${id}"]`
 const find = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(sel(id))
+/** The part of ``el`` a person can see: its box cut to every scrolling box around it. */
+const visibleRect = (el: HTMLElement) => {
+  let { top, bottom, left, right } = el.getBoundingClientRect()
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (!/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) continue
+    const c = p.getBoundingClientRect()
+    top = Math.max(top, c.top); bottom = Math.min(bottom, c.bottom); left = Math.max(left, c.left); right = Math.min(right, c.right)
+  }
+  top = Math.max(top, 0); bottom = Math.min(bottom, window.innerHeight)
+  return { left, top, width: right - left, height: bottom - top }
+}
 const inside = (node: EventTarget | null, ids: string[]) =>
   node instanceof Element && ids.some((id) => node.closest(sel(id)))
 
@@ -136,9 +147,10 @@ export function TourOverlay() {
       for (const id of ids) {
         const el = find(id)
         if (!el) continue
-        let r = el.getBoundingClientRect()
-        // The person cannot scroll while the window is locked, so a target below the fold is brought into view.
-        if (r.height > 0 && (r.bottom > window.innerHeight || r.top < 0)) { el.scrollIntoView({ block: 'center' }); r = el.getBoundingClientRect() }
+        let r = visibleRect(el)
+        // Only a control with nothing showing is scrolled to: scrolling a tall card that is already on screen would
+        // drag its title out of sight every time, and undo the person's own scrolling.
+        if (r.height <= 0 && el.getBoundingClientRect().height > 0) { el.scrollIntoView({ block: 'nearest' }); r = visibleRect(el) }
         if (r.width > 0 && r.height > 0) next.push({ x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 })
       }
       setRects((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))

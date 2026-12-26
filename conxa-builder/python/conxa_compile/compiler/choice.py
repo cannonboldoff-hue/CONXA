@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_compile.compiler.input_binding import input_name
+from conxa_compile.compiler.input_binding import input_name, without_choices
 from conxa_compile.compiler.selector_filters import is_framework_id
 from conxa_compile.compiler.step_events import events_for_steps
 
@@ -38,7 +38,8 @@ def _group_name(cc: dict[str, Any]) -> str:
     """Input name comes from the QUESTION (the group), never the ANSWER (the option clicked).
     "Gender" -> "gender", never "male" -- input_binding.derive_input_binding's label_text
     priority would otherwise name this input after whichever option happened to be recorded."""
-    label = str(cc.get("group_label") or "").strip()
+    choices = " ".join(str(o.get("label") or "") for o in cc.get("options") or [] if isinstance(o, dict))
+    label = without_choices(cc.get("group_label"), choices).strip()
     if label:
         binding = input_name(label)
         if binding:

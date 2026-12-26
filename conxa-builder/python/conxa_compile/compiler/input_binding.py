@@ -65,6 +65,15 @@ def input_name(text: Any) -> str:
     return name if name[0].isalpha() else f"field_{name.lstrip('_')}"
 
 
+def without_choices(label: Any, choices: str) -> str:
+    """A <label> wrapped around a drop-down also holds every choice in it ("Priority Choose… Low Urgent"): the caption
+    alone, when ``choices`` is the label's tail; otherwise the label as it is."""
+    words, tail = str(label or "").split(), choices.split()
+    if tail and len(words) > len(tail) and words[-len(tail):] == tail:
+        return " ".join(words[: -len(tail)])
+    return str(label or "")
+
+
 def _classify_value_pattern(value: str) -> str | None:
     """Classify a string value by content pattern.
 
@@ -206,7 +215,9 @@ def derive_input_binding(
     own_first = bool(target.get("label_nearby")) and (target.get("placeholder") or target.get("aria_label"))
     candidates = (target.get("placeholder"), target.get("aria_label"), target.get("label_text")) if own_first else (
         target.get("label_text"), target.get("placeholder"), target.get("aria_label"))
+    choices = str(target.get("inner_text") or "") if str(target.get("tag") or "").lower() == "select" else ""
     for raw in candidates:
+        raw = without_choices(raw, choices) if raw else raw
         if raw and (not clean_name(raw) or _classify_value_pattern(str(raw))):
             continue   # a spinner's "Loading" names nothing (T-UX-28), nor does an example value ("name@example.com")
         # A grey hint is an instruction ("Type your description here"); the input is named by what goes in the box.

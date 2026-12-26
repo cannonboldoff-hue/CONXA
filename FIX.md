@@ -2,6 +2,16 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The practice demos pass their own test — 2026-12-26**
+A practice demo could fail its test even though the screen showed the reply was sent, because Conxa mistook the website's own background chatter for the send. Practice now ignores that chatter, names drop-down boxes by their label only, and no longer warns that made-up data was really changed. A new user can finish the practice without a false failure.
+— 2026-12-26
+
+**The practice guide no longer traps new users — 2026-12-26**
+During the practice, a question could hide its own title, keep asking for words you were not allowed to type, or leave you on the wrong page after signing in.
+Questions now stay readable with the arrow always in view, practice never demands those words, and sign-in brings you back to the practice company once the website is updated.
+Drop-down fields are also named by their title alone, not by every choice inside them.
+— 2026-12-26
+
 **Only what you checked is what runs — 2026-12-26**
 Your admin can release a newer version of a workflow while you are working through a list. Until now the rest of the list could run in the new version, though you had checked and said yes to the old one. Conxa now stops before the next row, says the workflow changed, and asks you to check the list again; the rows already done are not repeated. The same goes for a run Conxa starts by itself, and for a run that is waiting for your answer. Scheduled runs still use the newest released version. Checked with tests only, not yet in the app.
 

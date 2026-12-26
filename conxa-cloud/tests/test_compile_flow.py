@@ -2039,3 +2039,36 @@ def test_a_card_left_on_applying_when_the_app_closed_can_be_pressed_again(env):
     got = _cards(wf.id, "clarify_question")[0]
     assert got["state"] == "failed" and got["actions"] == ["choose"]
     assert _choose(b, wf, card)["ok"]
+
+
+@pytest.mark.parametrize("url,code", [("https://www.conxa.in/practice/crm/contacts/new", None),
+                                      ("https://billing.example.test/new", "answer_needs_words")])
+def test_a_practice_demo_owes_no_proof_words(env, url, code):
+    """The tour locks the boxes and the typing box, so a demo that asked for proof words could never be finished."""
+    from conxa_compile.compiler.step_key import step_keys
+    from conxa_compile.conversation import harness
+    from conxa_core.storage.json_store import read_skill
+    from conxa_core.storage.workflow_store import get_workflow, save_workflow
+
+    b, wf, _out = env
+    w = get_workflow(wf.id)
+    w.target_url = w.protected_url = url
+    save_workflow(w)
+
+    def doc_fn(skill_id):
+        doc = _doc(skill_id)
+        doc["skills"][0]["steps"][-1]["validation"]["effect"] = {"type": "none"}
+        return doc
+
+    _fake_compile(b, wf, doc_fn=doc_fn)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
+    send_key = step_keys(read_skill(get_workflow(wf.id).skill_id)["skills"][0]["steps"])[-1]
+    q = {"id": "done_when", "kind": "done_when", "multi": True, "title": "How can we tell it worked?", "choices": [],
+         "step_keys": [send_key], "needs_proof": True, "status": "open", "answer": None, "receipt": ""}
+    clarify_store.mutate(wf.id, lambda d: d["questions"].append(dict(q)))
+    card = harness.post_card(f"wf:{wf.id}", "clarify_question", "open", sink=None, refs={"question_id": "done_when"},
+                             question_id="done_when", choices=[], actions=["choose"])
+    clarify_store.update_question(wf.id, "done_when", card_id=card["card_id"])
+    r = b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": card["card_id"], "action": "choose",
+                           "payload": {"selected": []}}, "r")
+    assert r.get("code") == code, r

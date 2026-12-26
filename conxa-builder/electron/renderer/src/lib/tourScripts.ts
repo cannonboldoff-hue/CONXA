@@ -57,7 +57,7 @@ export const DEMOS: Demo[] = [
       'Add two items to the quote',
       'Send the quote, then mark the deal Won',
     ],
-    answers: ['Send without asking', 'Always these two plans', 'No, just do it', 'Stop and show an error'],
+    answers: ['Send without checking', 'Always these two plans', 'No, just do it', 'Stop and show an error', 'Yes, only that row', 'Add both plans'],
   },
   {
     id: 'support',
@@ -71,7 +71,7 @@ export const DEMOS: Demo[] = [
       'Set the priority and topic, and pick who handles it',
       'Add a ready-made reply and send it, then close the ticket',
     ],
-    answers: ['Always this one', 'Close without checking', 'No, just do it'],
+    answers: ['Always this one', 'Close without checking', 'No, just do it', 'Every time', 'Stop after one request'],
   },
   {
     id: 'billing',
@@ -84,7 +84,7 @@ export const DEMOS: Demo[] = [
       'Tick the unpaid orders and start an invoice',
       'Add the discount code and send it for approval',
     ],
-    answers: ['Always these two orders', 'Send without checking', 'No, just do it'],
+    answers: ['Always these two orders', 'Send without checking', 'No, just do it', 'Download the report too'],
   },
   {
     id: 'leave',
@@ -98,7 +98,7 @@ export const DEMOS: Demo[] = [
       'Send the request',
       'Switch to the manager view and approve it',
     ],
-    answers: ['Approve without checking', 'Stop and report it', 'Always this one', 'No, just do it', 'Yes, that’s the row'],
+    answers: ['Approve without checking', 'Stop and report it', 'Always this one', 'No, just do it', 'Yes, that’s the row', 'No, stop after sending'],
   },
 ]
 
@@ -117,7 +117,7 @@ export function stepsFor(_demo: Demo): TourStep[] {
     { id: 'record', lock: true, patient: true, target: ['finish-recording'], advance: { click: 'finish-recording' },
       text: 'Follow the blue notes in the browser. When they say you are done, click Finish and save.' },
     { id: 'questions', lock: true, patient: true, target: ['clarify-question'], advance: { appear: 'test-it' },
-      text: 'A few questions. Only the right answer can be clicked. Pick it, then press the arrow.' },
+      text: 'A few questions. Click the answer that is lit. If the boxes are already ticked, just press the arrow.' },
     { id: 'open-test', lock: true, target: ['test-it'], advance: { appear: 'test-run' },
       text: 'All answered. Click Test it.' },
     { id: 'test', lock: true, target: ['test-run'], advance: { click: 'test-run' },

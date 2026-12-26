@@ -429,7 +429,10 @@ class TestFlowMixin:
             harness.emit_item(sink, _thread(workflow_id), ts.append(
                 _thread(workflow_id), "assistant_message",
                 text="Nothing has changed since the last failed test. With the same values it will most likely fail the same way."))
-        read_notice = _result_notice(steps, irreversible)
+        from conxa_compile.practice import replay
+
+        # Practice data is made up: neither this nor the "did the real thing" warning means anything there.
+        read_notice = "" if replay.is_demo(workflow) else _result_notice(steps, irreversible)
         if read_notice:
             harness.emit_item(sink, _thread(workflow_id), ts.append(_thread(workflow_id), "assistant_message", text=read_notice))
         notice = _agent_span_notice(steps)
@@ -758,7 +761,10 @@ class TestFlowMixin:
 
             # The run's own "Warning:" lines (EZ-74b: a box left empty so a list pick did nothing) stay on the card.
             warnings = _run_warnings(str(result.get("message") or ""))
-            push(state="passed", seconds=elapsed, steps_ran=len(rows), irreversible_ran=ran_destructive,
+            from conxa_compile.practice import replay as practice
+
+            push(state="passed", seconds=elapsed, steps_ran=len(rows),
+                 irreversible_ran=ran_destructive and not practice.is_demo(workflow),
                  outputs=outputs, saved_files=result.get("saved_files") or [], actions=["approve", "test_again"],
                  outcome=outcome, notes=notes, warnings=warnings, proof_steps=proof_steps,
                  unproven_steps=unproven_steps(proof_steps, notes) if outcome in ("submitted", "done_please_check") else [])

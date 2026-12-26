@@ -275,7 +275,7 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
           <Button variant="ghost" size="icon-sm" disabled={busy || !prevId} onClick={() => void goPrev()} aria-label="Previous question"
             title={prevReopens ? 'Go back to the previous question and choose again' : undefined}><ChevronLeft /></Button>
           {multi && <Button variant="ghost" size="icon-sm" disabled={busy} onClick={next} aria-label="Confirm and go to the next question"><ChevronRight /></Button>}
-          {multi && <span className="text-xs text-[var(--text-meta)]">{choices.length > 0 ? 'Tick what applies, then press the arrow.' : 'Type what you’ll see, then press the arrow.'}</span>}
+          {multi && <span className="text-xs text-[var(--text-meta)]">{demoAnswers ? 'Press the arrow.' : choices.length > 0 ? 'Tick what applies, then press the arrow.' : 'Type what you’ll see, then press the arrow.'}</span>}
           {canCheck && <Button variant="outline" size="sm" disabled={busy} onClick={() => send('checked')}>I’ve checked it — it’s right</Button>}
           {state === 'failed' && typeof item.error === 'string' && <span className="basis-full text-xs text-status-error">✕ {item.error}</span>}
           {typeof item.note === 'string' && item.note && <span className="basis-full text-xs text-[var(--text-meta)]">{item.note}</span>}
@@ -313,14 +313,15 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
           )
         })}
       </ul>
-      {qKind !== 'done_when' && item.can_type === false ? (
+      {/* A practice demo locks typing, so no box is shown. */}
+      {demoAnswers ? null : qKind !== 'done_when' && item.can_type === false ? (
         <p className="mt-3 text-xs text-[var(--text-meta)]">You can ask for anything else once it’s built.</p>
       ) : (
         <input
           type="text"
           maxLength={500} // the most any answer may be; screen words over 120 get a reason from the backend, not a silent cut
           value={qKind === 'done_when' ? custom : own}
-          disabled={busy || !!demoAnswers}
+          disabled={busy}
           onChange={(e) => (qKind === 'done_when' ? setCustom(e.target.value) : setOwn(e.target.value))}
           onKeyDown={(e) => {
             if (e.key === 'Enter') void (qKind === 'done_when' ? next() : sendOwn())

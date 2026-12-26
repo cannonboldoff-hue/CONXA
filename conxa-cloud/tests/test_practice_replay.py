@@ -222,3 +222,14 @@ def test_a_bundle_with_a_loose_fingerprint_serves_a_loosely_matching_recording(d
     demo.save(twice)
     replay.begin(demo.workflow, "s1", "compile")
     assert replay.serving()
+
+
+def test_a_loose_match_ignores_a_double_click_on_a_drop_down_and_a_click_into_a_date_box():
+    def box(n, action, label, value=""):
+        return {**_ev(n, action, "", value), "semantic": {"input_type": "date"}, "target": {"label_text": label}}
+
+    run = [_ev(1, "select", "Sort", "oldest"), box(2, "date_pick", "First day", "2026-12-07"),
+           box(3, "date_pick", "Last day", "2026-12-08")]
+    by_hand = [_ev(0, "dblclick", "Sort"), run[0], box(4, "click", "First day"), run[1], box(5, "click", "Last day"), run[2]]
+    assert replay.fingerprint(run, loose=True) == replay.fingerprint(by_hand, loose=True)
+    assert replay.fingerprint(run, loose=True) != replay.fingerprint([run[0], run[2]], loose=True)

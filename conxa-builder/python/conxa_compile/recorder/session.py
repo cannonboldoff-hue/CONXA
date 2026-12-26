@@ -2209,9 +2209,14 @@ class RecordingSession:
             except OSError:
                 pass
         if not self.auth_mode:
+            from conxa_compile.practice import replay
+
+            # The practice site sends nothing of its own, so any POST seen there is the page's own background traffic
+            # (a sign-in refreshing). Counted, it became "the app accepted the request" and the test failed.
+            sent = [] if replay.demo_for(self.start_url) else self._mutating_requests
             try:
                 (session_dir / "requests.json").write_text(
-                    json.dumps(scrub_urls({"mutating": self._mutating_requests}, self._secret_hashes)), encoding="utf-8")
+                    json.dumps(scrub_urls({"mutating": sent}, self._secret_hashes)), encoding="utf-8")
             except OSError:
                 pass
         self._write_diagnostics_sync(session_dir)

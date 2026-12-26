@@ -1,6 +1,6 @@
 {
  "demo": "support",
- "fingerprint": "309c5ba5c6722e2a2b3c9f829a1168262733bc5f5926f42f06aab290c28ec1f4",
+ "fingerprint": "096edbe8f6b426ca4f80375f657d4eb5c4d08501e2c681979005eb8afe011040",
  "fingerprint_loose": "44c585c31a57ee9818286dcdf5c6eddcd86e418365bec1390f52fd71ad40eadd",
  "phases": {
   "understand": {
@@ -13,113 +13,53 @@
        1
       ],
       [
-       "25300056c5da612e",
+       "c68f24b53e503ba8",
        "r2",
-       1
+       0
       ],
       [
-       "c68f24b53e503ba8",
+       "6a54ef42677c98c2",
        "r3",
        0
       ],
       [
-       "25300056c5da612e",
+       "da7d1be732bdaaf2",
        "r4",
-       1
+       0
       ],
       [
-       "6a54ef42677c98c2",
+       "e6c93caa0a877e81",
        "r5",
        0
       ],
       [
-       "25300056c5da612e",
+       "820f1cfc5ce838e2",
        "r6",
-       1
+       0
       ],
       [
-       "da7d1be732bdaaf2",
+       "90d8ed00368fe5dc",
        "r7",
        0
       ],
       [
-       "25300056c5da612e",
-       "r8",
-       1
-      ],
-      [
-       "25300056c5da612e",
-       "r9",
-       1
-      ],
-      [
-       "e6c93caa0a877e81",
-       "r10",
-       0
-      ],
-      [
-       "25300056c5da612e",
-       "r11",
-       1
-      ],
-      [
-       "25300056c5da612e",
-       "r12",
-       1
-      ],
-      [
-       "820f1cfc5ce838e2",
-       "r13",
-       0
-      ],
-      [
-       "25300056c5da612e",
-       "r14",
-       1
-      ],
-      [
-       "25300056c5da612e",
-       "r15",
-       1
-      ],
-      [
-       "90d8ed00368fe5dc",
-       "r16",
-       0
-      ],
-      [
-       "25300056c5da612e",
-       "r17",
-       1
-      ],
-      [
-       "25300056c5da612e",
-       "r18",
-       1
-      ],
-      [
        "7fa272f5707343a9",
-       "r19",
+       "r8",
        0
-      ],
-      [
-       "25300056c5da612e",
-       "r20",
-       1
       ],
       [
        "59e36a9e18184d63",
-       "r21",
+       "r9",
        0
       ],
       [
-       "25300056c5da612e",
-       "r22",
+       "d98cb054bc83487a",
+       "r10",
        1
       ],
       [
        "600635b73677766c",
-       "r23",
+       "r11",
        0
       ],
       [
@@ -129,83 +69,91 @@
       ],
       [
        "0dcb1de7dc3e009a",
-       "click:4",
+       "click:3",
        0
       ],
       [
        "bf8daf2d38997f5f",
-       "click:6",
+       "click:5",
        0
       ],
       [
        "9a38c8e5ab6e4e7a",
-       "control:8",
+       "control:7",
        0
       ],
       [
        "328a1344e4cc10b4",
-       "control:11",
+       "control:9",
        0
       ],
       [
        "2678ff7770e880f2",
-       "control:14",
+       "control:11",
        0
       ],
       [
        "da2212729c378097",
-       "control:17",
+       "control:13",
        0
       ],
       [
        "988ed868a47f5b68",
-       "click:19",
+       "click:14",
        0
       ],
       [
        "cca32fc9d584c6ef",
-       "click:20",
+       "click:15",
        0
       ]
      ],
      "reply": {
-      "goal": "Work through an open support request: sort the inbox, open a request, look up the customer, set its details, send a reply and close it.",
+      "goal": "Handle the oldest open support request by setting its details and sending a reply.",
       "detailed_summary": [
        {
+        "row": "r1",
+        "text": "Waits about thirteen seconds on the open requests page."
+       },
+       {
+        "row": "r2",
+        "text": "Changes the sort order to Oldest first; the list reorders."
+       },
+       {
         "row": "r3",
-        "text": "Changes the inbox sort to Oldest first."
+        "text": "Opens the request “Login keeps failing” from three open requests."
+       },
+       {
+        "row": "r4",
+        "text": "Clicks Look up customer; the customer's contact and plan details appear."
        },
        {
         "row": "r5",
-        "text": "Opens the request “Login keeps failing” from the list."
+        "text": "Sets Priority to Urgent."
+       },
+       {
+        "row": "r6",
+        "text": "Sets Topic to Billing."
        },
        {
         "row": "r7",
-        "text": "Clicks Look up customer to show the customer's details."
-       },
-       {
-        "row": "r10",
-        "text": "Sets the priority to Urgent."
-       },
-       {
-        "row": "r13",
-        "text": "Sets the topic to Billing."
-       },
-       {
-        "row": "r16",
         "text": "Sets Handled by to Maya Chen."
        },
        {
-        "row": "r19",
-        "text": "Picks the ready-made reply “Thanks, we're on it”."
+        "row": "r8",
+        "text": "Picks the ready-made reply “Thanks, we're on it”; the reply box fills."
        },
        {
-        "row": "r21",
-        "text": "Clicks Send reply; a Reply sent note appears."
+        "row": "r9",
+        "text": "Clicks Send reply; the request leaves the open list."
        },
        {
-        "row": "r23",
-        "text": "Clicks Close request; the request shows as closed."
+        "row": "r10",
+        "text": "The video shows the open requests list with a completion message."
+       },
+       {
+        "row": "r11",
+        "text": "Clicks Close request."
        }
       ],
       "values": [
@@ -215,92 +163,122 @@
         "name": "sort_order"
        },
        {
-        "ref": "click:4",
+        "ref": "click:3",
         "verdict": "varies",
-        "name": "request"
+        "name": "request_to_open"
        },
        {
-        "ref": "click:6",
+        "ref": "click:5",
         "verdict": "fixed"
        },
        {
-        "ref": "control:8",
+        "ref": "control:7",
         "verdict": "varies",
         "name": "priority"
        },
        {
-        "ref": "control:11",
+        "ref": "control:9",
         "verdict": "varies",
         "name": "topic"
        },
        {
-        "ref": "control:14",
+        "ref": "control:11",
         "verdict": "varies",
-        "name": "handler"
+        "name": "assigned_handler"
        },
        {
-        "ref": "control:17",
+        "ref": "control:13",
         "verdict": "varies",
         "name": "reply_template"
        },
        {
-        "ref": "click:19",
+        "ref": "click:14",
         "verdict": "fixed"
        },
        {
-        "ref": "click:20",
+        "ref": "click:15",
         "verdict": "fixed"
        }
       ],
       "decided": [
        {
-        "row": "r3",
-        "text": "You sort the inbox oldest first before picking a request.",
-        "reason": "The recording shows this order and nothing names another."
+        "row": "r2",
+        "text": "You sort the open requests oldest first each time.",
+        "reason": "The recording chose Oldest first before opening anything."
        },
        {
-        "row": "r5",
-        "text": "You open a request from the list, such as “Login keeps failing”.",
+        "row": "r3",
+        "text": "You take a request from the open requests list each time.",
         "reason": "The task names no particular request."
        },
        {
-        "row": "r7",
-        "text": "You always look up the customer before filling in the request.",
-        "reason": "It is the app's own button, the same every time."
+        "row": "r4",
+        "text": "You always look up the customer before replying.",
+        "reason": "The recording does this on the request it handles."
        },
        {
-        "row": "r23",
-        "text": "You close the request once the reply has gone out.",
-        "reason": "The recording ends with the request closed."
+        "row": "r9",
+        "text": "You always send the reply to finish the request.",
+        "reason": "The recording sends a reply as the last real action."
+       },
+       {
+        "row": "r11",
+        "text": "You close the request after sending the reply.",
+        "reason": "This is the final step the browser recorded."
        }
       ],
       "questions": [
        {
-        "effect": "confirm_before",
-        "row": "r23",
-        "prompt": "Closing the request cannot be undone. Should it check with a person first?",
-        "why": "A closed request is hard to take back.",
+        "effect": "note",
+        "row": "r9",
+        "facet": "scope",
+        "prompt": "After one reply is sent, should it stop, or go on to the next open request?",
+        "why": "The recording handles a single request only.",
         "choices": [
          {
-          "id": "confirm",
-          "label": "Check first"
+          "id": "one",
+          "label": "Stop after one request"
          },
          {
-          "id": "no_confirm",
-          "label": "Close without checking"
+          "id": "all",
+          "label": "Handle every open request in turn"
          }
         ],
         "best_guess": "",
         "cost_rank": 1
+       },
+       {
+        "effect": "note",
+        "row": "r3",
+        "facet": "alternatives",
+        "prompt": "What should happen if no open request is waiting in the list?",
+        "why": "The recording only shows a list that already has requests.",
+        "choices": [
+         {
+          "id": "stop",
+          "label": "Stop and tell you"
+         },
+         {
+          "id": "finish",
+          "label": "Finish without replying"
+         }
+        ],
+        "best_guess": "",
+        "cost_rank": 2
        }
       ],
       "gaps": [
        {
-        "row": "r13",
-        "note": "The video describes the priority field again for the topic step, so the topic change is only in the browser record."
+        "row": "r10",
+        "note": "The video shows the open requests list with a completion message, but the browser recorded no action there."
+       },
+       {
+        "row": "r11",
+        "note": "The browser recorded a click on Close request, but the video showed the reply screen and a return to the list."
        }
       ],
-      "short_summary": "You sorted the inbox oldest first, opened a request, looked up the customer, set its priority, topic and handler, sent a ready-made reply and closed it."
+      "short_summary": "You sorted the open requests oldest first and opened a request. You set its priority, topic and handler, sent a ready-made reply and closed it.",
+      "task_starts_at": ""
      }
     }
    ]
@@ -316,204 +294,257 @@
       ],
       [
        "93a423b284e3a566",
-       "rec4",
+       "rec3",
        0
       ],
       [
        "9f89a866b4b0b671",
-       "rec6",
+       "rec5",
        0
       ],
       [
-       "812f9425894eb72e",
-       "rec8",
+       "32dabafe93fd7dd5",
+       "rec7",
        0
       ],
       [
-       "5624a964d7f393b8",
+       "1505ee74aade1700",
+       "rec9",
+       0
+      ],
+      [
+       "0567b1d9618e0ce7",
        "rec11",
        0
       ],
       [
-       "3694fc79be8ec851",
-       "rec14",
-       0
-      ],
-      [
-       "043f0589697c424a",
-       "rec17",
+       "34e7f70bd6b8ef77",
+       "rec13",
        0
       ],
       [
        "0cadf975a6b80339",
-       "rec19",
+       "rec14",
        0
       ],
       [
        "99b5f07cc4b2ea89",
-       "rec20",
+       "rec15",
        0
       ]
      ],
      "reply": {
-      "goal": "Work through an open support request: sort the inbox, open a request, look up the customer, set its details, send a reply and close it.",
+      "goal": "Reply to the oldest open support request and close it.",
       "steps": [
        {
         "index": 0,
         "intent_token": "open_helpdesk_inbox",
         "intent": "Open the helpdesk inbox page",
-        "verification_anchor": "The inbox request list is showing"
+        "verification_anchor": "The list of open requests appears"
        },
        {
         "index": 1,
-        "intent_token": "sort_inbox_by_chosen_order",
-        "intent": "Sort the request list by the chosen order",
-        "verification_anchor": "The list re-orders to match the chosen sort"
+        "intent_token": "sort_requests_oldest_first",
+        "intent": "Sort the request list so the oldest is on top",
+        "verification_anchor": "The oldest request sits at the top of the list"
        },
        {
         "index": 2,
-        "intent_token": "open_request_from_list",
-        "intent": "Click Open to see the request's details",
-        "verification_anchor": "The request detail page opens with its form fields"
+        "intent_token": "open_oldest_request",
+        "intent": "Open the oldest request from the list",
+        "verification_anchor": "The request page shows Priority, Topic and Reply fields"
        },
        {
         "index": 3,
         "intent_token": "look_up_customer_details",
-        "intent": "Click Look up customer to show who wrote in",
-        "verification_anchor": "Customer details appear with email and plan"
+        "intent": "Click Look up customer to see the customer's details",
+        "verification_anchor": "The customer's contact and plan details appear"
        },
        {
         "index": 4,
-        "intent_token": "set_request_priority",
-        "intent": "Pick the priority level for the request",
-        "verification_anchor": "The Priority field shows the chosen level"
+        "intent_token": "set_priority_urgent",
+        "intent": "Set the request priority to Urgent",
+        "verification_anchor": "The Priority field shows Urgent"
        },
        {
         "index": 5,
-        "intent_token": "set_request_topic",
-        "intent": "Pick the topic the request is about",
-        "verification_anchor": "The Topic field shows the chosen topic"
+        "intent_token": "set_topic_billing",
+        "intent": "Set the request topic to Billing",
+        "verification_anchor": "The Topic field shows Billing"
        },
        {
         "index": 6,
-        "intent_token": "set_request_handler",
-        "intent": "Pick the person who will handle the request",
-        "verification_anchor": "The Handled by field shows the chosen person"
+        "intent_token": "assign_handler_maya_chen",
+        "intent": "Assign the request to Maya Chen",
+        "verification_anchor": "The Handled by field shows Maya Chen"
        },
        {
         "index": 7,
         "intent_token": "choose_ready_made_reply",
-        "intent": "Pick a ready-made reply to fill in the message",
-        "verification_anchor": "The reply box fills with the ready-made message"
+        "intent": "Pick the ready-made reply to fill the reply box",
+        "verification_anchor": "The reply box fills with the ready-made text"
        },
        {
         "index": 8,
         "intent_token": "send_reply_to_customer",
         "intent": "Click Send reply to answer the customer",
-        "verification_anchor": "A Reply sent note appears"
+        "verification_anchor": "The request leaves the open requests list"
        },
        {
         "index": 9,
-        "intent_token": "close_support_request",
-        "intent": "Click Close request to finish the ticket",
-        "verification_anchor": "The request shows as closed"
+        "intent_token": "close_the_request",
+        "intent": "Click Close request to finish the request",
+        "verification_anchor": "The request is no longer in the open requests list"
        }
       ],
       "decision_points": [
        {
         "step_index": 1,
-        "description": "Which sort order to use for the inbox"
+        "description": "Which sort order to use; the workflow picks Oldest first so the oldest request is on top."
        },
        {
         "step_index": 2,
-        "description": "Which open request to work on"
+        "description": "Which request to open; the workflow takes the first row, the oldest one."
        },
        {
         "step_index": 4,
-        "description": "Which priority level to give the request"
+        "description": "Which priority to give the request."
        },
        {
         "step_index": 5,
-        "description": "Which topic the request belongs to"
+        "description": "Which topic to file the request under."
        },
        {
         "step_index": 6,
-        "description": "Which team member is set as the handler"
+        "description": "Which team member handles the request."
        },
        {
         "step_index": 7,
-        "description": "Which ready-made reply message to use"
+        "description": "Which ready-made reply to send."
        }
       ],
       "expected_end_state": {
-       "brief": "The request has a sent reply, its details are filled in, and it shows as closed."
+       "description": "The oldest request has been answered and closed, and it no longer appears in the open requests list."
       },
-      "suggestions": [],
+      "suggestions": [
+       {
+        "step_key": "rec14",
+        "kind": "suggest_assertion",
+        "current": "",
+        "proposed": "{\"type\": \"url_pattern\", \"target\": \"helpdesk/inbox\"}",
+        "why": "Sending the reply is only proven once the page returns to the open requests inbox."
+       }
+      ],
       "effects": [
        {
+        "index": 1,
         "step_key": "rec2",
         "reversible": true,
-        "kind": "edits_field",
-        "confidence": 0.8,
-        "reason": "Changing the sort order only reorders the list and can be changed back."
+        "kind": "other",
+        "confidence": 0.9,
+        "reason": "Changing the sort order only reorders the list and can be set back."
        },
        {
-        "step_key": "rec4",
+        "index": 2,
+        "step_key": "rec3",
         "reversible": true,
         "kind": "opens",
         "confidence": 0.9,
-        "reason": "Clicking Open just shows the request's page and can be left again."
+        "reason": "Opening a request only shows its detail page and can be left again."
        },
        {
-        "step_key": "rec6",
+        "index": 3,
+        "step_key": "rec5",
         "reversible": true,
         "kind": "opens",
         "confidence": 0.85,
-        "reason": "Looking up the customer only displays their details on the page."
+        "reason": "Looking up the customer only reveals their details in a panel."
        },
        {
-        "step_key": "rec8",
+        "index": 4,
+        "step_key": "rec7",
         "reversible": true,
         "kind": "edits_field",
-        "confidence": 0.8,
-        "reason": "Choosing a priority only changes a field on the page until the request is closed."
+        "confidence": 0.9,
+        "reason": "Picking a priority only changes a field that can be changed again before sending."
        },
        {
+        "index": 5,
+        "step_key": "rec9",
+        "reversible": true,
+        "kind": "edits_field",
+        "confidence": 0.9,
+        "reason": "Picking a topic only changes a field that can be changed again before sending."
+       },
+       {
+        "index": 6,
         "step_key": "rec11",
         "reversible": true,
         "kind": "edits_field",
-        "confidence": 0.8,
-        "reason": "Choosing a topic only changes a field on the page until the request is closed."
+        "confidence": 0.9,
+        "reason": "Choosing a handler only changes a field that can be changed again before sending."
        },
        {
+        "index": 7,
+        "step_key": "rec13",
+        "reversible": true,
+        "kind": "edits_field",
+        "confidence": 0.9,
+        "reason": "Choosing a ready-made reply only fills the reply box, which can be edited or cleared."
+       },
+       {
+        "index": 8,
         "step_key": "rec14",
-        "reversible": true,
-        "kind": "edits_field",
-        "confidence": 0.8,
-        "reason": "Choosing a handler only changes a field on the page until the request is closed."
-       },
-       {
-        "step_key": "rec17",
-        "reversible": true,
-        "kind": "edits_field",
-        "confidence": 0.85,
-        "reason": "Picking a ready-made reply only fills the message box, which can be changed before sending."
-       },
-       {
-        "step_key": "rec19",
         "reversible": false,
         "kind": "sends",
         "confidence": 0.9,
         "reason": "Sending the reply delivers a message to the customer and cannot be taken back."
        },
        {
-        "step_key": "rec20",
+        "index": 9,
+        "step_key": "rec15",
         "reversible": false,
-        "kind": "saves",
-        "confidence": 0.85,
-        "reason": "Closing the request finishes the ticket and changes its status for good."
+        "kind": "other",
+        "confidence": 0.75,
+        "reason": "Closing the request ends it and changes its state outside this page."
        }
       ]
+     }
+    }
+   ],
+   "proof_pick": [
+    {
+     "frame": [],
+     "reply": {
+      "probabilities": {
+       "input_has_files": 0.0,
+       "request_chain": 0.81,
+       "failure_signal": 0.02,
+       "new_text": 0.73,
+       "download_file": 0.0,
+       "value_equals": 0.01,
+       "row_with_identity": 0.0,
+       "url_stays": 0.0,
+       "fresh_look": 0.07,
+       "later_step": 0.86
+      }
+     }
+    },
+    {
+     "frame": [],
+     "reply": {
+      "probabilities": {
+       "input_has_files": 0.0,
+       "request_chain": 0.09,
+       "failure_signal": 0.03,
+       "new_text": 0.01,
+       "download_file": 0.0,
+       "value_equals": 0.0,
+       "row_with_identity": 0.05,
+       "url_stays": 0.98,
+       "fresh_look": 0.25,
+       "later_step": 0.73
+      }
      }
     }
    ],
@@ -521,39 +552,83 @@
     {
      "frame": [
       [
-       "f8f3fab1b3be6da8",
-       "confirm:rec19",
+       "12482c0d4ea40ca5",
+       "popup:rec15",
+       0
+      ],
+      [
+       "865f3188d1c45906",
+       "confirm:rec14",
+       0
+      ],
+      [
+       "8bd2f82efa0ca482",
+       "confirm:rec15",
        0
       ]
      ],
      "reply": {
       "questions": [
        {
-        "id": "confirm:rec19",
-        "title": "“Click Send reply to answer the customer” can’t be undone. Do you want someone to say yes before this happens?",
-        "body": "Just before “Click Send reply to answer the customer”, it will pause. It will show what is about to happen. Then it waits for a yes or no from whoever is using it.",
+        "id": "popup:rec15",
+        "title": "Does “Click Close request to finish the request” show up every time, or only sometimes?",
+        "body": "A pop-up, tour or banner often shows only the first time. If it’s missing next time and this has to happen, it won’t work.",
+        "choices": [
+         {
+          "id": "dismiss",
+          "label": "Only sometimes",
+          "detail": "If it’s there, it gets closed. If it’s not, it just carries on."
+         },
+         {
+          "id": "once",
+          "label": "Every time",
+          "detail": "Keep it as something it always does."
+         }
+        ]
+       },
+       {
+        "id": "confirm:rec14",
+        "title": "“Click Send reply to answer the customer” can’t be undone. Should someone say yes before it happens?",
+        "body": "It will stop just before “Click Send reply to answer the customer”, show what is about to happen, and wait for a yes or no from whoever is using it.",
         "choices": [
          {
           "id": "yes",
-          "label": "Yes, ask someone to approve it first",
+          "label": "Yes, ask for approval first",
           "detail": "A yes or no question appears before “Click Send reply to answer the customer”."
          },
          {
           "id": "no",
           "label": "No, just do it",
-          "detail": "It goes ahead without asking anyone."
+          "detail": "It goes ahead on its own, whether or not someone is watching."
+         }
+        ]
+       },
+       {
+        "id": "confirm:rec15",
+        "title": "“Click Close request to finish the request” can’t be undone. Should someone say yes before it happens?",
+        "body": "It will stop just before “Click Close request to finish the request”, show what is about to happen, and wait for a yes or no from whoever is using it.",
+        "choices": [
+         {
+          "id": "yes",
+          "label": "Yes, ask for approval first",
+          "detail": "A yes or no question appears before “Click Close request to finish the request”."
+         },
+         {
+          "id": "no",
+          "label": "No, just do it",
+          "detail": "It goes ahead on its own, whether or not someone is watching."
          }
         ]
        },
        {
         "id": "done_when",
         "title": "How can we tell it worked?",
-        "body": "When you finished your recording, I noticed these things. Tick the ones that should be true when it works. If a ticked one is not true, it counts as failed. You can also type your own below."
+        "body": "At the end of your recording I noticed these. Tick the ones that should be true when it works. If a ticked one is not true, it counts as failed. What should be on the screen at the end is also checked again once the whole thing has finished. You can also type your own words in the box under the options. Anything that can’t be undone needs its own “app confirms” tick, or words you type."
        },
        {
         "id": "values",
-        "title": "Which of these change each time someone uses it?",
-        "body": "Tick the ones that change each time someone uses it. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it."
+        "title": "Which of these are different every time?",
+        "body": "Tick the ones that are different every time. Whoever uses this will type them in. Anything you leave unticked stays exactly as you recorded it. The ones already ticked are my guess; untick any that should stay as you recorded it."
        }
       ]
      }
@@ -563,7 +638,7 @@
     {
      "frame": [],
      "reply": {
-      "message": "I turned your recording into a ready-to-use routine of 10 steps that sorts the inbox, opens a request, looks up the customer, sets the details, sends a reply and closes it. I left out 10 clicks and 2 other actions because they were repeats or things the screen did on its own. Nothing needs your attention right now. I have 3 quick questions before you test it, and the test will ask you for “choice”, “handled by choose maya chen omar haddad priya nair”, “priority choose low normal urgent”, “ready made reply choose thanks we re on it fixed please check” and “topic choose billing account other”."
+      "message": "I built 10 steps that handle the oldest open support request by setting its details and sending a reply. I left out 5 clicks and 2 other actions because they added nothing to the task. Before you test it, I have 5 quick questions."
      }
     }
    ]

@@ -1201,7 +1201,11 @@ class CompileFlowMixin:
                    + ("." if question.get("needs_proof") else ", or leave the box empty."))
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
             return {"ok": False, "code": "answer_already_shown", "message": why}
-        if question["kind"] == "done_when" and (missing := clarify.proof_still_missing(question, answer, doc)):
+        from conxa_compile.practice import replay
+
+        # A practice demo is exempt: its boxes are locked, and its approval is pretend, so no proof is owed.
+        if (question["kind"] == "done_when" and not replay.is_demo(workflow)
+                and (missing := clarify.proof_still_missing(question, answer, doc))):
             # A step that cannot be undone needs its own tick or typed words, or this question only comes back at Approve (EZ-59).
             why = clarify.proof_needed_sentence(question, missing, doc)
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")

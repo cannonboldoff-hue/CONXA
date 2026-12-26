@@ -209,8 +209,9 @@ def fingerprint(events: list[dict[str, Any]], *, loose: bool = False) -> str:
     numbers, so two people who did the same thing get the same hash however the recorder happened to number it
     (stored answers are renumbered to fit, see ``take``).
 
-    ``loose`` also ignores how a drop-down or a date box happened to be operated: clicks on a drop-down beside the
-    choice made in it (a person may open it once or twice) and the several picks a date box reports are one choice."""
+    ``loose`` also ignores how a drop-down or a date box happened to be operated: clicks on either beside the choice
+    made in it (a person may open it once, twice or by double-click) and the several picks a date box reports are one
+    choice. Date boxes have no text of their own, so their caption keeps the first day apart from the last."""
     rows: list[list[Any]] = []
     for ev in events:
         action = ev.get("action") if isinstance(ev.get("action"), dict) else {}
@@ -222,6 +223,8 @@ def fingerprint(events: list[dict[str, Any]], *, loose: bool = False) -> str:
         target = ev.get("target") if isinstance(ev.get("target"), dict) else {}
         text = str(sem.get("normalized_text") or target.get("inner_text") or "").strip().lower()[:40]
         path = urlparse(str((ev.get("page") or {}).get("url") or "")).path
+        if loose and sem.get("input_type") == "date":
+            text = text or str(target.get("label_text") or "").strip().lower()[:40]
         row = [name, text, str(action.get("value") or ""), path]
         # Typing in one box can arrive in pieces: only the last piece counts.
         if rows and name == "type" and rows[-1][0:2] == row[0:2] and rows[-1][3] == path:
@@ -229,8 +232,8 @@ def fingerprint(events: list[dict[str, Any]], *, loose: bool = False) -> str:
         else:
             rows.append(row)
     if loose:
-        picked = {r[1] for r in rows if r[0] in ("select", "select_option")}
-        rows = [r for r in rows if not (r[0] == "click" and r[1] in picked)]
+        picked = {r[1] for r in rows if r[0] in ("select", "select_option", "date_pick") and r[1]}
+        rows = [r for r in rows if not (r[0] in ("click", "dblclick") and r[1] in picked)]
         merged: list[list[Any]] = []
         for r in rows:
             if merged and r[0] == "date_pick" and merged[-1][0] == "date_pick" and merged[-1][1] == r[1] and merged[-1][3] == r[3]:

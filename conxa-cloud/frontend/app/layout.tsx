@@ -47,8 +47,9 @@ export default function RootLayout({
       <body>
         <ClerkProvider
           appearance={clerkAppearance}
-          signInForceRedirectUrl="/dashboard"
-          signUpForceRedirectUrl="/dashboard"
+          // Fallback, not force: a link that says where to go back to (the practice sign-in, /connect) must win.
+          signInFallbackRedirectUrl="/dashboard"
+          signUpFallbackRedirectUrl="/dashboard"
         >
           <AppProviders>
             {children}

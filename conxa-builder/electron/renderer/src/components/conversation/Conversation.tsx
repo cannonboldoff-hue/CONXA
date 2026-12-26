@@ -361,7 +361,7 @@ export function Conversation({
         )}
       </div>
       {liveQuestion && (
-        <div className="mx-auto max-h-[40vh] w-full max-w-[44rem] overflow-y-auto px-4 pt-2" aria-label="Question waiting for your answer">
+        <div className="mx-auto max-h-[60vh] w-full max-w-[44rem] overflow-y-auto px-4 pt-2 [&_footer]:sticky [&_footer]:bottom-0 [&_footer]:bg-[var(--bg-surface)] [&_footer]:py-2" aria-label="Question waiting for your answer">
           {/* It can be folded to one line while the person looks at the test or the results (T-UX-38). */}
           <button type="button" className="ml-auto block text-xs text-[var(--text-meta)] underline"
             onClick={() => setFolded(folded === liveQuestion.card_id ? undefined : liveQuestion.card_id)}>
