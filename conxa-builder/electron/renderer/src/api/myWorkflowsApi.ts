@@ -81,6 +81,14 @@ export const deleteMySchedule = (id: string) => cmd<{ ok: boolean }>('my_schedul
 
 export const myWorkflowHistory = () => cmd<{ runs: MyRun[] }>('my_workflow_history')
 
+/** A run the person wants to report. `inputs` only tells the log builder which typed values to hide; they are not in the text. */
+export type ReportedRun = {
+  workspace_id: string; skill: string; name: string; ok: boolean; message: string
+  reason?: string; at?: number; steps?: string[]; inputs?: Record<string, string>
+}
+/** The run's log as text to show the person. Sends nothing. */
+export const myRunReport = (run: ReportedRun) => cmd<{ log: string }>('my_run_report', run)
+
 /** The engine's reply lists saved files and warnings as indented blocks under a heading. */
 export function runBlock(message: string, heading: 'Downloaded files' | 'Warning' | 'Outputs'): string[] {
   const lines = message.split(/\r?\n/)

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { runBlock } from '@/api/myWorkflowsApi'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
+import { ReportProblemButton, reportOf } from '@/components/myWorkflows/ReportProblemButton'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { RunQuestion, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
 import { Button } from '@/components/ui/button'
@@ -110,6 +111,7 @@ export function RunLog({ onDone, onRunAgain, progress }: {
           <>
             <Button variant="brand" onClick={onDone}>Done</Button>
             <Button variant="outline" onClick={onRunAgain}>Run again</Button>
+            <ReportProblemButton run={reportOf(run)} />
           </>
         )}
       </div>

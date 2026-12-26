@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import threading
 import time
@@ -317,6 +318,21 @@ class MyWorkflowsMixin:
 
     def cmd_my_workflow_history(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         return {"runs": self._run_history()}
+
+    def cmd_my_run_report(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """One run's log as text for "Report this problem". Shown to the person first; this sends nothing."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile import run_report
+
+        root = cr.home()
+        at = payload.get("at")
+        installed = next((w for w in cr.installed_workflows(root / ".conxa")
+                          if w["skill"] == payload.get("skill") and w["workspace_id"] == payload.get("workspace_id")), {})
+        run = {**payload, "version": installed.get("version") or "",
+               "at": time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(at)) if isinstance(at, (int, float)) else ""}
+        return {"log": run_report.build(
+            run, app_version=os.environ.get("CONXA_APP_VERSION", ""), log_dir=root / "data" / "logs",
+            engine_version=str(cr._read_json(root / ".conxa" / "version.json").get("app_version") or ""))}
 
     def _run_history(self) -> list[dict[str, Any]]:
         from conxa_compile import computer_runtime as cr

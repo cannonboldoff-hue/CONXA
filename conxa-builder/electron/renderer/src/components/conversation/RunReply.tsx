@@ -8,6 +8,7 @@ import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { CardShell } from '@/components/conversation/parts'
 import { runBlock } from '@/api/myWorkflowsApi'
 import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
+import { ReportProblemButton, reportOf } from '@/components/myWorkflows/ReportProblemButton'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { PopupFields, REMEMBER_NOTE, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
 import { selectThread, useThreadStore } from '@/store/threadStore'
@@ -420,6 +421,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
         : <>
             <Button variant="brand" size="sm" onClick={onDone}>{result?.ok ? 'Done' : 'Close'}</Button>
             <Button variant="outline" size="sm" onClick={onRunAgain}>Run again</Button>
+            <ReportProblemButton run={reportOf(run)} />
           </>}
     >
       {steps}

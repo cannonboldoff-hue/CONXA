@@ -1,8 +1,10 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useQuery } from '@tanstack/react-query'
 import { polishBugReport, reportBug, type BugAttachment } from '@/api/accessApi'
+import { myRunReport, type ReportedRun } from '@/api/myWorkflowsApi'
 import { fetchWorkflows, normalizeWorkflowList } from '@/api/workflowsApi'
 import { useAuth } from '@/contexts/AuthContext'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -43,14 +45,23 @@ function plainError(err: unknown): string {
 /** Builder tab: tell the Conxa team about a problem, with files if they help. */
 export function ReportBugPage() {
   const { identity } = useAuth()
-  const [description, setDescription] = useState('')
+  // Opened from a run: that run's log comes along, and the person reads it before it goes anywhere.
+  const run = (useLocation().state as { run?: ReportedRun } | null)?.run
+  const [description, setDescription] = useState(() =>
+    !run ? '' : `${run.name} ${run.ok ? 'finished, but the result is not right.' : `didn't finish.${run.reason ? ` ${run.reason}` : ''}`}`)
+  const [log, setLog] = useState('')
+  const [sent, setSent] = useState(false)
+  const report = useQuery({ queryKey: ['run-report', run?.workspace_id, run?.skill, run?.at], queryFn: () => myRunReport(run!), enabled: Boolean(run), retry: false, staleTime: Infinity })
+  const built = report.data?.log
+  useEffect(() => { if (built) setLog(built) }, [built])
   const contactEmail = identity?.email ?? ''
   const [workflowId, setWorkflowId] = useState('')
   const [polished, setPolished] = useState(false)
   const workflows = normalizeWorkflowList(useQuery({ queryKey: ['workflows'], queryFn: fetchWorkflows }).data)
   const [files, setFiles] = useState<File[]>([])
 
-  const totalBytes = files.reduce((sum, f) => sum + f.size, 0)
+  const logFile = run && log.trim() ? new File([log], 'run-log.txt', { type: 'text/plain' }) : null
+  const totalBytes = files.reduce((sum, f) => sum + f.size, 0) + (logFile?.size ?? 0)
   const tooMany = files.length > MAX_ATTACHMENTS
   const tooBig = totalBytes > MAX_TOTAL_BYTES
 
@@ -59,7 +70,7 @@ export function ReportBugPage() {
       reportBug({
         description,
         contact_email: contactEmail,
-        attachments: await Promise.all(files.map(toAttachment)),
+        attachments: await Promise.all([...files, ...(logFile ? [logFile] : [])].map(toAttachment)),
         workflow_id: workflowId || undefined,
       }),
     onSuccess: () => {
@@ -68,6 +79,8 @@ export function ReportBugPage() {
       setFiles([])
       setWorkflowId('')
       setPolished(false)
+      setLog('')
+      setSent(true)
     },
     onError: (err) => toast.error(plainError(err)),
   })
@@ -87,7 +100,7 @@ export function ReportBugPage() {
   })
 
   const busy = send.isPending || polish.isPending
-  const blocked = !description.trim() || tooMany || tooBig || busy
+  const blocked = !description.trim() || tooMany || tooBig || busy || (Boolean(run) && report.isPending)
 
   function pick(e: ChangeEvent<HTMLInputElement>) {
     setFiles((prev) => [...prev, ...Array.from(e.target.files ?? [])].slice(0, MAX_ATTACHMENTS + 5))
@@ -97,8 +110,16 @@ export function ReportBugPage() {
   function submit(e: FormEvent) {
     e.preventDefault()
     if (blocked) return
-    if (polished) send.mutate()
+    if (polished || run) send.mutate()   // a run report never goes to the AI first
     else polish.mutate()
+  }
+
+  if (run && sent) {
+    return (
+      <div className="h-full overflow-y-auto">
+        <PageHeader title="Report sent" description="The Conxa team has it. You can go back to your work." />
+      </div>
+    )
   }
 
   return (
@@ -120,15 +141,30 @@ export function ReportBugPage() {
               setPolished(false)
             }}
             required
-            rows={16}
-            className="min-h-80 resize-y"
+            rows={run ? 4 : 16}
+            className={cn('resize-y', !run && 'min-h-80')}
             disabled={polish.isPending}
             maxLength={10_000}
             placeholder="What did you do, what happened, what did you expect?"
           />
         </div>
 
-        <div className="space-y-1.5">
+        {run && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="bug-log">What happened in this run</Label>
+              {log && <Button type="button" variant="ghost" size="sm" onClick={() => setLog('')}>Remove this log</Button>}
+            </div>
+            <p className="text-xs text-[var(--text-meta)]">
+              This goes to the Conxa team when you press Send report, and not before. Check it for customer names or numbers. You can change or remove anything.
+            </p>
+            {report.isPending ? <p role="status" className="text-xs text-[var(--text-meta)]">Getting the log…</p>
+              : report.isError ? <p role="alert" className="text-xs text-status-warn">The log could not be read. You can still send your note.</p>
+              : <Textarea id="bug-log" value={log} onChange={(e) => setLog(e.target.value)} rows={12} spellCheck={false} className="max-h-96 resize-y font-mono text-xs" />}
+          </div>
+        )}
+
+        {!run && <div className="space-y-1.5">
           <Label htmlFor="bug-workflow">Which workflow is this about? (optional)</Label>
           <select
             id="bug-workflow"
@@ -146,7 +182,7 @@ export function ReportBugPage() {
               The whole workflow goes to the Conxa team with this report: its recording, steps, chats and answers. Saved sign-ins never do.
             </p>
           )}
-        </div>
+        </div>}
 
         <div className="space-y-1.5">
           <Label htmlFor="bug-attachments">Attachments (screenshots, screen recording)</Label>
@@ -194,8 +230,8 @@ export function ReportBugPage() {
 
         <div className="flex justify-end border-t border-white/6 pt-3">
           <Button type="submit" disabled={blocked}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : !polished && <Sparkles className="size-4" />}
-            {polish.isPending ? 'Tidying up…' : polished ? 'Send report' : 'Tidy up with AI'}
+            {busy ? <Loader2 className="size-4 animate-spin" /> : !polished && !run && <Sparkles className="size-4" />}
+            {polish.isPending ? 'Tidying up…' : polished || run ? 'Send report' : 'Tidy up with AI'}
           </Button>
         </div>
       </form>

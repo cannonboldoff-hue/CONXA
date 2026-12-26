@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
+import { ReportProblemButton } from '@/components/myWorkflows/ReportProblemButton'
 import { RunOutcome } from '@/components/myWorkflows/RunOutcome'
 
 const KEY = ['my-workflows']
@@ -99,6 +100,7 @@ function RecentRuns() {
         {runs.map((r) => (
           <li key={`${r.at}:${r.skill}`} className="py-2">
             <RunOutcome run={r} label={[r.name, new Date(r.at * 1000).toLocaleString(), duration(r)].filter(Boolean).join(' · ')} />
+            {!r.waiting && <ReportProblemButton run={r} />}
           </li>
         ))}
       </ul>
