@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Three new faults written down after a retest — 2026-12-27**
+The last round of checks on real websites found no wrong result. It did find an answer that can be lost while you are building, and two confusing questions. They are on the list to fix.
+— 2026-12-27
+
 **Conxa still asks before a step that can't be undone, after you sign in — 2026-12-26**
 If a run you were watching paused for a sign-in, or waited more than two minutes for you, it then stopped asking before sending or deleting something. It now keeps asking until the run ends.
 — 2026-12-26

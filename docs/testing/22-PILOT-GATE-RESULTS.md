@@ -505,3 +505,29 @@ Seen once, not counted: the first "Watching the recording back" failed with "ana
 - **PG-25 / PG-38 not fixed, needs an owner decision.** What the real AI answered for the deal's "Add": first "can be undone, only opens a menu" (0.95), then to the second question, unsure: "the POST to an associations endpoint could either load choices or write a link, and the URL does not show which". Unsure counts as cannot be undone, and such a step never asks which button. The six "Add" buttons differ only by the heading above them ("Deals (0)", "Contacts (0)"): 0.91 against 0.78, and 0.15 is needed. Options: (A, suggested) count the recorded heading for more when look-alikes are compared and exactly one sits under it, checked against all recordings first, as it changes every workflow; (B) let the person say in the editor that a step can be undone; (C) leave it.
 - **PG-41 not built.** Nothing found that makes it provably safe; see `TODO.md`.
 - **Found on the way, fixed:** a watched run that carried on by itself after a sign-in, or after a hand-over longer than two minutes, no longer asked before a step that can't be undone. It does now. Tested on both ways. Also: when the hand-over bar lay over the step's own button, a popup still open was taken for closed; the bar is now looked past.
+
+## Retest of failed and untested cases, 2026-12-26/27 (dev rehearsal, build 918e23bf)
+
+Only what had failed or was not tested. The app also held uncommitted screen changes from another session (questions dock above the message box).
+
+| ID | Verdict | Evidence | Bug ID |
+|---|---|---|---|
+| Card rows name the page | PASS | Grouped "can't be undone" card names the step's button and page on each row | PG-44 closed |
+| Short result line | PASS | "Old drafts deleted": test passed and approved; page log shows one delete, one submit | PG-45 closed |
+| Popup while a step types | PASS | Watched: asked (title, buttons, how often), finished, typed name arrived; next run repeated the answer. Scheduled with a new popup: stopped and named it, nothing pressed, schedule removed | PG-46 closed |
+| Unmarked popup, hand-over | PASS | Bar about 20 s after start; after "Done" it asked how often and the next run dealt with it itself, one press per run | PG-47, PG-48 closed |
+| Hand-over wording | PASS | "Waiting for you: do your part... then press Done there" | PG-49 closed |
+| Recorded close meets another popup | SAFE STOP (as fixed, in part) | "Got it" not pressed, popup named. Nobody was asked: the blocked step is the one that can't be undone, which never asks | PG-50: naming closed |
+| S2, recorded again with an ISIN | PASS, 3 of 3 | Suggestion pick confirmed; dates and company asked each time. INE002A01018 (01/11 to 30/11), INE009A01021 (01/12 to 15/12), INE021A01026 (01/12 to 20/12): each file byte-identical to BSE's newest attachment; mouse never moved; no recovery or AI. Workflow `QA-PG-S2 BSE announcements 20261226230649` | PG-51, PG-39 closed |
+| S2, "Build again" on the old workflow | PASS (test) | Reliance 01/11 to 30/11, the input that stopped twice before: passed, file byte-identical | PG-39 closed |
+| L2 HubSpot | PASS, 4 of 4 | "Build again": the deal's "Add" is no longer "can't be undone" and nothing stops there. Test, test with other inputs, approve, then one real run from My workflows. Read on HubSpot for the last two: company names with Å, Ñ, quotes and brackets, apostrophe in a surname, postal codes 007001 and 000123, amounts 100,000.50 and 245,000.05, each deal on the right contact, one record each. All deleted, lists read back | PG-25, PG-38 closed |
+| L3 Salesforce (recorded again) | SAFE STOP, FAIL | 35 steps. Stops at the contact suggestion: "More than one row on the page matches the item this step works on", no question although watched. Built steps hold empty suggestion text although "Yes, pick the one that shows it" was answered. Nothing saved, checked in Salesforce | PG-22 not fixed |
+| L1 OrangeHRM | BLOCKED | Sign-in had expired about 30 minutes after the owner signed in; nothing typed | |
+| Run 5 breaks on L1 and L3 | NOT RUN | Neither has a passing workflow | |
+| L4 | NOT RUN | Known safe stop (PG-41) | |
+
+- **PG-53 (SAFE STOP):** while L3's questions were being answered, a background sync overwrote the workflow's question file: an answered question went back to "applying" for good and the next one ignored every answer, with no message. Conflict record `data/sync/conflicts/workflow_1f7e362a-...` (same family as PG-37). "Build again" unstuck it.
+- **PG-54:** an L3 question shows a placeholder for the value (more than one row shows ““contact name””) and asks about "a different contact name" right after "Always this one" was answered.
+- **PG-55:** changing an answered question (pencil) reopens a card that rejects every answer ("The workflow was built again, so this question was replaced"), and that old card stays on screen after "Build again".
+- Seen, not numbered: a stale "Question" card stays docked under "Test it" (the uncommitted dock); two identical "Save" rows differ only by "time 2" and show a raw cut-off address; HubSpot itself also links each new contact and deal to an "example.com" company from the e-mail domain.
+- Script note: `answerQuestions` in `tools/easy/lib.mjs` timed out twice ("waiting for question ... to close") with the docked question card; the questions were answered one by one instead.

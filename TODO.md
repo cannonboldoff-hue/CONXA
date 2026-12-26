@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 9 |
-| PILOT — P1 · Should fix | Before pilot | 52 |
+| PILOT — P1 · Should fix | Before pilot | 55 |
 | PILOT — P2 · Verify live & polish | Before pilot | 19 |
 | LAUNCH — P1 · Required | Before launch | 19 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 20 |
-| **Total** | | **123** |
+| **Total** | | **126** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -45,8 +45,11 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (53 items)
+## PILOT — P1: Should fix before the pilot (56 items)
 
+- **[Run] PG-53 Background sync overwrites an answer while questions are being answered (2026-12-27).** M. The answered question stays on "applying" and the next one ignores every reply, with no message; "Build again" unsticks it. Same family as PG-37. Safe stop.
+- **[Teach] PG-54 A question shows a placeholder instead of the value (2026-12-27).** S. It also asks about a different contact name right after "Always this one" was answered.
+- **[Teach] PG-55 Changing an answered question gives a card that rejects every answer (2026-12-27).** S. The old card stays on screen after "Build again".
 - **[Release] PG-31 A run engine release that cannot start is not noticed, and nothing goes back by itself (2026-12-25).** M. Seen in the rehearsal (`docs/testing/tools/pilot/rehearse.py`): the computer installs it, keeps no older one in the run folder, and the download of workflows ends as if it had worked ("app layer unusable, skipping sync", exit code 0). `bootstrap.rollback_dep` exists but nothing calls it. **Done when:** a computer that gets such a release goes on with the last good one, and the app says so.
 - **[Release] PG-30 After an engine release is pulled back, opening Conxa with no internet picks the bad one again (2026-12-25).** S. The bad version stays in the deps folder and, offline, the highest number wins (`_pick_build`); the installed-versions ledger is not read. Until fixed, take a release back with a higher number. **Done when:** the last check in `rehearse.py` passes.
 - **[Release] Prove the bug pipeline live (2026-12-25).** S, owner. Send one real "Report this problem" and see the email; one rollback on the live site with a second computer; one non-developer sends a log without help. List in `docs/testing/23-PILOT-BUG-FIXING.md`.
