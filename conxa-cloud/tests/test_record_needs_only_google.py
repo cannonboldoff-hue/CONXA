@@ -71,8 +71,8 @@ def _group(data_dir, *, google: str, render: str):
     return get_group(group.id)
 
 
-def _start(monkeypatch, group, *, landed="", probes=None):
-    workflow = create_workflow("Create a lead", "https://render.test/app", group_id=group.id)
+def _start(monkeypatch, group, *, landed="", probes=None, url="https://render.test/app"):
+    workflow = create_workflow("Create a lead", url, group_id=group.id)
     monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync",
                         lambda targets, _apps, **_kw: {a.id: (probes or {}).get(a.id, "ready") for a in targets})
     monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: _Sess(landed))
@@ -155,3 +155,18 @@ def test_only_seeing_the_sign_in_page_never_reconnects_an_expired_app(tmp_path, 
     """The old cookies are still in the recording's session: they must not be kept as a new sign-in."""
     learned = _recorded(tmp_path, monkeypatch, left_login_page=False)
     assert [(i["app_id"], i["signed_in"]) for i in learned] == [("render", False)]
+
+
+PRACTICE = "https://render.test/practice/helpdesk/inbox"
+
+
+def test_a_practice_demo_needs_the_practice_sign_in_before_recording(data_dir, monkeypatch):
+    group = _group(data_dir, google="ready", render="missing")
+    with pytest.raises(_CommandError) as err:
+        _start(monkeypatch, group, url=PRACTICE)
+    assert err.value.code == "auth_required" and "Render" in err.value.message
+
+
+def test_a_practice_demo_never_asks_for_google(data_dir, monkeypatch):
+    group = _group(data_dir, google="missing", render="ready")
+    assert _start(monkeypatch, group, url=PRACTICE)["session_id"] == "sess1"

@@ -1,5 +1,3 @@
-import { getDemo } from '@/lib/tourScripts'
-import { tourActive, useTourStore } from '@/store/tourStore'
 import { flowContinueAfterSignIn, listLifecycles } from '@/api/conversationApi'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -104,19 +102,14 @@ function AddAppDialog({ groupId, prefill, onAdded }: { groupId: string; prefill?
 }
 
 /** Opens the full New workflow page with this group preselected. */
-function NewWorkflowButton({ groupId, groupName, ready }: { groupId: string; groupName: string; ready: boolean }) {
+function NewWorkflowButton({ groupId, groupName }: { groupId: string; groupName: string }) {
   const navigate = useNavigate()
   const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
   return (
     <Button
       variant="brand"
-      data-tour={ready ? 'new-workflow' : undefined}
       onClick={() => {
-        // Tour only: fill in the demo's name and start page so a first-timer has nothing to type.
-        const demo = tourActive(useTourStore.getState()) ? getDemo(useTourStore.getState().demo) : undefined
-        setDraft(demo
-          ? { group: groupName, group_id: groupId, name: demo.workflowName, starting_page: `${window.conxa.webOrigin}${demo.startPath}` }
-          : { group: groupName, group_id: groupId })
+        setDraft({ group: groupName, group_id: groupId })
         navigate('/new')
       }}
     >
@@ -582,7 +575,7 @@ export function GroupPage() {
                 {!auth.start_ready ? 'Sign in to Google above first.' : 'Uses the sessions signed in above. Another app that needs signing in can be signed in to while you record.'}
               </p>
             </div>
-            <NewWorkflowButton groupId={group.id} groupName={group.name} ready={auth.start_ready} />
+            <NewWorkflowButton groupId={group.id} groupName={group.name} />
           </div>
         </div>
       </div>

@@ -12,6 +12,7 @@ import { ImpactTab, UsageTab } from '@/components/shell/PersonalTabs'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { performLogout, useAuth } from '@/contexts/AuthContext'
+import { allowedModes } from '@/lib/shellMode'
 import { useUpdater } from '@/hooks/useUpdater'
 import { PRIVACY_URL, TERMS_URL } from '@/pages/LegalGateScreen'
 import { useShellStore, type SettingsTab } from '@/store/shellStore'
@@ -175,6 +176,8 @@ function TestingTab() {
 
 function AboutTab() {
   const touring = useTourStore((s) => tourActive(s))   // a demo in progress cannot be swapped for another
+  // The practice teaches building, so only people who build are offered it.
+  const canBuild = allowedModes(useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data).includes('builder')
   const studio = useStudioStatus().data
   const staleCode = studio?.stale_code
   const { status, currentVersion, check, startDownload, install } = useUpdater()
@@ -225,11 +228,13 @@ function AboutTab() {
           {(isAvailable || hasError) && <Button size="sm" onClick={startDownload}>Update now</Button>}
         </div>
       </Row>
-      <Row label="Practice tour">
-        <Button variant="outline" size="sm" disabled={touring} onClick={() => { useShellStore.getState().setSettingsOpen(false); useTourStore.getState().setMode('beginner'); useTourStore.getState().setPicking(true) }}>
-          Replay a demo
-        </Button>
-      </Row>
+      {canBuild && (
+        <Row label="Practice tour">
+          <Button variant="outline" size="sm" disabled={touring} onClick={() => { useShellStore.getState().setSettingsOpen(false); useTourStore.getState().setMode('beginner'); useTourStore.getState().setPicking(true) }}>
+            Replay a demo
+          </Button>
+        </Row>
+      )}
       {staleCode && (
         <p className="border-b border-white/8 px-4 py-3 text-sm text-status-warn">
           ▲ Studio is running older code than this folder. Restart Studio to use your changes.

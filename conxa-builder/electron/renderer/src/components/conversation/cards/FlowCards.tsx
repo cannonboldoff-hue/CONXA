@@ -78,7 +78,7 @@ export function SignInCard({ threadId, item }: CardProps) {
       footer={
         state === 'waiting' ? (
           <>
-            <Button variant="brand" size="sm" disabled={busy} onClick={() => run(() => flowSignInDone(wf, String(item.card_id)))}>
+            <Button variant="brand" size="sm" data-tour="auth-done" disabled={busy} onClick={() => run(() => flowSignInDone(wf, String(item.card_id)))}>
               I’m signed in
             </Button>
             {item.can_force === true && (

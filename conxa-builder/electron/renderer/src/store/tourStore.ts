@@ -1,11 +1,22 @@
 import { create } from 'zustand'
 import type { DemoId } from '@/lib/tourScripts'
+import { MODE_STORAGE_KEY } from '@/lib/shellMode'
 
 // Tour progress is a per-viewer convenience: it lives only in localStorage, never in a build or publish output.
 const KEY = 'conxa.tour.v1'
 
-type Persisted = { mode: 'beginner' | 'experienced' | null; demo: DemoId | null; step: number; done: DemoId[] }
-const EMPTY: Persisted = { mode: null, demo: null, step: 0, done: [] }
+type Persisted = { mode: 'beginner' | 'experienced' | null; demo: DemoId | null; step: number; done: DemoId[]; introSeen: boolean }
+const EMPTY: Persisted = { mode: null, demo: null, step: 0, done: [], introSeen: false }
+
+/** True on a computer that used Conxa before this launch: the shell remembers its tab on every run. Read once, at
+ * import, before the shell writes it. */
+export const usedBefore = (() => {
+  try {
+    return window.localStorage.getItem(MODE_STORAGE_KEY) !== null
+  } catch {
+    return false
+  }
+})()
 
 function load(): Persisted {
   try {
@@ -16,6 +27,7 @@ function load(): Persisted {
       demo: (p.demo as DemoId) ?? null,
       step: Number.isInteger(p.step) && (p.step as number) >= 0 ? (p.step as number) : 0,
       done: Array.isArray(p.done) ? (p.done as DemoId[]) : [],
+      introSeen: p.introSeen === true,
     }
   } catch {
     return EMPTY
@@ -30,25 +42,33 @@ type TourState = Persisted & {
   start: (d: DemoId) => void
   setStep: (i: number) => void
   finish: () => void
+  seeIntro: () => void
 }
 
 export const useTourStore = create<TourState>((set, get) => {
   const upd = (patch: Partial<Persisted> & { picking?: boolean }) => {
     set(patch)
-    const { mode, demo, step, done } = get()
+    const { mode, demo, step, done, introSeen } = get()
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ mode, demo, step, done }))
+      window.localStorage.setItem(KEY, JSON.stringify({ mode, demo, step, done, introSeen }))
     } catch {
       /* per-viewer convenience only */
     }
   }
+  const saved = load()
   return {
-    ...load(),
-    picking: false,
+    ...saved,
+    // A practice left half done cannot be resumed (its browser and draft are gone, and the window would open locked):
+    // offer the picker again instead, with "Not now" (which an 'experienced' person gets).
+    mode: saved.demo ? 'experienced' : saved.mode,
+    demo: null,
+    step: 0,
+    picking: saved.demo !== null,
     setMode: (mode) => upd({ mode, picking: mode === 'beginner' && !get().demo }),
     setPicking: (picking) => set({ picking }),
     start: (demo) => upd({ mode: 'beginner', demo, step: 0, picking: false }),
     setStep: (step) => upd({ step }),
+    seeIntro: () => upd({ introSeen: true }),
     finish: () => {
       const d = get().demo
       upd({ demo: null, step: 0, done: d ? [...new Set([...get().done, d])] : get().done })

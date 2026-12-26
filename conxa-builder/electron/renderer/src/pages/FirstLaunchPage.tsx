@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { CalendarClock, LogIn, Play, Plus } from 'lucide-react'
+import { accessMe } from '@/api/accessApi'
+import { allowedModes } from '@/lib/shellMode'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
@@ -18,10 +20,44 @@ type DepsStatus = {
 }
 
 const STEPS = [
-  { n: 1, title: 'Record it once', body: 'Sign in and do the task in Chromium, like you normally would.' },
-  { n: 2, title: 'Answer a few questions', body: 'Which values change, what counts as done, where a person must approve.' },
-  { n: 3, title: 'Test, then approve', body: 'Watch it run with test inputs. Nothing is published until you say so.' },
+  { n: 1, title: 'Record it once', body: 'Do the task like you normally would.' },
+  { n: 2, title: 'Answer a few questions', body: 'What changes each time, and where a person must say yes.' },
+  { n: 3, title: 'Test, then approve', body: 'Watch it run. Your admin releases it to your team.' },
 ]
+
+const RUN_CARDS = [
+  { Icon: LogIn, title: 'Sign in to your apps', to: '/my-applications' },
+  { Icon: Play, title: 'Run it', to: '/chat' },
+  { Icon: CalendarClock, title: 'Schedule it', to: '/schedule' },
+]
+
+/** Staff who only run: three pictures, each opening its place. Shown once. */
+function RunWelcome() {
+  const seeIntro = useTourStore((s) => s.seeIntro)
+  const navigate = useNavigate()
+  const go = (to: string) => { seeIntro(); navigate(to) }
+  return (
+    <div className="flex h-full items-center justify-center overflow-y-auto p-10">
+      <div className="flex w-full max-w-[640px] flex-col gap-7">
+        <h1 className="text-2xl font-semibold leading-tight text-[var(--text-primary)]">Your tasks, done the same way every time</h1>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {RUN_CARDS.map(({ Icon, title, to }) => (
+            <button
+              key={to}
+              type="button"
+              onClick={() => go(to)}
+              className="flex flex-col items-center gap-3 rounded-[10px] border border-white/8 px-3 py-7 text-sm font-medium text-[var(--text-primary)] outline-none hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-brand/55"
+            >
+              <Icon aria-hidden className="size-9 text-brand" />
+              {title}
+            </button>
+          ))}
+        </div>
+        <Button variant="brand" className="self-start" onClick={() => go('/chat')}>Got it</Button>
+      </div>
+    </div>
+  )
+}
 
 function CheckRow({ kind, title, hint, trailing }: { kind: StatusKind; title: string; hint?: string; trailing?: React.ReactNode }) {
   return (
@@ -36,12 +72,18 @@ function CheckRow({ kind, title, hint, trailing }: { kind: StatusKind; title: st
   )
 }
 
+/** `/welcome`: run-only staff get the three cards, people who build get the how-to-start screen. */
+export function FirstLaunchPage() {
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
+  return allowedModes(me).includes('builder') ? <BuildWelcome /> : <RunWelcome />
+}
+
 /**
  * What a brand-new workspace sees instead of an empty list: what the three-step flow is, how to start,
  * and — honestly — whether this computer is ready (signed in, recording browser, test runner). A failing
  * check says what it needs and offers the fix; it never blocks the page.
  */
-export function FirstLaunchPage() {
+function BuildWelcome() {
   const { identity } = useAuth()
   const qc = useQueryClient()
   const [installing, setInstalling] = useState(false)
@@ -89,8 +131,7 @@ export function FirstLaunchPage() {
         <div className="space-y-2.5">
           <h1 className="text-2xl font-semibold leading-tight text-[var(--text-primary)]">Teach Conxa your first workflow</h1>
           <p className="text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">
-            You do the task once in a real browser. Conxa turns it into a workflow your customers’ AI agents can run, asks you about
-            anything it isn’t sure of, and lets you test it before anything ships.
+            Show it once. It runs on your computer, the same way, every time.
           </p>
         </div>
 
@@ -107,9 +148,6 @@ export function FirstLaunchPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <Button asChild variant="brand">
             <Link to="/new"><Plus className="size-4" />New workflow</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/chat">Plan one in chat first</Link>
           </Button>
         </div>
 

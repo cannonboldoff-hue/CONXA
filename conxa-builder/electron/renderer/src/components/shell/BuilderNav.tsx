@@ -98,7 +98,7 @@ export function BuilderNav({ rail }: { rail: boolean }) {
   return (
     <>
       <nav className="space-y-0.5 px-2" aria-label="Builder">
-        <NavItem to="/new" tour="new-workflow" icon={Plus} label="New workflow" rail={rail} />
+        <NavItem to="/new" icon={Plus} label="New workflow" rail={rail} />
         <NavItem to="/app-maps" icon={MapIcon} label="App maps" rail={rail} />
         <button
           type="button"

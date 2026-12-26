@@ -67,14 +67,14 @@ class WorkflowFlowMixin:
 
     def _flow_missing_apps(self, workflow: Any, *, for_recording: bool = False) -> list[Any]:
         """Apps that must be signed in first — never connected, or a saved sign-in that has expired.
-        To record: only the group's Google (the record command's own gate). To test again: every app the workflow uses."""
+        To record: the record command's own gate (recording_sign_in_needs). To test again: every app the workflow uses."""
         from conxa_core.storage.group_store import get_group
-        from handlers.session import google_needing_sign_in, group_apps_needing_sign_in
+        from handlers.session import group_apps_needing_sign_in, recording_sign_in_needs
 
         group = get_group(workflow.group_id) if workflow.group_id else None
         if group is None:
             return []
-        return google_needing_sign_in(group) if for_recording else group_apps_needing_sign_in(group, workflow)
+        return recording_sign_in_needs(group, workflow) if for_recording else group_apps_needing_sign_in(group, workflow)
 
     def _flow_add_recorded_sign_ins(self, workflow: Any, sess: Any) -> list[dict[str, Any]]:
         from conxa_compile.recorded_sign_ins import add_and_learn

@@ -36,6 +36,7 @@ const SEARCH_START = 'https://www.google.com/'
 /**
  * New workflow, as a short chat: what to call it, then who may run it. Recording starts on the search page; no
  * group or sign-in setup first. The full form (start address) stays one click away ("More options").
+ * In a practice demo the tour's draft fills in the name, the group and the practice page.
  */
 function NewWorkflowChat({ onMore }: { onMore: () => void }) {
   const navigate = useNavigate()
@@ -44,17 +45,21 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
   const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
   const groups = me && !me.all_groups && me.build_group_ids ? allGroups.filter((g) => me.build_group_ids.includes(g.group.id)) : allGroups
 
-  const [name, setName] = useState('')
+  const draft = useShellStore((s) => s.newWorkflowDraft)
+  const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
+  const practice = useTourStore((s) => tourActive(s)) ? draft : null
+  const [name, setName] = useState(practice?.name ?? '')
   const [sent, setSent] = useState('') // the name the person sent; shown as their message
   const [asked, setAsked] = useState(false) // the name is in; now "who should be able to run this?"
   const [takenName, setTakenName] = useState('') // a name we answered "already used" for
   const nameOk = name.trim().length > 0
 
   const create = useMutation({
-    mutationFn: (groupId: string) => createWorkflow({ name: name.trim(), target_url: SEARCH_START, group_id: groupId }),
+    mutationFn: (groupId: string) => createWorkflow({ name: name.trim(), target_url: practice?.starting_page ?? SEARCH_START, group_id: groupId }),
     onSuccess: ({ workflow }) => {
       qc.invalidateQueries({ queryKey: ['workflows'] })
       qc.invalidateQueries({ queryKey: ['groups'] })
+      setDraft(null)
       navigate(`/w/${workflow.id}`, { state: { startRecording: true } })
     },
     // Someone took the name a moment ago: ask again.
@@ -67,7 +72,8 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
     onSuccess: (available, n) => {
       if (available === false) { setTakenName(n); setSent(''); return }
       setTakenName('')
-      if (groups.length === 1) create.mutate(groups[0].group.id)
+      if (practice?.group_id) create.mutate(practice.group_id)
+      else if (groups.length === 1) create.mutate(groups[0].group.id)
       else setAsked(true)
     },
   })
@@ -79,7 +85,8 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
   }
   const busy = check.isPending || create.isPending
 
-  if (!loading && !failed && groups.length === 0) {
+  // A practice brings its own group, which is not in the list the company hands out.
+  if (!practice && !loading && !failed && groups.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <p className="max-w-sm text-center text-sm text-[var(--text-secondary)]">
@@ -110,8 +117,10 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
           )}
           {create.isError && (create.error as { code?: string }).code !== 'name_taken' && <p className="text-sm text-status-error">✕ {(create.error as Error).message}</p>}
           <p className="text-xs text-[var(--text-meta)]">
-            After this, a browser opens on the search page. Search for your site, sign in, and do the task. Press Finish and save when you are done.{' '}
-            <button type="button" className="underline" onClick={onMore}>More options</button>
+            {practice ? 'After this, a browser opens on the practice company.' : <>
+              After this, a browser opens on the search page. Search for your site, sign in, and do the task. Press Finish and save when you are done.{' '}
+              <button type="button" className="underline" onClick={onMore}>More options</button>
+            </>}
           </p>
         </div>
       </div>
@@ -125,20 +134,20 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
             placeholder="e.g. Create invoice"
             disabled={busy}
           />
-          <Button type="submit" variant="brand" aria-label="Send" disabled={!nameOk || busy}>{busy ? '…' : 'Send'}</Button>
+          <Button type="submit" variant="brand" aria-label="Send" data-tour="nw-send" disabled={!nameOk || busy}>{busy ? '…' : 'Send'}</Button>
         </form>
       )}
     </div>
   )
 }
 
-/** The chat start; the full form when a draft is waiting, the practice tour runs, or the person asks for more options. */
+/** The chat start (practice demos use it too); the full form when a draft is waiting or the person asks for more options. */
 export function NewWorkflowPage() {
   const draft = useShellStore((s) => s.newWorkflowDraft)
   const touring = useTourStore((s) => tourActive(s))
   const [full, setFull] = useState(false)
   const { key } = useLocation()   // pressing New workflow again starts with an empty name, not the last one typed (UX-50)
-  return draft || touring || full ? <NewWorkflowForm key={key} /> : <NewWorkflowChat key={key} onMore={() => setFull(true)} />
+  return (draft && !touring) || full ? <NewWorkflowForm key={key} /> : <NewWorkflowChat key={key} onMore={() => setFull(true)} />
 }
 
 /**
@@ -197,7 +206,7 @@ function NewWorkflowForm() {
     mutationFn: async () => {
       // Only the group's Google sign-in must be ready before a recording starts; any other app that is missing or expired
       // is signed in to inside the recording. Unreadable status never blocks.
-      const auth = tourActive(useTourStore.getState()) ? null : await getGroupAuthStatus(groupId).catch(() => null)   // the practice tour has its own demo sign-in
+      const auth = await getGroupAuthStatus(groupId).catch(() => null)
       if (auth && !auth.start_ready) return null
       return createWorkflow({ name: name.trim(), target_url: url.trim(), group_id: groupId })
     },
@@ -301,7 +310,7 @@ function NewWorkflowForm() {
           {create.isError && <p className="text-sm text-status-error">✕ {(create.error as Error).message}</p>}
 
           <div className="flex items-center gap-2">
-            <Button type="submit" variant="brand" data-tour="nw-create" disabled={create.isPending || checking || taken}>{create.isPending ? 'Creating…' : 'Start recording'}</Button>
+            <Button type="submit" variant="brand" disabled={create.isPending || checking || taken}>{create.isPending ? 'Creating…' : 'Start recording'}</Button>
             <Button type="button" variant="ghost" disabled={create.isPending} onClick={() => { setDraft(null); navigate(-1) }}>Cancel</Button>
           </div>
         </form>

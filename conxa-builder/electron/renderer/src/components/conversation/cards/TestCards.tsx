@@ -436,7 +436,7 @@ export function TestRunCard({ threadId, item }: CardProps) {
               <Button variant="brand" size="sm" data-tour="approve" disabled={busy} onClick={() => run(() => flowApprove(wf, cardId, false, changeWaiting))}>{changeWaiting ? 'Dismiss the proposed change and approve' : 'Approve'}</Button>
             )}
             {!approved && careful && (
-              <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true, changeWaiting))}>{changeWaiting ? 'It worked — dismiss the change and approve' : 'It worked — approve and send to admin'}</Button>
+              <Button variant="brand" size="sm" data-tour="approve" disabled={busy || !allTicked} onClick={() => run(() => flowApprove(wf, cardId, true, changeWaiting))}>{changeWaiting ? 'It worked — dismiss the change and approve' : touring ? 'Approve' : 'It worked — approve and send to admin'}</Button>
             )}
             <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => flowTestPrepare(wf))}>Test with other inputs</Button>
           </>

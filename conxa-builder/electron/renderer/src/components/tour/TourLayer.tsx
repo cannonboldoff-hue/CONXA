@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { addGroupApp, createGroup, fetchGroups } from '@/api/groupsApi'
 import { useShellStore } from '@/store/shellStore'
+import { cmd } from '@/lib/ipc'
 import { DEMOS, getDemo, stepsFor, type DemoId } from '@/lib/tourScripts'
 import { tourActive, useTourStore } from '@/store/tourStore'
 
@@ -28,28 +29,39 @@ export function DemoPicker() {
   const canCancel = useTourStore((s) => s.done.length > 0 || s.mode === 'experienced')
   const start = useTourStore((s) => s.start)
   const setPicking = useTourStore((s) => s.setPicking)
+  const [problem, setProblem] = useState('')
   const navigate = useNavigate()
   const qc = useQueryClient()
   const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
   // The practice runs in its own group, which Conxa makes here so the person never has to.
   const begin = async (id: DemoId) => {
     const demo = getDemo(id)
+    if (!demo) return
+    setProblem('')
     try {
       const found = (await fetchGroups()).groups.find((g) => g.name === 'Practice')
       const groupId = found?.id ?? (await createGroup('Practice', { practice: true })).group.id
       if (!found) {
         await addGroupApp(groupId, 'Conxa practice', `${window.conxa.webOrigin}/sign-in?redirect_url=%2Fpractice`, `${window.conxa.webOrigin}/practice`)
       }
+      // A replay needs a name that is not taken, or Send would be refused behind the lock.
+      let name = demo.workflowName
+      for (let n = 2; n < 20; n++) {
+        const free = await cmd<{ available: boolean | null }>('workflow_name_check', { name }).catch(() => null)
+        if (free?.available !== false) break
+        name = `${demo.workflowName} ${n}`
+      }
       await Promise.all([qc.invalidateQueries({ queryKey: ['groups'] }), qc.invalidateQueries({ queryKey: ['workflows'] })])
-      if (demo) setDraft({ group_id: groupId, name: demo.workflowName, starting_page: `${window.conxa.webOrigin}${demo.startPath}` })
+      setDraft({ group_id: groupId, name, starting_page: `${window.conxa.webOrigin}${demo.startPath}` })
     } catch {
-      /* the tour still starts; the form just is not pre-filled */
+      setProblem('The practice could not be set up. Check your connection and try again.')
+      return
     }
     start(id)
     navigate('/new')
   }
   return (
-    <Dialog open={picking} onOpenChange={(o) => { if (!o && canCancel) setPicking(false) }}>
+    <Dialog open={picking} onOpenChange={(o) => { if (!o && (canCancel || problem)) setPicking(false) }}>
       <DialogContent showCloseButton={false} className="gap-4 sm:max-w-[560px]">
         <DialogTitle className="text-lg font-semibold">Pick the one closest to your job</DialogTitle>
         <DialogDescription className="text-sm text-[var(--text-secondary)]">
@@ -68,7 +80,8 @@ export function DemoPicker() {
             </button>
           ))}
         </div>
-        {canCancel && <Button variant="ghost" className="justify-self-end" onClick={() => setPicking(false)}>Not now</Button>}
+        {problem && <p role="alert" className="text-sm text-status-error">✕ {problem}</p>}
+        {(canCancel || problem) && <Button variant="ghost" className="justify-self-end" onClick={() => setPicking(false)}>Not now</Button>}
       </DialogContent>
     </Dialog>
   )

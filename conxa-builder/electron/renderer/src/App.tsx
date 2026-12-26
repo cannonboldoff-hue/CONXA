@@ -17,6 +17,8 @@ import { SignInNeededDialog } from '@/components/SignInNeededDialog'
 import { HOME, allowedModes, modeForPath } from '@/lib/shellMode'
 import { fetchWorkflow } from '@/api/workflowsApi'
 import { useShellStore } from '@/store/shellStore'
+import { usedBefore, useTourStore } from '@/store/tourStore'
+import { welcomeFor } from '@/lib/tourScripts'
 
 // Pages
 import { GroupPage } from '@/pages/GroupPage'
@@ -204,14 +206,17 @@ function OpenSettings() {
   return <Navigate to="/" replace />
 }
 
-/** `/` goes to the tab the person used last (if they still have it); with nothing in the workspace yet,
- * the first-launch screen explains how to start. */
+/** `/` shows the welcome once on a new computer. After that it goes to the tab the person used last (if they still
+ * have it); a builder with nothing in the workspace yet gets the how-to-start screen. */
 function DefaultRedirect() {
   const { groups, loading, failed } = useShellData()
   const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data
   const last = useShellStore((s) => s.mode)
-  if (loading) return null
+  const tourMode = useTourStore((s) => s.mode)
+  const introSeen = useTourStore((s) => s.introSeen)
   const allowed = allowedModes(me)
+  if (welcomeFor(allowed, { mode: tourMode, introSeen, usedBefore })) return <Navigate to="/welcome" replace />
+  if (loading) return null
   const mode = allowed.includes(last) ? last : (allowed[0] ?? 'chat')
   return <Navigate to={mode === 'builder' && groups.length === 0 && !failed ? '/welcome' : HOME[mode]} replace />
 }

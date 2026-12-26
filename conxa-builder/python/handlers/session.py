@@ -242,6 +242,14 @@ def group_apps_needing_sign_in(group: Any, workflow: Any) -> list[Any]:
     return _unready_apps(group, {a.id for a in apps_for_workflow(group.apps, workflow.target_url, workflow.protected_url)})
 
 
+def recording_sign_in_needs(group: Any, workflow: Any) -> list[Any]:
+    """What must be signed in before the recording browser opens. A practice demo records on the practice company only,
+    with a guide that cannot walk a person through a sign-in page, so that sign-in is asked for first and Google never."""
+    from conxa_compile.practice import replay
+
+    return group_apps_needing_sign_in(group, workflow) if replay.is_demo(workflow) else google_needing_sign_in(group)
+
+
 def google_needing_sign_in(group: Any) -> list[Any]:
     """What a record click needs (owner, 2026-12-22): the group's Google sign-in, and nothing else. A group with no
     Google app has no start gate. Any other app that is missing or expired is signed in to inside the recording
@@ -532,7 +540,7 @@ class SessionMixin:
 
                 # Only the group's Google sign-in must be ready before the browser opens (owner, 2026-12-22).
                 # Any other app that is missing or expired is signed in to inside the recording.
-                needs = google_needing_sign_in(group)
+                needs = recording_sign_in_needs(group, workflow)
                 if needs:
                     raise _CommandError("auth_required", describe_sign_in_gap(needs))
 
