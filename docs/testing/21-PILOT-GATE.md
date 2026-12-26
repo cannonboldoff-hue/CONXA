@@ -63,6 +63,7 @@ Record each the way a normal person would, with a wrong click and a corrected ty
 ## The 7 runs
 
 ### Run 1: clean machine
+**The owner runs the clean and second computer parts by hand (2026-12-25): `25-OWNER-TESTS.md`. Not part of the automated loop.**
 Fresh Windows user, ordinary 8 GB laptop. A non-developer installs and signs in unaided, then records and runs **S1** while using other apps.
 **Passes when:** no help needed, mouse and focus never taken.
 
@@ -88,7 +89,22 @@ Fresh Windows user, ordinary 8 GB laptop. A non-developer installs and signs in 
 | S4 | Cut the connection just after Submit | Not retried; person told to check |
 | L2 | A new terms popup (injected) | Never answered |
 
+### Run 5b: the site changes, the person answers, Conxa remembers
+On a local test page that can be changed between runs (owner, 2026-12-25). For each change: record and pass once, change the page, then run watched, run watched again, then run on a schedule.
+
+| Change | First watched run | Every later run, scheduled included |
+|---|---|---|
+| Button or link renamed | Asks which one, "None of these" offered | Uses the answer, no question |
+| Dropdown option renamed | Asks which option | Uses the answer |
+| New popup that was never recorded | Asks; what was typed is kept | Answers it the same way; the answer waits for the admin |
+| A step's element is gone, the next one is there | Asks whether to skip | Skips it; waits for the admin |
+| Renamed button that cannot be undone | Stops, never guesses | Stops |
+
+Also: scheduled **before** anyone answered must stop and alert; "None of these" stops and keeps nothing; a second change after an answer asks again; a popup with a password box or a delete button is never remembered; after the admin rejects an answer, the computer forgets it at its next sync.
+**Passes when:** asked once, never again for the same change, and the site shows the right action every time.
+
 ### Run 6: admin, second computer, privacy
+**The owner runs the clean and second computer parts by hand (2026-12-25): `25-OWNER-TESTS.md`. Not part of the automated loop.**
 Release L1 to a group, then a v2, then roll back. Second computer syncs. Remove one person. Schedule S1 with the laptop asleep. Inspect what L2 sent to the cloud and what the package holds.
 **Passes when:** each computer has the right version; removed person's workflows leave; schedule runs or alerts; cloud got audit data only; no passwords, cookies or video anywhere in the package.
 
@@ -98,6 +114,8 @@ Someone who has never seen Conxa gets one sentence: "do this task with it" (a co
 
 ## Soak
 
+**Left out before the pilot (owner, 2026-12-25).** The pilot starts without it; long unattended reliability is unproven until it is run.
+
 Freeze the code. Over 3 days, unattended: **S1, S2, L1, L3 30 times each** (120 runs), and the 50-row L2 list once a night (150 rows). Varied inputs, site checked every run. A change to the engine, compiler or recorder restarts it.
 
 **Bar:** 0 WRONG; S1 30 of 30; the others 29 of 30 or better; no row duplicated or lost. A site outage is logged separately.
@@ -106,7 +124,7 @@ Freeze the code. Over 3 days, unattended: **S1, S2, L1, L3 30 times each** (120 
 
 ## Go or no-go
 
-**GO:** all 7 runs and the soak pass, with zero WRONG.
+**GO:** all 7 runs pass, with zero WRONG.
 
 Then, before the customer uses it unattended: take their 5 most repeated tasks, decline anything above M3, and run each 20 times watched with every result checked. Keep irreversible tasks watched for two weeks.
 
