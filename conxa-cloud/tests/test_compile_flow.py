@@ -717,6 +717,22 @@ def test_a_dead_attempt_that_changed_nothing_can_be_tried_again(env):
     assert _step_actions(read_skill(skill_id)).count("agent_span") == 1
 
 
+def test_an_answer_that_could_not_be_saved_is_never_shown_as_answered(env, monkeypatch):
+    b, wf, _out = env
+    _fake_compile(b, wf)
+    b.cmd_flow_compile({"workflow_id": wf.id}, "rid1")
+    q1 = _cards(wf.id, "clarify_question")[0]
+    monkeypatch.setattr(clarify_store, "answer_question", lambda *a, **k: False)
+    r = b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": q1["card_id"], "action": "choose", "payload": {"choice": "yes"}}, "r")
+    assert r["ok"] is False
+    card = _cards(wf.id, "clarify_question")[0]
+    assert card["state"] == "failed" and card["actions"] == ["checked"]
+    # "I checked it" is an answer too: not saved, it is not shown as answered either.
+    r = b.cmd_card_action({"thread_id": f"wf:{wf.id}", "card_id": q1["card_id"], "action": "checked"}, "r2")
+    card = _cards(wf.id, "clarify_question")[0]
+    assert r["ok"] is False and card["state"] == "failed" and card["actions"] == ["checked"]
+
+
 def test_a_live_attempt_is_refused_so_a_double_click_cannot_apply_twice(env):
     b, wf, _out = env
     _fake_compile(b, wf)

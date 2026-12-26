@@ -1144,8 +1144,11 @@ class CompileFlowMixin:
 
         if action == "checked":
             # Only offered after an interrupted apply: the person looked at the workflow and says it is right.
-            clarify_store.answer_question(workflow_id, qid, answer={"checked": True}, receipt="Checked by hand in Human Edit",
-                                          added_steps=0)
+            if not clarify_store.answer_question(workflow_id, qid, answer={"checked": True}, receipt="Checked by hand in Human Edit",
+                                                 added_steps=0):
+                why = "This could not be saved here just now. Confirm it again in a few minutes."
+                harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["checked"], error=why)
+                return {"ok": False, "code": "interrupted", "message": why}
             clarify_store.ledger_set(workflow_id, question, "answered", "checked")
             harness.update_card(thread_id, card_id, sink=sink, state="answered", receipt="Checked by hand in Human Edit",
                                 answer={"checked": True}, actions=[])
@@ -1248,7 +1251,11 @@ class CompileFlowMixin:
             harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["choose"],
                                 error="The workflow changed in Human Edit, so this answer no longer fits." if stale else exc.message)
             return {"ok": False, "code": exc.code, "message": exc.message}
-        clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=added)
+        if not clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=added):
+            # The workflow has the change, the question file does not: never shown as answered while it still counts as open (PG-37).
+            why = "Your answer changed the workflow, but could not be saved here. Check the workflow in Human Edit, then confirm it here in a few minutes."
+            harness.update_card(thread_id, card_id, sink=sink, state="failed", actions=["checked"], error=why)
+            return {"ok": False, "code": "interrupted", "message": why}
         self._drop_wish_cards(workflow_id, qid, sink)
         clarify_store.ledger_set(workflow_id, question, "answered", answer.get("choice") or answer.get("selected"), answer=answer)
         from conxa_compile.conversation import answer_memory
@@ -1457,7 +1464,11 @@ class CompileFlowMixin:
                 return
             receipt += f". Someone still approves “{question.get('step_name') or 'this step'}” first."
         answer = {"custom_text": str(change_card.get("own_text") or ""), "change": change_card.get("summaries") or []}
-        clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=added)
+        if not clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=added):
+            harness.update_card(thread, q_card, sink=sink, state="failed", actions=["checked"], note="",
+                                error="Your change was applied, but your answer could not be saved here. Check the workflow in "
+                                      "Human Edit, then confirm it here in a few minutes.")
+            return
         clarify_store.ledger_set(workflow_id, question, "answered", "own", answer=answer)
         _clarify_events().answered(workflow_id, question, answer)
         harness.update_card(thread, q_card, sink=sink, state="answered", receipt=receipt, answer=answer, actions=[], note="",

@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -27,6 +28,20 @@ from conxa_core.config import settings
 
 # Re-entrant: ``mutate`` holds it across load → edit → save, and ``save`` takes it again.
 _lock = threading.RLock()
+_HELD_WAIT_S = 5.0
+
+
+def _when_free(fn: Callable[[], Any]) -> Any:
+    """``fn``, tried again for a while when Windows refuses it: another program (the background sync, a virus scan) has
+    the file open. Without this the write that closed an answered question was dropped in silence (PG-37)."""
+    until = time.monotonic() + _HELD_WAIT_S
+    while True:
+        try:
+            return fn()
+        except PermissionError:
+            if time.monotonic() >= until:
+                raise
+            time.sleep(0.1)
 
 
 def _path(workflow_id: str) -> Path:
@@ -38,35 +53,35 @@ def load(workflow_id: str) -> dict[str, Any] | None:
     # removed, and ``save``/``clear`` swallow that error -- a write would silently be lost.
     with _lock:
         try:
-            data = json.loads(_path(workflow_id).read_text(encoding="utf-8"))
+            data = json.loads(_when_free(lambda: _path(workflow_id).read_text(encoding="utf-8")))
         except (OSError, json.JSONDecodeError):
             return None
     return data if isinstance(data, dict) else None
 
 
-def save(workflow_id: str, data: dict[str, Any]) -> None:
+def save(workflow_id: str, data: dict[str, Any]) -> bool:
     path = _path(workflow_id)
     try:
         with _lock:
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
-            os.replace(tmp, path)
+            _when_free(lambda: os.replace(tmp, path))
+        return True
     except OSError:
-        pass
+        return False
 
 
 def mutate(workflow_id: str, fn: Callable[[dict[str, Any]], Any]) -> dict[str, Any] | None:
     """Load, let ``fn`` edit the data in place, save — all under one lock, so two writers (an answer
     landing while a card id is recorded, or a stale-mark) can't overwrite each other's change.
-    None when there is no question file."""
+    None when there is no question file, or the change could not be saved."""
     with _lock:
         data = load(workflow_id)
         if data is None:
             return None
         fn(data)
-        save(workflow_id, data)
-        return data
+        return data if save(workflow_id, data) else None
 
 
 def clear(workflow_id: str) -> None:
@@ -127,15 +142,15 @@ def update_question(workflow_id: str, question_id: str, **changes: Any) -> dict[
     return hit[-1] if hit else None
 
 
-def answer_question(workflow_id: str, question_id: str, *, answer: Any, receipt: str, added_steps: int) -> None:
-    """Mark a question answered and add the steps its answer added, in one locked write."""
+def answer_question(workflow_id: str, question_id: str, *, answer: Any, receipt: str, added_steps: int) -> bool:
+    """Mark a question answered and add the steps its answer added, in one locked write. False when it was not saved."""
     def edit(data: dict[str, Any]) -> None:
         for q in data.get("questions") or []:
             if isinstance(q, dict) and q.get("id") == question_id:
                 q.update(status="answered", answer=answer, receipt=receipt, base_version=None, applying_since=None)
         data["added_steps"] = int(data.get("added_steps") or 0) + added_steps
 
-    mutate(workflow_id, edit)
+    return mutate(workflow_id, edit) is not None
 
 
 def sync_not_variable(workflow_id: str, read_doc: Callable[[], dict[str, Any] | None]) -> None:

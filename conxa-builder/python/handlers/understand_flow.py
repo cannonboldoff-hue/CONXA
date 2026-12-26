@@ -531,7 +531,10 @@ class UnderstandFlowMixin:
         decisions.record(session_dir, question, answer)
         picked = set(answer.get("selected") or []) | {answer.get("choice")}
         receipt = ", ".join(c["label"] for c in question.get("choices") or [] if c.get("id") in picked) or "Noted"
-        clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=0)
+        if not clarify_store.answer_question(workflow_id, qid, answer=answer, receipt=receipt, added_steps=0):
+            why = "Your answer could not be saved here just now. Pick it again."
+            harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why)
+            return {"ok": False, "code": "interrupted", "message": why}
         clarify_store.ledger_set(workflow_id, question, "answered", answer.get("choice") or answer.get("selected"))
         clarify_events.answered(workflow_id, question, answer)
         harness.update_card(thread_id, card_id, sink=sink, state="answered", receipt=receipt, answer=answer, actions=[],
