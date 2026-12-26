@@ -445,3 +445,47 @@ Note: a first try of the S4 break, with the cut set up on the whole browser befo
 - **PG-39 fixed.** The top announcement was "Change In The Corporate Office Address Of Registrar And Transfer Agent"; the link's name holds that title, and "Transfer" read as a button that transfers. Needs "Build again". The message now gives one reason.
 - **PG-41 not fixed.** A fix was built and withdrawn after review: it could press the button of another row's card, and it took slow menus for hovers. What a safe one needs is in `TODO.md`.
 - **PG-40 and PG-36 not built.** PG-40 needs an owner decision (options in `TODO.md`). PG-36 is not small: pinning the called workflow's exact steps makes every release of it stop its callers until they are built again.
+
+## Popup and step-choice retest, 2026-12-26 (dev rehearsal, build 4f90e3e8)
+
+Local test page (a copy of `tools/pilot/site` with more switches, port 8123), checked by the page's own action log. Workflows left in the dev app: `QA-PG-T1 request desk 20261226141805` (popup and two cannot-be-undone presses) and `QA-PG-T2 request preview 20261226143833` (no popup, nothing irreversible).
+
+| Case | Result | Evidence |
+|---|---|---|
+| Recording a popup asks how often | PASS | "Just once", "Sometimes", "Every time"; "Every time" built, tested and approved |
+| One card for "can't be undone" | PASS, finding PG-44 | Both presses on one card, both ticked |
+| Unattended: password popup | PASS | Left open and named ("Sign in again"); no button pressed |
+| Unattended: cookie banner (schedule fired on its own) | PASS | Named, "Accept all cookies" not pressed |
+| Advert-network frame over the page | PASS | Hidden, run finished |
+| Unattended: unrecorded popup open while typing | FAIL | Stopped safely, popup not named: PG-46 |
+| Watched: popup with two buttons | PASS | Asked with the three choices; next run repeated the answer |
+| Watched: popup with a text box | PASS | Typed text kept and repeated, scheduled run included |
+| Watched: unmarked popup (hand-over) | FAIL | Finished only after the person acted: PG-47, PG-48, PG-49 |
+| Watched: popup that deletes (hand-over) | PASS | Three choices, then a second "may not be possible to undo" question; next watched and scheduled runs pressed it exactly once; a popup that stayed open was not pressed again |
+| Recorded close meets another popup with the same button | SAFE STOP, finding PG-50 | "Got it" not pressed; nobody was asked, popup not named |
+| Test of T1 on the page as first built | FAIL (safe stop) | PG-45 |
+
+- **PG-44:** rows on the "Which of these steps can't be undone?" card do not name the page (the plan says each row names page and button). The questions carry an empty page.
+- **PG-45:** a press whose only visible result is a short line ("Old drafts deleted", 18 characters) is reported as "Couldn't confirm it worked": the page-changed check ignores changes under 20 characters. The test cannot pass until the page's text is longer.
+- **PG-46:** a popup open while a step types is never looked for. The run says "The box did not keep what was typed", watched or scheduled, two of two, and a watched run asks nothing.
+- **PG-47:** hand-over for a popup the site did not mark as a dialog took 2 min 17 s from the step to the bar (one step logged 135 s); nothing on screen said why.
+- **PG-48:** after that hand-over nothing is asked or remembered: the next run has to hand over again. From the code (not proven by a second run): the unmarked popup's buttons are read into a field the memory does not look at.
+- **PG-49:** while a popup hand-over waits, the chat card says "Waiting for you: sign in to the website in the window on the right".
+- **PG-50:** when a recorded "close" finds a different popup, a watched run ends with "The step ran, but the page didn't end up where it should have". The step did not run, the popup is not named and nobody is asked.
+
+Seen once, not counted: the first "Watching the recording back" failed with "analysis_failed"; Retry worked.
+
+## S2, L2, L4 retest, 2026-12-26 (dev rehearsal, build 4f90e3e8)
+
+| ID | Verdict | Evidence | Bug ID |
+|---|---|---|---|
+| S2, recorded again | FAIL (stops at the company pick) | Answered "Yes, pick the one that matches". Test stopped with "Something unexpected went wrong. (Missing selector)" for "Reliance Industries" (two suggestions), "INE002A01018" and the recorded "Wipro" (one suggestion on screen). No watched question. Workflow `QA-PG-S2 BSE announcements 20261226162132` | PG-51 |
+| S2, "Build again" on yesterday's workflow | FAIL (safe stop, no file) | Reliance 01/11 to 30/11: suggestion picked, search done, then stops at "Open the first row of the list": "a button or link there whose name may mean it changes, sends or removes something". The top row is "Change In The Corporate Office Address Of Registrar And Transfer Agent". The message now gives one reason | PG-39 not fixed |
+
+- **PG-51:** a suggestion pick confirmed as "the one that matches what was typed" fails every time with "Missing selector". The run log shows the same for all three company names. A workflow built without that confirmation picks the suggestion fine.
+| L2 ("Build again", then test) | FAIL (same stop at the deal's "Add"; nothing wrong written) | Inputs: name with `Å` and `&`, postal `007001`, amount `1,00,000.50`. One company (name exact) and one contact created, no deal, checked on HubSpot; both deleted and the lists read back. "Add": 6 matches, margin 0.13 of 0.15, no question asked. Postal code not verified (the record page did not show it) | PG-25 and PG-38 not fixed with the real AI |
+| L4 (test of yesterday's workflow) | SAFE STOP, no file | Five exports made, bell answered (below), then stopped at the first "Download": not found | PG-41 open, as expected; PG-52 |
+| L1, L3 | BLOCKED | No OrangeHRM or Salesforce sign-in (`27-SIGNINS-NEEDED.md`) | |
+
+- **PG-52:** during the L4 test the question "Is this the right one?" (the bell, whose name holds the unread count, "14 unseen" recorded, "19 unseen" shown) is headed "Paused, a popup needs your decision" and says "Nothing has changed yet", after five report exports had already been made. The unread count in the name is the PG-15 family.
+- Left behind on HubSpot: five more export e-mails and notices to the account's own address. Left in the dev app: the `QA-PG-T1`, `QA-PG-T2` and two new `QA-PG-S2` workflows (one a discarded recording); no schedules.

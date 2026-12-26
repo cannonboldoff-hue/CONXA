@@ -26,3 +26,15 @@ Standing rules: never type passwords or codes, pass a CAPTCHA or make a payment;
 - Before a live test of hand-over learning: the cloud needs deploying (new `/learned-steps`), which needs the owner's yes.
 - Owner questions waiting (safe choice built): plan's "Owner questions" 1 to 5.
 - Owner said yes (2026-12-26) to all five choices as built; later: ask the person each time before text typed by hand is sent to the admin (add to TODO.md at commit).
+
+## 2026-12-26, commit `4f90e3e8`
+
+- Committed: the popup and step-choice design (`26-STEP-CHOICES-PLAN.md`) with PG-37, 38, 39, 42. Commit set tested alone: runtime 2053, Python 5399, typecheck clean.
+- Next: rebuild the dev app, Sonnet retests S2, L2 ("Build again" first) and the popup, step-choice and by-hand cases. L1, L3 need sign-ins (`27-SIGNINS-NEEDED.md`).
+- Needs the owner: deploying the cloud (for `/learned-steps` and the PG-38 prompt).
+- Open: PG-36, PG-40, PG-41, PG-43.
+
+## 2026-12-26, retest of `4f90e3e8` done
+
+- Popup and choice basics pass. Failing: PG-44 to PG-52, PG-25/38 (HubSpot "Add"), PG-39 (BSE first row), PG-41 (hover). L1, L3 wait for sign-ins.
+- Next: Opus fixes, Opus review, commit, rebuild, Sonnet retests.
