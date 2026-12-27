@@ -45,12 +45,13 @@ class BootstrapDownloadTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             dest = Path(tmpdir) / "conxa-runtime.exe"
-            with patch.object(bootstrap.urllib.request, "urlopen", return_value=response), patch.object(
+            with patch.object(bootstrap.urllib.request, "urlopen", return_value=response) as opened, patch.object(
                 bootstrap.time, "monotonic", side_effect=monotonic
             ):
                 bootstrap._download("https://example.test/conxa-runtime.exe", dest, events.append, "runtime")
 
             self.assertEqual(dest.read_bytes(), b"abcdef")
+            self.assertEqual(opened.call_args.args[0].get_header("User-agent"), "conxa-studio")
 
         progress = [e for e in events if e.get("status") == "downloading"]
         self.assertGreaterEqual(len(progress), 3)

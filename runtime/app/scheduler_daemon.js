@@ -21,6 +21,7 @@
  */
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 const { parseCron, nextAfter, isOnce } = require("./cron_lite");
@@ -192,6 +193,31 @@ const PROOF_RECHECK_MAX = Number(process.env.CONXA_PROOF_RECHECK_MAX) >= 0 ? Num
 function _extractRunId(text) {
   const m = /\(run_id:\s*([^)]+)\)/.exec(String(text || ""));
   return m ? m[1].trim() : null;
+}
+
+/**
+ * The files a finished run saved sit deep in its run folder. Each is copied to Downloads/Conxa/<workflow>, and the
+ * text names the copy (the same rule as computer_runtime.py::copy_saved_files). A file that cannot be copied keeps
+ * its first path; the run is never failed by this.
+ */
+function copySavedFiles(text, workflow, downloads = path.join(os.homedir(), "Downloads")) {
+  const lines = String(text || "").split("\n");
+  const start = lines.indexOf("Downloaded files:");
+  if (start < 0) return text;
+  const own = String(workflow).replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").slice(0, 80).replace(/^[ .]+|[ .]+$/g, "") || "Workflow";
+  const folder = path.join(downloads, "Conxa", own);
+  for (let i = start + 1; i < lines.length && lines[i].startsWith("  "); i++) {
+    const source = lines[i].trim();
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+      const { name, ext } = path.parse(source);
+      let target = path.join(folder, name + ext);
+      for (let n = 2; fs.existsSync(target); n++) target = path.join(folder, `${name} (${n})${ext}`);
+      fs.copyFileSync(source, target);
+      lines[i] = `  ${target}`;
+    } catch (_) {}
+  }
+  return lines.join("\n");
 }
 
 // ─── Long-running half ────────────────────────────────────────────────────────
@@ -456,6 +482,14 @@ function start(opts = {}) {
       // Still not confirmed after all that: an honest failure, never a quiet "done".
       if (submittedResume(text)) text = `Couldn't confirm in time. ${String(text).trim()}`;
       let status = classifyRunResult(text);
+      if (status === "completed" && text.includes("Downloaded files:")) {
+        let workflow = schedule.slug;
+        try {
+          const { skills } = JSON.parse(await _callTool("list_skills", schedule.workspace_id ? { workspace_id: schedule.workspace_id } : {}));
+          workflow = skills.find((s) => s.skill === schedule.slug)?.name || workflow;
+        } catch (_) {} // no name to be had: the folder is named after the workflow's id
+        text = copySavedFiles(text, workflow);
+      }
       const runId = _extractRunId(text);
       if (status === "waiting" && slotIso) {
         const prev = schedule.last_run && schedule.last_run.status === "waiting" && schedule.last_run.slot === slotIso ? schedule.last_run : null;
@@ -703,4 +737,4 @@ function start(opts = {}) {
   });
 }
 
-module.exports = { appendRunHistory, computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, waitingDecision, parkedRunId, submittedResume, start, fileLock };
+module.exports = { copySavedFiles, appendRunHistory, computeActions, loadQueued, runListJob, selfSpawnEnv, resolveEngineCommand, classifyRunResult, waitingDecision, parkedRunId, submittedResume, start, fileLock };

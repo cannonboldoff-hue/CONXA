@@ -330,13 +330,18 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _request(url: str) -> urllib.request.Request:
+    # Cloudflare refuses the default "Python-urllib" name (403, error 1010), so send our own.
+    return urllib.request.Request(url, headers={"User-Agent": "conxa-studio"})
+
+
 def _download(url: str, dest: Path, on_event: EventSink | None, label: str, file_name: str | None = None) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     display_name = file_name or dest.name
     _emit(on_event, dep=label, status="downloading", url=url, file_name=display_name)
     tmp = dest.with_suffix(dest.suffix + ".tmp")
     try:
-        with urllib.request.urlopen(url, timeout=120) as resp, open(tmp, "wb") as out:
+        with urllib.request.urlopen(_request(url), timeout=120) as resp, open(tmp, "wb") as out:
             total = int(resp.headers.get("content-length") or 0)
             read = 0
             started_at = time.monotonic()
@@ -515,7 +520,7 @@ def fetch_manifest(cloud_api: str) -> dict[str, Any]:
     import json
 
     url = f"{cloud_api.rstrip('/')}/api/v1/updates/deps-manifest"
-    with urllib.request.urlopen(url, timeout=30) as resp:
+    with urllib.request.urlopen(_request(url), timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 

@@ -2,8 +2,16 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The app can download its own parts again — 2026-12-27**
+After the move to the faster download route, the app said it could not update, and a brand new install would have been stuck. The faster route was turning the app away. The app now says who it is and gets through, once this change is published.
+— 2026-12-27
+
+**The demo video instructions are now in two parts — 2026-12-27**
+One long set of instructions covered the whole demo video on a single computer. It is now two: one to film on the staff computer, and one for the admin's computer that films the last shot and makes the finished video. Each part can be handed over by itself, and the video shows both sides of Conxa as a real company would see them.
+— 2026-12-27
+
 **Saved files are now sorted by workflow — 2026-12-27**
-Files that Conxa downloaded landed loose in your Downloads folder, mixed with everything else. They now go into a Conxa folder there, with one folder for each workflow. You can find a workflow's files in one place.
+Files that Conxa downloaded landed loose in your Downloads folder, mixed with everything else. They now go into a Conxa folder there, with one folder for each workflow. This includes runs that start on a schedule, which reach this computer with the next update of the Conxa engine. You can find a workflow's files in one place.
 — 2026-12-27
 
 **Updates download again — 2026-12-27**
