@@ -437,6 +437,7 @@ def build_input(merged: list[dict[str, Any]], task: str, chat: str, candidates: 
             row = {
                 "ref": r["row_ref"], "action": r.get("action"),
                 "target": scrub_email(r["target"]) if r.get("target") else None,
+                "hint": scrub_email(r["hint"]) if r.get("hint") else None,
                 "role": r.get("role") or None,
                 "value": "(hidden)" if value == "{{REDACTED}}" else (str(value)[:VALUE_CHARS] if value else None),
                 "url": r.get("url") if r.get("url") != prev_url else None,

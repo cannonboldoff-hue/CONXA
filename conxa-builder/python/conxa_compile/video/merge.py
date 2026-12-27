@@ -188,6 +188,9 @@ def merge_timeline(timed: list[dict[str, Any]], rows: list[dict[str, Any]], spli
             "tab": e["tab"],
             "action": action,
             "target": _event_text(ev),
+            # The box's own grey text, when the target is another name (a caption shared by several boxes: PG-56).
+            **({"hint": hint[:80]} if (hint := str((ev.get("target") or {}).get("placeholder") or "").strip())
+               and hint[:80] != _event_text(ev) else {}),
             **({"date_cell": True} if ev.get("date_context") else {}),
             "role": str((ev.get("semantic") or {}).get("role") or (ev.get("target") or {}).get("role") or ""),
             "value": (ev.get("action") or {}).get("value"),

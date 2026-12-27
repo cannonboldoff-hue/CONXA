@@ -553,7 +553,7 @@ Speed: S2 steps took about the same as the 2026-12-26 runs; the suggestion pick 
 | L1 test | **BLOCKED** | Started 9:33, about 30 minutes after the sign-in. The test waited for an OrangeHRM sign-in before any step, then paused as "A sign-in expired during the test". Nothing typed | |
 | L1 runs, approve, Run 5 breaks on L1 | NOT RUN | No passing test | |
 
-- **PG-56:** the last name (typed into "Last Name" while recording) is called the middle name: step "Type the employee's last name in the middle name box", test input "Employee middle name". Which box a run types into is not verified.
+- **PG-56:** the last name (typed into "Last Name" while recording) is called the middle name: step "Type the employee's last name in the middle name box", test input "Employee middle name". Which box a run types into is not verified. Checked in the built files later the same day: every step signal, the check and the input point at the "Last Name" box; only the wording was wrong. Fixed, not retested live.
 - **PG-57:** the question "You picked “-- Select --”" offers an empty dropdown as a choice, and Gender (picked "Female") becomes a text input "Gender 2" holding "2".
 - **PG-58:** two "Save" buttons are asked "only act on the row that shows the last name it is given?", on a form with no rows. Answered "Yes, only that row"; the effect in a run is not verified.
 - Seen, not confirmed: one click on the photo button left two Windows "Open" boxes; the photo reached the page only after both were dealt with (by script).

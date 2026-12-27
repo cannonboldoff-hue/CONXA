@@ -26,7 +26,7 @@ _REQUEST_COUNTER = itertools.count(1)
 
 # Bump on ANY change to the `timeline_understanding` prompt below. conversation/timeline_understanding.py saves
 # it in understanding.json, so the drop/weak/fallback rates (scripts/eval_understanding.py rates) are per prompt.
-TIMELINE_UNDERSTANDING_PROMPT_VERSION = 9
+TIMELINE_UNDERSTANDING_PROMPT_VERSION = 10
 
 # One rule for any text a person reads in the Studio. Appended to every person-facing prompt below so the
 # wording does not drift prompt by prompt; code (display_text.has_machine_words) drops what still slips through.
@@ -558,8 +558,10 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     "- steps: the recorded steps in order, each with its own key and index (starting at 0). A step "
                     "may also carry summary (one line on what the step does, written from a look at the whole "
                     "recording: base its intent on it), seen (what a video of the recording showed around the step: "
-                    "visible_target, screen_after, purpose) and field_label (what the control is called on the page, "
-                    "for example the label of an input box).\n"
+                    "visible_target, screen_after, purpose), field_label (what the control is called on the page, "
+                    "for example the label of an input box) and field_hint (the grey text inside that same box). "
+                    "One field_label can stand over several boxes: when field_hint says what goes in the box (such as \"Last Name\", not an example value, a date format or \"Type here\"), call the box by it, "
+                    "whatever seen or summary calls it.\n"
                     "- page_urls: the pages the workflow uses. sibling_bindings: input names other workflows for the "
                     "same site already use.\n"
                     "- task_description (may be absent): what the person said this workflow is for. Use it only to "
@@ -1029,7 +1031,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
                     "\n"
                     "INPUT (JSON)\n"
                     "- `rows`: the recording in time order, each with a `ref` (r1, r2...).\n"
-                    "- Row without `kind` = an event: action, target, role, value, `url` and `title` (the page address and title, left out while unchanged from the row before), `dialog` (happened inside a popup), `buttons` (that popup's own button labels), `peers` (the target was one of that many like items in a list), `said` (what the page said right after the action), `video` (\"confirmed\": the video also showed this value), `seen` (what a video model saw: visible_target, intent, screen_after, and screen_before only when the row before has no screen_after). A row with no `seen` was missed by the video: trust the browser event and do not guess its purpose from the rows around it.\n"
+                    "- Row without `kind` = an event: action, target, `hint` (the grey text inside that box; one target name can stand over several boxes, so when the hint says what goes in the box (not an example value, a date format or \"Type here\"), call the box and its value by it, whatever `seen` calls it), role, value, `url` and `title` (the page address and title, left out while unchanged from the row before), `dialog` (happened inside a popup), `buttons` (that popup's own button labels), `peers` (the target was one of that many like items in a list), `said` (what the page said right after the action), `video` (\"confirmed\": the video also showed this value), `seen` (what a video model saw: visible_target, intent, screen_after, and screen_before only when the row before has no screen_after). A row with no `seen` was missed by the video: trust the browser event and do not guess its purpose from the rows around it.\n"
                     "- Row with `kind` observation = something with no browser event: a wait, a native dialog, a download bar.\n"
                     "- `task` (what the person said it is for, may be empty), `chat` (what they said while recording), `candidates` (values taken from the recording), `must_ask` (moments that always need a person: a popup asking for a decision = fork, a file going in = upload).\n"
                     "- `told` (may be absent): candidate refs the person already answered while recording, \"varies\" or \"fixed\". Treat as settled: give that verdict, ask nothing about them.\n"

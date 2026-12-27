@@ -47,7 +47,7 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 ## PILOT — P1: Should fix before the pilot (85 items)
 
-- **[Teach] PG-56 A last name is labelled as the middle name (2026-12-27).** S/M. Seen on L1 OrangeHRM in the step text and the test input. Not yet checked in a run; it may type into the wrong box.
+- **[Teach] Live retest of the PG-56 fix (2026-12-27).** S. Tests only so far. Deploy the cloud first (the model instructions changed), restart, record a new-employee form on OrangeHRM again (an old recording keeps its saved wording) and check that the last name step and test input say "last name".
 - **[Teach] PG-57 A dropdown's "-- Select --" is offered as a picked value (2026-12-27).** S. Gender also becomes a text box "Gender 2" holding "2".
 - **[Teach] PG-58 A Save button is asked about a row on a form with no rows (2026-12-27).** S.
 - **[Run] A suggestion list with a price that changes shape never counts as still, so the pick stops (safe stop, found in review, 2026-12-27).** S. Changing digits are ignored, but "99" to "1,00", a new minus sign or an arrow is a change (`runtime/app/handlers.js::pressWhenStill`). **Done when:** a list whose prices tick in any shape is picked from, and one that gains a row is still waited for.

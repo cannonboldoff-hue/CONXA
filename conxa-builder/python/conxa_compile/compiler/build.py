@@ -3050,6 +3050,9 @@ def _review_inputs(
         field_label = next((v for v in (fp.aria_label, fp.label_text, fp.placeholder, fp.name) if v), "")
         if field_label:
             item["field_label"] = field_label[:80]
+        # One caption can stand over several boxes ("Employee Full Name"): the box's own grey text says which it is (PG-56).
+        if fp.placeholder and fp.placeholder != field_label:
+            item["field_hint"] = fp.placeholder[:80]
         vc = step.video_context
         if vc is not None:
             seen = {k: v[:160] for k, v in (("visible_target", vc.visible_target), ("screen_after", vc.screen_after),

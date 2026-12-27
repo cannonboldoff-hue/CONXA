@@ -166,3 +166,30 @@ def test_a_row_carries_the_title_of_the_page_it_was_recorded_on():
     plain = ev("tab_0", 9_100, seq=2, text="Next")
     ev_rows = events_of(merge([titled, plain], [row(5, 6), row(9, 10)]))
     assert ev_rows[0]["title"] == "Settings" and ev_rows[1]["title"] == ""
+
+
+def test_boxes_under_one_caption_keep_their_own_grey_text():
+    """PG-56: OrangeHRM's name boxes share "Employee Full Name"; the last name was called the middle name."""
+    from conxa_compile.compiler.build import _review_inputs
+    from conxa_compile.conversation import timeline_understanding as TU
+    from conxa_core.models.skill_spec import SkillStep
+
+    def box(name, label="Employee Full Name"):
+        e = ev("tab_0", 5_000, "type", seq=1, value="Rao")
+        e["target"] = {"tag": "input", "label_text": label, "label_nearby": True, "placeholder": name}
+        return e
+
+    def rows_for(e):
+        return TU.build_input(merge([e], []), "", "", [])["rows"]
+
+    assert [(r["target"], r["hint"]) for r in rows_for(box("Last Name"))] == [("Employee Full Name", "Last Name")]
+    assert "hint" not in rows_for(box("Last Name", label=""))[0]   # already the target
+    assert "hint" not in rows_for(box(None))[0]
+
+    step = SkillStep(action={"action": "type"}, intent="enter_value")
+    fp = step.identity_bundle.fingerprint
+    fp.label_text, fp.placeholder = "Employee Full Name", "Last Name"
+    sent = _review_inputs([step], {})[0]
+    assert (sent["field_label"], sent["field_hint"]) == ("Employee Full Name", "Last Name")
+    fp.label_text = ""
+    assert "field_hint" not in _review_inputs([step], {})[0]
