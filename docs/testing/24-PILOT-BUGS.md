@@ -17,6 +17,32 @@ One entry per bug, newest first. Steps: `23-PILOT-BUG-FIXING.md`. Copy the blank
 - **Confirmed by the pilot:** date
 - **Status:** open / shipped / closed
 
+### PB-001: the guide did not show on the first open
+- **Reported:** 2026-12-27, by an app user, report a bug (Submitted 2026-12-27T10:19:04Z)
+- **Versions:** app not given; 1.2.31 was published 8 minutes before the report (10:11Z), 1.2.30 shows no welcome to someone whose company already has groups
+- **Where it broke:** app
+- **Damage:** none; nothing to roll back or pause
+- **Saved test:** `conxa-builder/electron/test/tour.test.mjs`, "who is welcomed"; seen failing on 2026-12-27
+- **Cause and fix:** the welcome was hidden on any computer that had run Conxa before. Owner: offer the tour after an update too. That rule is removed
+- **Reviewed by:** not done
+- **All checks:** `check_all.py` not run; welcome test, type check and lint only
+- **Shipped:** not shipped
+- **Confirmed by the pilot:** no
+- **Status:** open
+
+### PB-002: practice test failed at the product list, then the guide froze; attach opened the install folder
+- **Reported:** 2026-12-27, two screenshots from a second computer
+- **Versions:** not given
+- **Where it broke:** app
+- **Damage:** none (practice site)
+- **Saved test:** `test/tour.test.mjs`, "a failed test never leaves the guide stuck", seen failing. None for the other two
+- **Cause and fix:** frozen guide: it waited only for Approve; it now offers to leave. Attach window: no start folder was set; now Downloads. **Failed step: cause not found, not fixed.** Seen: the recorder names a list inside its label with all its option words; a stand-in page still passes. Needs the card's Technical details
+- **Reviewed by:** not done
+- **All checks:** `check_all.py` not run
+- **Shipped:** not shipped
+- **Confirmed by the pilot:** no
+- **Status:** open
+
 ## Practice run, 2026-12-25
 
 ### PB-000: the site renamed a button (made up)

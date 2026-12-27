@@ -92,7 +92,7 @@ In MW1a to MW2c nothing after the test step (approve, the three runs, the site c
 |---|---|---|---|
 | MW1a | rebuild, test, approve and runs (--rebuild) | 2026-12-24: PASS, 3 runs right in route, date and fare, no AI and no recovery. Record part not replayed |
 | MW1b | Google Calendar, the signed-in account | 5 events `QA-MD-MW1b ...` (recording 18th of next month; runs and test on the 5th of later months), nobody invited | the script deletes them. On `CLEANUP FAILED`, search Calendar for `QA-MD-MW1b` and delete |
-| MW1c | AMFI (public) | nothing on the site; `.xlsx` files under `Downloads/Conxa/` | the script deletes them on PASS |
+| MW1c | AMFI (public) | nothing on the site; `.xlsx` files in `Downloads` | the script deletes the runs' files on PASS; the file the test saved, by hand |
 | MW2a | GitHub `microsoft/playwright` | nothing (read only) | nothing |
 | MW2b | Salesforce | nothing (reads the test accounts `QA13 ...`) | nothing |
 | MW2c | Gmail: from kirannandi010 to kirannandi01234 only | 100 messages `QA-MD-MW2c ...`, one with a small text attachment | the script's `--cleanup` moves received and sent copies to the bin |

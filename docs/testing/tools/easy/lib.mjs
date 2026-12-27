@@ -564,7 +564,7 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
   const flag = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split("=")[1];
   const again = flag("rebuild"); // --rebuild="<workflow name>": Build again instead of recording
   const name = again ? again : runsOnly ? state[reuse || id] || approvedName : `${prefix}-${flag("tag") ? `${flag("tag")}-` : ""}${id} ${title} ${stamp}`;
-  const folder = path.join(os.homedir(), "Downloads/Conxa", name);
+  const folder = path.join(os.homedir(), "Downloads");
   const files = () => (fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => fs.statSync(path.join(folder, f)).isFile()) : []);
   let app, verdict = "PASS", note = "";
   try {
@@ -601,15 +601,14 @@ export async function runCase({ id, title, approvedName, choices, proof, prefill
       if (blocked) throw new Blocked(`run ${i}: ${blocked}`);
       if (!entry.ok && !expectStop?.(i)) fail(`run ${i} did not finish: ${entry.message.slice(0, 300)}`);
       await sleep(2000);
-      const added = files().filter((f) => !before.has(f)).map((f) => path.join(folder, f));
+      const added = files().filter((f) => !before.has(f) && entry.message.includes(path.join(folder, f))).map((f) => path.join(folder, f));
       made.push(...added);
       await check(entry, added, values, app);
       console.log(`  run ${i} checked${values.length ? ` (${values.map((v) => v[1]).join(", ")})` : ""}`);
     }
     assertNoAi(name, since, count, recovery);
-    // Cleanup: only files this script caused (in full mode the whole folder is this script's).
-    if (runsOnly) made.forEach((f) => fs.rmSync(f));
-    else fs.rmSync(folder, { recursive: true, force: true });
+    // Cleanup: only the files the runs saved. This is the person's own Downloads folder.
+    made.forEach((f) => fs.rmSync(f, { force: true }));
     note = `${count} run(s), results checked, ${recovery ? "no AI" : "no recovery or AI"}${reuse ? ` (reused ${reuse} workflow)` : runsOnly ? " (runs only)" : ""}`;
     if (short) [verdict, note] = ["PARTIAL", `not a pass, ${short}: ${note}`];
   } catch (e) {

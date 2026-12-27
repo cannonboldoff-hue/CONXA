@@ -58,7 +58,7 @@ In one `run-all` pass, R1, R5 and R9 are `BLOCKED` if the case they reuse was in
 | R9 | GitHub | 1 issue | goes with the repository |
 | W8 | Jira | tickets in `KAN`, one throwaway space, the label `QA-EZ-F4` | the script deletes tickets and space; the label stays. On `CLEANUP FAILED`, delete by hand (search the stamp) |
 | R6 | Jira | spaces `QA-EZ-F4-R6 <stamp> ...` | the script deletes them for good (no trash). On `CLEANUP FAILED`, by hand |
-| W1, W3, R4 | this computer | files under `Downloads/Conxa/` | the script deletes them on PASS; after a failure, delete the folder |
+| W1, W3, R4 | this computer | files in `Downloads` | the script deletes the runs' files on PASS; the file the test saved, and any left after a failure, by hand |
 | every recorded case | Conxa dev app | a workflow and its chats, approved, not released | delete in the app |
 
 W2, W5, W6, R2, R3, R5, R7 and R8 only read.

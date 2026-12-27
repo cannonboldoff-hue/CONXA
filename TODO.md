@@ -10,11 +10,11 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 12 |
 | PILOT — P1 · Should fix | Before pilot | 90 |
-| PILOT — P2 · Verify live & polish | Before pilot | 25 |
+| PILOT — P2 · Verify live & polish | Before pilot | 26 |
 | LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
-| LATER | After the plan works | 21 |
-| **Total** | | **188** |
+| LATER | After the plan works | 22 |
+| **Total** | | **190** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -172,11 +172,13 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (25 items)
+## PILOT — P2: Verify live and polish (26 items)
 
 - **[Tests] The parallel Python run sometimes crashes a worker (2026-12-24).** S. "Windows fatal exception" / "worker crashed" on a different test each time, also on a clean copy of `3d04e568`. Likely the event-loop threads that each test `Backend` object leaves behind: stop them when the test ends. Also give `test_an_early_automatic_check_is_silent_and_not_repeated_on_the_same_page` a longer wait than 0.1 s.
 
 Checks that need one live run, wording and ordering fixes, and test hygiene. Run them as one batch during pilot prep.
+
+- **[Teach] The recorder saved no landing address for a clicked Google result (2026-12-27).** S. In the "wiki check" recording the click had no `post_condition` at all, so `recorder/session.py::_apply_landing_sync` did not fill it. `search_hop.py` now reads the landing from the next action, but any other click that leaves the page this way loses its "the address changed" check. **Done when:** the cause is known and a click that leaves the page always carries where it went.
 
 - **[Teach] BUILD-129 live check: the workflow starts after sign-in (2026-12-19).** S. Code and tests done, never run live. Restart the dev cloud and app, record the HubSpot "new contact" task again (the old recording's answers were made with the old prompt, and it has no copy of the page at Finish). **Done when:** no question about signing in is asked, the chat says the workflow starts after sign-in, about 10 steps remain, one sign-in card shows, the Create option comes ticked, there is no "can't be undone" question about the opening step, and a test adds a contact.
 
@@ -289,7 +291,7 @@ Scale, hygiene, test coverage and documentation. Launch can slip a few of these,
 
 ---
 
-## LATER — after the plan works (21 items)
+## LATER — after the plan works (22 items)
 
 Set aside until the 90-day plan works (Positioning §16, §17): Horizon 2 (our own model), Horizon 3 (operational intelligence), enterprise packaging and scale. Full text is in the archive file; pull an item back into a section above when a customer or a test run needs it.
 
@@ -315,3 +317,5 @@ Set aside until the 90-day plan works (Positioning §16, §17): Horizon 2 (our o
 - BUILD-72 — dashboard badge for workflows that use an agent span, and the Heal loop / ring release (Engine v2 C5, C6)
 
 - **Waiting runs, open parts (2026-12-06):** a scheduled run now runs in a real window (opened minimized). A sign-in that runs out mid-run parks it, with the window brought forward, for up to 12 hours; the scheduler watches how it ends. Not yet done: popup decisions in a scheduled run still stop; the one-hour `run_waiting` report is sent only while Conxa is open; bell lines for releases are worked out on the computer, not sent by the cloud; none of this has been run on a real screen, and a window opening for a scheduled run may need a quiet-hours choice.
+
+- **[Run] PAR-1 Up to 5 chats running workflows at the same time (owner asked and put off, 2026-12-27).** L. Today one run at a time. Wanted: each chat its own progress, questions, Stop and browser; a 6th waits; two runs on the same website still take turns. One at a time sits in the run queue (`runtime/app/run_slot.js`, default 1), one app lock (`handlers/my_workflows.py::_LOCK`, also used by sync and sign-in) and one active run on screen (`renderer/src/store/runStore.ts`, `runQueue.ts`). Progress lines reach every listener (`runtime_tool.py::_read_stderr`), so chats would mix. 5 browsers on an 8 GB laptop are not measured (LF-10). **Done when:** 5 runs on 5 sites go at once, each in its own chat with only its own lines, and `CLAUDE.md`'s one-at-a-time rule is updated.
