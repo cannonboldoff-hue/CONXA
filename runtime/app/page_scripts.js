@@ -2046,6 +2046,12 @@ function popupWords(el) {
   return { title: title.slice(0, 120), message: clean(box.textContent).slice(0, 300) };
 }
 
+// True while a shown list says it is still loading: aria-busy on it, in it or around it, or a line that only says so.
+function listLoading(boxes) {
+  return boxes.some((el) => el.getClientRects().length > 0 && (!!el.closest('[aria-busy="true"]') || !!el.querySelector('[aria-busy="true"]')
+    || String(el.innerText || "").split("\n").some((l) => /^\s*(loading|searching)( more)?( results| suggestions| options)?\s*(\.*|\u2026)\s*$/i.test(l))));
+}
+
 module.exports = {
   popupWords,
   frameAttrs,
@@ -2089,6 +2095,7 @@ module.exports = {
   pickSignature,
   coveringOwnLabel,
   coveredByOwnControl,
+  listLoading,
   preStepSignature,
   settleSignature,
   environmentSignature,

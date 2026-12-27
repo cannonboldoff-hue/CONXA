@@ -230,6 +230,22 @@ function signatureChanged(before, after) {
   return Math.abs(before.textLen - after.textLen) > STATE_CHANGED_TEXT_LEN_TOLERANCE;
 }
 
+// The same question asked for proof. New words never prove a step, however long: "Your changes could not be saved because
+// ..." is new words too. A new address, other controls, or words that only went away do.
+function changeProves(before, after) {
+  if (!signatureChanged(before, after)) return false;
+  if (before.url !== after.url || before.interactiveCount !== after.interactiveCount) return true;
+  if (after.textLen > before.textLen || !Array.isArray(before.lines) || !Array.isArray(after.lines)) return false;
+  const had = new Set(before.lines);
+  return after.lines.every((l) => had.has(l));
+}
+
+// The page shows new words and nothing that proves a step: whatever was done may have worked, or been refused.
+function onlyNewWords(before, after) {
+  return !!before && !!after && !changeProves(before, after)
+    && (signatureChanged(before, after) || lineAppeared(before.lines, after.lines));
+}
+
 // Web-first polling for assertions that don't already poll internally (selector_present rides
 // Playwright's own waitFor). Positive checks retry the predicate until it holds or the timeout
 // elapses instead of sampling once — a slow render or an optimistic-UI update that lands 400ms
@@ -356,7 +372,7 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
   // always has, but it is not counted as proof.
   let cantTell = false;
   let fresh = false;
-  let onlyALine = false; // "the page changed" rests on a short new line alone (lineAppeared)
+  let onlyALine = false; // "the page changed" rests on new words alone, a short line or a long one
   let unchanged = false; // passed only because the address already asked for this: never counts as "it landed"
 
   try {
@@ -456,8 +472,8 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
       }, timeout);
     } else if (type === "state_changed") {
       // No compile-time target — confirms the action produced SOME observable effect (URL,
-      // interactive-element count, or a non-trivial body-text delta) rather than silently
-      // no-opping. Only meaningful when a pre-action baseline was captured.
+      // interactive-element count, or words that went away) rather than silently
+      // no-opping. New words alone pass and prove nothing (changeProves). Only meaningful when a pre-action baseline was captured.
       if (!baseline) {
         ok = true; // no baseline captured (e.g. resumed mid-run) — don't fail on a technicality
         cantTell = true;
@@ -468,8 +484,8 @@ async function evaluateAssertion(roots, page, a, inputs, baseline, capMs = 0, st
           if (typeof baseline.popups === "number" && typeof popups === "number" && popups > baseline.popups) return true;
           const after = await capturePreStepSignature(page);
           if (!after) cantTell = true;
-          if (after && lineAppeared(baseline.lines, after.lines)) onlyALine = true;
-          return !after || signatureChanged(baseline, after);
+          if (onlyNewWords(baseline, after)) onlyALine = true;
+          return !after || changeProves(baseline, after);
         }, timeout);
         // Waited to the end for a real change first. Not a failure then, and no proof either.
         if (ok) onlyALine = false;
@@ -603,6 +619,8 @@ module.exports = {
   normText,
   capturePreStepSignature,
   signatureChanged,
+  changeProves,
+  onlyNewWords,
   lineAppeared,
   VERIFY_POLL_INTERVAL_MS,
   pollPositive,

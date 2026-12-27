@@ -95,6 +95,11 @@ async function guardDecision(page, step, inputs, baseline, guard) {
       guard.blocked = "action-may-have-taken-effect";
       return "blocked";
     }
+    // The page changed after the action, or could not be read: it may have landed, so it is not made again.
+    if (guard.signature && results.some((r) => r.type === "state_changed" && r.answer !== "no")) {
+      guard.blocked = "action-may-have-taken-effect";
+      return "blocked";
+    }
     if (!held && !guard.sent()) return "go";
   }
 

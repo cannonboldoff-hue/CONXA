@@ -405,9 +405,26 @@ test("untilHolds: text, address and state checks", async () => {
   assert.strictEqual(await span.untilHolds(page, { type: "url_pattern", target: "/done$" }, {}, base), true);
   assert.strictEqual(await span.untilHolds(page, { type: "url_changed" }, {}, base), true);
   assert.strictEqual(await span.untilHolds(page, { type: "state_changed" }, {}, base), true);        // the url differs
+  const longer = { url: () => base.url, evaluate: async () => ({ textLen: 200, interactiveCount: 7, lines: ["Your changes could not be saved"] }) };
+  assert.strictEqual(await span.untilHolds(longer, { type: "state_changed" }, {}, { ...base, lines: [] }), false, "new words alone are no proof");
   assert.strictEqual(await span.untilHolds(page, { type: "selector_present", target: "#x" }, {}, base), false, "a selector check is not a span check");
   assert.strictEqual(await span.untilHolds(page, null, {}, base), false);
   assert.strictEqual(await span.untilHolds(page, { type: "text_present", target: "" }, {}, base), false);
+});
+
+test("only new words after an action end the span as unconfirmed: the agent is never sent on to do it again", async () => {
+  for (const answer of [undefined, { schema: { type: "object" } }]) { // with an answer, the check is read when the agent says done
+    const page = fakePage();
+    const plain = page.evaluate;
+    let words = [];
+    page.evaluate = async (fn, arg) => (fn === pageScripts.preStepSignature ? { textLen: 100 + words.join("").length, interactiveCount: 7, lines: words } : plain(fn, arg));
+    const { state, inputs } = await started(page, { ...STEP, until: { type: "state_changed" }, answer });
+    words = ["Line added"];
+    let r = await span.applyRound(page, state, { kind: "click", candidate_index: 0 }, inputs);
+    if (answer) r = await span.applyRound(page, state, { kind: "done", answer: {} }, inputs);
+    assert.deepStrictEqual([r.kind, r.code], ["failed", "unconfirmed"]);
+    assert.strictEqual(page.log.filter((l) => l[0] === "click").length, 1);
+  }
 });
 
 // ── the request ─────────────────────────────────────────────────────────────────────────────────

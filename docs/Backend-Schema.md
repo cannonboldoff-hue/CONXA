@@ -1411,8 +1411,8 @@ check placed on one is named `<parent step key>::<path>` (`body_address`).
   Compiled for `fill`/`type`/`select`/`select_option` steps that have a resolvable target
   selector and a recorded value.
 - `state_changed` — no `target`; confirms the page shows *some* observable effect (URL,
-  interactive-element count, or a body-text-length delta beyond a small noise tolerance) relative
-  to a pre-action baseline captured by the runtime. Synthesized only for commit/destructive clicks
+  interactive-element count, or words that went away) relative to a pre-action baseline captured by
+  the runtime. New words alone pass it but prove nothing (`docs/TRD.md`). Synthesized only for commit/destructive clicks
   that have no recorded URL/DOM evidence — the "no silent no-op" guard for evidence-less commits.
 
 **Post-condition preference (recording-next-steps.md Priority 1, 2026-07-10):** before falling

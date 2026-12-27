@@ -32,6 +32,14 @@ test("a confirmed suggestion pick with none or several fitting presses nothing",
   await page.close();
 });
 
+test("a confirmed suggestion pick waits for a list that is still filling: a second match that comes late presses nothing", async () => {
+  const page = await openPage();
+  await page.setContent(`${LIST(["Reliance Power Ltd"])}<script>setTimeout(() => { const li = document.querySelector("li").cloneNode(); li.innerText = "Reliance Industries Ltd"; document.querySelector("ul").append(li); }, 1300)</script>`);
+  await assert.rejects(() => HANDLERS.click(page, pick(), { company: "Reliance" }), (e) => e.entitySeveral === true && !e.mayHaveActed);
+  assert.strictEqual(await page.evaluate(() => window.p), undefined);
+  await page.close();
+});
+
 // ── PG-46 to PG-50: a popup the site did not mark ───────────────────────────────────────────────────────────────────
 
 test("a popup the site did not mark: the app hears of the wait at once, and the person is asked how often (PG-47, PG-48)", async () => {

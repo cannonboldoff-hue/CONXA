@@ -209,16 +209,17 @@ async function main() {
       assert.notStrictEqual(await answerOf("POST /orders"), "yes", "an unrelated request must not answer the check");
     });
 
-    // LFB-033: a last click whose result shows on the page is Done; one that only sent a request is still "couldn't confirm".
+    // LFB-033: a last click whose own recorded words show on the page is Done; one that only sent a request, or that shows new
+    // words nothing asked for (an error line looks the same), is "couldn't confirm".
     const ownCheck = { validation: { assertions: [{ type: "text_present", target: "Report ready for Acme", required: false }] } };
     const lastClick = async (query, step) => {
       const { result, error } = await run(query, [step]);
       return error ? (error.couldntConfirm ? "couldnt_confirm" : `failed: ${error.message}`) : result.proof.steps[0].verdict;
     };
 
-    await check("a last click whose result shows in a plain paragraph is proven, with or without a check of its own", async () => {
+    await check("a last click whose result shows in a plain paragraph is proven by a check of its own, not by new words alone", async () => {
       assert.strictEqual(await lastClick("", click("report", "Report", ownCheck)), "proven");
-      assert.strictEqual(await lastClick("", click("report", "Report")), "proven");
+      assert.strictEqual(await lastClick("", click("report", "Report")), "couldnt_confirm");
     });
 
     await check("a last click that only sends a request stays couldn't confirm, ticking clock or not", async () => {

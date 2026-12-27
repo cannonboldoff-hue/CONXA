@@ -133,6 +133,7 @@ _SPAN_REASONS = {
     "exhausted": "The AI agent used up the actions or time it was given for this part before finishing it.",
     "refused_too_often": "The AI agent kept trying things this part doesn’t allow, so it was stopped.",
     "answer_invalid": "The AI agent never gave an answer in the form this part asks for.",
+    "unconfirmed": "The page only shows new words after what the AI agent did, so it can’t be told whether it worked. Check the app before running this again.",
     "page_closed": "The page closed while the AI agent was working on this part.",
 }
 

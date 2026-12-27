@@ -2,6 +2,16 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Conxa waits longer for a list of suggestions before it picks — 2026-12-27**
+When Conxa types a name and picks the one suggestion that matches, a second match could load a moment later, after Conxa had already picked the first. It now waits until the list has been still for a second and does not say it is loading, then looks again. If several match, it stops and picks nothing. A list that pauses for longer than a second without showing that it is loading can still be picked from too early; that is on the list to fix.
+— 2026-12-27
+
+**A message alone no longer counts as "it worked" — 2026-12-27**
+If a website answered a button with a long message such as "Your changes could not be saved because the period is closed", Conxa could take it as a sign of success and say "Done". New words alone now prove nothing. Conxa says it could not confirm the step, and it stops there if the step can't be undone or if nobody is watching. If a workflow's only sign of success is a message, tell Conxa which words to look for. An error that brings its own button, such as a small "x" to close it, can still be taken for success; that is on the list to fix.
+
+It also no longer presses a button a second time when only a late message, or a frozen page, followed the first press.
+— 2026-12-27
+
 **Three new faults written down after a retest — 2026-12-27**
 The last round of checks on real websites found no wrong result. It did find an answer that can be lost while you are building, and two confusing questions. They are on the list to fix.
 — 2026-12-27

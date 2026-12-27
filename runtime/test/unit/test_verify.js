@@ -258,12 +258,12 @@ test("state_changed passes when the interactive-element count differs", async ()
   assert.strictEqual(r.pass, true);
 });
 
-test("state_changed passes when the body text length shifts beyond tolerance", async () => {
+test("state_changed passes when only new text came, and says it can't tell", async () => {
   const page = mockStatePage({ textLen: 200 });
   const baseline = { url: "https://x.test", textLen: 100, interactiveCount: 5 };
-  const step = { type: "click", validation: { assertions: [{ type: "state_changed", required: true }] } };
+  const step = { type: "click", validation: { assertions: [{ type: "state_changed", required: true, timeout_ms: 50 }] } };
   const r = await verifyStep(page, step, {}, baseline);
-  assert.strictEqual(r.pass, true);
+  assert.deepStrictEqual([r.pass, r.answer], [true, "cant_tell"]);
 });
 
 test("state_changed fails when nothing on the page changed (the no-op guard)", async () => {

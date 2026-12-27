@@ -32,7 +32,7 @@ const { capture } = require("./page_geometry");
 const { interpolate } = require("./interpolate");
 const { clickFirst } = require("./locators");
 const fork = require("./fork");
-const { capturePreStepSignature, signatureChanged } = require("./assertions");
+const { capturePreStepSignature, changeProves, onlyNewWords } = require("./assertions");
 
 // Actions the author may allow or withhold. `done`, `give_up`, `wait` and `read_text` are always available.
 const ALLOWED_KINDS = [
@@ -78,7 +78,7 @@ async function untilHolds(page, until, inputs, baseline) {
     if (type === "url_pattern") return !!target && new RegExp(target).test(page.url());
     if (type === "state_changed") {
       const now = await capturePreStepSignature(page);
-      return signatureChanged(baseline, now);
+      return changeProves(baseline, now);
     }
     if (type === "text_present" || type === "text_absent") {
       if (!target) return false;
@@ -91,6 +91,15 @@ async function untilHolds(page, until, inputs, baseline) {
     }
   } catch (_) { /* a check that cannot be evaluated has not been met */ }
   return false;
+}
+
+// "The page changed" is the ending asked for and only new words came: a success and a refusal look the same, and sending the
+// agent on could do the work twice ("Add"), so the span stops here.
+async function onlyWordsCame(page, state) {
+  if (String((state.until && state.until.type) || "").toLowerCase() !== "state_changed") return null;
+  if (!onlyNewWords(state.baseline, await capturePreStepSignature(page))) return null;
+  await restoreTabs(state);
+  return { kind: "failed", code: "unconfirmed", message: "The page only shows new words, so it can't be told whether this worked. Check the app before running this again." };
 }
 
 // ── the answer a span may return (what ai_review used to do) ─────────────────────────────────────
@@ -421,7 +430,7 @@ async function restoreTabs(state) {
  *   { kind: "done", answer? , bind? }      the span ends well; `answer` is what to bind (may be the on_failure default)
  *   { kind: "continue", note }             one action done; ask again
  *   { kind: "refused", reason, needsConfirm?, reask? }   nothing done, no budget spent
- *   { kind: "failed", code, message }      the span ends the run: exhausted | gave_up | refused_too_often |
+ *   { kind: "failed", code, message }      the span ends the run: exhausted | gave_up | refused_too_often | unconfirmed |
  *                                          answer_invalid | page_closed
  */
 async function applyRound(page, state, action, inputs) {
@@ -475,6 +484,8 @@ async function applyRound(page, state, action, inputs) {
     await restoreTabs(state);
     return { kind: "done", actions: state.actions };
   }
+  const unsure = await onlyWordsCame(now, state);
+  if (unsure) return unsure;
   if (exhausted(state)) {
     await restoreTabs(state);
     return { kind: "failed", code: "exhausted", message: `The agent used its budget (${state.budget.actions} actions or ${state.budget.seconds} s) without finishing.` };
@@ -486,6 +497,8 @@ async function applyRound(page, state, action, inputs) {
 async function finish(state, page, action, inputs) {
   const now = activePage(state);
   if (state.until && !(await untilHolds(now, state.until, inputs, state.baseline))) {
+    const unsure = await onlyWordsCame(now, state);
+    if (unsure) return unsure;
     state.refusals += 1;
     if (state.refusals > REFUSAL_LIMIT) { await restoreTabs(state); return { kind: "failed", code: "refused_too_often", message: "The agent said done but the author's check never held." }; }
     return { kind: "refused", reason: "you sent done, but the author's check for this step does not hold on the page yet" };

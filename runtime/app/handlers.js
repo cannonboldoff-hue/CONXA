@@ -14,7 +14,7 @@ const {
   DIALOG_WAIT_TIMEOUT_MS,
 } = require("./run_config");
 const { asObject, asArray, unique, looksNumeric } = require("./step_utils");
-const { pollPositive } = require("./assertions");
+const { pollPositive, withDeadline } = require("./assertions");
 const { shownAnswer } = require("./tabs");
 const { onlyPersonAnswers, otherPopup } = require("./dismiss_patterns");
 const crypto = require("crypto");
@@ -819,16 +819,71 @@ function confirmedPick(step) {
   return eb.self_target === true && eb.confirmed === true && !!eb.container_selector && !!eb.identifier;
 }
 
+// Presses the row `find` gives once the list is still: it says it is not loading, has read the same for a moment (prices
+// may tick), and the row can be pressed. After any wait the rows are counted again. Nothing was pressed when this fails.
+// shortcut: a list that rests longer than this, shows no sign of loading and then grows is taken as it stands; wait on its
+// request if that is seen.
+const SUGGESTIONS_STILL_MS = 1000;
+const SUGGESTIONS_WAIT_MS = 10000;
+async function pressWhenStill(page, step, inputs, rows, find) {
+  const deadline = Date.now() + SUGGESTIONS_WAIT_MS;
+  // The rows' words, or null while the list is loading or cannot be read.
+  const look = () => withDeadline(async () => {
+    const roots = await rootCandidates(page, step, inputs);
+    const lists = roots.map((root) => root.locator(`[role="listbox"], ${rows}`));
+    if ((await Promise.all(lists.map((list) => list.evaluateAll(pageScripts.listLoading)))).some(Boolean)) return null;
+    return JSON.stringify(await Promise.all(roots.map((root) => root.locator(rows).allInnerTexts()))).replace(/\d+/g, "#");
+  }, deadline, null);
+  const still = async () => {
+    let seen = await look();
+    let since = Date.now();
+    while (seen === null || Date.now() - since < SUGGESTIONS_STILL_MS) {
+      if (Date.now() >= deadline) throw new Error("The list of suggestions was still loading or changing, so nothing was picked.");
+      await new Promise((r) => setTimeout(r, 100));
+      const now = await look();
+      if (now !== seen) { seen = now; since = Date.now(); }
+    }
+    return seen;
+  };
+  let row;
+  try {
+    for (;;) {
+      const seen = await still();
+      row = await find();
+      const from = Date.now();
+      // Waits for a cover to go, without pressing. A layer of the row's own over it is pressed through (clickWithWitness).
+      await row.click({ trial: true, timeout: ACTION_TIMEOUT_MS }).catch(async (err) => {
+        if ((await evalOn(row, pageScripts.coveredByOwnControl, undefined, 800).catch(() => false)) !== true) throw err;
+      });
+      row = await find(); // counted again: rows that differ only in their numbers read the same to look()
+      if (Date.now() - from < SUGGESTIONS_STILL_MS && (await look()) === seen) break;
+    }
+  } catch (err) { throw Object.assign(err, { nothingDone: true }); }
+  await clickWithWitness(row);
+}
+
 // The one suggestion on show that contains the typed value (any letter case). None or several fail the step.
 async function pickSuggestion(page, step, inputs, name) {
   const value = suggestionWords(step, inputs);
   if (!value) throw Object.assign(new Error(`Input "${name}" is empty, so no suggestion can be picked.`), { badInput: true });
   // The person confirmed this row as the pick: the list is already looked in by that rule, and the row it finds is the
   // option itself, so searching for an option inside it found nothing (PG-51).
-  if (confirmedPick(step)) { await withLocator(page, step, inputs, PRIMARY, 0, (locator) => clickWithWitness(locator)); return; }
+  if (confirmedPick(step)) {
+    await withLocator(page, step, inputs, PRIMARY, 0, () => pressWhenStill(page, step, inputs, step.entity_binding.container_selector,
+      () => resolveStep(page, step, inputs))); // looked for again: a second match may have come meanwhile
+    return;
+  }
   const options = `[role="option"]:has-text(${JSON.stringify(value)})`;
-  // withLocator refuses a selector that matches several options.
-  await runLocatorStep(page, stepWithSelector(step, options), inputs, (first) => clickWithWitness(first));
+  // withLocator refuses a selector that matches several options; the list is counted again once it is still.
+  await runLocatorStep(page, stepWithSelector(step, options), inputs, async (first, all) => {
+    await first.waitFor({ state: "visible", timeout: ACTION_TIMEOUT_MS }).catch((err) => { throw Object.assign(err, { nothingDone: true }); });
+    await pressWhenStill(page, step, inputs, '[role="option"]', async () => {
+      const n = await countOn(all);
+      if (n === 1) return first;
+      throw n > 1 ? Object.assign(new Error("More than one suggestion shows the typed words, so nothing was picked: the list matched more than one element."), { ambiguous: true })
+        : new Error("The suggestion went away before it could be picked.");
+    });
+  });
 }
 
 // True when a read returned exactly the words of the heading it was recorded on, and is named after them.

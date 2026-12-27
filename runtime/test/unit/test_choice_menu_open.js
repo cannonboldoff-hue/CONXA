@@ -107,6 +107,78 @@ test("a suggestion is picked only when exactly one option contains the typed val
   } finally { await browser.close(); }
 });
 
+test("a list that is still filling is waited for: a second match that comes late stops the pick, nothing pressed", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const fill = (late) => page.setContent('<input role="combobox"><div role="listbox"></div><script>window.p = [];'
+      + `[["Reliance Power Ltd", 0], ["${late}", 700]].forEach(([words, ms]) => setTimeout(() => {`
+      + 'const o = document.createElement("div"); o.setAttribute("role", "option"); o.innerText = words; o.onclick = () => p.push(words);'
+      + 'document.querySelector("[role=listbox]").append(o); }, ms))</script>');
+    const hints = { handler_hints: { suggestion_input: "company" } };
+    for (const [act, step] of [["click", { type: "click", ...hints }], ["keyboard_shortcut", { type: "keyboard_shortcut", value: "Enter", ...hints }]]) {
+      await fill("Reliance Industries Ltd");
+      await assert.rejects(() => HANDLERS[act](page, step, { company: "reliance" }), (e) => /more than one/.test(e.message) && e.ambiguous === true && !e.mayHaveActed);
+      assert.deepStrictEqual(await page.evaluate(() => window.p), []);
+      await fill("Infosys Ltd"); // the late one is another company: the one match is picked, once
+      await HANDLERS[act](page, step, { company: "reliance" });
+      assert.deepStrictEqual(await page.evaluate(() => window.p), ["Reliance Power Ltd"]);
+    }
+  } finally { await browser.close(); }
+});
+
+test("a list that says it is loading, or lies under a cover, is counted again before the press", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const second = 'li("Reliance Industries Ltd", true)';
+    for (const [what, script] of [
+      ["aria-busy", `ul.setAttribute("aria-busy", "true"); setTimeout(() => { ul.removeAttribute("aria-busy"); ${second}; }, 1800)`],
+      ["a loading row", `li("Loading more…"); setTimeout(() => { ul.lastChild.remove(); ${second}; }, 1800)`],
+      ["a cover", 'const c = document.createElement("div"); c.style = "position:fixed;inset:0;z-index:9;background:#fff8"; document.body.append(c);'
+        + `setTimeout(() => { c.remove(); ${second}; }, 1800)`],
+    ]) {
+      await page.setContent('<ul role="listbox"></ul><script>window.p = []; { const ul = document.querySelector("ul"); const li = (words, top) => {'
+        + 'const o = document.createElement("li"); o.setAttribute("role", "option"); o.innerText = words; o.onclick = () => p.push(words); top ? ul.prepend(o) : ul.append(o); };'
+        + `li("Reliance Power Ltd"); ${script} }</script>`);
+      await assert.rejects(() => HANDLERS.click(page, { type: "click", handler_hints: { suggestion_input: "company" } }, { company: "reliance" }), (e) => /more than one/.test(e.message) && !e.mayHaveActed, what);
+      assert.deepStrictEqual(await page.evaluate(() => window.p), [], what);
+    }
+  } finally { await browser.close(); }
+});
+
+test("a second match that differs only in its number, there once a cover goes, is counted before the press", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    // The cover goes within the second, and the other row became a second match: the same words, numbers aside.
+    await page.setContent('<ul role="listbox"><li role="option">4711-01</li><li role="option">9000-02</li></ul><script>window.p = []; const ul = document.querySelector("ul");'
+      + 'ul.onclick = (e) => p.push(e.target.innerText); const c = document.createElement("div"); c.style = "position:fixed;inset:0;z-index:9;background:#fff8";'
+      + 'document.body.append(c); setTimeout(() => { c.remove(); ul.lastChild.innerText = "4711-02"; }, 1700)</script>');
+    await assert.rejects(() => HANDLERS.click(page, { type: "click", handler_hints: { suggestion_input: "no" } }, { no: "4711" }), (e) => /more than one/.test(e.message) && !e.mayHaveActed);
+    assert.deepStrictEqual(await page.evaluate(() => window.p), []);
+  } finally { await browser.close(); }
+});
+
+test("a list that never stops changing is not picked from", async () => {
+  const { chromium } = require("playwright");
+  const { HANDLERS } = require("../../app/handlers");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<div role="listbox"><div role="option" onclick="window.p=1">QA-EZ</div><div role="option" id="t">0</div></div>'
+      + '<script>setInterval(() => { const t = document.getElementById("t"); t.innerText += "a"; }, 200)</script>');
+    await assert.rejects(() => HANDLERS.click(page, { type: "click", handler_hints: { suggestion_text: "QA-EZ" } }, {}), (e) => /still loading or changing/.test(e.message) && !e.mayHaveActed);
+    assert.strictEqual(await page.evaluate(() => window.p), undefined);
+  } finally { await browser.close(); }
+});
+
 test("Enter that picked an offered option waits for the list and picks it (EZ-29)", async () => {
   const { chromium } = require("playwright");
   const { HANDLERS } = require("../../app/handlers");

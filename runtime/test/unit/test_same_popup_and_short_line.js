@@ -119,10 +119,45 @@ test("a short new line never proves a step that can't be undone: the run stops t
   assert.strictEqual(error.couldntConfirm, true, error.message);
 });
 
-test("a real change that comes after the short line still proves the step (PG-45)", async () => {
-  const { error, proof } = await press('put("s", "Loading"); setTimeout(() => put("s", "All of the old drafts of this account are deleted now"), 500)');
-  assert.ifError(error);
-  assert.strictEqual(proof, "proven");
+const REFUSED = "Your changes could not be saved because the period is already closed";
+test("a long error line proves nothing either: new, late, or in place of other words", async () => {
+  for (const says of [`put("s", "${REFUSED}")`, `put("s", "Loading"); setTimeout(() => put("s", "${REFUSED}"), 500)`, `put("a", "${REFUSED}")`]) {
+    const { error, log, proof } = await press(says);
+    assert.ifError(error);
+    assert.deepStrictEqual([log, proof], [["send", "next"], "couldnt_confirm"], says);
+  }
+  // Shorter than the words it took the place of.
+  const swapped = await press(`put("s", "${REFUSED}")`, {}, 'put("s", "Fill in every box of this form, check the totals twice, and then press the button to send it")');
+  assert.ifError(swapped.error);
+  assert.strictEqual(swapped.proof, "couldnt_confirm");
+});
+
+test("a long error line on a step that can't be undone stops the run there, pressed once", async () => {
+  const { error, log } = await press(`put("s", "${REFUSED}")`, { destructive: true, run_without_asking: true });
+  assert.deepStrictEqual(log, ["send"]);
+  assert.strictEqual(error.couldntConfirm, true, error.message);
+});
+
+test("a press whose words or new button come late, or that freezes the page, is never made again when an optional check says no", async () => {
+  const both = { validation: { assertions: [...LINE.assertions, { type: "text_present", target: "Line 1 added", required: false, timeout_ms: 300 }] } };
+  const put = (words) => `put("s", "${words}")`;
+  for (const [says, over] of [
+    [`setTimeout(() => ${put(REFUSED)}, 1700)`, both], [`setTimeout(() => ${put("Line added")}, 1700)`, both], // after the check gave up
+    ['setTimeout(() => document.body.append(document.createElement("button")), 4000)', both],
+    [`${put(REFUSED)}; const t = Date.now(); while (Date.now() - t < 4000);`, both], // the click runs out of time after it was sent
+  ]) {
+    const { log } = await press(says, over);
+    assert.strictEqual(log.filter((w) => w === "send").length, 1, says);
+  }
+});
+
+test("words that only went away, or a new control after the words, still prove the step", async () => {
+  const draft = 'put("s", "Draft letter to the client about the March return")';
+  for (const [says, script] of [['put("s", "")', draft], ['put("s", "Loading"); setTimeout(() => document.body.append(document.createElement("button")), 500)', ""]]) {
+    const { error, proof } = await press(says, {}, script);
+    assert.ifError(error);
+    assert.strictEqual(proof, "proven", says);
+  }
 });
 
 test("a clock, a count or a reworded line is no change at all (PG-45)", async () => {

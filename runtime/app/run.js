@@ -78,7 +78,7 @@ const {
 const {
   stepAssertions,
   capturePreStepSignature,
-  signatureChanged,
+  changeProves,
   provesLanded,
   verifyStep,
   hasRequiredAssertion,
@@ -527,9 +527,9 @@ async function confirmCompletedInner(ctx, state, step, i, page, completion, preS
   appendRecoveryEvent({ event: "completion", mode, status: v.status, waited_ms: v.waitedMs, ...(v.reason ? { reason: v.reason } : {}),
     ...(v.still ? { still: true } : {}), ...(v.busyWhat ? { busy_what: v.busyWhat } : {}),
     ...(v.busyText ? { busy_text: String(v.busyText).slice(0, 120) } : {}) }); // page text: local log only, never the tracker
-  // LFB-033: the page's words or controls changed beyond a clock's flicker (the state_changed rule): something a person
-  // could see, even outside a status region. Not proof on its own; proveStep weighs it with the step's own checks.
-  if (v.requestOnly && completion.sigBefore && signatureChanged(completion.sigBefore, await capturePreStepSignature(page).catch(() => null))) {
+  // LFB-033: the page changed in a way that is more than new words (the state_changed rule; an error line is new words
+  // too): something a person could see, even outside a status region. Not proof on its own; proveStep weighs it with the step's own checks.
+  if (v.requestOnly && completion.sigBefore && changeProves(completion.sigBefore, await capturePreStepSignature(page).catch(() => null))) {
     v.pageMoved = true;
   }
   warn(v.warning);
@@ -764,7 +764,7 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   // (owner decision 2026-11-29). Steps that are safe to repeat keep the old reading.
   // A data request alone does not show that an ordinary click with no checks of its own finished (LFB-019).
   const weak = requestOnlyWeak(gate, verify, { effect, hasReq, safe: proof.safeToRepeat(step) });
-  // Nor does a quiet screen after a short new line and no more: "Not saved" is quiet too (PG-45).
+  // Nor does a quiet screen after new words and no more: "Not saved" is quiet too (PG-45).
   const onlyALine = !!verify && asArray(verify.results).some((r) => r.onlyALine);
   const g = weak || (onlyALine && gate) ? "cant_tell" : gateAnswer(gate);
   if (g) checks.push({ rung: "completed", witness: "renderer", role: "support", answer: g });

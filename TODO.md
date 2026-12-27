@@ -8,24 +8,24 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 
 | Tier | When | Open items |
 |---|---|---|
-| PILOT — P0 · Must fix | Before pilot | 9 |
-| PILOT — P1 · Should fix | Before pilot | 55 |
-| PILOT — P2 · Verify live & polish | Before pilot | 19 |
-| LAUNCH — P1 · Required | Before launch | 19 |
+| PILOT — P0 · Must fix | Before pilot | 12 |
+| PILOT — P1 · Should fix | Before pilot | 82 |
+| PILOT — P2 · Verify live & polish | Before pilot | 25 |
+| LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
-| LATER | After the plan works | 20 |
-| **Total** | | **126** |
+| LATER | After the plan works | 21 |
+| **Total** | | **180** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
 ---
 
-## PILOT — P0: Must fix before any pilot customer touches it (9 items)
+## PILOT — P0: Must fix before any pilot customer touches it (12 items)
 
 Wrong or false results that nobody is told about, releases that never arrive, and plan items the pilot cannot run without. Ranked: do the top one first.
 
-- **[Run] A suggestion list that is still filling can give the wrong record (found in review, 2026-12-27).** S/M. "Pick the one that matches" takes the only match on show the moment it sees one; if a second match loads a moment later, the run has already picked instead of stopping. Wait until the list has stopped changing, then count the matches (`runtime/app/handlers.js::pickSuggestion`, near PG-51). **Done when:** a test page whose list adds a second match late stops the run with nothing picked.
-- **[Run] A long error line still proves a step, so a run can say "done" when it was not (found in review, 2026-12-27).** M. Only a short new line is held to "couldn't confirm" (PG-45); a long one ("Your changes could not be saved because ...") counts as the page changing and proves the step (`runtime/app/assertions.js::signatureChanged`, the `state_changed` check). **Done when:** new text alone, long or short, never proves a step, with a test for a long error line on a normal step and on one that can't be undone.
+- **[Run] An error that brings a button still proves a step (rest of PG-45b, found in review, 2026-12-27).** M. New words alone no longer prove a step, but any change in the number of controls does: an error with a small "x" or a Cancel button, a button that shows for a moment, or old words that vanish before the error comes, and also on a step that can't be undone (`runtime/app/assertions.js::changeProves`). Goes with the open question in "Irreversible steps". **Done when:** an error line with its own close button ends as "couldn't confirm", on a normal step and on one that can't be undone.
+- **[Run] A suggestion list that pauses for over a second with no sign of loading can still give the wrong record (rest of PG-51b, found in review, 2026-12-27).** S/M. Wait on the list's own request, not only on its looks (`runtime/app/handlers.js::pressWhenStill`). **Done when:** a test page that adds a second match after 1.5 seconds, with no loading sign, stops with nothing picked.
 - **[Release] SHIP-1 Build Studio's dependency manifest can disagree with what CI published.** S. Code and test done 2026-11-24 (17 related tests pass): `deps_manifest()` reads the KV component record first, env vars only when KV is empty; `SHIP-GUIDE.md` line corrected. **Left:** the live `curl .../manifest.json` check. **Done when:** a published release updates the app by itself, seen on the live service.
 
 - **[Run] PROOF-1 Proof of Done: wire it and see it live.** M. `compiler/effects.py::sent_routes` is called only by its test, so no check carries `probe.route`; wire it where `build.py` reads `requests.json`, with a compile test. The recorder keeps no request summary (`session.py::_response_recorder` runs only for sign-in probing; also EXEC-57: save value-free `request_keys` per action and let `effect_probes.js::probeRequestChain` accept a list; use one route-template format). The proof picker (`proof_picker.py`, `proof_gates.py`, `result_probes.js`) has never run against a real page or a real model reply: confirm `SKILL_LLM_DECISIONS_PATH`, tune `MIN_P` (0.6, a guess). Also: BUILD-83 (the last step's post-action watch is cut by Stop and keeps words, not phrases; wait for it to settle at Stop and keep each surface's sequence of states); BUILD-82 (store the measured `blocks` fact); EXEC-54 (a decision-looking panel left open by the last step only becomes a warning: let Tier B classify only, and hand it to the person in a test). A run must never say "Done" for something it did not prove; never loosen a check without an owner yes.
@@ -45,8 +45,10 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (56 items)
+## PILOT — P1: Should fix before the pilot (82 items)
 
+- **[Run] A suggestion list with a price that changes shape never counts as still, so the pick stops (safe stop, found in review, 2026-12-27).** S. Changing digits are ignored, but "99" to "1,00", a new minus sign or an arrow is a change (`runtime/app/handlers.js::pressWhenStill`). **Done when:** a list whose prices tick in any shape is picked from, and one that gains a row is still waited for.
+- **[Run] A page that leaves "busy" set around a suggestion list always stops the pick (safe stop, found in review, 2026-12-27).** S. `aria-busy` left on for good on something around the list reads as loading (`runtime/app/page_scripts.js::listLoading`). **Done when:** a mark that was there before the typing does not hold the pick.
 - **[Run] PG-53 Background sync overwrites an answer while questions are being answered (2026-12-27).** M. The answered question stays on "applying" and the next one ignores every reply, with no message; "Build again" unsticks it. Same family as PG-37. Safe stop.
 - **[Teach] PG-54 A question shows a placeholder instead of the value (2026-12-27).** S. It also asks about a different contact name right after "Always this one" was answered.
 - **[Teach] PG-55 Changing an answered question gives a card that rejects every answer (2026-12-27).** S. The old card stays on screen after "Build again".
@@ -162,7 +164,7 @@ Bugs a pilot customer is likely to hit in the first week, the rest of the 90-day
 
 - **[Run] Legacy and real sites (TEST-16, TEST-13 b, BUILD-119).** Run the full path on Salesforce Classic (free developer org) and two other legacy portals and add them to `docs/testing/01-WORKFLOWS-TO-TEST.md`; every failure becomes its own item. For this market, add the Indian portals customers use (GST, Income Tax, MCA, TRACES, NSE, BSE) to the test set (LF-9). Recapture the four practice demos on a clean machine (empty `answer_memory.json`, `CONXA_PRACTICE_CAPTURE=1`, copy `practice_capture.json` into `conxa_compile/practice/replays/<demo>.json`) and check each `answerHint` in `lib/tourScripts.ts`; redo a bundle whenever a model prompt changes; the dev cloud backend stopped answering twice after long video work (suspect the worker-thread pool; unverified).
 
-## PILOT — P2: Verify live and polish (19 items)
+## PILOT — P2: Verify live and polish (25 items)
 
 - **[Tests] The parallel Python run sometimes crashes a worker (2026-12-24).** S. "Windows fatal exception" / "worker crashed" on a different test each time, also on a clean copy of `3d04e568`. Likely the event-loop threads that each test `Backend` object leaves behind: stop them when the test ends. Also give `test_an_early_automatic_check_is_silent_and_not_repeated_on_the_same_page` a longer wait than 0.1 s.
 
@@ -209,7 +211,7 @@ Checks that need one live run, wording and ordering fixes, and test hygiene. Run
 
 - **[Live test] Leftovers from the 2026-12-09 easy-level live test (EZ-1 to EZ-4).** S each. (1) A test of a workflow with no inputs still needs "Test it" then "Run test"; start it in one press without hiding the show-browser and guard options. (2) Find the model-written copy "The test will ask you for 'search query'" (not in code; likely the question-copy prompt) and make it use the plain label. (3) Show the dashboard release next to the app version on the main pages, not only under Settings, About. (4) Retest everything in `docs/Easy-Level-Live-Test-Results-2026-12-09.md` live: audit "worked" lines, "Approved, released" after Sync now, address bar, run chat tables, "Capture a table or list" on the forecast and top-ten workflows, and the recovery breaks RC-E1a to RC-E3c that were never run.
 
-## LAUNCH — P1: Required before public launch (19 items)
+## LAUNCH — P1: Required before public launch (30 items)
 
 Billing, signing and hosting, live checks on real services, security, the failure path, and the numbers the product claims.
 
@@ -279,7 +281,7 @@ Scale, hygiene, test coverage and documentation. Launch can slip a few of these,
 
 ---
 
-## LATER — after the plan works (20 items)
+## LATER — after the plan works (21 items)
 
 Set aside until the 90-day plan works (Positioning §16, §17): Horizon 2 (our own model), Horizon 3 (operational intelligence), enterprise packaging and scale. Full text is in the archive file; pull an item back into a section above when a customer or a test run needs it.
 
