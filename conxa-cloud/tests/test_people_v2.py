@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from conxa_core.db import db_set
 from conxa_core.config import settings
 from app.main import app
-from app.services import access, clerk_api, saas
+from app.services import access, clerk_api, mailer, saas
 from app.services.saas import upsert_billing
 
 from tests.test_access_approvals import (
@@ -75,10 +75,17 @@ def test_an_admins_email_is_refused():
     assert (res.status_code, res.json()["detail"]) == (409, "email_is_admin")
 
 
-def test_an_email_that_already_has_a_sign_in_is_added_without_an_email(monkeypatch):
-    monkeypatch.setattr(clerk_api, "find_user_id", lambda email: "u_x")
+def test_an_added_person_is_emailed_a_one_time_link_that_dies_when_they_are_removed(monkeypatch):
+    sent, dead = [], []
+    monkeypatch.setattr(clerk_api, "find_user_id", lambda email: "u_x")   # already has a login
+    monkeypatch.setattr(clerk_api, "create_sign_in_token", lambda user, secs: {"id": "tok_9", "token": "t0ken"})
+    monkeypatch.setattr(clerk_api, "revoke_sign_in_token", lambda token_id: dead.append(token_id) or True)
+    monkeypatch.setattr(mailer, "_send", lambda to, subject, text: sent.append(text) or True)
     res = _post(run=[SALES])
-    assert res.status_code == 200 and res.json()["invite_sent"] is False
+    assert res.status_code == 200 and res.json()["invite_sent"] is True
+    assert "/welcome#ticket=t0ken&u=u_x" in sent[0] and "org=" not in sent[0]
+    assert client.post(f"/api/v1/people/{EVE}/revoke", headers=ADMIN, json={}).status_code == 200
+    assert dead == ["tok_9"]
 
 
 def _audit(action):

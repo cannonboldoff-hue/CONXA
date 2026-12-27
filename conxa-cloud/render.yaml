@@ -55,6 +55,11 @@ services:
         sync: false
       - key: SKILL_BUG_REPORT_TO_EMAIL
         sync: false
+      # Senders on the domain verified in Resend. The default sender reaches only the Resend account owner.
+      - key: SKILL_ALERT_FROM_EMAIL
+        sync: false
+      - key: SKILL_BUG_REPORT_FROM_EMAIL
+        sync: false
       # Cashfree billing — LIVE.
       - key: CASHFREE_ENV
         value: PROD

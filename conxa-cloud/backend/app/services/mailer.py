@@ -1,6 +1,7 @@
-"""Plain emails for people, sent through Resend: "a scheduled workflow stopped".
+"""Plain emails for people, sent through Resend: the sign-in link for a newly added person, and
+"a scheduled workflow stopped".
 
-At most one per workflow per hour, the workspace can turn them off (default on), and a message carries only the
+For the stop email: at most one per workflow per hour, the workspace can turn them off (default on), and a message carries only the
 workflow's name and a plain reason: never a value that was typed or read. Without a Resend key nothing is sent and
 the caller is told so, so a missing setup never breaks a run report.
 """
@@ -63,6 +64,13 @@ def _send(to: str, subject: str, text: str) -> bool:
         logger.warning("alert email refused: %s", resp.status_code)
         return False
     return True
+
+
+def sign_in_link(email: str, first_name: str, link: str, *, admin: bool, days: int) -> bool:
+    """The one-time link sent when an admin gives someone access."""
+    what = "You are now a Conxa admin." if admin else "You now have access to Conxa."
+    return _send(email, what, f"Hi {first_name[:80] or 'there'},\n\n{what} Open this link to sign in:\n\n{link}\n\n"
+                 f"It works once and expires in {days} days. Do not forward it: whoever opens it is signed in as you.\n")
 
 
 def scheduled_run_stopped(workspace_id: str, workflow_id: str, email: str, name: str, kind: str, now: float | None = None) -> bool:

@@ -18,12 +18,13 @@ from __future__ import annotations
 import logging
 import time
 from typing import Any
+from urllib.parse import urlencode
 
 from conxa_core.config import settings
 from conxa_core.db import db_delete, db_get, db_list, db_set
 from conxa_core.workspace import workspace_dir_slug
 
-from app.services import clerk_api
+from app.services import clerk_api, mailer
 from app.services.entitlements import (
     EntitlementError,
     _limits_from_billing,
@@ -512,20 +513,34 @@ def me(principal: Principal) -> dict[str, Any]:
 # ── admin actions ───────────────────────────────────────────────────────────
 
 
+_LINK_DAYS = 7
+
+
+def _kill_link(row: dict[str, Any]) -> None:
+    if row.get("clerk_sign_in_token_id"):
+        clerk_api.revoke_sign_in_token(row.pop("clerk_sign_in_token_id"))
+
+
 def _send_invite(principal: Principal, row: dict[str, Any]) -> bool:
-    redirect = f"{settings.app_url.rstrip('/')}/welcome"
-    if row["roles"].get("builder") and principal.workspace_id.startswith("org_"):
-        if row.get("user_id") and row.get("status") == "active":
-            return False  # already a member
-        invitation = clerk_api.invite_org_member(
-            principal.workspace_id, row["email"], principal.user_id, redirect, "org:admin" if row.get("org_admin") else "org:member")
-    else:
-        if clerk_api.find_user_id(row["email"]):
-            return False  # has a login already
-        invitation = clerk_api.invite_instance_user(row["email"], redirect)
-    if invitation:
-        row["clerk_invitation_id"] = invitation
-    return bool(invitation)
+    """Email a one-time sign-in link. An admin lands on the dashboard, everyone else on "Open / Download Conxa"."""
+    if row.get("status") == "active":
+        return False  # already joined
+    ws, email, admin = principal.workspace_id, row["email"], bool(row.get("org_admin"))
+    user_id = clerk_api.find_user_id(email) or clerk_api.create_user(email, row.get("first_name", ""), row.get("last_name", ""))
+    if not user_id:
+        return False
+    if ws.startswith("org_") and (admin or row["roles"].get("builder")):
+        if not clerk_api.set_org_role(ws, user_id, "org:admin" if admin else "org:member"):
+            return False
+    _kill_link(row)   # only the newest email works
+    made = clerk_api.create_sign_in_token(user_id, _LINK_DAYS * 86400)
+    if not made:
+        return False
+    row["clerk_sign_in_token_id"] = made["id"]
+    # After "#", so the ticket never reaches a server log.
+    link = f"{settings.app_url.rstrip('/')}/welcome#" + urlencode(
+        {"ticket": made["token"], "u": user_id, **({"org": ws} if admin else {})})
+    return mailer.sign_in_link(email, row.get("first_name", ""), link, admin=admin, days=_LINK_DAYS)
 
 
 def check_groups(workspace_id: str, ids: Any) -> None:
@@ -718,19 +733,20 @@ def remove_admin(
     if not run_groups:
         raise EntitlementError("role_required", 400)
     check_groups(ws, run_groups)
-    user_id = row.get("user_id") or ""
+    joined = row.get("user_id") or ""
+    if not joined and row.get("clerk_invitation_id"):
+        clerk_api.revoke_org_invitation(ws, row["clerk_invitation_id"])   # it would still make them an admin
+    user_id = joined or clerk_api.find_user_id(row["email"]) or ""   # an invited admin already has the Clerk role
     if user_id:
         if not clerk_api.set_org_role(ws, user_id, "org:member"):
             raise EntitlementError("clerk_unavailable", 503)
         clerk_api.revoke_sessions(user_id)
-    elif row.get("clerk_invitation_id"):
-        clerk_api.revoke_org_invitation(ws, row["clerk_invitation_id"])   # it would still make them an admin
     row["org_admin"] = False
     _save_person(ws, row)
     set_person_groups(principal, row["email"], run_groups, build_groups)
     row = get_person(ws, row["email"]) or row
-    if not user_id:
-        _send_invite(principal, row)   # a fresh invitation, as a member
+    if not joined:
+        _send_invite(principal, row)   # a fresh link, as a member
         _save_person(ws, row)
     add_audit_event(principal, "person_remove_admin", resource_type="person", resource_id=row["email"],
                     metadata={"run_groups": run_groups, "build_groups": sorted(build_groups), "reason": reason})
@@ -746,6 +762,7 @@ def revoke(principal: Principal, email: str, reason: str = "") -> dict[str, Any]
         _require_not_last_admin(principal.workspace_id, row)
         if not row.get("user_id") and row.get("clerk_invitation_id"):
             clerk_api.revoke_org_invitation(principal.workspace_id, row["clerk_invitation_id"])   # or they could still join as admin
+    _kill_link(row)
     row.update(status="revoked", revoked_at=_now(), org_admin=False)
     _save_person(principal.workspace_id, row)
     user_id = row.get("user_id") or clerk_api.find_user_id(row["email"]) or ""

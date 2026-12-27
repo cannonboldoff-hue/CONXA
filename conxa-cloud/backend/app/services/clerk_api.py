@@ -1,7 +1,7 @@
 """The one place that talks to the Clerk Backend API.
 
-Conxa never stores or emails a password: Clerk sends the invitation, holds the
-password, runs reset and keeps the session. Every call here returns ``None`` /
+Conxa never stores or emails a password: Clerk holds it, runs reset and keeps
+the session. Conxa emails its own one-time sign-in link (``services/access.py``). Every call here returns ``None`` /
 ``False`` when ``CLERK_SECRET_KEY`` is unset or Clerk cannot be reached, so
 callers decide what "could not check" means.
 """
@@ -121,15 +121,23 @@ def find_user_id(email: str) -> str | None:
     return None
 
 
-def invite_org_member(org_id: str, email: str, inviter_user_id: str, redirect_url: str, role: str = "org:member") -> str | None:
-    """Organization invitation (Builders, or a co-admin with ``org:admin``). Returns the invitation id when Clerk sent the email."""
-    data = _request(
-        "POST",
-        f"/organizations/{quote(org_id, safe='')}/invitations",
-        {"email_address": email, "inviter_user_id": inviter_user_id, "role": role,
-         "redirect_url": redirect_url},
-    )
+def create_user(email: str, first_name: str, last_name: str) -> str | None:
+    """A login with no password for a person the admin added; the emailed link signs them in."""
+    data = _request("POST", "/users", {"email_address": [email], "first_name": first_name, "last_name": last_name,
+                                       "skip_password_requirement": True})
     return str(data.get("id") or "") or None if isinstance(data, dict) else None
+
+
+def create_sign_in_token(user_id: str, expires_in_seconds: int) -> dict[str, str] | None:
+    """``{id, token}``. The token signs this person in once. Never return it to anyone but them."""
+    data = _request("POST", "/sign_in_tokens", {"user_id": user_id, "expires_in_seconds": expires_in_seconds})
+    if not isinstance(data, dict) or not data.get("token"):
+        return None
+    return {"id": str(data.get("id") or ""), "token": str(data["token"])}
+
+
+def revoke_sign_in_token(token_id: str) -> bool:
+    return _request("POST", f"/sign_in_tokens/{quote(token_id, safe='')}/revoke", {}) is not None
 
 
 def revoke_org_invitation(org_id: str, invitation_id: str) -> bool:
@@ -145,15 +153,6 @@ def set_org_role(org_id: str, user_id: str, role: str) -> bool:
     if _request("PATCH", f"{base}/{quote(user_id, safe='')}", {"role": role}) is not None:
         return True
     return _request("POST", base, {"user_id": user_id, "role": role}) is not None
-
-
-def invite_instance_user(email: str, redirect_url: str) -> str | None:
-    """Application invitation (Execute and agent people: no organization membership)."""
-    data = _request(
-        "POST", "/invitations",
-        {"email_address": email, "redirect_url": redirect_url, "notify": True, "ignore_existing": True},
-    )
-    return str(data.get("id") or "") or None if isinstance(data, dict) else None
 
 
 def revoke_sessions(user_id: str) -> bool:

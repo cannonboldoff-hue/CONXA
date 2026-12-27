@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from conxa_core.config import settings
 from app.main import app
-from app.services import access, clerk_api
+from app.services import access, clerk_api, mailer
 from app.services.saas import upsert_billing
 
 from tests.test_access_approvals import ADMIN, ADMIN_EMAIL, EVE, HR, ORG, RIA, SALES, _as, _claims, _make_group
@@ -34,8 +34,11 @@ def _env(monkeypatch, tmp_path):
     monkeypatch.setattr(clerk_api, "find_user_id", lambda email: None)
     monkeypatch.setattr(clerk_api, "remove_org_member", lambda org, user: True)
     sent: list[tuple] = []
-    monkeypatch.setattr(clerk_api, "invite_org_member", lambda org, email, by, url, role="org:member": sent.append((email, role)) or "inv_1")
-    monkeypatch.setattr(clerk_api, "invite_instance_user", lambda email, url: sent.append((email, "instance")) or "inv_2")
+    monkeypatch.setattr(clerk_api, "create_user", lambda email, first, last: "u_" + email.split("@")[0])
+    monkeypatch.setattr(clerk_api, "create_sign_in_token", lambda user, secs: {"id": "tok_1", "token": "t0ken"})
+    monkeypatch.setattr(clerk_api, "revoke_sign_in_token", lambda token_id: calls.append(("revoke_link", token_id)) or True)
+    sent: list[tuple] = []
+    monkeypatch.setattr(mailer, "_send", lambda to, subject, text: sent.append((to, text)) or True)
     client.get("/api/v1/people", headers=ADMIN)   # the creator's own row exists from sign-up; this seats it
     return {"calls": calls, "sent": sent}
 
@@ -63,7 +66,9 @@ def _person(email):
 def test_invite_as_admin_needs_no_groups_and_asks_clerk_for_the_admin_role(seen):
     res = _invite()
     assert res.status_code == 200 and res.json()["is_admin"] is True
-    assert seen["sent"] == [(CO_EMAIL, "org:admin")]
+    (to, text), = seen["sent"]
+    assert to == CO_EMAIL and "/welcome#ticket=t0ken" in text and "org=" in text
+    assert (ORG, "u_co", "org:admin") in seen["calls"]
     assert access.is_admin_email(CO_EMAIL)
 
 
@@ -166,15 +171,17 @@ def test_removing_an_admin_who_never_joined_cancels_the_admin_invitation(seen):
     _invite()
     res = client.post(f"/api/v1/people/{CO_EMAIL}/revoke", headers=ADMIN, json={})
     assert res.status_code == 200
-    assert ("revoke_invite", "inv_1") in seen["calls"]
+    assert ("revoke_link", "tok_1") in seen["calls"]
 
 
-def test_demoting_an_admin_who_never_joined_sends_a_member_invitation(seen):
+def test_demoting_an_admin_who_never_joined_sends_a_member_link(seen, monkeypatch):
     _invite()
+    monkeypatch.setattr(clerk_api, "find_user_id", lambda email: "u_co")   # made by the invite
     res = client.post(f"/api/v1/people/{CO_EMAIL}/remove-admin", headers=ADMIN, json={"build_groups": [SALES]})
     assert res.status_code == 200
-    assert ("revoke_invite", "inv_1") in seen["calls"]
-    assert seen["sent"][-1] == (CO_EMAIL, "org:member")
+    assert (ORG, "u_co", "org:member") in seen["calls"] and ("revoke_link", "tok_1") in seen["calls"]
+    to, text = seen["sent"][-1]
+    assert to == CO_EMAIL and "org=" not in text
 
 
 def test_an_invited_admin_who_has_not_joined_the_clerk_company_still_lands_in_it(monkeypatch):
