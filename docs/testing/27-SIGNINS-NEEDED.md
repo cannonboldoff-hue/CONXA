@@ -10,6 +10,5 @@ Sign in on the Operations group page of the dev app (recording sign-ins), then p
 
 ## 2026-12-27, regression check of `258cf9e8`
 
-- S2 BSE 3/3 pass. L2 HubSpot: 2 runs end clean but NOT checked on the site (HubSpot sign-in expired).
-- Sign in to HubSpot under My applications, then check and delete the QA-PG r9a / r9b companies, contacts and deals.
-- Waiting on the owner: that sign-in, a fresh OrangeHRM sign-in (L1), the PG-22 decision (L3), and whether another copy uses the dev account (PG-53).
+- S2 BSE 3/3 pass. L2 HubSpot 2/2 pass: records checked on the site and deleted after the owner signed in to HubSpot.
+- Waiting on the owner: a fresh OrangeHRM sign-in (L1), the PG-22 decision (L3), and whether another copy uses the dev account (PG-53).
