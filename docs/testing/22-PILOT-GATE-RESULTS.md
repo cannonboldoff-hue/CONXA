@@ -531,3 +531,16 @@ Only what had failed or was not tested. The app also held uncommitted screen cha
 - **PG-55:** changing an answered question (pencil) reopens a card that rejects every answer ("The workflow was built again, so this question was replaced"), and that old card stays on screen after "Build again".
 - Seen, not numbered: a stale "Question" card stays docked under "Test it" (the uncommitted dock); two identical "Save" rows differ only by "time 2" and show a raw cut-off address; HubSpot itself also links each new contact and deal to an "example.com" company from the e-mail domain.
 - Script note: `answerQuestions` in `tools/easy/lib.mjs` timed out twice ("waiting for question ... to close") with the docked question card; the questions were answered one by one instead.
+
+## Short regression on S2 and L2, 2026-12-27 (dev rehearsal, build 258cf9e8)
+
+| ID | Verdict | Evidence | Bug ID |
+|---|---|---|---|
+| S2, 3 runs from My workflows | PASS | `QA-PG-S2 BSE announcements 20261226230649`. INE002A01018 (01/11 to 30/11, 193186 bytes, sha256 `153eff55…`), INE009A01021 (01/12 to 15/12, 3270176 bytes, `6fc3917e…`), INE021A01026 (01/12 to 20/12, 1513130 bytes, `dd0b462d…`): each file byte-identical to BSE's newest attachment. Mouse never moved; no recovery or AI. No new stop | |
+| L2, 2 runs from My workflows | Runs finished clean; records on HubSpot **BLOCKED** | `QA-PG-L2 company contact deal 20261226r`, data tags `r9a` (Å, `&`, `007001`, `1,00,000.50`) and `r9b` (Ñ, ü, brackets, apostrophe, `000123`, `2,45,000.05`). Both "Done", deals 383784542928 and 383781913279. Three yes presses each, every step performed once, no "please check". Not read on HubSpot: the site then showed "Your authentication has expired", so names, amounts, postal codes and duplicates are **not verified** | |
+
+Speed: S2 steps took about the same as the 2026-12-26 runs; the suggestion pick itself went from 2.0 s to 3.0 to 3.1 s (it now waits for the list). The first S2 run took 62 s in total against 31 s, with the same step times, so the extra was before the steps. L2 step time was 40.1 s and 39.6 s against 41.1 s.
+
+- **Left on HubSpot, to delete by hand:** 2 companies (`QA-PG Åkesson & Sons r9a`, `QA-PG Ñandú (Zürich) Ltd r9b`), 2 contacts (`qa-pg-r9a@example.com`, `qa-pg-r9b@example.com`), 2 deals (`QA-PG deal r9a`, `QA-PG deal r9b`), and any "example.com" company HubSpot linked itself.
+- Seen: the two L2 runs signed in fine, and minutes later "Sign in" under My applications showed HubSpot's expired-sign-in page. My applications also said "The check could not be done. Try again." Cause not looked into.
+- Seen: a first-run card ("Pick the one closest to your job") lay over My workflows and stopped the test script until "Not now" was pressed. It is now dismissed in this dev app.

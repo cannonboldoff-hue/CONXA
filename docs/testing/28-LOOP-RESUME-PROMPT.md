@@ -51,3 +51,14 @@ Standing rules: never type passwords or codes, pass a CAPTCHA or make a payment;
 
 - No wrong result. Pass: PG-44 to 49, PG-39, PG-51, HubSpot L2 4/4, BSE S2 3/3. Open: L3 stops at the contact suggestion (PG-22), L1 needs a fresh OrangeHRM sign-in right before recording, new PG-53 to 55.
 - Next: fix the two wrong-behaviour items at the top of TODO PILOT P0, review, commit, retest.
+
+## 2026-12-27, commit `258cf9e8`
+
+- Suggestion list and error-line fixes, reviewed SAFE (third pass). Runtime 2084, Python 5397. Left in TODO P0: an error that brings a button; a list resting over 1 s with no loading sign.
+- Next: restart dev app, regression check S2 and L2 (both paths changed). L3 waits on the PG-22 decision, L1 on a fresh OrangeHRM sign-in.
+
+## 2026-12-27, regression check of `258cf9e8`
+
+- S2 BSE 3/3 pass. L2 HubSpot: 2 runs end clean but NOT checked on the site (HubSpot sign-in expired).
+- Sign in to HubSpot under My applications, then check and delete the QA-PG r9a / r9b companies, contacts and deals.
+- Waiting on the owner: that sign-in, a fresh OrangeHRM sign-in (L1), the PG-22 decision (L3), and whether another copy uses the dev account (PG-53).
