@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 12 |
-| PILOT — P1 · Should fix | Before pilot | 82 |
+| PILOT — P1 · Should fix | Before pilot | 85 |
 | PILOT — P2 · Verify live & polish | Before pilot | 25 |
 | LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 21 |
-| **Total** | | **180** |
+| **Total** | | **183** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -45,8 +45,11 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (82 items)
+## PILOT — P1: Should fix before the pilot (85 items)
 
+- **[Teach] PG-56 A last name is labelled as the middle name (2026-12-27).** S/M. Seen on L1 OrangeHRM in the step text and the test input. Not yet checked in a run; it may type into the wrong box.
+- **[Teach] PG-57 A dropdown's "-- Select --" is offered as a picked value (2026-12-27).** S. Gender also becomes a text box "Gender 2" holding "2".
+- **[Teach] PG-58 A Save button is asked about a row on a form with no rows (2026-12-27).** S.
 - **[Run] A suggestion list with a price that changes shape never counts as still, so the pick stops (safe stop, found in review, 2026-12-27).** S. Changing digits are ignored, but "99" to "1,00", a new minus sign or an arrow is a change (`runtime/app/handlers.js::pressWhenStill`). **Done when:** a list whose prices tick in any shape is picked from, and one that gains a row is still waited for.
 - **[Run] A page that leaves "busy" set around a suggestion list always stops the pick (safe stop, found in review, 2026-12-27).** S. `aria-busy` left on for good on something around the list reads as loading (`runtime/app/page_scripts.js::listLoading`). **Done when:** a mark that was there before the typing does not hold the pick.
 - **[Run] PG-53 Background sync overwrites an answer while questions are being answered (2026-12-27).** M. The answered question stays on "applying" and the next one ignores every reply, with no message; "Build again" unsticks it. Same family as PG-37. Safe stop.

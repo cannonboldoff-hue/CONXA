@@ -544,3 +544,18 @@ Speed: S2 steps took about the same as the 2026-12-26 runs; the suggestion pick 
 - Cleanup: the 2 deals, 2 contacts and 2 companies were deleted and the three lists read back with no QA-PG row left.
 - Seen: the two L2 runs signed in fine, and minutes later "Sign in" under My applications showed HubSpot's expired-sign-in page. My applications also said "The check could not be done. Try again." Cause not looked into.
 - Seen: a first-run card ("Pick the one closest to your job") lay over My workflows and stopped the test script until "Not now" was pressed. It is now dismissed in this dev app.
+
+## L1 OrangeHRM, 2026-12-27 (dev rehearsal, build 258cf9e8)
+
+| ID | Verdict | Evidence | Bug ID |
+|---|---|---|---|
+| L1 record and build | Done | `QA-PG-L1 onboard joiner 20261227a`: name, photo, personal, contact and job details, 49 actions, built 51 steps (draft 26). The "Create Login Details" part was left out (the tester types no passwords) | PG-56 to PG-58 |
+| L1 test | **BLOCKED** | Started 9:33, about 30 minutes after the sign-in. The test waited for an OrangeHRM sign-in before any step, then paused as "A sign-in expired during the test". Nothing typed | |
+| L1 runs, approve, Run 5 breaks on L1 | NOT RUN | No passing test | |
+
+- **PG-56:** the last name (typed into "Last Name" while recording) is called the middle name: step "Type the employee's last name in the middle name box", test input "Employee middle name". Which box a run types into is not verified.
+- **PG-57:** the question "You picked “-- Select --”" offers an empty dropdown as a choice, and Gender (picked "Female") becomes a text input "Gender 2" holding "2".
+- **PG-58:** two "Save" buttons are asked "only act on the row that shows the last name it is given?", on a form with no rows. Answered "Yes, only that row"; the effect in a run is not verified.
+- Seen, not confirmed: one click on the photo button left two Windows "Open" boxes; the photo reached the page only after both were dealt with (by script).
+- The tester's `answerQuestions` is out of date: single-choice cards now need "Confirm and go to the next question".
+- **Left on OrangeHRM (demo, signed out):** one employee from the recording, `QA-PG Asha Rao1227a`, id 0411. The test created nothing.

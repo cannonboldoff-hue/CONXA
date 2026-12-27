@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Three faults written down from the staff onboarding check — 2026-12-27**
+While learning a new-joiner form, Conxa named one box wrongly and asked two confusing questions. The test could not finish because the sign-in had run out. The faults are on the list to check and fix.
+— 2026-12-27
+
 **Conxa waits longer for a list of suggestions before it picks — 2026-12-27**
 When Conxa types a name and picks the one suggestion that matches, a second match could load a moment later, after Conxa had already picked the first. It now waits until the list has been still for a second and does not say it is loading, then looks again. If several match, it stops and picks nothing. A list that pauses for longer than a second without showing that it is loading can still be picked from too early; that is on the list to fix.
 — 2026-12-27
