@@ -167,8 +167,8 @@ def take_pending(data_dir: Path) -> list[dict[str, Any]]:
             have = json.loads(kept.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             have = []
-        same = lambda e, exact=(entry["signature"] or {}).get("exact"): (   # noqa: E731
-            (e.get("signature") or {}).get("exact") == exact if exact else not e.get("signature") and e.get("step_key") == entry["step_key"])
+        same = lambda e, exact=(entry["signature"] or {}).get("exact"), step_key=entry["step_key"]: (   # noqa: E731
+            (e.get("signature") or {}).get("exact") == exact if exact else not e.get("signature") and e.get("step_key") == step_key)
         rest = [e for e in have if isinstance(e, dict) and e.get("version") == entry["version"] and not same(e)]
         tmp = kept.with_suffix(".tmp")
         tmp.write_text(json.dumps([entry, *rest][:_MAX_KEEP], ensure_ascii=False), encoding="utf-8")

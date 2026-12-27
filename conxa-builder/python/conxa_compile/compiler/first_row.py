@@ -152,7 +152,7 @@ def find(ev: dict[str, Any], dom_html: str | None) -> dict[str, Any] | None:
         rows = [s for s in row.parent.children if isinstance(s, Tag) and s.name == row.name]
         spot = f":scope > {' > '.join(path)}" if path else ""
 
-        def holds(r: Tag) -> bool:
+        def holds(r: Tag, spot: str = spot) -> bool:
             return not spot or r.select_one(spot) is not None
 
         # A list repeats: two rows with the same spot, or one row the page itself calls a row (a search with one result).

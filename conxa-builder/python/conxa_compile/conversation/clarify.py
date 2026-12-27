@@ -475,8 +475,6 @@ def _fork_then_question(key: str, state: dict[str, Any]) -> dict[str, Any] | Non
     others = [o for o in options if not o.get("recorded") and not o.get("then")]
     if not others:
         return None
-    sig = state.get("signature") or {}
-    popup = str(sig.get("title") or "a popup")
     recorded = next((str(o.get("label") or o["id"]) for o in options if o.get("recorded")), "")
     names = ", ".join(f"“{o.get('label') or o['id']}”" for o in others[:3])
     return _question(
