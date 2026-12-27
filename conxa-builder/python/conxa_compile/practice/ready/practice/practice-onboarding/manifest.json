@@ -1,0 +1,38 @@
+{
+  "slug": "practice-onboarding",
+  "name": "Onboard a new customer",
+  "description": "Onboard a new customer",
+  "version": "0.1.0",
+  "required_runtime": ">=1.0.0",
+  "company": "practice",
+  "target_url": "https://www.conxa.in/practice/crm/contacts/new",
+  "group_id": "practice",
+  "group": {
+    "id": "practice",
+    "slug": "practice",
+    "name": "Practice",
+    "apps": [
+      {
+        "id": "conxa-practice",
+        "name": "Conxa practice",
+        "login_url": "https://www.conxa.in/sign-in?redirect_url=%2Fpractice",
+        "success_url": "https://www.conxa.in/practice",
+        "site": "conxa.in",
+        "auth_definition": null,
+        "person_confirmed": false
+      }
+    ]
+  },
+  "inputs_required": [
+    "company",
+    "deal_stage",
+    "email",
+    "full_name",
+    "product"
+  ],
+  "structural_fingerprint": {},
+  "compensation_skill": "",
+  "visited_apps": [
+    "conxa-practice"
+  ]
+}

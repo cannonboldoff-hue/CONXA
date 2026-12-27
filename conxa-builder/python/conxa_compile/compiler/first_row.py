@@ -17,14 +17,17 @@ import soupsieve
 from bs4 import BeautifulSoup, Tag
 
 from conxa_compile.compiler.entity_binding import (
-    _HEADER_PARENTS, _MAX_ROW_SEARCH_DEPTH, _PANEL_SEARCH_DEPTH, _ROW_ROLES, _build_container_selector, _names_a_data_row,
-    _stable_selector,
+    _HEADER_PARENTS, _MAX_ROW_SEARCH_DEPTH, _PANEL_SEARCH_DEPTH, _ROW_ROLES, _build_container_selector, _css_class_selector,
+    _names_a_data_row, _stable_selector,
 )
+from conxa_compile.compiler.stable_hash import strip_dynamic_classes
 from conxa_core.popup_answers import is_risky_label
 
 _STEP = re.compile(r"^([A-Za-z][\w-]*)\[(\d+)\]$")
 _CHOICE_ROLES = frozenset({"option", "menuitem"})   # a suggestion follows what was typed (clarify "pick_match")
 _HIDDEN = re.compile(r"display\s*:\s*none", re.IGNORECASE)
+# A class that says what the row is doing now, not what it is: the highlighted suggestion is "active".
+_STATE_CLASS = re.compile(r"(?:^|[-_])(?:active|selected|highlighted|focus|focused|hover)$", re.IGNORECASE)
 
 
 def _place(el: Tag) -> int:
@@ -188,3 +191,37 @@ def offered(ev: dict[str, Any], session_id: str) -> dict[str, Any] | None:
         return find(ev, read_dom_snapshot(session_id, dom_hash)) if session_id and dom_hash else None
     except Exception:  # noqa: BLE001 -- an odd page only means the choice is not offered
         return None
+
+
+def _whole(text: str) -> str:
+    return " ".join(str(text or "").split()).casefold()
+
+
+def titled_pick(ev: dict[str, Any], typed: str, dom_html: str | None) -> str | None:
+    """The titles of a result list, when the clicked result has a part of its own (its title) reading exactly what was
+    typed to find it: that selector, else None. Proven on the saved page: two or more titles, and only the clicked one
+    reads the typed words, which is what the run asks (entity_binding match "reads", page_scripts.js::rowsReading).
+    Titles, not whole results: a list that highlights the typed word shows it inside every result."""
+    want = _whole(typed)
+    if not want or not dom_html or str((ev.get("target") or {}).get("role") or "").lower() not in ("link", "option"):
+        return None
+    soup = BeautifulSoup(dom_html, "html.parser")
+    el = _clicked(soup, ev)
+    if el is None or el.parent is None:
+        return None
+    title = next((p for p in el.find_all(True) if _whole(p.get_text()) == want), None)
+    if title is None:
+        return None
+
+    def named(node: Tag) -> str:
+        classes = [c for c in node.get("class") or [] if not _STATE_CLASS.search(c)]
+        return node.name + _css_class_selector(strip_dynamic_classes(classes))
+
+    row = _build_container_selector(_facts(el.parent), el.name, named(el)[len(el.name):])
+    selector = f"{row} {named(title)}"
+    try:
+        titles = soup.select(selector)
+    except Exception:  # noqa: BLE001 -- a selector the parser cannot read proves nothing
+        return None
+    reading = [t for t in titles if _whole(t.get_text()) == want]
+    return selector if len(titles) >= 2 and len(reading) == 1 and reading[0] is title else None

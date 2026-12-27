@@ -1,0 +1,1166 @@
+[
+  {
+    "type": "navigate",
+    "url": "https://www.conxa.in/practice/people/leave/new",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [],
+      "fingerprint": {
+        "role": "",
+        "tag": "",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [],
+        "position_hint": {},
+        "section_heading": ""
+      },
+      "stable_hash": "",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Open the new leave request page",
+    "source_step_key": "9dea5de94307b841#1"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"leave-balance\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"leave-balance\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Check my balance\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Check my balance\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Check my balance\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/div[1]/button[2]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Check my balance",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-slate-50",
+          "px-4",
+          "py-2"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Request time off"
+        ],
+        "position_hint": {
+          "x_pct": 0.284,
+          "y_pct": 0.54
+        },
+        "section_heading": "Request time off"
+      },
+      "stable_hash": "6356502033710be0f598aa8bf62f3a8af07a84e9980a171047935a46f1bbfc38",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_changed",
+          "target": "https://www.conxa.in/practice/people/leave/new",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "url_pattern",
+          "target": "^https://www\\.conxa\\.in/practice/people/balance",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": false,
+          "source": "",
+          "goal": false,
+          "start_origin": "https://www.conxa.in"
+        }
+      ]
+    },
+    "label": "Click the Check my balance control",
+    "source_step_key": "rec1"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"nav-people\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"nav-people\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=link[name=\"People\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"People\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=link[name=\"People\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "html.dark > body > div.min-h-screen.bg-slate-50:nth-of-type(2) > header.flex.flex-wrap > nav.flex.flex-wrap > a.text-slate-700\\:text-indigo-700:nth-of-type(4)",
+          "durability": 0.03,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "link",
+        "tag": "a",
+        "inner_text": "People",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "hover:text-indigo-700",
+          "text-slate-700"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Leave balance"
+        ],
+        "position_hint": {
+          "x_pct": 0.327,
+          "y_pct": 0.052
+        },
+        "section_heading": ""
+      },
+      "stable_hash": "e38639f40faa6d3e96593082af7fa815547b9e4b249e23443ee1414b1682ccb9",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_changed",
+          "target": "https://www.conxa.in/practice/people/balance",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "text_present",
+          "target": "Request time off",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": false,
+          "source": "result",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "text_present",
+          "target": "Pick the dates.",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": false,
+          "source": "result",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "text_present",
+          "target": "Send request",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": false,
+          "source": "control",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "url_pattern",
+          "target": "^https://www\\.conxa\\.in/practice/people/leave/new",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": false,
+          "source": "",
+          "goal": false,
+          "start_origin": "https://www.conxa.in"
+        }
+      ]
+    },
+    "label": "Click the People tab in the top bar",
+    "source_step_key": "rec3"
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"leave-type\"]",
+    "value": "{{type_of_leave}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"leave-type\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "select.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Annual Sick",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "Type of leave Annual Sick",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Request time off"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.253
+        },
+        "section_heading": "Request time off"
+      },
+      "stable_hash": "ef6a775eb3ab30e23cad2f79cdc4b3e40c9841ec358eeee93ca9be801e7f42a0",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "Type of leave Annual Sick",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "Annual",
+            "label": "Annual",
+            "selector": ""
+          },
+          {
+            "value": "Sick",
+            "label": "Sick",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "Sick"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"leave-type\"]",
+          "expected": "{{type_of_leave}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Choose the type of leave from the dropdown",
+    "source_step_key": "rec6"
+  },
+  {
+    "type": "date_pick",
+    "selector": "[data-practice=\"leave-from\"]",
+    "value": "{{first_day}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"leave-from\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=textbox[name=\"First day\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=textbox[name=\"First day\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "input.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/label[2]/div[1]/input[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "textbox",
+        "tag": "input",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "First day",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "date",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Request time off"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.345
+        },
+        "section_heading": "Request time off"
+      },
+      "stable_hash": "b878742f12b38ee5ff59dfedde6fe03d990ab5e1a98d17362b402167eb7e71d9",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"leave-from\"]",
+          "expected": "{{first_day}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "source_step_key": "rec7"
+  },
+  {
+    "type": "date_pick",
+    "selector": "[data-practice=\"leave-to\"]",
+    "value": "{{last_day}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"leave-to\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=textbox[name=\"Last day\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=textbox[name=\"Last day\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "input.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/label[3]/div[1]/input[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "textbox",
+        "tag": "input",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "Last day",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "date",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Request time off"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.438
+        },
+        "section_heading": "Request time off"
+      },
+      "stable_hash": "569f805f6d1a40702a0f6356fa9323248b8b7613b6a6c461c93b792a55490fe4",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"leave-to\"]",
+          "expected": "{{last_day}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "source_step_key": "rec8"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"leave-submit\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"leave-submit\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Send request\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Send request\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Send request\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/div[1]/button[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Send request",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-indigo-600",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-indigo-700",
+          "px-4",
+          "py-2",
+          "rounded-md",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Request time off"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.54
+        },
+        "section_heading": "Request time off"
+      },
+      "stable_hash": "8342d215222c34ae58c1f8853535dad164f4cb9654f656e9f16061e8e244f232",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_changed",
+          "target": "https://www.conxa.in/practice/people/leave/new",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "url_pattern",
+          "target": "^https://www\\.conxa\\.in/practice/people/approvals",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": false,
+          "source": "",
+          "goal": false,
+          "start_origin": "https://www.conxa.in"
+        }
+      ],
+      "effect": {
+        "kind": "send",
+        "required_rung": "performed",
+        "target_rung": "result_exists",
+        "identity": {},
+        "checks": [
+          {
+            "id": "c1",
+            "rung": "completed",
+            "witness": "renderer",
+            "role": "veto",
+            "probe": {
+              "type": "failure_signal",
+              "scope": "new_since_baseline"
+            },
+            "plain": "the app shows no error or refusal",
+            "confirmed": false,
+            "calibrated": null,
+            "calibration_basis": []
+          }
+        ],
+        "quorum": {
+          "witnesses": 1,
+          "identity_required": false
+        },
+        "time": {
+          "progress_extends": true,
+          "stall_after_s": 20,
+          "max_s": 120,
+          "long_wait": "fail"
+        },
+        "on": {
+          "unverified": "fail",
+          "partial": "stop_and_report"
+        },
+        "words": {}
+      }
+    },
+    "label": "Click Send request to submit the leave request",
+    "destructive": true,
+    "source_step_key": "rec9",
+    "run_without_asking": true
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"view-as\"]",
+    "value": "{{choice}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"view-as\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "html.dark > body > div.min-h-screen.bg-slate-50:nth-of-type(2) > main.mx-auto.max-w-4xl > div.mb-4.flex > select.w-full.rounded-md",
+          "durability": 0.03,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Employee Manager",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Leave requests"
+        ],
+        "position_hint": {
+          "x_pct": 0.282,
+          "y_pct": 0.163
+        },
+        "section_heading": "Leave requests"
+      },
+      "stable_hash": "b4a43ea6fcf9f048e3a8f2d854d77486f95f093ffd9193dc861b9dac26425429",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "Employee",
+            "label": "Employee",
+            "selector": ""
+          },
+          {
+            "value": "Manager",
+            "label": "Manager",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "Manager"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"view-as\"]",
+          "expected": "{{choice}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Choose the employee role in the dropdown",
+    "source_step_key": "rec12"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"approve-L100\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"approve-L100\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Approve\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "button.rounded-md.px-4",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Approve",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-indigo-600",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-indigo-700",
+          "px-4",
+          "py-2",
+          "rounded-md",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Leave requests"
+        ],
+        "position_hint": {
+          "x_pct": 0.691,
+          "y_pct": 0.309
+        },
+        "section_heading": "Leave requests"
+      },
+      "stable_hash": "5ec525dec834cb13ce34f7db54e09e2d551f5b6778e7eac8e9c83c02215c154f",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "text_present",
+          "target": "Approved",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "result",
+          "goal": true,
+          "start_origin": ""
+        },
+        {
+          "type": "state_changed",
+          "target": "",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ],
+      "effect": {
+        "kind": "send",
+        "required_rung": "performed",
+        "target_rung": "result_exists",
+        "identity": {},
+        "checks": [
+          {
+            "id": "c1",
+            "rung": "completed",
+            "witness": "renderer",
+            "role": "veto",
+            "probe": {
+              "type": "failure_signal",
+              "scope": "new_since_baseline"
+            },
+            "plain": "the app shows no error or refusal",
+            "confirmed": false,
+            "calibrated": null,
+            "calibration_basis": []
+          }
+        ],
+        "quorum": {
+          "witnesses": 1,
+          "identity_required": false
+        },
+        "time": {
+          "progress_extends": true,
+          "stall_after_s": 20,
+          "max_s": 120,
+          "long_wait": "fail"
+        },
+        "on": {
+          "unverified": "fail",
+          "partial": "stop_and_report"
+        },
+        "words": {}
+      }
+    },
+    "label": "Click “Approve”",
+    "destructive": true,
+    "source_step_key": "rec13",
+    "run_without_asking": true
+  }
+]

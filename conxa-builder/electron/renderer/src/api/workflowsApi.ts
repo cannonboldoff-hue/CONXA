@@ -39,6 +39,8 @@ export type Workflow = {
   unclaimed_hosts?: string[]
   stage: 'recording' | 'ready_to_compile' | 'queued' | 'compiling' | 'needs_review' | 'needs_test' | 'ready' | 'error'
   step_count?: number
+  /** Chats kept from before an approved workflow was changed; the current one is this plus 1. */
+  old_versions?: number
 }
 
 export type WorkflowsResponse = { workflows: Workflow[] }

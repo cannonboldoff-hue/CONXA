@@ -1,0 +1,661 @@
+{
+  "steps": [
+    {
+      "step_id": 2,
+      "intent": "select_request_sort_order",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "newest first oldest first",
+          "priority": 2
+        },
+        {
+          "text": "h1:open requests",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"inbox-sort\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-center",
+              "justify-between"
+            ],
+            "text": "Open requests Newest first Oldest first"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Open requests Newest first Oldest first Subject Opened Chang"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "h1:Open requests"
+        ],
+        "index_in_parent": 1
+      },
+      "video_context": {
+        "visible_target": "Login keeps failing row in the Open requests list",
+        "screen_before": "The Open requests page is displayed with a list of tickets including , 'Can't download my invoice', and .",
+        "screen_after": "The view transitions to the detailed ticket page for , showing fields for Priority, Topic, Handled by, and reply options.",
+        "purpose": "To access the details of the ticket for processing."
+      }
+    },
+    {
+      "step_id": 3,
+      "intent": "interact_open",
+      "target": {
+        "text": "",
+        "role": "link"
+      },
+      "anchors": [
+        {
+          "text": "open",
+          "priority": 2
+        },
+        {
+          "text": "open login keeps failing",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "link"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"open-ticket-0\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "td",
+            "classes": [
+              "border-b",
+              "text-sm"
+            ],
+            "text": "Open"
+          },
+          {
+            "tag": "tr",
+            "text": "Login keeps failing Open"
+          },
+          {
+            "tag": "tbody",
+            "text": "Login keeps failing Open Can't download my invoice Open Chan"
+          },
+          {
+            "tag": "table",
+            "classes": [
+              "w-full",
+              "border",
+              "bg-white"
+            ],
+            "text": "Subject Opened Login keeps failing Open Can't download my in"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Open requests Newest first Oldest first Subject Opened Login"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "td",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Login keeps failing row in the Open requests list",
+        "screen_before": "The Open requests page is displayed with a list of tickets including , 'Can't download my invoice', and .",
+        "screen_after": "The view transitions to the detailed ticket page for , showing fields for Priority, Topic, Handled by, and reply options.",
+        "purpose": "To access the details of the ticket for processing."
+      }
+    },
+    {
+      "step_id": 4,
+      "intent": "activate_control_look_up_customer",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "look up customer",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"lookup-customer\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Look up customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "grid"
+            ],
+            "text": "Priority Choose… Low Normal Urgent Topic Choose… Billing Acc"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Login keeps failing Priority Choose… Low Normal Urgent Topic"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Priority dropdown menu",
+        "screen_before": "The ticket detail page is open with empty dropdown fields for Priority, Topic, and Handled by.",
+        "screen_after": "The Priority field now displays as the selected value.",
+        "purpose": "To mark the support request as high priority for immediate attention."
+      }
+    },
+    {
+      "step_id": 5,
+      "intent": "select_priority",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "choose… low normal urgent",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"ticket-priority\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "text": "Choose… Low Normal Urgent"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Priority Choose… Low Normal Urgent"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Priority Choose… Low Normal Urgent Topic Choose… Billing Acc"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "grid"
+            ],
+            "text": "Priority Choose… Low Normal Urgent Topic Choose… Billing Acc"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Login keeps failing Priority Choose… Low Normal Urgent Topic"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Priority dropdown menu",
+        "screen_before": "The ticket detail page is open with empty dropdown fields for Priority, Topic, and Handled by.",
+        "screen_after": "The Priority field now displays as the selected value.",
+        "purpose": "To mark the support request as high priority for immediate attention."
+      }
+    },
+    {
+      "step_id": 6,
+      "intent": "select_topic",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "choose… billing account other",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"ticket-category\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "text": "Choose… Billing Account Other"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Topic Choose… Billing Account Other"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Priority Choose… Low Normal Urgent Topic Choose… Billing Acc"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "grid"
+            ],
+            "text": "Priority Choose… Low Normal Urgent Topic Choose… Billing Acc"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Login keeps failing Priority Choose… Low Normal Urgent Topic"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Topic dropdown menu",
+        "screen_before": "The ticket detail page shows Priority set to Urgent, with the Topic dropdown still set to .",
+        "screen_after": "The Topic field now displays as the selected category.",
+        "purpose": "To categorize the support request under the correct department or issue type."
+      }
+    },
+    {
+      "step_id": 7,
+      "intent": "select_handled_by_agent",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "choose… maya chen omar haddad priya nair",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"ticket-agent\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "text": "Choose… Maya Chen Omar Haddad Priya Nair"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Handled by Choose… Maya Chen Omar Haddad Priya Nair"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Priority Choose… Low Normal Urgent Topic Choose… Billing Acc"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "grid"
+            ],
+            "text": "Priority Choose… Low Normal Urgent Topic Choose… Billing Acc"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Login keeps failing Priority Choose… Low Normal Urgent Topic"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Handled by dropdown menu",
+        "screen_before": "The ticket detail page shows Priority as Urgent and Topic as Billing, with Handled by still set to .",
+        "screen_after": "The Handled by field now displays as the assigned agent.",
+        "purpose": "To designate the specific agent responsible for handling this support request."
+      }
+    },
+    {
+      "step_id": 8,
+      "intent": "select_ready_made_reply",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "choose… thanks, we're on it fixed, please check",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"reply-template\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "text": "Choose… Thanks, we're on it Fixed, please check"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Ready-made reply Choose… Thanks, we're on it Fixed, please c"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Ready-made reply Choose… Thanks, we're on it Fixed, please c"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Login keeps failing Priority Choose… Low Normal Urgent Topic"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Ready-made reply dropdown",
+        "screen_before": "The ticket detail page shows all fields filled except the Ready-made reply dropdown which is set to .",
+        "screen_after": "The Ready-made reply field now shows 'Thanks, we're on it' and the Your reply text area is populated with the corresponding message.",
+        "purpose": "To quickly insert a standard response message for the customer."
+      }
+    },
+    {
+      "step_id": 9,
+      "intent": "activate_control_send_reply",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "send reply",
+          "priority": 2
+        },
+        {
+          "text": "button:close request",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"reply-send\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex"
+            ],
+            "text": "Send reply Close request"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Ready-made reply Choose… Thanks, we're on it Fixed, please c"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Login keeps failing Priority Choose… Low Normal Urgent Topic"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "button:Close request"
+        ],
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Send reply button",
+        "screen_before": "The ticket detail page shows all fields completed with the reply text populated in the Your reply area.",
+        "screen_after": "A confirmation message appears, and the Send reply button becomes inactive.",
+        "purpose": "To submit the reply and notify the customer that their issue is being addressed."
+      }
+    },
+    {
+      "step_id": 10,
+      "intent": "activate_control_close_request",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "close request",
+          "priority": 2
+        },
+        {
+          "text": "button:send reply",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"ticket-close\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex"
+            ],
+            "text": "Send reply Close request"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Ready-made reply Choose… Thanks, we're on it Fixed, please c"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Login keeps failing Priority Choose… Low Normal Urgent Topic"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "button:Send reply"
+        ],
+        "index_in_parent": 1
+      },
+      "video_context": {
+        "visible_target": "Close request button",
+        "screen_before": "The ticket detail page shows the reply has been sent with a button available.",
+        "screen_after": "The view returns to the Open requests list page, showing the remaining open tickets.",
+        "purpose": "To finalize the ticket handling process and return to the main request list."
+      }
+    }
+  ]
+}

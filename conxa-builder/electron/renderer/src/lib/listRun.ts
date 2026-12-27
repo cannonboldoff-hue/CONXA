@@ -6,7 +6,8 @@ import { useBrowserStore } from '@/store/browserStore'
 /** The one list on this computer that is running now. It lives here, not in a page, so going to another page does not stop
  * it, and a second list cannot start beside it (BUG-33). Closing Conxa still stops it safely: the row in hand is marked
  * "check by hand" and is never run twice. */
-export type ListRun = { key: string; name: string; batchId: string; file?: string; progress?: ListProgress; running: boolean; stopping?: boolean; error?: string; waiting?: string }
+/** `cardId`: the guided conversation that started it. */
+export type ListRun = { cardId: string; name: string; batchId: string; progress?: ListProgress; running: boolean; stopping?: boolean; error?: string; waiting?: string }
 
 let current: ListRun | null = null
 let stopAfterRow = false
@@ -17,11 +18,11 @@ const set = (next: ListRun | null) => {
 }
 
 /** `progress` is what the page showed when the person pressed Run, so it does not flash "0 of 4 finished" until a row ends (UX-44). */
-export function startListRun(key: string, name: string, batchId: string, afterRow?: () => void, progress?: ListProgress,
-  { file, onEnd, approved }: { file?: string; onEnd?: (end: ListProgress) => void; approved?: boolean } = {}): void {
+export function startListRun(cardId: string, name: string, batchId: string, afterRow?: () => void, progress?: ListProgress,
+  { onEnd, approved }: { onEnd?: (end: ListProgress) => void; approved?: boolean } = {}): void {
   if (current?.running) return
   stopAfterRow = false
-  set({ key, name, batchId, file, running: true, progress })
+  set({ cardId, name, batchId, running: true, progress })
   useBrowserStore.getState().setHold(true)
   // The one run line a list shows: a row waiting for the person to sign in (step -1), until the wait is over (MD-13).
   const logId = crypto.randomUUID()
@@ -50,10 +51,8 @@ export function startListRun(key: string, name: string, batchId: string, afterRo
   })()
 }
 
-/** A finished list's numbers stay on the page only until the person picks another file (UX-48). A running list is never cleared. */
-export function clearFinishedListRun(): void {
-  if (current && !current.running) set(null)
-}
+/** Read now, not at the last render: checking a list writes its journal, so nothing is checked while one runs. */
+export const listRunning = () => Boolean(current?.running)
 
 export const stopListRun = () => {
   stopAfterRow = true

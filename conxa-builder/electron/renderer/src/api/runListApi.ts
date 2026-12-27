@@ -22,6 +22,10 @@ export type ListFile = {
   tidied: { cells: number; examples: { row: number; label: string; from: string; to: string }[] }
   /** Empty lines left out and rows that say the same thing, in plain words (UX-33). */
   notes?: string[]
+  /** Which file this is: row numbers answered about another one must not be used. */
+  sha: string
+  /** Matched fields whose dates or numbers code cannot read for sure. */
+  unclear: Record<string, 'date' | 'number'>
 }
 export type ListProgress = {
   batch_id: string
@@ -51,10 +55,8 @@ export type ListChoices = { skip_rows: number[]; overrides: Record<string, Recor
 const target = (w: MyWorkflow, path: string) => ({ workspace_id: w.workspace_id, skill: w.skill, path })
 
 export const listCutOff = () => cmd<{ lines: string[] }>('list_cut_off')
-export const openList = (w: MyWorkflow, path: string) => cmd<ListFile>('list_open', target(w, path))
-
-/** Asks the Running AI only about fields Conxa could not match for sure; it sees those columns' names and the first three rows. */
-export const suggestColumns = (w: MyWorkflow, path: string) => cmd<{ match: Record<string, string>; how: Record<string, string>; readings: Readings; warnings: Record<string, string>; note: string }>('list_suggest', target(w, path))
+/** `picks`: the columns the person chose, field to column; "" means the field is not in the list. */
+export const openList = (w: MyWorkflow, path: string, picks?: Record<string, string>) => cmd<ListFile>('list_open', { ...target(w, path), match: picks })
 
 export const startList = (w: MyWorkflow, path: string, match: Record<string, string>, readings: Readings, restart: boolean, choices?: ListChoices) =>
   cmd<ListStart>('list_start', { ...target(w, path), match, readings, restart, ...choices })

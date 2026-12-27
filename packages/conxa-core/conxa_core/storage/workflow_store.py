@@ -270,6 +270,7 @@ def set_recording(workflow_id: str, session_id: str) -> Workflow | None:
     workflow.recorded_at = time.time()
     workflow.recording_status = "recorded"
     workflow.variant_session_ids = []  # variants complemented the take that was just replaced
+    workflow.changed_since_approval = workflow.changed_since_approval or workflow.signed_off
     workflow.skill_id = None
     workflow.compile_status = None
     workflow.compile_min_confidence = None
@@ -338,6 +339,7 @@ def invalidate_workflow_test_by_skill(skill_id: str) -> None:
             workflow.last_test_outcome = None
             workflow.last_test_at = None
             workflow.edited_at = now
+            workflow.changed_since_approval = workflow.changed_since_approval or workflow.signed_off
             workflow.signed_off = False
             save_workflow(workflow)
 

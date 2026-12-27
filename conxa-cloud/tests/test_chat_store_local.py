@@ -184,6 +184,23 @@ def test_run_chat_note_is_kept_in_the_chat(monkeypatch):
     rows = [{"name": "forecast", "value": [{"Day": "Mon"}]}]
     app.cmd_run_chat_note({"chat_id": chat["id"], "text": "A finished.", "outputs": rows}, "2")
     assert ts.read_raw(f"chat:{chat['id']}")[-1]["outputs"] == rows
+    steps = [{"key": "0:1", "text": "Open the page", "state": "done"}]
+    app.cmd_run_chat_note({"chat_id": chat["id"], "text": "B finished.", "steps": steps}, "3")
+    assert ts.read_raw(f"chat:{chat['id']}")[-1]["steps"] == steps
+
+
+def test_run_again_from_a_failed_line_stays_in_that_chat_with_the_values_used(monkeypatch):
+    app = _app(monkeypatch, {})
+    from conxa_compile import computer_runtime as cr
+    flow = {"workspace_id": "w", "skill": "s", "name": "Wiki", "inputs": [{"name": "q"}, {"name": "p", "sensitive": True}]}
+    monkeypatch.setattr(cr, "installed_workflows", lambda _dir: [flow])
+    chat = ts.create_chat("Running the wiki check", "run")
+    app.cmd_run_chat_note({"chat_id": chat["id"], "text": "no", "for": "i1", "failed": {"skill": "s"}}, "1")
+    assert ts.read_raw(f"chat:{chat['id']}")[-1]["failed"] == {"skill": "s"}
+    opened = app.cmd_run_chat_open({"workspace_id": "w", "skill": "s", "chat_id": chat["id"], "inputs": {"q": "moon", "p": "x"}}, "2")
+    assert opened["chat_id"] == chat["id"]
+    reply = ts.read_raw(f"chat:{chat['id']}")[-1]["reply"]
+    assert reply["inputs"] == {"q": "moon"} and reply["missing"] == ["p"]
 
 
 def test_a_message_is_kept_when_conxa_closes_before_the_ai_answers(monkeypatch):
@@ -199,3 +216,56 @@ def test_a_message_is_kept_when_conxa_closes_before_the_ai_answers(monkeypatch):
         app.cmd_run_chat({"message": "pay INV-7", "chat_id": chat["id"]}, "1")
     assert [(i["kind"], i["text"]) for i in ts.read_raw(f"chat:{chat['id']}")] == [("user_message", "pay INV-7")]
     assert next(c for c in ts.list_chats() if c["id"] == chat["id"])["title"] != "New chat"
+
+
+GUIDED = [{"workspace_id": "w", "skill": "s", "name": "Raise issue",
+           "inputs": [{"name": "title"}, {"name": "pin", "sensitive": True}]}]
+
+
+def test_a_guided_schedule_is_one_card_that_is_revised_and_keeps_no_secret(monkeypatch):
+    asked: dict = {}
+    app = _app(monkeypatch, asked)
+    from conxa_compile import computer_runtime as cr
+
+    monkeypatch.setattr(cr, "installed_workflows", lambda _d: GUIDED)
+    who = {"workspace_id": "w", "skill": "s"}
+    opened = app.cmd_run_chat_open({**who, "kind": "schedule",
+                                    "answers": {"values": {"title": "T", "pin": "4321", "other": "no"}, "skipped": []}}, "1")
+    thread = f"chat:{opened['chat_id']}"
+    [card] = ts.read_raw(thread)
+    assert (card["card_type"], card["state"], card["id"]) == ("guided_schedule", "open", opened["item_id"])
+    assert card["workflow"] == {**who, "name": "Raise issue"} and card["answers"]["values"] == {"title": "T"}
+    assert "4321" not in (settings.data_dir / "chats").joinpath(f"{opened['chat_id']}.jsonl").read_text(encoding="utf-8")
+    assert not asked
+    # Run or Schedule again uses the same chat.
+    assert app.cmd_run_chat_open(who, "2")["chat_id"] == opened["chat_id"]
+
+    saved = app.cmd_run_guide_save({"chat_id": opened["chat_id"], "card_id": card["card_id"], "state": "done", "result": "Scheduled.",
+                                    "answers": {"values": {"title": "U", "pin": "4321"}, "fixes": {"2": {"title": "V", "pin": "9"}}}}, "3")["item"]
+    assert (saved["card_id"], saved["revision"], saved["state"], saved["result"]) == (card["card_id"], 2, "done", "Scheduled.")
+    assert saved["workflow"] == card["workflow"]
+    assert saved["answers"] == {"values": {"title": "U"}, "fixes": {"2": {"title": "V"}}}
+    with pytest.raises(Exception) as unknown:
+        app.cmd_run_guide_save({"chat_id": opened["chat_id"], "card_id": "cd_nope", "state": "open"}, "4")
+    assert getattr(unknown.value, "code", "") == "card_not_found"
+    with pytest.raises(Exception) as bad:
+        app.cmd_run_guide_save({"chat_id": opened["chat_id"], "card_id": card["card_id"], "state": "gone"}, "5")
+    assert getattr(bad.value, "code", "") == "invalid_input"
+
+
+def test_a_schedule_with_no_workflow_picks_one_later_and_a_list_needs_one(monkeypatch):
+    app = _app(monkeypatch, {})
+    from conxa_compile import computer_runtime as cr
+
+    monkeypatch.setattr(cr, "installed_workflows", lambda _d: GUIDED)
+    first = app.cmd_run_chat_open({"kind": "schedule"}, "1")
+    assert app.cmd_run_chat_open({"kind": "schedule"}, "2")["chat_id"] == first["chat_id"]
+    assert [c["title"] for c in ts.list_chats()] == ["New schedule"]
+    card = ts.read_raw(f"chat:{first['chat_id']}")[0]
+    assert card["workflow"] is None
+    saved = app.cmd_run_guide_save({"chat_id": first["chat_id"], "card_id": card["card_id"], "state": "open",
+                                    "workflow": {"workspace_id": "w", "skill": "s"}, "answers": {"values": {}}}, "3")["item"]
+    assert saved["workflow"] == {"workspace_id": "w", "skill": "s", "name": "Raise issue"}
+    with pytest.raises(Exception) as none:
+        app.cmd_run_chat_open({"kind": "list"}, "4")
+    assert getattr(none.value, "code", "") == "not_available"

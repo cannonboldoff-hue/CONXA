@@ -132,6 +132,8 @@ class Workflow(BaseModel):
     # runs/{last_test_run_id}/_evidence/ even after a fresh Studio launch.
     last_test_run_id: str | None = None
     signed_off: bool = False
+    # Approved and then changed: the next test or approve opens the next version of its chat (chat_versions.py).
+    changed_since_approval: bool = False
     # Confidence summary from the most recent compile's compile_report (see
     # conxa_compile/compiler/build.py::_build_compile_report). None until compiled.
     compile_status: Literal["ok", "review_needed", "failed"] | None = None

@@ -53,6 +53,8 @@ type Store = {
   cancel: (threadId: string) => Promise<void>
   /** Backend events (see useCompileEventBridge). */
   onItem: (threadId: string, item: ThreadItem) => void
+  /** The thread was rewritten on disk: drop what is held and load it again. */
+  reset: (threadId: string) => void
   onDelta: (threadId: string, turnId: string, text: string) => void
   onTurn: (threadId: string, turnId: string, status: string) => void
   setLifecycle: (threadId: string, lifecycle: Lifecycle) => void
@@ -160,6 +162,10 @@ export const useThreadStore = create<Store>((set, get) => ({
   },
 
   onItem: (threadId, item) => patch(set, threadId, (t) => ({ items: upsertItem(t.items, item) })),
+  reset: (threadId) => {
+    patch(set, threadId, { items: [], hasMore: false, cursor: null, loaded: false })
+    void get().load(threadId)
+  },
   onDelta: (threadId, turnId, text) => patch(set, threadId, (t) => ({ streaming: applyDelta(t.streaming, turnId, text) })),
   // A turn the backend starts itself (no send() waiting on it) is only ever ended by this event.
   onTurn: (threadId, turnId, status) =>

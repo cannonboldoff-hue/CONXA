@@ -1,0 +1,916 @@
+{
+  "steps": [
+    {
+      "step_id": 2,
+      "intent": "focus_full_name",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"contact-name\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Full name"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Full name Email Company Save customer"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New customer Full name Email Company Save customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 3,
+      "intent": "enter_full_name_value",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"contact-name\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Full name"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Full name Email Company Save customer"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New customer Full name Email Company Save customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 4,
+      "intent": "focus_email",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"contact-email\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Email"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Full name Email Company Save customer"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New customer Full name Email Company Save customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 5,
+      "intent": "enter_email_value",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"contact-email\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Email"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Full name Email Company Save customer"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New customer Full name Email Company Save customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 6,
+      "intent": "focus_company",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"contact-company\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Company"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Full name Email Company Save customer"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New customer Full name Email Company Save customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 7,
+      "intent": "enter_company_value",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"contact-company\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Company"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Full name Email Company Save customer"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New customer Full name Email Company Save customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 8,
+      "intent": "activate_control_save_customer",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "save customer",
+          "priority": 2
+        },
+        {
+          "text": "label:full name",
+          "priority": 1
+        },
+        {
+          "text": "label:email",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"contact-save\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Full name Email Company Save customer"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New customer Full name Email Company Save customer"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "label:Full name",
+          "label:Email",
+          "label:Company"
+        ],
+        "index_in_parent": 3
+      }
+    },
+    {
+      "step_id": 9,
+      "intent": "activate_control_open_a_deal",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "open a deal",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"open-deal-C100\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "td",
+            "classes": [
+              "border-b",
+              "text-sm"
+            ]
+          },
+          {
+            "tag": "tr"
+          },
+          {
+            "tag": "tbody"
+          },
+          {
+            "tag": "table",
+            "classes": [
+              "w-full",
+              "border",
+              "bg-white"
+            ]
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ]
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ]
+          }
+        ],
+        "parent": "td",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 10,
+      "intent": "activate_control_add_to_quote",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "add to quote",
+          "priority": 2
+        },
+        {
+          "text": "label:product starter plan team plan onboardin",
+          "priority": 1
+        },
+        {
+          "text": "label:how many",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"deal-add\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-end"
+            ],
+            "text": "Product Starter plan Team plan Onboarding session Priority s"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Product Starter plan Team plan Onboarding session Priority s"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Deal for Product Starter plan Team plan Onboarding session P"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "label:Product Starter plan Team plan Onboardin",
+          "label:How many"
+        ],
+        "index_in_parent": 2
+      }
+    },
+    {
+      "step_id": 11,
+      "intent": "choose_quote_product",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "starter plan team plan onboarding session priority support",
+          "priority": 2
+        },
+        {
+          "text": "starter plan team plan onboarding session priority suppo",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"deal-product\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "text": "Starter plan Team plan Onboarding session Priority support"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Product Starter plan Team plan Onboarding session Priority s"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-end"
+            ],
+            "text": "Product Starter plan Team plan Onboarding session Priority s"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Product Starter plan Team plan Onboarding session Priority s"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Deal for Product Starter plan Team plan Onboarding session P"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 12,
+      "intent": "activate_control_add_to_quote",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "add to quote",
+          "priority": 2
+        },
+        {
+          "text": "label:product starter plan team plan onboardin",
+          "priority": 1
+        },
+        {
+          "text": "label:how many",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"deal-add\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-end"
+            ],
+            "text": "Product Starter plan Team plan Onboarding session Priority s"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm"
+            ],
+            "text": "Product Starter plan Team plan Onboarding session Priority s"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Deal for Product Starter plan Team plan Onboarding session P"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "label:Product Starter plan Team plan Onboardin",
+          "label:How many"
+        ],
+        "index_in_parent": 2
+      }
+    },
+    {
+      "step_id": 13,
+      "intent": "activate_control_send_quote",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "send quote",
+          "priority": 2
+        },
+        {
+          "text": "h1:deal for maria lopez",
+          "priority": 1
+        },
+        {
+          "text": "div:product starter plan team plan onboardin",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"send-quote\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Deal for Product Starter plan Team plan Onboarding session P"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "main",
+        "siblings": [
+          "h1:Deal for Maria Lopez",
+          "div:Product Starter plan Team plan Onboardin"
+        ],
+        "index_in_parent": 2
+      }
+    },
+    {
+      "step_id": 14,
+      "intent": "activate_control_yes__send_it",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "yes, send it",
+          "priority": 2
+        },
+        {
+          "text": "button:not yet",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"send-quote-yes\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex"
+            ],
+            "text": "Yes, send it Not yet"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-md"
+            ],
+            "text": "Send this quote to ? The customer will see it right away. Ye"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Deal for Product Starter plan Team plan Onboarding session P"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "button:Not yet"
+        ],
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 15,
+      "intent": "set_deal_stage_won",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "quoted won",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"deal-stage\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "text": "Quoted Won"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Deal stage Quoted Won"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-end"
+            ],
+            "text": "Quote sent. Deal stage Quoted Won"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Deal for Product Starter plan Team plan Onboarding session P"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    }
+  ]
+}

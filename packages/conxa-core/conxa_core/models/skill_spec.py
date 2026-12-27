@@ -286,6 +286,8 @@ class EntityBinding(BaseModel):
     # value. "contains": the row's own words hold the value (a suggestion list item "Amelia Brown" for the typed
     # "Amelia"). A "contains" binding is the person's act: it is inert until `confirmed` (conversation/clarify.py
     # "pick_match"), because it replaces "this exact text" with "whatever matches what was typed".
+    # "reads": the container is a result's title, and it must read the identifier and nothing more
+    # (compiler/first_row.py::titled_pick).
     match: str = "whole"
     # [contract] The matched row IS the element to act on (a suggestion list item), not a container to look inside.
     self_target: bool = False

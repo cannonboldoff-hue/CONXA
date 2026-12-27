@@ -52,6 +52,13 @@ def _take_lock(log_id: str) -> str:
         _WAIT_TURN.release()
 
 
+def _is_practice(workspace_id: Any) -> bool:
+    """By workspace, never by name: a company workflow may share a practice workflow's slug."""
+    from conxa_compile.practice import installed as practice
+
+    return workspace_id == practice.WORKSPACE
+
+
 _ARRIVAL_CRON = "*/5 * * * *"
 _ROW_WAIT_S = 600
 # log_id -> the engine's run id and a way to stop it, for the run this computer is showing now.
@@ -84,6 +91,7 @@ class MyWorkflowsMixin:
         """The installed list. ``refresh`` signs this computer in and downloads first."""
         from conxa_compile import computer_runtime as cr
         from conxa_compile import notices, own_copies
+        from conxa_compile.practice import installed as practice
 
         problem = ""
         try:
@@ -113,7 +121,7 @@ class MyWorkflowsMixin:
         # to compare with: remembering that list would ring for every workflow the download brings.
         if not problem and (payload.get("refresh") or notices.seen_before()):
             mine = own_copies.skills()  # your own approval is not news
-            self._note_arrivals([f for f in flows if f["skill"] not in mine])
+            self._note_arrivals([f for f in flows if f["skill"] not in mine and f["workspace_id"] != practice.WORKSPACE])
         return {"workflows": flows, "problem": problem}
 
     def _note_arrivals(self, flows: list[dict[str, Any]]) -> None:
@@ -126,6 +134,12 @@ class MyWorkflowsMixin:
             return
         if notices.list_()["unread"] != before and getattr(self, "_notify", None):
             _emit_event(None, phase="notice", notice=notices.public(notices.list_()["notices"][0]))
+
+    def cmd_practice_install(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """The guide for people who only run: put the four shipped practice workflows on this computer."""
+        from conxa_compile.practice import installed as practice
+
+        return {"skills": practice.install_ready(str(payload.get("web_origin") or ""))}
 
     def cmd_my_workflow_run(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile import computer_runtime as cr
@@ -155,14 +169,14 @@ class MyWorkflowsMixin:
             found = next((w for w in cr.installed_workflows(conxa_dir)
                           if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
             if found is None:
-                self._audit_run("run_finished", skill=skill, result="failed", reason="not_available", kind="not_available")
+                self._audit_run("run_finished", workspace=workspace_id, skill=skill, result="failed", reason="not_available", kind="not_available")
                 raise _CommandError("not_available", "This workflow is no longer shared with you. Press Refresh.")
             if payload.get("auto") and found.get("ask_first") is not False:
                 # "Auto approve" judged the version it saw; this one may be newer. The person presses for it.
                 raise _CommandError("needs_press", f"{found['name']} can do something that cannot be undone, so press Run now yourself.")
             started = time.time()
             if answer is None:  # an answer to a question continues a run that already started
-                self._audit_run("run_started", skill=skill, trigger="chat" if log_id else "manual")
+                self._audit_run("run_started", workspace=workspace_id, skill=skill, trigger="chat" if log_id else "manual")
             result = {"ok": False, "message": "This run could not be followed to its end."}
             cr.mark_started(cr.home(), {"at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"]})
             if log_id:
@@ -202,10 +216,10 @@ class MyWorkflowsMixin:
             skip = _ASKED_SKIPS.pop((workspace_id, skill, answer[0]), None) if answer else None
             if (result.get("ask") or {}).get("skip_step"):
                 _ASKED_SKIPS[(workspace_id, skill, result["ask"]["step_index"])] = result["ask"]["skip_step"]
-            if skip and answer[1] == "skip" and (result.get("ok") or "ask" in result) and self._send_skipped_step(skill, skip):
+            if skip and answer[1] == "skip" and (result.get("ok") or "ask" in result) and self._send_skipped_step(skill, skip, workspace_id=workspace_id):
                 result = {**result, "popup_sent": True}
             # Sent only when the run got past the popup: it finished, or went on to ask something else.
-            if asked and often != "once" and (result.get("ok") or "ask" in result) and self._send_popup_answer(skill, asked, answer[1], fills, often):
+            if asked and often != "once" and (result.get("ok") or "ask" in result) and self._send_popup_answer(skill, asked, answer[1], fills, often, workspace_id=workspace_id):
                 result = {**result, "popup_sent": True}
             sent, not_kept = self._keep_done_by_hand(data_dir, bool(result.get("ok") or "ask" in result))
             if sent:
@@ -216,7 +230,7 @@ class MyWorkflowsMixin:
         except (cr.ComputerRuntimeError, RuntimeToolError) as exc:
             self._end_log(sink, log_id, rid, {"ok": False})
             # A run that could not even start still leaves one line for the admin (BUG-01).
-            self._audit_run("run_finished", skill=skill, result="failed", reason="could_not_start", kind="could_not_start")
+            self._audit_run("run_finished", workspace=workspace_id, skill=skill, result="failed", reason="could_not_start", kind="could_not_start")
             raise _CommandError("run_failed", str(exc)) from exc
         finally:
             _ACTIVE.pop(log_id, None)
@@ -231,6 +245,8 @@ class MyWorkflowsMixin:
 
         sent, not_kept = False, ""
         for made in learned_steps.take_pending(data_dir):
+            if _is_practice(made.get("workspace_id")):
+                continue
             if made["entry"] is None:
                 not_kept = "What you did by hand can't be remembered, so Conxa asks again next time."
             entry = shareable({k: v for k, v in made["entry"].items() if k != "version"}) if went_on and made["entry"] else None
@@ -244,9 +260,11 @@ class MyWorkflowsMixin:
         return sent, not_kept
 
     def _send_popup_answer(self, skill: str, signature: dict[str, Any], choice: str, fills: dict[str, str] | None,
-                           often: str | None = None) -> bool:
+                           often: str | None = None, *, workspace_id: str = "") -> bool:
         """Send a popup answer to the admin as a waiting version; true when it is now waiting. Best effort: the answer
         already works on this computer."""
+        if _is_practice(workspace_id):
+            return False
         from conxa_core.popup_answers import may_replay
 
         if not may_replay(signature, choice):
@@ -259,8 +277,10 @@ class MyWorkflowsMixin:
             return False
         return reply.get("status") == "waiting_for_admin"
 
-    def _send_skipped_step(self, skill: str, step: dict[str, Any]) -> bool:
+    def _send_skipped_step(self, skill: str, step: dict[str, Any], *, workspace_id: str = "") -> bool:
         """Send "skip this step when it isn't there" to the admin as a waiting version. Best effort, like a popup answer."""
+        if _is_practice(workspace_id):
+            return False
         try:
             reply = self._cloud_json("/api/v1/workflows/v2/skippable-steps", method="POST",
                                      body={"skill_slug": skill, "step_key": step.get("step_key"), "name": step.get("name")})
@@ -286,7 +306,9 @@ class MyWorkflowsMixin:
                         line={"step": -1, "text": text, "state": row_state, "ts": int(time.time() * 1000)})
         return note
 
-    def _audit_run(self, event: str, /, **fields: Any) -> None:
+    def _audit_run(self, event: str, /, *, workspace: str = "", **fields: Any) -> None:
+        if _is_practice(workspace):   # a practice run never reaches the cloud
+            return
         audit = getattr(self, "_audit", None)  # a bare mixin (tests) has none
         if audit:
             audit(event, **fields)
@@ -314,7 +336,7 @@ class MyWorkflowsMixin:
         if run_kind == "stopped_by_person":
             event = "run_stopped"   # the person's own Stop is not a failure
         # An empty kind is left out so the audit page never shows a blank "kind:"; a failure always says why in a code.
-        self._audit_run(event, skill=skill, **({"run_id": run_id} if run_id and event != "run_paused" else {}),
+        self._audit_run(event, workspace=workspace_id, skill=skill, **({"run_id": run_id} if run_id and event != "run_paused" else {}),
                         **({"kind": run_kind} if run_kind else {}),
                         result="paused" if "ask" in result else "ok" if result.get("ok") else "failed",
                         **({"reason": "decision"} if "ask" in result else
@@ -372,7 +394,7 @@ class MyWorkflowsMixin:
 
         cut = cr.settle_interrupted(cr.home())
         if cut:   # the audit trail has its start line; this is its end (PA-13)
-            self._audit_run("run_finished", skill=cut["skill"], result="failed", reason="interrupted", kind="interrupted")
+            self._audit_run("run_finished", workspace=cut.get("workspace_id") or "", skill=cut["skill"], result="failed", reason="interrupted", kind="interrupted")
         return cr.waiting_history(cr.home())
 
     # ── chat on the Running AI (conxa_compile/run_chat.py) ───────────────
@@ -412,6 +434,7 @@ class MyWorkflowsMixin:
         app's own "auto approve" switch. Attached files are never part of what the model is sent here."""
         from conxa_compile import computer_runtime as cr
         from conxa_compile import run_chat, run_files
+        from conxa_compile.practice import installed as practice
         from services.llm_proxy_client import CloudUnreachable, plain_ai_error
 
         message = str(payload.get("message") or "").strip()
@@ -424,25 +447,37 @@ class MyWorkflowsMixin:
         if not flows:
             answered({"tool": "list"})
             return {"reply": {"tool": "list"}, "goes_to": goes_to}
-        try:
-            answer = self._ask_running_ai(run_chat.payload(message, flows, self._run_history()))
-        except CloudUnreachable as exc:
-            said = plain_ai_error(exc)
-            answered(None, said)  # the thread says it too, not only a pop-up
-            raise _CommandError("ai_unavailable", said) from exc
-        except RuntimeError as exc:   # out of allowance, or the plan does not include it
-            said = "The AI could not be used just now. The forms below still work."
-            answered(None, said)
-            raise _CommandError("ai_unavailable", said) from exc
-        # A name said exactly is never "I did not catch" (BUG-22) and never another workflow (EZ-94).
-        reply = run_chat.named_wins(run_chat.read(answer, flows), message, flows)
-        # A chat opened for one workflow ("Run" in My workflows) knows which one "run this" means (T-BUG-40).
-        if reply["tool"] == "help" and (mine := self._chat_workflow(payload.get("chat_id"), flows)) is not None \
-                and run_chat.asks_to_run(message):
-            reply = run_chat.read({"tool": "run", "workflow": mine + 1}, flows)
-            reply["overrode"] = True   # "don't run this" reads as "this" too, so it waits for a press
-        reply = run_chat.once_if_asked(reply, message)
-        reply = run_chat.follow_line(reply, message, flows)   # "run A, then B": code sees every named step (BUG-46)
+        # A practice workflow named in the message is answered by code: no model is asked about it, and it is never part
+        # of what the model is sent about any other message.
+        real = [f for f in flows if f["workspace_id"] != practice.WORKSPACE]
+        said = run_chat.match_name(message, flows, running=True)
+        if said is not None and flows[said]["workspace_id"] == practice.WORKSPACE:
+            values = (practice.flows().get(flows[said]["skill"]) or {}).get("values") or {}
+            reply = run_chat.read({"tool": "run", "workflow": said + 1, "inputs": values}, flows)
+            reply["overrode"] = True   # the person presses Run now themselves
+        elif not real:
+            reply = {"tool": "help"}
+        else:
+            try:
+                history = [r for r in self._run_history() if r.get("workspace_id") != practice.WORKSPACE]
+                answer = self._ask_running_ai(run_chat.payload(message, real, history))
+            except CloudUnreachable as exc:
+                said = plain_ai_error(exc)
+                answered(None, said)  # the thread says it too, not only a pop-up
+                raise _CommandError("ai_unavailable", said) from exc
+            except RuntimeError as exc:   # out of allowance, or the plan does not include it
+                said = "The AI could not be used just now. The forms below still work."
+                answered(None, said)
+                raise _CommandError("ai_unavailable", said) from exc
+            # A name said exactly is never "I did not catch" (BUG-22) and never another workflow (EZ-94).
+            reply = run_chat.named_wins(run_chat.read(answer, real), message, real)
+            # A chat opened for one workflow ("Run" in My workflows) knows which one "run this" means (T-BUG-40).
+            if reply["tool"] == "help" and (mine := self._chat_workflow(payload.get("chat_id"), real)) is not None \
+                    and run_chat.asks_to_run(message):
+                reply = run_chat.read({"tool": "run", "workflow": mine + 1}, real)
+                reply["overrode"] = True   # "don't run this" reads as "this" too, so it waits for a press
+            reply = run_chat.once_if_asked(reply, message)
+            reply = run_chat.follow_line(reply, message, real)   # "run A, then B": code sees every named step (BUG-46)
         files = _attached(payload.get("files"))
         for one in (reply["runs"] if reply["tool"] == "run_many" else [reply] if reply["tool"] == "run" else []):
             if cut := run_chat.cut_values(message, one.get("inputs") or {}):
@@ -464,7 +499,8 @@ class MyWorkflowsMixin:
                 reply["missing"] = [n for n in reply["missing"] if n not in reply["inputs"]]
                 if reply["files"].get("read"):
                     reply["files"]["goes_to"] = "your company's AI" if self._running_ai() is not None else "Conxa's AI"
-        return {"reply": reply, "goes_to": goes_to, "item_id": answered(reply)}
+        asks_model = bool(real) and reply.get("workspace_id") != practice.WORKSPACE
+        return {"reply": reply, "goes_to": goes_to, "item_id": answered(reply, title=asks_model)}
 
     def _chat_workflow(self, chat_id: Any, flows: list[dict[str, Any]]) -> int | None:
         from conxa_compile.conversation import thread_store as ts
@@ -483,31 +519,67 @@ class MyWorkflowsMixin:
             extra: dict[str, Any] = {"for": str(payload["for"])} if payload.get("for") else {}
             if isinstance(payload.get("outputs"), list) and payload["outputs"]:
                 extra["outputs"] = payload["outputs"]   # what the run read, drawn as a table; stays on this computer
+            if isinstance(payload.get("steps"), list) and payload["steps"]:
+                extra["steps"] = payload["steps"]   # the run's step list, kept under its line
+            if isinstance(payload.get("failed"), dict):
+                extra["failed"] = payload["failed"]   # Run again and Report on the line; no password values (renderer)
             ts.append(thread, "assistant_message", text=text, **extra)
         return {}
 
     def cmd_run_chat_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Run pressed in My workflows: a new chat holding that workflow's input card. No model is asked."""
+        """Run, Schedule or Run from list pressed: the workflow's chat gets that input card, or (``kind`` "schedule" or
+        "list") a guided conversation that asks one thing at a time. A schedule may start with no workflow. No model is
+        asked."""
         from conxa_compile import computer_runtime as cr
         from conxa_compile.conversation import thread_store as ts
 
+        kind = payload.get("kind") if payload.get("kind") in _GUIDES else "run"
         flow = next((f for f in cr.installed_workflows(cr.home() / ".conxa")
                      if f["workspace_id"] == payload.get("workspace_id") and f["skill"] == payload.get("skill")), None)
-        if flow is None:
+        if flow is None and not (kind == "schedule" and not payload.get("skill")):
             raise _CommandError("not_available", "This workflow is no longer shared with you.")
+        title = flow["name"] if flow else "New schedule"
         # One chat per workflow: Run again adds a fresh request to it (the older one expires) instead of a new
         # chat with the same name every time.
-        chat = next((c for c in ts.list_chats() if c.get("mode") == "run" and c.get("title") == flow["name"][:80]), None)
+        # "Run again" on a chat line stays in that chat, whatever it is titled, and keeps the values it used.
+        chat = next((c for c in ts.list_chats() if c.get("id") == payload.get("chat_id")), None) or next(
+            (c for c in ts.list_chats() if c.get("mode") == "run" and c.get("title") == title[:80]), None)
         if chat is None:
-            chat = ts.create_chat(flow["name"], "run")
+            chat = ts.create_chat(title, "run")
         else:
             ts.touch_chat(chat["id"])
+        if kind != "run":
+            card = ts.append_card(f"chat:{chat['id']}", _GUIDES[kind], "open", workflow=_guide_flow(flow),
+                                  answers=_guide_answers(payload.get("answers"), flow))
+            return {"chat_id": chat["id"], "item_id": card["id"]}
+        given = payload.get("inputs") if isinstance(payload.get("inputs"), dict) else {}
+        values = {i["name"]: str(given[i["name"]]) for i in flow["inputs"] if given.get(i["name"]) and not i.get("sensitive")}
         item = ts.append(f"chat:{chat['id']}", "assistant_message", text="", reply={
             "tool": "run", "workspace_id": flow["workspace_id"], "skill": flow["skill"], "name": flow["name"],
-            "inputs": {}, "missing": [i["name"] for i in flow["inputs"] if not i.get("optional")],
+            "inputs": values, "missing": [i["name"] for i in flow["inputs"] if not i.get("optional") and i["name"] not in values],
             "ask_first": flow.get("ask_first", True),
         })
         return {"chat_id": chat["id"], "item_id": item["id"]}   # the screen starts this request and no other (MD-46)
+
+    def cmd_run_guide_save(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        """The person's answers so far in a guided conversation (schedule, list), kept in the chat on this computer. No model."""
+        from conxa_compile import computer_runtime as cr
+        from conxa_compile.conversation import thread_store as ts
+
+        thread = f"chat:{_safe_id(payload.get('chat_id'), 'chat_id')}"
+        card = ts.get_card(thread, str(payload.get("card_id") or ""))
+        if card is None or card.get("card_type") not in _GUIDES.values():
+            raise _CommandError("card_not_found", "That conversation is no longer here.")
+        state = payload.get("state")
+        if state not in ("open", "running", "done", "closed"):
+            raise _CommandError("invalid_input", "That answer could not be saved.")
+        named = payload["workflow"] if isinstance(payload.get("workflow"), dict) else card.get("workflow") or {}
+        flow = next((f for f in cr.installed_workflows(cr.home() / ".conxa")
+                     if f["workspace_id"] == named.get("workspace_id") and f["skill"] == named.get("skill")), None)
+        item = ts.revise_card(thread, card["card_id"], state=state, workflow=_guide_flow(flow) or card.get("workflow"),
+                              answers=_guide_answers(payload.get("answers"), flow),
+                              result=str(payload.get("result") or "")[:500])
+        return {"item": item}
 
     def cmd_run_files_read(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Read up to three attached files for form values. Called only on the person's press or their switch."""
@@ -543,7 +615,7 @@ class MyWorkflowsMixin:
         before: history is for the person, not the AI."""
         from conxa_compile.conversation import thread_store as ts
 
-        def unsaved(reply: dict[str, Any] | None = None, text: str = "") -> None:
+        def unsaved(reply: dict[str, Any] | None = None, text: str = "", title: bool = True) -> None:
             return None
 
         if not chat_id:
@@ -560,13 +632,13 @@ class MyWorkflowsMixin:
         except (ValueError, OSError):
             return unsaved  # history is a convenience; the reply still goes back
 
-        def answered(reply: dict[str, Any] | None = None, text: str = "") -> str | None:
+        def answered(reply: dict[str, Any] | None = None, text: str = "", title: bool = True) -> str | None:
             item_id = None
             try:
                 item = ts.append(thread, "assistant_message", text=text, **({"reply": reply} if reply is not None else {}))
                 item_id = item["id"]
                 ts.touch_chat(chat_id)
-                if first and chat.get("mode") == "run" and not chat.get("title_locked"):
+                if title and first and chat.get("mode") == "run" and not chat.get("title_locked"):
                     threading.Thread(target=self._auto_title, args=(chat_id, message), daemon=True).start()
             except (ValueError, OSError):
                 pass
@@ -616,7 +688,7 @@ class MyWorkflowsMixin:
             raise _CommandError("schedule_failed", str(exc)) from exc
         finally:
             _LOCK.release()
-        self._audit_run("schedule_created", skill=skill)
+        self._audit_run("schedule_created", workspace=workspace_id, skill=skill)
         out = {"when": run_chat.when(cron)}
         if not started:
             out["problem"] = "Saved, but the part of Conxa that starts it on time did not start. Press Refresh."
@@ -686,7 +758,7 @@ class MyWorkflowsMixin:
         minutes = int((time.time() - since) // 60)
         if minutes >= 60 and key not in self._WAIT_REPORTED:
             self._WAIT_REPORTED.add(key)  # shortcut: per process, so a restart can tell the cloud once more
-            self._audit_run("run_waiting", schedule_id=row["id"], skill=str(raw.get("slug") or ""),
+            self._audit_run("run_waiting", workspace=str(raw.get("workspace_id") or ""), schedule_id=row["id"], skill=str(raw.get("slug") or ""),
                             trigger="scheduled", reason="sign_in", minutes=minutes)
 
     def cmd_my_schedule_pause(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
@@ -768,20 +840,38 @@ class MyWorkflowsMixin:
         flow, headers, rows = self._list_target(payload)
         saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
         match, how, known = list_match.code_match(headers, rows, flow["inputs"], saved)
+        # What the person picked in the conversation wins; "" means the field is not in the list.
+        picks = payload.get("match") if isinstance(payload.get("match"), dict) else {}
+        for name in [f["name"] for f in flow["inputs"] if f["name"] in picks]:
+            column = picks[name]
+            if column == "":
+                match.pop(name, None), how.pop(name, None)
+            elif column in headers:
+                for other in [f for f, c in match.items() if c == column and f != name and how.get(f) in ("similar", "values")]:
+                    del match[other], how[other]   # a guess gives way to the person's own pick
+                match[name], how[name] = column, "saved"
         # How a file writes its dates is decided from that file and the recording, never from an earlier file (BUG-53).
         saved_readings = {f: r for f, r in (saved.get("readings") or {}).items() if r.get("kind") != "date"}
-        readings = saved_readings if known else {f: r for f, r in saved_readings.items() if f in match and saved.get("match", {}).get(f) == match[f]}
-        return {"headers": headers, "rows": len(rows), "lines": run_list.line_numbers(Path(str(payload.get("path") or ""))),
+        # A saved reading never follows its field to another column.
+        readings = {f: r for f, r in saved_readings.items() if f in match and saved.get("match", {}).get(f) == match[f]}
+        # Dates and numbers the code is sure about, unless the person already confirmed them for this file.
+        readings = {**run_list.guess_readings(rows, match, flow["inputs"]), **readings}
+        path = Path(str(payload.get("path") or ""))
+        try:
+            sha = run_list._sha(path)   # row numbers belong to this very file
+        except run_list.ListError as exc:
+            raise _CommandError("list_problem", str(exc)) from exc
+        return {"headers": headers, "rows": len(rows), "lines": run_list.line_numbers(path), "sha": sha,
                 "sample": rows[:3], "match": match,
                 "matched_by": "saved" if known else "names",
                 # "saved", "name" (sure), or "similar" / "values" (a guess the person should look at).
                 "how": how,
                 "warnings": list_match.warnings(rows, match, flow["inputs"]),
-                # Dates and numbers the code is sure about, unless the person already confirmed them for this file.
-                "readings": {**run_list.guess_readings(rows, match, flow["inputs"]), **readings},
+                "readings": readings,
+                "unclear": run_list.unclear(rows, match, flow["inputs"], readings),
                 # What was tidied (spaces, letter case of codes), so the person can see it was only that.
                 "tidied": run_list.tidied(rows, match, flow["inputs"]),
-                "notes": run_list.heads_up(Path(str(payload.get("path") or "")), rows, match)}
+                "notes": run_list.heads_up(path, rows, match)}
 
     def cmd_list_suggest(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The person asked the Running AI which column is which. It is asked only about the fields code could not
@@ -961,7 +1051,7 @@ class MyWorkflowsMixin:
                 if checked != found.get("steps_sha"):   # a newer version came in between the check, or two rows
                     return {"ok": False, "kind": "workflow_changed", "not_started": True}
                 # A row is a run like any other: the admin sees it start, and it shows under Recent runs.
-                self._audit_run("run_started", skill=skill, trigger="list")
+                self._audit_run("run_started", workspace=workspace_id, skill=skill, trigger="list")
                 started = time.time()
                 result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list",
                                          approved=bool(payload.get("approved")), steps_sha=checked,
@@ -988,6 +1078,23 @@ class MyWorkflowsMixin:
 
 
 _MATCHES = "list-matches.json"
+_GUIDES = {"schedule": "guided_schedule", "list": "guided_list"}
+
+
+def _guide_flow(flow: dict[str, Any] | None) -> dict[str, str] | None:
+    return {k: flow[k] for k in ("workspace_id", "skill", "name")} if flow else None
+
+
+def _guide_answers(raw: Any, flow: dict[str, Any] | None) -> dict[str, Any]:
+    """The person's picks as they may be kept in the chat: typed values only for this workflow's own fields, never a secret one."""
+    answers = dict(raw) if isinstance(raw, dict) else {}
+    plain = {i["name"] for i in (flow or {}).get("inputs") or [] if not i.get("sensitive")}
+    if isinstance(answers.get("values"), dict):
+        answers["values"] = {k: str(v) for k, v in answers["values"].items() if k in plain and v}
+    if isinstance(answers.get("fixes"), dict):
+        answers["fixes"] = {row: {k: str(v) for k, v in f.items() if k in plain}
+                            for row, f in answers["fixes"].items() if isinstance(f, dict)}
+    return answers
 
 
 def _attached(raw: Any) -> list[str]:

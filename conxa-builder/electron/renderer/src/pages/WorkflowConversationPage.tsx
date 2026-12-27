@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { flowBegin, getLifecycle } from '@/api/conversationApi'
@@ -17,7 +17,7 @@ import { useShellData } from '@/hooks/useShellData'
  * onward).
  */
 export function WorkflowConversationPage() {
-  const { workflowId } = useParams<{ workflowId: string }>()
+  const { workflowId, version } = useParams<{ workflowId: string; version?: string }>()
   const { workflowsById, loading } = useShellData()
   const w = workflowId ? workflowsById.get(workflowId) : undefined
   const location = useLocation()
@@ -65,6 +65,26 @@ export function WorkflowConversationPage() {
   }
 
   const { workflow, group, kind, note } = w
+
+  if (version) {
+    return (
+      <>
+        <PageHeader
+          title={`${workflow.name} · Version ${version}`}
+          description={
+            <>
+              Read only. <Link className="underline" to={`/w/${workflow.id}`}>Open the current version</Link> to change anything.
+            </>
+          }
+        />
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="min-h-0 flex-1">
+            <Conversation key={`${workflow.id}.v${version}`} threadId={`ver:${workflow.id}.v${version}`} readOnly />
+          </div>
+        </div>
+      </>
+    )
+  }
 
   return (
     <>

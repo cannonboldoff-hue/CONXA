@@ -1,0 +1,610 @@
+{
+  "steps": [
+    {
+      "step_id": 2,
+      "intent": "select_order_month",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "all months september 2026 october 2026",
+          "priority": 2
+        },
+        {
+          "text": "select:any status paid unpaid",
+          "priority": 1
+        },
+        {
+          "text": "button:download report",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"orders-month\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "flex-wrap",
+              "items-center"
+            ],
+            "text": "All months September October Any status Paid Unpaid Download"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Orders All months September October Any status Paid Unpaid D"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "select:Any status Paid Unpaid",
+          "button:Download report",
+          "button:Create invoice"
+        ],
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 3,
+      "intent": "activate_control_download_report",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "download report",
+          "priority": 2
+        },
+        {
+          "text": "select:all months september 2026 october 2026",
+          "priority": 1
+        },
+        {
+          "text": "select:any status paid unpaid",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"orders-export\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "flex-wrap",
+              "items-center"
+            ],
+            "text": "All months September October Any status Paid Unpaid Download"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Orders All months September October Any status Paid Unpaid D"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "select:All months September 2026 October 2026",
+          "select:Any status Paid Unpaid",
+          "button:Create invoice"
+        ],
+        "index_in_parent": 2
+      }
+    },
+    {
+      "step_id": 5,
+      "intent": "tick_order_o_1002_checkbox",
+      "target": {
+        "text": "",
+        "role": "checkbox"
+      },
+      "anchors": [
+        {
+          "text": "select o-1002",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "checkbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"pick-O-1002\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "td",
+            "classes": [
+              "border-b",
+              "text-sm"
+            ]
+          },
+          {
+            "tag": "tr",
+            "text": "North Peak Unpaid"
+          },
+          {
+            "tag": "tbody",
+            "text": "Harbor Cafe Paid North Peak Unpaid Sakura Home Unpaid"
+          },
+          {
+            "tag": "table",
+            "classes": [
+              "w-full",
+              "border",
+              "bg-white"
+            ],
+            "text": "Order Customer Date Amount Status Harbor Cafe Paid North Pea"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Orders All months September October Any status Paid Unpaid D"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "td",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 6,
+      "intent": "tick_order_o_1003_checkbox",
+      "target": {
+        "text": "",
+        "role": "checkbox"
+      },
+      "anchors": [
+        {
+          "text": "select o-1003",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "checkbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"pick-O-1003\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "td",
+            "classes": [
+              "border-b",
+              "text-sm"
+            ]
+          },
+          {
+            "tag": "tr",
+            "text": "Sakura Home Unpaid"
+          },
+          {
+            "tag": "tbody",
+            "text": "Harbor Cafe Paid North Peak Unpaid Sakura Home Unpaid"
+          },
+          {
+            "tag": "table",
+            "classes": [
+              "w-full",
+              "border",
+              "bg-white"
+            ],
+            "text": "Order Customer Date Amount Status Harbor Cafe Paid North Pea"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Orders All months September October Any status Paid Unpaid D"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "td",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 7,
+      "intent": "activate_control_create_invoice",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "create invoice",
+          "priority": 2
+        },
+        {
+          "text": "select:all months september 2026 october 2026",
+          "priority": 1
+        },
+        {
+          "text": "select:any status paid unpaid",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"orders-invoice\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "flex-wrap",
+              "items-center"
+            ],
+            "text": "All months September October Any status Paid Unpaid Download"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Orders All months September October Any status Paid Unpaid D"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "select:All months September 2026 October 2026",
+          "select:Any status Paid Unpaid",
+          "button:Download report"
+        ],
+        "index_in_parent": 3
+      }
+    },
+    {
+      "step_id": 8,
+      "intent": "focus_discount_code",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [
+        {
+          "text": "try save10",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"discount-code\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Discount code"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-end"
+            ],
+            "text": "Discount code Apply"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "· North Peak · · Sakura Home · Discount code Apply Press App"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New invoice · North Peak · · Sakura Home · Discount code App"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 9,
+      "intent": "type_discount_code",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [
+        {
+          "text": "try save10",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"discount-code\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Discount code"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-end"
+            ],
+            "text": "Discount code Apply"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "· North Peak · · Sakura Home · Discount code Apply Press App"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New invoice · North Peak · · Sakura Home · Discount code App"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      }
+    },
+    {
+      "step_id": 10,
+      "intent": "activate_control_apply",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "apply",
+          "priority": 2
+        },
+        {
+          "text": "label:discount code",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"discount-apply\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-end"
+            ],
+            "text": "Discount code Apply"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "· North Peak · · Sakura Home · Discount code Apply Press App"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New invoice · North Peak · · Sakura Home · Discount code App"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "label:Discount code"
+        ],
+        "index_in_parent": 1
+      }
+    },
+    {
+      "step_id": 11,
+      "intent": "activate_control_send_for_approval",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "send for approval",
+          "priority": 2
+        },
+        {
+          "text": "ul:o-1002 · north peak · $49.00 o-1003 · sa",
+          "priority": 1
+        },
+        {
+          "text": "div:discount code apply",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"invoice-submit\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "· North Peak · · Sakura Home · Discount code Apply Total ( a"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "New invoice · North Peak · · Sakura Home · Discount code App"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "ul:O-1002 · North Peak · $49.00 O-1003 · Sa",
+          "div:Discount code Apply",
+          "p:Total $402.30 (SAVE10 applied)"
+        ],
+        "index_in_parent": 3
+      }
+    }
+  ]
+}

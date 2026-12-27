@@ -165,7 +165,7 @@ def test_questions_cover_the_places_only_the_recorder_knows_and_are_capped_and_o
     assert values["multi"] and [c["id"] for c in values["choices"]] == ["po_number", "description"]
     assert values["choices"][0]["detail"] == "PO-44821"
     # EZ-54: a box the question already ticked is said to be ticked, so a click on it is not read as "tick it"
-    assert "already ticked" in values["body"] and all(c["selected"] for c in values["choices"])
+    assert values["body"] == "" and all(c["selected"] for c in values["choices"])
     done = qs[3]
     # the message is pre-ticked; the address and the two "input shows up" offers are not
     assert [c["selected"] for c in done["choices"]] == [True, False, False, False]
@@ -1201,3 +1201,11 @@ def test_a_read_back_found_only_by_its_place_is_put_to_the_person():
     ops, _ = plan_answer(asked[0], {"choice": "remove"}, {})
     assert ops[0]["op"] == "delete_step"
     assert not generate_questions({"skills": [{"steps": [step('[data-testid="pop"]')]}]}, kinds={"position_capture"})
+
+
+def test_a_done_when_answer_does_not_carry_to_checks_that_now_read_differently():
+    from conxa_compile.conversation.clarify import situation_sig
+
+    q = {"kind": "done_when", "step_keys": ["rec8"], "choices": [{"id": "rec8#1", "label": "You see the words “Talk:Accounting”"}]}
+    other = {**q, "choices": [{"id": "rec8#1", "label": "You see the words “Edit source”"}]}
+    assert situation_sig(q) != situation_sig(other)

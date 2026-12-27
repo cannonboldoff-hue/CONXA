@@ -1,0 +1,62 @@
+{
+  "slug": "practice-leave",
+  "name": "Request and approve leave",
+  "description": "Request and approve leave",
+  "version": "0.1.0",
+  "required_runtime": ">=1.0.0",
+  "company": "practice",
+  "target_url": "https://www.conxa.in/practice/people/leave/new",
+  "group_id": "practice",
+  "group": {
+    "id": "practice",
+    "slug": "practice",
+    "name": "Practice",
+    "apps": [
+      {
+        "id": "conxa-practice",
+        "name": "Conxa practice",
+        "login_url": "https://www.conxa.in/sign-in?redirect_url=%2Fpractice",
+        "success_url": "https://www.conxa.in/practice",
+        "site": "conxa.in",
+        "auth_definition": null,
+        "person_confirmed": false
+      }
+    ]
+  },
+  "inputs_required": [
+    "choice",
+    "first_day",
+    "last_day",
+    "type_of_leave"
+  ],
+  "structural_fingerprint": {
+    "landmarks": [
+      {
+        "primary_selector": "[data-practice=\"leave-balance\"]",
+        "data_testid": "",
+        "aria_label": "",
+        "inner_text": "Check my balance",
+        "tag": "button"
+      },
+      {
+        "primary_selector": "[data-practice=\"nav-people\"]",
+        "data_testid": "",
+        "aria_label": "",
+        "inner_text": "People",
+        "tag": "a"
+      },
+      {
+        "primary_selector": "[data-practice=\"leave-type\"]",
+        "data_testid": "",
+        "aria_label": "",
+        "inner_text": "Annual Sick",
+        "tag": "select"
+      }
+    ],
+    "landmark_count": 3
+  },
+  "compensation_skill": "",
+  "visited_apps": [
+    "conxa-practice"
+  ]
+}

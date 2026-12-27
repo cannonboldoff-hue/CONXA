@@ -46,6 +46,7 @@ def test_a_schedule_is_read_back_in_plain_words():
     assert run_chat.when("0 6 * * *") == "every day at 06:00"
     assert run_chat.when("0 8 1 * *") == "on day 1 of every month at 08:00"
     assert run_chat.when("*/5 * * * *") == "on the schedule */5 * * * *"
+    assert run_chat.when("0 9 * * 1-5") == "every weekday at 09:00"
 
 
 def test_asking_in_chat_only_proposes_and_runs_nothing(monkeypatch, tmp_path):

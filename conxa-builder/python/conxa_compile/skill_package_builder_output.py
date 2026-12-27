@@ -54,6 +54,8 @@ def execution_capabilities(steps: list[Any]) -> list[str]:
                 need.add("suggestion_pick")
             if hints.get("suggestion_text"):
                 need.add("suggestion_text")
+            if (s.get("entity_binding") or {}).get("match") == "reads":
+                need.add("title_pick")
             if hints.get("new_tab"):
                 need.add("new_tab")
             if s.get("type") == "download_observed" and '"opened_in_tab": true' in str(s.get("value") or ""):

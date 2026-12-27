@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { accessMe } from '@/api/accessApi'
+import { allowedModes } from '@/lib/shellMode'
 import { addGroupApp, createGroup, fetchGroups } from '@/api/groupsApi'
 import { useShellStore } from '@/store/shellStore'
 import { cmd } from '@/lib/ipc'
@@ -46,6 +48,8 @@ export function DemoPicker() {
   const [waiting, setWaiting] = useState(false)
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const me = useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 })
+  const canBuild = allowedModes(me.data).includes('builder')
   const setDraft = useShellStore((s) => s.setNewWorkflowDraft)
   // The practice runs in its own group, which Conxa makes here so the person never has to.
   const begin = async (id: DemoId) => {
@@ -55,6 +59,13 @@ export function DemoPicker() {
     setWaiting(true)
     setProblem('')
     try {
+      if (!canBuild) {   // people who only run get the four ready-made practice workflows
+        await cmd('practice_install', { web_origin: window.conxa.webOrigin })
+        await qc.invalidateQueries({ queryKey: ['my-workflows'] })
+        start(`run-${id}`)
+        navigate('/chat')
+        return
+      }
       const found = (await fetchGroups()).groups.find((g) => g.name === 'Practice')
       const groupId = found?.id ?? (await createGroup('Practice', { practice: true })).group.id
       if (!found) {
@@ -80,11 +91,11 @@ export function DemoPicker() {
     navigate('/new')
   }
   return (
-    <Dialog open={picking} onOpenChange={(o) => { if (!o && (canCancel || problem)) setPicking(false) }}>
+    <Dialog open={picking} onOpenChange={(o) => { if (!o && (canCancel || problem || !canBuild)) setPicking(false) }}>
       <DialogContent showCloseButton={false} className="gap-4 sm:max-w-[560px]">
         <DialogTitle className="text-lg font-semibold">Pick the one closest to your job</DialogTitle>
         <DialogDescription className="text-sm text-[var(--text-secondary)]">
-          You will teach Conxa a real job on a practice company. Nothing here is real, so you cannot break anything.
+          {canBuild ? 'You will teach Conxa a real job' : 'You will run a real job'} on a practice company. Nothing here is real, so you cannot break anything.
         </DialogDescription>
         <div className="grid gap-2.5">
           {DEMOS.map((d) => (
@@ -102,7 +113,7 @@ export function DemoPicker() {
         </div>
         {waiting && <p role="status" className="text-sm text-[var(--text-secondary)]">Getting your practice ready…</p>}
         {problem && <p role="alert" className="text-sm text-status-error">✕ {problem}</p>}
-        {(canCancel || problem) && <Button variant="ghost" className="justify-self-end" onClick={() => setPicking(false)}>Not now</Button>}
+        {(canCancel || problem || !canBuild) && <Button variant="ghost" className="justify-self-end" onClick={() => setPicking(false)}>Not now</Button>}
       </DialogContent>
     </Dialog>
   )
@@ -146,10 +157,12 @@ export function TourOverlay() {
   }, [step])
 
   // While a guided demo runs, the browser panel gets no controls of its own (shortcuts, menu, tabs, address bar).
+  // Not on the Chat run steps: the sign-in page opens in its own tab, which the person has to be able to pick.
+  const browserLocked = active && !step?.id.startsWith('chat-')
   useEffect(() => {
-    void window.conxa?.tourLock?.(active)
+    void window.conxa?.tourLock?.(browserLocked)
     return () => { void window.conxa?.tourLock?.(false) }
-  }, [active])
+  }, [browserLocked])
 
   // Measure the highlighted controls, and give up on a lock whose control never appears.
   useEffect(() => {
@@ -281,7 +294,7 @@ export function TourOverlay() {
           className="fixed z-[9999] w-[340px] rounded-[12px] bg-[#22d3ee] px-4 py-3 text-sm font-medium leading-snug text-[#06080b] shadow-xl"
           style={{ ...noteStyle, pointerEvents: 'auto' }}
         >
-          <p>{failed ? 'The test did not pass, so the practice stops here. Leave the tour. You can start it again in Settings → About.' : gaveUp ? 'This step can’t load right now. Wait a moment, or leave the tour and start it again.' : step.text}</p>
+          <p>{failed ? step.failedText ?? 'The test did not pass, so the practice stops here. Leave the tour. You can start it again in Settings → About.' : gaveUp ? 'This step can’t load right now. Wait a moment, or leave the tour and start it again.' : step.text}</p>
           <div className="mt-2 flex items-center justify-between text-xs font-normal text-[#06080b]/70">
             <span>Step {stepIdx + 1} of {steps.length}</span>
             {gaveUp && <Button size="sm" className="bg-[#06080b] text-white hover:bg-[#06080b]/85" onClick={finish}>Leave the tour</Button>}

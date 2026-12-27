@@ -119,7 +119,8 @@ async function entityRoots(roots, step, inputs) {
   // The row a person named when several held the value (run.js asks): that one, and only as it read then.
   const suggestion = eb.match === "contains" && eb.self_target === true;
   const named = suggestion && step._pick_answer != null ? String(step._pick_answer) : "";
-  const matcher = named ? pageScripts.rowsReading : eb.match === "contains" ? pageScripts.rowsContainingValue : pageScripts.rowsHoldingWholeValue;
+  // "reads": a result's title must be the value and nothing more; a highlighted word inside another title is not it.
+  const matcher = named || eb.match === "reads" ? pageScripts.rowsReading : eb.match === "contains" ? pageScripts.rowsContainingValue : pageScripts.rowsHoldingWholeValue;
   const wanted = named || interpolate(String(eb.identifier), inputs).trim();
   // The words typed are always the same, so the row picked while recording is known: of several that hold them, it is the
   // one that reads as it did then ("QA-Pilot Lead" beside 'Search Contacts "QA-Pilot"', PG-22). Never for a run's own value,

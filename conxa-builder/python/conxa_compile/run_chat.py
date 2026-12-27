@@ -64,6 +64,8 @@ def when(cron: str, now: float | None = None) -> str:
         day, weekday = parts[2], parts[4]
         if day == "*" and weekday == "*":
             return f"every day at {at}"
+        if day == "*" and weekday == "1-5":
+            return f"every weekday at {at}"
         if day == "*" and weekday.isdigit() and int(weekday) < len(_DAYS):
             return f"every {_DAYS[int(weekday)]} at {at}"
         if day.isdigit() and weekday == "*":

@@ -1,0 +1,63 @@
+{
+  "slug": "practice-support",
+  "name": "Handle the oldest support ticket",
+  "description": "Handle the oldest support ticket",
+  "version": "0.1.0",
+  "required_runtime": ">=1.0.0",
+  "company": "practice",
+  "target_url": "https://www.conxa.in/practice/helpdesk/inbox",
+  "group_id": "practice",
+  "group": {
+    "id": "practice",
+    "slug": "practice",
+    "name": "Practice",
+    "apps": [
+      {
+        "id": "conxa-practice",
+        "name": "Conxa practice",
+        "login_url": "https://www.conxa.in/sign-in?redirect_url=%2Fpractice",
+        "success_url": "https://www.conxa.in/practice",
+        "site": "conxa.in",
+        "auth_definition": null,
+        "person_confirmed": false
+      }
+    ]
+  },
+  "inputs_required": [
+    "choice",
+    "handled_by",
+    "priority",
+    "ready_made_reply",
+    "topic"
+  ],
+  "structural_fingerprint": {
+    "landmarks": [
+      {
+        "primary_selector": "[data-practice=\"inbox-sort\"]",
+        "data_testid": "",
+        "aria_label": "",
+        "inner_text": "Newest first Oldest first",
+        "tag": "select"
+      },
+      {
+        "primary_selector": "[data-practice=\"open-ticket-0\"]",
+        "data_testid": "",
+        "aria_label": "Open Login keeps failing",
+        "inner_text": "Open",
+        "tag": "a"
+      },
+      {
+        "primary_selector": "[data-practice=\"lookup-customer\"]",
+        "data_testid": "",
+        "aria_label": "",
+        "inner_text": "Look up customer",
+        "tag": "button"
+      }
+    ],
+    "landmark_count": 3
+  },
+  "compensation_skill": "",
+  "visited_apps": [
+    "conxa-practice"
+  ]
+}

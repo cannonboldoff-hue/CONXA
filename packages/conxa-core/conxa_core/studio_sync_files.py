@@ -22,7 +22,7 @@ _PATTERNS = {
     "workflow": re.compile(
         r"^(workflow\.json|skill\.json"
         r"|session/(" + "|".join(map(re.escape, SESSION_FILES)) + r")"
-        r"|dir/(" + "|".join(map(re.escape, WORKFLOW_DIR_FILES)) + r"))$"
+        r"|dir/(" + "|".join(map(re.escape, WORKFLOW_DIR_FILES)) + r"|thread_v\d{1,4}\.jsonl))$"   # older chat versions
     ),
     "group": re.compile(r"^group\.json$"),
     "private": re.compile(r"^(answer_memory\.json|cache/" + _ID + r"\.json)$")  # chat history never leaves the computer,

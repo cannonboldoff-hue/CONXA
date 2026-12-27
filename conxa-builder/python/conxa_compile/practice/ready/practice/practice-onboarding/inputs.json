@@ -1,0 +1,41 @@
+{
+  "inputs": [
+    {
+      "name": "company",
+      "type": "string",
+      "description": "Enter company"
+    },
+    {
+      "name": "deal_stage",
+      "type": "string",
+      "description": "Enter deal stage",
+      "enum": [
+        "Quoted",
+        "Won"
+      ],
+      "default": "Won"
+    },
+    {
+      "name": "email",
+      "type": "string",
+      "description": "Enter email"
+    },
+    {
+      "name": "full_name",
+      "type": "string",
+      "description": "Enter full name"
+    },
+    {
+      "name": "product",
+      "type": "string",
+      "description": "Enter product",
+      "enum": [
+        "Starter plan",
+        "Team plan",
+        "Onboarding session",
+        "Priority support"
+      ],
+      "default": "Team plan"
+    }
+  ]
+}

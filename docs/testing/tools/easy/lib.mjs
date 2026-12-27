@@ -286,8 +286,18 @@ export async function connect(port) {
             }
             if (!ticked && !/(each|every) time/i.test(title)) fail(`unexpected question "${title}" with options: ${(await group.innerText()).replace(/\s+/g, " ")}`);
           }
-          await studio.getByRole("button", { name: "Confirm and go to the next question" }).last().click();
+          await studio.getByRole("button", { name: "Continue", exact: true }).last().click();
           await until(`question "${title}" to close`, 60000, async () => !(await studio.getByRole("group", { name: title, exact: true }).count()));
+          return false;
+        }
+        // One value only: a yes / no card, with the value's name on the list.
+        const field = await group.getAttribute("data-field");
+        if (field) {
+          const yes = vary.some((w) => new RegExp(w).test(field));
+          await group.locator("input").nth(yes ? 0 : 1).click();
+          const go = studio.getByRole("button", { name: "Continue", exact: true }).last();
+          if (await go.isVisible()) await go.click();
+          await until(`question "${title}" to close`, 60000, async () => !(await studio.getByRole("radiogroup", { name: title, exact: true }).count()));
           return false;
         }
         // Last resort for "what if it does not happen?": stopping is what every case wants.
@@ -296,6 +306,9 @@ export async function connect(port) {
           const option = group.locator("li").filter({ hasText: w }).first();
           if (!(await option.count())) continue;
           await option.locator("input, label, button").first().click();
+          // The last (or only) question waits for Continue.
+          const go = studio.getByRole("button", { name: "Continue", exact: true }).last();
+          if (await go.isVisible() && await go.isEnabled()) await go.click();
           await until(`question "${title}" to close`, 60000, async () => !(await studio.getByRole("radiogroup", { name: title, exact: true }).count()));
           return false;
         }

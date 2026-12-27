@@ -6,10 +6,14 @@ import { cardComponent } from '@/components/conversation/cards'
 import { RunReply } from '@/components/conversation/RunReply'
 import { SavedFile, splitSavedFiles } from '@/components/myWorkflows/SavedFile'
 import { OutputsView } from '@/components/myWorkflows/RunOutputs'
-import type { ChatReply, RunOutput } from '@/api/myWorkflowsApi'
+import { ReportProblemButton } from '@/components/myWorkflows/ReportProblemButton'
+import { useRunInChat } from '@/pages/MyWorkflowsPage'
+import type { ChatReply, ReportedRun, RunOutput } from '@/api/myWorkflowsApi'
 import { selectThread, useThreadStore } from '@/store/threadStore'
 import { editableMessageId, visibleItems, type ThreadItem } from '@/lib/thread'
 import { useConnectionStore } from '@/store/connectionStore'
+import { StatusGlyph } from '@/components/shell/StatusGlyph'
+import type { RunLine } from '@/lib/runLog'
 import { cn } from '@/lib/utils'
 
 function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadItem; onEdit?: (text: string) => void }) {
@@ -20,7 +24,8 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
       return <ConversationDivider ts={item.ts} />
     case 'assistant_message':
       if (item.reply) return <RunReply itemId={item.id} reply={item.reply as ChatReply} ts={item.ts} />
-      return <SavedFilesNote text={String(item.text ?? '')} outputs={item.outputs as RunOutput[] | undefined} ts={item.ts} />
+      if (item.failed) return <FailedRunNote text={String(item.text ?? '')} run={item.failed as ReportedRun} steps={item.steps as RunLine[] | undefined} chatId={threadId.replace(/^chat:/, '')} ts={item.ts} />
+      return <SavedFilesNote text={String(item.text ?? '')} outputs={item.outputs as RunOutput[] | undefined} ts={item.ts} ran={Boolean(item.for)} steps={item.steps as RunLine[] | undefined} />
     case 'event':
       return <EventRow item={item} />
     case 'card': {
@@ -32,12 +37,43 @@ function ItemView({ threadId, item, onEdit }: { threadId: string; item: ThreadIt
   }
 }
 
-/** A message that may hold what a run read (as a table) and "Saved file:" lines: names in the text, a Show in folder button each. */
-function SavedFilesNote({ text, outputs, ts }: { text: string; outputs?: RunOutput[]; ts?: string }) {
-  const { text: shown, paths } = splitSavedFiles(text)
+/** The steps of a run that has ended, kept under its line in the chat. */
+function RunSteps({ steps }: { steps?: RunLine[] }) {
+  if (!steps?.length) return null
+  return (
+    <ol aria-label="Steps" className="ml-9 space-y-1">
+      {steps.map((l) => (
+        <li key={l.key} className="flex items-start gap-2.5">
+          <span className="mt-[3px]"><StatusGlyph kind={l.state === 'done' ? 'ok' : l.state === 'failed' ? 'fail' : l.state === 'needs_you' ? 'warn' : 'none'} /></span>
+          <span className={l.state === 'failed' ? 'text-status-error' : 'text-[var(--text-primary)]'}>{l.text}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function FailedRunNote({ text, run, chatId, ts, steps }: { text: string; run: ReportedRun; chatId: string; ts?: string; steps?: RunLine[] }) {
+  const again = useRunInChat()
   return (
     <div className="space-y-1.5">
+      <AssistantMessage text={text} ts={ts} />
+      <RunSteps steps={steps} />
+      <div className="ml-9 flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" disabled={again.isPending} onClick={() => again.mutate({ ...run, inputs_used: run.inputs, chat_id: chatId },
+          { onSuccess: (r) => void useThreadStore.getState().load(`chat:${r.chat_id}`) })}>Run again</Button>
+        <ReportProblemButton run={run} />
+      </div>
+    </div>
+  )
+}
+
+/** A message that may hold what a run read (as a table) and "Saved file:" lines: names in the text, a Show in folder button each. */
+function SavedFilesNote({ text, outputs, ts, ran, steps }: { text: string; outputs?: RunOutput[]; ts?: string; ran?: boolean; steps?: RunLine[] }) {
+  const { text: shown, paths } = splitSavedFiles(text)
+  return (
+    <div className="space-y-1.5" data-tour={ran ? 'chat-done' : undefined}>
       <AssistantMessage text={shown} ts={ts} />
+      <RunSteps steps={steps} />
       {outputs && <div className="ml-9"><OutputsView outputs={outputs} /></div>}
       {paths.map((p) => <div key={p} className="ml-9"><SavedFile path={p} label={false} /></div>)}
     </div>
@@ -176,7 +212,7 @@ function Composer({
               <Square className="size-3" /> Stop
             </Button>
           ) : (
-            <Button type="button" variant="brand" size="icon-sm" disabled={!text.trim() || Boolean(disabledReason)} onClick={submit} aria-label="Send">
+            <Button type="button" variant="brand" size="icon-sm" data-tour="chat-send" disabled={!text.trim() || Boolean(disabledReason)} onClick={submit} aria-label="Send">
               <ArrowUp className="size-4" />
             </Button>
           )}
@@ -211,7 +247,13 @@ export function Conversation({
   onSend,
   noEdit,
   approval,
+  draft,
+  readOnly,
 }: {
+  /** Nothing can be typed: an older version of a workflow's chat, or a guided conversation waiting for an answer. */
+  readOnly?: boolean
+  /** Text put into the box for the person (the guide). */
+  draft?: string
   /** A run chat: shows the attach button and the approval switch. */
   approval?: Approval
   threadId: string
@@ -289,6 +331,7 @@ export function Conversation({
   }
 
   const [prefill, setPrefill] = useState<{ text: string } | null>(null)
+  useEffect(() => { if (draft) setPrefill({ text: draft }) }, [draft])
   const ready = t.loaded || Boolean(virtual)
   const showEmpty = ready && items.length === 0 && !t.streaming
   const composerProps = {
@@ -298,6 +341,7 @@ export function Conversation({
     disabledReason: disabledReason ?? (offline ? 'You’re offline — replies need Conxa Cloud. Try again when the connection is back.' : undefined),
     onSend: onSend ?? ((text: string) => send(threadId, text, anchor)),
     approval,
+    prefill,
   }
 
   if (centerWhenEmpty && showEmpty && !t.turnId) {
@@ -305,7 +349,7 @@ export function Conversation({
       <div className="h-full min-h-0 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[47.5rem] flex-col gap-9 px-6 pb-12 pt-[12vh]">
           {empty}
-          <Composer {...composerProps} hero prefill={prefill} />
+          <Composer {...composerProps} hero />
           {emptyBelow?.((text) => setPrefill({ text }))}
         </div>
       </div>
@@ -365,7 +409,7 @@ export function Conversation({
       <div ref={setDock} className="mx-auto max-h-[60vh] w-full max-w-[44rem] shrink-0 overflow-y-auto px-4 pt-2 empty:hidden [&_footer]:sticky [&_footer]:bottom-0 [&_footer]:bg-[var(--bg-surface)] [&_footer]:py-2" aria-label="Question waiting for your answer">
         {liveQuestion && <ItemView key={liveQuestion.card_id ?? liveQuestion.id} threadId={threadId} item={liveQuestion} />}
       </div>
-      <Composer {...composerProps} />
+      {!readOnly && <Composer {...composerProps} />}
     </div>
     </QuestionDock.Provider>
   )

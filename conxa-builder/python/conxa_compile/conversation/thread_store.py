@@ -49,7 +49,7 @@ def _now() -> str:
 def parse_thread_id(thread_id: str) -> tuple[str, str]:
     """``"wf:<workflow_id>"`` or ``"chat:<chat_id>"`` → ``(kind, id)``."""
     kind, _, ident = str(thread_id or "").partition(":")
-    if kind not in ("wf", "chat") or not _ID_RE.match(ident) or ident in (".", ".."):
+    if kind not in ("wf", "chat", "ver") or not _ID_RE.match(ident) or ident in (".", ".."):
         raise ThreadIdError(f"Bad thread id {thread_id!r}")
     return kind, ident
 
@@ -58,6 +58,11 @@ def thread_path(thread_id: str) -> Path:
     kind, ident = parse_thread_id(thread_id)
     if kind == "wf":
         return settings.data_dir / "workflows" / ident / "thread.jsonl"
+    if kind == "ver":   # "<workflow_id>.v<n>": an older version of a workflow's chat (chat_versions.py), read-only
+        workflow_id, _, number = ident.rpartition(".v")
+        if not workflow_id or not number.isdigit():
+            raise ThreadIdError(f"Bad thread id {thread_id!r}")
+        return settings.data_dir / "workflows" / workflow_id / f"thread_v{int(number)}.jsonl"
     return settings.data_dir / "chats" / f"{ident}.jsonl"
 
 

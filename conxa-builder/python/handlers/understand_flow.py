@@ -235,6 +235,7 @@ class UnderstandFlowMixin:
         questions, _ = question_plan.apply_scoring(questions, None, "pre_compile")      # shadow: records, never acts
         und["picked"] = tu.recorded_picks(merged)
         questions = self._leave_out_sign_in(session_dir, workflow.session_id, merged, und, questions)
+        self._leave_out_search(workflow.session_id, merged, und)
         self._offer_first_row(workflow.session_id, questions)
         (session_dir / "understanding.json").write_text(_dumps(und), encoding="utf-8")
         clarify_store.save(workflow_id, {
@@ -294,6 +295,23 @@ class UnderstandFlowMixin:
         und["questions"] = [q for q in und.get("questions") or [] if kept(q.get("row"))]
         und["picked"] = [p for p in und.get("picked") or [] if kept(p.get("row"))]
         return [q for q in questions if kept(q.get("row_ref"))]
+
+    @staticmethod
+    def _leave_out_search(session_id: str, merged: list[dict[str, Any]], und: dict[str, Any]) -> None:
+        """A web search that only led to the site is not a step (search_hop), so nothing is assumed about it: the chat
+        said "You start from the Google home page" for a workflow that opens the site itself."""
+        from conxa_compile import search_hop
+        from conxa_core.storage.session_events import read_session_events
+
+        events = read_session_events(session_id)
+        kept = search_hop.drop_search_hop(events)
+        if len(kept) >= len(events):
+            return
+        first_event = (kept[0].get("extras") or {}).get("sequence")
+        row = next((str(r.get("row_ref") or "") for r in merged if r.get("event_id") == first_event), "").lstrip("r")
+        if row.isdigit():
+            und["decided"] = [d for d in und.get("decided") or []
+                              if not (n := str(d.get("row") or "").lstrip("r")).isdigit() or int(n) >= int(row)]
 
     @staticmethod
     def _understood_message(und: dict[str, Any], has_questions: bool, saved_file: bool) -> str:
@@ -614,16 +632,35 @@ def _fill_description(workflow_id: str) -> None:
     # The goal, not the summary: the summary speaks to the person ("You opened…"), a description does not.
     text = str(und.get("goal") or und.get("short_summary") or "").strip()
     if text:
-        # A value the person said changes each run is not this workflow's fixed subject: name it by its input.
-        from conxa_compile.conversation import decisions
-
-        for d in decisions.load(settings.data_dir / "sessions" / workflow.session_id):
-            for v in d.get("values") or []:
-                for lit in {str(v.get("literal") or "").strip(), _short_value(v)}:
-                    if len(lit) >= 3:
-                        text = re.sub(r"(?:\bthe\s+)?" + re.escape(lit), f"the chosen {str(v.get('name') or 'value').replace('_', ' ')}", text, flags=re.I)
-        workflow.task_description = text
+        workflow.task_description = name_chosen(text, workflow.session_id)
         save_workflow(workflow)
+
+
+def name_chosen(text: str, session_id: str) -> str:
+    """A value the person said changes each run is not this workflow's fixed subject: name it by its input. That is the
+    whole clicked label, or the part of it that was typed to find it ("the Accounting article")."""
+    import re
+
+    from conxa_compile.conversation import decisions
+    from conxa_core.config import settings
+    from conxa_core.storage.session_events import read_session_events
+
+    values = [v for d in decisions.load(settings.data_dir / "sessions" / session_id) for v in d.get("values") or []]
+    if not values:
+        return text
+    typed = [str((e.get("action") or {}).get("value") or "").strip() for e in read_session_events(session_id)
+             if (e.get("action") or {}).get("action") in ("type", "fill")]
+    for v in values:
+        whole = str(v.get("literal") or "").strip()
+        name = str(v.get("name") or "value").replace("_", " ")
+        found = {whole, _short_value(v), *(t for t in typed if whole.lower().startswith(t.lower() + " "))}
+        for lit in sorted((f for f in found if len(f) >= 3), key=len, reverse=True):
+            # "the Accounting article" for an input "article title" is "the chosen article", not "... title article".
+            said = lambda m, name=name: "the chosen" if (m[1] or "").strip().lower() == name.split()[0].lower() \
+                else f"the chosen {name}"  # noqa: E731
+            text = re.sub(r"(?:\bthe\s+)?(?<!\w)" + re.escape(lit) + r"(?!\w)(?=(\s+\w+)?)",
+                          lambda m: said(m), text, flags=re.I)
+    return text
 
 
 def _short_value(v: dict[str, Any]) -> str:

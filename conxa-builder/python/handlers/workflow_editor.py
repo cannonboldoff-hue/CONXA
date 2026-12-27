@@ -97,6 +97,49 @@ def _follow_renamed_input(steps: list[Any], old: str, new: str) -> None:
                     a[key] = rewrite_placeholder(a[key], old, new)
 
 
+def _source_event(step: dict[str, Any], doc: dict[str, Any]) -> dict[str, Any] | None:
+    from conxa_compile.editor.source_event import find_source_event
+
+    return find_source_event(step, doc)
+
+
+def _saved_page(doc: dict[str, Any], ev: dict[str, Any]) -> str | None:
+    from conxa_core.storage.snapshots import read_dom_snapshot
+
+    session = str((doc.get("meta") or {}).get("source_session_id") or "")
+    saved = str((ev.get("snapshot") or {}).get("dom_hash") or "")
+    return read_dom_snapshot(session, saved) if session and saved else None
+
+
+def _titled_pick_doc(doc: dict[str, Any], literal: str) -> dict[str, Any] | None:
+    """The document with the clicked item picked by the search box's own input, when the item clicked right after typing
+    carries the typed words as its title (compiler/first_row.py::titled_pick). None when it does not: the click then
+    becomes an input of its own."""
+    import re
+
+    from conxa_compile.compiler.first_row import titled_pick
+    from conxa_compile.editor.workflow_mutations import bind_titled_pick, cannot_be_undone, click_text_label
+
+    steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    want = " ".join(literal.split()).lower()
+    action = lambda s: str(s.get("action") or "").lower()  # noqa: E731
+    found = [i for i, s in enumerate(steps) if action(s) == "click" and not s.get("entity_binding")
+             and click_text_label(s).lower() == want]
+    if len(found) != 1 or cannot_be_undone(steps[found[0]]):
+        return None
+    click, tab = steps[found[0]], (steps[found[0]].get("tab") or {}).get("id")
+    before = next((s for s in reversed(steps[:found[0]]) if action(s) not in ("scroll", "focus")), None)
+    if before is None or action(before) not in ("type", "fill") or (before.get("tab") or {}).get("id") != tab:
+        return None
+    named = re.fullmatch(r"\{\{(\w+)\}\}", str(before.get("value") or ""))
+    typed_ev, click_ev = _source_event(before, doc), _source_event(click, doc)
+    if not named or not typed_ev or not click_ev:
+        return None
+    typed = str((typed_ev.get("action") or {}).get("value") or "")
+    container = titled_pick(click_ev, typed, _saved_page(doc, click_ev))
+    return bind_titled_pick(doc, found[0], named.group(1), " ".join(typed.split()), container) if container else None
+
+
 class WorkflowEditorMixin:
     def _move_text_check(self, skill_id: str, doc: dict[str, Any], steps: list[Any], index: int, step: dict[str, Any],
                          words: str) -> dict[str, Any]:
@@ -717,7 +760,8 @@ class WorkflowEditorMixin:
         try:
             # "click": the visible text of a clicked item (identity signals); else a page address / record id
             mutate = parameterize_click_text if payload.get("kind") == "click" else parameterize_literal
-            doc, changed = mutate(
+            picked = _titled_pick_doc(doc, str(payload.get("literal") or "")) if payload.get("kind") == "click" else None
+            doc, changed = (picked, 1) if picked else mutate(
                 doc, str(payload.get("literal") or ""), str(payload.get("name") or ""),
                 default=str(payload.get("default") or ""))
         except ValueError as exc:
@@ -820,6 +864,19 @@ class WorkflowEditorMixin:
         result.update(self._history_flags(skill_id))
         return result
 
+    @staticmethod
+    def _open_next_version(workflow: Any, sink: Any) -> None:
+        """An approved workflow that was changed is being tested or approved: that starts its next chat."""
+        if not workflow.changed_since_approval:
+            return
+        from conxa_compile.conversation import chat_versions
+        from conxa_core.storage.workflow_store import save_workflow
+
+        chat_versions.start(workflow.id)
+        workflow.changed_since_approval = False
+        save_workflow(workflow)
+        sink({"phase": "thread_reset", "thread_id": f"wf:{workflow.id}"})
+
     def cmd_sign_off_workflow(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         import time
         from conxa_core.storage.workflow_store import list_workflows, save_workflow
@@ -835,6 +892,7 @@ class WorkflowEditorMixin:
                 if replay.is_demo(wf):
                     raise _CommandError("practice_workflow", "This is a practice workflow, made on the practice company, so it can’t be approved or published. Record your own workflow to publish.")
                 self._require_no_unanswered_questions([wf])  # an unanswered question blocks approval
+                self._open_next_version(wf, _event_sink(rid))
                 wf.edited_at = time.time()
                 wf.signed_off = True
                 save_workflow(wf)

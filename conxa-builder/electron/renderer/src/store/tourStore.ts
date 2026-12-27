@@ -52,7 +52,7 @@ export const useTourStore = create<TourState>((set, get) => {
     mode: saved.demo ? 'experienced' : saved.mode,
     demo: null,
     step: 0,
-    picking: saved.demo !== null && saved.demo !== 'chat',   // the Chat guide has no picker: Settings replays it
+    picking: saved.demo !== null && !saved.demo.startsWith('run-'),   // a run guide is replayed from Settings
     setMode: (mode) => upd({ mode, picking: mode === 'beginner' && !get().demo }),
     setPicking: (picking) => set({ picking }),
     start: (demo) => upd({ mode: 'beginner', demo, step: 0, picking: false }),

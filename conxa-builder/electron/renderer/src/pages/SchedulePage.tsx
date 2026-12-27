@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteMySchedule, mySchedules, pauseSchedule, runScheduleNow, type MySchedule } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { useOpenGuide } from '@/pages/MyWorkflowsPage'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -22,7 +22,7 @@ function lastResult(last: string | null) {
 
 /** Everything that runs by itself on this computer. */
 export function SchedulePage() {
-  const navigate = useNavigate()
+  const guide = useOpenGuide()
   const qc = useQueryClient()
   // A run started from here answers later: say it started, and keep looking until the row changes or ten minutes pass (BUG-36).
   const [started, setStarted] = useState<{ id: string; at: number } | null>(null)
@@ -59,7 +59,7 @@ export function SchedulePage() {
       <PageHeader
         title="Schedule"
         inlineActions
-        actions={<Button size="sm" variant="brand" onClick={() => navigate('/schedule/new')}>New schedule</Button>}
+        actions={<Button size="sm" variant="brand" disabled={guide.isPending} onClick={() => guide.mutate({ kind: 'schedule' })}>New schedule</Button>}
       />
       {problem && <p role="alert" className="text-sm text-amber-400">{errorMessage(problem, 'Schedules could not be read.')}</p>}
       {!rows.length && !q.isPending && !q.error && (
@@ -77,7 +77,7 @@ export function SchedulePage() {
                 <span className={`block text-xs ${r.tone}`}><span aria-hidden>{r.glyph}</span> {r.text}</span>
                 {s.reason && <span className="block text-xs text-[#8e8e8e]">{s.reason}</span>}
                 {started?.id === s.id && Date.now() - started.at < 10 * 60_000 && (
-                  <span className="block text-xs text-[#8e8e8e]">Started. When it ends, what it read or saved is under My workflows, Recent runs.</span>
+                  <span className="block text-xs text-[#8e8e8e]">Started. How it went shows here when it ends.</span>
                 )}
               </span>
               <span className="flex shrink-0 items-center gap-1">

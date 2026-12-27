@@ -34,7 +34,3 @@ export function WorkflowForm({ workflow, values, onChange }: {
     </>
   )
 }
-
-/** True while a required field is empty. */
-export const missingInputs = (w: MyWorkflow, values: Record<string, string>) =>
-  w.inputs.some((i) => !i.optional && !values[i.name]?.trim())

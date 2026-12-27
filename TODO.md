@@ -13,8 +13,8 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | PILOT — P2 · Verify live & polish | Before pilot | 26 |
 | LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
-| LATER | After the plan works | 22 |
-| **Total** | | **190** |
+| LATER | After the plan works | 23 |
+| **Total** | | **191** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -291,10 +291,11 @@ Scale, hygiene, test coverage and documentation. Launch can slip a few of these,
 
 ---
 
-## LATER — after the plan works (22 items)
+## LATER — after the plan works (23 items)
 
 Set aside until the 90-day plan works (Positioning §16, §17): Horizon 2 (our own model), Horizon 3 (operational intelligence), enterprise packaging and scale. Full text is in the archive file; pull an item back into a section above when a customer or a test run needs it.
 
+- UX-AILIST — `[DECISION]` The app no longer offers "Let AI suggest the columns" (2026-12-28): decide whether to delete the unused `list_suggest` command and its tests.
 - CLOUD-1 — RBAC / SSO / tenant isolation (enterprise plumbing)
 - BUILD-1 — Compiler IR (CIR) + reproducible, pinned compiles
 - BUILD-18 — Learned classifier for pipeline judgment calls, fed by human-correction telemetry

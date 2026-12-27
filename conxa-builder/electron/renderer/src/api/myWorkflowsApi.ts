@@ -1,3 +1,5 @@
+import type { RunLine } from '@/lib/runLog'
+import type { ThreadItem } from '@/lib/thread'
 import { cmd } from '@/lib/ipc'
 
 export type MyWorkflowInput = { name: string; label?: string; optional?: boolean; sensitive?: boolean; enum?: string[]; date_order?: 'DMY' | 'MDY' | 'YMD' }
@@ -9,6 +11,8 @@ export type MyWorkflow = {
   name: string
   description: string
   inputs: MyWorkflowInput[]
+  /** Inputs that are the path of a file to upload. */
+  file_inputs?: string[]
 }
 export type MyWorkflows = { workflows: MyWorkflow[]; problem: string }
 
@@ -51,10 +55,17 @@ export type ChatReply =
   | { tool: 'run_many'; runs: QueuedPick[]; attached?: string[] }
   | ({ tool: 'schedule'; cron: string; when: string } & Picked)
 
-export const runChatNote = (chatId: string, text: string, forItem: string, outputs?: RunOutput[]) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem, outputs })
+export const runChatNote = (chatId: string, text: string, forItem: string, outputs?: RunOutput[], failed?: ReportedRun, steps?: RunLine[]) => cmd('run_chat_note', { chat_id: chatId, text, for: forItem, outputs, failed, steps })
 /** `item_id`: the request just put in the chat, the only one "Auto approve" may start (MD-46). */
-export const openRunChat = (w: { workspace_id: string; skill: string }) =>
-  cmd<{ chat_id: string; item_id: string }>('run_chat_open', { workspace_id: w.workspace_id, skill: w.skill })
+export const openRunChat = (w: { workspace_id: string; skill: string; inputs_used?: Record<string, string>; chat_id?: string }) =>
+  cmd<{ chat_id: string; item_id: string }>('run_chat_open', { workspace_id: w.workspace_id, skill: w.skill, inputs: w.inputs_used, chat_id: w.chat_id })
+/** Schedule or Run from list: a guided conversation in the workflow's chat. No model is asked. A schedule may name no workflow. */
+export const openGuide = (g: { kind: 'schedule' | 'list'; workspace_id?: string; skill?: string; chat_id?: string; answers?: object }) =>
+  cmd<{ chat_id: string; item_id: string }>('run_chat_open', g)
+
+/** The person's answers so far, kept on the conversation's card on this computer. */
+export const saveGuide = (g: { chat_id: string; card_id: string; state: 'open' | 'running' | 'done' | 'closed'; answers: object; workflow?: { workspace_id: string; skill: string }; result?: string }) =>
+  cmd<{ item: ThreadItem | null }>('run_guide_save', g)
 export const runChatInfo = () => cmd<{ goes_to: string; local: string }>('run_chat_info')
 
 /** A proposal: running waits for the person's button, or their "auto approve" switch. */

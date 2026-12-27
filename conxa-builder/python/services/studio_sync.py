@@ -102,7 +102,7 @@ def _workflow_files(workflow: Any) -> dict[str, bytes]:
             if raw is not None:
                 files[f"session/{name}"] = raw
     folder = settings.data_dir / "workflows" / workflow.id
-    for name in WORKFLOW_DIR_FILES:
+    for name in (*WORKFLOW_DIR_FILES, *sorted(p.name for p in folder.glob("thread_v*.jsonl"))):
         raw = _read_capped(folder / name)
         if raw is not None:
             files[f"dir/{name}"] = raw

@@ -1,0 +1,577 @@
+{
+  "steps": [
+    {
+      "step_id": 2,
+      "intent": "activate_control_check_my_balance",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "check my balance",
+          "priority": 2
+        },
+        {
+          "text": "button:send request",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"leave-balance\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex"
+            ],
+            "text": "Send request Check my balance"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Type of leave Annual Sick First day Last day Pick the dates."
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Request time off Type of leave Annual Sick First day Last da"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "button:Send request"
+        ],
+        "index_in_parent": 1
+      },
+      "video_context": {
+        "visible_target": "People tab in the top navigation bar",
+        "screen_before": "The screen shows the Request time off form with Annual leave type selected and empty date fields.",
+        "screen_after": "The screen transitions to the Leave requests page showing a pending sick leave request.",
+        "purpose": "To access the leave request management area where approvals can be handled."
+      }
+    },
+    {
+      "step_id": 3,
+      "intent": "interact_people",
+      "target": {
+        "text": "",
+        "role": "link"
+      },
+      "anchors": [
+        {
+          "text": "people",
+          "priority": 2
+        },
+        {
+          "text": "a:help desk",
+          "priority": 1
+        },
+        {
+          "text": "a:customers",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "link"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"nav-people\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "nav",
+            "classes": [
+              "flex",
+              "flex-wrap",
+              "text-sm"
+            ],
+            "text": "Customers Help desk Billing People"
+          },
+          {
+            "tag": "header",
+            "classes": [
+              "flex",
+              "flex-wrap",
+              "items-center",
+              "border-b",
+              "bg-white"
+            ],
+            "text": "Northwind Practice Customers Help desk Billing People Reset"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "nav",
+        "siblings": [
+          "a:Customers",
+          "a:Help desk",
+          "a:Billing"
+        ],
+        "index_in_parent": 3
+      },
+      "video_context": {
+        "visible_target": "People tab in the top navigation bar",
+        "screen_before": "The screen shows the Request time off form with Annual leave type selected and empty date fields.",
+        "screen_after": "The screen transitions to the Leave requests page showing a pending sick leave request.",
+        "purpose": "To access the leave request management area where approvals can be handled."
+      }
+    },
+    {
+      "step_id": 4,
+      "intent": "select_leave_type",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "annual sick",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"leave-type\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "text": "Annual Sick"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Type of leave Annual Sick"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Type of leave Annual Sick First day Last day Pick the dates."
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Request time off Type of leave Annual Sick First day Last da"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Type of leave dropdown menu",
+        "screen_before": "The Request time off form shows Annual selected in the Type of leave dropdown.",
+        "screen_after": "The Type of leave field now displays Sick as the selected option.",
+        "purpose": "To correctly categorize the leave request as sick leave instead of annual leave."
+      }
+    },
+    {
+      "step_id": 5,
+      "intent": "pick_first_day",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"leave-from\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "First day"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Type of leave Annual Sick First day Last day Pick the dates."
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Request time off Type of leave Annual Sick First day Last da"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "First day date input field",
+        "screen_before": "The First day field is empty with placeholder text dd-mm-yyyy.",
+        "screen_after": "The First day field now contains the date",
+        "purpose": "To specify when the sick leave period begins."
+      }
+    },
+    {
+      "step_id": 6,
+      "intent": "pick_last_day",
+      "target": {
+        "text": "",
+        "role": "textbox"
+      },
+      "anchors": [],
+      "fallback": {
+        "role": "textbox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"leave-to\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div"
+          },
+          {
+            "tag": "label",
+            "classes": [
+              "block",
+              "text-sm",
+              "font-medium"
+            ],
+            "text": "Last day"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Type of leave Annual Sick First day Last day days requested."
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Request time off Type of leave Annual Sick First day Last da"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Last day date input field",
+        "screen_before": "The Last day field is empty with placeholder text dd-mm-yyyy.",
+        "screen_after": "The Last day field now contains the date and the system shows days requested.",
+        "purpose": "To specify when the sick leave period ends."
+      }
+    },
+    {
+      "step_id": 7,
+      "intent": "activate_control_send_request",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "send request",
+          "priority": 2
+        },
+        {
+          "text": "button:check my balance",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"leave-submit\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex"
+            ],
+            "text": "Send request Check my balance"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "rounded-lg",
+              "border",
+              "bg-white",
+              "shadow-sm",
+              "max-w-lg"
+            ],
+            "text": "Type of leave Annual Sick First day Last day days requested."
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Request time off Type of leave Annual Sick First day Last da"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "button:Check my balance"
+        ],
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Send request button",
+        "screen_before": "The form shows completed fields with Sick leave type and dates to",
+        "screen_after": "The screen transitions to the Leave requests page showing the submitted request with Pending status.",
+        "purpose": "To finalize and submit the sick leave request for approval."
+      }
+    },
+    {
+      "step_id": 8,
+      "intent": "select_employee_role",
+      "target": {
+        "text": "",
+        "role": "combobox"
+      },
+      "anchors": [
+        {
+          "text": "employee manager",
+          "priority": 2
+        },
+        {
+          "text": "h1:leave requests",
+          "priority": 1
+        }
+      ],
+      "fallback": {
+        "role": "combobox"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"view-as\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "div",
+            "classes": [
+              "flex",
+              "items-center",
+              "justify-between"
+            ],
+            "text": "Leave requests Employee Manager"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Leave requests Employee Manager Who Dates Type Status You to"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          },
+          {
+            "tag": "body",
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "div",
+        "siblings": [
+          "h1:Leave requests"
+        ],
+        "index_in_parent": 1
+      },
+      "video_context": {
+        "visible_target": "Employee dropdown menu",
+        "screen_before": "The Leave requests page shows an Employee dropdown with default selection.",
+        "screen_after": "The dropdown now displays Manager as the selected option.",
+        "purpose": "To view leave requests specifically for the Manager role."
+      }
+    },
+    {
+      "step_id": 9,
+      "intent": "activate_control_approve",
+      "target": {
+        "text": "",
+        "role": "button"
+      },
+      "anchors": [
+        {
+          "text": "approve",
+          "priority": 2
+        }
+      ],
+      "fallback": {
+        "role": "button"
+      },
+      "selector_context": {
+        "primary": "[data-practice=\"approve-L100\"]"
+      },
+      "recorded_context": {
+        "ancestors": [
+          {
+            "tag": "td",
+            "classes": [
+              "border-b",
+              "text-sm"
+            ],
+            "text": "Approve"
+          },
+          {
+            "tag": "tr",
+            "text": "You to Sick Pending Approve"
+          },
+          {
+            "tag": "tbody",
+            "text": "You to Sick Pending Approve"
+          },
+          {
+            "tag": "table",
+            "classes": [
+              "w-full",
+              "border",
+              "bg-white"
+            ],
+            "text": "Who Dates Type Status You to Sick Pending Approve"
+          },
+          {
+            "tag": "main",
+            "classes": [
+              "mx-auto"
+            ],
+            "text": "Leave requests Employee Manager Who Dates Type Status You to"
+          },
+          {
+            "tag": "div",
+            "classes": [
+              "min-h-screen"
+            ],
+            "text": "Practice company. Nothing here is real, and you cannot break"
+          }
+        ],
+        "parent": "td",
+        "index_in_parent": 0
+      },
+      "video_context": {
+        "visible_target": "Approve button",
+        "screen_before": "The Leave requests table shows a pending Sick leave request from to",
+        "screen_after": "The status of the leave request changes from Pending to Approved.",
+        "purpose": "To authorize the sick leave request submitted by the employee."
+      }
+    }
+  ]
+}

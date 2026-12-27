@@ -1,20 +1,20 @@
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { loadAutoApprove, myWorkflowHistory, myWorkflows, readChatFiles, runChatNote, type ChatReply, type MyWorkflow, type Often } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
-import { workflowPath as path } from '@/pages/MyWorkflowsPage'
-import { finishRun } from '@/pages/MyWorkflowRunPage'
+import { useOpenGuide, useRunInChat } from '@/pages/MyWorkflowsPage'
+import { emptyList, emptySchedule, fromCron, newestRequest } from '@/lib/guide'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
-import { CardShell, Docked } from '@/components/conversation/parts'
+import { CardShell, Disclosure, Docked } from '@/components/conversation/parts'
 import { runBlock } from '@/api/myWorkflowsApi'
 import { RunOutputs } from '@/components/myWorkflows/RunOutputs'
 import { ReportProblemButton, reportOf } from '@/components/myWorkflows/ReportProblemButton'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { OftenPicker, PopupFields, REMEMBER_NOTE, SENT_NOTE } from '@/components/myWorkflows/RunQuestion'
 import { selectThread, useThreadStore } from '@/store/threadStore'
-import { startChatRun } from '@/lib/chatRun'
+import { failedNote, startChatRun } from '@/lib/chatRun'
 import { givenInputs } from '@/lib/runLog'
-import { useRunStore } from '@/store/runStore'
+import { finishRun, useRunStore } from '@/store/runStore'
 import { useRunQueue, type Queue } from '@/store/runQueue'
 import { holdsTurn, requestStarting } from '@/lib/runQueue'
 import { cutShort } from '@/lib/runMarks'
@@ -22,24 +22,20 @@ import { WorkflowForm } from '@/components/myWorkflows/WorkflowForm'
 import { AssistantMessage } from '@/components/conversation/parts'
 import { Button } from '@/components/ui/button'
 import { useState } from 'react'
+import { tourActive, useTourStore } from '@/store/tourStore'
 
 /** What Conxa says back in a Chat-tab chat. It proposes: the person's button runs or schedules ("auto approve" presses it in ChatPage). */
 export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string; itemId: string }) {
-  const navigate = useNavigate()
   const qc = useQueryClient()
   const { chatId } = useParams()
+  const openGuide = useOpenGuide()
+  const runInChat = useRunInChat()
   const active = useRunStore((s) => s.active)
   // Once its run has worked, the summary below is the whole story: the card goes.
   const ran = useThreadStore((s) => selectThread(`chat:${chatId}`)(s).items.some((i) => i.for === itemId))
   // Only the newest request in a chat can start a run, and only for a while: an old filled-in form (a real issue,
   // a real payment) must not wait there for a stray click (UX-11).
-  const newest = useThreadStore((s) => {
-    const asks = selectThread(`chat:${chatId}`)(s).items.filter((i) => {
-      const r = i.reply as ChatReply | undefined
-      return r && (r.tool === 'run' || r.tool === 'run_many' || r.tool === 'schedule')
-    })
-    return asks[asks.length - 1]?.id === itemId
-  })
+  const newest = useThreadStore((s) => newestRequest(selectThread(`chat:${chatId}`)(s).items)?.id === itemId)
   const age = ts ? Date.now() - Date.parse(ts) : 0
   const stale = !newest || age > 12 * 3600_000
   const flows = useQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false), staleTime: 5 * 60_000, retry: false })
@@ -54,6 +50,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const [reading, setReading] = useState(false)
   const [problem, setProblem] = useState('')
   const [pressedEmpty, setPressedEmpty] = useState(false)
+  const touring = useTourStore(tourActive)   // the guide: only Run now can be used on this card
 
   if (reply.tool === 'list') {
     return <AssistantMessage ts={ts} text={workflows.length ? `Your workflows:\n${workflows.map((w) => w.name).join('\n')}` : 'Nothing has been shared with you yet.'} />
@@ -66,7 +63,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
         ts={ts}
         text={runs.length
           ? [...runs.map((r) => `${r.name}: ${r.ok ? 'finished' : 'did not finish'}, ${new Date(r.at * 1000).toLocaleString()}`),
-             ...(all.length > runs.length ? [`…and ${all.length - runs.length} earlier. Open My workflows, Recent runs, to see them.`] : [])].join('\n')
+             ...(all.length > runs.length ? [`…and ${all.length - runs.length} earlier.`] : [])].join('\n')
           : 'Nothing has been run on this computer yet.'}
       />
     )
@@ -97,9 +94,11 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
   const blocked = holdsTurn(active)
   const empty = found.inputs.filter((i) => !i.optional && !values[i.name]?.trim())
   const missing = empty.length > 0
-  const query = new URLSearchParams({ workspace: found.workspace_id, skill: found.skill,
-    ...(reply.tool === 'schedule' ? { cron: reply.cron } : {}) })
   const files = reply.files
+  const guide = { workspace_id: found.workspace_id, skill: found.skill, chat_id: chatId }
+  const scheduleIt = () => openGuide.mutate({ kind: 'schedule', ...guide, answers: { ...emptySchedule(), values,
+    ...(reply.tool === 'schedule' ? fromCron(reply.cron, reply.when, new Date()) : {}) } })
+  const loadChat = ({ chat_id }: { chat_id: string }) => void useThreadStore.getState().load(`chat:${chat_id}`)
   const read = async () => {
     setReading(true)
     setProblem('')
@@ -114,13 +113,15 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
     }
   }
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-tour="chat-card">
       <AssistantMessage ts={ts} text={`I can ${reply.tool === 'run' ? 'run' : 'schedule'} ${found.name} for you.${reply.tool === 'schedule' ? ` It would run ${reply.when}.` : ''}`} />
       {!ran && !here && cutShort(itemId) && <p role="status" className="ml-9 text-xs text-[#8e8e8e]">{cutShort(itemId)}</p>}
       {!ran && stale && !here && (
         <div className="ml-9 flex flex-wrap items-center gap-3 text-xs text-[#8e8e8e]">
           <span>This request is old. Start a new run so you know what it will do.</span>
-          <Button variant="outline" size="sm" onClick={() => navigate(path(found))}>Open {found.name}</Button>
+          {reply.tool === 'schedule'
+            ? <Button variant="outline" size="sm" disabled={openGuide.isPending} onClick={() => openGuide.mutate({ kind: 'schedule', ...guide })}>Start again</Button>
+            : <Button variant="outline" size="sm" disabled={runInChat.isPending} onClick={() => runInChat.mutate(found, { onSuccess: loadChat })}>Start a new run</Button>}
         </div>
       )}
       {!ran && (!stale || here) && <div className="ml-9 space-y-3 rounded-[10px] border border-white/[0.08] p-4">
@@ -130,7 +131,7 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
               {files.paths.length > 3 ? `${files.paths.length} files attached.` : files.paths.map((p) => p.split(/[\\/]/).pop()).join(', ')}
             </p>
             {files.list && (
-              <Button variant="outline" size="sm" onClick={() => navigate(path(found), { state: { listPath: files.list, chatId } })}>
+              <Button variant="outline" size="sm" disabled={openGuide.isPending} onClick={() => openGuide.mutate({ kind: 'list', ...guide, answers: emptyList(files.list) })}>
                 {files.rows ? `Open this list (${files.rows} ${files.rows === 1 ? 'row' : 'rows'})` : 'Open this list'}
               </Button>
             )}
@@ -149,12 +150,14 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
           <ChatRun
             onDone={() => {
               const failed = active.status === 'finished' && active.result && !active.result.ok && !active.result.ask
-              // A run that did not finish leaves a line in the chat, so closing its card does not erase the failure (UX-16).
-              const note = failed && chatId
+              // A run that did not finish leaves a line in the chat in place of its card: the line has the values, Run again and Report.
+              let note: Promise<unknown> = Promise.resolve()
+              if (failed && chatId) {
+                const line = failedNote(found, active.inputs, active.result?.reason ?? '')
                 // The line lands at the bottom: under a newer request it says it is about the earlier one (T-BUG-14).
-                ? runChatNote(chatId, `${newest ? '' : 'Earlier run: '}${found.name} didn’t finish.${active.result?.reason ? ` ${active.result.reason}` : ''}`, '')
+                note = runChatNote(chatId, `${newest ? '' : 'Earlier run: '}${line.text}`, itemId, undefined, line.failed, active.lines)
                   .then(() => useThreadStore.getState().load(`chat:${chatId}`))
-                : Promise.resolve()
+              }
               void note.catch(() => undefined).then(() => finishRun())
             }}
             onRunAgain={() => {
@@ -167,15 +170,23 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
               }
               // The stopped run stays in the chat as a line, not replaced without trace (T-UX-40).
               if (chatId && active?.result && !active.result.ok && !active.result.ask)
-                void runChatNote(chatId, `${found.name} didn’t finish.${active.result.reason ? ` ${active.result.reason}` : ''} Running it again.`, '')
+                void runChatNote(chatId, `${found.name} didn’t finish.${active.result.reason ? ` ${active.result.reason}` : ''} Running it again.`, '', undefined, undefined, active.lines)
                   .then(() => useThreadStore.getState().load(`chat:${chatId}`)).catch(() => undefined)
               setStarting(true)   // no blank gap between the old card closing and the new run showing (UX-01)
               void finishRun().then(() => run(inputs)).finally(() => setStarting(false))
             }}
           />
-        ) : files?.list ? null : (<>
+        ) : files?.list ? null : reply.tool === 'schedule' ? (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="brand" size="sm" disabled={openGuide.isPending} onClick={scheduleIt}>Schedule it</Button>
+            <Button variant="outline" size="sm" disabled={runInChat.isPending}
+              onClick={() => runInChat.mutate({ ...found, inputs_used: values, chat_id: chatId }, { onSuccess: loadChat })}>
+              Run now instead
+            </Button>
+          </div>
+        ) : (<>
         {/* With a list attached the list button is the only way on: no one-row form beside it (UX-55). */}
-        <WorkflowForm workflow={found} values={values} onChange={setValues} />
+        <fieldset disabled={touring} className="contents"><WorkflowForm workflow={found} values={values} onChange={setValues} /></fieldset>
         {reply.tool === 'run' && reply.check?.length ? (
           <p role="status" className="text-xs text-amber-400">
             Check {reply.check.map((n) => found.inputs.find((i) => i.name === n)?.label || n.replace(/_/g, ' ')).join(', ')} before you run. Your message went on after it{reply.left_out ? `, and this may have been left out: “${reply.left_out}”` : ''}.
@@ -200,18 +211,20 @@ export function RunReply({ reply, ts, itemId }: { reply: ChatReply; ts?: string;
           <Button
             variant="brand"
             size="sm"
+            data-tour="chat-run"
             disabled={blocked || starting}
             onClick={() => (missing ? setPressedEmpty(true) : run(values))}
           >
             {starting ? 'Starting…' : 'Run now'}
           </Button>
-          <Button
+          {!touring && <Button
             variant="outline"
             size="sm"
-            onClick={() => navigate(`/schedule/new?${query}`, { state: { values } })}
+            disabled={openGuide.isPending}
+            onClick={scheduleIt}
           >
             Schedule it
-          </Button>
+          </Button>}
         </div>
         </>)}
       </div>}
@@ -385,6 +398,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
       </CardShell>
       <Docked>
       <CardShell
+        tour="chat-question"
         glyph="warn"
         title={ask.title || 'The page needs your decision'}
         lead={ask.message || undefined}
@@ -421,6 +435,7 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
   }
   return (
     <CardShell
+      tour={finished && !result?.ok ? 'chat-failed' : undefined}
       glyph={!finished ? 'run' : result?.ok ? 'ok' : 'fail'}
       title={!finished ? `Running ${run.workflow.name}` : result?.ok ? 'Finished' : 'Didn’t finish'}
       footer={!finished
@@ -443,6 +458,9 @@ function ChatRun({ onDone, onRunAgain }: { onDone: () => void; onRunAgain: () =>
       {files.map((f) => <div key={f} className="mt-2"><SavedFile path={f} /></div>)}
       {warnings.map((w) => <p key={w} className="mt-1 text-xs text-status-warn">▲ {w}</p>)}
       {finished && run.popupSent && <p role="status" className="mt-2 text-xs text-[var(--text-secondary)]">{SENT_NOTE}</p>}
+      {(run.details.length > 0 || (finished && result?.message)) && (
+        <Disclosure label="Details">{[result?.message, ...run.details.map((d) => `${d.phase}  ${d.ms} ms`)].filter(Boolean).join('\n')}</Disclosure>
+      )}
     </CardShell>
   )
 }

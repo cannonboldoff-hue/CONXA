@@ -3,6 +3,8 @@ import { RecordingCard, SignInCard, SignInCheckCard } from '@/components/convers
 import { ClarifyQuestionCard, CompileCard, ForkVariantCard, WorkflowSummaryCard } from '@/components/conversation/cards/CompileClarifyCards'
 import { AutofixCard, TestInputsCard, TestRunCard } from '@/components/conversation/cards/TestCards'
 import { ActionLinkCard, ConfirmActionCard } from '@/components/conversation/cards/ActionCards'
+import { GuidedList } from '@/components/conversation/guided/GuidedList'
+import { GuidedSchedule } from '@/components/conversation/guided/GuidedSchedule'
 import {
   DraftWorkflowCard,
   ErrorCard,
@@ -32,6 +34,8 @@ export const CARD_REGISTRY: Record<string, ComponentType<CardProps>> = {
   confirm_action: ConfirmActionCard,
   action_link: ActionLinkCard,
   watching_video: WatchingVideoCard,
+  guided_schedule: GuidedSchedule,
+  guided_list: GuidedList,
 }
 
 export function cardComponent(cardType: string | undefined): ComponentType<CardProps> {

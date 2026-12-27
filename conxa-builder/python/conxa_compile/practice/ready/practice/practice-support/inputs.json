@@ -1,0 +1,57 @@
+{
+  "inputs": [
+    {
+      "name": "choice",
+      "type": "string",
+      "description": "Enter choice",
+      "enum": [
+        "Newest first",
+        "Oldest first"
+      ],
+      "default": "Oldest first"
+    },
+    {
+      "name": "handled_by",
+      "type": "string",
+      "description": "Enter handled by",
+      "enum": [
+        "Maya Chen",
+        "Omar Haddad",
+        "Priya Nair"
+      ],
+      "default": "Maya Chen"
+    },
+    {
+      "name": "priority",
+      "type": "string",
+      "description": "Enter priority",
+      "enum": [
+        "Low",
+        "Normal",
+        "Urgent"
+      ],
+      "default": "Urgent"
+    },
+    {
+      "name": "ready_made_reply",
+      "type": "string",
+      "description": "Enter ready made reply",
+      "enum": [
+        "Thanks, we're on it",
+        "Fixed, please check"
+      ],
+      "default": "Thanks, we're on it"
+    },
+    {
+      "name": "topic",
+      "type": "string",
+      "description": "Enter topic",
+      "enum": [
+        "Billing",
+        "Account",
+        "Other"
+      ],
+      "default": "Billing"
+    }
+  ]
+}

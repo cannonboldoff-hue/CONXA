@@ -124,6 +124,12 @@ function useCompileEventBridge() {
     }
     // Conversation threads (BUILD-37): the backend appends items and revises cards; the store
     // only ever mirrors what it was told happened.
+    // A workflow's chat moved on to its next version: read it again from the start.
+    if (ev.phase === 'thread_reset' && typeof ev.thread_id === 'string') {
+      useThreadStore.getState().reset(ev.thread_id)
+      qc.invalidateQueries({ queryKey: ['workflows'] })
+      return
+    }
     if (ev.phase === 'thread_item' && typeof ev.thread_id === 'string') {
       threads.onItem(ev.thread_id, ev.item as ThreadItem)
       if (ev.thread_id.startsWith('wf:')) {

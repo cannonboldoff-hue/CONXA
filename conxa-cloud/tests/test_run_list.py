@@ -452,3 +452,46 @@ def test_results_in_a_shared_folder_never_replace_a_file_already_there(tmp_path)
     assert sorted(p.name for p in shared.iterdir()) == ["bills - results (2).csv", "bills - results.csv"]
     # Conxa's own folder keeps a copy too, whatever the person does with the one in Downloads.
     assert batch.journal.with_suffix(".csv").is_file()
+
+
+def test_list_open_takes_the_persons_picks_and_says_which_file_it_is(monkeypatch, tmp_path):
+    app, _ = _app(monkeypatch, tmp_path, [])
+    app._ask_running_ai = lambda *a: pytest.fail("no model in the guided list")
+    path = _csv(tmp_path, "Bill,Total,Remark\nINV-1,5,ok\n")
+    who = {"path": str(path), "workspace_id": "w", "skill": "pay"}
+    plain = app.cmd_list_open(who, "1")
+    assert plain["match"]["amount"] == "Total"
+    # "Total" was only a guess or a name; a pick for another field on a guessed column drops the guess.
+    guessed = next((f for f, h in plain["how"].items() if h in ("similar", "values")), None)
+    picked = app.cmd_list_open({**who, "match": {"note": "Remark"}}, "2")
+    assert picked["match"]["note"] == "Remark" and picked["how"]["note"] == "saved"
+    assert "note" not in app.cmd_list_open({**who, "match": {"note": ""}}, "3")["match"]
+    assert guessed is None or guessed not in app.cmd_list_open({**who, "match": {"note": plain["match"][guessed]}}, "4")["match"]
+    path.write_text("Bill,Total,Remark\nINV-2,6,ok\n", encoding="utf-8")
+    assert app.cmd_list_open(who, "5")["sha"] != plain["sha"]
+
+
+def test_a_pick_takes_a_column_away_from_a_guess(monkeypatch, tmp_path):
+    from conxa_compile import list_match
+
+    app, _ = _app(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(list_match, "code_match", lambda *a: ({"amount": "Total"}, {"amount": "values"}, False))
+    path = _csv(tmp_path, "Bill,Total\nINV-1,5\n")
+    got = app.cmd_list_open({"path": str(path), "workspace_id": "w", "skill": "pay", "match": {"invoice_number": "Total"}}, "1")
+    assert got["match"] == {"invoice_number": "Total"} and got["how"] == {"invoice_number": "saved"}
+
+
+def test_a_date_that_reads_both_ways_with_nothing_recorded_is_named_as_unclear(monkeypatch, tmp_path):
+    from conxa_compile import computer_runtime as cr
+
+    app, _ = _app(monkeypatch, tmp_path, [])
+    app._ask_running_ai = lambda *a: pytest.fail("no model in the guided list")
+    flow = {"workspace_id": "w", "skill": "pay", "name": "Pay", "inputs": [{"name": "date"}, {"name": "amount"}]}
+    monkeypatch.setattr(cr, "installed_workflows", lambda d: [flow])
+    path = _csv(tmp_path, "date,amount\n03/04/2026,5\n07/08/2025,6\n")
+    who = {"path": str(path), "workspace_id": "w", "skill": "pay"}
+    got = app.cmd_list_open(who, "1")
+    assert got["unclear"] == {"date": "date"} and "date" not in got["readings"]
+    flow["inputs"][0]["date_order"] = "MDY"
+    got = app.cmd_list_open(who, "2")
+    assert got["unclear"] == {} and got["readings"]["date"] == {"kind": "date", "order": "MDY"}

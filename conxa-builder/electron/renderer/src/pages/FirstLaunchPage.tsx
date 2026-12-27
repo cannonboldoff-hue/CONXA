@@ -34,7 +34,7 @@ const RUN_CARDS = [
 /** Staff who only run: three pictures, each opening its place, and a short practice in Chat. Shown until answered. */
 function RunWelcome() {
   const seeIntro = useTourStore((s) => s.seeIntro)
-  const start = useTourStore((s) => s.start)
+  const setPicking = useTourStore((s) => s.setPicking)
   const navigate = useNavigate()
   const go = (to: string) => { seeIntro(); navigate(to) }
   return (
@@ -56,7 +56,7 @@ function RunWelcome() {
         </div>
         <p className="text-[0.9375rem] text-[var(--text-secondary)]">Would you like a short tour?</p>
         <div className="flex gap-2.5">
-          <Button variant="brand" onClick={() => { start('chat'); go('/chat') }}>Yes, show me</Button>
+          <Button variant="brand" onClick={() => { go('/chat'); setPicking(true) }}>Yes, show me</Button>
           <Button variant="ghost" onClick={() => go('/chat')}>No, thanks</Button>
         </div>
       </div>

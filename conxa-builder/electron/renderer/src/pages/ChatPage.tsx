@@ -6,7 +6,8 @@ import { toast } from 'sonner'
 import { CalendarClock, CircleHelp, ListChecks, Play } from 'lucide-react'
 import { chatCreate, chatList } from '@/api/conversationApi'
 import { choseAutoApprove, loadAutoApprove, myWorkflows, readChatFiles, runChat, saveAutoApprove, type ChatReply } from '@/api/myWorkflowsApi'
-import { workflowPath } from '@/pages/MyWorkflowsPage'
+import { useOpenGuide } from '@/pages/MyWorkflowsPage'
+import { emptyList, openGuide as waitingGuide } from '@/lib/guide'
 import { CmdError } from '@/lib/ipc'
 import { errorMessage } from '@/api/workflowApi'
 import { startChatRun } from '@/lib/chatRun'
@@ -16,8 +17,7 @@ import { claimRequest, holdsTurn, releaseRequest } from '@/lib/runQueue'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Conversation } from '@/components/conversation/Conversation'
 import { useThreadStore, selectThread } from '@/store/threadStore'
-import { PracticeChat } from '@/components/tour/PracticeChat'
-import { inPracticeChat } from '@/lib/tourScripts'
+import { getDemo, guideSteps } from '@/lib/tourScripts'
 import { tourActive, useTourStore } from '@/store/tourStore'
 import { requestToStart } from '@/lib/thread'
 
@@ -88,7 +88,15 @@ export function ChatPage() {
     saveAutoApprove(on)
   }
   const plan = chat ? chat.mode !== 'run' : false
-  const practice = useTourStore((s) => tourActive(s) && inPracticeChat(s.demo, s.step))
+  // The guide's Chat steps: the normal chat, with the request for its practice workflow already typed.
+  const guide = useTourStore((s) => (tourActive(s) ? s.demo : null))
+  const guideAt = useTourStore((s) => guideSteps(s.demo)[s.step]?.id)
+  const mine = useQuery({ queryKey: ['my-workflows'], queryFn: () => myWorkflows(false), enabled: Boolean(guide), refetchOnMount: 'always', retry: false })
+  const practiceName = mine.data?.workflows.find((w) => w.workspace_id === 'practice' && w.name.startsWith(getDemo(guide)?.workflowName ?? '-'))?.name
+  const draft = guideAt === 'chat-send' && practiceName ? `Run ${practiceName}` : undefined
+  // While a guided conversation waits for an answer the message box is hidden, so nothing typed there goes to an AI.
+  const guideOpen = useThreadStore((s) => Boolean(waitingGuide(selectThread(threadId)(s).items, Date.now())))
+  const { mutate: openList } = useOpenGuide()
 
   // "Auto approve": what the person's presses would have done. Anything doubtful stays as a card to press.
   const approve = useCallback(async (reply: ChatReply, itemId: string) => {
@@ -97,7 +105,8 @@ export function ChatPage() {
     if (files && !(files.list || files.read || files.upload)) return
     if (files?.list) {
       // A spreadsheet that could also be the file to upload is the person's call.
-      if (!files.upload) navigate(workflowPath(reply), { state: { listPath: files.list, listAuto: true, chatId } })
+      // The list conversation matches and checks; nothing runs until the person's own yes.
+      if (!files.upload && chatId) openList({ kind: 'list', workspace_id: reply.workspace_id, skill: reply.skill, chat_id: chatId, answers: emptyList(files.list) })
       return
     }
     if (files?.read && !choseAutoApprove()) return
@@ -117,7 +126,7 @@ export function ChatPage() {
     } finally {
       releaseRequest(itemId)
     }
-  }, [navigate, qc, chatId])
+  }, [openList, qc, chatId])
 
   const sendRun = useCallback(async (text: string, files?: string[]) => {
     if (!threadId || !chatId) return
@@ -178,8 +187,6 @@ export function ChatPage() {
     navigate(`/chat/${made.id}`, { replace: true, state: { first: text, files } })
   }
 
-  if (practice) return <PracticeChat />
-
   return (
     <>
       {chatId ? <PageHeader title={title} /> : null}
@@ -204,6 +211,8 @@ export function ChatPage() {
             virtual={!threadId}
             onSend={threadId ? sendRun : startChat}
             noEdit
+            readOnly={guideOpen}
+            draft={draft}
             approval={{ auto, setAuto }}
             tail={chatId && lastKind === 'user_message' && !asking.has(chatId)
               ? <p role="status" className="text-xs text-[var(--text-meta)]">This message got no answer. Nothing was run. Send it again.</p>

@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { runBlock, runChatNote, runOutputs, type MyWorkflow, type RunOutput } from '@/api/myWorkflowsApi'
 import { holdsTurn, nextStep } from '@/lib/runQueue'
 import { markRun } from '@/lib/runMarks'
-import { givenInputs, runSummary } from '@/lib/runLog'
-import { useRunStore } from '@/store/runStore'
+import { givenInputs, runSummary, type RunLine } from '@/lib/runLog'
+import { finishRun, useRunStore } from '@/store/runStore'
 import { useThreadStore } from '@/store/threadStore'
 
 /** "Run A, then B, then C" in one chat message (PA-3), and a run that has to wait because another one is going (BUG-39).
@@ -18,6 +18,8 @@ export type QueueItem = {
   askFirst: boolean
   pressed: boolean
   reason?: string
+  /** A failed run's step list, for the line written after its card is put away. */
+  steps?: RunLine[]
 }
 export type Queue = {
   chatId: string
@@ -48,15 +50,14 @@ const mark = (q: Queue, index: number, change: Partial<QueueItem>): Queue => ({
   items: q.items.map((it, i) => (i === index ? { ...it, ...change } : it)),
 })
 
-async function say(chatId: string, text: string, forItem: string, outputs?: RunOutput[]) {
-  await runChatNote(chatId, text, forItem, outputs).catch(() => undefined)
+async function say(chatId: string, text: string, forItem: string, outputs?: RunOutput[], steps?: RunLine[]) {
+  await runChatNote(chatId, text, forItem, outputs, undefined, steps).catch(() => undefined)
   await useThreadStore.getState().load(`chat:${chatId}`)
 }
 
 /** Puts away this line's own run, never one another chat started meanwhile. */
 async function closeRun(itemId: string) {
   if (useRunStore.getState().active?.chat?.itemId !== itemId) return
-  const { finishRun } = await import('@/pages/MyWorkflowRunPage')
   await finishRun()
 }
 
@@ -80,9 +81,10 @@ function pump(itemId: string) {
   const item = q.items[index]
   patch(itemId, (x) => ({ ...mark(x, index, { state: 'running' }), waitingFor: undefined }))
   const onSuccess = async ({ message }: { message: string }) => {
+    const steps = useRunStore.getState().active?.lines
     await closeRun(itemId)
     // Its own line, linked to the step: the card stays until the whole line is done.
-    await say(q.chatId, runSummary(item.workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), givenInputs(item.workflow.inputs, item.inputs)), noteFor(itemId, q, index), runOutputs(message))
+    await say(q.chatId, runSummary(item.workflow.name, runBlock(message, 'Downloaded files'), runBlock(message, 'Warning'), givenInputs(item.workflow.inputs, item.inputs)), noteFor(itemId, q, index), runOutputs(message), steps)
     patch(itemId, (x) => mark(x, index, { state: 'done' }))
     pump(itemId)
   }
@@ -102,7 +104,7 @@ async function finish(itemId: string) {
   const all = q.items.length
   // Linked to the card itself: this is what takes the card away (RunReply `ran`).
   if (all === 1 && done === 1) return
-  await say(q.chatId, all === 1 ? `${q.items[0].workflow.name} didn’t finish.${q.items[0].reason ? ` ${q.items[0].reason}` : ''}` : done === all ? `All ${all} finished, in the order you asked.` : `${done} of ${all} finished.`, itemId)
+  await say(q.chatId, all === 1 ? `${q.items[0].workflow.name} didn’t finish.${q.items[0].reason ? ` ${q.items[0].reason}` : ''}` : done === all ? `All ${all} finished, in the order you asked.` : `${done} of ${all} finished.`, itemId, undefined, all === 1 ? q.items[0].steps : undefined)
 }
 
 export const useRunQueue = create<Store>(() => ({
@@ -149,9 +151,9 @@ useRunStore.subscribe((state) => {
     const q = queues[a.chat.itemId]
     const index = q ? q.items.findIndex((i) => i.state === 'running') : -1
     if (q && index >= 0) {
-      patch(a.chat.itemId, (x) => ({ ...mark(x, index, { state: 'failed', reason: a.result?.reason || a.result?.message }), asking: true }))
+      patch(a.chat.itemId, (x) => ({ ...mark(x, index, { state: 'failed', reason: a.result?.reason || a.result?.message, steps: a.lines }), asking: true }))
       // A line of one keeps its failed card on screen until Done; its note is written then (finish).
-      if (q.items.length > 1) void say(q.chatId, `${q.items[index].workflow.name} didn’t finish.${a.result.reason ? ` ${a.result.reason}` : ''}`, noteFor(a.chat.itemId, q, index))
+      if (q.items.length > 1) void say(q.chatId, `${q.items[index].workflow.name} didn’t finish.${a.result.reason ? ` ${a.result.reason}` : ''}`, noteFor(a.chat.itemId, q, index), undefined, a.lines)
     }
   }
   if (!busy()) Object.keys(queues).forEach(pump)

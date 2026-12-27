@@ -1,0 +1,1237 @@
+[
+  {
+    "type": "navigate",
+    "url": "https://www.conxa.in/practice/billing/orders",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [],
+      "fingerprint": {
+        "role": "",
+        "tag": "",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [],
+        "position_hint": {},
+        "section_heading": ""
+      },
+      "stable_hash": "",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Open the billing orders page.",
+    "source_step_key": "1fa65fa5b22f8bd0#1"
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"orders-month\"]",
+    "value": "{{choice}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"orders-month\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "html.dark > body > div.min-h-screen.bg-slate-50:nth-of-type(2) > main.mx-auto.max-w-4xl > div.mb-4.flex > select.w-full.rounded-md:nth-of-type(1)",
+          "durability": 0.03,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "All months September 2026 October 2026",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Orders"
+        ],
+        "position_hint": {
+          "x_pct": 0.169,
+          "y_pct": 0.196
+        },
+        "section_heading": "Orders"
+      },
+      "stable_hash": "3e5ba3fc17e7f0271673f354dcaa20b508171336b68adc03a9bca7899b3658e2",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "all",
+            "label": "All months",
+            "selector": ""
+          },
+          {
+            "value": "2026-09",
+            "label": "September 2026",
+            "selector": ""
+          },
+          {
+            "value": "2026-10",
+            "label": "October 2026",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "September 2026"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"orders-month\"]",
+          "expected": "{{choice}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Pick the billing month in the date filter.",
+    "source_step_key": "rec2"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"orders-export\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"orders-export\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Download report\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Download report\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Download report\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "html.dark > body > div.min-h-screen.bg-slate-50:nth-of-type(2) > main.mx-auto.max-w-4xl > div.mb-4.flex > button.rounded-md.px-4:nth-of-type(1)",
+          "durability": 0.03,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Download report",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-slate-50",
+          "px-4",
+          "py-2"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Orders"
+        ],
+        "position_hint": {
+          "x_pct": 0.169,
+          "y_pct": 0.32
+        },
+        "section_heading": "Orders"
+      },
+      "stable_hash": "16dced121966c18f4e886fa21bc56aa55465f49f90d7379210a7328693f45c1a",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Click Download report to save the report file.",
+    "source_step_key": "rec3"
+  },
+  {
+    "type": "download_observed",
+    "recording_marker": true,
+    "value": "{\"url\": \"blob:https://www.conxa.in/fbd5934e-e669-4d1a-847b-9f1009be666f\", \"suggested_filename\": \"orders-2026-09.csv\"}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [],
+      "fingerprint": {
+        "role": "",
+        "tag": "",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [],
+        "position_hint": {},
+        "section_heading": ""
+      },
+      "stable_hash": "",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "A file downloads",
+    "source_step_key": "rec4"
+  },
+  {
+    "type": "set_checkbox",
+    "selector": "[data-practice=\"pick-O-1002\"]",
+    "value": "{{select_o_1002}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"pick-O-1002\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=checkbox[name=\"Select O-1002\"]",
+          "durability": 0.6,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=checkbox[name=\"Select O-1002\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.6,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/table[1]/tbody[1]/tr[2]/td[1]/input[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "checkbox",
+        "tag": "input",
+        "inner_text": "",
+        "aria_label": "Select O-1002",
+        "name": "",
+        "placeholder": "",
+        "label_text": "O-1001 Harbor Cafe 2026-09-04 $199.00 Paid",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "checkbox",
+        "css_class_tokens": [],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Orders"
+        ],
+        "position_hint": {
+          "x_pct": 0.179,
+          "y_pct": 0.487
+        },
+        "section_heading": "Orders"
+      },
+      "stable_hash": "64f762675360065318ec8e0f48847d17c5745766c1fd0d2b15d44b8eb6202492",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Tick the checkbox for order O-1002.",
+    "source_step_key": "rec6"
+  },
+  {
+    "type": "set_checkbox",
+    "selector": "[data-practice=\"pick-O-1003\"]",
+    "value": "{{select_o_1003}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"pick-O-1003\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=checkbox[name=\"Select O-1003\"]",
+          "durability": 0.6,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=checkbox[name=\"Select O-1003\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.6,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/table[1]/tbody[1]/tr[3]/td[1]/input[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "checkbox",
+        "tag": "input",
+        "inner_text": "",
+        "aria_label": "Select O-1003",
+        "name": "",
+        "placeholder": "",
+        "label_text": "O-1001 Harbor Cafe 2026-09-04 $199.00 Paid",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "checkbox",
+        "css_class_tokens": [],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Orders"
+        ],
+        "position_hint": {
+          "x_pct": 0.179,
+          "y_pct": 0.534
+        },
+        "section_heading": "Orders"
+      },
+      "stable_hash": "afe3ce2621ccb7f8a29983f12924e462b92e2a0a5ff658082b47b089c6cbc116",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Tick the checkbox for order O-1003.",
+    "source_step_key": "rec8"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"orders-invoice\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"orders-invoice\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Create invoice\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Create invoice\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Create invoice\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "html.dark > body > div.min-h-screen.bg-slate-50:nth-of-type(2) > main.mx-auto.max-w-4xl > div.mb-4.flex > button.rounded-md.px-4:nth-of-type(2)",
+          "durability": 0.03,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Create invoice",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-indigo-600",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-indigo-700",
+          "ml-auto",
+          "px-4",
+          "py-2",
+          "rounded-md"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Orders"
+        ],
+        "position_hint": {
+          "x_pct": 0.733,
+          "y_pct": 0.321
+        },
+        "section_heading": "Orders"
+      },
+      "stable_hash": "3fe7b5b3d9f86df6c0f96468823002941a9feee25d44de2195ce9d0ea30f89a5",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_changed",
+          "target": "https://www.conxa.in/practice/billing/orders",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "url_pattern",
+          "target": "^https://www\\.conxa\\.in/practice/billing/invoices/new",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": false,
+          "source": "",
+          "goal": false,
+          "start_origin": "https://www.conxa.in"
+        }
+      ],
+      "effect": {
+        "kind": "send",
+        "required_rung": "performed",
+        "target_rung": "result_exists",
+        "identity": {},
+        "checks": [
+          {
+            "id": "c1",
+            "rung": "completed",
+            "witness": "renderer",
+            "role": "veto",
+            "probe": {
+              "type": "failure_signal",
+              "scope": "new_since_baseline"
+            },
+            "plain": "the app shows no error or refusal",
+            "confirmed": false,
+            "calibrated": null,
+            "calibration_basis": []
+          }
+        ],
+        "quorum": {
+          "witnesses": 1,
+          "identity_required": false
+        },
+        "time": {
+          "progress_extends": true,
+          "stall_after_s": 20,
+          "max_s": 120,
+          "long_wait": "fail"
+        },
+        "on": {
+          "unverified": "fail",
+          "partial": "stop_and_report"
+        },
+        "words": {}
+      }
+    },
+    "label": "Click Create invoice to open a new invoice for the ticked orders.",
+    "destructive": true,
+    "source_step_key": "rec9",
+    "run_without_asking": true
+  },
+  {
+    "type": "focus",
+    "selector": "[data-practice=\"discount-code\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"discount-code\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=textbox[name=\"Discount code\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=textbox[name=\"Discount code\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "input.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "textbox",
+        "tag": "input",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "Try SAVE10",
+        "label_text": "Discount code",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "text",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "New invoice"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.318
+        },
+        "section_heading": "New invoice"
+      },
+      "stable_hash": "394230ba5a6ff2e711783a269b929346d8aba6855af6af91af8a22fa8895c1d3",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Click into the Discount code box.",
+    "source_step_key": "rec12"
+  },
+  {
+    "type": "type",
+    "selector": "[data-practice=\"discount-code\"]",
+    "value": "{{discount_code}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"discount-code\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=textbox[name=\"Discount code\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=textbox[name=\"Discount code\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "input.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "textbox",
+        "tag": "input",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "Try SAVE10",
+        "label_text": "Discount code",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "text",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "New invoice"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.318
+        },
+        "section_heading": "New invoice"
+      },
+      "stable_hash": "394230ba5a6ff2e711783a269b929346d8aba6855af6af91af8a22fa8895c1d3",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"discount-code\"]",
+          "expected": "{{discount_code}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Type the discount code into the Discount code box.",
+    "source_step_key": "rec12.2"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"discount-apply\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"discount-apply\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Apply\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Apply\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Apply\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "button.rounded-md.px-4",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/div[1]/button[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Apply",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-slate-50",
+          "mb-3",
+          "px-4"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "New invoice"
+        ],
+        "position_hint": {
+          "x_pct": 0.37,
+          "y_pct": 0.318
+        },
+        "section_heading": "New invoice"
+      },
+      "stable_hash": "a2cd589ce4ca0d3552deb2381ce911897123dc3744746bc8b9184c90b2bb8d99",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Click “Apply”",
+    "source_step_key": "rec13"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"invoice-submit\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"invoice-submit\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Send for approval\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Send for approval\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Send for approval\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "html.dark > body > div.min-h-screen.bg-slate-50:nth-of-type(2) > main.mx-auto.max-w-4xl > div.rounded-lg.border > button.rounded-md.px-4",
+          "durability": 0.03,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Send for approval",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-indigo-600",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-indigo-700",
+          "px-4",
+          "py-2",
+          "rounded-md",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "New invoice"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.419
+        },
+        "section_heading": "New invoice"
+      },
+      "stable_hash": "af9efa95ec13bd2b21ed0da7e1238972bd0ab9015fa24e2f1b8232230e281d98",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": [
+        "rec12.2"
+      ]
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_changed",
+          "target": "https://www.conxa.in/practice/billing/invoices/new?orders=O-1002,O-1003",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "url_pattern",
+          "target": "^https://www\\.conxa\\.in/practice/billing/approvals",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": false,
+          "source": "",
+          "goal": false,
+          "start_origin": "https://www.conxa.in"
+        }
+      ],
+      "effect": {
+        "kind": "send",
+        "required_rung": "performed",
+        "target_rung": "result_exists",
+        "identity": {},
+        "checks": [
+          {
+            "id": "c2",
+            "rung": "result_exists",
+            "witness": "renderer",
+            "role": "support",
+            "probe": {
+              "type": "row_with_identity",
+              "key": "{{discount_code}}",
+              "keys": [
+                "{{discount_code}}"
+              ],
+              "delta": 1
+            },
+            "plain": "what you entered now shows up on the page",
+            "confirmed": true,
+            "calibrated": null,
+            "calibration_basis": []
+          },
+          {
+            "id": "c1",
+            "rung": "completed",
+            "witness": "renderer",
+            "role": "veto",
+            "probe": {
+              "type": "failure_signal",
+              "scope": "new_since_baseline"
+            },
+            "plain": "the app shows no error or refusal",
+            "confirmed": false,
+            "calibrated": null,
+            "calibration_basis": []
+          }
+        ],
+        "quorum": {
+          "witnesses": 1,
+          "identity_required": false
+        },
+        "time": {
+          "progress_extends": true,
+          "stall_after_s": 20,
+          "max_s": 120,
+          "long_wait": "fail"
+        },
+        "on": {
+          "unverified": "fail",
+          "partial": "stop_and_report"
+        },
+        "words": {}
+      }
+    },
+    "label": "Click Send for approval to send the invoice.",
+    "destructive": true,
+    "source_step_key": "rec14",
+    "run_without_asking": true
+  }
+]

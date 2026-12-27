@@ -1,0 +1,72 @@
+{
+  "skills": [
+    "practice-onboarding",
+    "practice-support",
+    "practice-billing",
+    "practice-leave"
+  ],
+  "skill_groups": {
+    "practice-onboarding": "practice",
+    "practice-support": "practice",
+    "practice-billing": "practice",
+    "practice-leave": "practice"
+  },
+  "groups": [
+    {
+      "id": "practice",
+      "slug": "practice",
+      "name": "Practice",
+      "apps": [
+        {
+          "id": "conxa-practice",
+          "name": "Conxa practice",
+          "login_url": "https://www.conxa.in/sign-in?redirect_url=%2Fpractice",
+          "success_url": "https://www.conxa.in/practice",
+          "site": "conxa.in",
+          "auth_definition": null,
+          "person_confirmed": false
+        }
+      ]
+    }
+  ],
+  "practice": {
+    "practice-onboarding": {
+      "demo": "onboarding",
+      "values": {
+        "full_name": "Sam Patel",
+        "email": "sam@example.com",
+        "company": "Globex Ltd",
+        "product": "Team plan",
+        "deal_stage": "Won"
+      }
+    },
+    "practice-support": {
+      "demo": "support",
+      "values": {
+        "handled_by": "Omar Haddad",
+        "priority": "Low",
+        "topic": "Account",
+        "ready_made_reply": "Fixed, please check",
+        "choice": "Oldest first"
+      }
+    },
+    "practice-billing": {
+      "demo": "billing",
+      "values": {
+        "choice": "September 2026",
+        "discount_code": "SAVE10",
+        "select_o_1002": "true",
+        "select_o_1003": "true"
+      }
+    },
+    "practice-leave": {
+      "demo": "leave",
+      "values": {
+        "type_of_leave": "Annual",
+        "first_day": "2026-12-14",
+        "last_day": "2026-12-15",
+        "choice": "Manager"
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "slug": "practice-billing",
+  "name": "Monthly report and invoice",
+  "description": "Monthly report and invoice",
+  "version": "0.1.0",
+  "required_runtime": ">=1.0.0",
+  "company": "practice",
+  "target_url": "https://www.conxa.in/practice/billing/orders",
+  "group_id": "practice",
+  "group": {
+    "id": "practice",
+    "slug": "practice",
+    "name": "Practice",
+    "apps": [
+      {
+        "id": "conxa-practice",
+        "name": "Conxa practice",
+        "login_url": "https://www.conxa.in/sign-in?redirect_url=%2Fpractice",
+        "success_url": "https://www.conxa.in/practice",
+        "site": "conxa.in",
+        "auth_definition": null,
+        "person_confirmed": false
+      }
+    ]
+  },
+  "inputs_required": [
+    "choice",
+    "discount_code",
+    "select_o_1002",
+    "select_o_1003"
+  ],
+  "structural_fingerprint": {
+    "landmarks": [
+      {
+        "primary_selector": "[data-practice=\"orders-month\"]",
+        "data_testid": "",
+        "aria_label": "",
+        "inner_text": "All months September 2026 October 2026",
+        "tag": "select"
+      },
+      {
+        "primary_selector": "[data-practice=\"orders-export\"]",
+        "data_testid": "",
+        "aria_label": "",
+        "inner_text": "Download report",
+        "tag": "button"
+      },
+      {
+        "primary_selector": "[data-practice=\"pick-O-1002\"]",
+        "data_testid": "",
+        "aria_label": "Select O-1002",
+        "inner_text": "",
+        "tag": "input"
+      }
+    ],
+    "landmark_count": 3
+  },
+  "compensation_skill": "",
+  "visited_apps": [
+    "conxa-practice"
+  ]
+}

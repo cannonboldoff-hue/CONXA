@@ -374,6 +374,8 @@ def capabilities_needed(steps: list[Any]) -> set[str]:
                 need.add("suggestion_pick")
             if hints.get("suggestion_text") or hints.get("suggestion_after_typed"):
                 need.add("suggestion_text")
+            if (s.get("entity_binding") or {}).get("match") == "reads":
+                need.add("title_pick")
             if s.get("on_missing") == "ask":
                 need.add("ask_missing")
             if act == "wait_for_one_of" and isinstance(s.get("branch"), dict) and s["branch"].get("flow"):
@@ -712,6 +714,7 @@ class WorkflowsMixin:
         return {"workflow": workflow.model_dump(mode="json")}
 
     def cmd_list_workflows(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
+        from conxa_compile.conversation import chat_versions
         from conxa_core.storage.group_store import apps_for_workflow, get_group
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import list_workflows as _list
@@ -724,6 +727,7 @@ class WorkflowsMixin:
             group = get_group(wf.group_id) if wf.group_id else None
             touched = apps_for_workflow(group.apps, wf.target_url, wf.protected_url, *wf.visited_hosts) if group else []
             data["used_apps"] = [{"id": a.id, "name": a.name} for a in touched]
+            data["old_versions"] = chat_versions.count(wf.id)
             try:
                 skill = read_skill(wf.skill_id) if wf.skill_id else None
                 if skill:
@@ -1617,6 +1621,10 @@ class WorkflowsMixin:
             from conxa_compile import own_copies
 
             own_copies.forget(workflow.slug)
+            from conxa_compile.practice import installed as practice, replay
+
+            if replay.is_demo(workflow):   # a company workflow may share a practice workflow's slug
+                practice.remove(workflow.slug)
         if deleted and workflow is not None and workflow.skill_id:
             # The compiled skill file stays behind, but the workflow is gone: take its part out of the app maps.
             try:

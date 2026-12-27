@@ -2,8 +2,9 @@
 // Every word shown is everyday language: no selectors, ids or internal names.
 
 export type DemoId = 'onboarding' | 'support' | 'billing' | 'leave'
-/** A practice demo, or the guide for people who only use Chat. */
-export type GuideId = DemoId | 'chat'
+/** A practice demo, or the same demo for people who only run: the shipped practice workflow, run from Chat. */
+export type GuideId = DemoId | `run-${DemoId}`
+export const isRunGuide = (id: GuideId | null) => Boolean(id?.startsWith('run-'))
 
 /** How a step is finished. */
 export type Advance =
@@ -23,6 +24,8 @@ export type TourStep = {
   patient?: boolean
   /** Tour id that means the step will never finish (the test failed): say so at once and offer to leave. */
   failed?: string
+  /** What the note says then. */
+  failedText?: string
   advance: Advance
   /** Page to open when this step starts. */
   path?: string
@@ -116,76 +119,32 @@ export const nextName = (name: string) => {
   return m ? `${name.slice(0, m.index)} ${Number(m[1]) + 1}` : `${name} 2`
 }
 
-export const getDemo = (id: GuideId | null): Demo | undefined => DEMOS.find((d) => d.id === id)
+export const getDemo = (id: GuideId | null): Demo | undefined => DEMOS.find((d) => d.id === id?.replace(/^run-/, ''))
 
-/** What the practice Chat plays: the request typed for the person, the details Conxa "filled in", and what the pretend
- * browser then does. The details are new ones, not the recorded ones, to show the same job done for a different case. */
-export type ChatScene = { ask: string; name: string; app: string; fields: [string, string][]; presses: string[]; result: string }
-
-const SCENES: Record<GuideId, ChatScene> = {
-  onboarding: { ask: 'Add Sam Patel from Globex and send them a quote', name: 'Onboard a new customer', app: 'Customers',
-    fields: [['Full name', 'Sam Patel'], ['Email', 'sam@example.com'], ['Company', 'Globex Ltd'], ['Product', 'Team plan']],
-    presses: ['Save customer', 'Open a deal', 'Send quote'], result: 'Quote sent to sam@example.com' },
-  support: { ask: 'Answer the oldest support request', name: 'Handle the oldest support ticket', app: 'Help desk',
-    fields: [['Priority', 'Low'], ['Topic', 'Account'], ['Handled by', 'Omar Haddad'], ['Reply', 'Fixed, please check']],
-    presses: ['Send reply', 'Close request'], result: 'Request closed' },
-  billing: { ask: 'Do the monthly report and invoice', name: 'Monthly report and invoice', app: 'Billing',
-    fields: [['Orders', 'O-1002, O-1003']],
-    presses: ['Download report', 'Create invoice', 'Send for approval'], result: 'Invoice sent for approval' },
-  leave: { ask: 'Ask for leave on 14 and 15 December', name: 'Ask for time off', app: 'People',
-    fields: [['Type of leave', 'Annual'], ['First day', '14 December 2026'], ['Last day', '15 December 2026']],
-    presses: ['Send request', 'Approve'], result: 'Leave approved' },
-  chat: { ask: 'Download last month’s report', name: 'Download last month’s report', app: 'Reports',
-    fields: [['Month', 'November 2026']], presses: ['Open reports', 'Download'], result: 'Report saved on your computer' },
-}
-
-export const chatScene = (id: GuideId | null) => SCENES[id ?? 'chat']
-
-const PAUSE = 6   // ticks the pointer rests after typing a box
-const PRESS = 18  // ticks a button press takes
-
-/** Where the pretend browser is after ``tick`` ticks: which box or button the pointer is on, and how much of each box is
- * typed. Boxes are filled first, one letter a tick, then the buttons are pressed one by one. */
-export function sceneAt({ fields, presses }: ChatScene, tick: number) {
-  let left = tick
-  const typed = fields.map(() => 0)
-  for (let i = 0; i < fields.length; i++) {
-    const length = fields[i][1].length
-    typed[i] = Math.min(length, left)
-    if (left < length + PAUSE) return { typed, active: i, pressed: 0, done: false }
-    left -= length + PAUSE
-  }
-  const pressed = Math.min(presses.length, Math.floor(left / PRESS))
-  const done = pressed === presses.length
-  return { typed, active: fields.length + Math.min(pressed, presses.length - 1), pressed, done }
-}
-
-/** Asking in Chat. Practice only: the reply is written by code and nothing runs (see components/tour/PracticeChat). */
+/** Running a practice workflow from the normal Chat tab: the same screens as any run. */
 const chatSteps = (first: string): TourStep[] => [
-  { id: 'chat-send', path: '/chat', lock: true, target: ['chat-send'], advance: { click: 'chat-send' }, text: first },
+  { id: 'chat-send', path: '/chat', lock: true, patient: true, target: ['chat-send'], advance: { click: 'chat-send' }, text: first },
   { id: 'chat-run', lock: true, target: ['chat-card'], advance: { click: 'chat-run' },
     text: 'Conxa filled in the details. Check them. Nothing starts until you press Run now.' },
-  { id: 'chat-watch', lock: true, target: ['chat-card', 'chat-browser'], advance: { button: 'Next' },
-    text: 'Watch Conxa do the job in the browser. Press Next when it says Done.' },
+  // The run can take minutes: the person may have to sign in, or answer a question before a step that cannot be undone.
+  { id: 'chat-watch', lock: true, patient: true, target: ['chat-card', 'chat-question', 'run-browser'], failed: 'chat-failed',
+    failedText: 'The run did not finish, so the practice stops here. Leave the tour. You can start it again in Settings → About.',
+    advance: { appear: 'chat-done' },
+    text: 'Watch Conxa do the job. If it asks you to sign in, pick the sign-in tab above the browser. Answer any question it asks.' },
+  { id: 'chat-result', lock: true, target: ['chat-done'], advance: { button: 'Next' },
+    text: 'Done. This is what Conxa tells you when a job is finished.' },
 ]
 
 export const guideSteps = (id: GuideId | null): TourStep[] => {
-  if (id === 'chat') {
-    return [
-      ...chatSteps('This is Chat. Ask in plain words. We are typing one for you: then press Send.'),
-      { id: 'done', lock: false, advance: { button: 'Finish tour' },
-        detail: 'You asked, pressed Run now and saw the result. This was only practice, so nothing really ran.',
-        text: 'Your real workflows appear once your admin shares them. Replay this in Settings → About.' },
-    ]
-  }
   const demo = getDemo(id)
-  return demo ? stepsFor(demo) : []
-}
-
-/** True once a guide has reached Chat: the Chat tab then shows the practice chat instead of the real one. */
-export const inPracticeChat = (id: GuideId | null, step: number) => {
-  const from = guideSteps(id).findIndex((s) => s.id === 'chat-send')
-  return from >= 0 && step >= from
+  if (!demo) return []
+  if (!isRunGuide(id)) return stepsFor(demo)
+  return [
+    ...chatSteps('This is Chat. Ask in plain words. We typed one for you: press Send.'),
+    { id: 'done', lock: false, advance: { button: 'Finish tour' },
+      detail: 'You asked, pressed Run now and Conxa did the job on the practice company.',
+      text: 'Your real workflows appear once your admin shares them. Replay this in Settings → About.' },
+  ]
 }
 
 /** The shared opening (name, sign-in) followed by the chosen demo's record, questions, test and Chat path. */
@@ -211,9 +170,9 @@ export function stepsFor(_demo: Demo): TourStep[] {
       text: 'It worked. Click Approve to say this workflow is ready.' },
     { id: 'to-chat', lock: true, target: ['tab-chat'], advance: { click: 'tab-chat' },
       text: 'Approved. You can also run it just by asking. Click Chat.' },
-    ...chatSteps('Ask in plain words. We are typing it for you: then press Send.'),
+    ...chatSteps('Ask in plain words. We typed it for you: press Send.'),
     { id: 'done', lock: false, advance: { button: 'Finish tour' },
-      detail: 'You taught Conxa a job, tested it, approved it and asked for it in Chat. This was only practice, so nothing was sent to anyone.',
+      detail: 'You taught Conxa a job, tested it, approved it and ran it from Chat. It was the practice company, so nothing was sent to anyone.',
       text: 'In real life your admin releases approved workflows to your groups. Replay a demo in Settings → About.' },
   ]
 }

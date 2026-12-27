@@ -1,0 +1,34 @@
+{
+  "inputs": [
+    {
+      "name": "choice",
+      "type": "string",
+      "description": "Enter choice",
+      "enum": [
+        "Employee",
+        "Manager"
+      ],
+      "default": "Manager"
+    },
+    {
+      "name": "first_day",
+      "type": "string",
+      "description": "Enter first day"
+    },
+    {
+      "name": "last_day",
+      "type": "string",
+      "description": "Enter last day"
+    },
+    {
+      "name": "type_of_leave",
+      "type": "string",
+      "description": "Enter type of leave",
+      "enum": [
+        "Annual",
+        "Sick"
+      ],
+      "default": "Sick"
+    }
+  ]
+}

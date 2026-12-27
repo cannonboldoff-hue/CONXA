@@ -136,7 +136,7 @@ def test_compiling_a_demo_reserves_no_credit_and_any_other_workflow_does(backend
     assert reserved == ["x"]
 
 
-def test_approving_a_practice_demo_is_pretend_nothing_is_signed_off(backend, monkeypatch, tmp_path):
+def test_approving_a_practice_demo_installs_it_here_and_signs_nothing_off(backend, monkeypatch, tmp_path):
     from conxa_core.config import settings
     from conxa_core.storage.workflow_store import create_workflow, get_workflow, save_workflow
 
@@ -145,13 +145,21 @@ def test_approving_a_practice_demo_is_pretend_nothing_is_signed_off(backend, mon
     wf = get_workflow(create_workflow("Handle a support request", "https://www.conxa.in/practice/helpdesk/inbox").id)
     wf.skill_id = "skill_demo"
     wf.last_test_status = "passed"
+    wf.last_test_inputs = {"topic": "Account"}
     save_workflow(wf)
+    wf = get_workflow(wf.id)
+    from conxa_compile import computer_runtime as cr
+    from conxa_compile.practice import installed
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
+    _package(tmp_path / "skill-packs" / "wrk_local", slug=wf.slug)
     monkeypatch.setattr(backend, "_flow_workflow", lambda payload: get_workflow(wf.id))
     monkeypatch.setattr(backend, "_flow_card", lambda wid, cid: {"state": "passed", "outcome": "submitted"})
     monkeypatch.setattr(backend, "cmd_sign_off_workflow", lambda *a, **k: (_ for _ in ()).throw(AssertionError("signed off")))
     out = backend.cmd_flow_approve({"workflow_id": wf.id, "card_id": "c1"}, "r1")
     assert out["practice"] is True and out["approved"] is True
     assert get_workflow(wf.id).signed_off is not True
+    assert installed.flows() == {wf.slug: {"demo": "support", "values": {"topic": "Account"}}}
 
 
 def test_a_pretend_approval_shows_as_approved_until_the_next_test_run(monkeypatch, tmp_path):
@@ -190,3 +198,120 @@ def test_a_demo_ignores_what_this_machine_has_saved_but_other_workflows_use_it(m
 
     assert ask().get("memory") == {"yes": 3}
     assert "memory" not in ask(use_memory=False)
+
+
+# ── Approve installs it on this computer; Chat runs it with no model and no cloud ───────────────────
+
+def _package(root, slug="support-demo", group="practice"):
+    import json
+
+    folder = root / group / slug
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(json.dumps({"slug": slug, "name": "Monthly report and invoice",
+                                                      "version": "0.1.0", "visited_apps": ["conxa-practice"]}), encoding="utf-8")
+    (folder / "inputs.json").write_text(json.dumps({"inputs": [{"name": "discount_code", "type": "string"}]}),
+                                        encoding="utf-8")
+    (folder / "execution.json").write_text("[]", encoding="utf-8")
+    (root / "pack.json").write_text(json.dumps({"skills": [slug, "other"], "skill_groups": {slug: group},
+                                                "sync_endpoint": "https://cloud", "tracking": {"enabled": True},
+                                "groups": [{"slug": group, "apps": [{"id": "google"}, {"id": "conxa-practice"}]},
+                                           {"slug": "operations", "apps": [{"id": "jira"}]}]}),
+                                    encoding="utf-8")
+
+
+def test_the_practice_copy_sits_in_its_own_folder_with_no_sync_and_no_reports(tmp_path, monkeypatch):
+    import json
+
+    from conxa_compile import computer_runtime as cr
+    from conxa_compile.practice import installed
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
+    _package(tmp_path / "built")
+    installed.save(tmp_path / "built", {"support-demo": {"demo": "billing", "values": {"discount_code": "SAVE10"}}})
+
+    pack = json.loads((tmp_path / "computer" / ".conxa" / "skill-packs" / "practice" / "pack.json").read_text("utf-8"))
+    assert pack["skills"] == ["support-demo"] and "sync_endpoint" not in pack and pack["tracking"] == {"enabled": False}
+    assert pack["groups"] == [{"slug": "practice", "apps": [{"id": "conxa-practice"}]}]
+    listed = cr.installed_workflows(tmp_path / "computer" / ".conxa")
+    assert [(f["workspace_id"], f["skill"]) for f in listed] == [("practice", "support-demo")]
+    installed.remove("support-demo")
+    assert cr.installed_workflows(tmp_path / "computer" / ".conxa") == []
+
+
+def test_naming_a_practice_workflow_in_chat_asks_no_model_and_sends_no_audit_line(backend, tmp_path, monkeypatch):
+    from conxa_compile import computer_runtime as cr
+    from conxa_compile.practice import installed
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
+    _package(tmp_path / "built")
+    installed.save(tmp_path / "built", {"support-demo": {"demo": "billing", "values": {"discount_code": "SAVE10"}}})
+
+    def boom(*a, **k):
+        raise AssertionError("a practice demo asked a model or the cloud")
+
+    monkeypatch.setattr(backend, "_ask_running_ai", boom)
+    monkeypatch.setattr(backend, "_audit", boom)
+    reply = backend.cmd_run_chat({"message": "Run Monthly report and invoice"}, "r1")["reply"]
+    assert reply["tool"] == "run" and reply["overrode"] is True
+    assert reply["inputs"] == {"discount_code": "SAVE10"} and reply["missing"] == []
+    assert backend.cmd_run_chat({"message": "hello"}, "r2")["reply"] == {"tool": "help"}
+    backend._audit_run("run_started", workspace="practice", skill="support-demo")
+    # A company workflow with the same slug is not practice: its line does go out.
+    sent: list[str] = []
+    monkeypatch.setattr(backend, "_audit", lambda event, **k: sent.append(event))
+    backend._audit_run("run_started", workspace="wrk_company", skill="support-demo")
+    assert sent == ["run_started"]
+
+
+def test_a_second_practice_workflow_joins_the_first_and_deleting_one_leaves_the_other(tmp_path, monkeypatch):
+    from conxa_compile import computer_runtime as cr
+    from conxa_compile.practice import installed
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
+    for slug in ("first-demo", "second-demo"):
+        _package(tmp_path / slug, slug=slug)
+        installed.save(tmp_path / slug, {slug: {"demo": "billing", "values": {}}})
+    listed = lambda: sorted(f["skill"] for f in cr.installed_workflows(tmp_path / "computer" / ".conxa"))
+    assert listed() == ["first-demo", "second-demo"]
+    installed.remove("first-demo")
+    assert listed() == ["second-demo"] and list(installed.flows()) == ["second-demo"]
+
+
+def test_deleting_a_company_workflow_keeps_the_practice_copy_with_the_same_name(backend, tmp_path, monkeypatch):
+    from conxa_compile import own_copies
+    from conxa_compile.practice import installed
+
+    removed: list[str] = []
+    monkeypatch.setattr(installed, "remove", removed.append)
+    monkeypatch.setattr(own_copies, "forget", lambda slug: None)
+    for url in ("https://example.com/app", "https://www.conxa.in/practice/helpdesk/inbox"):
+        wf = _compile_workflow(tmp_path, monkeypatch, url)
+        backend.cmd_delete_workflow({"workflow_id": wf.id}, "r1")
+    assert removed == [wf.slug]
+
+
+@pytest.mark.parametrize("origin", ["", "http://localhost:3000"])
+def test_the_four_shipped_practice_workflows_install_ready_to_run(origin, tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import re
+
+    from conxa_compile import computer_runtime as cr
+    from conxa_compile.practice import installed
+
+    monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
+    installed.install_ready(origin)
+    listed = {f["skill"]: f for f in cr.installed_workflows(tmp_path / "computer" / ".conxa")}
+    assert {installed.flows()[s]["demo"] for s in listed} == set(replay.DEMO_START_PATHS.values())
+    folder = tmp_path / "computer" / ".conxa" / "skill-packs" / "practice"
+    for slug, flow in listed.items():
+        missing = {i["name"] for i in flow["inputs"] if not i.get("optional")} - set(installed.flows()[slug]["values"])
+        assert not missing, (slug, missing)   # Run now is never blocked on an empty box
+        current = folder / "practice" / slug / "current"
+        manifest = json.loads((current / "manifest.json").read_text("utf-8"))
+        for name, expected in manifest["checksum"].items():   # the engine refuses a workflow that does not match
+            assert hashlib.sha256((current / name).read_bytes()).hexdigest() == expected, (slug, name)
+    text = "".join(p.read_text("utf-8") for p in folder.rglob("*.json"))
+    assert not re.search(r"wrk_local|sync_endpoint|accounts\.google|@(?!example\.com|[a-z]+\.example)[a-z0-9-]+\.[a-z]{2,}", text)
+    if origin:
+        assert "conxa.in" not in text.replace("\\", "") and "localhost:3000/practice" in text

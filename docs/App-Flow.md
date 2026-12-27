@@ -104,7 +104,7 @@ sequenceDiagram
 
 On a new computer, and after an update on one never asked, `/` opens `/welcome` until it is answered. Staff who only run get three cards (sign in to apps, run, schedule) and "Would you like a short tour?". People who build get the same question. Those who say yes pick one of four practice processes and a locked spotlight walks them: New workflow chat (filled in) → Send → sign in to the practice company (asked before recording, never Google) → record on the practice site → answer every question → test → Approve. Those who say no go to their usual tab (the builder's how-to-start page when nothing is built yet). While recording, the spotlight stays on the Recording card and the practice site draws blue notes in the browser that say what to click or type next; every other click does nothing, so every person records the same steps. Those identical recordings are compiled from stored model answers when they match the demo; a demo never asks a model (BUILD-118, BUILD-120). Replay: Settings → About. Progress is stored locally only.
 
-**Chat in the guides (2026-12-26).** After Approve, a practice demo goes on in Chat: click the Chat tab → **Send** (the request types itself) → check the filled-in details → **Run now** → watch a pretend browser do the job → **Done**. Staff who only run get the same three Chat steps from **Yes, show me** on the welcome screen, or later from Settings → About. Nothing really runs, no model is asked and nothing is saved.
+**Chat in the guides (2026-12-28).** After **Approve**, the practice workflow is installed on this computer only and the guide goes on in the real Chat tab: **Send** (the request is already typed) → check the details → **Run now** → the job runs in the real browser (sign-in the first time) → the usual summary → **Finish tour**. Staff who only run pick one of the four demos and do the same Chat steps with a ready-made practice workflow.
 
 ## 3. Create a Workflow
 
@@ -1005,16 +1005,29 @@ prompt (`docs/UI-UX-Brief.md`).
 **Audit trail** (2026-12-05): every run on a signed-in computer arrives as an entry saying who ran which workflow, on which
 computer, and whether it finished. The admin filters by person, workflow, outcome and date. Nothing can be removed.
 
-**Running from a list** (2026-12-05): under a workflow, **Run from a list** takes a CSV or Excel file. The person says which
-column fills which field (the AI can suggest), every row is checked, they confirm how many times it will run, and rows run one
-at a time with a Stop button. A results file appears next to their list.
+**Running from a list** (2026-12-05; a conversation since 2026-12-28): **Run from list** on a workflow's row in My workflows
+opens that workflow's chat, and Conxa asks one thing at a time. No AI is used. It asks for a CSV or Excel file, then only about
+the columns it is not sure of (a required field may not be left out), then about each row that needs a look (type the right
+value, leave the row out, or check again after correcting the file), and last "This runs X 41 times. Shall I start?". Rows run
+one at a time with **Stop after this row**, and the results file appears under the chat. The message box is hidden while a
+question waits, so nothing typed there can reach an AI; every answer has **Change**, and **Cancel** ends the conversation. A
+half-finished one carries on when the chat is opened again (after 12 hours, or once a newer request is in the chat, it waits
+for **Carry on**). A file edited between two answers is checked again from the start: skipped rows and typed values are
+dropped, the columns are kept. A file attached in chat opens the same conversation and still waits for the person's yes.
 
-**List dates and numbers; lists by themselves** (2026-12-06): when a column holds dates or numbers the person confirms how the file writes them (day/month/year and so on) before anything runs; Conxa guesses first and the AI suggestion fills the rest on request. Under the same list the person can pick a time and a folder: at that time Conxa runs the newest list there, even with Conxa closed, moves the finished list to a "done" folder, and stops with a plain reason and a notice if the columns changed or a row needs a look. It also says so plainly when the file was still being saved at that time (nothing runs; it is picked up next time), when a row was started but never finished because Conxa closed (named, to check by hand, never run again), and when a finished file cannot be moved because another program has it open.
+**Scheduling** (2026-12-28): **Schedule** on a workflow's row, **New schedule** on the Schedule page (which first asks which
+workflow) and **Schedule it** on a chat card open the same kind of conversation: what time (a clock, or a typed exact time),
+how often (one time only, every day, every weekday), which day for a one-time run, then each value the workflow needs, then
+"Every weekday at 9:00 AM. Shall I schedule it?". Nothing is saved before that yes. A password is typed into a hidden box and
+never written into the chat. A time asked for in chat that is none of the three ("every Monday") is kept exactly. A workflow
+with a "confirm before" step says it cannot run by itself.
+
+**List dates and numbers; lists by themselves** (2026-12-06): when a column holds dates or numbers Conxa shows how it reads them (day/month/year and so on) with **Change**; where it cannot tell, the cell is typed as written unless the person says. At the last list question, **Run lists like this by themselves** asks when (a time every day or weekday, or as soon as a list arrives) and which folder: at that time Conxa runs the newest list there, even with Conxa closed, moves the finished list to a "done" folder, and stops with a plain reason and a notice if the columns changed or a row needs a look. It also says so plainly when the file was still being saved at that time (nothing runs; it is picked up next time), when a row was started but never finished because Conxa closed (named, to check by hand, never run again), and when a finished file cannot be moved because another program has it open.
 
 **Which way round a date is** (2026-12-13): when the file itself does not show it, a date is read the way the recorded
 date box takes it, and the list card says so. An earlier file's answer is never reused.
 
-**Untidy lists and odd column names** (2026-12-10): when a list is opened Conxa matches the columns itself, in this order: what the person chose last time (for every column still in the file), the same name, a known synonym ("Name of Assessee" for a client name), a close spelling, and what is inside the column (a column full of PANs is the PAN column). A guess that is not sure is marked "please check" and nothing runs, and nothing is scheduled, until the person says "Looks right" or picks a column. The AI button is asked only about fields Conxa could not match for sure; if it cannot be reached, Conxa's own guesses stay. Before each row runs, Conxa tidies the cells (extra and invisible spaces, capital letters in PAN and GSTIN, separators in phone numbers, the ".0" Excel adds to IDs) and says how many it changed; a password column is never touched. A row whose value still does not fit (a PAN with nine characters) is listed with the reason; the person types the right value or leaves the row out ("Leave all N rows out" too), and the results file marks left-out rows. A list that runs by itself never guesses and never skips: a missing column or an unfixed row stops it with the reason (extra or moved columns are fine).
+**Untidy lists and odd column names** (2026-12-10): when a list is opened Conxa matches the columns itself, in this order: what the person chose last time (for every column still in the file), the same name, a known synonym ("Name of Assessee" for a client name), a close spelling, and what is inside the column (a column full of PANs is the PAN column). A guess that is not sure is asked about ("Is “Alpha” the right column for Client name?") and nothing is checked, run or scheduled until the person says yes or picks another column; a field with no match is asked "Which column holds it?". No AI is asked about columns (the button was removed 2026-12-28). Before each row runs, Conxa tidies the cells (extra and invisible spaces, capital letters in PAN and GSTIN, separators in phone numbers, the ".0" Excel adds to IDs) and says how many it changed; a password column is never touched. A row whose value still does not fit (a PAN with nine characters) is asked about with the reason; the person types the right value or leaves the row out ("Leave all N rows out" too), and the results file marks left-out rows. A list that runs by itself never guesses and never skips: a missing column or an unfixed row stops it with the reason (extra or moved columns are fine).
 
 **Chat** (2026-12-05): on My workflows a person can type what they want. The app shows what their workflows are, how recent
 
@@ -1104,7 +1117,7 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 4. If the admin takes access away, the workflows leave the computer at the next refresh.
    If a popup nobody recorded appears, the run asks: the person picks one of its buttons and fills any text box it has. Conxa remembers that on this computer and does the same next time, in scheduled runs too (never for anything that deletes, pays or sends). When the run gets past the popup, the answer is also sent to the admin, and the run says so. On the website it shows as a new version waiting, with what will be pressed and typed; if the admin releases it, everyone gets it. If the admin rejects it, or rolls it back later, every computer forgets it at its next sync and asks again.
    If something a step clicks is not on the page (a banner that does not always show) and the next step can go ahead, a watched run asks "Skip it and go on?". A yes is remembered and sent to the admin the same way as a popup answer.
-5. **Recent runs** on the same page shows the last 50 runs. They are kept only on this computer (`computer/run-history.json` in the account folder), without the values typed into the form.
+5. The last 50 runs are kept (Chat can say how recent ones went; there is no list on the page). They are kept only on this computer (`computer/run-history.json` in the account folder), without the values typed into the form.
 6. If a run failed or its result is wrong, **Report this problem** opens a report with that run's log. The person reads it, removes what should not leave, and presses **Send report**; it goes to the Conxa team by email. What the run read off the page is never in it. Typed values are hidden when the report is made from the run's own card.
 
 ## 19. Shell redesign flows (2026-12-06)
@@ -1112,12 +1125,15 @@ Every compile (and every later edit or undo of a compiled skill) updates the map
 - **Approve.** Test the workflow, then Approve. The cloud refuses if the newest test did not pass on this exact build.
 - **Sign-in.** Each group lists Google first, then its apps. Google is signed in once per computer and shared by all groups. A new computer starts with the company's app list.
 - **Sign-in runs out mid-run (watched).** Restart if nothing changed anything; otherwise sign in on the open page, press Done, and the run carries on; otherwise stop with words.
-- **Schedules.** Run now, Pause/Resume, and run when a new list arrives in a folder. A missing folder stops the run with a notice. A folder list that ran, or could not, is listed under Recent runs and said in a notice (2026-12-13).
+- **Schedules.** Run now, Pause/Resume, and run when a new list arrives in a folder. A missing folder stops the run with a notice. A folder list that ran, or could not, is kept in the run history and said in a notice (2026-12-13).
 - **Updates.** A quiet "Restart and update" banner; never during a run, recording or test.
 
 ## Changes of 2026-12-13
 
 - A list with a "confirm before" step asks one yes up front. A list attached in chat is checked but waits for Run.
-- A one-time schedule can be made from chat ("today at 11:00") or the Schedule page ("Once").
+- A one-time schedule can be made from chat ("today at 11:00") or in the guided conversation ("One time only").
 - Reject on the dashboard asks for a reason; the author sees "Your admin sent this back" in Conxa.
 
+## Changing an approved workflow (2026-12-28)
+
+Going back to a question with the pencil and picking a different answer, or testing after a change made in Human Edit or chat, opens "Version 2" of the chat. Version 1 stays readable. The approved workflow keeps running until the new one is approved and released. Looking, or picking the same answer again, opens nothing.

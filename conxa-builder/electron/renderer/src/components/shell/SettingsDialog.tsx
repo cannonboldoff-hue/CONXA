@@ -152,13 +152,11 @@ function AccountTab() {
 
 function AboutTab() {
   const touring = useTourStore((s) => tourActive(s))   // a demo in progress cannot be swapped for another
-  // People who build replay a building demo; people who only run replay the Chat guide.
   const allowed = allowedModes(useQuery({ queryKey: ['access-me'], queryFn: accessMe, retry: false, staleTime: 60_000 }).data)
   const canBuild = allowed.includes('builder')
   const replay = () => {
     useShellStore.getState().setSettingsOpen(false)
     const tour = useTourStore.getState()
-    if (!canBuild) return tour.start('chat')
     tour.setMode('beginner')
     tour.setPicking(true)
   }

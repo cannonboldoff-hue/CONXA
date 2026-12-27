@@ -867,3 +867,17 @@ def test_what_came_before_signing_in_ended_is_left_out_without_asking(flow, monk
     assert before_task.chosen_start(settings.data_dir / "sessions" / "sess1") == 3
     saved = json.loads((settings.data_dir / "sessions" / "sess1" / "understanding.json").read_text(encoding="utf-8"))
     assert saved["questions"] == [] and not any(d.get("row") == "r2" for d in saved["decided"])
+
+
+def test_the_pencil_before_the_build_forgets_every_answer_given_after_it(flow):
+    b, wf, _compiled = flow
+    b._flow_understand(wf.id, "rid")
+    first = _open_cards(wf)[0]
+    _answer(b, wf, first, choice="confirm")
+    later = {"done_when": {"qid": "done_when", "kind": "done_when", "phase": "post_compile", "status": "answered"},
+             "values": {"qid": "values", "kind": "values", "phase": "post_compile", "status": "answered"},
+             "approve": {"qid": "confirm:rec9", "kind": "confirm", "phase": "post_compile", "status": "answered",
+                         "answer": {"choice": "yes"}}}
+    clarify_store.mutate(wf.id, lambda data: data.setdefault("ledger", {}).update(later))
+    assert _answer(b, wf, first, action="reopen")["ok"]
+    assert set(clarify_store.load(wf.id).get("ledger") or {}) == {"approve"}   # "ask me first" is never forgotten

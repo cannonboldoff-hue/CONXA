@@ -404,6 +404,7 @@ export function BrowserPane({ width, wide, animating = false }: { width: number;
   return (
     <>
       <section
+        data-tour={run.kind === 'test' ? 'run-browser' : undefined}
         aria-label={run.kind === 'test' && myRun ? 'Run browser' : run.kind === 'test' ? 'Test browser' : run.kind === 'signin' ? 'Sign-in browser' : 'Recording browser'}
         className={cn('flex min-h-0 flex-col bg-[#262626]', wide ? 'min-w-0 flex-1' : 'shrink-0')}
         style={{ width: wide ? undefined : width }}

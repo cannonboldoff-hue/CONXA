@@ -1,0 +1,30 @@
+{
+  "inputs": [
+    {
+      "name": "choice",
+      "type": "string",
+      "description": "Enter choice",
+      "enum": [
+        "All months",
+        "September 2026",
+        "October 2026"
+      ],
+      "default": "September 2026"
+    },
+    {
+      "name": "discount_code",
+      "type": "string",
+      "description": "Enter discount code"
+    },
+    {
+      "name": "select_o_1002",
+      "type": "string",
+      "description": "Enter select o 1002"
+    },
+    {
+      "name": "select_o_1003",
+      "type": "string",
+      "description": "Enter select o 1003"
+    }
+  ]
+}

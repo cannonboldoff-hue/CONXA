@@ -621,7 +621,7 @@ def _chosen_values_question(understanding: dict[str, Any]) -> dict[str, Any] | N
         body = "A clicked item can\u2019t change yet, so these stay as recorded: " + ", ".join(f"“{l}”" for l in limits[:3]) + "."
     kinds = {"url": "Web address", "row": "Item in a list", "click": "Something you clicked"}
     return _question(
-        "chosen_values", "chosen_values", "Which of these are different every time?", body,
+        "chosen_values", "chosen_values", "Which ones change each time?", body,
         [{"id": c["ref"], "label": _humanize(c["name"]),
           "detail": f"{kinds.get(c['kind'], 'Value')}: {str(c.get('literal') or c.get('recorded'))[:60]}",
           "selected": c["verdict"] == "varies"} for c in cands],
@@ -1041,6 +1041,8 @@ def situation_sig(q: dict[str, Any]) -> str:
     parts: list[Any] = [q.get("kind"), [str(c.get("id")) for c in q.get("choices") or []], list(q.get("step_keys") or [])]
     if q.get("kind") in _NO_REWORD_KINDS:
         parts.append(q.get("body"))
+    if q.get("kind") == "done_when":   # its choice ids are places in a list: another check can take the same id
+        parts.append([str(c.get("label")) for c in q.get("choices") or []])
     if q.get("kind") == "prefilled":   # an old tick must never land on another dropdown after a re-record
         parts.append([(it.get("label"), it.get("value")) for it in q.get("items") or []])
     return hashlib.sha1(json.dumps(parts, default=str).encode("utf-8")).hexdigest()[:16]
@@ -1452,9 +1454,8 @@ def generate_questions(
         already = [_humanize(str(r["id"])) for r in doc.get("inputs") or [] if isinstance(r, dict) and r.get("id")
                    and not _FILE_INPUT.fullmatch(str(r["id"])) and str(r["id"]) not in {c["binding"] for c in candidates}]
         out.append(_question(
-            "values", "values", "Which of these are different every time?",
-            " ".join(filter(None, ("The ones already ticked are my guess." if any(ticked(c) for c in uniq) else "",
-                                   f"{', '.join(already)} already changes every time." if already else ""))),
+            "values", "values", "Which ones change each time?",
+            f"{', '.join(already)} already changes every time." if already else "",
             [{"id": c["binding"], "label": _humanize(c["binding"]), "detail": c["recorded"][:60] or "Text",
               "selected": ticked(c)} for c in uniq],
             multi=True, step_keys_=[c["step_key"] for c in uniq], recorded={c["binding"]: c["recorded"] for c in uniq},

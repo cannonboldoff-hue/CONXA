@@ -1,0 +1,1324 @@
+[
+  {
+    "type": "navigate",
+    "url": "https://www.conxa.in/practice/helpdesk/inbox",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [],
+      "fingerprint": {
+        "role": "",
+        "tag": "",
+        "inner_text": "",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [],
+        "anchor_phrases": [],
+        "position_hint": {},
+        "section_heading": ""
+      },
+      "stable_hash": "",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "label": "Open the helpdesk inbox page",
+    "source_step_key": "5fd9a727476c278e#1"
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"inbox-sort\"]",
+    "value": "{{choice}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"inbox-sort\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "html.dark > body > div.min-h-screen.bg-slate-50:nth-of-type(2) > main.mx-auto.max-w-4xl > div.mb-4.flex > select.w-full.rounded-md",
+          "durability": 0.03,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Newest first Oldest first",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Open requests"
+        ],
+        "position_hint": {
+          "x_pct": 0.278,
+          "y_pct": 0.163
+        },
+        "section_heading": "Open requests"
+      },
+      "stable_hash": "210e2adcfcb10d181ffbe68209af403f5c209784e17195c158ec13cf40090dbf",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "newest",
+            "label": "Newest first",
+            "selector": ""
+          },
+          {
+            "value": "oldest",
+            "label": "Oldest first",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "Oldest first"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"inbox-sort\"]",
+          "expected": "{{choice}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Choose the sort order for the open requests list",
+    "source_step_key": "rec2"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"open-ticket-0\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"open-ticket-0\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=link[name=\"Open Login keeps failing\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=link[name=\"Open Login keeps failing\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Open\"",
+          "durability": 0.35,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "a.text-indigo-700.underline",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/table[1]/tbody[1]/tr[1]/td[3]/a[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "link",
+        "tag": "a",
+        "inner_text": "Open",
+        "aria_label": "Open Login keeps failing",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "text-indigo-700",
+          "underline"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Open requests"
+        ],
+        "position_hint": {
+          "x_pct": 0.732,
+          "y_pct": 0.309
+        },
+        "section_heading": "Open requests"
+      },
+      "stable_hash": "6f3fab9d1737d1ca3b95084d1155f04253b7816b52a040bf322c7f962bf2ad7c",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_changed",
+          "target": "https://www.conxa.in/practice/helpdesk/inbox",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "url_pattern",
+          "target": "^https://www\\.conxa\\.in/practice/helpdesk/tickets/[^/?#]+",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": false,
+          "source": "",
+          "goal": false,
+          "start_origin": "https://www.conxa.in"
+        }
+      ]
+    },
+    "label": "Click Open on the chosen ticket to view its details",
+    "source_step_key": "rec3"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"lookup-customer\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"lookup-customer\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Look up customer\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "button.rounded-md.px-4",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/div[2]/button[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Look up customer",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-slate-50",
+          "px-4",
+          "py-2"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Login keeps failing"
+        ],
+        "position_hint": {
+          "x_pct": 0.523,
+          "y_pct": 0.223
+        },
+        "section_heading": "Login keeps failing"
+      },
+      "stable_hash": "9b04e2bc4b48c3f48ba0c148e3a242985e37bb010ba38e0984a0944f77bd3e13",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "text_present",
+          "target": "aiko@sakurahome.example",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": false,
+          "source": "result",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "text_present",
+          "target": "Plan: Team plan",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": false,
+          "source": "result",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "text_present",
+          "target": "Customer since 2024-11-30",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": false,
+          "source": "result",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Click Look up customer on the ticket page",
+    "source_step_key": "rec5"
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"ticket-priority\"]",
+    "value": "{{priority}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"ticket-priority\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "select.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/div[1]/label[1]/div[1]/select[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Choose… Low Normal Urgent",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "Priority Choose… Low Normal Urgent",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Login keeps failing"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.253
+        },
+        "section_heading": "Login keeps failing"
+      },
+      "stable_hash": "e9aed3d00ce8f227d9eda44e691bf78392b168a282635c59fbe299b2b56260d2",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "Priority Choose… Low Normal Urgent",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Choose…",
+            "selector": ""
+          },
+          {
+            "value": "Low",
+            "label": "Low",
+            "selector": ""
+          },
+          {
+            "value": "Normal",
+            "label": "Normal",
+            "selector": ""
+          },
+          {
+            "value": "Urgent",
+            "label": "Urgent",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "Urgent"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"ticket-priority\"]",
+          "expected": "{{priority}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Set the Priority field to the chosen level",
+    "source_step_key": "rec7"
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"ticket-category\"]",
+    "value": "{{topic}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"ticket-category\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "select.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/div[1]/label[2]/div[1]/select[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Choose… Billing Account Other",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "Topic Choose… Billing Account Other",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Login keeps failing"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.345
+        },
+        "section_heading": "Login keeps failing"
+      },
+      "stable_hash": "a222c404e258b98cf5f8508bcc086d74ec54ccedb1479424d3bfee7e6248d028",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "Topic Choose… Billing Account Other",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Choose…",
+            "selector": ""
+          },
+          {
+            "value": "Billing",
+            "label": "Billing",
+            "selector": ""
+          },
+          {
+            "value": "Account",
+            "label": "Account",
+            "selector": ""
+          },
+          {
+            "value": "Other",
+            "label": "Other",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "Billing"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"ticket-category\"]",
+          "expected": "{{topic}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Set the Topic field to the chosen category",
+    "source_step_key": "rec9"
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"ticket-agent\"]",
+    "value": "{{handled_by}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"ticket-agent\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "select.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[1]/div[1]/label[3]/div[1]/select[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Choose… Maya Chen Omar Haddad Priya Nair",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "Handled by Choose… Maya Chen Omar Haddad Priya Nair",
+        "label_tied": true,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Login keeps failing"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.438
+        },
+        "section_heading": "Login keeps failing"
+      },
+      "stable_hash": "25a36afa026622c25ca0c82b53120e534a7d6e08e413f893d571f0cfcd88ac4b",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "Handled by Choose… Maya Chen Omar Haddad Priya Nair",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Choose…",
+            "selector": ""
+          },
+          {
+            "value": "Maya Chen",
+            "label": "Maya Chen",
+            "selector": ""
+          },
+          {
+            "value": "Omar Haddad",
+            "label": "Omar Haddad",
+            "selector": ""
+          },
+          {
+            "value": "Priya Nair",
+            "label": "Priya Nair",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "Maya Chen"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"ticket-agent\"]",
+          "expected": "{{handled_by}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "label": "Assign the ticket to the chosen agent under Handled by",
+    "source_step_key": "rec11"
+  },
+  {
+    "type": "select",
+    "selector": "[data-practice=\"reply-template\"]",
+    "value": "{{ready_made_reply}}",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"reply-template\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "css-structural",
+          "selector": "select.w-full.rounded-md",
+          "durability": 0.3,
+          "orthogonality_class": "structural",
+          "unique_at_compile": false,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[2]/label[1]/div[1]/select[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "combobox",
+        "tag": "select",
+        "inner_text": "Choose… Thanks, we're on it Fixed, please check",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "px-3",
+          "py-2",
+          "rounded-md",
+          "text-slate-900",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Login keeps failing"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.603
+        },
+        "section_heading": "Login keeps failing"
+      },
+      "stable_hash": "d50e29613ae861ee36cae197a09975ee21ad3ea9355186e8145e3ff513f9d0b6",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "choice",
+      "date_picker": {},
+      "choice": {
+        "kind": "select",
+        "multi": false,
+        "group_key": "",
+        "group_label": "Ready-made reply Choose… Thanks, we're on it Fixed, please check",
+        "opener_selector": "",
+        "options": [
+          {
+            "value": "",
+            "label": "Choose…",
+            "selector": ""
+          },
+          {
+            "value": "Thanks, we're on it",
+            "label": "Thanks, we're on it",
+            "selector": ""
+          },
+          {
+            "value": "Fixed, please check",
+            "label": "Fixed, please check",
+            "selector": ""
+          }
+        ],
+        "recorded_label": "Thanks, we're on it"
+      },
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "value_equals",
+          "target": "[data-practice=\"reply-template\"]",
+          "expected": "{{ready_made_reply}}",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ]
+    },
+    "source_step_key": "rec13"
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"reply-send\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"reply-send\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "role",
+          "selector": "internal:role=button[name=\"Send reply\"]",
+          "durability": 0.95,
+          "orthogonality_class": "semantic-aria",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Send reply\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "relational",
+          "selector": "internal:role=button[name=\"Send reply\"] >> right-of=internal:text=\"Customers Help desk Billing People\"",
+          "durability": 0.75,
+          "orthogonality_class": "spatial-anchor",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[2]/div[1]/button[1]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Send reply",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-indigo-600",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-indigo-700",
+          "px-4",
+          "py-2",
+          "rounded-md",
+          "text-sm"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Login keeps failing"
+        ],
+        "position_hint": {
+          "x_pct": 0.185,
+          "y_pct": 0.815
+        },
+        "section_heading": "Login keeps failing"
+      },
+      "stable_hash": "d24741ee482684a7d9d4ab13ded7e4d0f92c46f6c464ce936adc6d1e70cdc1e7",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "text_present",
+          "target": "Reply sent. You can close the request once priority, topic and handler are set.",
+          "expected": "",
+          "timeout_ms": 5000,
+          "required": true,
+          "source": "result",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "state_changed",
+          "target": "",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        }
+      ],
+      "effect": {
+        "kind": "send",
+        "required_rung": "performed",
+        "target_rung": "result_exists",
+        "identity": {},
+        "checks": [
+          {
+            "id": "c1",
+            "rung": "completed",
+            "witness": "renderer",
+            "role": "veto",
+            "probe": {
+              "type": "failure_signal",
+              "scope": "new_since_baseline"
+            },
+            "plain": "the app shows no error or refusal",
+            "confirmed": false,
+            "calibrated": null,
+            "calibration_basis": []
+          }
+        ],
+        "quorum": {
+          "witnesses": 1,
+          "identity_required": false
+        },
+        "time": {
+          "progress_extends": true,
+          "stall_after_s": 20,
+          "max_s": 120,
+          "long_wait": "fail"
+        },
+        "on": {
+          "unverified": "fail",
+          "partial": "stop_and_report"
+        },
+        "words": {}
+      }
+    },
+    "label": "Click Send reply to send the reply to the customer",
+    "destructive": true,
+    "source_step_key": "rec14",
+    "run_without_asking": true
+  },
+  {
+    "type": "click",
+    "selector": "[data-practice=\"ticket-close\"]",
+    "tab": {
+      "id": "tab_0",
+      "index": 0,
+      "opened_by": "initial",
+      "opener_tab": null
+    },
+    "identity_bundle": {
+      "signals": [
+        {
+          "engine": "attr",
+          "selector": "[data-practice=\"ticket-close\"]",
+          "durability": 0.96,
+          "orthogonality_class": "named-attr",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "text_based",
+          "selector": "internal:text=\"Close request\"",
+          "durability": 0.85,
+          "orthogonality_class": "visible-text",
+          "unique_at_compile": true,
+          "source": "compiler"
+        },
+        {
+          "engine": "xpath",
+          "selector": "/html[1]/body[1]/div[2]/main[1]/div[2]/div[1]/button[2]",
+          "durability": 0.01,
+          "orthogonality_class": "structural",
+          "unique_at_compile": true,
+          "source": "compiler"
+        }
+      ],
+      "fingerprint": {
+        "role": "button",
+        "tag": "button",
+        "inner_text": "Close request",
+        "aria_label": "",
+        "name": "",
+        "placeholder": "",
+        "label_text": "",
+        "label_tied": false,
+        "alt": "",
+        "title": "",
+        "value_label": "",
+        "element_id": "",
+        "data_testid": "",
+        "input_type": "button",
+        "css_class_tokens": [
+          "bg-white",
+          "border",
+          "border-slate-300",
+          "disabled:opacity-50",
+          "font-medium",
+          "hover:bg-slate-50",
+          "px-4",
+          "py-2"
+        ],
+        "anchor_phrases": [
+          "Customers Help desk Billing People",
+          "Login keeps failing"
+        ],
+        "position_hint": {
+          "x_pct": 0.271,
+          "y_pct": 0.815
+        },
+        "section_heading": "Login keeps failing"
+      },
+      "stable_hash": "5e298c925b73d134f5b42857fd0e6fb8df27fcbbbf9b49f6939f07041f05ede1",
+      "frame_chain": [],
+      "shadow_path": [],
+      "compat_fingerprint": "",
+      "guid_like_attrs": [],
+      "destructive": false
+    },
+    "handler_hints": {
+      "hover_chain": [],
+      "virtualized_container": "",
+      "allow_forced_action": false,
+      "repeat_count": 1,
+      "new_tab": false,
+      "suggestion_input": "",
+      "suggestion_after_typed": false,
+      "control_kind": "",
+      "date_picker": {},
+      "choice": {},
+      "recheck_typed": []
+    },
+    "validation": {
+      "assertions": [
+        {
+          "type": "url_changed",
+          "target": "https://www.conxa.in/practice/helpdesk/tickets/T3",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": true,
+          "source": "",
+          "goal": false,
+          "start_origin": ""
+        },
+        {
+          "type": "url_pattern",
+          "target": "^https://www\\.conxa\\.in/practice/helpdesk/inbox",
+          "expected": "",
+          "timeout_ms": 8000,
+          "required": false,
+          "source": "",
+          "goal": false,
+          "start_origin": "https://www.conxa.in"
+        }
+      ],
+      "effect": {
+        "kind": "send",
+        "required_rung": "performed",
+        "target_rung": "result_exists",
+        "identity": {},
+        "checks": [
+          {
+            "id": "c1",
+            "rung": "completed",
+            "witness": "renderer",
+            "role": "veto",
+            "probe": {
+              "type": "failure_signal",
+              "scope": "new_since_baseline"
+            },
+            "plain": "the app shows no error or refusal",
+            "confirmed": false,
+            "calibrated": null,
+            "calibration_basis": []
+          }
+        ],
+        "quorum": {
+          "witnesses": 1,
+          "identity_required": false
+        },
+        "time": {
+          "progress_extends": true,
+          "stall_after_s": 20,
+          "max_s": 120,
+          "long_wait": "fail"
+        },
+        "on": {
+          "unverified": "fail",
+          "partial": "stop_and_report"
+        },
+        "words": {}
+      }
+    },
+    "label": "Click Close request to finish and return to the request list",
+    "destructive": true,
+    "source_step_key": "rec15",
+    "run_without_asking": true
+  }
+]

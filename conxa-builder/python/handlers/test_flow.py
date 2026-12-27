@@ -375,6 +375,7 @@ class TestFlowMixin:
         self._require_allowed(workflow_id, "test")
         doc = read_skill(workflow.skill_id) or {}
         sink = _event_sink(rid)
+        self._open_next_version(workflow, sink)
         existing = next((c for c in reversed(ts.fold(ts.read_raw(_thread(workflow_id))))
                          if c.get("card_type") == "test_inputs" and c.get("state") == "open"), None)
         if existing is not None:
@@ -1182,14 +1183,22 @@ class TestFlowMixin:
         from conxa_compile.practice import replay
 
         if replay.is_demo(workflow):
-            # A practice demo ends with a pretend approval: nothing is signed off, built or counted for a release.
+            # A practice demo is never signed off, released or counted. Approving only installs it on this computer, so
+            # Chat can run it like any workflow.
+            try:
+                self._tf_keep_practice_copy(workflow)
+            except Exception as exc:  # noqa: BLE001
+                import traceback
+
+                traceback.print_exc()
+                raise _CommandError("approve_failed", "Couldn’t get this practice workflow ready to run. Test it again, then approve.") from exc
             harness.update_card(_thread(workflow.id), card_id, sink=sink, approved=True, approved_version=None,
                                 actions=["test_again"], build_error=None, practice=True)
             from conxa_compile.conversation import thread_store as ts
 
             harness.emit_item(sink, _thread(workflow.id), ts.append(
                 _thread(workflow.id), "assistant_message",
-                text="Approved. This was practice, so nothing was really approved or added to a release."))
+                text="Approved. You can run it from Chat now. This is practice, so nothing was sent to your admin."))
             return {"ok": True, "approved": True, "built": False, "practice": True}
         stored = (workflow.last_test_outcome or {}).get("outcome")
         unconfirmed = card.get("outcome") in ("submitted", "done_please_check") and stored == card.get("outcome")
@@ -1263,6 +1272,16 @@ class TestFlowMixin:
             text = "You checked it and it worked. " + text
         harness.emit_item(sink, _thread(workflow.id), ts.append(_thread(workflow.id), "assistant_message", text=text))
         return {"ok": True, "approved": True, "built": bool(result.get("built")), **sent}
+
+    def _tf_keep_practice_copy(self, workflow: Any) -> None:
+        from conxa_compile.practice import installed, replay
+        from conxa_core.config import settings
+        from conxa_core.workspace import LOCAL_WORKSPACE_ID, workspace_dir_slug
+
+        installed.save(settings.data_dir / "skill-packs" / workspace_dir_slug(LOCAL_WORKSPACE_ID), {workflow.slug: {
+            "demo": replay.demo_for(workflow.protected_url or workflow.target_url),
+            "values": {k: str(v) for k, v in (workflow.last_test_inputs or {}).items()},   # what the passing test used
+        }})
 
     def _tf_keep_own_copy(self, workflow: Any) -> bool:
         from conxa_compile import computer_runtime as cr

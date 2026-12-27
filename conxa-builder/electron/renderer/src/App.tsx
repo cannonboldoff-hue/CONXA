@@ -29,9 +29,7 @@ import { HumanEditListPage } from '@/pages/HumanEditListPage'
 import { AppMapPage } from '@/pages/AppMapPage'
 import { MyWorkflowsPage } from '@/pages/MyWorkflowsPage'
 import { MyApplicationsPage } from '@/pages/MyApplicationsPage'
-import { MyWorkflowRunPage } from '@/pages/MyWorkflowRunPage'
 import { SchedulePage } from '@/pages/SchedulePage'
-import { ScheduleNewPage } from '@/pages/ScheduleNewPage'
 import { ChatPage } from '@/pages/ChatPage'
 import { NewWorkflowPage } from '@/pages/NewWorkflowPage'
 import { GroupSignInPage } from '@/pages/GroupSignInPage'
@@ -400,6 +398,7 @@ export function App() {
             {/* Its own key: the first message travels with the new address, and must reach a freshly mounted page (BUG-023). */}
             <Route path="/chat/:chatId" element={<ChatPage key="thread" />} />
             <Route path="/w/:workflowId" element={<WorkflowConversationPage />} />
+            <Route path="/w/:workflowId/v/:version" element={<WorkflowConversationPage />} />
             <Route path="/workflows/:workflowId" element={<WorkflowRedirect />} />
             <Route path="/workflows/:workflowId/inspector" element={<InspectorPage />} />
             <Route path="/groups/:groupId" element={<GroupPage />} />
@@ -410,10 +409,10 @@ export function App() {
             <Route path="/publish" element={<Navigate to="/new" replace />} />
             <Route path="/my-workflows" element={<MyWorkflowsPage />} />
             <Route path="/my-applications" element={<MyApplicationsPage />} />
-            <Route path="/my-workflows/:workspaceId/:skill" element={<MyWorkflowRunPage />} />
+            <Route path="/my-workflows/*" element={<Navigate to="/my-workflows" replace />} />
             <Route path="/group-sign-in/:workspaceId/:skill" element={<GroupSignInPage />} />
             <Route path="/schedule" element={<SchedulePage />} />
-            <Route path="/schedule/new" element={<ScheduleNewPage />} />
+            <Route path="/schedule/new" element={<Navigate to="/schedule" replace />} />
             <Route path="/report-bug" element={<ReportBugPage />} />
             <Route path="/settings" element={<OpenSettings />} />
             <Route path="*" element={<Navigate to="/chat" replace />} />

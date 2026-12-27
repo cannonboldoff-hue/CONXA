@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronLeft, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -172,6 +172,8 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
   const [busy, setBusy] = useState(false)
   const [custom, setCustom] = useState('')
   const [own, setOwn] = useState('')
+  const [typing, setTyping] = useState(false)
+  const [keyed, setKeyed] = useState(false)
   const items = useThreadStore((s) => s.threads[threadId]?.items)
   // During a practice demo only the expected answers can be clicked, so everyone ends with the same workflow. If no
   // option of a question matches, nothing is locked (never leave the person stuck).
@@ -249,92 +251,118 @@ function ClarifyQuestionBody({ threadId, item }: CardProps) {
 
   const customText = qKind === 'done_when' ? custom.trim() : ''
 
-  // With several questions both arrows show, and the next arrow sends every answer. A lone single choice has no
-  // arrows: picking it answers.
-  const several = Number(item.total) > 1 || Boolean(prevId)
-  const arrows = multi || several
-  // A tick-list is sent by the next arrow.
+  // In a run of questions, picking one answer moves straight on; the last question (or the only one) waits for
+  // Continue. A tick-list can't move by itself, so it always has Continue.
+  const last = !(Number(item.total) > Number(item.index))
   const pick = async (id: string) => {
     setSingle(id)
     await send('choose', { choice: id })
     setSingle('')
   }
-  // Every question must be answered: there is no skip.
-  const next = () => multi ? send('choose', { selected: [...picked], ...(customText ? { custom_text: customText } : {}) }) : pick(single)
+  // One value to tick or not reads as a yes / no question.
+  const lone = qKind === 'values' && multi && choices.length === 1 ? choices[0] : undefined
   const canCheck = Array.isArray(item.actions) && item.actions.includes('checked')
-  // Where this sits in the run of questions, then the question.
   const body = typeof item.body === 'string' ? item.body : ''
-  const index = Number(item.index) || 0
-  const lead = body || index ? (
-    <>
-      {body}
-      {/* No "of N": an answer can add a follow-up question, and a total that grows reads as broken (BUG-27). */}
-      {index > 0 && <span className={cn('block text-xs text-[var(--text-meta)]', body && 'mt-1')}>Question {index}</span>}
-    </>
-  ) : undefined
+  const words = own.trim()
+  // Every question must be answered: there is no skip. Typed words win over a pick, so they are never dropped.
+  const next = () => {
+    if (words) return void sendOwn()
+    if (multi) return void send('choose', { selected: [...picked], ...(customText ? { custom_text: customText } : {}) })
+    void pick(single)
+  }
+  const showContinue = last || multi || qKind === 'done_when' || !choices.length || !!words || keyed
+  // Only a real mouse click moves on by itself: arrow keys also "click" a radio, with detail 0. It is read on the label
+  // because a click on the label's words reaches the radio with detail 0 too. A keyboard user gets Continue instead.
+  const onKeys = (e: React.FocusEvent) => { if (e.target.matches(':focus-visible')) setKeyed(true) }
+  // A practice demo locks typing, so no box is shown.
+  const canType = !demoAnswers && (qKind === 'done_when' || item.can_type !== false)
+  const boxOpen = qKind === 'done_when' || typing || !!words || !choices.length
+  const option = (on: boolean) => cn('flex cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2', on ? 'border-white/25 bg-white/[0.07]' : 'border-[var(--border-default)] hover:bg-white/[0.04]')
 
   return (
     <CardShell
       tour="clarify-question"
-      glyph="warn"
-      lead={lead}
-      title={title}
+      title={lone ? (lone.detail && lone.detail !== 'Text' ? `Last time it was “${lone.detail}”. Will it be different next time?` : 'Will this be different each time?') : title}
+      meta={lone ? lone.label : undefined}
       footer={
         <>
-          {arrows && <Button variant="ghost" size="icon-sm" disabled={busy || !prevId} onClick={() => void goPrev()} aria-label="Previous question"
-            title={prevReopens ? 'Go back to the previous question and choose again' : undefined}><ChevronLeft /></Button>}
-          {arrows && <Button variant="ghost" size="icon-sm" disabled={busy || (multi ? unanswered > 0 : !single)} onClick={() => void next()} aria-label="Confirm and go to the next question"><ChevronRight /></Button>}
+          <Button variant="ghost" size="sm" disabled={busy || !prevId} onClick={() => void goPrev()}
+            title={prevReopens ? 'Go back to the previous question and choose again' : undefined}><ChevronLeft />Back</Button>
+          {canType && !boxOpen && <Button variant="ghost" size="sm" onClick={() => setTyping(true)}>Type something else</Button>}
           {canCheck && <Button variant="outline" size="sm" disabled={busy} onClick={() => send('checked')}>I’ve checked it — it’s right</Button>}
+          {showContinue && <Button variant="brand" size="sm" className="ml-auto" disabled={busy || (!words && (multi ? unanswered > 0 : !single))} onClick={next}>Continue</Button>}
           {state === 'failed' && typeof item.error === 'string' && <span className="basis-full text-xs text-status-error">✕ {item.error}</span>}
           {typeof item.note === 'string' && item.note && <span className="basis-full text-xs text-[var(--text-meta)]">{item.note}</span>}
         </>
       }
     >
-      <ul className="space-y-1.5" role={multi ? 'group' : 'radiogroup'} aria-label={title}>
-        {choices.map((c, i) => {
-          const on = multi ? picked.has(c.id) : single === c.id
-          return (
-            <li key={c.id}>
-              {c.row && c.row !== choices[i - 1]?.row && (
-                <p className={cn('mb-1.5', i > 0 && 'mt-4')}>
-                  <span className="block font-medium text-[var(--text-primary)]">{c.group}</span>
-                  {c.group_detail && <span className="block text-xs text-[var(--text-meta)]">{c.group_detail}</span>}
-                </p>
-              )}
-              <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-[8px] border px-3 py-2', on ? 'border-white/25 bg-white/[0.07]' : 'border-[var(--border-default)] hover:bg-white/[0.04]')}>
+      {body && <p className="mb-3">{body}</p>}
+      {lone ? (
+        <ul className="space-y-1.5" role="radiogroup" aria-label={title} data-field={lone.label} onFocus={onKeys}>
+          {[true, false].map((yes) => (
+            <li key={String(yes)}>
+              {/* onClick, not onChange: the pre-selected answer must move on too. */}
+              <label className={option(picked.has(lone.id) === yes)}
+                onClick={(e) => { if (!last && e.detail > 0 && !busy && !demoLocked) void send('choose', { selected: yes ? [lone.id] : [] }) }}>
                 <input
-                  type={multi && !c.row ? 'checkbox' : 'radio'}
-                  name={c.row ? `${String(item.card_id)}:${c.row}` : String(item.card_id)}
-                  aria-label={c.group ? `${c.group}: ${c.label}` : undefined}
+                  type="radio"
+                  name={String(item.card_id)}
                   className="mt-1 accent-white"
-                  checked={on}
-                  disabled={busy || (demoLocked && (multi || !isAllowedAnswer(demoAnswers ?? [], c.label)))}
-                  onChange={() => {
-                    if (!multi) return arrows ? setSingle(c.id) : void pick(c.id)
-                    setPicked((prev) => {
-                      const next = new Set(prev)
-                      if (c.row) return new Set([...[...next].filter((id) => choices.find((x) => x.id === id)?.row !== c.row), c.id])
-                      if (next.has(c.id)) next.delete(c.id)
-                      else next.add(c.id)
-                      return next
-                    })
-                  }}
+                  checked={picked.has(lone.id) === yes}
+                  disabled={busy || demoLocked}
+                  onChange={() => setPicked(new Set(yes ? [lone.id] : []))}
                 />
-                <span className="min-w-0">
-                  <span className="block text-[var(--text-primary)]">{c.label}</span>
-                  {c.detail && <span className="block text-xs text-[var(--text-meta)]">{c.detail}</span>}
-                </span>
+                <span className="text-[var(--text-primary)]">{yes ? 'Yes, ask me each time' : 'No, always use this'}</span>
               </label>
             </li>
-          )
-        })}
-      </ul>
-      {/* A practice demo locks typing, so no box is shown. */}
-      {demoAnswers ? null : qKind !== 'done_when' && item.can_type === false ? (
-        <p className="mt-3 text-xs text-[var(--text-meta)]">You can ask for anything else once it’s built.</p>
+          ))}
+        </ul>
       ) : (
+        <ul className="space-y-1.5" role={multi ? 'group' : 'radiogroup'} aria-label={title} onFocus={onKeys}>
+          {choices.map((c, i) => {
+            const on = multi ? picked.has(c.id) : single === c.id
+            return (
+              <li key={c.id}>
+                {c.row && c.row !== choices[i - 1]?.row && (
+                  <p className={cn('mb-1.5', i > 0 && 'mt-4')}>
+                    <span className="block font-medium text-[var(--text-primary)]">{c.group}</span>
+                    {c.group_detail && <span className="block text-xs text-[var(--text-meta)]">{c.group_detail}</span>}
+                  </p>
+                )}
+                <label className={option(on)}
+                  onClick={(e) => { if (!multi && !last && e.detail > 0 && !busy && !(demoLocked && !isAllowedAnswer(demoAnswers ?? [], c.label))) void pick(c.id) }}>
+                  <input
+                    type={multi && !c.row ? 'checkbox' : 'radio'}
+                    name={c.row ? `${String(item.card_id)}:${c.row}` : String(item.card_id)}
+                    aria-label={c.group ? `${c.group}: ${c.label}` : undefined}
+                    className="mt-1 accent-white"
+                    checked={on}
+                    disabled={busy || (demoLocked && (multi || !isAllowedAnswer(demoAnswers ?? [], c.label)))}
+                    onChange={() => {
+                      if (!multi) return setSingle(c.id)
+                      setPicked((prev) => {
+                        const next = new Set(prev)
+                        if (c.row) return new Set([...[...next].filter((id) => choices.find((x) => x.id === id)?.row !== c.row), c.id])
+                        if (next.has(c.id)) next.delete(c.id)
+                        else next.add(c.id)
+                        return next
+                      })
+                    }}
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[var(--text-primary)]">{c.label}</span>
+                    {c.detail && <span className="block text-xs text-[var(--text-meta)]">{c.detail}</span>}
+                  </span>
+                </label>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {canType && boxOpen && (
         <input
           type="text"
+          autoFocus={typing}
           maxLength={500} // the most any answer may be; screen words over 120 get a reason from the backend, not a silent cut
           value={qKind === 'done_when' ? custom : own}
           disabled={busy}

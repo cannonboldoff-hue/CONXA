@@ -2163,6 +2163,114 @@ def click_to_address(document: dict[str, Any], step_index: int, name: str) -> di
     return doc
 
 
+def item_words(step: dict[str, Any]) -> str:
+    """What a clicked item is called in the address it opened ("Accounting" of /wiki/Accounting): a part of its label
+    that later checks and links name on their own, without the rest of the label. "" when the click opened no address
+    that says it."""
+    state = step.get("state") or {}
+    before, after = (str((state.get(k) or {}).get("url") or "") for k in ("before", "after"))
+    if not after or after == before:
+        return ""
+    words = _spoken(urlsplit(after).path.rstrip("/").rsplit("/", 1)[-1])
+    return words if len(words) >= 3 and _names(click_text_label(step), words) else ""
+
+
+def _spoken(text: Any) -> str:
+    """An address or selector as words: decoded, separators as spaces, no regex escapes, lower case."""
+    return _words(re.sub(r"[_+\-]", " ", unquote(str(text or "")).replace("\\", ""))).lower()
+
+
+def _names(text: Any, words: str) -> bool:
+    return bool(re.search(r"(?<!\w)" + re.escape(_spoken(words)) + r"(?!\w)", _spoken(text)))
+
+
+def _drop_item_echoes(steps: list[Any], words: str, token: str = "") -> None:
+    """After the clicked item became "another one every run", nothing from that click on may still name the recorded
+    one: a check for it fails on any other item, and a link to it opens the wrong one. With ``token`` the words are the
+    input itself (the typed title), so a text check follows it instead of going. A step keeps at least one way to be
+    found. ``steps`` starts at the clicked step."""
+    clicked = steps[0] if steps else None
+    for step in walk_steps(steps):
+        validation = step.get("validation") if isinstance(step.get("validation"), dict) else {}
+        if isinstance(validation.get("assertions"), list):
+            kept_checks = []
+            for a in validation["assertions"]:
+                kind, target = a.get("type"), str(a.get("target") or "")
+                if token and kind == "text_present":
+                    target = _sub_ci(target, words, token)
+                    a = {**a, "target": target}
+                # Optional fixed words were read off the recorded item's own page: another item shows other words.
+                page_words = kind == "text_present" and a.get("required") is False and "{{" not in target
+                if kind == "url_changed" or not (page_words or _names(target, words)):   # url_changed: the address before
+                    kept_checks.append(a)
+            validation["assertions"] = kept_checks
+        success = validation.get("success_conditions")
+        if isinstance(success, dict):
+            for key in ("expected_text_tokens", "control_text"):
+                if isinstance(success.get(key), list):
+                    success[key] = [t for t in success[key] if not _names(t, words)]
+        bundle = step.get("identity_bundle") if isinstance(step.get("identity_bundle"), dict) else {}
+        signals = [s for s in bundle.get("signals") or [] if isinstance(s, dict)]
+        kept = [s for s in signals if not _names(s.get("selector"), words)]
+        if not kept:
+            continue
+        fp = bundle.get("fingerprint") if isinstance(bundle.get("fingerprint"), dict) else {}
+        for field in _FINGERPRINT_TEXT_FIELDS:
+            if _names(fp.get(field), words):
+                fp[field], bundle["stable_hash"] = "", ""
+        bundle["signals"] = kept
+        step["compiled_selectors"] = [c for c in step.get("compiled_selectors") or [] if not _names(c, words)]
+        target = step.get("target")
+        if isinstance(target, dict):
+            if _names(target.get("primary_selector"), words):
+                target["primary_selector"] = str(kept[0].get("selector") or "").replace("internal:", "", 1)
+            if _names(target.get("css"), words):
+                target["css"] = ""
+            # The clicked item's own "where it sat" fallback is the first suggestion, whatever was asked for.
+            target["fallback_selectors"] = [
+                s for s in target.get("fallback_selectors") or []
+                if not _names(s, words) and not (step is clicked and str(s).startswith(("/", "xpath=")))]
+
+
+def bind_titled_pick(document: dict[str, Any], step_index: int, input_name: str, title: str,
+                     container: str) -> dict[str, Any]:
+    """The picked item's title is exactly what was typed to find it, so that one input picks it: the one title under
+    ``container`` that reads the typed words (runtime/app/resolution.js::entityRoots). ``container`` comes from
+    compiler/first_row.py::titled_pick. Only on the person's "different every time"; never a step that cannot be undone."""
+    doc = copy.deepcopy(document)
+    steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
+    step = steps[step_index] if 0 <= step_index < len(steps) else None
+    token = "{{%s}}" % input_name
+    if not isinstance(step, dict) or cannot_be_undone(step) or not PLACEHOLDER_RE.fullmatch(token):
+        raise ValueError("no_titled_pick")
+    label, slug = click_text_label(step), item_words(step)
+    bundle = step.get("identity_bundle") or {}
+    was = bundle.get("fingerprint") or {}
+    step["entity_binding"] = {"container_selector": container, "identifier": token, "source": "input", "match": "reads",
+                              "self_target": True, "confirmed": True}
+    step["identity_bundle"] = {
+        **bundle, "stable_hash": "", "compat_fingerprint": "", "guid_like_attrs": [],
+        "fingerprint": {k: was[k] for k in ("role", "tag") if was.get(k)},
+        "signals": [{"engine": "css-structural", "selector": ":scope", "durability": 0.4,
+                     "orthogonality_class": "structural", "unique_at_compile": True, "source": "compiler"}]}
+    step["target"] = {"primary_selector": ":scope", "fallback_selectors": [], "css": ":scope",
+                      **{k: v for k, v in (step.get("target") or {}).items() if k in ("role", "type")}}
+    step["compiled_selectors"], step["name_pattern"], step["video_context"] = [], "", None
+    if isinstance(step.get("recovery"), dict):
+        step["recovery"] = {**step["recovery"], "anchors": []}
+    step["semantic_description"] = f"Open the result titled with the {input_name.replace('_', ' ')}"
+    _drop_item_echoes(steps[step_index:], title, token)
+    if slug and slug != _spoken(title):
+        _drop_item_echoes(steps[step_index:], slug)
+    _scrub_recorded_echoes(doc, label, token)
+    _invalidate_compile_report(doc)
+    doc, _ = reconcile_inputs_with_step_values(doc)
+    meta = dict(doc.get("meta") or {})
+    meta["version"] = int(meta.get("version", 1)) + 1
+    doc["meta"] = meta
+    return doc
+
+
 def parameterize_click_text(
     document: dict[str, Any], literal: str, name: str, *, default: str = ""
 ) -> tuple[dict[str, Any], int]:
@@ -2181,6 +2289,7 @@ def parameterize_click_text(
     doc = copy.deepcopy(document)
     steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
     changed = 0
+    items: list[tuple[int, str]] = []   # (step, what the address it opened calls the item)
     for i, step in enumerate(steps):
         if not isinstance(step, dict) or step.get("optional_hint") or step.get("entity_binding"):
             continue
@@ -2190,10 +2299,14 @@ def parameterize_click_text(
         new = _templated_click_step(step, literal, token)
         if new is not None:
             steps[i] = _address_step(step, literal, token) or new
+            items.append((i, item_words(step)))
             changed += 1
     if not changed:
         raise ValueError("literal_not_found")
     _template_assertion_targets(steps, literal, token)
+    for i, words in items:
+        if words:
+            _drop_item_echoes(steps[i:], words)
     _scrub_recorded_echoes(doc, literal, token)
     doc, _ = reconcile_inputs_with_step_values(doc)
     if default:

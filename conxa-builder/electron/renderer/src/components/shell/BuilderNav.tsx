@@ -14,7 +14,19 @@ import { mod } from '@/lib/platform'
 function WorkflowRow({ w: { workflow, kind, note } }: { w: ShellWorkflow }) {
   const { pathname } = useLocation()
   const active = pathname === `/w/${workflow.id}`
+  const old = workflow.old_versions ?? 0
   return (
+    <>
+    {Array.from({ length: old }, (_, i) => `/w/${workflow.id}/v/${i + 1}`).map((to, i) => (
+      <li key={to}>
+        <NavLink to={to} className={cn(ROW, FOCUS, 'items-start py-1.5', pathname === to ? SELECTED : REST)}>
+          <span className="min-w-0 pl-[1.375rem]">
+            <span className="block truncate">{workflow.name} · Version {i + 1}</span>
+            <span className="block truncate text-xs text-[#8e8e8e]">Read only</span>
+          </span>
+        </NavLink>
+      </li>
+    ))}
     <li className="group/wf relative">
       <NavLink
         to={`/w/${workflow.id}`}
@@ -22,7 +34,7 @@ function WorkflowRow({ w: { workflow, kind, note } }: { w: ShellWorkflow }) {
       >
         <span className="mt-[3px]"><StatusGlyph kind={kind} /></span>
         <span className="min-w-0">
-          <span className="block truncate">{workflow.name}</span>
+          <span className="block truncate">{workflow.name}{old > 0 && ` · Version ${old + 1}`}</span>
           {note && <span className="block truncate text-xs text-[#8e8e8e]">{note}</span>}
         </span>
       </NavLink>
@@ -32,6 +44,7 @@ function WorkflowRow({ w: { workflow, kind, note } }: { w: ShellWorkflow }) {
         className="absolute right-1 top-1.5 opacity-0 focus-visible:opacity-100 group-hover/wf:opacity-100"
       />
     </li>
+    </>
   )
 }
 

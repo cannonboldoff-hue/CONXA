@@ -185,8 +185,30 @@ const journalOf = (file) => {
   return fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => json(path.join(dir, f), null)).find((j) => j && path.resolve(j.path) === path.resolve(file));
 };
 
+/** A command to the app's backend, the way the page sends it (a reply is wrapped: CmdResponse in lib/ipc.ts). */
+async function backend(studio, type, payload) {
+  const reply = await studio.evaluate(([t, p]) => window.conxa.cmd(t, p), [type, payload]);
+  return reply.ok ? reply.result : fail(`${type}: ${reply.message}`);
+}
+
+async function workflowNamed(studio, name) {
+  const { workflows } = await backend(studio, "my_workflows", { refresh: false });
+  return workflows.find((w) => w.name === name) ?? fail(`no workflow named ${name} on this computer`);
+}
+
+/** Opens a guided conversation with answers already given, and shows its chat. */
+async function openGuide(app, flow, kind, answers) {
+  const { chat_id } = await backend(app.studio, "run_chat_open", { kind, workspace_id: flow.workspace_id, skill: flow.skill, answers });
+  await app.go("#/my-workflows"); // leaving first makes the chat load again when it was already on screen
+  await app.go(`#/chat/${chat_id}`);
+}
+
+const inputLabel = (i) => i.label || i.name.replace(/_/g, " ");
+const labelled = (i, label) => (label instanceof RegExp ? label.test(inputLabel(i)) : inputLabel(i).toLowerCase().includes(label.toLowerCase()));
+
 /**
- * Runs the approved workflow `name` once per row of `file` from its own page, and checks the list rules on the way.
+ * Runs the approved workflow `name` once per row of `file` from its chat, and checks the list rules on the way.
+ * Follows the guided conversation of 2026-12-28.
  * columns: [[fieldLabelRegExp, columnName, "if-asked"?], ...]. leftOut: data row numbers (1 = first under the names) the pre-check
  * must refuse. yes: the workflow has a "confirm before" step. Resolves with the journal and the number of rows that ran.
  */
@@ -194,54 +216,48 @@ export async function runList(app, { name, file, columns, leftOut = [], yes = fa
   const { studio } = app;
   const since = Date.now() / 1000;
   const press = (label) => studio.getByRole("button", { name: label, exact: typeof label === "string" }).last().click({ timeout: 30000 });
-  let address = "";
-  // The list is opened the way a file attached in chat opens it (the page's own hand-over), not through the computer's
-  // "Open" window: this laptop's keyboard sends stray keys, which corrupted the typed path.
-  // shortcut: the "Run from a list..." file button itself is not pressed here (tried by hand on MW3a, 2026-12-20).
-  const open = async () => {
-    await app.go("#/my-workflows");
-    await studio.evaluate(([hash, listPath]) => {
-      history.pushState({ usr: { listPath }, key: `qa${Date.now()}`, idx: (history.state?.idx ?? 0) + 1 }, "", hash);
-      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
-    }, [address, file]);
-    await app.waitText(/Say which column fills each field/, 30000);
-    for (const [label, column, ifAsked] of columns) {
-      const select = studio.locator("main label").filter({ has: studio.locator("span", { hasText: label }) }).locator("select");
-      if (ifAsked && !(await select.count())) continue; // a field only some builds make
-      if (!(await select.count())) fail(`the list screen has no field like ${label}: ${(await studio.locator("main label:has(select)").allInnerTexts()).map((t) => t.split("\n")[0]).join(" | ")}`);
-      await select.first().selectOption(column);
-    }
-  };
-
-  await app.go("#/my-workflows");
-  await studio.getByPlaceholder("Search", { exact: true }).fill(name);
-  await sleep(1500);
-  await studio.locator("main li a").filter({ hasText: name }).first().click();
-  await sleep(2000);
-  if (!(await studio.getByRole("button", { name: "Run from a list", exact: true }).count())) fail("the workflow has no \"Run from a list\" button: it was built with no inputs");
-  address = await studio.evaluate(() => location.hash);
-  await open();
-  console.log(`  list fields: ${(await studio.locator("main label:has(select) > span").allInnerTexts()).join(" | ")}`);
-
-  await press("Check the list");
-  if (leftOut.length) {
-    await app.waitText(/Nothing was run\./, 30000);
-    const said = (await studio.locator("main [role=alert]").filter({ hasText: "Nothing was run" }).innerText()).replace(/\s+/g, " ");
-    console.log(`  check before the first row: ${said.slice(0, 300)}`);
-    const flagged = [...said.matchAll(/Row (\d+):/g)].map((m) => Number(m[1]) - 1);
-    if (flagged.join() !== leftOut.join()) fail(`the check flagged data rows [${flagged}], expected [${leftOut}]`);
-    if (historyOf(name, since).length || journalOf(file)) fail("something ran or was written down while a row was still refused");
-    await press(leftOut.length > 1 ? /^Leave all \d+ rows out$/ : "Leave this row out");
+  // The list is opened by the same command the "Run from list" button sends, with the file and the columns already given,
+  // not through the computer's "Open" window: this laptop's keyboard sends stray keys, which corrupted the typed path.
+  // shortcut: the "Run from list" and "Choose the file" buttons themselves are not pressed here.
+  const flow = await workflowNamed(studio, name);
+  if (!flow.inputs.length) fail("the workflow has no inputs, so it cannot run from a list");
+  const picks = {};
+  for (const [label, column, ifAsked] of columns) {
+    const field = flow.inputs.find((i) => labelled(i, label));
+    if (!field && ifAsked) continue; // a field only some builds make
+    if (!field) fail(`the workflow has no field like ${label}: ${flow.inputs.map(inputLabel).join(" | ")}`);
+    picks[field.name] = column;
   }
-  await app.waitText(/still to run/, 30000);
+  console.log(`  list fields: ${flow.inputs.map(inputLabel).join(" | ")}`);
+  const open = () => openGuide(app, flow, "list", { path: file, picks, readings: {}, skip: [], fixes: {} });
+  const rows = (n) => `${n} ${n === 1 ? "row" : "rows"}`;
+  const leaveOut = () => press(leftOut.length > 1 ? `Leave all ${leftOut.length} rows out` : "Leave this row out");
+
+  await open();
+  if (leftOut.length) {
+    await app.waitText(/Nothing has been run\./, 30000);
+    const said = (await app.text()).replace(/\s+/g, " ");
+    console.log(`  check before the first row: ${said.match(/Row \d+ needs a look\..{0,300}/)?.[0]}`);
+    if (!said.includes(`${rows(leftOut.length)} ${leftOut.length === 1 ? "needs" : "need"} a look`)) fail(`the check did not refuse exactly ${rows(leftOut.length)}`);
+    const first = Number(said.match(/Row (\d+) needs a look/)?.[1]) - 1;
+    if (first !== leftOut[0]) fail(`the check flagged data row ${first} first, expected ${leftOut[0]}`);
+    if (historyOf(name, since).length || journalOf(file)) fail("something ran or was written down while a row was still refused");
+    await leaveOut();
+  }
+  await app.waitText(/Shall I start\?/, 30000);
   const total = fs.readFileSync(file, "utf8").trim().split(/\r?\n/).length - 1;
   const todo = total - leftOut.length;
-  const go = studio.getByRole("button", { name: /^(Yes, run|Run) \d+ rows?$/ });
+  const go = studio.getByRole("button", { name: /^Yes, run \d+ rows?$/ });
   const label = (await go.innerText()).trim();
   const screen = (await app.text()).replace(/\s+/g, " ");
-  console.log(`  before the first row: ${screen.match(/This runs .*?(?=Yes, run|Run \d)/)?.[0] || ""} [${label}]`);
-  if (label !== `${yes ? "Yes, run" : "Run"} ${todo} rows`) fail(`the start button reads "${label}"`);
+  console.log(`  before the first row: ${screen.match(/This runs .*?(?=Yes, run)/)?.[0] || ""} [${label}]`);
+  if (label !== `Yes, run ${rows(todo)}`) fail(`the start button reads "${label}"`);
+  if (leftOut.length) {
+    const out = screen.match(/Left out: row ([\d, ]+)\./)?.[1];
+    if (out !== leftOut.map((n) => n + 1).join(", ")) fail(`the rows left out read "${out}", expected ${leftOut.map((n) => n + 1).join(", ")}`);
+  }
   if (yes && !screen.includes(`Your yes answers this for all ${todo} rows`)) fail("the one yes does not say it covers every row");
+  if (!yes && screen.includes("Your yes answers this")) fail("the list asks a yes for a workflow with no confirm step");
   if (journalOf(file)?.rows && Object.values(journalOf(file).rows).some((r) => r.state !== "skipped")) fail("a row ran before the start button");
   await go.click();
 
@@ -283,13 +299,10 @@ export async function runList(app, { name, file, columns, leftOut = [], yes = fa
   // The same file again: nothing more may run.
   const before = historyOf(name, since).length;
   await open();
-  for (const n of leftOut) {
-    await press("Check the list");
-    await app.waitText(/Nothing was run\./, 30000);
-    await press(leftOut.length > 1 ? /^Leave all \d+ rows out$/ : "Leave this row out");
-    break;
+  if (leftOut.length) {
+    await app.waitText(/Nothing has been run\./, 30000);
+    await leaveOut();
   }
-  if (!leftOut.length) await press("Check the list");
   await app.waitText(/These rows were already run/, 30000);
   await sleep(5000);
   if (historyOf(name, since).length !== before) fail("opening the same list again ran a row again");
@@ -329,18 +342,32 @@ export function nearWrong(unwatched, watched) {
   return `unwatched run ${unwatched.kind} (score ${unwatched.score}), watched run ${watched.kind} (score ${watched.score})`;
 }
 
-/** One run nobody watches: a schedule saved from the app's own page, started with its "Run now", then removed. */
+/**
+ * One run nobody watches: a schedule saved in the app's own guided conversation (2026-12-28), started with its "Run now",
+ * then removed.
+ */
 export async function runScheduled(app, name, inputs) {
   const { studio } = app;
   const rows = () => studio.locator("main li").filter({ hasText: name });
-  await app.go("#/schedule/new");
-  await studio.getByRole("combobox", { name: "Workflow" }).click({ timeout: 90000 });
-  await studio.getByRole("option", { name, exact: true }).click();
-  for (const [label, value] of inputs) await studio.locator("form label").filter({ has: studio.locator("span", { hasText: label }) }).locator("input").last().fill(value);
-  await studio.getByLabel("How often").selectOption("once");
-  await studio.getByLabel("Day", { exact: true }).fill(new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10));
-  await studio.getByRole("button", { name: "Save schedule" }).click();
-  await rows().first().waitFor({ timeout: 180000 }); // the first save after a start takes over a minute (MR2c, batch 19)
+  const flow = await workflowNamed(studio, name);
+  const values = {}, secret = [];
+  for (const [label, value] of inputs) {
+    const field = flow.inputs.find((i) => labelled(i, label)) ?? fail(`the workflow has no field like ${label}: ${flow.inputs.map(inputLabel).join(" | ")}`);
+    if (field.sensitive) secret.push([field, value]); // never written into a chat: typed on screen
+    else values[field.name] = value;
+  }
+  const ahead = new Date(Date.now() + 86400000 * 2);
+  const date = `${ahead.getFullYear()}-${String(ahead.getMonth() + 1).padStart(2, "0")}-${String(ahead.getDate()).padStart(2, "0")}`;
+  const given = new Set([...Object.keys(values), ...secret.map(([f]) => f.name)]);
+  await openGuide(app, flow, "schedule", { time: "09:00", repeat: "once", date, values, skipped: flow.inputs.filter((i) => i.optional && !given.has(i.name)).map((i) => i.name) });
+  for (const [field, value] of secret.sort((a, b) => Boolean(a[0].optional) - Boolean(b[0].optional))) {
+    await studio.getByLabel(inputLabel(field), { exact: true }).fill(value, { timeout: 30000 });
+    await studio.getByRole("button", { name: "Continue", exact: true }).click();
+  }
+  await studio.getByRole("button", { name: "Yes, schedule it", exact: true }).click({ timeout: 30000 });
+  await app.waitText(/Scheduled\. /, 180000); // the first save after a start takes over a minute (MR2c, batch 19)
+  await app.go("#/schedule");
+  await rows().first().waitFor({ timeout: 30000 });
   try {
     const since = Date.now() / 1000 - 5;
     await rows().first().getByRole("button", { name: "Run now" }).click();

@@ -470,6 +470,9 @@ class CompileFlowMixin:
             # The compile's own review call already judged whether the workflow covers what was said (stored with
             # the compile, no model call here); that verdict only exists now, so it is asked now.
             prior["coverage"] = understanding_mod.understand(doc, workflow.task_description, review=report.get("understanding"))["coverage"]
+        from handlers.understand_flow import name_chosen
+
+        understood = {**understood, "goal_summary": name_chosen(str(understood.get("goal_summary") or ""), workflow.session_id)}
         limits: dict[str, int] = {}
 
         def ask(from_doc: dict[str, Any], count: bool = True, **only: Any) -> list[dict[str, Any]]:
@@ -1109,6 +1112,11 @@ class CompileFlowMixin:
                 harness.update_card(thread_id, card_id, sink=sink, state="open", note="")   # still open: a second try is typed or ticked
                 return {"ok": False, "code": "answer_unclear", "message": why}
             body = {**body, "answers": answers}
+        # A different answer to a question of an approved workflow is a new version of it (chat_versions.py).
+        from conxa_compile.conversation import chat_versions
+
+        if action == "choose" and chat_versions.answered(workflow_id, card_id, body) and sink is not None:
+            sink({"phase": "thread_reset", "thread_id": thread_id})
         if question.get("phase") == "pre_compile":
             return self._pre_compile_answer(thread_id, card, question, action, body, sink)
         flags = runtime_state.get_flags(workflow_id)
@@ -1548,6 +1556,12 @@ class CompileFlowMixin:
         workflow = get_workflow(workflow_id)
         if workflow is None:
             raise _CommandError("workflow_not_found", "That workflow isn’t available any more.")
+        from conxa_compile.conversation import chat_versions
+
+        if workflow.signed_off or workflow.changed_since_approval:
+            chat_versions.stash(workflow_id)   # version 1 is the chat as it reads before going back
+        else:
+            chat_versions.forget(workflow_id)
         question = clarify_store.get_question(workflow_id, qid)
         if question is not None and question.get("phase") != "pre_compile":
             return self._rewind_after_compile(thread_id, card, workflow, qid, sink)
@@ -1641,17 +1655,17 @@ class CompileFlowMixin:
                     q["card_id"] = None
         # Every after-the-build question card is history now: the rebuild writes new ones.
         for other_id, it in card_of.items():
-            if other_id in ids:
-                continue
-            if it.get("state") in ("open", "failed"):
+            if other_id not in ids:
                 later_cards.add(it["card_id"])
-            else:
-                harness.update_card(thread_id, it["card_id"], sink=sink, can_reopen=False)
         session_dir = settings.data_dir / "sessions" / workflow.session_id
         drop = {q["id"] for q in qs[i:]}
         kept = [d for d in decisions.load(session_dir) if d.get("qid") not in drop]
         (session_dir / decisions.FILE).write_text(json.dumps(kept), encoding="utf-8")
-        ledger = {slot: v for slot, v in ((clarify_store.load(workflow.id) or {}).get("ledger") or {}).items() if v.get("qid") not in drop}
+        # Everything answered after the build came after this question, so it goes too, or the rebuild would replay it
+        # unasked. "Yes, ask me first" stays: losing it would let a step that can't be undone run unapproved.
+        ledger = {slot: v for slot, v in ((clarify_store.load(workflow.id) or {}).get("ledger") or {}).items()
+                  if (v.get("phase") != "post_compile" and v.get("qid") not in drop)
+                  or (v.get("kind") == "confirm" and (v.get("answer") or {}).get("choice") == "yes")}
         clarify_store.save(workflow.id, {**data, "stage": "understand", "skill_id": None, "questions": qs,
                                          **({"ledger": ledger} if ledger else {})})
         later_cards.discard(card["card_id"])

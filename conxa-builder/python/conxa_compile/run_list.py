@@ -335,6 +335,23 @@ def guess_readings(rows: list[dict[str, str]], match: dict[str, str],
     return out
 
 
+def unclear(rows: list[dict[str, str]], match: dict[str, str], inputs: list[dict[str, Any]],
+            readings: dict[str, Any]) -> dict[str, str]:
+    """Fields whose whole column is dates ("date") or numbers with marks ("number") that code cannot read for sure. Such a cell
+    is typed as it is written unless the person says how to read it."""
+    secret = {f["name"] for f in inputs if f.get("sensitive")}
+    out: dict[str, str] = {}
+    for field, column in match.items():
+        cells = [_CURRENCY.sub("", r.get(column, "")) for r in rows if r.get(column, "").strip()]
+        if field in readings or field in secret or not cells:
+            continue
+        if all(_DATE.match(c) for c in cells):
+            out[field] = "date"
+        elif all(_NUMBER.match(c) for c in cells) and any(re.search(r"[.,]", c) for c in cells):
+            out[field] = "number"
+    return out
+
+
 def _write(path: Path, text: str, encoding: str = "utf-8") -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text, encoding=encoding, newline="")

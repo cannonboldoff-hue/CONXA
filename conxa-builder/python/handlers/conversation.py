@@ -19,14 +19,16 @@ from handlers.protocol import _CommandError, _event_sink, _safe_id
 _THREAD_PAGE = 40
 
 
-def _thread_id(payload: dict[str, Any]) -> str:
+def _thread_id(payload: dict[str, Any], *, old: bool = False) -> str:
     from conxa_compile.conversation import thread_store as ts
 
     thread_id = str(payload.get("thread_id") or "").strip()
     try:
-        ts.parse_thread_id(thread_id)
+        kind, _ident = ts.parse_thread_id(thread_id)
     except ts.ThreadIdError as exc:
         raise _CommandError("invalid_input", str(exc)) from exc
+    if kind == "ver" and not old:
+        raise _CommandError("read_only", "This is an older version. Open the current one to change anything.")
     return thread_id
 
 
@@ -101,10 +103,17 @@ class ConversationMixin:
         from conxa_core.storage.group_store import get_group
         from conxa_core.storage.workflow_store import get_workflow
 
-        thread_id = _thread_id(payload)
+        thread_id = _thread_id(payload, old=True)
         kind, ident = ts.parse_thread_id(thread_id)
         before = payload.get("before")
         page = ts.load(thread_id, before=int(before) if before is not None else None, limit=int(payload.get("limit") or _THREAD_PAGE))
+        if kind == "ver":   # history: nothing on it can be pressed
+            for item in page["items"]:
+                if item.get("kind") == "card":
+                    item.update(actions=[], can_reopen=False)
+                    if item.get("state") in ("open", "failed", "applying"):
+                        item["state"] = "replaced"
+            return {**page, "thread_id": thread_id}
         if kind == "chat":
             chat = next((c for c in ts.list_chats() if c.get("id") == ident), None)
             return {**page, "thread_id": thread_id, "chat": chat}
