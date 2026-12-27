@@ -2,6 +2,14 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Saved files are now sorted by workflow — 2026-12-27**
+Files that Conxa downloaded landed loose in your Downloads folder, mixed with everything else. They now go into a Conxa folder there, with one folder for each workflow. You can find a workflow's files in one place.
+— 2026-12-27
+
+**Updates download again — 2026-12-27**
+After the switch to the faster route, the app refused every update because a safety check value was missing. The faster route was turning our server away, and it now gets through. The app can again confirm a download is genuine before installing it.
+— 2026-12-27
+
 **Downloading and updating Conxa can be much faster — 2026-12-27**
 Downloads were so slow that a first install could take hours. Conxa can now fetch its files through a free, faster route. It takes effect once that route is switched on and this change is published.
 — 2026-12-27
