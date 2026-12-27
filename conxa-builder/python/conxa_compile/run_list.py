@@ -483,14 +483,25 @@ class Batch:
             out.writerow([*(_safe_cell(row[h]) for h in headers), words.get(got.get("state"), "not run"), _safe_cell(got.get("details", ""))])
         source = Path(self.data["path"])
         beside = Path(self.data["results_dir"]) if self.data.get("results_dir") else source.parent
-        for target in (beside / f"{source.stem} - results.csv", self.journal.with_suffix(".csv")):
+        name = f"{source.stem} - results.csv"
+        if self.data.get("results_dir"):
+            # A shared folder (Downloads): take a free name once, then keep rewriting that one.
+            name, n = self.data.get("results_name") or name, 1
+            while not self.data.get("results_name") and (beside / name).exists():
+                n += 1
+                name = f"{source.stem} - results ({n}).csv"
+        written = []
+        for target in (beside / name, self.journal.with_suffix(".csv")):   # the person's copy, then Conxa's own
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 _write(target, "".join(lines), "utf-8-sig")
             except OSError:
                 continue   # the folder is read-only, or the old results are open in Excel
-            self.data["results_path"] = str(target)
-            return
+            written.append(target)
+        if written:
+            self.data["results_path"] = str(written[0])
+            if written[0].parent == beside:
+                self.data["results_name"] = written[0].name
 
 
 def _details(result: dict[str, Any]) -> str:

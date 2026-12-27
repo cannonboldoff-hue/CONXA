@@ -73,7 +73,7 @@ from conxa_compile.compiler.second_opinion import (
     archive_flagged_steps,
     rename_binding_in_step,
 )
-from conxa_compile.compiler.content_free_identity import address_names_value, repeated_names, strip_value_from_identity
+from conxa_compile.compiler.content_free_identity import address_names_value, repeated_names, strip_input_words, strip_value_from_identity
 from conxa_compile.compiler.start_origin import stamp_start_origin
 from conxa_compile.compiler.step_key import assign_compile_ids, step_key_index_map, step_keys
 from conxa_compile.compiler.identity_bundle import generate_deterministic_signals
@@ -2619,7 +2619,10 @@ def compile_skill_package(
     # PROD-3: a literal entity-binding identifier detected per-step (build.py's per-step loop
     # above) can now be upgraded to a run-input reference — this needs the full, deduplicated
     # set of declared inputs across the workflow, which only exists after the two calls above.
-    upgrade_entity_binding_identifiers(steps, collect_input_literal_values(cleaned_events, pol))
+    input_values = collect_input_literal_values(cleaned_events, pol)
+    upgrade_entity_binding_identifiers(steps, input_values)
+    for step in steps:
+        strip_input_words(step, input_values.values())
     unify_panel_scopes(steps, _recorded_page)
     # BUILD-22b: after input names and row bindings are settled, so a clicked result shares the search box's input.
     search_rebinds = rebind_searched_clicks(steps, cleaned_events)

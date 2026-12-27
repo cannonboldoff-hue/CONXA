@@ -177,7 +177,7 @@ class MyWorkflowsMixin:
                                          **({"fills": fills} if fills else {}), **({"often": often} if often else {}), **({} if log_id else {"trigger": "manual"}),
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 if result.get("ok"):
-                    result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
+                    result = {**result, "message": cr.copy_saved_files(result["message"])}
             finally:
                 # What was typed into the form is never kept. A run still waiting for an answer has not ended.
                 # A run waiting for an answer is written down as waiting: answered, it is replaced by how it ended; never
@@ -835,7 +835,7 @@ class MyWorkflowsMixin:
             batch = run_list.open_batch(cr.home() / "lists", str(payload.get("path")), flow["workspace_id"],
                                         flow["skill"], match, restart=bool(payload.get("restart")), readings=readings,
                                         inputs=flow["inputs"], skip=skip, overrides=overrides,
-                                        results_dir=cr.saved_files_folder(flow["name"]),
+                                        results_dir=cr.saved_files_folder(),
                                         steps_sha=flow.get("steps_sha"), confirm_goals=flow.get("confirm_goals") or [])
         except (run_list.ListError, OSError) as exc:
             raise _CommandError("list_problem", str(exc)) from exc

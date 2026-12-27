@@ -472,13 +472,13 @@ def _step_facts(path: Path) -> dict[str, Any]:
             "steps_sha": hashlib.sha256(raw).hexdigest()}
 
 
-def saved_files_folder(workflow_name: str, downloads: Path | None = None) -> Path:
-    """``Downloads/Conxa/<workflow>``: where a workflow's saved files and a list's results file go."""
-    return (downloads or Path.home() / "Downloads") / "Conxa" / (re.sub(r'[\\/:*?"<>|\s]+', " ", workflow_name).strip()[:60] or "Workflow")
+def saved_files_folder(downloads: Path | None = None) -> Path:
+    """The person's Downloads folder: where a workflow's saved files and a list's results file go."""
+    return downloads or Path.home() / "Downloads"
 
 
-def copy_saved_files(message: str, workflow_name: str, downloads: Path | None = None) -> str:
-    """The files a run saved sit deep in this computer's run folders. Each is copied to ``Downloads/Conxa/<workflow>`` and
+def copy_saved_files(message: str, downloads: Path | None = None) -> str:
+    """The files a run saved sit deep in this computer's run folders. Each is copied to ``Downloads`` and
     the reply names the copy, so "Show in folder" opens a place a person can find. A file that cannot be copied keeps its
     first path; the run is never failed by this."""
     import shutil
@@ -488,7 +488,7 @@ def copy_saved_files(message: str, workflow_name: str, downloads: Path | None = 
         start = lines.index("Downloaded files:")
     except ValueError:
         return message
-    folder = saved_files_folder(workflow_name, downloads)
+    folder = saved_files_folder(downloads)
     for i in range(start + 1, len(lines)):
         if not lines[i].startswith("  "):
             break

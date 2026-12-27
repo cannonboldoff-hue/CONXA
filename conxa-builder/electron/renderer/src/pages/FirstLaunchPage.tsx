@@ -31,7 +31,7 @@ const RUN_CARDS = [
   { Icon: CalendarClock, title: 'Schedule it', to: '/schedule' },
 ]
 
-/** Staff who only run: three pictures, each opening its place, and a short practice in Chat. Shown once. */
+/** Staff who only run: three pictures, each opening its place, and a short practice in Chat. Shown until answered. */
 function RunWelcome() {
   const seeIntro = useTourStore((s) => s.seeIntro)
   const start = useTourStore((s) => s.start)
@@ -54,9 +54,10 @@ function RunWelcome() {
             </button>
           ))}
         </div>
+        <p className="text-[0.9375rem] text-[var(--text-secondary)]">Would you like a short tour?</p>
         <div className="flex gap-2.5">
-          <Button variant="brand" onClick={() => { start('chat'); go('/chat') }}>Show me how</Button>
-          <Button variant="ghost" onClick={() => go('/chat')}>Got it</Button>
+          <Button variant="brand" onClick={() => { start('chat'); go('/chat') }}>Yes, show me</Button>
+          <Button variant="ghost" onClick={() => go('/chat')}>No, thanks</Button>
         </div>
       </div>
     </div>
@@ -96,6 +97,7 @@ function BuildWelcome() {
   const d = deps.data
   const tourMode = useTourStore((s) => s.mode)
   const setTourMode = useTourStore((s) => s.setMode)
+  const navigate = useNavigate()
 
   const install = async () => {
     setInstalling(true)
@@ -110,18 +112,18 @@ function BuildWelcome() {
     }
   }
 
-  // First launch only: ask once how much help the person wants. "Done before" changes nothing below.
+  // Asked once, on a new computer or after an update. "No" goes home; with nothing built yet, home is the page below.
   if (tourMode === null) {
     return (
       <div className="flex h-full items-center justify-center overflow-y-auto p-10">
         <div className="flex w-full max-w-[560px] flex-col gap-6">
           <h1 className="text-2xl font-semibold leading-tight text-[var(--text-primary)]">Welcome to Conxa</h1>
           <p className="text-[0.9375rem] leading-relaxed text-[var(--text-secondary)]">
-            Is this your first time teaching a computer to do a job for you?
+            Would you like a short tour? It shows you how to teach Conxa a job, on a practice website.
           </p>
           <div className="flex flex-wrap gap-2.5">
-            <Button variant="brand" onClick={() => setTourMode('beginner')}>I’m new, show me how</Button>
-            <Button variant="outline" onClick={() => setTourMode('experienced')}>I’ve done this before</Button>
+            <Button variant="brand" onClick={() => setTourMode('beginner')}>Yes, show me</Button>
+            <Button variant="outline" onClick={() => { setTourMode('experienced'); navigate('/') }}>No, thanks</Button>
           </div>
         </div>
       </div>

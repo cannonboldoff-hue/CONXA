@@ -70,6 +70,19 @@ def plan(
                 out.append(q)
         return out
 
+    def behind(event_ids: set[Any]) -> list[dict[str, Any]]:
+        """The confirm question about the button the asked press brought up ("Send quote" then "Yes, send it"):
+        one act, so the person's answer covers it. Only that next step, and only a button the recording saw appear."""
+        for (key, step), (next_key, after) in zip(keyed, keyed[1:]):
+            if event_id_of_step_key(key) not in event_ids:
+                continue
+            brought = ((step.get("validation") or {}).get("success_conditions") or {}).get("control_text") or []
+            words = clarify_norm(((after.get("signals") or {}).get("dom") or {}).get("inner_text"))
+            if words and words in {clarify_norm(b) for b in brought}:
+                return [q for q in questions if q.get("kind") == "confirm" and q.get("status") in ("open", "queued")
+                        and next_key in (q.get("step_keys") or [])]
+        return []
+
     name_of_literal: dict[str, str] = {}
     control_fixed: set[Any] = set()      # dropdown / radio / date events the person said are always this option
     # (event right after an "always this one" press, its words): the radio or option that press set.
@@ -105,7 +118,7 @@ def plan(
         elif kind in _MAP and d.get("choice") in _MAP[kind][1]:
             ck, cmap = _MAP[kind]
             answer = {"choice": cmap[d["choice"]]}
-            matched = questions_for(ck, events)
+            matched = questions_for(ck, events) or (behind(events) if kind == "confirm_before" else [])
             # "Always this file" with a recording that never learned where the file is: the built question no longer offers
             # it, so the answer cannot be applied and that question stays to be asked (PG-20).
             held = [q for q in matched if q.get("choices") and answer["choice"] not in {c.get("id") for c in q["choices"]}]

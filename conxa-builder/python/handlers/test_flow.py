@@ -1183,7 +1183,7 @@ class TestFlowMixin:
         if replay.is_demo(workflow):
             # A practice demo ends with a pretend approval: nothing is signed off, built or counted for a release.
             harness.update_card(_thread(workflow.id), card_id, sink=sink, approved=True, approved_version=None,
-                                actions=["test_again"], build_error=None)
+                                actions=["test_again"], build_error=None, practice=True)
             from conxa_compile.conversation import thread_store as ts
 
             harness.emit_item(sink, _thread(workflow.id), ts.append(

@@ -872,6 +872,35 @@ def test_check_first_before_a_delete_is_applied_even_when_the_built_step_is_not_
     assert replay.plan([{**d, "choice": "no_confirm"}], doc, [], dict(zip(keys, (25, 27, 28))).get) == {"groups": [], "unapplied": []}
 
 
+def test_sending_asked_about_before_the_build_is_not_asked_again_for_the_yes_button():
+    """"Send quote" opens a box; "Yes, send it" in it is what sends. One act, one question."""
+    from conxa_compile.conversation import replay
+
+    steps = [_step("click", "send_quote", source_event=16,
+                   validation={"success_conditions": {"control_text": ["Yes, send it", "Not yet"]}}),
+             _step("click", "yes", source_event=17, signals={"dom": {"inner_text": "Yes, send it"}})]
+    doc = _doc(steps)
+    keys = step_keys(steps)
+    events = dict(zip(keys, (16, 17))).get
+    asked = {"id": "confirm:x", "kind": "confirm", "status": "open", "title": "t", "step_keys": [keys[1]],
+             "step_name": "Yes, send it"}
+    d = {"kind": "confirm_before", "event_ids": [16], "choice": "no_confirm"}
+    (g,) = replay.plan([d], doc, [asked], events)["groups"]
+    assert g["qid"] == "confirm:x" and g["answer"] == {"choice": "no"}
+    # A next press that is not one of the buttons the asked press brought up is its own question.
+    steps[1]["signals"] = {"dom": {"inner_text": "Delete customer"}}
+    assert replay.plan([d], doc, [asked], events)["groups"] == []
+
+
+def test_a_practice_demo_gets_the_shared_card_with_nothing_ticked():
+    """The demo's boxes are fixed and its answer is "No, just do it": one card, sent as it stands."""
+    from conxa_compile.conversation import clarify
+
+    members = [{"id": i, "kind": "confirm", "step_name": i, "title": i} for i in ("a", "b")]
+    assert [c["selected"] for c in clarify.one_card(members, ticked=False)["choices"]] == [False, False]
+    assert clarify.split_answer(members, []) == [{"choice": "no"}, {"choice": "no"}]
+
+
 def test_a_popup_without_a_title_is_named_by_its_buttons():
     from conxa_compile.conversation.clarify import _fork_question
 

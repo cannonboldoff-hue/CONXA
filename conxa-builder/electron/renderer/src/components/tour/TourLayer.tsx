@@ -125,6 +125,7 @@ export function TourOverlay() {
   const step = active ? steps[stepIdx] : undefined
   const [rects, setRects] = useState<Rect[]>([])
   const [gaveUp, setGaveUp] = useState(false)
+  const [failed, setFailed] = useState(false)
   const blockerRef = useRef<HTMLDivElement>(null)
 
   const advance = () => {
@@ -153,6 +154,7 @@ export function TourOverlay() {
   // Measure the highlighted controls, and give up on a lock whose control never appears.
   useEffect(() => {
     setGaveUp(false)
+    setFailed(false)
     setRects([])
     if (!step?.target?.length) return
     const ids = step.target
@@ -171,6 +173,7 @@ export function TourOverlay() {
       setRects((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
       if (next.length === 0 && step.lock && Date.now() - started > (step.patient ? PATIENT_GIVE_UP_MS : GIVE_UP_MS)) setGaveUp(true)
       if (next.length > 0) setGaveUp(false)
+      if (step.failed && find(step.failed)) { setFailed(true); setGaveUp(true) }
     }
     measure()
     const t = window.setInterval(measure, 200)
@@ -278,7 +281,7 @@ export function TourOverlay() {
           className="fixed z-[9999] w-[340px] rounded-[12px] bg-[#22d3ee] px-4 py-3 text-sm font-medium leading-snug text-[#06080b] shadow-xl"
           style={{ ...noteStyle, pointerEvents: 'auto' }}
         >
-          <p>{gaveUp ? 'This step can’t load right now. Wait a moment, or leave the tour and start it again.' : step.text}</p>
+          <p>{failed ? 'The test did not pass, so the practice stops here. Leave the tour. You can start it again in Settings → About.' : gaveUp ? 'This step can’t load right now. Wait a moment, or leave the tour and start it again.' : step.text}</p>
           <div className="mt-2 flex items-center justify-between text-xs font-normal text-[#06080b]/70">
             <span>Step {stepIdx + 1} of {steps.length}</span>
             {gaveUp && <Button size="sm" className="bg-[#06080b] text-white hover:bg-[#06080b]/85" onClick={finish}>Leave the tour</Button>}

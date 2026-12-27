@@ -46,7 +46,8 @@ function plainError(err: unknown): string {
 export function ReportBugPage() {
   const { identity } = useAuth()
   // Opened from a run: that run's log comes along, and the person reads it before it goes anywhere.
-  const run = (useLocation().state as { run?: ReportedRun } | null)?.run
+  const from = useLocation().state as { run?: ReportedRun; workflowId?: string } | null
+  const run = from?.run
   const [description, setDescription] = useState(() =>
     !run ? '' : `${run.name} ${run.ok ? 'finished, but the result is not right.' : `didn't finish.${run.reason ? ` ${run.reason}` : ''}`}`)
   const [log, setLog] = useState('')
@@ -55,7 +56,7 @@ export function ReportBugPage() {
   const built = report.data?.log
   useEffect(() => { if (built) setLog(built) }, [built])
   const contactEmail = identity?.email ?? ''
-  const [workflowId, setWorkflowId] = useState('')
+  const [workflowId, setWorkflowId] = useState(from?.workflowId ?? '')
   const [polished, setPolished] = useState(false)
   const workflows = normalizeWorkflowList(useQuery({ queryKey: ['workflows'], queryFn: fetchWorkflows }).data)
   const [files, setFiles] = useState<File[]>([])

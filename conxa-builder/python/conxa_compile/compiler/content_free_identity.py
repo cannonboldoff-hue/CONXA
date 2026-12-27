@@ -90,6 +90,27 @@ def _has_own_evidence(fp: Any) -> bool:
                 or (role and (role != fp.tag.lower() or role in _COMPARED_TAGS)))
 
 
+def strip_input_words(step: Any, literals: Any) -> None:
+    """Take a heading or nearby words that hold a value the run is given ("Deal for Maria Lopez") out of the identity:
+    another run shows other words there, and the step would then score against its own element. The element's own words
+    are not touched, and the words around it stay when they are all it can be found by."""
+    bundle = getattr(step, "identity_bundle", None)
+    values = [v for v in (_norm(x) for x in literals) if len(v) >= 3]
+    if bundle is None or not values:
+        return
+
+    def holds(text: Any) -> bool:
+        said = _norm(text)
+        return any(re.search(rf"(?<!\w){re.escape(v)}(?!\w)", said) for v in values)
+
+    fp = bundle.fingerprint
+    if _has_own_evidence(fp) and holds(fp.section_heading):
+        fp.section_heading = ""
+    anchors = [a for a in fp.anchor_phrases if not holds(a)]
+    if anchors or fp.section_heading or _has_own_evidence(fp):
+        fp.anchor_phrases = anchors
+
+
 def strip_value_from_identity(step: Any, target: dict[str, Any]) -> bool:
     """Remove the element's own text (``target["inner_text"]``, as recorded) from ``step``'s identity bundle: its
     fingerprint words, any name that repeats the value, words beside it that show it, every address that finds it by

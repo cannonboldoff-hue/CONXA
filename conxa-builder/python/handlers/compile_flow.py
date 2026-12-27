@@ -836,12 +836,16 @@ class CompileFlowMixin:
             return  # its card is already on screen: asking again would only stack a second copy
         # Every question the person will have to answer, the queued ones too: the same count the header ("N questions
         # need you") uses, so the two never disagree and the total only grows when a new question really appears.
-        # A practice demo's answers are fixed, one card at a time.
-        members = [q] if self._demo_blocked(workflow_id) else clarify.same_card(q, questions)
+        # A practice demo's answers are fixed: its tick boxes start unticked (its answer), and a card with a choice per
+        # row is not shared, since the demo locks every row of it.
+        demo = self._demo_blocked(workflow_id)
+        members = [q] if demo and not clarify.has_ticks(q) else clarify.same_card(q, questions)
         shared = [m["id"] for m in members] if len(members) > 1 else []
         shown = {"title": q["title"], "body": q["body"], "choices": q["choices"], "multi": bool(q.get("multi")),
-                 **(clarify.one_card(members) if shared else {})}
+                 **(clarify.one_card(members, ticked=not demo) if shared else {})}
+        # One answered without a card of its own (the answer given before the build covered it) takes no number.
         asked = [x for x in questions if x.get("status") not in ("assumed", "superseded")   # carried ones count: the header counts them
+                 and not (x.get("status") == "answered" and x.get("card_id") is None)
                  and (x is q or (x["id"] not in shared and x.get("asked_with") in (None, x["id"])))]
         number = asked.index(q) + 1
         card = harness.post_card(

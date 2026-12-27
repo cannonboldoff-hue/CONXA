@@ -16,6 +16,7 @@ import { useBrowserStore } from '@/store/browserStore'
 import { tourActive, useTourStore } from '@/store/tourStore'
 import { cn } from '@/lib/utils'
 import { nextName } from '@/lib/tourScripts'
+import { ReportProblemButton } from '@/components/myWorkflows/ReportProblemButton'
 
 /** http(s) with a non-empty host; local pages (localhost, 127.0.0.1) are fine. */
 function isWebUrl(s: string): boolean {
@@ -135,6 +136,7 @@ function NewWorkflowChat({ onMore }: { onMore: () => void }) {
               <button type="button" className="underline" onClick={onMore}>More options</button>
             </>}
           </p>
+          {!practice && <ReportProblemButton />}
         </div>
       </div>
       {!asked && (

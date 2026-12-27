@@ -436,3 +436,19 @@ def test_a_yes_to_the_list_answers_only_the_confirm_step_of_each_row():
     assert calls[1]["span_actions"] == {"3": {"kind": "done", "answer": {"confirmed": True}}} and calls[1]["resume_from"] == 3
     calls.clear()
     assert cr.run_workflow(call, "w", "s", {}, ask=False)["ok"] is False and len(calls) == 1
+
+
+def test_results_in_a_shared_folder_never_replace_a_file_already_there(tmp_path):
+    shared = tmp_path / "Downloads"
+    shared.mkdir()
+    other = shared / "bills - results.csv"
+    other.write_text("someone else's", encoding="utf-8")
+    path = _csv(tmp_path, "n\n1\n2\n", name="bills.csv")
+    batch = run_list.open_batch(tmp_path / "j", path, "w", "pay", {"a": "n"}, results_dir=shared)
+    batch.step(lambda v: {"ok": True, "message": "Done."})
+    batch.step(lambda v: {"ok": True, "message": "Done."})
+    assert other.read_text(encoding="utf-8") == "someone else's"
+    # The second row rewrites this list's own file, not a third one.
+    assert sorted(p.name for p in shared.iterdir()) == ["bills - results (2).csv", "bills - results.csv"]
+    # Conxa's own folder keeps a copy too, whatever the person does with the one in Downloads.
+    assert batch.journal.with_suffix(".csv").is_file()

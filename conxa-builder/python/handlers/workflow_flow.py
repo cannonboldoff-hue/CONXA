@@ -25,6 +25,9 @@ from handlers.test_flow import last_test_inputs
 _WATCH_INTERVAL_S = 1.0
 _SIGN_IN_WATCH_INTERVAL_S = 1.5
 _sign_in_finish_lock = threading.Lock()
+# One start at a time: "signing in" is only marked once the slow sign-in check is done and the page is open, so a second
+# press in between used to open a second sign-in and leave the first card waiting for ever.
+_begin_lock = threading.Lock()
 # "I'm signed in" pressed while the signed-in page is still loading reads as "not confirmed" (BUILD-98 (4)): look
 # again after each pause before saying so. The check itself is unchanged; it is only given the page's time to load.
 _SIGN_IN_RECHECK_SECONDS = (2.0, 3.0)
@@ -161,15 +164,16 @@ class WorkflowFlowMixin:
 
         workflow = self._flow_workflow(payload)
         sink = _event_sink(rid)
-        flags = runtime_state.get_flags(workflow.id)
-        if flags.get("recording"):
-            return {"next": "record", "already": True}
-        if flags.get("signing_in"):
-            return {"next": "sign_in", "already": True}
-        missing = self._flow_missing_apps(workflow, for_recording=True)
-        if missing:
-            return self._flow_open_sign_in(workflow, missing[0], rid, sink)
-        return self._flow_open_recording(workflow, rid, sink)
+        with _begin_lock:
+            flags = runtime_state.get_flags(workflow.id)
+            if flags.get("recording"):
+                return {"next": "record", "already": True}
+            if flags.get("signing_in"):
+                return {"next": "sign_in", "already": True}
+            missing = self._flow_missing_apps(workflow, for_recording=True)
+            if missing:
+                return self._flow_open_sign_in(workflow, missing[0], rid, sink)
+            return self._flow_open_recording(workflow, rid, sink)
 
     # ── sign-in ─────────────────────────────────────────────────────────────────────────────
 
@@ -181,27 +185,14 @@ class WorkflowFlowMixin:
         group = get_group(workflow.group_id)
         group_name = group.name if group else "this group"
         runtime_state.set_flags(workflow.id, signing_in=True, recording_discarded=False)
-        expired = bool(app.captured_at)
-        harness.log_event(_thread(workflow.id),
-                          f"{app.name} {('sign-in expired' if app.last_error else 'sign-in could not be confirmed') if expired else 'needs sign-in'} — opened its sign-in page",
-                          glyph="warn", sink=sink)
         embedded = bool(started.get("embedded"))
-        where = "in the browser on the right" if embedded else "in a browser window"
-        if not expired:
-            why = "you need to sign in first"
-        elif app.last_error:
-            why = "your saved sign-in has expired, so sign in again"
-        else:
-            why = "I couldn’t confirm your saved sign-in is still active, so sign in again"
         # A test that paused on an expired sign-in comes back here too; it goes on testing, not recording.
         retest = bool(runtime_state.get_flags(workflow.id).get("retest_after_sign_in"))
         self._flow_say(
             workflow.id,
-            f"{'Before testing again' if retest else 'Before recording'}: {app.name} — {why}. I’ve opened its sign-in "
-            f"page {where} — sign in as you normally do, including any two-step code. I’ll notice when you’re in and "
-            f"{'test again with the same inputs' if retest else 'carry on'} by myself (or press “I’m signed in”). "
-            f"{'' if retest else 'Nothing is recorded yet. '}The sign-in "
-            f"is saved for all of {group_name}, so the next workflow in this group skips this step.",
+            f"Please sign in to {app.name}{' again' if app.captured_at else ''} in the browser "
+            f"{'on the right' if embedded else 'window that opened'}. "
+            f"{'The test runs again' if retest else 'Recording starts'} by itself once you’re in.",
             sink,
         )
         card = harness.post_card(

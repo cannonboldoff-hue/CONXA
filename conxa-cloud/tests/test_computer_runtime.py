@@ -334,21 +334,21 @@ def test_a_could_not_confirm_note_with_no_unproven_step_still_gives_the_person_s
     assert unproven_steps([{"intent": "Save", "verdict": "proven"}], []) == []
 
 
-def test_saved_files_are_copied_to_a_downloads_folder_named_after_the_workflow(tmp_path):
+def test_saved_files_are_copied_straight_into_downloads(tmp_path):
     deep = tmp_path / "data" / "runs" / "r1"
     deep.mkdir(parents=True)
     (deep / "a.txt").write_text("x", encoding="utf-8")
     message = f"Done.\nDownloaded files:\n  {deep / 'a.txt'}\n  {deep / 'missing.txt'}\n(run_id: r1)"
     downloads = tmp_path / "Downloads"
-    out = cr.copy_saved_files(message, "Save: report?", downloads)
-    copy = downloads / "Conxa" / "Save report" / "a.txt"
+    out = cr.copy_saved_files(message, downloads)
+    copy = downloads / "a.txt"
     assert copy.read_text(encoding="utf-8") == "x"
     assert f"  {copy}" in out and f"  {deep / 'missing.txt'}" in out and out.endswith("(run_id: r1)")
     # A second run keeps the first copy.
-    assert (downloads / "Conxa" / "Save report" / "a (2).txt").exists() is False
-    cr.copy_saved_files(message, "Save: report?", downloads)
-    assert (downloads / "Conxa" / "Save report" / "a (2).txt").exists()
-    assert cr.copy_saved_files("Done.", "x", downloads) == "Done."
+    assert (downloads / "a (2).txt").exists() is False
+    cr.copy_saved_files(message, downloads)
+    assert (downloads / "a (2).txt").exists()
+    assert cr.copy_saved_files("Done.", downloads) == "Done."
 
 
 def test_a_run_that_stops_to_ask_after_the_sign_in_is_asked_not_left_parked():

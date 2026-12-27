@@ -382,10 +382,12 @@ ipcMain.handle("dialog:pick-file", async (event, opts) => {
       resolvedDefaultPath = undefined;
     }
   }
+  // With nothing better, start in Downloads: without this Windows opens the folder Conxa is installed in.
+  resolvedDefaultPath = resolvedDefaultPath || app.getPath("downloads");
   const dialogOpts = {
     properties: directory ? ["openDirectory"] : multiple ? ["openFile", "multiSelections"] : ["openFile"],
     ...(Array.isArray(filters) && filters.length ? { filters } : {}),
-    ...(resolvedDefaultPath ? { defaultPath: resolvedDefaultPath } : {}),
+    defaultPath: resolvedDefaultPath,
   };
   try {
     // Attach the dialog to the Studio window (modal) so it opens centered on top of it

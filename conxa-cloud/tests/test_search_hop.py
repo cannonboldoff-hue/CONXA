@@ -65,3 +65,45 @@ def test_a_search_with_no_result_click_drops_nothing():
     events = [_act(1, "type", GOOGLE, "github"), _nav(2, GOOGLE, RESULTS)]
     _kept, ledger = _run(events)
     assert not [r for r in ledger if r["pass"] == "search_hop"]
+
+
+def _on_tab(ev, tab_id="tab_0", opened_by="initial", opener=None, url=""):
+    return {**ev, "tab": {"id": tab_id, "index": int(tab_id[-1]), "opened_by": opened_by, "opener_tab": opener,
+                          "url": url or ev["page"]["url"]}}
+
+
+SEARCHED = [_on_tab(_act(1, "type", GOOGLE, "wikipedia")), _on_tab(_act(2, "click", RESULTS))]
+
+
+def _hop(*after):
+    from conxa_compile.search_hop import drop_search_hop
+
+    return drop_search_hop([*SEARCHED, *after])
+
+
+def test_a_result_click_with_no_landing_uses_the_page_of_the_next_action():
+    """The recorder saved nowhere for the click (wiki check, 2026-12-27): the next action was on the site."""
+    kept, ledger = _run([*SEARCHED, _on_tab(_act(3, "type", "https://www.wikipedia.org/", "accounting"))])
+    assert [e["action"]["action"] for e in kept] == ["manual_navigate", "type"]
+    assert json.loads(kept[0]["action"]["value"])["to_url"] == "https://www.wikipedia.org/"
+    assert {r["sequence"] for r in ledger if r["pass"] == "search_hop"} == {1}
+
+
+def test_a_next_action_inside_a_frame_gives_the_tabs_address():
+    ev = _on_tab(_act(3, "click", "https://cookies.example/"), url="https://www.wikipedia.org/")
+    kept = _hop({**ev, "frame": {"chain": [{"url": "https://cookies.example/"}]}})
+    assert json.loads(kept[0]["action"]["value"])["to_url"] == "https://www.wikipedia.org/"
+
+
+def test_a_result_opened_in_its_own_tab_is_opened_by_the_run():
+    kept, _ = _run([*SEARCHED, _on_tab(_act(3, "click", "https://github.com/"), "tab_1", "site", "tab_0")])
+    assert [(e["action"]["action"], e["tab"]["id"], e["tab"]["opened_by"]) for e in kept] == [
+        ("manual_navigate", "tab_1", "user"), ("click", "tab_1", "user")]
+
+
+def test_a_landing_that_cannot_be_known_drops_nothing():
+    site = _act(3, "click", "https://github.com/")
+    own_tab = _on_tab(site, "tab_1", "site", "tab_0")
+    for after in ([], [_on_tab(site, "tab_1", "user")], [_on_tab(site, "tab_2", "site", "tab_1")],
+                  [own_tab, _on_tab(_act(4, "click", RESULTS))], [_on_tab(_act(3, "click", "about:blank"))]):
+        assert _hop(*after) == [*SEARCHED, *after]

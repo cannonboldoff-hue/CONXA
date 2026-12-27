@@ -8,6 +8,7 @@ import { SavedStatus } from '@/components/SavedStatus'
 import { Conversation } from '@/components/conversation/Conversation'
 import { StatusGlyph } from '@/components/shell/StatusGlyph'
 import { ActionStrip } from '@/components/conversation/ActionStrip'
+import { ReportProblemButton } from '@/components/myWorkflows/ReportProblemButton'
 import { useShellData } from '@/hooks/useShellData'
 
 /**
@@ -84,7 +85,7 @@ export function WorkflowConversationPage() {
             placeholder="Ask about this workflow, or describe a change"
             composerNote={workflow.name}
             empty={<p className="text-sm text-[var(--text-meta)]">This is the start of {workflow.name}’s conversation.</p>}
-            tail={<ActionStrip workflowId={workflow.id} lifecycle={lifecycle} />}
+            tail={<><ActionStrip workflowId={workflow.id} lifecycle={lifecycle} /><ReportProblemButton workflowId={workflow.id} /></>}
           />
         </div>
       </div>

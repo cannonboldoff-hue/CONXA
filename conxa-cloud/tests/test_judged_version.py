@@ -26,7 +26,7 @@ def app(monkeypatch, tmp_path):
     home = tmp_path / "home"
     monkeypatch.setattr(cr, "home", lambda: home)
     monkeypatch.setattr(cr, "prepare", lambda: (home / ".conxa", home / "data"))
-    monkeypatch.setattr(cr, "saved_files_folder", lambda name: tmp_path / "out")
+    monkeypatch.setattr(cr, "saved_files_folder", lambda: tmp_path / "out")
     monkeypatch.setattr(my_workflows, "_emit_event", lambda *a, **k: None)
     pack = home / ".conxa" / "skill-packs" / "w"
     current = pack / "_default" / "pay" / "current"

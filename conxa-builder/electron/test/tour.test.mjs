@@ -78,13 +78,15 @@ test('the Chat guide: the person sends and runs, and the practice chat shows onl
   assert.strictEqual(inPracticeChat(null, 0), false)
 })
 
-test('who is welcomed: builders, run-only staff, and nobody who has used Conxa before', () => {
-  const fresh = { mode: null, introSeen: false, usedBefore: false }
+test('who is welcomed: everyone who was never asked, after an update too', () => {
+  const fresh = { mode: null, introSeen: false }
   assert.strictEqual(welcomeFor(['chat', 'builder'], fresh), 'build')
   assert.strictEqual(welcomeFor(['builder'], fresh), 'build')
   assert.strictEqual(welcomeFor(['chat'], fresh), 'run')
   assert.strictEqual(welcomeFor([], fresh), null)
-  for (const seen of [{ usedBefore: true }, { introSeen: true }, { mode: 'experienced' }]) {
+  // Having run an older Conxa does not count as having been asked.
+  assert.strictEqual(welcomeFor(['chat', 'builder'], { ...fresh, usedBefore: true }), 'build')
+  for (const seen of [{ introSeen: true }, { mode: 'experienced' }]) {
     assert.strictEqual(welcomeFor(['chat', 'builder'], { ...fresh, ...seen }), null)
   }
 })
@@ -104,4 +106,8 @@ test('the practice browser types every box, then presses every button, then stop
     assert.ok(end.done, id)
     assert.ok(!sceneAt(scene, 5).done, id)
   }
+})
+
+test('a failed test never leaves the guide stuck: the step waiting for Approve also watches for the failure', () => {
+  assert.strictEqual(stepsFor(DEMOS[0]).find((s) => s.id === 'tested').failed, 'test-failed')
 })

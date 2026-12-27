@@ -434,6 +434,10 @@ def build_input(merged: list[dict[str, Any]], task: str, chat: str, candidates: 
         seen = _seen(r.get("segment"), prev_after)
         if r.get("kind") == "event":
             value = r.get("value")
+            if r.get("action") == "download_observed":
+                # The file's name only: its address is random each time ("blob:..."), and a path is this computer's.
+                data = _json_value(value)
+                value = data.get("suggested_filename") if isinstance(data, dict) else None
             row = {
                 "ref": r["row_ref"], "action": r.get("action"),
                 "target": scrub_email(r["target"]) if r.get("target") else None,

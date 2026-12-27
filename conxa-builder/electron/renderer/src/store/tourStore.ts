@@ -1,22 +1,11 @@
 import { create } from 'zustand'
 import type { GuideId } from '@/lib/tourScripts'
-import { MODE_STORAGE_KEY } from '@/lib/shellMode'
 
 // Tour progress is a per-viewer convenience: it lives only in localStorage, never in a build or publish output.
 const KEY = 'conxa.tour.v1'
 
 type Persisted = { mode: 'beginner' | 'experienced' | null; demo: GuideId | null; step: number; done: GuideId[]; introSeen: boolean }
 const EMPTY: Persisted = { mode: null, demo: null, step: 0, done: [], introSeen: false }
-
-/** True on a computer that used Conxa before this launch: the shell remembers its tab on every run. Read once, at
- * import, before the shell writes it. */
-export const usedBefore = (() => {
-  try {
-    return window.localStorage.getItem(MODE_STORAGE_KEY) !== null
-  } catch {
-    return false
-  }
-})()
 
 function load(): Persisted {
   try {

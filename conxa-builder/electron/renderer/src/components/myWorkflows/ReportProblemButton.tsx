@@ -16,11 +16,11 @@ export const reportOf = (run: ActiveRun): ReportedRun => ({
   inputs: run.inputs,
 })
 
-/** Shown on every ended run, good ones too: a wrong result can look like a success. Opens the report; sends nothing. */
-export function ReportProblemButton({ run }: { run: ReportedRun }) {
+/** On every ended run (good ones too: a wrong result can look like a success) and the workflow chats. Opens the report; sends nothing. */
+export function ReportProblemButton({ run, workflowId }: { run?: ReportedRun; workflowId?: string }) {
   const navigate = useNavigate()
   return (
-    <Button variant="ghost" size="sm" onClick={() => navigate('/report-bug', { state: { run } })}>
+    <Button variant="ghost" size="sm" onClick={() => navigate('/report-bug', { state: { run, workflowId } })}>
       Report this problem
     </Button>
   )

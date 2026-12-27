@@ -116,6 +116,10 @@ def _events(wf_id):
     return [i["text"] for i in ts.load(f"wf:{wf_id}", limit=100)["items"] if i["kind"] == "event"]
 
 
+def _said(wf_id):
+    return [i["text"] for i in ts.load(f"wf:{wf_id}", limit=100)["items"] if i["kind"] == "assistant_message"]
+
+
 def _mark_signed_in(group):
     from conxa_core.storage.group_store import get_group, save_group
 
@@ -140,7 +144,8 @@ def test_begin_with_an_expired_sign_in_asks_for_it_again_before_recording(env, m
     res = b.cmd_flow_begin({"workflow_id": wf.id}, "r")
     assert res["next"] == "sign_in"
     assert [c[0] for c in calls] == ["start_auth"]  # no recording started
-    assert "Google sign-in expired — opened its sign-in page" in _events(wf.id)
+    assert _said(wf.id) == ["Please sign in to Google again in the browser window that opened. "
+                            "Recording starts by itself once you’re in."]
 
 
 def test_begin_does_not_ask_for_an_app_the_start_url_is_not_on(env):
@@ -160,11 +165,30 @@ def test_begin_with_no_saved_sign_in_opens_the_sign_in_page_and_records_nothing(
     assert [c[0] for c in calls] == ["start_auth"]  # no recording started
     card = _cards(wf.id, "sign_in")[0]
     assert card["state"] == "waiting" and card["app_name"] == "Google" and card["actions"] == ["done", "cancel"]
-    assert "Google needs sign-in — opened its sign-in page" in _events(wf.id)
+    assert _said(wf.id) == ["Please sign in to Google in the browser window that opened. "
+                            "Recording starts by itself once you’re in."]
     lc = lifecycle_for_workflow(__import__("conxa_core.storage.workflow_store", fromlist=["x"]).get_workflow(wf.id))
     assert (lc["stage"], lc["substate"]) == ("configure", "signing_in")
     # a second call reports instead of opening a second window
     assert b.cmd_flow_begin({"workflow_id": wf.id}, "r") == {"next": "sign_in", "already": True}
+
+
+def test_two_starts_at_once_open_one_sign_in(env, monkeypatch):
+    """The second press lands while the first is still checking the saved sign-in (2026-12-27)."""
+    import threading
+
+    b, _reg, _g, wf, calls, _st, _out = env
+    real = b._flow_missing_apps
+    monkeypatch.setattr(b, "_flow_missing_apps", lambda *a, **k: (time.sleep(0.3), real(*a, **k))[1])
+    got: list[dict] = []
+    presses = [threading.Thread(target=lambda: got.append(b.cmd_flow_begin({"workflow_id": wf.id}, "r"))) for _ in range(2)]
+    for t in presses:
+        t.start()
+    for t in presses:
+        t.join(10)
+    assert [c[0] for c in calls] == ["start_auth"]
+    assert len(_cards(wf.id, "sign_in")) == 1 and len(_said(wf.id)) == 1
+    assert sorted(bool(r.get("already")) for r in got) == [False, True]
 
 
 def test_an_unconfirmed_sign_in_keeps_the_window_open_and_says_why(env):

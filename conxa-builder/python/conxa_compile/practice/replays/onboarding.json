@@ -1,6 +1,6 @@
 {
  "demo": "onboarding",
- "fingerprint": "dc42cbf8ebf877c8b4068e2da27fdf5db5a0839853d014268fbc8a91c9d33255",
+ "fingerprint": "0ea08b926a8419ca2446a9ec5f5f7cfe5e275cfa03b8518af8ccd00b350fb0d5",
  "fingerprint_loose": "05485db6af6c9ca1b356f6b36c8aecfb62f6cdbc3e1a57f874e3c22e099094a9",
  "phases": {
   "understand": {
@@ -139,80 +139,84 @@
       ]
      ],
      "reply": {
-      "goal": "Create a new customer, build a quote for them, send it, and mark the deal as won.",
+      "goal": "Create a new customer, then open a deal for them with a quote and mark the deal Won.",
       "detailed_summary": [
        {
         "row": "r2",
-        "text": "Clicks into the Full name box on the new customer form."
+        "text": "Clicks into the Full name field on the new customer form."
        },
        {
         "row": "r3",
-        "text": "Types the customer's full name."
+        "text": "Types Maria Lopez as the full name."
        },
        {
         "row": "r4",
-        "text": "Clicks into the Email box."
+        "text": "Clicks into the Email field."
        },
        {
         "row": "r5",
-        "text": "Types the customer's email address."
+        "text": "Types maria@example.com as the email."
        },
        {
         "row": "r6",
-        "text": "Clicks into the Company box."
+        "text": "Clicks into the Company field."
        },
        {
         "row": "r7",
-        "text": "Types the company name."
+        "text": "Types Acme Ltd as the company."
        },
        {
         "row": "r8",
-        "text": "Clicks Save customer; the Customers list shows the new entry."
+        "text": "Clicks Save customer; the customers list shows Maria Lopez."
        },
        {
         "row": "r9",
-        "text": "Clicks Open a deal for the new customer."
+        "text": "Clicks Open a deal next to Maria Lopez."
        },
        {
         "row": "r10",
-        "text": "Clicks Add to quote; the Starter plan joins the quote."
+        "text": "Clicks Add to quote for the Starter plan."
        },
        {
         "row": "r11",
-        "text": "Changes the product to Team plan."
+        "text": "Changes the product choice to Team plan."
        },
        {
         "row": "r12",
-        "text": "Clicks Add to quote again; the Team plan joins the quote."
+        "text": "Clicks Add to quote; the Team plan is added at $199.00."
        },
        {
         "row": "r13",
-        "text": "Clicks Send quote; a box asks to confirm."
+        "text": "Clicks Send quote; a box asks to confirm sending to the email."
        },
        {
         "row": "r14",
-        "text": "Clicks Yes, send it; the deal stage shows Quoted."
+        "text": "Clicks Yes, send it; the quote is sent."
        },
        {
         "row": "r15",
-        "text": "Sets the deal stage to Won."
+        "text": "Changes the deal stage to Won; the page shows Deal won."
+       },
+       {
+        "row": "r16",
+        "text": "Pauses about 16 seconds on the finished deal summary."
        }
       ],
       "values": [
        {
         "ref": "typed:2",
-        "verdict": "varies",
-        "name": "full_name"
+        "verdict": "unsure",
+        "name": "customer_name"
        },
        {
         "ref": "typed:4",
-        "verdict": "varies",
-        "name": "email"
+        "verdict": "unsure",
+        "name": "customer_email"
        },
        {
         "ref": "typed:6",
-        "verdict": "varies",
-        "name": "company"
+        "verdict": "unsure",
+        "name": "company_name"
        },
        {
         "ref": "click:7",
@@ -247,90 +251,91 @@
       ],
       "decided": [
        {
-        "row": "r2",
-        "text": "You start on the new customer form.",
-        "reason": "The recording opens that form and the task names no other page."
-       },
-       {
-        "row": "r3",
-        "text": "You enter a customer's name, such as “Maria Lopez”.",
-        "reason": "The task names no customer."
-       },
-       {
-        "row": "r5",
-        "text": "You enter that customer's email address each time.",
-        "reason": "The task names no email address."
-       },
-       {
-        "row": "r7",
-        "text": "You enter the customer's company each time.",
-        "reason": "The task names no company."
-       },
-       {
-        "row": "r8",
-        "text": "You save the customer before opening a deal.",
-        "reason": "The recording saves first, then opens the deal."
-       },
-       {
         "row": "r9",
-        "text": "You open a deal for the customer you just created.",
-        "reason": "The deal follows the new customer."
+        "text": "You always open the deal from the customer's row, using the Open a deal button.",
+        "reason": "The recording shows this one path and the task names no other."
        },
        {
-        "row": "r11",
-        "text": "You pick a plan from the list each time.",
-        "reason": "The task names no plan."
+        "row": "r10",
+        "text": "You add the Starter plan first, then switch to the Team plan and add that too.",
+        "reason": "The recording shows both items added to the same quote."
        },
        {
-        "row": "r15",
-        "text": "You set the deal stage at the end; the recording used Won.",
-        "reason": "The task names no stage."
+        "row": "r13",
+        "text": "You always send the quote with Send quote and then Yes, send it.",
+        "reason": "The recording shows these two steps in order."
        }
       ],
       "questions": [
        {
-        "effect": "confirm_before",
-        "row": "r13",
-        "prompt": "Sending the quote emails it to the customer and cannot be undone. Should it check with a person first?",
-        "why": "A quote that has gone out cannot be taken back.",
+        "effect": "value",
+        "row": "r3",
+        "ref": "typed:2",
+        "prompt": "Should each run create a customer named Maria Lopez, or a different name each time?",
+        "why": "The task is empty, so the name could be the same or change.",
         "choices": [
          {
-          "id": "confirm",
-          "label": "Check first"
+          "id": "varies",
+          "label": "Different name each time"
          },
          {
-          "id": "no_confirm",
-          "label": "Send without checking"
+          "id": "fixed",
+          "label": "Always Maria Lopez"
          }
         ],
-        "best_guess": "",
+        "best_guess": "varies",
         "cost_rank": 1
        },
        {
-        "effect": "note",
-        "row": "r12",
-        "facet": "scope",
-        "prompt": "Your quote ended up with two plans, Starter and Team. Should each run add both?",
-        "why": "The recording adds a second plan after the first one.",
+        "effect": "value",
+        "row": "r5",
+        "ref": "typed:4",
+        "prompt": "Should each run use the email maria@example.com, or a different email each time?",
+        "why": "The quote is sent to this address, so a wrong one sends it to the wrong person.",
         "choices": [
          {
-          "label": "Add both plans"
+          "id": "varies",
+          "label": "Different email each time"
          },
          {
-          "label": "Add only the plan picked"
+          "id": "fixed",
+          "label": "Always maria@example.com"
          }
         ],
-        "best_guess": "",
+        "best_guess": "varies",
         "cost_rank": 2
+       },
+       {
+        "effect": "value",
+        "row": "r7",
+        "ref": "typed:6",
+        "prompt": "Should each run use the company Acme Ltd, or a different company each time?",
+        "why": "The company is saved with the new customer record.",
+        "choices": [
+         {
+          "id": "varies",
+          "label": "Different company each time"
+         },
+         {
+          "id": "fixed",
+          "label": "Always Acme Ltd"
+         }
+        ],
+        "best_guess": "varies",
+        "cost_rank": 3
        }
       ],
       "gaps": [
        {
+        "row": "r6",
+        "note": "The video showed the Email field on screen when Company was clicked; the browser recorded Company. Typing Acme Ltd into Company is confirmed."
+       },
+       {
         "row": "r16",
-        "note": "The video shows a pause on the finished deal page that the browser did not record."
+        "note": "The browser recorded an idle wait of about 16 seconds on the finished deal summary; the video shows the screen unchanged."
        }
       ],
-      "short_summary": "You added a new customer with their name, email and company, opened a deal, added plans to the quote, sent it, and marked the deal as won.",
+      "short_summary": "You created a customer named Maria Lopez, opened a deal with a Starter and Team plan quote, sent it, and marked the deal Won.",
       "task_starts_at": ""
      }
     }
@@ -397,125 +402,113 @@
       ]
      ],
      "reply": {
-      "goal": "Create a new customer, build a quote for them, send it, and mark the deal as won.",
+      "goal": "Create a new customer, open a deal for them, add plans to a quote, send it, and mark the deal Won.",
       "steps": [
        {
         "index": 0,
-        "intent_token": "open_new_customer_form",
-        "intent": "Open the new customer form.",
-        "verification_anchor": "The Full name, Email and Company boxes are shown."
+        "intent_token": "navigate_to_new_customer_form",
+        "intent": "Open the new customer form",
+        "verification_anchor": "The customer form with its Full name box is shown"
        },
        {
         "index": 1,
-        "intent_token": "focus_full_name_box",
-        "intent": "Click into the Full name box.",
+        "intent_token": "focus_full_name_field",
+        "intent": "Click into the Full name box",
         "verification_anchor": ""
        },
        {
         "index": 2,
-        "intent_token": "enter_customer_full_name",
-        "intent": "Type the customer's full name.",
-        "verification_anchor": "The Full name box shows the typed name."
+        "intent_token": "enter_full_name_value",
+        "intent": "Type the customer's full name",
+        "verification_anchor": "The Full name box shows the typed name"
        },
        {
         "index": 3,
-        "intent_token": "focus_email_box",
-        "intent": "Click into the Email box.",
+        "intent_token": "focus_email_field",
+        "intent": "Click into the Email box",
         "verification_anchor": ""
        },
        {
         "index": 4,
-        "intent_token": "enter_customer_email",
-        "intent": "Type the customer's email address.",
-        "verification_anchor": "The Email box shows the typed address."
+        "intent_token": "enter_email_value",
+        "intent": "Type the customer's email address",
+        "verification_anchor": "The Email box shows the typed address"
        },
        {
         "index": 5,
-        "intent_token": "focus_company_box",
-        "intent": "Click into the Company box.",
+        "intent_token": "focus_company_field",
+        "intent": "Click into the Company box",
         "verification_anchor": ""
        },
        {
         "index": 6,
-        "intent_token": "enter_customer_company",
-        "intent": "Type the customer's company name.",
-        "verification_anchor": "The Company box shows the typed company."
+        "intent_token": "enter_company_value",
+        "intent": "Type the customer's company name",
+        "verification_anchor": "The Company box shows the typed name"
        },
        {
         "index": 7,
-        "intent_token": "click_save_customer_button",
-        "intent": "Click Save customer to save the new customer.",
-        "verification_anchor": "The Customers list shows the new customer."
+        "intent_token": "save_new_customer",
+        "intent": "Click Save customer to create the customer",
+        "verification_anchor": "The customers list opens and shows the new customer"
        },
        {
         "index": 8,
-        "intent_token": "click_open_a_deal_button",
-        "intent": "Click Open a deal for the new customer.",
-        "verification_anchor": "The deal page shows product choices."
+        "intent_token": "open_deal_for_customer",
+        "intent": "Click Open a deal beside the new customer",
+        "verification_anchor": "A deal page for that customer opens with product options"
        },
        {
         "index": 9,
-        "intent_token": "click_add_to_quote_starter",
-        "intent": "Click Add to quote to put the Starter plan in the quote.",
-        "verification_anchor": "The Starter plan appears in the item list."
+        "intent_token": "add_first_plan_to_quote",
+        "intent": "Click Add to quote to add the Starter plan",
+        "verification_anchor": "The Starter plan appears in the quote item list"
        },
        {
         "index": 10,
-        "intent_token": "select_quote_product_plan",
-        "intent": "Pick the plan from the product list.",
-        "verification_anchor": "The product list shows the chosen plan."
+        "intent_token": "choose_quote_product",
+        "intent": "Choose the product to add from the dropdown",
+        "verification_anchor": "The product dropdown shows the chosen product"
        },
        {
         "index": 11,
-        "intent_token": "click_add_to_quote_second_plan",
-        "intent": "Click Add to quote to add the second plan.",
-        "verification_anchor": "The chosen plan joins the quote and the total updates."
+        "intent_token": "add_second_plan_to_quote",
+        "intent": "Click Add to quote to add the chosen plan",
+        "verification_anchor": "The chosen plan appears in the item list and the total updates"
        },
        {
         "index": 12,
-        "intent_token": "click_send_quote_button",
-        "intent": "Click Send quote to send the quote.",
-        "verification_anchor": "A box asks to confirm sending the quote."
+        "intent_token": "click_send_quote",
+        "intent": "Click Send quote to open the send confirmation",
+        "verification_anchor": "A confirmation box asks to send the quote to the customer's email"
        },
        {
         "index": 13,
-        "intent_token": "click_confirm_send_quote",
-        "intent": "Click Yes, send it to send the quote to the customer.",
-        "verification_anchor": "The box closes and the deal stage shows Quoted."
+        "intent_token": "confirm_send_quote",
+        "intent": "Click Yes, send it to send the quote",
+        "verification_anchor": "A quote sent confirmation appears and the Deal stage dropdown shows"
        },
        {
         "index": 14,
         "intent_token": "set_deal_stage_won",
-        "intent": "Set the deal stage to Won.",
-        "verification_anchor": "The deal shows as won."
+        "intent": "Choose Won in the Deal stage dropdown",
+        "verification_anchor": "The deal shows as won with a deal won message"
        }
       ],
       "decision_points": [
        {
         "step_index": 10,
-        "description": "Which plan is added to the quote is picked from the product list."
-       },
-       {
-        "step_index": 13,
-        "description": "The person confirms that the quote should really be sent to the customer."
+        "description": "Which product to add to the quote after the first plan is added."
        },
        {
         "step_index": 14,
-        "description": "Which deal stage to set at the end is chosen here."
+        "description": "Which deal stage to choose; this run chose Won."
        }
       ],
       "expected_end_state": {
-       "description": "The quote has been sent to the customer and the deal is marked as Won."
+       "description": "A new customer exists, a deal for them has a quote with the plans added, the quote has been sent, and the deal stage is set to Won."
       },
-      "suggestions": [
-       {
-        "step_key": "rec7",
-        "kind": "suggest_assertion",
-        "current": "",
-        "proposed": "{\"type\": \"text_present\", \"target\": \"Open a deal\"}",
-        "why": "The Open a deal button on the Customers list is the real proof that the new customer was saved."
-       }
-      ],
+      "suggestions": [],
       "effects": [
        {
         "index": 7,
@@ -523,15 +516,15 @@
         "reversible": false,
         "kind": "saves",
         "confidence": 0.9,
-        "reason": "It creates a new customer record in the system."
+        "reason": "Save customer creates a new customer record, which cannot be undone by going back."
        },
        {
         "index": 8,
         "step_key": "rec9",
         "reversible": true,
         "kind": "opens",
-        "confidence": 0.85,
-        "reason": "It only opens the deal page for the customer."
+        "confidence": 0.8,
+        "reason": "Open a deal moves to the deal page for the customer and does not send anything."
        },
        {
         "index": 9,
@@ -539,7 +532,7 @@
         "reversible": true,
         "kind": "other",
         "confidence": 0.6,
-        "reason": "It adds a plan to the unsent quote draft, which can be changed before sending."
+        "reason": "Add to quote adds an item to an unsent quote draft that can be removed again."
        },
        {
         "index": 10,
@@ -547,7 +540,7 @@
         "reversible": true,
         "kind": "edits_field",
         "confidence": 0.8,
-        "reason": "It only changes which plan is selected in the product list."
+        "reason": "Choosing a product in the dropdown only changes which plan the next add will use."
        },
        {
         "index": 11,
@@ -555,31 +548,31 @@
         "reversible": true,
         "kind": "other",
         "confidence": 0.6,
-        "reason": "It adds another plan to the unsent quote draft, which can still be changed."
+        "reason": "Add to quote adds the chosen plan to an unsent quote draft that can be removed again."
        },
        {
         "index": 12,
         "step_key": "rec16",
         "reversible": true,
         "kind": "opens",
-        "confidence": 0.7,
-        "reason": "It only opens a box asking whether to send the quote."
+        "confidence": 0.9,
+        "reason": "Send quote only opens a confirmation box and sends nothing yet."
        },
        {
         "index": 13,
         "step_key": "rec17",
         "reversible": false,
         "kind": "sends",
-        "confidence": 0.9,
-        "reason": "It sends the quote by email to the customer and cannot be taken back."
+        "confidence": 0.95,
+        "reason": "Yes, send it emails the quote to the customer, which cannot be taken back."
        },
        {
         "index": 14,
         "step_key": "rec19",
         "reversible": false,
         "kind": "saves",
-        "confidence": 0.6,
-        "reason": "Choosing Won records the deal as won in the system straight away."
+        "confidence": 0.5,
+        "reason": "Setting the deal stage to Won saves the outcome to the deal record, and it is unclear whether it can be simply reversed."
        }
       ]
      }
@@ -591,15 +584,15 @@
      "reply": {
       "probabilities": {
        "input_has_files": 0.0,
-       "request_chain": 0.26,
-       "failure_signal": 0.01,
-       "new_text": 0.03,
+       "request_chain": 0.18,
+       "failure_signal": 0.02,
+       "new_text": 0.07,
        "download_file": 0.0,
-       "value_equals": 0.14,
-       "row_with_identity": 0.78,
-       "url_stays": 0.25,
-       "fresh_look": 0.99,
-       "later_step": 0.82
+       "value_equals": 0.03,
+       "row_with_identity": 0.43,
+       "url_stays": 0.87,
+       "fresh_look": 1.0,
+       "later_step": 0.92
       }
      }
     },
@@ -608,129 +601,16 @@
      "reply": {
       "probabilities": {
        "input_has_files": 0.0,
-       "request_chain": 0.16,
+       "request_chain": 0.84,
        "failure_signal": 0.01,
-       "new_text": 0.12,
+       "new_text": 0.74,
        "download_file": 0.0,
-       "value_equals": 0.02,
-       "row_with_identity": 0.07,
-       "url_stays": 0.01,
-       "fresh_look": 0.41,
-       "later_step": 0.25
+       "value_equals": 0.01,
+       "row_with_identity": 0.0,
+       "url_stays": 0.02,
+       "fresh_look": 0.06,
+       "later_step": 0.99
       }
-     }
-    }
-   ],
-   "clarify_question_copy": [
-    {
-     "frame": [
-      [
-       "c02ddaff3cde9f5c",
-       "confirm:rec7",
-       0
-      ],
-      [
-       "7ae3b5d645b5f4d6",
-       "confirm:rec17",
-       0
-      ],
-      [
-       "ed1b70b3debc7417",
-       "confirm:rec19",
-       0
-      ],
-      [
-       "eb85fc42ac5a8cda",
-       "missing_item:rec9",
-       0
-      ]
-     ],
-     "reply": {
-      "questions": [
-       {
-        "id": "confirm:rec7",
-        "title": "This can’t be undone: “Click Save customer to save the new customer.” Should someone approve it before it happens?",
-        "body": "It will pause just before “Click Save customer to save the new customer.”, show what’s about to happen, and wait for a yes or no from the person using it.",
-        "choices": [
-         {
-          "id": "yes",
-          "label": "Yes, ask for approval first",
-          "detail": "A yes or no question appears before “Click Save customer to save the new customer.”."
-         },
-         {
-          "id": "no",
-          "label": "No, just do it",
-          "detail": "It goes ahead on its own, whether or not someone is watching."
-         }
-        ]
-       },
-       {
-        "id": "confirm:rec17",
-        "title": "This can’t be undone: “Click “Yes, send it””. Should someone approve it before it happens?",
-        "body": "It will pause just before “Click “Yes, send it””, show what’s about to happen, and wait for a yes or no from the person using it.",
-        "choices": [
-         {
-          "id": "yes",
-          "label": "Yes, ask for approval first",
-          "detail": "A yes or no question appears before “Click “Yes, send it””."
-         },
-         {
-          "id": "no",
-          "label": "No, just do it",
-          "detail": "It goes ahead on its own, whether or not someone is watching."
-         }
-        ]
-       },
-       {
-        "id": "confirm:rec19",
-        "title": "This can’t be undone: “Set the deal stage to Won.” Should someone approve it before it happens?",
-        "body": "It will pause just before “Set the deal stage to Won.”, show what’s about to happen, and wait for a yes or no from the person using it.",
-        "choices": [
-         {
-          "id": "yes",
-          "label": "Yes, ask for approval first",
-          "detail": "A yes or no question appears before “Set the deal stage to Won.”."
-         },
-         {
-          "id": "no",
-          "label": "No, just do it",
-          "detail": "It goes ahead on its own, whether or not someone is watching."
-         }
-        ]
-       },
-       {
-        "id": "done_when",
-        "title": "How can we tell it worked?",
-        "body": "When you finished recording, I noticed these things. Tick the ones that should be true when it works. If a ticked one is not true, it counts as failed. I’ll also check again what should be on the screen at the end after the whole thing has finished. You can also type your own words in the box under the options. Anything that can’t be undone needs its own “app confirms” tick, or words you type."
-       },
-       {
-        "id": "values",
-        "title": "Which of these are different every time?",
-        "body": "Tick the ones that change each time. The person using it will type them in. Anything you leave unticked stays exactly as you recorded it. The ones already ticked are my guess; untick any that should stay as you recorded it."
-       },
-       {
-        "id": "missing_item:rec9",
-        "title": "What should “Click “Open a deal”” do if the item can’t be found on the page?",
-        "body": "This part works on one particular item. It might be gone, for example if someone already dealt with it.",
-        "choices": [
-         {
-          "id": "skip",
-          "label": "Skip it and keep going",
-          "detail": "Only if the list is showing and the item is clearly not in it."
-         },
-         {
-          "id": "ask",
-          "label": "Stop and ask a person",
-          "detail": "It waits with the browser open until someone sorts it out."
-         },
-         {
-          "id": "fail",
-          "label": "Stop and show an error",
-          "detail": "It treats a missing item as a problem."
-         }
-        ]
-       }
-      ]
      }
     }
    ],
@@ -738,7 +618,7 @@
     {
      "frame": [],
      "reply": {
-      "message": "I built 15 steps that create a new customer, build a quote, send it, and mark the deal as won. I left out 7 clicks and 2 other actions because they added nothing to the task. I have 6 quick questions for you before you test it."
+      "message": "I've built a process of 15 steps that creates a new customer, then opens a deal for them with a quote and marks the deal Won. I left out 8 actions from your recording (6 clicks and 2 other actions) because they added nothing to the task. It matches the description you gave me. I have 6 quick questions for you before you test it, mainly whether someone should approve the actions that can't be undone, and how we'll know it worked."
      }
     }
    ]

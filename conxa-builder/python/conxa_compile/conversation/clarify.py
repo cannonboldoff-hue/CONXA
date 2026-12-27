@@ -307,6 +307,11 @@ _ONE_CARD: dict[str, tuple[str, str] | None] = {"confirm": ("yes", "no"), "confi
                                                 "popup": None, "popup_dismiss": None}
 
 
+def has_ticks(question: dict[str, Any]) -> bool:
+    """Its shared card is a list of tick boxes, not a choice per row."""
+    return bool(_ONE_CARD.get(question.get("kind")))
+
+
 def same_card(question: dict[str, Any], questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The unanswered questions that go on one card with this one, itself first; only itself when there is no other."""
     if question.get("kind") not in _ONE_CARD:
@@ -315,7 +320,7 @@ def same_card(question: dict[str, Any], questions: list[dict[str, Any]]) -> list
                         and q.get("status") in ("open", "queued"))]
 
 
-def one_card(members: list[dict[str, Any]]) -> dict[str, Any]:
+def one_card(members: list[dict[str, Any]], ticked: bool = True) -> dict[str, Any]:
     """Title, body and rows of the card for ``members``. Doubtful steps start ticked, so not touching a row keeps it asking."""
     ticks = _ONE_CARD[members[0]["kind"]]
     seen: dict[tuple[str, str], int] = {}
@@ -326,9 +331,9 @@ def one_card(members: list[dict[str, Any]]) -> dict[str, Any]:
         n = seen[name, where] = seen.get((name, where), 0) + 1
         rows.append((q, name, " · ".join(filter(None, (where, f"time {n}" if n > 1 else "")))))
     if ticks:
-        return {"title": "Which of these steps can’t be undone?", "multi": True,
-                "body": "Ticked steps wait for a yes.",
-                "choices": [{"id": q["id"], "label": name, "detail": where, "selected": True} for q, name, where in rows]}
+        return {"title": "These steps can’t be undone. Which should ask permission before they happen?", "multi": True,
+                "body": "Ticked steps wait for a yes. The others just happen.",
+                "choices": [{"id": q["id"], "label": name, "detail": where, "selected": ticked} for q, name, where in rows]}
     return {"title": "How often should each of these happen?", "multi": True, "body": "",
             "choices": [{**c, "id": f"{q['id']}={c['id']}", "group": name, "group_detail": where, "row": q["id"]}
                         for q, name, where in rows for c in q["choices"]]}
@@ -1594,7 +1599,7 @@ def generate_questions(
         if missing_seen > 2:
             cut("missing_item")
             continue
-        name = step_name(s)
+        name = step_name(s).replace("“", "‘").replace("”", "’")   # the title quotes the name: no quotes in quotes
         out.append(_question(
             "missing_item", f"missing_item:{keys[i]}", f"What should “{name}” do if the item can\u2019t be found on the page?",
             _twin_rows_sentence(s["entity_binding"], doc).strip(),

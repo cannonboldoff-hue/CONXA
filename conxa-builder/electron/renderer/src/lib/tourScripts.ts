@@ -21,6 +21,8 @@ export type TourStep = {
   /** The target is a card that can be minutes away (the recording is saved, watched and compiled first). Show no
    * note, and never the "can't load" one, until it is there. */
   patient?: boolean
+  /** Tour id that means the step will never finish (the test failed): say so at once and offer to leave. */
+  failed?: string
   advance: Advance
   /** Page to open when this step starts. */
   path?: string
@@ -90,7 +92,7 @@ export const DEMOS: Demo[] = [
       'Tick the unpaid orders and start an invoice',
       'Add the discount code and send it for approval',
     ],
-    answers: ['Always these two orders', 'Send without checking', 'No, just do it', 'Download the report too'],
+    answers: ['Always O-1002 and O-1003', 'Send without checking', 'No, just do it', 'Download the report too'],
   },
   {
     id: 'leave',
@@ -199,13 +201,13 @@ export function stepsFor(_demo: Demo): TourStep[] {
     { id: 'record', lock: true, patient: true, target: ['finish-recording'], advance: { click: 'finish-recording' },
       text: 'Follow the blue notes in the browser. When they say you are done, click Finish and save.' },
     { id: 'questions', lock: true, patient: true, target: ['clarify-question'], advance: { appear: 'test-it' },
-      text: 'A few questions. Click the answer that is lit, then press the arrow. If the boxes are already ticked, just press the arrow.' },
+      text: 'A few questions. Click the answer that is lit, then press the arrow. If it is a list of boxes, leave them as they are and press the arrow.' },
     { id: 'open-test', lock: true, target: ['test-it'], advance: { appear: 'test-run' },
       text: 'All answered. Click Test it.' },
     { id: 'test', lock: true, target: ['test-run'], advance: { click: 'test-run' },
       text: 'Click Run test and watch Conxa do it by itself.' },
     // The test can take a while: the card is not there until it has passed.
-    { id: 'tested', lock: true, patient: true, target: ['approve'], advance: { click: 'approve' },
+    { id: 'tested', lock: true, patient: true, target: ['approve'], failed: 'test-failed', advance: { click: 'approve' },
       text: 'It worked. Click Approve to say this workflow is ready.' },
     { id: 'to-chat', lock: true, target: ['tab-chat'], advance: { click: 'tab-chat' },
       text: 'Approved. You can also run it just by asking. Click Chat.' },
@@ -216,13 +218,13 @@ export function stepsFor(_demo: Demo): TourStep[] {
   ]
 }
 
-/** Which welcome a computer shows once: the builder's ("is this your first time?"), the three run cards, or none.
- * `usedBefore` = this computer ran Conxa before the welcome was introduced; those people are not interrupted. */
+/** Which welcome a computer shows until it is answered: the builder's ("would you like a tour?"), the three run cards,
+ * or none. Having run an older Conxa does not count: after an update the person is asked too. */
 export function welcomeFor(
   allowed: readonly string[],
-  s: { mode: 'beginner' | 'experienced' | null; introSeen: boolean; usedBefore: boolean },
+  s: { mode: 'beginner' | 'experienced' | null; introSeen: boolean },
 ): 'build' | 'run' | null {
-  if (s.usedBefore || s.introSeen || s.mode !== null) return null
+  if (s.introSeen || s.mode !== null) return null
   if (allowed.includes('builder')) return 'build'
   return allowed.includes('chat') ? 'run' : null
 }

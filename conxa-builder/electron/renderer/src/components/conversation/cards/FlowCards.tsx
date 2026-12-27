@@ -74,7 +74,7 @@ export function SignInCard({ threadId, item }: CardProps) {
     <CardShell
       glyph={glyph}
       title={state === 'saved' ? `Signed in to ${app}` : `Sign in to ${app}`}
-      meta={state === 'saved' ? 'Saved for the whole group' : state === 'cancelled' ? 'Cancelled' : item.retest === true ? 'Sign-in only — the test runs again by itself once you’re signed in' : 'Sign-in only — recording starts by itself once you’re signed in'}
+      meta={state === 'saved' ? 'Saved for the whole group' : state === 'cancelled' ? 'Cancelled' : <span title={String(item.login_url ?? '')}>Waiting for you to sign in</span>}
       footer={
         state === 'waiting' ? (
           <>
@@ -93,12 +93,7 @@ export function SignInCard({ threadId, item }: CardProps) {
         ) : undefined
       }
     >
-      {state === 'waiting' && (
-        <>
-          <p className="font-mono text-xs text-[var(--text-meta)]">{String(item.login_url ?? '')}</p>
-          {note && <p className="mt-2 text-status-warn">▲ {note}</p>}
-        </>
-      )}
+      {state === 'waiting' && note && <p className="text-status-warn">▲ {note}</p>}
     </CardShell>
   )
 }

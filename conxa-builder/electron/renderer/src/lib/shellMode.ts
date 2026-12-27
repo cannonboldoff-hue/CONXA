@@ -1,7 +1,7 @@
 // Pure shell logic (no React, no `@/` imports) so node:test can load it.
 export type ShellMode = 'chat' | 'builder'
 export const HOME: Record<ShellMode, string> = { chat: '/chat', builder: '/new' }
-export const MODE_STORAGE_KEY = 'conxa-shell-mode'
+const MODE_STORAGE_KEY = 'conxa-shell-mode'
 
 const under = (p: string, base: string) => p === base || p.startsWith(base + '/')
 

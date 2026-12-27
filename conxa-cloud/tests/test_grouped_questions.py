@@ -46,7 +46,7 @@ def _doc_of(wf):
 
 def test_three_steps_are_one_card_with_a_ticked_row_each_naming_button_and_page(env):  # noqa: F811
     _b, _wf, card = _built(env, _presses("send", "pay", "remove"))
-    assert card["title"] == "Which of these steps can’t be undone?" and card["multi"] is True
+    assert card["title"] == "These steps can’t be undone. Which should ask permission before they happen?" and card["multi"] is True
     assert [c["selected"] for c in card["choices"]] == [True] * 3
     assert [c["detail"] for c in card["choices"]] == ["shop.example.test/send", "shop.example.test/pay", "shop.example.test/remove"]
     assert (card["index"], card["total"]) == (1, 1)

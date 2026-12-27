@@ -1549,7 +1549,7 @@ class WorkflowsMixin:
                                                     "notes": notes_from_message(message)[:10]})
         sink({"kind": "workflow_test", "message": message})
         # A test's downloads go where a run's do, so the person can open them (T-UX-08).
-        kept = copy_saved_files(message, str(workflow.name or workflow.slug))
+        kept = copy_saved_files(message)
         lines = kept.split("\n")
         start = lines.index("Downloaded files:") + 1 if "Downloaded files:" in lines else len(lines)
         saved_files = list(itertools.takewhile(lambda line: line.startswith("  "), lines[start:]))
