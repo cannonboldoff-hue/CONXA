@@ -780,17 +780,18 @@ class TestFlowMixin:
                  outputs=outputs, saved_files=result.get("saved_files") or [], actions=["approve", "test_again"],
                  outcome=outcome, notes=notes, warnings=warnings, proof_steps=proof_steps,
                  unproven_steps=unproven_steps(proof_steps, notes) if outcome in ("submitted", "done_please_check") else [])
+            after = ("This is practice, so approving only finishes the lesson." if practice.is_demo(workflow)
+                     else "Approving sends it to your admin, who decides when it goes live.")
             if outcome == "done_please_check":
                 text = ("It ran to the end, but I couldn’t confirm everything" + (": " + " ".join(notes) if notes else ".")
                         + " Look at the result in the app. If it’s right, press “It worked — approve and send to admin” on the test card; "
-                        "otherwise test it again. Approving sends it to your admin, who decides when it goes live.")
+                        f"otherwise test it again. {after}")
             elif outcome == "submitted":
                 text = ("It ran and the app took the work, but I couldn’t confirm that it finished. Look at the result in the "
                         "app. If it’s there, press “It worked — approve and send to admin” on the test card; otherwise test it again. "
-                        "Approving sends it to your admin, who decides when it goes live.")
+                        f"{after}")
             else:
-                text = ("It works. Approve it when you’re happy. "
-                        "Approving sends it to your admin, who decides when it goes live.")
+                text = f"It works. Approve it when you’re happy. {after}"
             harness.emit_item(sink, thread, ts.append(thread, "assistant_message", text=text))
             return "passed"
         if status == "needs_sign_in":

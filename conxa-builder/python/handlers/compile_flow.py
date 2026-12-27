@@ -330,7 +330,12 @@ class CompileFlowMixin:
                 if isinstance(old, dict) and old.get("status") in ("open", "applying") and old.get("card_id"):
                     harness.update_card(thread, old["card_id"], sink=sink, state="reverted", actions=[],
                                         receipt="Replaced by the new build")
-            clarify_store.save(workflow_id, {"skill_id": result.get("skill_id"), "version": result.get("version"),
+            # Cards already shown before the build, so question numbers go on from them instead of starting at 1 again.
+            # Counted here: the save below empties the question list.
+            numbered_before = len({q.get("card_id") for q in before.get("questions") or []
+                                   if q.get("phase") == "pre_compile" and q.get("card_id")})
+            clarify_store.save(workflow_id, {"numbered_before": numbered_before,
+                                             "skill_id": result.get("skill_id"), "version": result.get("version"),
                                              "building": True, "questions": [], **({"ledger": carried} if carried else {})})
         except _CommandError as exc:
             return self._flow_compile_failed(workflow_id, card_id, progress, exc, sink)
@@ -528,7 +533,9 @@ class CompileFlowMixin:
             shown += 1
             if shown > clarify.MAX_QUESTIONS:
                 q["status"] = "queued"
+        numbered_before = int((clarify_store.load(workflow_id) or {}).get("numbered_before") or 0)
         clarify_store.save(workflow_id, {
+            "numbered_before": numbered_before,
             "skill_id": result["skill_id"], "version": result.get("version"), "recorded_actions": recorded_actions,
             "added_steps": replayed_steps, "step_count_at_compile": len(steps), "questions": questions,
             "understanding": {k: understood[k] for k in ("goal_summary", "coverage", "source")},
@@ -847,7 +854,7 @@ class CompileFlowMixin:
         asked = [x for x in questions if x.get("status") not in ("assumed", "superseded")   # carried ones count: the header counts them
                  and not (x.get("status") == "answered" and x.get("card_id") is None)
                  and (x is q or (x["id"] not in shared and x.get("asked_with") in (None, x["id"])))]
-        number = asked.index(q) + 1
+        number = asked.index(q) + 1 + int((clarify_store.load(workflow_id) or {}).get("numbered_before") or 0)
         card = harness.post_card(
             _thread(workflow_id), "clarify_question", "open", sink=sink,
             refs={"question_id": q["id"], **({"question_ids": shared} if shared else {})},

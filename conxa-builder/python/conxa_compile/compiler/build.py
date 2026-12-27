@@ -3027,6 +3027,12 @@ def _review_inputs(
         action_name = _step_action_name(step)
         confidence = confidence_by_index.get(i)
         value = step.value if isinstance(step.value, str) else None
+        if action_name == "download_observed":
+            # The file's name only: its address is random each time ("blob:..."), and a path is this computer's.
+            try:
+                value = str(json.loads(value or "").get("suggested_filename") or "") or None
+            except (ValueError, AttributeError):
+                value = None
         item: dict[str, Any] = {
             # Stated, not left to counting: a model that counted from 1 put every step's description on the next one.
             "index": i,

@@ -255,7 +255,9 @@ def _latest_yml(latest_yml_url: str, win_url: str, sha512: str, bare_version: st
 
     if latest_yml_url:
         try:
-            with _urllib_request.urlopen(latest_yml_url, timeout=8) as r:
+            # Cloudflare refuses the default "Python-urllib" name (error 1010), so send our own.
+            request = _urllib_request.Request(latest_yml_url, headers={"User-Agent": "conxa-cloud"})
+            with _urllib_request.urlopen(request, timeout=8) as r:
                 content = r.read().decode()
             # Rewrite relative files[].url to absolute GitHub URL.
             # electron-builder emits: "  - url: Conxa Build Studio-Setup-1.0.0.exe"

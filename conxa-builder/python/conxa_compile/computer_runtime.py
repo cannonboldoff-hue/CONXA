@@ -477,9 +477,9 @@ def saved_files_folder(downloads: Path | None = None) -> Path:
     return downloads or Path.home() / "Downloads"
 
 
-def copy_saved_files(message: str, downloads: Path | None = None) -> str:
-    """The files a run saved sit deep in this computer's run folders. Each is copied to ``Downloads`` and
-    the reply names the copy, so "Show in folder" opens a place a person can find. A file that cannot be copied keeps its
+def copy_saved_files(message: str, workflow: str, downloads: Path | None = None) -> str:
+    """The files a run saved sit deep in this computer's run folders. Each is copied to
+    ``Downloads/Conxa/<workflow>`` and the reply names the copy, so "Show in folder" opens a place a person can find. A file that cannot be copied keeps its
     first path; the run is never failed by this."""
     import shutil
 
@@ -488,7 +488,9 @@ def copy_saved_files(message: str, downloads: Path | None = None) -> str:
         start = lines.index("Downloaded files:")
     except ValueError:
         return message
-    folder = saved_files_folder(downloads)
+    # A workflow's name is the person's own words: what a folder name cannot hold is replaced.
+    own = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", workflow)[:80].strip(" .") or "Workflow"
+    folder = saved_files_folder(downloads) / "Conxa" / own
     for i in range(start + 1, len(lines)):
         if not lines[i].startswith("  "):
             break

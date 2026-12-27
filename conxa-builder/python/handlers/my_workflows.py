@@ -177,7 +177,7 @@ class MyWorkflowsMixin:
                                          **({"fills": fills} if fills else {}), **({"often": often} if often else {}), **({} if log_id else {"trigger": "manual"}),
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
                 if result.get("ok"):
-                    result = {**result, "message": cr.copy_saved_files(result["message"])}
+                    result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
             finally:
                 # What was typed into the form is never kept. A run still waiting for an answer has not ended.
                 # A run waiting for an answer is written down as waiting: answered, it is replaced by how it ended; never
@@ -966,6 +966,8 @@ class MyWorkflowsMixin:
                 result = cr.run_workflow(call, workspace_id, skill, values, ask=False, trigger="list",
                                          approved=bool(payload.get("approved")), steps_sha=checked,
                                          on_wait=self._wait_note(active, log_id, rid) if sink else None)
+                if result.get("ok"):
+                    result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
                 cr.record_run(cr.home(), {
                     "at": started, "workspace_id": workspace_id, "skill": skill, "name": found["name"],
                     "ok": bool(result.get("ok")), "message": str(result.get("message") or "")[:cr.MESSAGE_MAX],

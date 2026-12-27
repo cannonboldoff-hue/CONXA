@@ -1,6 +1,6 @@
 {
  "demo": "billing",
- "fingerprint": "a2b8b39e09693a768ed6d68df6ed723f155fd9b375027a7a72b61d75c459a47f",
+ "fingerprint": "282dee2c9da4ea8090c9b30c17e13cf7c15ec00d621ea3dd80b822ed5a38e10f",
  "fingerprint_loose": "05363e4e4d0e0b396d1bad4dcf55a595f33790d6639a4c204eb815d81e4e0c2f",
  "phases": {
   "understand": {
@@ -43,22 +43,22 @@
        0
       ],
       [
-       "041ea8f01ac23db5",
+       "25300056c5da612e",
        "r8",
-       0
+       1
       ],
       [
-       "8907f20594f28cb0",
+       "041ea8f01ac23db5",
        "r9",
        0
       ],
       [
-       "959cea9e47208313",
+       "8907f20594f28cb0",
        "r10",
        0
       ],
       [
-       "5ec62ced3a72f20f",
+       "959cea9e47208313",
        "r11",
        0
       ],
@@ -68,42 +68,47 @@
        1
       ],
       [
+       "5ec62ced3a72f20f",
+       "r13",
+       0
+      ],
+      [
        "009e1d9fddc46adf",
        "control:2",
        0
       ],
       [
        "7db5db326f00aea6",
-       "click:4",
+       "click:3",
        0
       ],
       [
        "34e9f259983db034",
-       "click:10",
+       "click:9",
        0
       ],
       [
        "18293dda906589a7",
-       "typed:13",
+       "typed:12",
        0
       ],
       [
        "3cc473933844f099",
-       "click:14",
+       "click:13",
        0
       ],
       [
        "04cf85b94f1a4d8e",
-       "click:15",
+       "click:14",
        0
       ]
      ],
      "reply": {
-      "goal": "Download a monthly orders report, then turn two unpaid orders into an invoice with a discount and send it for approval.",
+      "goal": "Download a monthly orders report, then create and send an invoice for chosen orders with a discount code.",
       "detailed_summary": [
        {
         "row": "r2",
-        "text": "Picks September 2026 from the All months filter."
+        "text": "Picks September 2026 in the date filter; the order list updates."
        },
        {
         "row": "r3",
@@ -123,94 +128,82 @@
        },
        {
         "row": "r7",
-        "text": "Clicks Create invoice; a New invoice page opens."
-       },
-       {
-        "row": "r8",
-        "text": "Clicks into the Discount code box."
+        "text": "Clicks Create invoice; the New invoice page opens."
        },
        {
         "row": "r9",
-        "text": "Types SAVE10 into the Discount code box."
+        "text": "Clicks into the Discount code box."
        },
        {
         "row": "r10",
-        "text": "Clicks Apply; the total updates to show the discount."
+        "text": "Types SAVE10 into the Discount code box."
        },
        {
         "row": "r11",
-        "text": "Clicks Send for approval; invoice INV-100 shows as Pending."
+        "text": "Clicks Apply."
+       },
+       {
+        "row": "r13",
+        "text": "Clicks Send for approval."
        }
       ],
       "values": [
        {
         "ref": "control:2",
         "verdict": "varies",
-        "name": "order_month"
+        "name": "billing_month"
        },
        {
-        "ref": "click:4",
+        "ref": "click:3",
         "verdict": "fixed"
        },
        {
-        "ref": "click:10",
+        "ref": "click:9",
         "verdict": "fixed"
        },
        {
-        "ref": "typed:13",
+        "ref": "typed:12",
         "verdict": "unsure",
         "name": "discount_code"
        },
        {
-        "ref": "click:14",
+        "ref": "click:13",
         "verdict": "fixed"
        },
        {
-        "ref": "click:15",
+        "ref": "click:14",
         "verdict": "fixed"
        }
       ],
       "decided": [
        {
         "row": "r2",
-        "text": "You pick the month you need in the filter each time.",
-        "reason": "The task is empty and the month was chosen, so it can change."
+        "text": "You pick the billing month each time.",
+        "reason": "The task is empty and names no month."
        },
        {
         "row": "r3",
-        "text": "You always click Download report.",
-        "reason": "It is the app's own button and the page shows it every time."
+        "text": "You click Download report, which saves the report file.",
+        "reason": "The download was observed straight after the click."
        },
        {
         "row": "r7",
-        "text": "You always click Create invoice.",
-        "reason": "It is the app's own button for the selected orders."
+        "text": "You click Create invoice once the orders are ticked.",
+        "reason": "The recording shows this step right after the ticks."
+       },
+       {
+        "row": "r11",
+        "text": "You click Apply after entering the discount code.",
+        "reason": "The recording shows the code applied at this step."
        }
       ],
       "questions": [
        {
-        "effect": "note",
-        "row": "r5",
-        "facet": "input_domain",
-        "prompt": "Which orders should each time pick for the invoice?",
-        "why": "The recording ticks two orders, but the task does not say which ones.",
-        "choices": [
-         {
-          "label": "Always O-1002 and O-1003"
-         },
-         {
-          "label": "Unpaid orders chosen each time"
-         }
-        ],
-        "best_guess": "",
-        "cost_rank": 1
-       },
-       {
         "effect": "value",
-        "row": "r9",
-        "ref": "typed:13",
-        "prompt": "Should each time use the same discount code, or a different one?",
-        "why": "The task is empty, so I cannot tell whether the code changes.",
+        "row": "r10",
+        "ref": "typed:12",
+        "prompt": "Should the discount code be the same every run, or a different one each time?",
+        "why": "The recording typed SAVE10, and the task does not say whether it changes.",
         "choices": [
          {
           "id": "varies",
@@ -218,15 +211,44 @@
          },
          {
           "id": "fixed",
-          "label": "Always the same code"
+          "label": "Always SAVE10"
+         }
+        ],
+        "best_guess": "",
+        "cost_rank": 1
+       },
+       {
+        "effect": "note",
+        "row": "r5",
+        "facet": "input_domain",
+        "prompt": "The recording ticks orders O-1002 and O-1003. Which orders should each run invoice?",
+        "why": "The recording shows two orders only, and nothing says how to choose them.",
+        "choices": [
+         {
+          "label": "Always O-1002 and O-1003"
+         },
+         {
+          "label": "All unpaid orders"
+         },
+         {
+          "label": "Ask me each time"
          }
         ],
         "best_guess": "",
         "cost_rank": 2
        }
       ],
-      "gaps": [],
-      "short_summary": "You filtered the orders by a month and downloaded that report. Then you picked two orders, applied a discount code, and sent the invoice for approval.",
+      "gaps": [
+       {
+        "row": "r12",
+        "note": "The video shows invoice INV-100 pending approval; the browser recorded no event for it."
+       },
+       {
+        "row": "r13",
+        "note": "The video shows the discount box, not the Send for approval button; only the browser recorded this click."
+       }
+      ],
+      "short_summary": "You filtered orders by a month, downloaded the report, and created an invoice for two orders with a discount code. You then clicked Send for approval.",
       "task_starts_at": ""
      }
     }
@@ -243,89 +265,89 @@
       ],
       [
        "68311e75931166b6",
+       "rec3",
+       0
+      ],
+      [
+       "a73bb4d3e4034913",
        "rec4",
        0
       ],
       [
-       "a98dc65209249eb2",
-       "rec5",
-       0
-      ],
-      [
        "50b6fab771c68973",
-       "rec7",
+       "rec6",
        0
       ],
       [
        "9d64efb0489a6966",
-       "rec9",
+       "rec8",
        0
       ],
       [
        "78e2e944f7dcd221",
-       "rec10",
+       "rec9",
        0
       ],
       [
        "116e09d090a874d7",
-       "rec13",
+       "rec12",
        0
       ],
       [
        "27d53c179ffde83d",
-       "rec14",
+       "rec13",
        0
       ],
       [
        "2d7d0bdbd9b5dac8",
-       "rec15",
+       "rec14",
        0
       ]
      ],
      "reply": {
-      "goal": "Download the orders report for a chosen month, then turn two unpaid orders into an invoice with a discount and send it for approval.",
+      "goal": "Download the monthly orders report, then create an invoice for the ticked orders, apply a discount code, and send it for approval.",
       "steps": [
        {
         "index": 0,
-        "intent_token": "open_orders_page",
-        "intent": "Open the orders page.",
-        "verification_anchor": "The Orders page is shown."
+        "intent_token": "navigate_to_orders_page",
+        "intent": "Open the billing orders page.",
+        "verification_anchor": "The billing orders list is shown"
        },
        {
         "index": 1,
-        "intent_token": "choose_month_filter",
-        "intent": "Pick the month to filter the orders list by.",
-        "verification_anchor": "The orders list shows only orders from the chosen month."
+        "intent_token": "select_order_month",
+        "intent": "Pick the billing month in the date filter.",
+        "verification_anchor": "The order list shows only that month's orders"
        },
        {
         "index": 2,
         "intent_token": "click_download_report",
-        "intent": "Click Download report to save the filtered orders file.",
+        "intent": "Click Download report to save the report file.",
         "verification_anchor": ""
        },
        {
         "index": 3,
         "intent_token": "confirm_report_downloaded",
-        "intent": "The orders report file is downloaded.",
-        "verification_anchor": "The orders CSV file for the month is downloaded."
+        "intent": "Confirm the orders report file was downloaded.",
+        "verification_anchor": "The report file is saved"
        },
        {
         "index": 4,
-        "intent_token": "check_order_o_1002",
+        "intent_token": "tick_order_o_1002_checkbox",
         "intent": "Tick the checkbox for order O-1002.",
-        "verification_anchor": "A checkmark appears next to order O-1002."
+        "verification_anchor": "The checkbox next to O-1002 is checked"
        },
        {
         "index": 5,
-        "intent_token": "check_order_o_1003",
+        "intent_token": "tick_order_o_1003_checkbox",
         "intent": "Tick the checkbox for order O-1003.",
-        "verification_anchor": "A checkmark appears next to order O-1003."
+        "verification_anchor": "The checkbox next to O-1003 is checked"
        },
        {
         "index": 6,
         "intent_token": "click_create_invoice",
-        "intent": "Click Create invoice to open a new invoice for the selected orders.",
-        "verification_anchor": "The New invoice page shows the selected orders."
+        "intent": "Click Create invoice to open a new invoice for the ticked orders.",
+        "verification_anchor": "The New invoice page opens"
        },
        {
         "index": 7,
@@ -337,41 +359,37 @@
         "index": 8,
         "intent_token": "type_discount_code",
         "intent": "Type the discount code into the Discount code box.",
-        "verification_anchor": "The discount code appears in the Discount code box."
+        "verification_anchor": "The code appears in the Discount code box"
        },
        {
         "index": 9,
         "intent_token": "click_apply_discount",
-        "intent": "Click Apply to add the discount to the invoice total.",
-        "verification_anchor": "The invoice total shows the discount applied."
+        "intent": "Click Apply to apply the discount code to the invoice.",
+        "verification_anchor": ""
        },
        {
         "index": 10,
         "intent_token": "click_send_for_approval",
-        "intent": "Click Send for approval to submit the invoice.",
-        "verification_anchor": "The Invoices page shows the new invoice as Pending."
+        "intent": "Click Send for approval to send the invoice.",
+        "verification_anchor": ""
        }
       ],
       "decision_points": [
        {
         "step_index": 1,
-        "description": "Which month to filter the orders by is chosen each time."
+        "description": "Choose which billing month the orders are filtered to."
        },
        {
         "step_index": 4,
-        "description": "Order O-1002 is ticked for the invoice."
+        "description": "Choose whether order O-1002 is ticked for the invoice."
        },
        {
         "step_index": 5,
-        "description": "Order O-1003 is ticked for the invoice."
-       },
-       {
-        "step_index": 8,
-        "description": "The discount code typed into the box decides which discount applies."
+        "description": "Choose whether order O-1003 is ticked for the invoice."
        }
       ],
       "expected_end_state": {
-       "description": "The orders report for the chosen month is downloaded, and invoice INV-100 for the two orders appears on the Invoices page with status Pending."
+       "description": "The orders report has been downloaded, and an invoice for the ticked orders with the discount applied has been sent for approval."
       },
       "suggestions": [],
       "effects": [
@@ -380,56 +398,56 @@
         "step_key": "rec2",
         "reversible": true,
         "kind": "edits_field",
-        "confidence": 0.9,
-        "reason": "Choosing a month only filters the orders list and changes nothing stored."
+        "confidence": 0.95,
+        "reason": "Choosing a month in the date filter only changes which orders are listed."
        },
        {
         "index": 2,
-        "step_key": "rec4",
+        "step_key": "rec3",
         "reversible": true,
-        "kind": "opens",
-        "confidence": 0.9,
-        "reason": "Downloading the report saves a file copy and changes no data in the app."
+        "kind": "other",
+        "confidence": 0.85,
+        "reason": "Downloading the report saves a copy of the data and changes nothing in the app."
        },
        {
         "index": 4,
-        "step_key": "rec7",
+        "step_key": "rec6",
         "reversible": true,
         "kind": "edits_field",
-        "confidence": 0.9,
-        "reason": "Ticking an order checkbox only selects it and can be unticked."
+        "confidence": 0.95,
+        "reason": "Ticking an order's checkbox only selects it and can be unticked."
        },
        {
         "index": 5,
-        "step_key": "rec9",
+        "step_key": "rec8",
         "reversible": true,
         "kind": "edits_field",
-        "confidence": 0.9,
-        "reason": "Ticking an order checkbox only selects it and can be unticked."
+        "confidence": 0.95,
+        "reason": "Ticking an order's checkbox only selects it and can be unticked."
        },
        {
         "index": 6,
-        "step_key": "rec10",
-        "reversible": true,
-        "kind": "moves_forward",
-        "confidence": 0.8,
-        "reason": "Opening the New invoice page moves forward without saving the invoice yet."
+        "step_key": "rec9",
+        "reversible": false,
+        "kind": "saves",
+        "confidence": 0.6,
+        "reason": "Create invoice appears to generate a new invoice record from the ticked orders, which changes data outside this page."
        },
        {
         "index": 9,
-        "step_key": "rec14",
+        "step_key": "rec13",
         "reversible": true,
         "kind": "other",
-        "confidence": 0.8,
-        "reason": "Applying a discount only updates the total on the draft invoice and can be changed."
+        "confidence": 0.7,
+        "reason": "Apply changes the price on the draft invoice, which can still be edited before sending."
        },
        {
         "index": 10,
-        "step_key": "rec15",
+        "step_key": "rec14",
         "reversible": false,
         "kind": "sends",
         "confidence": 0.9,
-        "reason": "Sending for approval submits the invoice and creates a Pending invoice record outside this page."
+        "reason": "Send for approval sends the invoice to another person, which cannot be taken back by going back."
        }
       ]
      }
@@ -441,15 +459,32 @@
      "reply": {
       "probabilities": {
        "input_has_files": 0.0,
-       "request_chain": 0.12,
-       "failure_signal": 0.03,
+       "request_chain": 0.03,
+       "failure_signal": 0.0,
        "new_text": 0.01,
        "download_file": 0.0,
-       "value_equals": 0.08,
-       "row_with_identity": 0.01,
-       "url_stays": 0.31,
-       "fresh_look": 0.23,
-       "later_step": 0.72
+       "value_equals": 0.01,
+       "row_with_identity": 0.0,
+       "url_stays": 0.97,
+       "fresh_look": 0.04,
+       "later_step": 0.63
+      }
+     }
+    },
+    {
+     "frame": [],
+     "reply": {
+      "probabilities": {
+       "input_has_files": 0.0,
+       "request_chain": 0.03,
+       "failure_signal": 0.0,
+       "new_text": 0.0,
+       "download_file": 0.0,
+       "value_equals": 0.01,
+       "row_with_identity": 0.0,
+       "url_stays": 0.01,
+       "fresh_look": 0.0,
+       "later_step": 0.15
       }
      }
     }
@@ -458,7 +493,7 @@
     {
      "frame": [],
      "reply": {
-      "message": "I turned your recording into a repeatable routine of 11 steps that downloads the monthly orders file, turns two unpaid orders into an invoice with a discount, and sends it for approval. I left out 7 actions from the recording, 5 clicks and 2 other actions, because they added nothing to the task. Nothing was flagged as unclear, and it matches the description you gave. I have 3 quick questions for you before you test it, including whether someone should approve the invoice before it goes out, since sending can't be undone."
+      "message": "I turned your recording into a repeatable process with 11 steps. It downloads the monthly orders file, then creates and sends an invoice for the orders you pick, with the discount code applied. I left out 6 actions from the recording, four repeated clicks and two other moves, because they added nothing to the task. Creating and sending the invoice cannot be undone, so I have asked whether someone should approve each of those before it happens. I have 4 quick questions for you to answer before you test it, and the test will not ask you for any details."
      }
     }
    ]

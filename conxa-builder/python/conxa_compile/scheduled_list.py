@@ -83,8 +83,9 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
         if gone:
             return finish(3, f"“{file.name}” has no column called “{gone[0]}” any more, which this list was set up with. "
                              "Nothing was run. Open the list in Conxa to match the columns again.")
-        inputs = next((w["inputs"] for w in cr.installed_workflows(cr.home() / ".conxa")
-                       if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
+        found = next((w for w in cr.installed_workflows(cr.home() / ".conxa")
+                      if w["skill"] == skill and w["workspace_id"] == workspace_id), None)
+        inputs = found["inputs"] if found else None
         if inputs is None:
             return finish(3, "This workflow is no longer shared with you. Nothing was run.")
         # Each new file is read for itself: what it proves, else the recorded order, else what was set up (BUG-53).
@@ -99,10 +100,16 @@ def run(job_path: Path, *, call: Callable[[str, dict[str, Any]], dict[str, Any]]
             conxa_dir, data_dir = cr.prepare()
             cr.keep_leftovers(data_dir)
             call = cr.call_tool(conxa_dir, data_dir)
+        def one_row(values: dict[str, str]) -> dict[str, Any]:
+            result = cr.run_workflow(call, workspace_id, skill, values, attended=False)
+            if result.get("ok"):
+                result = {**result, "message": cr.copy_saved_files(result["message"], found["name"])}
+            return result
+
         last: dict[str, Any] = {}
         ran = 0
         while True:
-            last = batch.step(lambda values: cr.run_workflow(call, workspace_id, skill, values, attended=False))
+            last = batch.step(one_row)
             ran += last.get("row") is not None
             if last.get("stopped") or last["remaining"] <= 0:
                 break
