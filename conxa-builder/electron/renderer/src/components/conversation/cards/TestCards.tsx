@@ -544,14 +544,16 @@ export function TestRunCard({ threadId, item }: CardProps) {
   }
 
   if (state === 'ended_at_popup') {
+    // Not every question is about a popup (test_flow.py::_about_a_popup).
+    const popup = !/^(element|pick|step)_/.test(String(item.reason ?? ''))
     return (
       <CardShell
         glyph="none"
-        title={`Ended at the “${String(item.popup ?? 'popup')}” popup`}
+        title={popup ? `Ended at the “${String(item.popup ?? 'popup')}” popup` : `Ended at the question “${String(item.popup ?? '')}”`}
         meta="Not a full pass"
         footer={<Button variant="outline" size="sm" onClick={() => run(() => flowTestPrepare(wf))}>Run again</Button>}
       >
-        You ended the test at a popup you were asked about, after {plural(Number(item.steps_ran ?? rows.length), 'step')}. A workflow isn’t tested until it runs to the end.
+        You ended the test at a {popup ? 'popup' : 'question'} you were asked about, after {plural(Number(item.steps_ran ?? rows.length), 'step')}. A workflow isn’t tested until it runs to the end.
       </CardShell>
     )
   }

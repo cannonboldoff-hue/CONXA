@@ -67,3 +67,13 @@ Standing rules: never type passwords or codes, pass a CAPTCHA or make a payment;
 
 - L1 safe stop (PG-59, PG-60), L3 safe stop (PG-22). Everything else in the gate run so far passed. No sign-in-only work is left except retests after those fixes.
 - Loop stopped: waiting on the owner to decide whether to fix these three safe stops before the pilot, and on the PG-53 question.
+
+## 2026-12-27, owner approval ("ok do the first 3 parts")
+
+1. Fix PG-22, PG-59, PG-60, review, commit. 2. Retest L3 and L1 with break cases. 3. Then push, release the app and engine, and update the cloud (SHIP-GUIDE.md). This approval covers that one release. Do not release if the retest shows a wrong result; ask first. Step 4 (second computer) is the owner.
+
+## 2026-12-27, owner: "yes go ahead"
+
+- Release with the older fault that is also in the shipped version (a same-caption or same-hint box elsewhere on the page can take a missing box value: review cases D, E3, h.js/t.js).
+- PG-59 caption change removed after failing review; PG-22 and PG-60 stay.
+- Next: finish removal, review, commit, retest L3 and L1, release (no release on a new wrong result).

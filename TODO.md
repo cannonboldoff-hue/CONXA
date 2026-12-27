@@ -9,12 +9,12 @@ Open work only, written for the local-first positioning ([`docs/Positioning-Loca
 | Tier | When | Open items |
 |---|---|---|
 | PILOT — P0 · Must fix | Before pilot | 12 |
-| PILOT — P1 · Should fix | Before pilot | 88 |
+| PILOT — P1 · Should fix | Before pilot | 90 |
 | PILOT — P2 · Verify live & polish | Before pilot | 25 |
 | LAUNCH — P1 · Required | Before launch | 30 |
 | LAUNCH — P2 · Should have | Before launch | 10 |
 | LATER | After the plan works | 21 |
-| **Total** | | **186** |
+| **Total** | | **188** |
 
 Area tags on each item: **Plan** = the 90-day local-first plan (LF, MAC), **Run** = run reliability, **Teach** = recorder, compiler, questions, chat, **Fail** = when a run fails, **Release** = release, cloud, legal, security, **Hygiene** = tests, docs, code.
 
@@ -45,10 +45,12 @@ Wrong or false results that nobody is told about, releases that never arrive, an
 
 - **[Run/Builder] RETEST-R2 Round-2 retest leftovers (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md).** M. Fixed in code 2026-12-11: BUG-23, 19, 04 (whole list), 15, 22, 20, UX-14, 15, 18, 20, 07 and parts of BUG-08, 12, UX-09, 11. **Left:** (1) rebuild, re-test, approve and release the old forecast, repo search, big-diff, catalogue and Jira workflows so the new questions apply (the installed copies never change on their own); (2) find which records the dashboard home, Operations, /impact and Audit each drop (47/37/10 vs 41/35/9 vs 32) with the company's real data, then count from one set de-duplicated by run id; (3) live-check the code built 2026-12-11 for UX-01 (Run starts at once), UX-02/04 (plain, word-cut failure line), UX-19 (inputs shown), UX-17 (stop before the confirm when the page says the name exists; GitHub's markup untested) and UX-03 (bell on release); (7) BUG-21 the Open Library donation pop-up; (8) BUG-13 compare the AI usage log with the 2026-12-10 17:24 and 2026-12-11 01:52 runs; (9) BUG-14 hand test on the Amazon robot-check page; (10) UX-11 the audit still prints "Unknown computer" for one line; UX-09 "what changed" in the release box; (11) `app.conxa.in` does not resolve (DNS, owner); (13) a list-item read with fewer than three results reads nothing; widen when seen. **Done when:** the retest rows for these pass live.
 
-## PILOT — P1: Should fix before the pilot (88 items)
+## PILOT — P1: Should fix before the pilot (90 items)
 
-- **[Run] PG-59 Boxes with no linked label cannot be told apart (2026-12-27).** M. Blocks L1 OrangeHRM at the license number and street boxes. Safe stop.
-- **[Run] PG-60 A date box known only by its hint offers name boxes as the answer (2026-12-27).** S/M. Picking one would type the date into a name. The card also calls it a popup.
+- **[Run] PG-59 Boxes with no linked label cannot be told apart (reopened 2026-12-27).** M. Blocks L1 OrangeHRM at the license number and street boxes. Safe stop. Using the words beside the box was built, reviewed three times and removed: the same words can stand beside another box (Billing folded away, Shipping's "Street 1" filled). Needs proof of which part of the page the box is in. **Done when:** L1 fills its boxes, and a page whose recorded part is gone stops.
+- **[Run] A box is filled by its linked label in the wrong part of the page (found in review, 2026-12-27).** M. WRONG RESULT, not a safe stop, in released code too. Recorded in Billing's "Street 1"; at run time Billing is folded away and Shipping has the only box with the linked label "Street 1", under the same heading: that one is filled, and the run says it passed. **Done when:** a test page like that stops or asks, and ordinary forms still run.
+- **[Run] Live retest of the fixes for PG-22 and PG-60 (2026-12-27).** S. Tests only so far. Restart, then run L3 (Salesforce contact) as it is. L1 (OrangeHRM) must offer no name box for the birth date; it still stops there (PG-59). **Done when:** L3 picks the contact, and a watched L3 with no recorded contact in the list asks which row.
+- **[Run] A box with no name is not checked against the caption beside it when it is the only match (found with PG-59, 2026-12-27).** S/M. One lone nameless box beside another caption is still taken. Seen on test pages, old code too, and it fills the WRONG box: the License box turned into text and the Id box was filled (picked by its stored hash); the only box left with the date hint "dd/mm/yyyy", Joined, took the date of birth. Checking it could stop runs that pass today on captions that change, so measure first.
 - **[Teach] PG-61 A message says to change a value on the test card that the card does not show (2026-12-27).** S. OrangeHRM pre-fills an Employee Id; a second test then fails.
 - **[Teach] Live retest of the PG-56 fix (2026-12-27).** S. Tests only so far. Deploy the cloud first (the model instructions changed), restart, record a new-employee form on OrangeHRM again (an old recording keeps its saved wording) and check that the last name step and test input say "last name".
 - **[Teach] PG-57 A dropdown's "-- Select --" is offered as a picked value (2026-12-27).** S. Gender also becomes a text box "Gender 2" holding "2".

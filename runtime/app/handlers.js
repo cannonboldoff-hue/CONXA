@@ -864,8 +864,38 @@ async function pressWhenStill(page, step, inputs, rows, find) {
 
 // The one suggestion on show that contains the typed value (any letter case). None or several fail the step.
 async function pickSuggestion(page, step, inputs, name) {
+  const answered = step._pick_answer != null;
+  // Several fitted and the person named one: only the row that reads exactly so (resolution.js::entityRoots).
+  const s = !answered || confirmedPick(step) ? step : { ...step, entity_binding: { container_selector: '[role="option"]',
+    identifier: String(step._pick_answer), match: "contains", self_target: true, confirmed: true } };
+  try {
+    await pressSuggestion(page, s, inputs, name);
+  } catch (err) {
+    if (!answered && !err.mayHaveActed && (err.entitySeveral || err.ambiguous)) await nameTiedRows(page, s, inputs, err);
+    throw err;
+  }
+}
+
+// The rows that fit, in their own words, for the question a watched run asks (run.js::askWhichOption). Nothing is added
+// when they cannot be told apart, or are too many to list: the run stops as it did.
+const MAX_TIED_ROWS = 8;
+async function nameTiedRows(page, step, inputs, err) {
+  const eb = asObject(step.entity_binding);
+  const sure = confirmedPick(step);
+  const words = sure ? interpolate(String(eb.identifier), inputs).trim() : suggestionWords(step, inputs);
+  const rows = sure ? eb.container_selector : '[role="option"]';
+  const said = await withDeadline(async () => {
+    const lists = await Promise.all((await rootCandidates(page, step, inputs)).map((root) => root.locator(rows).filter({ visible: true }).allInnerTexts()));
+    return lists.flat().map((t) => t.replace(/\s+/g, " ").trim()).filter((t) => t.toLowerCase().includes(words.replace(/\s+/g, " ").toLowerCase()));
+  }, Date.now() + SECONDARY_ACTION_TIMEOUT_MS, []).catch(() => []);
+  if (said.length < 2 || said.length > MAX_TIED_ROWS || new Set(said.map((t) => t.toLowerCase())).size < said.length) return;
+  Object.assign(err, { tiedLabels: said, pickAsked: words, noMemory: true, pickText: `${said.length} rows in the list show "${words}". Which one should be picked?` });
+}
+
+async function pressSuggestion(page, step, inputs, name) {
   const value = suggestionWords(step, inputs);
-  if (!value) throw Object.assign(new Error(`Input "${name}" is empty, so no suggestion can be picked.`), { badInput: true });
+  const hints = asObject(step.handler_hints);
+  if (!value && (hints.suggestion_input || !confirmedPick(step))) throw Object.assign(new Error(`Input "${name}" is empty, so no suggestion can be picked.`), { badInput: true });
   // The person confirmed this row as the pick: the list is already looked in by that rule, and the row it finds is the
   // option itself, so searching for an option inside it found nothing (PG-51).
   if (confirmedPick(step)) {
@@ -986,7 +1016,9 @@ const HANDLERS = {
 
   click: async (page, step, inputs) => {
     const hints = asObject(step.handler_hints);
-    if (hints.suggestion_input || hints.suggestion_text) { await pickSuggestion(page, step, inputs, hints.suggestion_input); return; }
+    // A confirmed pick with its words given up (PG-22) is still a pick from a list that may be filling.
+    const fromList = confirmedPick(step) && step.entity_binding.match === "contains" && /role="?option/.test(step.entity_binding.container_selector);
+    if (hints.suggestion_input || hints.suggestion_text || fromList) { await pickSuggestion(page, step, inputs, hints.suggestion_input); return; }
     // A pick that follows the words typed before it, with no words found: never a click on the recorded option (MD-22).
     if (hints.suggestion_after_typed === true) throw Object.assign(new Error("The words to pick from the list could not be found, so nothing was picked. Build the workflow again."), { badInput: true });
     await walkHoverChain(page, step, inputs);

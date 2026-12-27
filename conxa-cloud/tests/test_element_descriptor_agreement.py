@@ -47,8 +47,12 @@ def test_recorder_compiler_and_runtime_describe_the_element_alike(page, case):  
     assert _sha(old) == legacy_hash
 
     named = _accessible_name(ev["target"])
-    if named:
+    # Words that only stand near a box are its caption (checked next), never its live name.
+    if named and not (ev["target"].get("label_nearby") and named == ev["target"].get("label_text")):
         assert live["name"] == named
+
+    if live["caption"] or ev["target"].get("label_nearby"):   # the words beside a box, by one rule (PG-59)
+        assert live["caption"] == (ev["target"].get("label_text") or "")
 
     if case.get("twin"):
         _, twin_hash, twin_legacy, twin_live = _describe(page, case["twin"])

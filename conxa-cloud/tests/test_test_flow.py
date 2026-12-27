@@ -378,6 +378,18 @@ def test_ending_at_a_popup_is_recorded_as_a_popup_stop_with_its_step_and_reason(
     assert get_workflow(wf.id).last_test_status == "never"
 
 
+def test_ending_at_a_question_about_an_element_is_not_called_a_popup():
+    assert test_flow._about_a_popup({"reason": "ask_human"}) and test_flow._about_a_popup({})
+    assert not any(test_flow._about_a_popup({"reason": r}) for r in ("element_changed", "pick_tied", "step_missing"))
+
+
+def test_a_date_box_that_changed_its_order_is_said_in_plain_words():
+    from conxa_compile.conversation.failure_summary import summarize
+
+    said = summarize('The date box "Date of Birth" now asks for "yyyy-mm-dd"; it was "yyyy-dd-mm" when this was recorded.', "bad_input")
+    assert "yyyy-mm-dd" in said and "Record this workflow again" in said
+
+
 def test_a_test_waiting_for_a_sign_in_names_the_app_and_clears_when_steps_start(env):
     b, wf, _out = env
     seen = []

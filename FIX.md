@@ -2,6 +2,18 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Boxes without a proper name still stop a run — 2026-12-27**
+On a staff form, Conxa cannot tell the license number box from the street box, because the website does not link a box to its caption. We tried using the words next to each box, but a page with two "Street 1" boxes could then get the address in the wrong one. We took that out again. Conxa stops and types nothing there, as before, and the fault is back on the list.
+— 2026-12-27
+
+**A date can no longer be offered to a name box — 2026-12-27**
+When a website had changed the way it asks for dates, Conxa asked "Is this the right one?" and listed the name boxes. Those are never offered for a date now. If the website asks for the day and month in another order than when you recorded, Conxa stops before typing. When it is sure which box is the date box, it also tells you why and asks you to record again. Checked with tests, not yet on the live website.
+— 2026-12-27
+
+**Picking a contact from a list no longer stops for nothing — 2026-12-27**
+In Salesforce, the list under the box also has a "Search for..." line with the same words as the contact, so Conxa stopped. It now picks the contact you picked while recording. If that contact is not in the list and you are watching, it asks which one you mean; if nobody is watching, it stops. Checked with tests, not yet on the live website.
+— 2026-12-27
+
 **Staff onboarding check did not pass — 2026-12-27**
 Conxa stopped part-way because some boxes on that website have no proper names. It saved nothing wrong. Three faults are on the list.
 — 2026-12-27

@@ -199,9 +199,60 @@ function extractDescriptor(el) {
   const unlabelledName = (ariaLabel || altAttr || titleAttr || placeholder || valueLabel || shownText || labelText || nameAttr).slice(0, 120);
   const isControl = ["input", "select", "textarea"].includes(tag)
     || ["textbox", "searchbox", "combobox", "listbox", "spinbutton", "checkbox", "radio"].includes(role);
+  // The caption beside a control when none is tied to it, by the recorder's own rules (bridge.js::captureAssociatedLabel,
+  // 2 and 4 to 6, comments there). Change one side and test_element_descriptor_agreement.py fails.
+  const nearCaption = () => {
+    const words = (n) => String((n && n.innerText) || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const around = el.closest("label");
+    if (around) return words(around);
+    if (tag === "input" ? /^(submit|reset|button|image|file)$/.test(typeAttr)
+      : tag !== "select" && tag !== "textarea" && !el.isContentEditable && !/^(textbox|searchbox|combobox|listbox|spinbutton|slider|checkbox|radio|switch)$/.test(role)) return "";
+    const parent = el.parentElement;
+    for (const box of [parent, parent && parent.parentElement]) {
+      const lab = box && Array.from(box.querySelectorAll("label")).find((l) => !l.contains(el));
+      if (lab) return words(lab);
+    }
+    const tick = tag === "input" && /^(checkbox|radio)$/.test(typeAttr);
+    const holds = (tag === "input" && !tick) || tag === "textarea" ? String(el.value || "").replace(/\s+/g, " ").trim() : "";
+    let prev = /^(checkbox|radio)$/.test(typeAttr) ? null : el.previousSibling;
+    while (prev && prev.nodeType === 3 && !prev.textContent.trim()) prev = prev.previousSibling;
+    if (prev && prev.nodeType === 3) {
+      const txt = prev.textContent.replace(/\s+/g, " ").trim();
+      if (holds && txt === holds) return "";
+      if (txt.length >= 2 && txt.length <= 60) return txt;
+    }
+    const heading = 'h1,h2,h3,h4,h5,h6,[role="heading"],header,nav,footer';
+    for (const step of [-1, 1]) {
+      let node = el;
+      for (let depth = 0; depth < (step < 0 ? 8 : 1); depth++) {
+        const container = node.parentElement;
+        if (!container) break;
+        const kids = Array.from(container.children);
+        for (let i = kids.indexOf(node) + step; i >= 0 && i < kids.length; i += step) {
+          const sib = kids[i];
+          if (/^(input|button|select|textarea|a|option)$/i.test(sib.tagName) || !sib.getClientRects().length) continue;
+          if (sib.querySelector('input,select,textarea,[contenteditable],[role="combobox"],[role="listbox"]')) continue;
+          if (sib.matches(heading) || sib.querySelector(heading)) continue;
+          const txt = words(sib);
+          if (/^[A-Za-z]{3,9}\.?\s+\d{4}$|^\d{4}\s+[A-Za-z]{3,9}$/.test(txt)) continue;
+          if (holds && txt === holds) return "";
+          if (txt.length >= 2 && txt.length <= 60) return txt;
+        }
+        if (container.tagName === "FORM") break;
+        node = container;
+      }
+    }
+    const said = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean)
+      .map((i) => words(document.getElementById(i))).filter(Boolean).join(" ").slice(0, 80);
+    return said.length >= 2 && said.length <= 60 ? said : "";
+  };
+  let caption = labelText;
+  try { if (!caption && !(el.labels && el.labels.length)) caption = nearCaption(); } catch (_) {}
   return {
     role,
     unlabelledName,
+    caption, // the tied label, else the words beside the box: only tells which box not to offer (resolver.js::notTheDateBox), never which to use
+    placeholder,
     // Same order as the recorder's accessible name (identity_bundle.py::_accessible_name); the form-field
     // `name` attribute comes last, only for an element with nothing else to be called, and is also compared
     // as its own field (nameAttr).
@@ -1389,6 +1440,20 @@ function rowsContainingValue(rows, wanted) {
   return out;
 }
 
+// The rows (indexes) that read exactly `wanted`, all of their words and no others: the row a person named from a list,
+// or the one they picked while recording.
+function rowsReading(rows, wanted) {
+  // {text, pin}: the one hit is marked here, so a page that changes before the read cannot swap it (MD-24).
+  var pin = wanted && wanted.pin;
+  if (pin) wanted = wanted.text;
+  var norm = function (v) { return String(v || "").replace(/\s+/g, " ").trim().toLowerCase(); };
+  var want = norm(wanted);
+  var out = [];
+  for (var r = 0; want && r < rows.length && r < 2000; r++) if (norm(rows[r].innerText || rows[r].textContent) === want) out.push(r);
+  if (pin && out.length === 1) rows[out[0]].setAttribute(pin, "");
+  return out;
+}
+
 // The elements (indexes) whose caption is `wanted`: the words that stay beside a value when it changes ("stars",
 // "Phone number"). The rule is the recorder's (recorder/bridge.js::captionOf); change one side and the shared test fails.
 function elementsCaptioned(els, wanted) {
@@ -2067,6 +2132,7 @@ module.exports = {
   hasContentUnder,
   rowsHoldingWholeValue,
   rowsContainingValue,
+  rowsReading,
   rowListCount,
   elementsCaptioned,
   pinElement,

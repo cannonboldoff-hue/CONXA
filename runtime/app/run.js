@@ -1740,6 +1740,7 @@ async function runStepFrame(ctx, state, steps, i, frame) {
       }
       throw Object.assign(new Error("handover_pause"), { handoverPause: true, stepIndex: i, step: asked, page, armed: waited.armed, dryRun: ctx.dryRun });
     }
+    if (primaryErr.tiedLabels) askWhichOption(ctx, state, step, page, i, primaryErr); // several suggestions fit (PG-22)
     ctx.tracker.emit("step_fail", { si: i, fc: "entity_not_found" });
     throw stepFailure(step, i, primaryErr, preShot, state.warnings);
   }
@@ -1892,6 +1893,8 @@ async function runStepFrame(ctx, state, steps, i, frame) {
     sent: () => !!completion.notebook && completion.notebook.mutationStarted(),
     signature: needsStateChangedBaseline(step) ? stateBaseline : null, // a baseline taken only for text counts is not a page signature
   });
+  // Several suggestions hold the typed words: a watched run asks which, every other run goes on to stop as before (PG-22).
+  if (primaryErr.ambiguous && primaryErr.tiedLabels && !mayHaveActed) askWhichOption(ctx, state, step, page, i, primaryErr);
 
   const recovered = await recoverStep(page, step, state.inputs, ctx.slug, i, primarySelector, ctx.tracker, primaryErr, ctx.cancelCheck, stateBaseline, guard, ctx.dialogQueue, ctx.runCtx);
   if (!recovered) {

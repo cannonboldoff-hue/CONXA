@@ -22,5 +22,11 @@
   {"name": "a label tied to the box beats its placeholder", "html": "<label for=\"a\">Select Mutual Fund</label><input id=\"a\" role=\"combobox\" placeholder=\"Select\"><label for=\"b\">Select Scheme</label><input id=\"b\" role=\"combobox\" placeholder=\"Select\">", "selector": "#a", "twin": "#b"},
   {"name": "a labelledby that finds no words ties nothing", "html": "<div><span>Find</span><input id=\"q\" aria-labelledby=\"nope\" placeholder=\"Search\"></div>", "selector": "#q"},
   {"name": "words hidden inside a label are not part of the name", "html": "<label for=\"a\">Amount<span style=\"display:none\"> Enter amount in rupees</span></label><input id=\"a\" placeholder=\"0.00\">", "selector": "#a"},
-  {"name": "a box with its own label and a wrapping one is named by its own", "html": "<label>Work <input id=\"a\" placeholder=\"x\"></label><label for=\"a\">Email</label>", "selector": "#a"}
+  {"name": "a box with its own label and a wrapping one is named by its own", "html": "<label>Work <input id=\"a\" placeholder=\"x\"></label><label for=\"a\">Email</label>", "selector": "#a"},
+  {"name": "a caption and its box side by side with nothing tying them (PG-59)", "html": "<form><h6>Contact Details</h6><div class=\"g\"><div><label>Street 1</label></div><div><input id=\"a\" class=\"i\"></div></div><div class=\"g\"><div><label>Date of Birth</label></div><div><div><div><input id=\"b\" placeholder=\"yyyy-dd-mm\"><i>x</i></div></div></div></div></form>", "selector": "#a", "twin": "#b"},
+  {"name": "a date box deeper than its untied caption (PG-60)", "html": "<form><h6>Contact Details</h6><div class=\"g\"><div><label>Street 1</label></div><div><input id=\"a\" class=\"i\"></div></div><div class=\"g\"><div><label>Date of Birth</label></div><div><div><div><input id=\"b\" placeholder=\"yyyy-dd-mm\"><i>x</i></div></div></div></div></form>", "selector": "#b"},
+  {"name": "a caption written as bare text before the box", "html": "<div>to account # <select id=\"a\"><option>1</option></select></div>", "selector": "#a"},
+  {"name": "a readout beside a number box is no caption", "html": "<div><span>Other</span><div><span>5</span><input id=\"a\" value=\"5\"></div></div>", "selector": "#a"},
+  {"name": "a tick box is captioned by what comes after it", "html": "<div><input type=\"checkbox\" id=\"a\"><span>Male</span></div>", "selector": "#a"},
+  {"name": "a neighbour that holds another box is no caption", "html": "<div><div>State <input></div><input id=\"a\"></div>", "selector": "#a"}
 ]

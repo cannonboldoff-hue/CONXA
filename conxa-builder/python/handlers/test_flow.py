@@ -31,6 +31,11 @@ from conxa_core.redact import MASK, is_secret_input
 from handlers.protocol import _CommandError, _event_sink, _safe_id, audit_wf
 
 
+def _about_a_popup(fork: dict[str, Any]) -> bool:
+    """Not every question is about a popup: which element, which option, a step whose button is not there (PG-52)."""
+    return not str(fork.get("reason") or "").startswith(("element_", "pick_", "step_"))
+
+
 def _is_confirm_only_span(step: dict) -> bool:
     from conxa_compile.editor.patch_gate import is_confirm_only_span
 
@@ -697,8 +702,7 @@ class TestFlowMixin:
                                              "reason": fork.get("reason"), "native": bool(fork.get("native")),
                                              "fields": fork.get("fields") or []},
                  actions=["fork_choose", "end_here"])
-            # Not every question is about a popup: which element, which option, a step whose button is not there (PG-52).
-            popup = not str(fork.get("reason") or "").startswith(("element_", "pick_", "step_"))
+            popup = _about_a_popup(fork)
             harness.log_event(thread, "Paused — a popup needs your decision" if popup else "Paused — a step needs your answer",
                               glyph="warn", sink=sink, subject=str(fork.get("title") or "a popup"))
             decision = wait_decision("fork")
@@ -828,7 +832,7 @@ class TestFlowMixin:
             # popup's own words and why it asked, so the ending is data and not just a line in the chat.
             push(state="ended_at_popup", popup=pause.get("title") or "a popup", step_index=pause.get("step_index"),
                  reason=pause.get("reason") or "", steps_ran=len(rows), actions=["test_again"])
-            harness.log_event(thread, "Test ended at a popup", glyph="none", sink=sink,
+            harness.log_event(thread, "Test ended at a popup" if _about_a_popup(pause) else "Test ended at a question", glyph="none", sink=sink,
                               subject=str(pause.get("title") or "a popup"))
             record_outcome("ended_at_popup", str(pause.get("title") or "a popup"), step_index=pause.get("step_index"),
                            reason=pause.get("reason") or "")

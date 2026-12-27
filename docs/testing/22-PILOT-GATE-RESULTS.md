@@ -572,4 +572,5 @@ Speed: S2 steps took about the same as the 2026-12-26 runs; the suggestion pick 
 - **PG-59 (SAFE STOP):** OrangeHRM's boxes have no linked labels, and the build cannot tell them apart: the license box and the street box stop every test.
 - **PG-60:** a date box is known by its hint "yyyy-dd-mm". The run asked "Is this the right one?" and offered the three name boxes; picking one would type the birth date into a name. The ended test calls this question a "popup" (PG-52 family).
 - **PG-61:** two tests failed with "Employee Id already exists. Change that value on the test card", but the card has no Employee Id box. The demo pre-filled the id of the tester's previous record; deleting that record fixed it.
+- **PG-22 and PG-60 fixed the same day (tests only, not retested on the sites):** see `Done.md`. PG-59 stays open: its fix could fill the wrong box and was removed, so L1 still stops.
 - Cleanup: every employee made by the tests was deleted and a "QA-PG" search on OrangeHRM came back empty. The recording's `Asha` record (0411) was already gone.

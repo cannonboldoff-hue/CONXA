@@ -189,6 +189,17 @@ function textAnchor(a) {
   return !!a && !/^[a-z0-9_-]*[#.[][^\s]*$/i.test(a);
 }
 
+// The day, month and year order a date box asks for in its grey text ("yyyy-dd-mm" is "ydm"); "" for any other words.
+function dateHint(text) {
+  const m = /^\s*(d{1,2}|m{1,3}|y{2,4})\s*[/.\-, ]\s*(d{1,2}|m{1,3}|y{2,4})\s*[/.\-, ]\s*(d{1,2}|m{1,3}|y{2,4})\s*$/i.exec(str(text));
+  const order = m ? m.slice(1).map((t) => t[0].toLowerCase()).join("") : "";
+  return new Set(order).size === 3 ? order : "";
+}
+const sameCaption = (fp, node) => textCredit(fp.label_text, node.caption) === 1;
+// A date box known by its hint is never put to a person as a box that shows other words and stands beside another
+// caption: the date would go into a name (PG-60).
+const notTheDateBox = (fp, node) => !!dateHint(fp.placeholder) && !dateHint(node.placeholder) && !sameCaption(fp, node);
+
 function scoreCandidate(node, fingerprint, keepNumbers) {
   if (!node) return 0;
   const fp = fingerprint || {};
@@ -365,6 +376,9 @@ function resolve(signals, fingerprint, root, opts) {
     sawAmbiguous = true;
     tieBest = Math.max(tieBest, scored[0].s);
     // Kept so the failure can say WHICH elements tied, not just that something did.
+    const asked = scored.filter((x) => x.s >= confidenceThreshold);
+    const recorded = options.recorded || fingerprint || {};
+    const other = scored.slice(0, 3).concat(asked).some((x) => notTheDateBox(recorded, x.c));
     tied.push({
       selector: signal.selector,
       matches: candidates.length,
@@ -372,7 +386,8 @@ function resolve(signals, fingerprint, root, opts) {
       top: scored.slice(0, 3).map(x => ({
         role: x.c.role, name: liveName(fingerprint, x.c), score: Number(x.s.toFixed(2)),
       })),
-      placed: placedTwins(fingerprint, scored.filter((x) => x.s >= confidenceThreshold)),
+      placed: other ? null : placedTwins(fingerprint, asked),
+      ...(other ? { neverAsk: true } : {}),
     });
     // still ambiguous → try next signal
   }
@@ -385,4 +400,4 @@ const sameName = (a, b) => textCredit(a, b) === 1;
 
 // Exported (read-only) so tests can pin the exact gate values — a silent drift
 // here would loosen the "never pick candidate[0]" invariant everywhere at once.
-module.exports = { resolve, nameWords, sameName, liveName, placedName, scoreCandidate, corroboratingClues, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };
+module.exports = { resolve, nameWords, sameName, liveName, placedName, scoreCandidate, corroboratingClues, dateHint, notTheDateBox, COUNT_ECHO_RE, DEFAULT_CONFIDENCE_THRESHOLD, DEFAULT_UNIQUE_MARGIN };

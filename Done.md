@@ -7,7 +7,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | Area | Done | Items |
 |---|---|---|
 | BUILD — Build Studio | 113 | PG-56, PG-33, PG-35, BUILD-129, EZ-87, EZ-95, EZ-97, EZ-98, EZ-101, EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), RETEST-R4 (2026-12-11) |
-| EXEC — Execution & Recovery | 44 | PG-42b, RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29), 21 (built parts, 2026-12-06), 44 (built parts, 2026-12-06), 49 (built parts, 2026-12-06), MD-48b (2026-12-25) |
+| EXEC — Execution & Recovery | 46 | PG-22, PG-60, PG-42b, RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29), 21 (built parts, 2026-12-06), 44 (built parts, 2026-12-06), 49 (built parts, 2026-12-06), MD-48b (2026-12-25) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
 | RT — Runtime | 21 | PG-45b, PG-51b, PG-04, PG-09, RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29), 10 (built parts, 2026-12-06) |
 | PROD — Product | 7 | PROD-3, 3-DRYRUN, 5, 11 (run follow-ups), 18 (piece 1, piece 2 windows/deny-lists, piece 3), 11 (built parts, 2026-12-06), 17 (built parts, 2026-12-06) |
@@ -24,7 +24,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | PROOF — Proof of Done | 1 | PROOF-1 (stages 1–5, proof picker) |
 | APP — App sign-ins | 2 | APP-1, 2 |
 | DASH — Dashboard | 4 | DASH-1, 2, 3, 4 |
-| **Total** | **249** | |
+| **Total** | **251** | |
 
 ---
 
@@ -1241,7 +1241,13 @@ The owner chose to compare long words before every step that acts, not only one 
 - **Category:** Builder
 - **Resolution:** The understanding names where signing in ends; code checks it and the run opens that page without asking (`before_task.py`). Also one sign-in card per site, a page copy at Finish, `email` outside sign-in pages, video descriptions no longer one step early, and a proof refusal that names its step. Live check still open (TODO BUILD-129).
 
-## EXEC — Execution & Recovery (44 done)
+## EXEC — Execution & Recovery (46 done)
+
+### PG-22 — A contact suggestion stopped the run instead of being picked
+**Resolved:** 2026-12-27. The built step looked for "the row that holds QA-Pilot", and Salesforce's own row `Search Contacts "QA-Pilot" in Contacts` holds those words too. When the typed words are fixed, the row itself was clicked and the step can be undone, the row that reads exactly like the recorded one is now taken (`resolution.js::entityRoots`); when it is not there, or the words come from an input, a watched run asks which row (`handlers.js::nameTiedRows`, answer for that run only) and every other run stops. A step that cannot be undone never asks. Tests: `test_pilot_batch_f.js`. Not seen live.
+
+### PG-60 — Name boxes were offered as the answer for a date box
+**Resolved:** 2026-12-27. The site had changed its date order from "yyyy-dd-mm" to "yyyy-mm-dd", so the recorded hint matched nothing and the question listed the only boxes with names. Such boxes are never offered for a date box now. When the date box is found but asks for another order, the run stops before typing and says so; among several look-alike boxes it stops as "could not tell which" (PG-59), because the day and month could be swapped (`resolver.js::dateHint`, `notTheDateBox`, `resolution.js`). A test ended at such a question is no longer called a popup (`test_flow.py::_about_a_popup`, `TestCards.tsx`). Tests: `test_pilot_batch_f.js`, `test_test_flow.py`. Not seen live.
 
 ### PG-42b — A recorded "close this if it shows" could close another popup
 

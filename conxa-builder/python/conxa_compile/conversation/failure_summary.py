@@ -100,6 +100,7 @@ _BAD_VALUES: list[tuple[re.Pattern[str], str]] = [(re.compile(p, re.I), s) for p
     (r"The popup changed", "The popup’s buttons have changed since you recorded it, so the chosen answer is no longer there."),
     (r'"(.+?)" is not one of: the choices on the page now', "The choice “{0}” is not on the page any more. Record this step again, or pick another choice."),
     (r"is not one of:|is not a valid subset of", "A value you gave isn’t one of the choices the page offers. Pick one of them, then test again."),
+    (r'date box(?: ".*?")? now asks for "(.+?)"', "The website now asks for this date as “{0}”, which is not how it was recorded. The day and month could be swapped, so no date was typed. Record this workflow again."),
     (r"is not a valid date", "A date you gave couldn’t be read. Write it like 2026-09-25."),
     (r"accepts only one file", "This upload takes one file, but several were given. Give a single file instead of a folder."),
     (r"recorded download for this step didn't produce", "There was no file to upload, because the earlier download in this test didn’t produce one."),

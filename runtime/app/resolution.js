@@ -3,7 +3,7 @@
 // primary identity-bundle resolution, the pre-action GATE, the agent-override
 // uniqueness gate, and the frame-scoped DOM inventory used by failure payloads.
 const pageScripts = require("./page_scripts");
-const { resolve: resolveSignals, nameWords, sameName, liveName, placedName, scoreCandidate, corroboratingClues, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
+const { resolve: resolveSignals, nameWords, sameName, liveName, placedName, scoreCandidate, corroboratingClues, dateHint, notTheDateBox, DEFAULT_UNIQUE_MARGIN, DEFAULT_CONFIDENCE_THRESHOLD } = require("./resolver");
 const { gatherCandidates, bundleFingerprint, toLocator } = require("./resolve_adapter");
 const { STALE_RE } = require("./recovery");
 const { fingerprintName, stripKeyboardShortcutTail, LABELLED_TAGS, MAX_NAME_CHARS } = require("./accessible_name");
@@ -116,8 +116,20 @@ async function entityRoots(roots, step, inputs) {
   if (eb.container_selector && boundPlace(eb)) return isInertBinding(eb) ? roots : placeRoots(roots, eb);
   if (!eb.container_selector || !eb.identifier) return roots;
   if (isInertBinding(eb)) return roots;
-  const matcher = eb.match === "contains" ? pageScripts.rowsContainingValue : pageScripts.rowsHoldingWholeValue;
-  const wanted = interpolate(String(eb.identifier), inputs).trim();
+  // The row a person named when several held the value (run.js asks): that one, and only as it read then.
+  const suggestion = eb.match === "contains" && eb.self_target === true;
+  const named = suggestion && step._pick_answer != null ? String(step._pick_answer) : "";
+  const matcher = named ? pageScripts.rowsReading : eb.match === "contains" ? pageScripts.rowsContainingValue : pageScripts.rowsHoldingWholeValue;
+  const wanted = named || interpolate(String(eb.identifier), inputs).trim();
+  // The words typed are always the same, so the row picked while recording is known: of several that hold them, it is the
+  // one that reads as it did then ("QA-Pilot Lead" beside 'Search Contacts "QA-Pilot"', PG-22). Never for a run's own value,
+  // never on a step that cannot be undone, and only when what was clicked is the row itself: the words of something
+  // inside a row do not name the row.
+  const clicked = asObject(asObject(step.identity_bundle).fingerprint);
+  const isRow = /^(option|menuitem)$/.test(clicked.role || "") && eb.container_selector.endsWith(`[role="${clicked.role}"]`);
+  const hints = asObject(step.handler_hints);
+  const picked = String(clicked.inner_text || "");
+  const own = suggestion && !named && isRow && step.destructive !== true && !hints.suggestion_input && hints.suggestion_after_typed !== true && picked.length < LIVE_TEXT_CHARS - 1 && !`${eb.identifier}${picked}`.includes("{{") ? picked : "";
   if (!wanted) return [];
   const out = [];
   // `absent` is true only when the list of records is on the page and NONE of them is this run's
@@ -145,6 +157,15 @@ async function entityRoots(roots, step, inputs) {
       count = hits.length;
       if (count === 1) rows = held(root, pin, async (row) => (await row.evaluateAll(matcher, wanted)).length === 1);
       if (count > 0) anyMatch = true;
+      if (count > 1 && own) {
+        const pinned = newPin();
+        const same = await withDeadline(() => all.evaluateAll(pageScripts.rowsReading, { text: own, pin: pinned }),
+          Date.now() + DEFAULT_EVAL_DEADLINE_MS, EVAL_TIMED_OUT);
+        if (Array.isArray(same) && same.length === 1 && hits.includes(same[0])) {
+          count = 1;
+          rows = held(root, pinned, async (row) => (await row.evaluateAll(pageScripts.rowsReading, own)).length === 1);
+        }
+      }
       if (count > 1) several = true;
     } catch (_) { count = 0; anyMatch = true; }
     if (count === 1) out.push(rows);
@@ -566,6 +587,7 @@ function tieByWords(recorded, tied) {
   const seen = new Set();
   const candidates = [];
   for (const t of tied || []) {
+    if (t.neverAsk) return null;
     const names = (t.top || []).map((c) => normLabel(String(c.name || "")));
     // Twins with the same name (or an unnamed one) cannot be told apart by a question.
     if (names.some((n) => !n) || new Set(names).size < names.length) return null;
@@ -690,7 +712,7 @@ async function resolveStep(page, step, inputs, scrollState) {
   const recordedFp = bundleFingerprint(bundle, interpolate, inputs);
   const fp = landmark ? landmarkFingerprint(recordedFp, step) : recordedFp;
   const cap = landmark ? LANDMARK_CAP + 1 : undefined;
-  const resolveOpts = { irreversible: step.destructive === true, ...(landmark ? { requireCorroboration: true } : {}),
+  const resolveOpts = { recorded: recordedFp, irreversible: step.destructive === true, ...(landmark ? { requireCorroboration: true } : {}),
     ...(step._element_answer || step._saved_element ? { chosenName: step._element_answer || step._saved_element } : {}) };
   // Inside the bound row, a recorded absolute XPath is read from that row (BUILD-117 (3)).
   if (roots !== frameRoots) signals = await rowRelativeSignals(roots, signals);
@@ -754,7 +776,17 @@ async function resolveStep(page, step, inputs, scrollState) {
     }
   }
   if (result && result.node && result.node._loc) {
+    // The site asks for dates in another order now (a setting of the whole site): the recorded way of writing one would
+    // swap the day and the month, so nobody is asked and nothing is typed (PG-60).
+    const [was, now] = [dateHint(recordedFp.placeholder), dateHint(result.node.placeholder)];
+    if (was && now && was !== now && (["type", "fill", "date_pick"].includes(step.type) || fingerprintName(recordedFp) === recordedFp.placeholder)) {
+      throw Object.assign(new Error(`The date box${recordedFp.label_text ? ` "${recordedFp.label_text}"` : ""} now asks for "${result.node.placeholder}"; it was "${recordedFp.placeholder}" when this was recorded. `
+        + "The day and month could be swapped, so no date was typed. Record this workflow again."), { badInput: true });
+    }
     const doubt = nameDoubt(step, recordedFp, result, inputs);
+    if (doubt && notTheDateBox(recordedFp, result.node)) {
+      throw Object.assign(new Error("The date box is not on the page (resolve miss)"), { resolveMiss: true });
+    }
     if (doubt) {
       step._doubt = doubt; // a recovery stage acts on a copy of the step: cascade.js hands this back
       throw Object.assign(new Error(`"${doubt.recorded}" is not on the page; the closest is "${doubt.candidates[0].name}"`),
