@@ -77,3 +77,9 @@ Standing rules: never type passwords or codes, pass a CAPTCHA or make a payment;
 - Release with the older fault that is also in the shipped version (a same-caption or same-hint box elsewhere on the page can take a missing box value: review cases D, E3, h.js/t.js).
 - PG-59 caption change removed after failing review; PG-22 and PG-60 stay.
 - Next: finish removal, review, commit, retest L3 and L1, release (no release on a new wrong result).
+
+## 2026-12-27, released
+
+- Live: engine app-v1.1.29, desktop studio-v1.2.31 (Windows), cloud from main 23365e65. Host stays v1.2.3. Mac builds skipped.
+- Post-release check: reviewer break scripts (r2, q2, g, h) on the released code; wrong fills only in the accepted older cases D and E3.
+- Not done: live L3 / L1 retest; owner second-computer test (25-OWNER-TESTS.md). Open P0/P1 in TODO.
