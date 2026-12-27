@@ -352,6 +352,31 @@ undone?" definition, `_EFFECTS_RULE`) lives in the shared core that the **cloud*
 then release the Studio that depends on it: against an old cloud the model is never asked the question, so every
 click counts as "cannot be undone" and is asked about.
 
+### Faster downloads (Cloudflare Worker)
+
+GitHub downloads are very slow on some connections. A free Cloudflare Worker, `conxa-downloads`, passes
+release files through from GitHub (`/<tag>/<file>`, release tags only). To use it, set both:
+
+- Render env var `CONXA_ARTIFACT_BASE` on `conxa-api`
+- GitHub repository variable `ARTIFACT_BASE_URL`
+
+to the Worker's address (no trailing slash). Render's per-file URL vars (`CONXA_STUDIO_WIN_URL` etc.) win over
+it, so remove them. Runtime files already published keep their GitHub address until the next runtime release.
+The Worker reads public release files, so it stops working if the repository goes private.
+
+```js
+export default {
+  fetch(request) {
+    const path = new URL(request.url).pathname;
+    if (!/^\/(studio|app|host)-v[\w.-]+\/[\w.-]+$/.test(path)) return new Response("Not found", { status: 404 });
+    return fetch("https://github.com/cannonboldoff-hue/CONXA/releases/download" + path, {
+      method: request.method,
+      headers: request.headers,
+    });
+  },
+};
+```
+
 ### If the source repo goes private, does any of this change?
 
 No — same tags, same triggers. The one thing that

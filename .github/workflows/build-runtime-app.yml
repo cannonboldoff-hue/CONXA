@@ -293,7 +293,7 @@ jobs:
             min_host     = "$env:MIN_HOST"
             released_at  = (Get-Date -Format "yyyy-MM-ddTHH:mm:ssZ")
             files        = @(
-              @{ filename = "conxa-app-$env:APP_VERSION.zip"; url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:APP_VERSION/conxa-app-$env:APP_VERSION.zip"; sha256 = "$env:APP_BUNDLE_SHA256" }
+              @{ filename = "conxa-app-$env:APP_VERSION.zip"; url = "$env:DOWNLOAD_BASE/$env:APP_VERSION/conxa-app-$env:APP_VERSION.zip"; sha256 = "$env:APP_BUNDLE_SHA256" }
             )
           } | ConvertTo-Json -Depth 5
           Invoke-RestMethod -Uri "$env:CLOUD_API_URL/api/v1/admin/component-versions/conxa_app" `
@@ -303,4 +303,5 @@ jobs:
         shell: pwsh
         env:
           CLOUD_API_URL:     ${{ vars.CLOUD_API_URL }}
+          DOWNLOAD_BASE:     ${{ vars.ARTIFACT_BASE_URL || format('https://github.com/{0}/releases/download', github.repository) }}
           CLOUD_ADMIN_TOKEN: ${{ secrets.CLOUD_ADMIN_TOKEN }}

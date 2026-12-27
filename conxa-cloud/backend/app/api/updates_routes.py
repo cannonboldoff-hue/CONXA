@@ -77,8 +77,15 @@ def _ns(base: str, channel: str) -> str:
 _GITHUB_REPO = os.environ.get("CONXA_GITHUB_REPO", "cannonboldoff-hue/CONXA")
 
 
+# Where customers download releases from. CONXA_ARTIFACT_BASE points it at our Cloudflare Worker.
+_ARTIFACT_BASE = (
+    os.environ.get("CONXA_ARTIFACT_BASE", "").rstrip("/")
+    or f"https://github.com/{_GITHUB_REPO}/releases/download"
+)
+
+
 def _release_url(version: str, filename: str) -> str:
-    return f"https://github.com/{_GITHUB_REPO}/releases/download/{version}/{filename}"
+    return f"{_ARTIFACT_BASE}/{version}/{filename}"
 
 
 # Host layer (large binary, quarterly)
@@ -100,7 +107,7 @@ _STUDIO_BARE_VERSION = re.sub(r"^studio-v", "", _STUDIO_VERSION).lstrip("v")
 _STUDIO_MIN_APP = re.sub(r"^studio-v", "", os.environ.get("CONXA_STUDIO_MIN_VERSION", "")).lstrip("v")
 _STUDIO_WIN_URL = os.environ.get(
     "CONXA_STUDIO_WIN_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-Setup-{_STUDIO_BARE_VERSION}.exe",
+    _release_url(_STUDIO_VERSION, f"Conxa-Setup-{_STUDIO_BARE_VERSION}.exe"),
 )
 _STUDIO_WIN_SHA256 = os.environ.get("CONXA_STUDIO_WIN_SHA256", "")
 _STUDIO_WIN_SHA512 = os.environ.get("CONXA_STUDIO_WIN_SHA512", "")
@@ -109,21 +116,21 @@ _STUDIO_WIN_SHA512 = os.environ.get("CONXA_STUDIO_WIN_SHA512", "")
 # Override only when hosting artifacts outside GitHub Releases.
 _STUDIO_LATEST_YML_URL = os.environ.get(
     "CONXA_STUDIO_LATEST_YML_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/latest.yml",
+    _release_url(_STUDIO_VERSION, f"latest.yml"),
 )
 
 # macOS builds (dmg for a first install, zip for the in-app updater; one pair per chip).
 _STUDIO_MAC_ARM64_URL = os.environ.get(
     "CONXA_STUDIO_MAC_ARM64_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-{_STUDIO_BARE_VERSION}-arm64.dmg",
+    _release_url(_STUDIO_VERSION, f"Conxa-{_STUDIO_BARE_VERSION}-arm64.dmg"),
 )
 _STUDIO_MAC_X64_URL = os.environ.get(
     "CONXA_STUDIO_MAC_X64_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/Conxa-{_STUDIO_BARE_VERSION}-x64.dmg",
+    _release_url(_STUDIO_VERSION, f"Conxa-{_STUDIO_BARE_VERSION}-x64.dmg"),
 )
 _STUDIO_LATEST_MAC_YML_URL = os.environ.get(
     "CONXA_STUDIO_LATEST_MAC_YML_URL",
-    f"https://github.com/{_GITHUB_REPO}/releases/download/{_STUDIO_VERSION}/latest-mac.yml",
+    _release_url(_STUDIO_VERSION, f"latest-mac.yml"),
 )
 
 

@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Downloading and updating Conxa can be much faster — 2026-12-27**
+Downloads were so slow that a first install could take hours. Conxa can now fetch its files through a free, faster route. It takes effect once that route is switched on and this change is published.
+— 2026-12-27
+
 **The emailed sign-in link works on a shared computer — 2026-12-27**
 If someone else was already signed in when a new person opened their emailed link, the page could stay on "Signing you in" for ever. It now signs the other person out and then signs the new person in. Found by reading the code, not yet tried on the live website.
 — 2026-12-27

@@ -336,10 +336,11 @@ jobs:
         working-directory: out
         env:
           CLOUD_API_URL: ${{ vars.CLOUD_API_URL }}
+          DOWNLOAD_BASE: ${{ vars.ARTIFACT_BASE_URL || format('https://github.com/{0}/releases/download', github.repository) }}
           CLOUD_ADMIN_TOKEN: ${{ secrets.CLOUD_ADMIN_TOKEN }}
         run: |
           if [ -z "$CLOUD_API_URL" ]; then echo "CLOUD_API_URL not configured — skipping publish"; exit 0; fi
-          BASE="https://github.com/${GITHUB_REPOSITORY}/releases/download/${HOST_VERSION}"
+          BASE="${DOWNLOAD_BASE}/${HOST_VERSION}"
           sha() { sha256sum "$1" | cut -d' ' -f1; }
           # publish <component> <host asset> <installed host name> <keytar asset>
           publish() {
