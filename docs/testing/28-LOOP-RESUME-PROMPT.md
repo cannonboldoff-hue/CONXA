@@ -62,3 +62,8 @@ Standing rules: never type passwords or codes, pass a CAPTCHA or make a payment;
 - S2 BSE 3/3 pass. L2 HubSpot: 2 runs end clean but NOT checked on the site (HubSpot sign-in expired).
 - Sign in to HubSpot under My applications, then check and delete the QA-PG r9a / r9b companies, contacts and deals.
 - Waiting on the owner: that sign-in, a fresh OrangeHRM sign-in (L1), the PG-22 decision (L3), and whether another copy uses the dev account (PG-53).
+
+## 2026-12-27, L1 on `258cf9e8`
+
+- L1 safe stop (PG-59, PG-60), L3 safe stop (PG-22). Everything else in the gate run so far passed. No sign-in-only work is left except retests after those fixes.
+- Loop stopped: waiting on the owner to decide whether to fix these three safe stops before the pilot, and on the PG-53 question.

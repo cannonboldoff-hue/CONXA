@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Staff onboarding check did not pass — 2026-12-27**
+Conxa stopped part-way because some boxes on that website have no proper names. It saved nothing wrong. Three faults are on the list.
+— 2026-12-27
+
 **A last name is no longer called a middle name — 2026-12-27**
 On a new-joiner form, three name boxes sit under one caption, "Employee Full Name". Conxa's AI saw only that caption and called the last name box the "middle name". The workflow itself was set to the right box, so only the wording was wrong. The AI is now also told the grey text inside each box, such as "Last Name", so the step and the test form should use the right name. This has been checked with tests, not yet on the real site.
 — 2026-12-27

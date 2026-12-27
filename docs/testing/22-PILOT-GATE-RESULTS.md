@@ -559,3 +559,17 @@ Speed: S2 steps took about the same as the 2026-12-26 runs; the suggestion pick 
 - Seen, not confirmed: one click on the photo button left two Windows "Open" boxes; the photo reached the page only after both were dealt with (by script).
 - The tester's `answerQuestions` is out of date: single-choice cards now need "Confirm and go to the next question".
 - **Left on OrangeHRM (demo, signed out):** one employee from the recording, `QA-PG Asha Rao1227a`, id 0411. The test created nothing.
+
+### L1 again after a new sign-in, same day 10:33 to 10:49
+
+| ID | Verdict | Evidence | Bug ID |
+|---|---|---|---|
+| L1 test, as built | **SAFE STOP, FAIL** | Employee saved, then stopped at "Type the driver's license number": "Couldn't tell which of several matching elements to use". Last name did go into Last Name (checked on the site), so PG-56 is a wrong label only | PG-59 |
+| L1 test, license steps removed by chat | SAFE STOP, FAIL | At the Date of Birth it asked "Is this the right one?" with First Name, Middle Name, Last Name. Answered "None of these" | PG-60 |
+| L1 test, birth date steps removed by chat | SAFE STOP, FAIL | Personal details saved (nationality Indian, single, female, photo, names: read on the site). Stopped at "Type the street address", same message as PG-59 | PG-59 |
+| L1 runs, approve, Run 5 breaks on L1 | NOT RUN | No passing test. Removing the whole contact section by chat was offered for 3 of its steps only; not applied | |
+
+- **PG-59 (SAFE STOP):** OrangeHRM's boxes have no linked labels, and the build cannot tell them apart: the license box and the street box stop every test.
+- **PG-60:** a date box is known by its hint "yyyy-dd-mm". The run asked "Is this the right one?" and offered the three name boxes; picking one would type the birth date into a name. The ended test calls this question a "popup" (PG-52 family).
+- **PG-61:** two tests failed with "Employee Id already exists. Change that value on the test card", but the card has no Employee Id box. The demo pre-filled the id of the tester's previous record; deleting that record fixed it.
+- Cleanup: every employee made by the tests was deleted and a "QA-PG" search on OrangeHRM came back empty. The recording's `Asha` record (0411) was already gone.
