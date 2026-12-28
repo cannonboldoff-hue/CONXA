@@ -74,10 +74,10 @@ def test_always_the_same_file_is_offered_only_when_its_place_is_known(tmp_path, 
 
 
 def test_the_path_is_in_neither_the_workflow_nor_the_package_and_only_this_computer_fills_it(tmp_path, monkeypatch):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from conxa_compile.compiler.upload_binding import recorded_file_values
     from conxa_compile.editor.workflow_mutations import merge_skill_inputs, recorded_file_input
-    from conxa_compile.skill_package_builder_saved_skill import _merge_saved_inputs_with_execution_placeholders
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _merge_saved_inputs_with_execution_placeholders
 
     here, other = tmp_path / "here", tmp_path / "other"
     file = tmp_path / "private" / "a.txt"
@@ -106,7 +106,7 @@ def test_the_path_is_in_neither_the_workflow_nor_the_package_and_only_this_compu
     (current / "manifest.json").write_text(json.dumps({"name": "Send"}), encoding="utf-8")
     (current / "inputs.json").write_text(json.dumps({"inputs": packed}), encoding="utf-8")
     sent = []
-    monkeypatch.setattr("conxa_compile.runtime_tool.call_runtime_tool", lambda _d, tool, args, **_k: sent.append(args["inputs"]) or {})
+    monkeypatch.setattr("conxa_compile.packaging.runtime_tool.call_runtime_tool", lambda _d, tool, args, **_k: sent.append(args["inputs"]) or {})
     call = cr.call_tool(tmp_path / "c", tmp_path / "d")
     run = {"skill": "send", "workspace_id": "org", "inputs": {name: ""}}
 
@@ -230,7 +230,7 @@ def test_only_answers_that_all_said_no_are_asked_again(monkeypatch, first, asks_
 # ── PG-22: the recorded option, when the typed text stays as recorded ────────────────────────
 
 def test_a_fixed_text_and_a_known_option_are_found_by_the_options_own_words():
-    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _follow_typed_pick
 
     def built(typed):
         steps = [{"action": "type", "value": typed},

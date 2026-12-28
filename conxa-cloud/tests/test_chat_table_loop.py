@@ -10,7 +10,7 @@ from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.editor.copilot_proposals import apply_table_loop_op, gate_structural_proposals, proposal_summary
 from conxa_compile.editor.patch_gate import _validate_for_each_source
 from conxa_compile.editor.workflow_mutations import _new_manual_step
-from conxa_compile.skill_package_builder_saved_skill import _saved_for_each_step
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_for_each_step
 
 
 def _typed(element, value):

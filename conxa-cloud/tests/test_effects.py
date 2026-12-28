@@ -9,7 +9,7 @@ from conxa_compile.compiler.effects import (
     classify_kind,
     has_real_proof,
 )
-from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 from conxa_core.models.events import RecordedEvent
 from conxa_core.models.skill_spec import Effect, ValidationBlock
 

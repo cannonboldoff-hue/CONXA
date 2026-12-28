@@ -896,7 +896,7 @@ class WorkflowEditorMixin:
         # is the enforcement point); auto-build fires the moment THIS workflow satisfies
         # that gate — scoped to only_workflow_id, so a sibling workflow that isn't
         # compiled/edited yet never blocks or gets swept into this workflow's build.
-        from conxa_compile.skill_package_builder import build_skill_package
+        from conxa_compile.packaging.skill_package_builder import build_skill_package
 
         sink = _event_sink(rid)
         try:

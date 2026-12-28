@@ -1,4 +1,4 @@
-"""conxa_compile.auth_learning.classify_session — twin-parity with login_signals.js::classifySession.
+"""conxa_compile.sign_in.auth_learning.classify_session — twin-parity with login_signals.js::classifySession.
 
 One rule decides "is this saved session still signed in?" for Build Studio's Check now / Check all /
 recording gate and for the runtime's pre-flight. Both languages run the same fixture."""
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile.auth_learning import classify_session, matches_success_url
+from conxa_compile.sign_in.auth_learning import classify_session, matches_success_url
 
 FIXTURE_PATH = Path(__file__).resolve().parents[2] / "runtime" / "test" / "fixtures" / "session_check_cases.json"
 

@@ -41,7 +41,7 @@ def _kind(step: dict) -> str:
 
 
 def test_the_new_tab_is_opened_by_a_click_that_follows_the_input():
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
     _doc, steps = _steps(_events())
     assert not [s for s in steps if "001gL00002" in str(s.get("url") or "") or
@@ -102,7 +102,7 @@ def test_a_new_tab_press_is_undoable_by_its_effect_only_when_the_page_showed_non
 
 
 def test_a_new_tab_click_is_refused_by_an_engine_that_would_click_in_the_same_tab():
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     assert execution_capabilities([{"type": "click", "handler_hints": {"new_tab": True}}]) == ["new_tab"]
     assert execution_capabilities([{"type": "click", "handler_hints": {"new_tab": False}}]) == []

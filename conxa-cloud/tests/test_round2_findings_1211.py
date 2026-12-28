@@ -38,7 +38,7 @@ def _list_item_doc():
 def test_a_list_item_read_can_be_widened_to_the_whole_list():
     from conxa_compile.conversation.clarify import generate_questions, plan_answer
     from conxa_compile.editor.workflow_mutations import widen_read_to_rows
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
     doc = _list_item_doc()
     question = next(q for q in generate_questions(doc) if q["kind"] == "output")
@@ -60,7 +60,7 @@ def test_a_list_item_read_can_be_widened_to_the_whole_list():
 
 # BUG-15: an approved workflow the admin's side never received is not "waiting for release"
 def test_an_approved_workflow_the_admin_never_received_says_so(tmp_path, monkeypatch):
-    from conxa_compile import release_state
+    from conxa_compile.packaging import release_state
     from conxa_compile.conversation.lifecycle import derive_lifecycle
     from conxa_core.config import settings
 
@@ -82,7 +82,7 @@ def test_an_approved_workflow_the_admin_never_received_says_so(tmp_path, monkeyp
 
 # BUG-22: a workflow's exact name is found by code when the model gave no usable answer
 def test_an_exact_workflow_name_is_matched_by_code():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     flows = [{"name": "Search repos and read top names"}, {"name": "Search repos"}, {"name": "Create repository with README"}]
     assert run_chat.match_name("Run Search repos and read top names", flows) == 0

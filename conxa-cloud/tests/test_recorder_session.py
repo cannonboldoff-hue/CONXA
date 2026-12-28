@@ -1647,7 +1647,7 @@ def test_done_is_refused_while_the_persons_own_page_is_a_sign_in_step(tmp_path) 
     person's own window still asks for an emailed code in one plain box. Their page decides: refused, and the
     check tabs never run. Same for split code boxes and for a page with only a handful of controls (a robot check,
     terms, approve on your phone), in any language."""
-    from conxa_compile import auth_learning
+    from conxa_compile.sign_in import auth_learning
 
     for name, probe in (
         ("code-box", {"passwordBox": False, "otpLike": True, "controls": 9}),
@@ -1663,7 +1663,7 @@ def test_done_is_refused_while_the_persons_own_page_is_a_sign_in_step(tmp_path) 
 
 def test_done_is_refused_while_the_persons_page_is_still_moving(tmp_path) -> None:
     """A redirect loop between two sign-in hosts: each read finds another address, so nothing has opened yet."""
-    from conxa_compile import auth_learning
+    from conxa_compile.sign_in import auth_learning
 
     sess = _session_with_page(tmp_path, "learn-moving")
     asked = _own_page_reads(sess, [{**_OPENED_APP, "url": "https://signon.example.com/"},
@@ -1898,7 +1898,7 @@ def test_the_sign_in_handler_hands_a_pages_box_to_studio_marked_as_a_sign_in(mon
 def test_open_app_views_a_copy_of_the_saved_sign_in_and_saves_nothing(monkeypatch, tmp_path) -> None:
     from types import SimpleNamespace
 
-    from conxa_compile.saved_session import write_state
+    from conxa_compile.sign_in.saved_session import write_state
     from conxa_core.storage import group_store
     from handlers import groups
 

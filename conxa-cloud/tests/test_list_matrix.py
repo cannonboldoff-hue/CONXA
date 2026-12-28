@@ -23,7 +23,7 @@ UNKNOWN_NAMES = "Alpha,Beta,Gamma\n" + UNTIDY_ROWS   # code can tell Beta and Ga
 
 @pytest.fixture
 def app(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
 
     sent, asked = [], []

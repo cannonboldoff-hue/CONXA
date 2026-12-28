@@ -232,7 +232,7 @@ def stale_studio_code(repo: Path | None = None) -> bool:
 def _file_inputs(steps: Any) -> set[str]:
     """Names of the inputs an upload step reads, so the test card can offer a file picker (RT-19 (3)). The value rule is
     the package builder's own: a recorded file name is not a path, so such a step reads {{file_path}}."""
-    from conxa_compile import skill_package_builder_saved_skill as saved
+    from conxa_compile.packaging import skill_package_builder_saved_skill as saved
 
     if isinstance(steps, list):
         return set().union(*(_file_inputs(s) for s in steps))
@@ -268,7 +268,7 @@ def _agent_span_notice(steps: list[Any]) -> str:
     """What the person must know before a test about the parts the AI agent does (WF-13): an unfinished one is left
     out (the build only logged it), and a run stops before the free one over the limit. Empty when nothing to say."""
     from conxa_compile.editor.patch_gate import MAX_AGENT_SPANS_PER_RUN
-    from conxa_compile.skill_package_builder_saved_skill import agent_span_counts
+    from conxa_compile.packaging.skill_package_builder_saved_skill import agent_span_counts
 
     dropped, kept = agent_span_counts(steps)
     parts = []
@@ -577,7 +577,7 @@ class TestFlowMixin:
             """The step the runtime stopped before, by the workflow's own name for it ("Click Submit to send the
             form"), not its bare kind ("Click", WF-5). Falls back to the runtime's words."""
             try:
-                from conxa_compile.skill_package_builder_saved_skill import runtime_step_index
+                from conxa_compile.packaging.skill_package_builder_saved_skill import runtime_step_index
 
                 hit = next((n for key, (n, _) in names.items() if runtime_step_index(name_doc, key) == index), None)
                 if hit:
@@ -1246,7 +1246,7 @@ class TestFlowMixin:
         except Exception:  # noqa: BLE001
             pass
         # From here to the answer from the admin's side the status says "sending", never "not with your admin yet" (UX-27).
-        from conxa_compile import submit_pending as _sending
+        from conxa_compile.packaging import submit_pending as _sending
 
         _sending.mark(workflow.id, True)
         harness.update_card(_thread(workflow.id), card_id, sink=sink, approved=True, approved_version=version,
@@ -1284,7 +1284,7 @@ class TestFlowMixin:
         }})
 
     def _tf_keep_own_copy(self, workflow: Any) -> bool:
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from conxa_compile import own_copies
         from conxa_core.config import settings
         from conxa_core.workspace import LOCAL_WORKSPACE_ID, workspace_dir_slug
@@ -1304,7 +1304,7 @@ class TestFlowMixin:
     def _submit_approved(self, workflow: Any, rid: str) -> dict[str, Any]:
         """Send an approved workflow to the admin as the next version. Every check in publish still runs. A failure
         is remembered on disk (``submit_pending``) and tried again after the next sync; it never undoes the approval."""
-        from conxa_compile import submit_pending
+        from conxa_compile.packaging import submit_pending
 
         def bump(v: str) -> str:
             m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v or "")
@@ -1341,7 +1341,7 @@ class TestFlowMixin:
             submit_pending.mark(workflow.id, True)
             return {"submitted": False, "submit_error": exc.message}
         submit_pending.mark(workflow.id, False)
-        from conxa_compile import release_state
+        from conxa_compile.packaging import release_state
 
         release_state.discard(workflow.id)  # a new version is with the admin; it is "waiting" again until released
         release_state.note_sent(workflow.id)
@@ -1351,7 +1351,7 @@ class TestFlowMixin:
 
     def cmd_get_studio_settings(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.conxa_runtime import _bootstrap_app_dir
-        from conxa_compile.saved_session import unsealed_sessions
+        from conxa_compile.sign_in.saved_session import unsealed_sessions
         from conxa_core.config import settings
 
         # The engine that runs the steps, shown in About so support can be told (T-UX-11).

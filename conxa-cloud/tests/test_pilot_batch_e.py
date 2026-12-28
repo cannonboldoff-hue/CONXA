@@ -6,7 +6,7 @@ import json
 import threading
 import time
 
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 from conxa_compile.conversation import harness
 from conxa_compile.plain_log import PlainLog
 from handlers import test_flow

@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
-from conxa_compile import list_clean
+from conxa_compile.running import list_clean
 
 MAX_ROWS = 2000
 _MAX_BYTES = 10 * 1024 * 1024
@@ -523,7 +523,7 @@ class Batch:
 
 def _details(result: dict[str, Any]) -> str:
     """What the results file says about one row: the values it read, or in plain words why it did not finish."""
-    from conxa_compile.computer_runtime import outputs_from_message
+    from conxa_compile.running.computer_runtime import outputs_from_message
 
     message = str(result.get("message") or "")
     if result.get("ok"):

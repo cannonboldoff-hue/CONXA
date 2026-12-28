@@ -125,7 +125,7 @@ def test_what_a_test_found_is_kept_for_that_address_and_model_only(tmp_path):
 
 
 def test_chat_asks_for_the_exact_reply_shape_only_when_given_one():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
     from conxa_core.llm.client import _openai_body_dict
 
     asked = _openai_body_dict("run_chat", {"user_text": "{}", "model": "m", "response_schema": run_chat.SCHEMA}, json_mode=True)

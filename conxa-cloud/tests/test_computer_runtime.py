@@ -1,4 +1,4 @@
-"""This computer's own copy of the signed-in person's workflows (conxa_compile/computer_runtime.py)."""
+"""This computer's own copy of the signed-in person's workflows (conxa_compile/running/computer_runtime.py)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 
 GRANT = {
     "workspace_id": "org_acme",
@@ -152,7 +152,7 @@ def test_a_list_row_is_watched_but_never_stops_to_ask_and_a_scheduled_run_asks_n
 
 
 def test_the_engine_holds_the_page_long_enough_for_a_person_to_answer(monkeypatch, tmp_path):
-    from conxa_compile import runtime_tool
+    from conxa_compile.packaging import runtime_tool
 
     seen = {}
     monkeypatch.setattr(runtime_tool, "call_runtime_tool", lambda *a, **k: seen.update(k) or {})
@@ -534,7 +534,8 @@ def test_a_start_nobody_pressed_is_judged_by_the_version_that_would_run(monkeypa
 
 def test_a_new_computer_gets_no_bell_for_what_its_first_download_brings(monkeypatch, tmp_path):
     """The list on this computer shows before the download: remembering that empty list made every workflow "new"."""
-    from conxa_compile import notices, own_copies
+    from conxa_compile.running import notices
+    from conxa_compile import own_copies
     from handlers.my_workflows import MyWorkflowsMixin
 
     installed = []

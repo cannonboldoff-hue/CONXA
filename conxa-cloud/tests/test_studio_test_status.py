@@ -13,7 +13,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "python"))
 
-from conxa_compile import conxa_runtime, runtime_tool, saved_session  # noqa: E402
+from conxa_compile import conxa_runtime  # noqa: E402
+from conxa_compile.packaging import runtime_tool
+from conxa_compile.sign_in import saved_session
 from conxa_compile.conversation.lifecycle import derive_lifecycle  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage import skill_pack_store, workflow_store  # noqa: E402

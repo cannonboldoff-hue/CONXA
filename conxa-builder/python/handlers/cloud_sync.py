@@ -199,7 +199,7 @@ class CloudSyncMixin:
                        done.get("downloaded"), len(done.get("failed") or []), len(done.get("conflicts") or []),
                        done.get("requests"), int(took * 1000))
             try:  # the company's app lists: take what is missing here, send what is new here
-                from conxa_compile import shared_google
+                from conxa_compile.sign_in import shared_google
 
                 done["downloaded"] = (done.get("downloaded") or 0) + shared_google.pull_groups(self._cloud_json)
                 shared_google.pull_group_apps(self._cloud_json)
@@ -229,7 +229,7 @@ class CloudSyncMixin:
 
     def _resubmit_approved(self, rid: str) -> None:
         """Approved workflows whose send to the admin failed earlier are sent again now that the cloud answered."""
-        from conxa_compile import submit_pending
+        from conxa_compile.packaging import submit_pending
         from conxa_core.storage.workflow_store import list_workflows
 
         for wf in list_workflows():
@@ -238,7 +238,7 @@ class CloudSyncMixin:
 
     def _pull_released(self) -> None:
         """Which of this person's approved workflows the admin has released, so the sidebar stops saying "waiting"."""
-        from conxa_compile import release_state
+        from conxa_compile.packaging import release_state
         from conxa_core.storage.workflow_store import list_workflows
 
         try:

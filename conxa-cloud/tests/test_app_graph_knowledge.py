@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.abspath(_PY_DIR))
 
 import pytest  # noqa: E402
 
-from conxa_compile import skill_package_builder_output  # noqa: E402
+from conxa_compile.packaging import skill_package_builder_output  # noqa: E402
 from conxa_compile.app_graph import install_hooks  # noqa: E402
 from conxa_compile.app_graph.knowledge import FILE_NAME, MAX_POPUPS_PER_HOST, build_app_knowledge, write_app_knowledge  # noqa: E402
 from conxa_core.config import settings  # noqa: E402

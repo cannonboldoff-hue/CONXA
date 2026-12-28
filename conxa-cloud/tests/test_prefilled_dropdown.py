@@ -8,8 +8,8 @@ from unittest.mock import patch
 from conxa_compile.conversation import clarify, scoring, unknowns
 from conxa_compile.editor.source_event import find_source_event
 from conxa_compile.editor.workflow_mutations import add_shown_value_steps
-from conxa_compile.skill_package_builder_output import execution_capabilities
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
 _DIALOG = {"container_signal": "[role=dialog]", "title": "Create"}
 _PICKER = {

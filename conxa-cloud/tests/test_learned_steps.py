@@ -158,14 +158,14 @@ def test_the_app_sends_only_what_may_leave_and_only_after_the_run_went_on(monkey
 
 
 def test_leftovers_become_steps_before_the_next_run(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     order = []
     monkeypatch.setattr(learned_steps, "take_pending", lambda d: order.append("steps") or [])
     monkeypatch.setattr(cr, "_engine", lambda *a, **k: order.append("engine"))
     cr.start_scheduler(tmp_path, tmp_path)
     assert order[:2] == ["steps", "engine"]
-    handlers = Path(cr.__file__).parents[1] / "handlers" / "my_workflows.py"
+    handlers = Path(cr.__file__).parents[2] / "handlers" / "my_workflows.py"
     assert handlers.read_text(encoding="utf-8").count("cr.keep_leftovers(data_dir)") == 2
 
 

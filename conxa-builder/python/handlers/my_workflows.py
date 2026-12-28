@@ -89,8 +89,9 @@ def _log_sink(log_id: str, rid: str, active: dict[str, Any]):
 class MyWorkflowsMixin:
     def cmd_my_workflows(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The installed list. ``refresh`` signs this computer in and downloads first."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import notices, own_copies
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import notices
+        from conxa_compile import own_copies
         from conxa_compile.practice import installed as practice
 
         problem = ""
@@ -125,7 +126,7 @@ class MyWorkflowsMixin:
         return {"workflows": flows, "problem": problem}
 
     def _note_arrivals(self, flows: list[dict[str, Any]]) -> None:
-        from conxa_compile import notices
+        from conxa_compile.running import notices
 
         before = notices.list_()["unread"]
         try:
@@ -142,8 +143,8 @@ class MyWorkflowsMixin:
         return {"skills": practice.install_ready(str(payload.get("web_origin") or ""))}
 
     def cmd_my_workflow_run(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile.runtime_tool import RuntimeToolError
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.packaging.runtime_tool import RuntimeToolError
 
         workspace_id = str(payload.get("workspace_id") or "")
         skill = str(payload.get("skill") or "")
@@ -367,7 +368,7 @@ class MyWorkflowsMixin:
 
     def cmd_my_impact(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """This person's own finished runs, the time they saved (an estimate) and their three most-run workflows."""
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
 
         return cr.impact(cr.home())
 
@@ -376,8 +377,8 @@ class MyWorkflowsMixin:
 
     def cmd_my_run_report(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """One run's log as text for "Report this problem". Shown to the person first; this sends nothing."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_report
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_report
 
         root = cr.home()
         at = payload.get("at")
@@ -390,14 +391,14 @@ class MyWorkflowsMixin:
             engine_version=str(cr._read_json(root / ".conxa" / "version.json").get("app_version") or ""))}
 
     def _run_history(self) -> list[dict[str, Any]]:
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
 
         cut = cr.settle_interrupted(cr.home())
         if cut:   # the audit trail has its start line; this is its end (PA-13)
             self._audit_run("run_finished", workspace=cut.get("workspace_id") or "", skill=cut["skill"], result="failed", reason="interrupted", kind="interrupted")
         return cr.waiting_history(cr.home())
 
-    # ── chat on the Running AI (conxa_compile/run_chat.py) ───────────────
+    # ── chat on the Running AI (conxa_compile/running/run_chat.py) ───────────────
 
     def _chat_goes_to(self) -> str:
         from services.llm_proxy_client import CloudUnreachable, plain_ai_error
@@ -412,8 +413,8 @@ class MyWorkflowsMixin:
     def cmd_run_chat(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """One chat turn. It only ever proposes: running and scheduling wait for the person's button, or for the
         app's own "auto approve" switch. Attached files are never part of what the model is sent here."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_chat, run_files
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_chat, run_files
         from conxa_compile.practice import installed as practice
         from services.llm_proxy_client import CloudUnreachable, plain_ai_error
 
@@ -512,7 +513,7 @@ class MyWorkflowsMixin:
         """Run, Schedule or Run from list pressed: the workflow's chat gets that input card, or (``kind`` "schedule" or
         "list") a guided conversation that asks one thing at a time. A schedule may start with no workflow. No model is
         asked."""
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from conxa_compile.conversation import thread_store as ts
 
         kind = payload.get("kind") if payload.get("kind") in _GUIDES else "run"
@@ -545,7 +546,7 @@ class MyWorkflowsMixin:
 
     def cmd_run_guide_save(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The person's answers so far in a guided conversation (schedule, list), kept in the chat on this computer. No model."""
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from conxa_compile.conversation import thread_store as ts
 
         thread = f"chat:{_safe_id(payload.get('chat_id'), 'chat_id')}"
@@ -565,8 +566,8 @@ class MyWorkflowsMixin:
 
     def cmd_run_files_read(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Read up to three attached files for form values. Called only on the person's press or their switch."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_files
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_files
         from services.llm_proxy_client import CloudUnreachable, plain_ai_error
 
         files = _attached(payload.get("files"))
@@ -645,9 +646,9 @@ class MyWorkflowsMixin:
             pass
 
     def cmd_my_workflow_schedule(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_chat
-        from conxa_compile.runtime_tool import RuntimeToolError
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_chat
+        from conxa_compile.packaging.runtime_tool import RuntimeToolError
 
         cron = payload.get("cron")
         if not run_chat.valid_cron(cron):
@@ -678,8 +679,8 @@ class MyWorkflowsMixin:
 
     def cmd_my_schedules(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """What runs by itself on this computer, with the values it will type (passwords hidden)."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_chat
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_chat
         from conxa_compile.conversation.failure_summary import summarize
 
         # The home folder holds the schedules, so none there means there is no reason to start the engine.
@@ -765,8 +766,8 @@ class MyWorkflowsMixin:
         return {"ok": True}
 
     def _schedule_call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile.runtime_tool import RuntimeToolError
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.packaging.runtime_tool import RuntimeToolError
 
         if not _LOCK.acquire(timeout=30):
             raise _CommandError("busy", _busy("A workflow is running. Wait for it to finish."))
@@ -782,12 +783,12 @@ class MyWorkflowsMixin:
         finally:
             _LOCK.release()
 
-    # ── one workflow, once per row of a spreadsheet (conxa_compile/run_list.py) ──
+    # ── one workflow, once per row of a spreadsheet (conxa_compile/running/run_list.py) ──
 
     def _list_target(self, payload: dict[str, Any]):
         """The installed workflow and the file's table, or a plain refusal."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_list
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_list
 
         workspace_id, skill = str(payload.get("workspace_id") or ""), str(payload.get("skill") or "")
         flow = next((w for w in cr.installed_workflows(cr.home() / ".conxa")
@@ -817,7 +818,7 @@ class MyWorkflowsMixin:
     def cmd_list_open(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Read the file and match columns from what is already known: the person's earlier choice, then the same
         names, then close names and what is inside the columns. Nothing is sent anywhere."""
-        from conxa_compile import list_match, run_list
+        from conxa_compile.running import list_match, run_list
 
         flow, headers, rows = self._list_target(payload)
         saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
@@ -859,7 +860,7 @@ class MyWorkflowsMixin:
         """The person asked the Running AI which column is which. It is asked only about the fields code could not
         match for sure, sees only the other columns' names and three rows, and its answer is kept only where the
         column exists and looks like what the field holds. If it cannot be reached, code's own guesses are returned."""
-        from conxa_compile import list_match, run_list
+        from conxa_compile.running import list_match, run_list
 
         flow, headers, rows = self._list_target(payload)
         saved = _saved_matches().get(f"{flow['workspace_id']}:{flow['skill']}") or {}
@@ -893,8 +894,8 @@ class MyWorkflowsMixin:
 
     def cmd_list_start(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Check every row, then write the list down. Nothing runs until the first step."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_list
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_list
 
         flow, headers, rows = self._list_target(payload)
         match = run_list.read_match(payload.get("match"), headers, flow["inputs"])
@@ -919,9 +920,9 @@ class MyWorkflowsMixin:
 
     def cmd_list_schedule(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Run the newest list in a folder at a set time, with Conxa closed. The columns must be the ones just opened."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_list
-        from conxa_compile.runtime_tool import RuntimeToolError
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_list
+        from conxa_compile.packaging.runtime_tool import RuntimeToolError
 
         flow, headers, _rows = self._list_target(payload)
         folder = Path(str(payload.get("folder") or "")).expanduser()
@@ -960,7 +961,7 @@ class MyWorkflowsMixin:
         """Send what an AI did to repair a failed step to the cloud as a new version of this workflow. The steps are built here
         from the AI's actions (compiler/ai_fix.py); the cloud checks that nothing else changed and the admin releases it."""
         import base64
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from conxa_compile.compiler import ai_fix
 
         workspace_id, skill = str(payload.get("workspace_id") or ""), str(payload.get("skill") or "")
@@ -996,16 +997,16 @@ class MyWorkflowsMixin:
         return {"version": reply.get("version"), "released": False, "message": "The fix was sent to your admin to approve."}
 
     def cmd_list_cut_off(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_list
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_list
 
         return {"lines": run_list.cut_off(cr.home() / "lists")}
 
     def cmd_list_step(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Run exactly one row. The window calls this again for the next, so it can stop between any two."""
-        from conxa_compile import computer_runtime as cr
-        from conxa_compile import run_list
-        from conxa_compile.runtime_tool import RuntimeToolError
+        from conxa_compile.running import computer_runtime as cr
+        from conxa_compile.running import run_list
+        from conxa_compile.packaging.runtime_tool import RuntimeToolError
 
         log_id = _safe_id(payload.get("log_id"), "log_id") if payload.get("log_id") else ""
         # A row waits its turn: opening or running a schedule holds the lock for a moment, and refusing there stopped
@@ -1081,7 +1082,7 @@ def _guide_answers(raw: Any, flow: dict[str, Any] | None) -> dict[str, Any]:
 
 def _attached(raw: Any) -> list[str]:
     """The attached paths that are really files on this computer."""
-    from conxa_compile import run_files
+    from conxa_compile.running import run_files
 
     if not isinstance(raw, list):
         return []
@@ -1090,7 +1091,7 @@ def _attached(raw: Any) -> list[str]:
 
 def _saved_matches() -> dict[str, Any]:
     """Which column filled which field last time, per workflow. Column names only, never values."""
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     try:
         found = json.loads((cr.home() / _MATCHES).read_text(encoding="utf-8"))

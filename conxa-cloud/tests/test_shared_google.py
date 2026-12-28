@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "python"))
 
-from conxa_compile import shared_google as sg  # noqa: E402
+from conxa_compile.sign_in import shared_google as sg  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage.group_store import create_group, get_group, set_group_app_auth  # noqa: E402
 

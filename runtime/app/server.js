@@ -1402,7 +1402,7 @@ async function _handleToolCall(name, args, extra) {
     // Diagnostic phase markers (test_phase log entries) — pinpoint where a slow "Run Test" click
     // actually spends its time: host-lock wait, the two sequential Chromium launches inside
     // getCachedBrowser (headless session-validate + visible exec context), and the settle/drift
-    // gate before step 0 fires. Read by conxa_compile/runtime_tool.py, which relays each one to
+    // gate before step 0 fires. Read by conxa_compile/packaging/runtime_tool.py, which relays each one to
     // Build Studio's test log in real time. Cheap (a handful of log() calls); remove only if this
     // stops being useful, not because it "looks unused" — its consumer is a text-matching regex,
     // not a caller in this file.

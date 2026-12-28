@@ -137,7 +137,7 @@ OpenAI-compatible address, which covers provider keys, a company gateway, Azure 
 - **Test this model** also checks an exact reply shape (`json_schema`). The result is kept on the computer
   (`<home>/ai_capabilities.json`) for that address and model only. Chat asks for its exact reply shape
   (`run_chat.SCHEMA`) only from a model that passed; anything else gets plain JSON, and `run_chat.read` still checks every field.
-- **Chat menu** (`conxa_compile/run_chat.py`): `list`, `status`, `run`, `run_many` (2 to 5 runs in the order said, each checked like a single run; one entry is just a run), `schedule`, `help`. `run_chat.sequence` finds every named step of a "then" line in code, so a weak model that kept only the first is not trusted (BUG-46). Running them is the renderer's `store/runQueue.ts`: one at a time, stop and ask on a failure, a press for a run that cannot be undone, never started by Auto approve.
+- **Chat menu** (`conxa_compile/running/run_chat.py`): `list`, `status`, `run`, `run_many` (2 to 5 runs in the order said, each checked like a single run; one entry is just a run), `schedule`, `help`. `run_chat.sequence` finds every named step of a "then" line in code, so a weak model that kept only the first is not trusted (BUG-46). Running them is the renderer's `store/runQueue.ts`: one at a time, stop and ask on a failure, a press for a run that cannot be undone, never started by Auto approve.
 - **Chat on each computer** (`services/local_ai.py`, the Running AI setting's `chat_local` + `chat_fallback`). On a computer
   with 11.5 GiB or more, a pinned llama.cpp server (release `b13019`) and a pinned model file are downloaded once into
   `<home>/local_ai/`, each checked against its pinned sha256 (a mismatch is deleted, never run). The server listens on
@@ -272,10 +272,10 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ## 13.12 Chat for people who run (2026-12-05)
 
-- **Attached files** (`conxa_compile/run_files.py`). `run_chat {files}` never puts them in the model's message. Code offers: one `.csv`/`.tsv`/`.xlsx` runs once per row; up to three images, PDFs or text files can be read (`run_files_read {workspace_id, skill, files}`, one call per file, values that disagree are dropped); the paths fill the workflow's upload field when it has exactly one. Refused when the admin keeps chat on this computer with no fallback. The app's "Auto approve" switch does the presses itself, never for a workflow with `ask_first` (a step that cannot be undone, an `agent_span`, a `call_workflow`, or unreadable steps) and never for a schedule. A start nobody pressed is sent with `auto`, and `my_workflow_run` judges it again under the lock by the installed version: unless `ask_first` is exactly `false` it answers `needs_press`, nothing runs, and the card waits for the press.
+- **Attached files** (`conxa_compile/running/run_files.py`). `run_chat {files}` never puts them in the model's message. Code offers: one `.csv`/`.tsv`/`.xlsx` runs once per row; up to three images, PDFs or text files can be read (`run_files_read {workspace_id, skill, files}`, one call per file, values that disagree are dropped); the paths fill the workflow's upload field when it has exactly one. Refused when the admin keeps chat on this computer with no fallback. The app's "Auto approve" switch does the presses itself, never for a workflow with `ask_first` (a step that cannot be undone, an `agent_span`, a `call_workflow`, or unreadable steps) and never for a schedule. A start nobody pressed is sent with `auto`, and `my_workflow_run` judges it again under the lock by the installed version: unless `ask_first` is exactly `false` it answers `needs_press`, nothing runs, and the card waits for the press.
 - **Watched released runs ask before a step that cannot be undone** (owner, 2026-12-09), except one its author answered "No, just go ahead" for (owner, 2026-12-20): the build marks that step `run_without_asking` in `execution.json` and the engine does not pause before it, for anyone who runs the workflow. Chat's "Auto approve" still waits for the person's Run press. `computer_runtime.run_workflow` sends `_pause_before_irreversible` when the person started the run and may be asked (`attended and ask`); the engine parks before the first `destructive` step (`run.js`, RT-9 guard) and the app answers with an `ask` of "Yes, go ahead" / "No, stop here". "Yes" resumes with `_guard_release`; "No" calls `cancel_execution`. The parked step is held in `_GUARD_PENDING`, so a popup answer can never release it. Scheduled runs, triggered runs, list rows and dry runs never send the argument. A failed run's result carries `reason`, one plain sentence from `failure_summary.summarize`.
 - **Menu.** The Running AI answers with one JSON object: `list`, `status`, `run`, `schedule` or `help` (task `run_chat`,
-  JSON mode). `conxa_compile/run_chat.py::read` accepts only that: a real workflow number, real input names, a five-field
+  JSON mode). `conxa_compile/running/run_chat.py::read` accepts only that: a real workflow number, real input names, a five-field
   schedule. Anything else is `help`. Every sentence the person reads is written by code.
 - **What is sent** (`run_chat.payload`, built field by field, pinned by a test): workflow names, input names, whether
   recent runs finished and when, and the person's message. Never a run's reply, a description or a form value. A sensitive
@@ -291,7 +291,7 @@ no route or function edits, trims or deletes an entry, and one workspace cannot 
 
 ## 13.13 Running from a list (2026-12-05)
 
-`conxa_compile/run_list.py`, all on the computer. CSV or Excel (first sheet), at most 2,000 rows and 10 MB. A row with more
+`conxa_compile/running/run_list.py`, all on the computer. CSV or Excel (first sheet), at most 2,000 rows and 10 MB. A row with more
 values than there are column names is refused, never cut; UTF-16 with a byte-order mark is read, other binary-looking text refused.
 
 - **Columns.** `list_match.code_match`, no model: the person's saved match for every column still in the file (the same
@@ -353,7 +353,7 @@ values than there are column names is refused, never cut; UTF-16 with a byte-ord
   other failures still stop after three in a row.
 - **Scheduled lists.** A schedule may carry `list: {folder, headers, match, readings}` (`scheduler_store.js`). When it fires the
   daemon starts the app's own backend, `backend --run-list <job.json>` (`CONXA_LIST_BACKEND`, set by the app when it starts the
-  scheduler; only the packaged app has it), which runs `conxa_compile/scheduled_list.py`: newest list in the folder, same checks,
+  scheduler; only the packaged app has it), which runs `conxa_compile/running/scheduled_list.py`: newest list in the folder, same checks,
   journal and batch as an app run, `attended=False`, no question asked. A column the list was set up with that is gone (extra or moved columns are fine, a column is never guessed), a row needing a look (the reason is in the notice, never the value), a website question
   or an outage stop it with the reason (exit 3; some rows failed, or a row was started and never finished: 1, naming it). The same
   list dropped again (every row already in its journal) runs nothing, is put in `done/` and ends exit 3 with "every row had already

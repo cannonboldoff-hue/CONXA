@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from conxa_compile import run_chat
+from conxa_compile.running import run_chat
 
 FLOWS = [
     {"workspace_id": "w", "skill": "pay", "name": "Pay invoice", "description": "ZZDESCRIPTION",
@@ -50,7 +50,7 @@ def test_a_schedule_is_read_back_in_plain_words():
 
 
 def test_asking_in_chat_only_proposes_and_runs_nothing(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path)
@@ -76,7 +76,7 @@ def test_asking_in_chat_only_proposes_and_runs_nothing(monkeypatch, tmp_path):
 
 
 def test_a_confirmed_schedule_is_created_by_the_engine(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
 
     made = []
@@ -97,7 +97,7 @@ def test_a_confirmed_schedule_is_created_by_the_engine(monkeypatch, tmp_path):
 
 
 def test_a_person_can_see_and_remove_what_they_scheduled(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
 
     rows = [{"id": "sch_1", "slug": "pay", "workspace_id": "w", "cron": "0 6 * * *", "enabled": True,
@@ -161,7 +161,7 @@ def test_a_schedule_for_a_day_that_never_comes_is_not_offered():
 
 
 def test_chat_when_the_ai_is_down_says_so_in_plain_words(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
     from handlers.protocol import _CommandError
     from services.llm_proxy_client import ProxyUnavailable
@@ -221,7 +221,7 @@ def test_a_name_typed_as_a_value_is_not_a_request_for_that_workflow():
     {"tool": "run_many", "runs": [{"workflow": 1}, {"workflow": 3}]},   # a line of work with a look-alike in it
 ])
 def test_chat_never_proposes_a_look_alike_of_a_named_workflow(monkeypatch, tmp_path, answer):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path)

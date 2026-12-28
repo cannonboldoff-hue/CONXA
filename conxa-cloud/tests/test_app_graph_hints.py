@@ -216,7 +216,7 @@ def test_a_workflow_that_never_saw_the_popup_does_not_count_as_an_appearance(hoo
 def test_a_fork_added_from_the_map_exports_to_a_runnable_execution_step(hooked, tmp_path):
     import json
 
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
     from conxa_core.models.skill_spec import IdentityBundle, IdentitySignal, SkillStep
 
     popup = popup_from_map()
@@ -285,7 +285,7 @@ def test_every_exported_step_names_the_document_step_it_came_from(hooked, tmp_pa
     import json
 
     from conxa_compile.compiler.step_key import step_keys
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
     from conxa_core.models.skill_spec import SkillStep
 
     steps = [SkillStep(action="click", intent=f"click_{n}", target={"primary_selector": f"#b{n}"}).model_dump(mode="json")

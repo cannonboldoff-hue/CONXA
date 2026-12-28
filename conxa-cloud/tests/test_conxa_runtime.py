@@ -734,7 +734,7 @@ class TestCallRuntimeToolEnv:
             raise OSError("stopped for test")
 
         import subprocess as _subprocess
-        from conxa_compile.runtime_tool import call_runtime_tool
+        from conxa_compile.packaging.runtime_tool import call_runtime_tool
 
         with patch.object(_subprocess, "Popen", fake_popen):
             try:
@@ -770,7 +770,7 @@ class TestCallRuntimeToolEnv:
             raise OSError("stopped for test")
 
         import subprocess as _subprocess
-        from conxa_compile.runtime_tool import call_runtime_tool
+        from conxa_compile.packaging.runtime_tool import call_runtime_tool
 
         with patch.object(_subprocess, "Popen", fake_popen):
             try:
@@ -787,7 +787,7 @@ class TestCallRuntimeToolEnv:
         runtime_dir.mkdir()
 
         from conxa_compile.conxa_runtime import RuntimeToolError
-        from conxa_compile.runtime_tool import call_runtime_tool
+        from conxa_compile.packaging.runtime_tool import call_runtime_tool
 
         with pytest.raises(RuntimeToolError, match="No packed runtime executable"):
             call_runtime_tool(runtime_dir, "test_tool", {})

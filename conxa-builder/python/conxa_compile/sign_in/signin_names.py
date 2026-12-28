@@ -16,7 +16,7 @@ import string
 from pathlib import Path
 from typing import Any
 
-from conxa_compile.saved_session import read_state, write_state
+from conxa_compile.sign_in.saved_session import read_state, write_state
 
 FILE = "signin-names.sealed"
 BINDING = "__conxaSignInName"

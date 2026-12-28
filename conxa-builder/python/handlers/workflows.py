@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import quote
 
 from services import bootstrap as _bootstrap_pkg
-from conxa_compile.computer_runtime import copy_saved_files, outputs_from_message
+from conxa_compile.running.computer_runtime import copy_saved_files, outputs_from_message
 from conxa_compile.recorder.session import registry as _recorder_registry
 from conxa_core.workspace import LOCAL_WORKSPACE_ID
 from handlers.protocol import (
@@ -600,7 +600,7 @@ def _cancel_active_test_run(workflow_id: str) -> None:
         run_id = tracked.get("run_id") if tracked else None
     if not tracked or not run_id:
         return
-    from conxa_compile.runtime_tool import call_runtime_tool
+    from conxa_compile.packaging.runtime_tool import call_runtime_tool
 
     try:
         call_runtime_tool(
@@ -635,7 +635,7 @@ class WorkflowsMixin:
     def _name_holders(name: str, exclude_id: str) -> list[tuple[Any, bool]]:
         """``(workflow, archived)`` for every workflow on this computer holding ``name``. An archived one (by this
         person or by the admin) does not block the name: whoever takes it renames that one first."""
-        from conxa_compile import release_state
+        from conxa_compile.packaging import release_state
         from conxa_compile.conversation import runtime_state, workflow_marks
         from conxa_core.slugs import name_key
         from conxa_core.storage.workflow_store import list_workflows as _list
@@ -918,7 +918,7 @@ class WorkflowsMixin:
         """Build one workflow's compiled skill into the shared local package
         directory. Scoped to that one workflow — a sibling workflow that isn't
         compiled, edited, or tested yet never blocks this build."""
-        from conxa_compile.skill_package_builder import build_skill_package
+        from conxa_compile.packaging.skill_package_builder import build_skill_package
 
         workspace_id = str(payload.get("workspace_id") or "").strip() or LOCAL_WORKSPACE_ID
         display_name = str(payload.get("display_name") or "").strip() or None
@@ -1160,7 +1160,7 @@ class WorkflowsMixin:
             resolve_runtime_dir,
             sync_skill_pack,
         )
-        from conxa_compile.runtime_tool import call_runtime_tool
+        from conxa_compile.packaging.runtime_tool import call_runtime_tool
         from conxa_core.config import settings as _settings
         from conxa_core.storage.skill_pack_store import get_skill_pack
         from conxa_core.storage.workflow_store import (
@@ -1308,7 +1308,7 @@ class WorkflowsMixin:
             conxa_dir, test_data_dir = ensure_test_sandbox(runtime_dir, app_dir)
             # A test run reports as this computer. With an id of its own the sandbox was a computer nobody had signed
             # in on, and the audit page named nobody (BUG-58).
-            from conxa_compile import computer_runtime as _cr
+            from conxa_compile.running import computer_runtime as _cr
 
             (test_data_dir / "identity").mkdir(parents=True, exist_ok=True)
             (test_data_dir / "identity" / "install_id").write_text(_cr.install_id(_cr.home() / "data"), encoding="utf-8")

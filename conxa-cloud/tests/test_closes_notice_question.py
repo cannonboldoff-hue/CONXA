@@ -99,7 +99,7 @@ def test_a_recorder_flagged_got_it_is_asked_every_time_or_sometimes_and_never_ma
 
 def test_a_recorded_close_carries_which_popup_it_may_close_for_sometimes_and_every_time():
     """Another popup can have the same button ("Close"): the run compares before it presses (owner, 2026-12-26)."""
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step as packed
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step as packed
 
     mark = "a" * 64
     def step(label, **extra):

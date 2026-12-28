@@ -40,7 +40,7 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
     ``run`` runs a coroutine to its end (the backend's loop). One site failing never stops the others."""
     from urllib.parse import urlsplit
 
-    from conxa_compile.new_sign_ins import new_sign_ins
+    from conxa_compile.sign_in.new_sign_ins import new_sign_ins
     from conxa_core.storage.group_store import add_app, get_group, update_app
 
     group = get_group(group_id)
@@ -114,8 +114,8 @@ def by_site(learned: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
 
 def save_sign_ins(group_id: str, learned: list[dict[str, Any]], merged_path: Path) -> None:
     """Keep each added app's cookies from the recording's saved session. An app with none stays "not signed in"."""
-    from conxa_compile.builder_bucket import merge_into_bucket
-    from conxa_compile.saved_session import read_state, write_state
+    from conxa_compile.sign_in.builder_bucket import merge_into_bucket
+    from conxa_compile.sign_in.saved_session import read_state, write_state
     from conxa_core.storage.group_store import (
         group_auth_dir,
         set_group_app_auth,

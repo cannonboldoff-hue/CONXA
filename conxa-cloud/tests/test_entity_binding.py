@@ -11,7 +11,7 @@ from conxa_compile.compiler.entity_binding import (
     typed_values,
     upgrade_entity_binding_identifiers,
 )
-from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
 _POLICY: dict = {}
 

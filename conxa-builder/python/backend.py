@@ -336,7 +336,7 @@ class Backend(
 
     def _ask_running_ai(self, payload: dict[str, Any], task: str = "run_chat") -> dict[str, Any] | None:
         """One question to the Running AI: the company's own, or Conxa's through the proxy."""
-        from conxa_compile import run_chat
+        from conxa_compile.running import run_chat
         from services.llm_proxy_client import LLMProxyClient
 
         client = LLMProxyClient(
@@ -358,7 +358,7 @@ class Backend(
         return client.route_text(task, payload, 30_000)
 
     def _local_ai(self):
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from services import local_ai
 
         mine = self.__dict__.get("_local_ai_instance")
@@ -373,7 +373,7 @@ class Backend(
     def _ask_local_chat(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         """The reply from the model on this computer. None means "use the Running AI above": only when the admin
         allowed that (the default); otherwise the person is told why chat is not available here."""
-        from conxa_compile import run_chat
+        from conxa_compile.running import run_chat
         from services import local_ai
         from services.llm_proxy_client import CloudUnreachable
 
@@ -425,7 +425,7 @@ class Backend(
 
     def _running_ai_takes_schema(self) -> bool:
         """True only for a company model whose last test showed it follows a reply shape."""
-        from conxa_compile import computer_runtime as cr
+        from conxa_compile.running import computer_runtime as cr
         from services import company_ai
 
         own = self._running_ai()
@@ -504,7 +504,7 @@ class Backend(
         # Which computer this is and which Conxa it runs, so the dashboard shows it online while the app is in use and
         # names the version the person sees in About (T-BUG-23, T-UX-34).
         try:
-            from conxa_compile import computer_runtime as cr
+            from conxa_compile.running import computer_runtime as cr
 
             install = (cr.home() / "data" / "identity" / "install_id").read_text(encoding="utf-8").strip()
             req.add_header("X-Conxa-Install", install)
@@ -938,7 +938,7 @@ class Backend(
         sys.stdin.reconfigure(encoding="utf-8")
         # Lock any plain saved sign-in before the first command can read or write one (SG-27).
         try:
-            from conxa_compile.saved_session import seal_plain_sessions
+            from conxa_compile.sign_in.saved_session import seal_plain_sessions
             from conxa_core.config import settings as _settings
 
             seal_plain_sessions(_settings.data_dir)
@@ -946,7 +946,7 @@ class Backend(
             pass
         # One saved sign-in per app becomes the one builder bucket (spec A.6); nothing is lost if it cannot move.
         try:
-            from conxa_compile.builder_bucket import migrate_group_sign_ins
+            from conxa_compile.sign_in.builder_bucket import migrate_group_sign_ins
 
             migrate_group_sign_ins()
         except Exception:  # noqa: BLE001 — never block startup; every old file stays where it was
@@ -982,7 +982,7 @@ def _shutdown_open_sessions(be) -> None:
 
 if __name__ == "__main__":
     if "--run-list" in sys.argv:   # a scheduled list, started by the scheduler with Conxa closed
-        from conxa_compile import scheduled_list
+        from conxa_compile.running import scheduled_list
 
         sys.exit(scheduled_list.main(sys.argv))
     be = Backend()

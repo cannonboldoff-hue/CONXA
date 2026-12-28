@@ -11,7 +11,7 @@ import difflib
 import re
 from typing import Any
 
-from conxa_compile import list_clean, run_list
+from conxa_compile.running import list_clean, run_list
 
 HIGH = 0.9
 _FLOOR = 0.6

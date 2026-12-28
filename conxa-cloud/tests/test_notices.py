@@ -11,7 +11,7 @@ _PY_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "c
 sys.path.insert(0, _PY_DIR)
 
 from conxa_core.config import settings  # noqa: E402
-from conxa_compile import notices  # noqa: E402
+from conxa_compile.running import notices  # noqa: E402
 from services import event_outbox  # noqa: E402
 
 

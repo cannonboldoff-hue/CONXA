@@ -393,7 +393,7 @@ def test_archived_step_survives_a_simulated_recompile():
 
 
 def test_exports_to_a_valid_execution_json(tmp_path):
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc, suggestion = _document()
     out = apply_for_each_loop_suggestion(doc, suggestion)

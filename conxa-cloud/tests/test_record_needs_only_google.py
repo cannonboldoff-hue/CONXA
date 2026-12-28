@@ -132,7 +132,7 @@ def test_an_unreadable_sign_in_of_another_app_does_not_stop_the_recording(data_d
 
 def _recorded(tmp_path, monkeypatch, *, left_login_page: bool):
     """An expired Render with old cookies; the recording saw its sign-in page, and maybe got past it."""
-    from conxa_compile.recorded_sign_ins import add_and_learn
+    from conxa_compile.sign_in.recorded_sign_ins import add_and_learn
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     group = create_group("Sales", workspace_id="wrk_local")

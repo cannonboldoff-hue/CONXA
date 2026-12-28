@@ -6,7 +6,7 @@ import copy
 
 from conxa_compile.compiler.step_anchors import clean_steps
 from conxa_compile.policy.bundle import get_policy_bundle
-from conxa_compile.skill_package_builder_saved_skill import _mark_repeat_click
+from conxa_compile.packaging.skill_package_builder_saved_skill import _mark_repeat_click
 from tests.test_phases import _minimal_click_event
 
 

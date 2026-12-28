@@ -62,7 +62,7 @@ def _has_captured_session(auth_path: Path) -> bool:
     if not auth_path.is_file():
         return False
     try:
-        from conxa_compile.saved_session import read_state
+        from conxa_compile.sign_in.saved_session import read_state
 
         data = read_state(auth_path)
     except (OSError, ValueError):
@@ -80,7 +80,7 @@ def _has_captured_session(auth_path: Path) -> bool:
 def _detect_warning(success_url: str, reached: bool, has_definition: bool) -> str:
     """Why this sign-in may not be detected confidently at run time, or "" if it will be.
 
-    When a learned auth definition exists (has_definition — see conxa_compile.auth_learning),
+    When a learned auth definition exists (has_definition — see conxa_compile.sign_in.auth_learning),
     detection no longer depends on success_url or reached at all: the runtime evaluates the
     learned definition directly (runtime/app/login_signals.js::evaluateAuthDefinition), so
     there's nothing to warn about here regardless of how success_url is configured.
@@ -366,7 +366,7 @@ class GroupsMixin:
         from conxa_core.storage.group_store import get_group
 
         group_id = _safe_id(payload.get("group_id"), "group_id")
-        from conxa_compile.shared_google import ensure_google
+        from conxa_compile.sign_in.shared_google import ensure_google
 
         group = ensure_google(group_id) or get_group(group_id)
         if group is None:
@@ -411,8 +411,8 @@ class GroupsMixin:
             # starts clean.
             seed_path = ""
             if view or app_id != "google":
-                from conxa_compile.builder_bucket import google_seed
-                from conxa_compile.saved_session import read_state, write_state
+                from conxa_compile.sign_in.builder_bucket import google_seed
+                from conxa_compile.sign_in.saved_session import read_state, write_state
 
                 seed = read_state(app.storage_state_path) if view else google_seed()
                 if seed:
@@ -494,7 +494,7 @@ class GroupsMixin:
 
         P0 (Application Authentication Recording): while the browser is still open, this first
         tries to LEARN a structured auth definition from the just-completed sign-in (see
-        conxa_compile.auth_learning's module docstring) and self-tests it, passing the app's
+        conxa_compile.sign_in.auth_learning's module docstring) and self-tests it, passing the app's
         currently-saved definition through so a Reconnect that re-verifies as still valid keeps
         it byte-identical instead of overwriting it with a freshly re-learned one (AUTH-15 — a
         pure session refresh must never look like the site's sign-in setup changed). A definition
@@ -568,7 +568,7 @@ class GroupsMixin:
             set_group_app_error(group_id, app_id, message)
             raise _CommandError("auth_capture_failed", message)
         # The sign-in joins the builder bucket (every app's cookies in one file), never replacing the rest of it.
-        from conxa_compile.builder_bucket import merge_into_bucket
+        from conxa_compile.sign_in.builder_bucket import merge_into_bucket
 
         try:
             auth_path = merge_into_bucket(pending_path)
@@ -603,7 +603,7 @@ class GroupsMixin:
                 group = update_app(group_id, app_id, success_url=learned) or group
 
         if app_id == "google":
-            from conxa_compile.shared_google import share_google
+            from conxa_compile.sign_in.shared_google import share_google
 
             share_google(group_id, group.workspace_id)
         status = group_auth_status(group)

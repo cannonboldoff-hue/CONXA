@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile import shared_google
+from conxa_compile.sign_in import shared_google
 from conxa_core.config import settings
 from conxa_core.storage.group_store import get_group, list_groups
 from handlers.groups import GroupsMixin

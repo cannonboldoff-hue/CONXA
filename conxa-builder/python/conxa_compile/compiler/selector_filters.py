@@ -6,7 +6,7 @@ import re
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
-from conxa_compile import signin_names
+from conxa_compile.sign_in import signin_names
 
 if TYPE_CHECKING:
     from conxa_core.models.skill_spec import IdentitySignal

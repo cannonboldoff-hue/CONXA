@@ -11,7 +11,7 @@ from conxa_core.config import settings
 
 from conxa_compile.compiler.build import _record_drops, compile_skill_package
 from conxa_compile.pipeline.run import run_pipeline
-from conxa_compile.skill_package_builder_saved_skill import _drop_unreferenced_inputs
+from conxa_compile.packaging.skill_package_builder_saved_skill import _drop_unreferenced_inputs
 from tests.test_second_opinion import _compile_fixture, _minimal_click_event
 
 
@@ -264,7 +264,7 @@ def test_a_react_select_pick_ships_a_step_that_uses_its_input(tmp_path):
     report has nothing unaccounted for."""
     import json
 
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc = _compile_doc(_react_select_events())
     assert [i["id"] for i in doc["inputs"]] == ["react_select_2_listbox"]

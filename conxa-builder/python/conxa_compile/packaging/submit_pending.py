@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import threading
 
-from conxa_compile.release_state import read_ids, write_ids
+from conxa_compile.packaging.release_state import read_ids, write_ids
 from conxa_core.config import settings
 
 _lock = threading.Lock()

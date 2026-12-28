@@ -148,7 +148,7 @@ def test_approving_a_practice_demo_installs_it_here_and_signs_nothing_off(backen
     wf.last_test_inputs = {"topic": "Account"}
     save_workflow(wf)
     wf = get_workflow(wf.id)
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from conxa_compile.practice import installed
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
@@ -222,7 +222,7 @@ def _package(root, slug="support-demo", group="practice"):
 def test_the_practice_copy_sits_in_its_own_folder_with_no_sync_and_no_reports(tmp_path, monkeypatch):
     import json
 
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from conxa_compile.practice import installed
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
@@ -239,7 +239,7 @@ def test_the_practice_copy_sits_in_its_own_folder_with_no_sync_and_no_reports(tm
 
 
 def test_naming_a_practice_workflow_in_chat_asks_no_model_and_sends_no_audit_line(backend, tmp_path, monkeypatch):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from conxa_compile.practice import installed
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
@@ -265,7 +265,7 @@ def test_naming_a_practice_workflow_in_chat_asks_no_model_and_sends_no_audit_lin
 
 
 def test_a_second_practice_workflow_joins_the_first_and_deleting_one_leaves_the_other(tmp_path, monkeypatch):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from conxa_compile.practice import installed
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")
@@ -297,7 +297,7 @@ def test_the_four_shipped_practice_workflows_install_ready_to_run(origin, tmp_pa
     import json
     import re
 
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from conxa_compile.practice import installed
 
     monkeypatch.setattr(cr, "home", lambda: tmp_path / "computer")

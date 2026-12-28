@@ -8,7 +8,7 @@ from conxa_compile.compiler import build
 from conxa_compile.compiler.human_check import page_asks_if_human
 from conxa_compile.conversation import clarify, lifecycle
 from conxa_compile.editor.workflow_mutations import add_typed_proof
-from conxa_compile import release_state
+from conxa_compile.packaging import release_state
 
 
 def _irreversible_doc():

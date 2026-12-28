@@ -85,7 +85,7 @@ def test_an_option_that_is_exactly_the_typed_words_follows_the_input_too():
 
 
 def test_the_built_package_keeps_the_placeholder():
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
     doc, steps = _steps([_typed("Blue Widget"), _click("Blue Widget")])
     shipped = json.dumps(_saved_step_to_execution_step(_click_step(steps)))

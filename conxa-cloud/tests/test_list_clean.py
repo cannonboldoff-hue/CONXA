@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile import list_clean, run_list
+from conxa_compile.running import list_clean, run_list
 
 PAN = {"name": "pan", "label": "PAN"}
 GSTIN = {"name": "client_gstin"}

@@ -263,7 +263,7 @@ def test_two_forks_in_one_workflow_get_distinct_step_keys():
 
 
 def _export(tmp_path, steps):
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc = {"meta": {"id": "skill_x", "version": 1}, "skills": [{"steps": [json.loads(s.model_dump_json()) for s in steps]}], "inputs": []}
     warnings: list[str] = []
@@ -350,7 +350,7 @@ def test_a_tail_is_exported_only_when_it_is_not_the_default(tmp_path):
 
 
 def test_a_pack_with_a_tail_declares_the_capability_and_one_without_does_not(tmp_path):
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     steps, forks = _fork_of([_click("Replace", _ctx("Replace"))])
     (tmp_path / "a").mkdir()
@@ -363,7 +363,7 @@ def test_a_pack_with_a_tail_declares_the_capability_and_one_without_does_not(tmp
 
 
 def test_capabilities_inside_a_fork_option_body_are_found():
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     fork = {"type": "outcome_fork", "states": [{"id": "s", "options": [
         {"id": "a", "steps": [{"type": "wait_until"}, {"type": "clipboard_read"}]}]}]}

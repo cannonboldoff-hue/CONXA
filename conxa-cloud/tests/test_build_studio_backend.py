@@ -679,7 +679,7 @@ def test_done_learns_the_page_on_another_host_the_sign_in_led_to(backend, monkey
 def test_done_on_a_verification_code_page_is_not_signed_in(backend, monkeypatch, tmp_path):
     """ServiceNow asks for an emailed code after the password (/x_snc_sso_auth.do). Done there must not save a
     sign-in, learn a definition, or keep that page as the signed-in address."""
-    from conxa_compile import auth_learning
+    from conxa_compile.sign_in import auth_learning
 
     b, _out = backend
     globals_ = b.cmd_finish_group_app_auth.__globals__
@@ -1231,7 +1231,7 @@ def test_sign_off_auto_builds_the_signed_off_workflow_immediately(backend, monke
 
     from conxa_core.config import settings
     from conxa_core.storage.workflow_store import create_workflow, get_workflow, save_workflow
-    import conxa_compile.skill_package_builder as skill_package_builder
+    import conxa_compile.packaging.skill_package_builder as skill_package_builder
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
@@ -1268,7 +1268,7 @@ def test_sign_off_builds_this_workflow_even_when_a_sibling_is_not_ready(backend,
 
     from conxa_core.config import settings
     from conxa_core.storage.workflow_store import create_workflow, get_workflow, save_workflow
-    import conxa_compile.skill_package_builder as skill_package_builder
+    import conxa_compile.packaging.skill_package_builder as skill_package_builder
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
@@ -1305,7 +1305,7 @@ def test_sign_off_surfaces_build_failure_without_failing_the_sign_off(backend, m
 
     from conxa_core.config import settings
     from conxa_core.storage.workflow_store import create_workflow, get_workflow, save_workflow
-    import conxa_compile.skill_package_builder as skill_package_builder
+    import conxa_compile.packaging.skill_package_builder as skill_package_builder
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
@@ -1438,7 +1438,7 @@ def test_finishing_a_sign_in_joins_the_builder_bucket_and_keeps_the_rest_of_it(b
     bucket = builder_bucket_path()
     bucket.write_text(json.dumps({"cookies": [{"name": "google", "domain": ".google.com", "path": "/", "value": "g"}], "origins": []}), encoding="utf-8")
     b.cmd_finish_group_app_auth({"session_id": "sess-1", "group_id": group.id, "app_id": app_id}, "rid")
-    from conxa_compile.saved_session import read_state
+    from conxa_compile.sign_in.saved_session import read_state
 
     names = [c["name"] for c in read_state(bucket)["cookies"]]
     assert names == ["half", "google"], "the new sign-in is added; Google stays"

@@ -95,7 +95,7 @@ def test_a_judgement_never_touches_the_address():
 
 def test_a_step_judged_cannot_be_undone_ships_as_destructive_to_the_runtime():
     """WF-9 F-4: the runtime refuses to click such a step twice only if the package says it cannot be undone."""
-    from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
     unsure = _step("click", "Send card")
     sure = _step("click", "Next")
@@ -107,7 +107,7 @@ def test_a_step_judged_cannot_be_undone_ships_as_destructive_to_the_runtime():
 
 def test_a_popup_choice_is_never_itself_called_irreversible():
     """EZ-42: closing a harmless panel was asked about ("can't be undone") every run; each option carries its own."""
-    from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
     fork = _step("outcome_fork", "Handle the popup")
     view = _judge(fork, reversible=None, kind="other", confidence=0.0, reason="not judged")
@@ -169,7 +169,7 @@ def test_the_destructive_flag_follows_the_judgement_not_the_words_of_the_button(
     """EZ-67: a click judged "only opens a box" kept `identity_bundle.destructive` from its words, so the run and the proof question
     still treated it as cannot-be-undone. The address block is never touched; what is read follows the judgement."""
     from conxa_compile.conversation.clarify import _must_be_proven
-    from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
     def step(**judgement):
         st = _step("click", "Delete this repository")

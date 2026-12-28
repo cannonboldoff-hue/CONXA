@@ -2,7 +2,7 @@
 
 import pytest
 
-from conxa_compile import shared_google
+from conxa_compile.sign_in import shared_google
 from handlers import cloud_sync
 from handlers.protocol import _CommandError
 from services import event_outbox

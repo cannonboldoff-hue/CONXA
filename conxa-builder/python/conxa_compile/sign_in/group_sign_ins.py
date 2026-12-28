@@ -54,7 +54,7 @@ def mark_seen(group: dict[str, Any]) -> None:
 def note_new(conxa_dir: Path, flows: list[dict[str, Any]]) -> None:
     """A bell line per group that has apps the person has not signed in to yet. The first workflow of a group
     carries the link; the page it opens signs in to every app of the group."""
-    from conxa_compile import notices
+    from conxa_compile.running import notices
 
     done: set[str] = set()
     for f in flows:

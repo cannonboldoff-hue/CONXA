@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from conxa_compile import computer_runtime as cr
-from conxa_compile import run_list, scheduled_list
+from conxa_compile.running import computer_runtime as cr
+from conxa_compile.running import run_list, scheduled_list
 
 FLOW = [{"workspace_id": "w", "skill": "pay", "name": "Pay", "inputs": [{"name": "invoice"}, {"name": "due"}]}]
 

@@ -169,7 +169,7 @@ def test_the_click_is_known_to_cause_the_file_past_its_tab():
 
 
 def test_an_engine_that_cannot_save_an_open_file_refuses_the_workflow():
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     value = json.dumps({"url": "https://x.test/a.txt", "suggested_filename": "a.txt", "opened_in_tab": True})
     assert execution_capabilities([{"type": "download_observed", "value": value}]) == ["opened_file"]

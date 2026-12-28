@@ -68,7 +68,7 @@ def test_the_five_numbers_separate_a_changed_site_from_a_steady_one():
 
 
 def test_the_nightly_scoreboard_runs_unwatched_so_a_question_is_a_stop(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     sent = []
     monkeypatch.setattr(cr, "prepare", lambda: (tmp_path, tmp_path))

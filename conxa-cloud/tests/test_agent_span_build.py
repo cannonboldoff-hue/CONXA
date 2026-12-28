@@ -9,8 +9,8 @@ import pytest
 from conxa_compile.call_workflow_pin import _PAUSE_STEP_TYPES
 from conxa_compile.editor.patch_gate import validate_editor_patch
 from conxa_compile.editor.workflow_mutations import _new_manual_step, insert_step_after
-from conxa_compile.skill_package_builder_output import execution_capabilities
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 from handlers.workflows import (
     _drive_runtime_pauses, _extract_agent_span_pause, capabilities_needed, check_span_answer,
 )

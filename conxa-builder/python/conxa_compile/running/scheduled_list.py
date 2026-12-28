@@ -17,8 +17,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from conxa_compile import computer_runtime as cr
-from conxa_compile import run_list
+from conxa_compile.running import computer_runtime as cr
+from conxa_compile.running import run_list
 
 _LISTS = (".csv", ".tsv", ".xlsx")
 _SETTLED_S = 60   # a file written this recently may still be being saved

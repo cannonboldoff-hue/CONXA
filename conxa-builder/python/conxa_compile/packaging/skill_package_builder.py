@@ -24,7 +24,7 @@ import re
 from typing import Any, Callable
 
 from conxa_compile.compiler.selector_filters import has_personal_email
-from conxa_compile.skill_package_builder_output import (
+from conxa_compile.packaging.skill_package_builder_output import (
     _bundle_root,
     _clean_stale_artifacts,
     _copy_skill_package_templates,
@@ -33,7 +33,7 @@ from conxa_compile.skill_package_builder_output import (
     _write_skill_packs_format,
 )
 from conxa_compile.conversation.clarify import go_ahead_keys
-from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 from conxa_core.sanitize import dumps_safe
 from conxa_core.site import host_of, site_of
 from conxa_core.storage.skill_pack_store import get_or_create_skill_pack, set_build
@@ -279,7 +279,7 @@ def build_skill_package(
                     # addresses to it, and needs a cookie of it before "Confirmed by you" counts.
                     "site": site_of(host_of(a.login_url)),
                     # Learned at Connect time (P0: Application Authentication Recording) — see
-                    # conxa_compile.auth_learning's module docstring. None for an app connected
+                    # conxa_compile.sign_in.auth_learning's module docstring. None for an app connected
                     # before this feature, or whose self-test never passed: the runtime falls
                     # back to its generic detection ladder for that app, same as before this
                     # field existed. Never carries cookie values, response bodies, or a query

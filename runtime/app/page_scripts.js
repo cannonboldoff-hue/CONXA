@@ -1198,7 +1198,7 @@ function accountNameProbe() {
 }
 
 // Learned auth definitions (P0: Application Authentication Recording) — the interactive-marker
-// half of an auth_learning observation (see conxa_compile/auth_learning.py's PROBE_SCRIPT and
+// half of an auth_learning observation (see conxa_compile/sign_in/auth_learning.py's PROBE_SCRIPT and
 // its module docstring). Role+name pairs only, capped and deduped, same shape both Studio (at
 // learn time) and the runtime (at evaluate time) gather — kept in sync by hand, not by sharing
 // code across languages, since this one has to be re-parsed standalone in the page realm.

@@ -172,7 +172,7 @@ def _stage_runtime_auth(workflow: Any, company: str, data_dir: Path, bucketed: b
     import json
     import os
 
-    from conxa_compile.saved_session import read_state
+    from conxa_compile.sign_in.saved_session import read_state
 
     sessions_dir = data_dir / "cache" / "sessions"
     sessions_dir.mkdir(parents=True, exist_ok=True)

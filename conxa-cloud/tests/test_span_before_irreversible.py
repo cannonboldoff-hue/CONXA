@@ -26,7 +26,7 @@ from conxa_compile.editor.workflow_mutations import (  # noqa: E402
     _new_manual_step, delete_step_at, insert_step_after, reconcile_inputs_with_step_values, reorder_steps,
     replace_step_range, run_produced_names,
 )
-from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill  # noqa: E402
+from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
 
 CODE = "agent_span_cannot_directly_precede_a_destructive_step"

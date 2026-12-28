@@ -1570,7 +1570,7 @@ def test_the_list_answer_runs_end_to_end_through_compile_test_inputs_and_packagi
     """BUILD-93 (21), unit-proven only (no live Studio): record five entries, answer "Yes, enter each row of a list";
     the test card offers the five recorded rows, a test runs with them and with a changed list, and the package is a
     table loop."""
-    from conxa_compile.skill_package_builder_saved_skill import _saved_for_each_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_for_each_step
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 

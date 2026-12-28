@@ -103,7 +103,7 @@ def test_a_spinner_or_two_labels_run_together_name_nothing_odd():
 
 
 def test_a_name_without_its_dash_note_and_run_this_are_understood():
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     flows = [{"name": "QA-20261213-M3-1 - safe to delete"}, {"name": "Pay bill"}]
     assert run_chat.match_name("Run QA-20261213-M3-1 for each row of that file", flows) == 0
@@ -113,7 +113,7 @@ def test_a_name_without_its_dash_note_and_run_this_are_understood():
 def test_today_at_eleven_is_one_run_on_today():
     import time
 
-    from conxa_compile import run_chat
+    from conxa_compile.running import run_chat
 
     now = time.mktime((2026, 12, 13, 9, 0, 0, 0, 0, -1))
     reply = {"tool": "schedule", "cron": "0 11 * * *", "when": "every day at 11:00"}

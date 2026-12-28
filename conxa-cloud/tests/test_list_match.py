@@ -3,7 +3,7 @@ and a plain warning when a chosen column looks wrong."""
 
 from __future__ import annotations
 
-from conxa_compile import list_match
+from conxa_compile.running import list_match
 
 PAN = {"name": "pan", "label": "PAN"}
 GSTIN = {"name": "client_gstin", "label": "Client GSTIN"}

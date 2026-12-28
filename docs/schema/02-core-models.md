@@ -91,7 +91,7 @@ class GroupApp(BaseModel):
                                 # or whose self-test never passed (the runtime falls back to its
                                 # generic detection ladder for that app). See docs/TRD.md §5.3
                                 # ("Learned per-app authentication definitions") and
-                                # conxa_compile.auth_learning's module docstring for the shape:
+                                # conxa_compile.sign_in.auth_learning's module docstring for the shape:
                                 # {version, probe_url, signed_out: {final_path, markers,
                                 # password_box}, signed_in: {final_path, endpoints}, session_keys,
                                 # journey_hosts}, plus signed_in.doc_ok / signed_out.doc_denied (the

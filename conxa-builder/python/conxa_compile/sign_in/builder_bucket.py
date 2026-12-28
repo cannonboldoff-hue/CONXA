@@ -15,7 +15,7 @@ from typing import Any
 from conxa_core.storage.group_store import builder_bucket_path, get_group, list_groups, save_group
 from conxa_core.storage.storage_state import merge_storage_states
 
-from conxa_compile.saved_session import read_state, write_state
+from conxa_compile.sign_in.saved_session import read_state, write_state
 
 log = logging.getLogger(__name__)
 

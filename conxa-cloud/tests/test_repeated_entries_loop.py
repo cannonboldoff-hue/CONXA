@@ -11,7 +11,7 @@ import pytest
 from conxa_compile.compiler.loop_suggestion import detect_repeated_entries
 from conxa_compile.conversation import clarify
 from conxa_compile.editor.workflow_mutations import wrap_repeated_entries
-from conxa_compile.skill_package_builder_saved_skill import _saved_for_each_step
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_for_each_step
 
 LAST = ["E1", "E2", "E3"]
 

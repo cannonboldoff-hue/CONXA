@@ -3432,8 +3432,8 @@ def record_unbuildable(doc: dict[str, Any]) -> None:
     build's own rules (skill_package_builder_saved_skill.unbuildable_parts): each step it cannot carry goes on the
     ``dropped`` ledger as ``not_buildable``, and each input only those steps used goes in ``dropped_inputs``. Every
     input the document keeps then has a step in execution.json that uses it, or is named here."""
-    from conxa_compile.skill_package_builder_saved_skill import _step_action_name as action_of  # noqa: PLC0415
-    from conxa_compile.skill_package_builder_saved_skill import unbuildable_parts  # noqa: PLC0415
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _step_action_name as action_of  # noqa: PLC0415
+    from conxa_compile.packaging.skill_package_builder_saved_skill import unbuildable_parts  # noqa: PLC0415
 
     lost, inputs = unbuildable_parts(doc)
     if not lost and not inputs:

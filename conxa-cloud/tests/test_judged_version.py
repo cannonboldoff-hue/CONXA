@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 from handlers import my_workflows
 
 ENGINE = Path(__file__).resolve().parents[2] / "runtime" / "app" / "server.js"

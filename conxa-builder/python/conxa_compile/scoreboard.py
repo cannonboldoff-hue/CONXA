@@ -134,7 +134,7 @@ def run(cases: list[dict[str, Any]], one: Callable[[dict[str, Any]], dict[str, A
 
 
 def main(argv: list[str]) -> int:
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     if not argv:
         print(__doc__)

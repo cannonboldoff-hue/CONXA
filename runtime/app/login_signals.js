@@ -221,7 +221,7 @@ function ladderVerdict({
 
 // ── Learned auth definitions (P0: Application Authentication Recording) ────────────────────────
 // evaluateAuthDefinition is the RUNTIME half of a definition Build Studio learns at Connect time
-// (see conxa_compile/auth_learning.py::learn/self_test for the Studio half that builds and
+// (see conxa_compile/sign_in/auth_learning.py::learn/self_test for the Studio half that builds and
 // verifies one). Twinned deliberately: Studio verifies a definition with THIS exact rule before
 // saving it, and the runtime later applies THIS exact rule to decide when a login is done — if
 // the two ever disagreed, a definition that passed Studio's self-test could still not fire at
@@ -345,7 +345,7 @@ function evaluateAuthDefinition(definition, observation) {
 
 // ── Session check (pre-flight, Check now / Check all, the recording gate) ───────────────────────
 // ONE rule for "is this saved session still signed in?", written twice: here and in
-// conxa_compile/auth_learning.py::classify_session. Both run the shared fixture
+// conxa_compile/sign_in/auth_learning.py::classify_session. Both run the shared fixture
 // runtime/test/fixtures/session_check_cases.json, so Build Studio's badge and a run's pre-flight
 // cannot disagree about the same page.
 //

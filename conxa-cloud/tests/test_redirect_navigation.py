@@ -310,7 +310,7 @@ def _recording(nav: dict) -> list[dict]:
 def _replayable(pkg) -> str:
     """What the runtime is actually handed for every step (execution.json rows). A step's recorded
     `page_url` context describes the recording visit and is never replayed, so it is not part of it."""
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
     rows = [_saved_step_to_execution_step(s.model_dump(mode="json")) for s in pkg.skills[0].steps]
     return json.dumps([r for r in rows if r])

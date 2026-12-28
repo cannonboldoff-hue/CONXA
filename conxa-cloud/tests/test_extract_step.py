@@ -13,7 +13,7 @@ from conxa_compile.editor.patch_gate import validate_editor_patch
 from conxa_compile.editor.action_registry import action_spec, manual_action_kinds
 from conxa_compile.editor.workflow_mutations import _new_manual_step
 from conxa_compile.pipeline.run import run_pipeline
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 from handlers.workflows import capabilities_needed
 from tests.test_second_opinion import _compile_fixture, _minimal_click_event
 

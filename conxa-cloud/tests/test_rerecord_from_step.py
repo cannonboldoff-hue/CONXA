@@ -27,7 +27,7 @@ def _saved(wf):
 
 
 def test_the_runtime_numbers_steps_after_the_packager_dropped_some(env):
-    from conxa_compile.skill_package_builder_saved_skill import runtime_step_index
+    from conxa_compile.packaging.skill_package_builder_saved_skill import runtime_step_index
 
     _b, wf, _out = env
     doc, keys = _saved(wf)
@@ -215,7 +215,7 @@ def test_the_packager_keeps_a_flow_branch_and_probes_each_way_by_its_identity_bu
     import json
 
     from conxa_compile.editor.workflow_mutations import wrap_variant_branch
-    from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc = _branchable()
     for s in doc["skills"][0]["steps"]:
@@ -264,7 +264,7 @@ def test_capabilities_name_the_variant_branch():
 
 
 def test_a_pack_lists_the_engine_features_it_uses_in_its_manifest():
-    from conxa_compile.skill_package_builder_output import execution_capabilities
+    from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 
     steps = [
         {"type": "date_pick", "handler_hints": {"date_picker": {"date_offset_days": 2}}},

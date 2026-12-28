@@ -21,7 +21,7 @@ from conxa_compile.compiler.build import _build_step, _insert_tab_markers
 from conxa_compile.compiler.step_anchors import clean_steps
 from conxa_compile.editor.action_registry import action_spec, is_supported_action
 from conxa_compile.recorder.session import RecordingSession
-from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 from conxa_core.models.events import ActionMeta
 
 

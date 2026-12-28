@@ -81,7 +81,7 @@ class WorkflowFlowMixin:
 
     def _flow_add_recorded_sign_ins(self, workflow: Any, sess: Any) -> list[dict[str, Any]]:
         from conxa_compile.before_task import signed_in_sites
-        from conxa_compile.recorded_sign_ins import add_and_learn
+        from conxa_compile.sign_in.recorded_sign_ins import add_and_learn
 
         if not workflow.group_id:
             return []
@@ -114,7 +114,7 @@ class WorkflowFlowMixin:
     def _flow_save_recorded_sign_ins(self, workflow: Any, learned: list[dict[str, Any]], sink: Any) -> None:
         from pathlib import Path
 
-        from conxa_compile.recorded_sign_ins import by_site, save_sign_ins
+        from conxa_compile.sign_in.recorded_sign_ins import by_site, save_sign_ins
         from conxa_core.config import settings
 
         if not learned:
@@ -603,7 +603,7 @@ class WorkflowFlowMixin:
         from conxa_compile.compiler.step_key import step_keys
         from conxa_compile.compiler.upload_binding import recorded_file_values
         from conxa_compile.conversation import runtime_state
-        from conxa_compile.skill_package_builder_saved_skill import runtime_step_index
+        from conxa_compile.packaging.skill_package_builder_saved_skill import runtime_step_index
         from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow, list_workflows

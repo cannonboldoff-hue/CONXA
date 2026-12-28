@@ -777,7 +777,7 @@ _ASK_WAIT_MS = 15 * 60 * 1000
 def call_tool(conxa_dir: Path, data_dir: Path, phase_sink: Callable[[dict[str, Any]], None] | None = None,
               ) -> Callable[[str, dict[str, Any]], dict[str, Any]]:
     """``phase_sink`` hears each step marker live while a call runs; it never changes which engine process is reused."""
-    from conxa_compile.runtime_tool import call_runtime_tool
+    from conxa_compile.packaging.runtime_tool import call_runtime_tool
 
     return lambda tool, args: call_runtime_tool(conxa_dir, tool, _with_files_here(conxa_dir, args), conxa_dir=conxa_dir, phase_sink=phase_sink,
                                                   env={**_env(data_dir), "CONXA_RECOVERY_PARK_TTL_MS": str(_ASK_WAIT_MS)})

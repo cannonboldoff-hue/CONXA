@@ -17,7 +17,7 @@ import pytest  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage.group_store import add_app, create_group, get_group, set_group_app_auth  # noqa: E402
 from conxa_core.storage.workflow_store import create_workflow  # noqa: E402
-from conxa_compile.saved_session import read_state  # noqa: E402
+from conxa_compile.sign_in.saved_session import read_state  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
 from handlers.session import SessionMixin, _refresh_group_app_sessions  # noqa: E402
 import handlers.session as session_module  # noqa: E402
@@ -573,8 +573,8 @@ def test_done_holds_the_recorder_until_the_check_ends(monkeypatch):
 
 def test_the_write_back_keeps_a_sign_in_saved_while_it_was_checking(isolated_data_dir, monkeypatch):
     """The check runs on a thread and finishes after the recorded sign-in joined the bucket: that sign-in stays."""
-    from conxa_compile.recorded_sign_ins import save_sign_ins
-    from conxa_compile.saved_session import write_state
+    from conxa_compile.sign_in.recorded_sign_ins import save_sign_ins
+    from conxa_compile.sign_in.saved_session import write_state
     from conxa_core.storage.group_store import builder_bucket_path
 
     later = []

@@ -1,6 +1,6 @@
 # 8. Skill Packaging
 
-**Location:** `conxa-builder/python/conxa_compile/skill_package_builder.py`
+**Location:** `conxa-builder/python/conxa_compile/packaging/skill_package_builder.py`
 
 `build_skill_package(workspace_id)` gathers every workflow in the workspace into a data-only package:
 

@@ -766,7 +766,7 @@ Not routed through the Next.js `/api/v1/*` proxy: the dashboard page (`ReportBug
 
 Chosen over SMTP because the backend runs on Render's free plan, which blocks outbound SMTP ports (25/465/587); Resend sends over plain HTTPS instead. `bug_report_from_email` defaults to `onboarding@resend.dev`, which sends without a verified domain but only to the Resend account owner's own address — see TODO.md for verifying a real sending domain before wider production use.
 
-**From a run (2026-12-25):** the app's `my_run_report` command takes one run (`workspace_id, skill, name, ok, message, at?, steps?, inputs?`) and returns `{log}`: text with the workflow version, app and engine versions, run id, step lines, the run's reply without its Outputs block, and the engine log lines of that `run_id` (`conxa_compile/run_report.py`). `inputs` is used only to hide those values. It sends nothing; the edited text goes as the attachment `run-log.txt` of `report_bug`.
+**From a run (2026-12-25):** the app's `my_run_report` command takes one run (`workspace_id, skill, name, ok, message, at?, steps?, inputs?`) and returns `{log}`: text with the workflow version, app and engine versions, run id, step lines, the run's reply without its Outputs block, and the engine log lines of that `run_id` (`conxa_compile/running/run_report.py`). `inputs` is used only to hide those values. It sends nothing; the edited text goes as the attachment `run-log.txt` of `report_bug`.
 
 ## 5.10 Backend JSON-RPC Protocol (Build Studio)
 

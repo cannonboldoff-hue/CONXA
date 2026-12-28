@@ -171,7 +171,7 @@ def test_build_117_the_yes_answer_passes_the_patch_gate_and_chat_may_send_only_t
 
 
 def test_a_place_binding_is_shipped_to_the_runtime():
-    from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
     out = _copy_saved_common(_place_doc()["skills"][0]["steps"][0], {})
     assert out["entity_binding"]["position"] == 1

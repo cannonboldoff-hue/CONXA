@@ -1121,7 +1121,7 @@ def test_a_failed_send_keeps_the_approval_and_is_retried_after_the_next_sync(env
     assert [p["version"] for p in sent] == ["1.0.0"]
     assert lifecycle_for_workflow(get_workflow(wf.id))["note"] == "Approved · waiting for release"
     # BUG-02: once the admin releases it, a sync says so; sending a new version puts it back to waiting.
-    from conxa_compile import release_state
+    from conxa_compile.packaging import release_state
 
     live = {"workflows": {wf.id: {"latest_version": "1.0.0", "live_version": "1.0.0"}}}
     release_state.replace(release_state.from_submissions(live, [(wf.id, wf.slug)]))

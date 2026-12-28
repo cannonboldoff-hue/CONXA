@@ -1502,7 +1502,7 @@ def _build_saved_skill_recovery(
     typed: list[str] | None = None,
     ancestors_by_event: dict[Any, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    from conxa_compile import signin_names  # noqa: PLC0415
+    from conxa_compile.sign_in import signin_names  # noqa: PLC0415
     from conxa_core.config import settings  # noqa: PLC0415
 
     names = signin_names.load(settings.data_dir)

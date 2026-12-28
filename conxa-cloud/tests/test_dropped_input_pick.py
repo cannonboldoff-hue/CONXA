@@ -30,7 +30,7 @@ def test_a_pick_straight_after_its_typing_follows_what_that_step_types_when_the_
     hints = steps[1]["handler_hints"]
     assert hints["suggestion_input"] == "" and hints["suggestion_after_typed"] is True
     # The typed text is edited afterwards: the words are read from the step as it is NOW, never frozen at removal.
-    from conxa_compile.skill_package_builder_saved_skill import _follow_typed_pick
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _follow_typed_pick
 
     built = [{"action": "type", "value": "HDFC Mutual Fund"}, {"action": "click", "handler_hints": dict(hints)}]
     _follow_typed_pick(built)

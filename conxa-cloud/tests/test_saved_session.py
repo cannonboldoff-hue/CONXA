@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.abspath(_PY_DIR))
 
 import pytest  # noqa: E402
 
-from conxa_compile import saved_session as ss  # noqa: E402
+from conxa_compile.sign_in import saved_session as ss  # noqa: E402
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="the lock is Windows' own protection")
 

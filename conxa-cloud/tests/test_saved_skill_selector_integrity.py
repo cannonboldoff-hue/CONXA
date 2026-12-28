@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 
-from conxa_compile.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
+from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
 
 def test_login_click_selector_is_not_overwritten_by_the_preceding_password_type(tmp_path):

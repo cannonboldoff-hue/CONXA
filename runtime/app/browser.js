@@ -878,7 +878,7 @@ async function _signedOutBaseline(session, entryUrl) {
 
 // ── Learned auth definitions (P0: Application Authentication Recording) ────────────────────────
 // The Playwright-touching half of a login_signals.js::evaluateAuthDefinition observation — mirrors
-// conxa_compile/auth_learning.py's _navigate_and_observe_sync exactly (same three-context contrast
+// conxa_compile/sign_in/auth_learning.py's _navigate_and_observe_sync exactly (same three-context contrast
 // idea, see that module's docstring), reading only what evaluate() consumes: no cookie values, no
 // response bodies, no query string/fragment retained anywhere. Owns its own navigation to
 // definition.probe_url so the response listener is attached before anything loads — a caller that

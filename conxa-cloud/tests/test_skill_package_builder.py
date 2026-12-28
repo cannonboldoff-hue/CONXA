@@ -1,4 +1,4 @@
-"""Tests for conxa_compile/skill_package_builder.py — Phase 1 (Foundation)."""
+"""Tests for conxa_compile/packaging/skill_package_builder.py — Phase 1 (Foundation)."""
 
 from __future__ import annotations
 
@@ -8,15 +8,15 @@ import re
 import pytest
 from PIL import Image
 
-from conxa_compile.skill_package_builder import build_skill_package
-from conxa_compile.skill_package_builder_output import (
+from conxa_compile.packaging.skill_package_builder import build_skill_package
+from conxa_compile.packaging.skill_package_builder_output import (
     _clean_stale_artifacts,
     _copy_skill_package_templates,
     _render_license,
     _render_readme,
 )
 from conxa_compile.editor.action_registry import is_supported_action
-from conxa_compile.skill_package_builder_saved_skill import (
+from conxa_compile.packaging.skill_package_builder_saved_skill import (
     _build_workflow_from_saved_skill,
     _merge_saved_inputs_with_execution_placeholders,
     _normalize_saved_skill_inputs,
@@ -247,7 +247,7 @@ class TestBranchStepSerialization:
         assert "answer" not in _saved_step_to_execution_step(step)
 
     def test_a_span_answer_names_are_produced_by_the_run_not_asked_of_the_caller(self):
-        from conxa_compile.skill_package_builder_saved_skill import _produced_names
+        from conxa_compile.packaging.skill_package_builder_saved_skill import _produced_names
 
         names = _produced_names([{"type": "agent_span", "goal": "g", "answer": {
             "output_name": "verdict", "schema": {"properties": {"choice": {"type": "string"}}}}}])
@@ -843,7 +843,7 @@ class TestSavedSkillJsonBuild:
         assert "phase" not in recovery["steps"][1]
 
     def test_saved_skill_recovery_writes_visual_refs_from_saved_step_screenshots(self, tmp_path, monkeypatch):
-        import conxa_compile.skill_package_builder_saved_skill as skill_package_builder_saved_skill
+        import conxa_compile.packaging.skill_package_builder_saved_skill as skill_package_builder_saved_skill
 
         data_dir = tmp_path / "data"
         image_dir = data_dir / "sessions" / "sess_visual" / "images"
@@ -897,7 +897,7 @@ class TestSavedSkillJsonBuild:
         vision LLM's chosen_frame) against signals.visual.frames, instead of always
         the deterministic before_near/full_screenshot frame — and the full prose
         anchor sentence rides alongside the short anchors as its own field."""
-        import conxa_compile.skill_package_builder_saved_skill as skill_package_builder_saved_skill
+        import conxa_compile.packaging.skill_package_builder_saved_skill as skill_package_builder_saved_skill
 
         data_dir = tmp_path / "data"
         image_dir = data_dir / "sessions" / "sess_visual" / "images"
@@ -1269,7 +1269,7 @@ class TestSavedSkillJsonBuild:
 
     def test_build_skill_package_prefers_saved_skill_over_original_recording(self, tmp_path, monkeypatch):
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
 
         workspace_id = "wrk_test"
         pack = SimpleNamespace(display_name="Render")
@@ -1342,7 +1342,7 @@ class TestSavedSkillJsonBuild:
         its group (pack.json's `groups` block), so no manifest may carry a per-skill subset —
         not for a workflow that targets an app, and not for one that touches none."""
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
         from conxa_core.config import settings
 
         monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -1406,7 +1406,7 @@ class TestSavedSkillJsonBuild:
         stored urls — the runtime is the only place a definition should ever be evaluated
         against a live page, never distributed with anything sensitive baked in."""
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
         from conxa_core.config import settings
 
         monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -1471,7 +1471,7 @@ class TestSavedSkillJsonBuild:
 
     def _single_workflow_build(self, tmp_path, monkeypatch, *, visited_hosts, group):
         from types import SimpleNamespace
-        import conxa_compile.skill_package_builder as skill_package_builder
+        import conxa_compile.packaging.skill_package_builder as skill_package_builder
         from conxa_core.config import settings
 
         monkeypatch.setattr(settings, "data_dir", tmp_path)
@@ -1667,7 +1667,7 @@ class TestUploadInputDeclaration:
 
 def test_a_package_never_ships_the_recording_persons_account_details():
     import pytest
-    from conxa_compile.skill_package_builder import _assert_no_account_text
+    from conxa_compile.packaging.skill_package_builder import _assert_no_account_text
 
     clean = {"skills": [{"steps": [{"target": {"fallback_selectors": ['label:has-text("First name") + input']}, "value": "me@x.com"}]}]}
     _assert_no_account_text(clean, "Fine")  # a typed value is not looked at
@@ -1681,7 +1681,7 @@ def test_a_package_never_ships_the_recording_persons_account_details():
 
 def test_recovery_json_carries_no_typed_value_from_the_video_words():
     """WF-9 F-6: the video model's words can quote what the person typed; they ship to customers."""
-    from conxa_compile.skill_package_builder_saved_skill import _build_saved_skill_recovery
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_saved_skill_recovery
 
     step = {
         "action": {"action": "click"}, "intent": "send_card", "target": {"role": "button", "primary_selector": "#send"},
@@ -1702,7 +1702,7 @@ def test_recovery_video_words_drop_what_the_person_typed(tmp_path, monkeypatch):
     """SG-25 residual: a name or address with no digit or quote passed the scrub. The recording's own typed values
     (3+ characters) are now removed first; a short typed value leaves ordinary words alone; no recording, no change."""
     from conxa_core.config import settings
-    from conxa_compile.skill_package_builder_saved_skill import _build_saved_skill_recovery, _recorded_typed_values
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _build_saved_skill_recovery, _recorded_typed_values
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     sess = tmp_path / "sessions" / "sess_typed"
@@ -1734,7 +1734,7 @@ def test_recovery_json_carries_a_trimmed_ancestor_chain(tmp_path, monkeypatch):
     """RECOV-2 phase 4: the recording's ancestor chain reaches recovery.json as at most 6 levels of
     tag / id / classes / short text, never outer_html, with the same scrubs as the video words."""
     from conxa_core.config import settings
-    from conxa_compile.skill_package_builder_saved_skill import (
+    from conxa_compile.packaging.skill_package_builder_saved_skill import (
         _build_saved_skill_recovery, _recorded_ancestors, _recorded_typed_values,
     )
 

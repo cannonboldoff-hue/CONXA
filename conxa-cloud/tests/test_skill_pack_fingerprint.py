@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from conxa_core.config import settings
-from conxa_compile import skill_package_builder_output
+from conxa_compile.packaging import skill_package_builder_output
 
 
 def _seed_skill_dir(bundle_root, slug: str, *, with_fingerprint: bool) -> None:

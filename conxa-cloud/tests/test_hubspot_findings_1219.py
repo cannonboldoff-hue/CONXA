@@ -10,8 +10,8 @@ from conxa_compile.compiler.input_binding import derive_input_binding, sign_in_e
 from conxa_compile.conversation import clarify
 from conxa_compile.conversation import timeline_understanding as TU
 from conxa_compile.policy.bundle import get_policy_bundle
-from conxa_compile.new_sign_ins import new_sign_ins
-from conxa_compile.recorded_sign_ins import by_site, slice_state
+from conxa_compile.sign_in.new_sign_ins import new_sign_ins
+from conxa_compile.sign_in.recorded_sign_ins import by_site, slice_state
 from conxa_compile.video.merge import merge_timeline
 
 SIGN_UP = "https://app.crm.example/signup/crm?step=existing_user"

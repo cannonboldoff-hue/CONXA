@@ -62,7 +62,7 @@ def test_package_build_failure_is_said_plainly():
 def test_a_released_workflow_whose_last_three_runs_all_failed_says_so(tmp_path):
     import json
 
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     def history(*oks, waiting_first=False):
         rows = [{"skill": "pay", "ok": ok} for ok in oks]

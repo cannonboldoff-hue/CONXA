@@ -3,7 +3,7 @@ _saved_step_to_execution_step), and the action-registry wiring that makes it ins
 
 from __future__ import annotations
 
-from conxa_compile.skill_package_builder_saved_skill import (
+from conxa_compile.packaging.skill_package_builder_saved_skill import (
     _saved_for_each_step,
     _saved_step_to_execution_step,
 )

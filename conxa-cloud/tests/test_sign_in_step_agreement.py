@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from conxa_compile import auth_learning
+from conxa_compile.sign_in import auth_learning
 
 from tests.test_recorder_bridge_js import browser, page  # noqa: F401  (fixtures)
 

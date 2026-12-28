@@ -72,7 +72,7 @@ def build(seen: dict[str, Any]) -> dict[str, Any] | None:
     from conxa_compile.compiler.build import compile_skill_package
     from conxa_compile.pipeline.run import run_pipeline
     from conxa_compile.recorder.session import RecordingSession
-    from conxa_compile.skill_package_builder_saved_skill import _saved_step_to_execution_step
+    from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
     from conxa_core.llm import llm_scope
 
     rows = [r for r in seen.get("events") or [] if isinstance(r, dict) and isinstance(r.get("payload"), dict)]

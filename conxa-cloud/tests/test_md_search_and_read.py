@@ -8,7 +8,7 @@ from conxa_compile.compiler.entity_binding import detect_entity_binding, upgrade
 from conxa_compile.compiler.identity_bundle import strip_volatile_count
 from conxa_compile.conversation import clarify
 from conxa_compile.policy.bundle import get_policy_bundle
-from conxa_compile.skill_package_builder_output import execution_capabilities
+from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 from conxa_core.models.skill_spec import SkillStep
 
 QUERY = "Listen for print dialog"

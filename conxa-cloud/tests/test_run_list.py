@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from conxa_compile import run_list
+from conxa_compile.running import run_list
 
 INPUTS = [{"name": "invoice_number", "label": "Invoice number"}, {"name": "amount"},
           {"name": "password", "sensitive": True, "optional": True}, {"name": "note", "optional": True}]
@@ -122,7 +122,7 @@ FLOW = {"workspace_id": "w", "skill": "pay", "name": "Pay", "inputs": INPUTS}
 
 
 def _app(monkeypatch, tmp_path, replies):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
     from handlers.my_workflows import MyWorkflowsMixin
 
     sent = []
@@ -155,7 +155,7 @@ def test_a_list_runs_row_by_row_from_the_app_and_remembers_the_column_match(monk
 
 
 def test_a_sign_in_that_ran_out_is_seen_from_the_engines_reply():
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     reply = {"content": [{"type": "text", "text": "sign-in expired"}], "_meta": {"conxa/session_expired": {}}}
     assert cr.run_workflow(lambda *_: reply, "w", "pay", {})["signed_out"] is True
@@ -169,7 +169,7 @@ def _sign_in_never_finished():
 
 
 def test_md_13_a_sign_in_that_was_not_finished_stops_the_list_and_names_it(tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     replies = _sign_in_never_finished()
     b = _batch(tmp_path)
@@ -179,7 +179,7 @@ def test_md_13_a_sign_in_that_was_not_finished_stops_the_list_and_names_it(tmp_p
 
 
 def test_md_13_a_sign_in_that_ran_out_names_the_application():
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     reply = {"content": [{"type": "text", "text": "sign-in expired"}],
              "_meta": {"conxa/session_expired": {"apps": [{"id": "a1", "name": "Salesforce"}]}}}
@@ -392,7 +392,7 @@ def test_a_saved_match_still_holds_for_columns_that_are_still_there(monkeypatch,
 
 def test_a_date_that_reads_both_ways_is_read_in_the_order_the_workflow_was_recorded_in(tmp_path):
     """BUG-53: never from an earlier file's answer. What this file itself proves still wins."""
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     current = tmp_path / "skill-packs" / "w" / "_default" / "s" / "current"
     current.mkdir(parents=True)
@@ -420,7 +420,7 @@ def test_row_numbers_are_the_spreadsheets_own_even_past_empty_lines(tmp_path):
 def test_a_yes_to_the_list_answers_only_the_confirm_step_of_each_row():
     """T-BUG-37: a workflow that asks before a step failed on every row. The person's yes to the list now covers it;
     any other AI part still ends the row, and without the yes the question ends it as before."""
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     confirm = {"_meta": {cr._SPAN_META: {"step_index": 3, "allowed": [], "answer_schema": {
         "type": "object", "properties": {"confirmed": {"type": "boolean", "enum": [True]}}, "required": ["confirmed"]}}},
@@ -472,7 +472,7 @@ def test_list_open_takes_the_persons_picks_and_says_which_file_it_is(monkeypatch
 
 
 def test_a_pick_takes_a_column_away_from_a_guess(monkeypatch, tmp_path):
-    from conxa_compile import list_match
+    from conxa_compile.running import list_match
 
     app, _ = _app(monkeypatch, tmp_path, [])
     monkeypatch.setattr(list_match, "code_match", lambda *a: ({"amount": "Total"}, {"amount": "values"}, False))
@@ -482,7 +482,7 @@ def test_a_pick_takes_a_column_away_from_a_guess(monkeypatch, tmp_path):
 
 
 def test_a_date_that_reads_both_ways_with_nothing_recorded_is_named_as_unclear(monkeypatch, tmp_path):
-    from conxa_compile import computer_runtime as cr
+    from conxa_compile.running import computer_runtime as cr
 
     app, _ = _app(monkeypatch, tmp_path, [])
     app._ask_running_ai = lambda *a: pytest.fail("no model in the guided list")

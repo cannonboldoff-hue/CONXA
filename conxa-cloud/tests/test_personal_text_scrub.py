@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from conxa_compile.compiler.selector_filters import drop_personal_target_text
-from conxa_compile.skill_package_builder import _assert_no_account_text
+from conxa_compile.packaging.skill_package_builder import _assert_no_account_text
 
 TITLE = "Inbox (274) - someone@example.com - Gmail"
 

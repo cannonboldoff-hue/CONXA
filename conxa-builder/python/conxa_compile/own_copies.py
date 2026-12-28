@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from conxa_compile import computer_runtime as cr
+from conxa_compile.running import computer_runtime as cr
 from conxa_compile import conxa_runtime
 
 
