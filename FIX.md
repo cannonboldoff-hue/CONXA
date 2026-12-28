@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Practice jobs in Chat work without the internet — 2026-12-28**
+Asking for a practice job by name still contacted Conxa's servers, so it failed when you were offline or signed out. It no longer does. Practice now stays on your computer, as promised.
+— 2026-12-28
+
 **Going back, re-recording and next-year dates work properly — 2026-12-28**
 Going back to a question twice could lose part of the old conversation, and recording an approved workflow again did not start a new version. A schedule asked for in January while it is still December asked you for the day again. All three are fixed, so your history is kept and your date is understood.
 — 2026-12-28

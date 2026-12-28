@@ -442,16 +442,18 @@ class MyWorkflowsMixin:
             raise _CommandError("empty", "Type what you want to do.")
         # Written before anything is asked: Conxa closed while the AI thinks must not lose what was typed (BUG-55).
         answered = self._save_run_turn(payload.get("chat_id"), message)
-        goes_to = self._chat_goes_to()
         flows = cr.installed_workflows(cr.home() / ".conxa")
-        if not flows:
-            answered({"tool": "list"})
-            return {"reply": {"tool": "list"}, "goes_to": goes_to}
         # A practice workflow named in the message is answered by code: no model is asked about it, and it is never part
         # of what the model is sent about any other message.
         real = [f for f in flows if f["workspace_id"] != practice.WORKSPACE]
         said = run_chat.match_name(message, flows, running=True)
-        if said is not None and flows[said]["workspace_id"] == practice.WORKSPACE:
+        named_practice = said is not None and flows[said]["workspace_id"] == practice.WORKSPACE
+        # Saying which AI chat uses asks the cloud, so a turn that asks no AI does not (practice works offline).
+        goes_to = "this computer" if flows and (named_practice or not real) else self._chat_goes_to()
+        if not flows:
+            answered({"tool": "list"})
+            return {"reply": {"tool": "list"}, "goes_to": goes_to}
+        if named_practice:
             values = (practice.flows().get(flows[said]["skill"]) or {}).get("values") or {}
             reply = run_chat.read({"tool": "run", "workflow": said + 1, "inputs": values}, flows)
             reply["overrode"] = True   # the person presses Run now themselves

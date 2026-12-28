@@ -251,6 +251,7 @@ def test_naming_a_practice_workflow_in_chat_asks_no_model_and_sends_no_audit_lin
 
     monkeypatch.setattr(backend, "_ask_running_ai", boom)
     monkeypatch.setattr(backend, "_audit", boom)
+    monkeypatch.setattr(backend, "_cloud_json", boom)   # not even to ask which AI chat uses
     reply = backend.cmd_run_chat({"message": "Run Monthly report and invoice"}, "r1")["reply"]
     assert reply["tool"] == "run" and reply["overrode"] is True
     assert reply["inputs"] == {"discount_code": "SAVE10"} and reply["missing"] == []
