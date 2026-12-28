@@ -136,7 +136,7 @@ class Settings(BaseSettings):
     # only during genuine provider rate-limiting.
     llm_anchor_vision_max_concurrent_steps: int = 4
     # Waves beyond this many retries give up prefetching the remaining steps —
-    # generate_anchors_for_step_or_raise's own per-step call (source of truth)
+    # the per-step vision call (source of truth)
     # still gets a real attempt for whatever's left uncached.
     llm_anchor_vision_max_wave_retries: int = 3
     # When a vision anchor call exhausts every provider (after the router's cooldown wait),

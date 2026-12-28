@@ -48,7 +48,7 @@ No provider or model is named in code. Each pool's address, keys, model and fall
 **Reliability:**
 - **Admission:** `llm_proxy_max_concurrent_per_workspace` (4) caps in-flight proxy calls per workspace; excess gets `429 workspace_concurrency_limit` with `Retry-After`, so one tenant's burst can't drain the shared pool.
 - **Client retry:** 502/503/504 or that 429 retry twice (1 s, 4 s + jitter, honoring `Retry-After`), then raise `ProxyUnavailable` (a `CloudUnreachable`). `None` means only a genuinely empty answer. Primary-path callers let it abort; optional callers degrade.
-- **Vision anchors ahead of time:** `prefetch_vision_anchors_parallel` (`llm/anchor_vision_llm.py`) asks for the screenshots' anchors at the same time to warm the cache. Best-effort. The vision body limit is `llm_vision_proxy_max_bytes`.
+- **Vision body limit:** it is `llm_vision_proxy_max_bytes`.
 - **Compile-credit refund:** `POST /api/v1/usage/compile/refund` (`refund_compile_credit`) refunds a committed credit on infra-class aborts only (`CloudUnreachable`/`ProxyUnavailable`, or `VisionAnchorGenerationError` with `vision_llm_request_failed`). Content failures aren't refunded.
 - **Vision fallback on exhaustion:** the `vision_fallback_on_exhaustion` entitlement (below) decides whether a step degrades to keyword anchors instead of stopping the compile when the vision pool is exhausted. Fetched per compile and applied locally (`backend.py::_apply_vision_fallback_entitlement`); `SKILL_VISION_ANCHOR_FALLBACK_ON_EXHAUSTION` is the offline fallback.
 

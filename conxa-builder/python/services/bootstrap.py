@@ -245,6 +245,36 @@ def apply_dep_update(
         raise
 
 
+def rollback_dep(dep_name: str) -> bool:
+    """Restore the previous version of a dep from its .prev dir.
+
+    Returns True if a rollback was available and applied, False otherwise.
+    Updates installed.json so the next startup reflects the reverted version.
+    """
+    installed = load_installed()
+    current_ver = installed.get(dep_name, {}).get("version", "")
+    dep_dir = _deps_dir() / dep_name
+    prev_dir = dep_dir / f"{current_ver}.prev" if current_ver else None
+
+    if not prev_dir or not prev_dir.exists():
+        # Try any .prev directory as a last resort
+        prev_candidates = list(dep_dir.glob("*.prev")) if dep_dir.is_dir() else []
+        if not prev_candidates:
+            return False
+        prev_dir = prev_candidates[0]
+
+    prev_version = prev_dir.name.removesuffix(".prev")
+    current_dir = dep_dir / current_ver if current_ver else None
+    if current_dir and current_dir.exists():
+        shutil.rmtree(current_dir, ignore_errors=True)
+    prev_dir.rename(dep_dir / prev_version)
+
+    installed[dep_name] = {"version": prev_version}
+    save_installed(installed)
+    _configure_dep_env(dep_name, dep_dir / prev_version)
+    return True
+
+
 def chromium_dir() -> Path:
     """Managed Playwright browsers directory for frozen builds (~/.conxa/deps/chromium)."""
     return _deps_dir() / "chromium"

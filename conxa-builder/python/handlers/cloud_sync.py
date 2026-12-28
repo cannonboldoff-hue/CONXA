@@ -242,12 +242,12 @@ class CloudSyncMixin:
         from conxa_core.storage.workflow_store import list_workflows
 
         try:
-            reply = self.cmd_my_submissions({}, "")
+            reply = self._cloud_json("/api/v1/me/submissions")
         except Exception:  # noqa: BLE001 -- a release lookup must never fail a sync; the last known state stays
             return
         workflows = list_workflows()
         local = [(wf.id, getattr(wf, "slug", "") or "") for wf in workflows]
-        before = release_state._read() if release_state._path().exists() else None   # the first look only remembers
+        before = release_state.read_ids(release_state._path()) if release_state._path().exists() else None   # the first look only remembers
         now = release_state.from_submissions(reply, local)
         release_state.replace(now)
         if before is not None and getattr(self, "_notify", None):
