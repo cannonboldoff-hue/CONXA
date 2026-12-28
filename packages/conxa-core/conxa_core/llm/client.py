@@ -933,7 +933,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
         ]
     if task == "agent_span":
         # Engine v2 C4: the Build Studio sandbox's stand-in for an MCP agent carrying out an agent_span, one
-        # action per call (handlers/workflows.py::_answer_agent_span). user_text already carries the goal, the
+        # action per call (handlers/test_run.py::_answer_agent_span). user_text already carries the goal, the
         # workflow context, the allowed actions, the numbered elements and (for a question span) the answer schema.
         image_b64 = str(payload.get("image_base64") or "")
         mime = str(payload.get("image_mime") or "image/jpeg")
@@ -981,7 +981,7 @@ def _openai_messages_for_task(task: str, payload: dict[str, Any]) -> list[dict[s
         # VISION_TASKS above — the text-model route is tried first (multimodal providers accept
         # the image on either route; only the *model selected* differs), with a caller-side
         # fallback to route_vision on a provider rejection (see
-        # handlers/workflows.py::_answer_popup_choice). user_text already carries the prompt, the
+        # handlers/test_run.py::_answer_popup_choice). user_text already carries the prompt, the
         # runtime's live-DOM inventory text, and the output_schema — assembled once, not
         # duplicated in the system prompt.
         image_b64 = str(payload.get("image_base64") or "")

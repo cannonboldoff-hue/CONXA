@@ -303,7 +303,7 @@ def build_evidence_bundle(
     `run_id` is optional — omitted, the bundle is compile-side only (still useful for the
     non-failure copilot cases: "give me a better assertion", "why is this step here"). When
     omitted, falls back to the owning Workflow's `last_test_run_id` (persisted by
-    handlers/workflows.py::cmd_test_workflow, stage a2) so the copilot can still discuss the
+    handlers/test_run.py::cmd_test_workflow, stage a2) so the copilot can still discuss the
     most recent failure without the caller having to know its run id.
 
     `detail` (BUILD-26 stage g): `"full"` (default, unchanged) keeps every non-conversational

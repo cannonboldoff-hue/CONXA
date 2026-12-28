@@ -310,7 +310,7 @@ refusals before a span starts are `agent_span_inside_loop`, `_no_agent`, `_limit
 Telemetry: `span_start`, `span_action`, `span_done`. A span inside a `for_each` fails closed, as before
 (the old `ai_review` loop placement is not carried over; see TODO.md).
 
-**Studio test.** With "let AI answer" on, `handlers/workflows.py::_answer_agent_span` stands in for the agent through
+**Studio test.** With "let AI answer" on, `handlers/test_run.py::_answer_agent_span` stands in for the agent through
 the metered proxy (task `agent_span`); `check_span_answer` holds each answer to what the runtime accepts, counts
 refusals in the model ledger, and drops any `user_confirmed` the model sets. A confirm-only question goes to a person
 (`_review_hook`; a yes also releases the test guard in the same resume), and so does a `needs_user_confirmation`

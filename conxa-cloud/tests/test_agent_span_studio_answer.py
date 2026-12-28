@@ -1,4 +1,4 @@
-"""The Build Studio sandbox's stand-in answerers (handlers/workflows.py's cmd_test_workflow park/resume loop).
+"""The Build Studio sandbox's stand-in answerers (handlers/test_run.py's cmd_test_workflow park/resume loop).
 
 No MCP agent is present in a Studio test run, so Studio answers an agent span (and a popup nobody taught the
 workflow) itself through the metered cloud proxy. Covers the pure helpers the loop is built from (context

@@ -42,16 +42,17 @@ Every command is a method `cmd_<name>` on a mixin in `python/handlers/`. The cod
 | `session.py` | App health, first-run downloads (`bootstrap`, `deps_*`), Clerk sign-in (§5.2), company AI test, raw start/stop of a recording, file picker and page dialog answers |
 | `legal.py` | Terms and privacy acceptance (§5.2) |
 | `conversation.py` | Chats, conversation threads, lifecycle reads, confirm cards (`card_action`, `flow_do_action`) (§7.4a) |
-| `understand_flow.py`, `workflow_flow.py`, `compile_flow.py`, `test_flow.py` | The build path, step by step: `flow_begin` → sign-in → record → understand → `flow_compile` → `flow_test_run` → `flow_approve`. Approve signs off and submits; there is no publish step |
-| `compile.py`, `visual.py` | `run_pipeline`, `compile`, recompiles after an edit |
-| `workflows.py` | Create, rename, regroup, pin, archive, delete; name check; build and publish the package; versions and diffs |
+| `understand_flow.py`, `workflow_flow.py`, `compile_flow.py`, `question_flow.py`, `answer_flow.py`, `test_flow.py`, `approve_flow.py`, `autofix_flow.py` | The build path, step by step: `flow_begin` → sign-in → record → understand → `flow_compile` → `flow_test_run` → `flow_approve`. Approve signs off and submits; there is no publish step |
+| `compile.py` | `compile`, recompiles after an edit |
+| `workflows.py`, `publishing.py`, `test_run.py` | Create, rename, regroup, pin, archive, delete and name check; build and publish the package, its versions; one test run |
 | `workflow_editor.py` | Every Human Edit change: steps, branches, inputs, popup policy, undo/redo, sign-off |
 | `copilot.py` | Chat edits proposed as accept/reject changes (§7.4) |
 | `groups.py`, `group_sign_in.py` | Groups, their apps and per-app sign-in (§5.3) |
-| `my_workflows.py` | Running: installed workflows, run chat, lists, schedules, attached files, AI-fix submit, practice install (§13) |
+| `my_workflows.py`, `run_chat_flow.py`, `lists_schedules.py` | Running: installed workflows, run chat, lists, schedules, attached files, AI-fix submit, practice install (§13) |
 | `cloud_sync.py`, `notifications.py` | Workspace sync, own access and usage, bug reports, the bell |
 | `app_graph.py` | App maps (§11.5) |
 | `skill_packages.py`, `runs.py` | Compiled workflow documents, metrics, failure evidence |
+| `ai_calls.py`, `cloud_calls.py`, `pack_upload.py` | No commands: which AI a job uses, calls to the cloud and compile credits, sending a pack to the cloud |
 
 ## 2.2a Two-tab shell (2026-12, technical track)
 
