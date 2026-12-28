@@ -2,13 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import {
-  acceptForEachSuggestion,
-  confirmOptionalInterstitial,
-  errorMessage,
-  fetchWorkflow,
-  rejectForEachSuggestion,
-} from '@/api/workflowApi'
+import { acceptForEachSuggestion, rejectForEachSuggestion } from '@/api/copilotApi'
+import { confirmOptionalInterstitial, errorMessage, fetchWorkflow } from '@/api/workflowApi'
 import { CmdError } from '@/lib/ipc'
 import type { ThreadItem } from '@/lib/thread'
 import { useThreadStore } from '@/store/threadStore'
