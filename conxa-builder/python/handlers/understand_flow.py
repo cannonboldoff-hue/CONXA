@@ -639,8 +639,6 @@ def _fill_description(workflow_id: str) -> None:
 def name_chosen(text: str, session_id: str) -> str:
     """A value the person said changes each run is not this workflow's fixed subject: name it by its input. That is the
     whole clicked label, or the part of it that was typed to find it ("the Accounting article")."""
-    import re
-
     from conxa_compile.conversation import decisions
     from conxa_core.config import settings
     from conxa_core.storage.session_events import read_session_events
@@ -659,7 +657,7 @@ def name_chosen(text: str, session_id: str) -> str:
             said = lambda m, name=name: "the chosen" if (m[1] or "").strip().lower() == name.split()[0].lower() \
                 else f"the chosen {name}"  # noqa: E731
             text = re.sub(r"(?:\bthe\s+)?(?<!\w)" + re.escape(lit) + r"(?!\w)(?=(\s+\w+)?)",
-                          lambda m: said(m), text, flags=re.I)
+                          lambda m, said=said: said(m), text, flags=re.I)
     return text
 
 
