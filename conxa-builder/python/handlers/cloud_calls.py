@@ -113,7 +113,7 @@ class CloudCallsMixin:
             "trial_expired": "The 30-day free trial has ended. Upgrade to keep building.",
             "entitlements_unavailable": "Cloud entitlements are unavailable, so quota-gated actions are blocked.",
             "invalid_usage_class": "Invalid LLM usage class.",
-            "legal_version_mismatch": "The Terms and Privacy Policy changed while you were reading them. Reopen Build Studio to see the current version.",
+            "legal_version_mismatch": "The Terms and Privacy Policy changed while you were reading them. Reopen Conxa to see the current version.",
             "legal_acceptance_required": "Accept the Conxa Terms and Privacy Policy to continue.",
             "account_revoked": "Your access was removed. Ask your workspace admin.",
             "builder_seat_required": "You can't build workflows here. Ask your admin.",
@@ -121,7 +121,7 @@ class CloudCallsMixin:
             "group_deleted": "Your admin removed this group.",
             "skill_slug_taken": "Another workflow already uses this name. Rename this one and send it again.",
             "ai_user_limit_exceeded": "You've reached your personal AI limit for this month. Ask your admin.",
-            "ai_channel_limit_exceeded": "The company's AI limit for Build Studio is used up for this month. Ask your admin.",
+            "ai_channel_limit_exceeded": "The company's AI limit for Conxa is used up for this month. Ask your admin.",
         }
         return messages.get(code, code)
 

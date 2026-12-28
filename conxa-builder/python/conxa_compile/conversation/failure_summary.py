@@ -11,7 +11,7 @@ import re
 
 # Same causes the old test panel mapped (renderer WorkflowTests.tsx), first match wins.
 _PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"Executable doesn't exist", re.I), "The test browser isn’t installed. Restarting Build Studio should install it."),
+    (re.compile(r"Executable doesn't exist", re.I), "The test browser isn’t installed. Restarting Conxa should install it."),
     # The runtime's own sentence (errors.js) or Playwright's raw one: the tab or the whole test browser was closed (WF-15).
     (re.compile(r"browser tab closed before the step finished|Target (page|closed)|has been closed", re.I),
      "The test browser closed while this step was running. Run the test again."),
@@ -39,9 +39,9 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"navigation_error|Page\.goto", re.I),
      "That start page can’t be reached. Check the address and your internet connection."),
     (re.compile(r"minimized or hidden", re.I),
-     "The window showing the test browser is minimized or hidden, so the step could not be trusted. Bring Build Studio’s window back, then run the test again."),
+     "The window showing the test browser is minimized or hidden, so the step could not be trusted. Bring Conxa’s window back, then run the test again."),
     (re.compile(r"not showing the page at its normal size", re.I),
-     "The test browser isn’t showing the page at its normal size, so the step could not be trusted. If Build Studio’s window is minimized, bring it back, then run the test again."),
+     "The test browser isn’t showing the page at its normal size, so the step could not be trusted. If Conxa’s window is minimized, bring it back, then run the test again."),
     (re.compile(r"comes straight after a part the AI agent does on its own", re.I),
      "A step that can’t be undone comes straight after a part the AI agent does on its own, so the test stopped before anything ran. Put a normal step between them."),
     (re.compile(r"uses the AI agent more than \d+ times in one run", re.I),

@@ -807,7 +807,7 @@ class TestRunMixin:
         runtime_dir = resolve_runtime_dir()
         if runtime_dir is None:
             message = (
-                "Conxa runtime not found. Run dependency bootstrap so Build Studio downloads it."
+                "Conxa runtime not found. Run dependency bootstrap so Conxa downloads it."
                 if is_frozen
                 else "Local dev runtime not built yet. Run scripts\\build-runtime-local.ps1 first "
                 "(writes into deps\\conxa-runtime\\, same place a download would)."
@@ -871,7 +871,7 @@ class TestRunMixin:
 
             if not (conxa_dir / "conxa-app" / "current" / "server.js").is_file():
                 message = (
-                    "Conxa app layer not found. Run dependency bootstrap so Build Studio downloads it."
+                    "Conxa app layer not found. Run dependency bootstrap so Conxa downloads it."
                     if is_frozen
                     else "Local dev app layer not built yet. Run scripts\\build-app-local.ps1 first "
                     "(writes into deps\\conxa-app\\, same place a download would)."

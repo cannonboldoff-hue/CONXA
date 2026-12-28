@@ -604,7 +604,7 @@ class SessionMixin:
             )
             if payload.get("adopt_run_id") and not sess.embedded:
                 _recorder_registry.pop(sess.session_id)
-                raise _CommandError("panel_required", "Re-recording from a step needs Build Studio's browser panel.")
+                raise _CommandError("panel_required", "Re-recording from a step needs Conxa's browser panel.")
             # Fires from the recorder's Playwright driver thread whenever a "Choose File"
             # click would otherwise open the native OS picker — see
             # RecordingSession._on_file_chooser. No req_id: this isn't a reply to any
