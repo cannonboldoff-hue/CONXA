@@ -20,6 +20,7 @@ _LOCK = threading.Lock()
 _SIGN_IN_OPEN = threading.Event()
 # Set while the check for new workflows holds the lock. It ends by itself, so a run started meanwhile waits for it (PG-06).
 _CHECKING = threading.Event()
+_CHECK_PROBLEM = ""  # what the last check could not do, for a second one that waited for it
 # The one run waiting for that check, by log id. Whoever pops it decides: the run starts it, or Stop ends it.
 _WAITING: dict[str, bool] = {}
 _WAIT_TURN = threading.Lock()
@@ -93,12 +94,20 @@ class MyWorkflowsMixin:
         from conxa_compile import notices, own_copies
         from conxa_compile.practice import installed as practice
 
+        global _CHECK_PROBLEM
         problem = ""
+        waited = False
         try:
             conxa_dir = cr.home() / ".conxa"
             if payload.get("refresh") and not _LOCK.acquire(blocking=False):
-                problem = "Conxa is busy with a run right now. Press Sync again when it finishes."   # never a silent skip (UX-03)
+                if _CHECKING.is_set():   # asked twice: the check under way answers both, the first one can take a minute
+                    while _CHECKING.is_set():
+                        time.sleep(0.05)
+                    problem, waited = _CHECK_PROBLEM, True
+                else:
+                    problem = _busy("Conxa is busy with a run right now. Press Sync again when it finishes.")   # never a silent skip (UX-03)
             elif payload.get("refresh"):
+                _CHECK_PROBLEM = "Your workflows could not be checked. Try again."   # unless it gets to its end
                 _CHECKING.set()
                 try:
                     conxa_dir, data_dir = cr.prepare()
@@ -111,6 +120,10 @@ class MyWorkflowsMixin:
                     cr.download(conxa_dir, data_dir)
                     if (data_dir / "scheduler").is_dir():
                         cr.start_scheduler(conxa_dir, data_dir)
+                    _CHECK_PROBLEM = problem
+                except cr.ComputerRuntimeError as exc:
+                    _CHECK_PROBLEM = str(exc)
+                    raise
                 finally:
                     _LOCK.release()     # before the flag: a waiting run must not see a held lock and no check
                     _CHECKING.clear()
@@ -119,7 +132,8 @@ class MyWorkflowsMixin:
         flows = cr.installed_workflows(conxa_dir)
         # An empty list after a failed sync is not "everything was taken away". Before the first download there is nothing
         # to compare with: remembering that list would ring for every workflow the download brings.
-        if not problem and (payload.get("refresh") or notices.seen_before()):
+        # The check that was waited for rings for its own news.
+        if not problem and not waited and (payload.get("refresh") or notices.seen_before()):
             mine = own_copies.skills()  # your own approval is not news
             self._note_arrivals([f for f in flows if f["skill"] not in mine and f["workspace_id"] != practice.WORKSPACE])
         return {"workflows": flows, "problem": problem}

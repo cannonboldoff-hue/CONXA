@@ -3,13 +3,13 @@ import { Loader2 } from 'lucide-react'
 import { cmd } from '@/lib/ipc'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { APPS_KEY, WORDS, appKey, checkApplications, markSignedIn, useApplicationsStore, type Data, type Row, type App } from '@/store/applicationsStore'
+import { WORDS, appKey, applicationsQuery, checkApplications, markSignedIn, useApplicationsStore, type Row, type App } from '@/store/applicationsStore'
 
 /** The apps your workflows work in. Check tries the saved sign-in on the real site, one app or a whole group; Sign in opens the browser. */
 export function MyApplicationsPage() {
   const qc = useQueryClient()
   // Opening the page only lists the apps; Check is what asks the engine, and Conxa checks every app once when it starts.
-  const q = useQuery({ queryKey: APPS_KEY, queryFn: () => cmd<Data>('my_applications', {}), retry: false, staleTime: Infinity })
+  const q = useQuery({ ...applicationsQuery(qc), retry: false })
   const checking = useApplicationsStore((s) => s.checking)
   const failed = useApplicationsStore((s) => s.failed)
   // Opens the browser panel on this app's sign-in page; the sign-in is saved when it works.

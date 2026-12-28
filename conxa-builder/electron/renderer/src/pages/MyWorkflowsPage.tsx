@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { myWorkflows, openGuide, openRunChat } from '@/api/myWorkflowsApi'
+import { downloadWorkflows, myWorkflows, openGuide, openRunChat } from '@/api/myWorkflowsApi'
 import { errorMessage } from '@/api/workflowApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -44,7 +44,8 @@ export function useOpenGuide() {
 /** What the admin shared with this person. Each row: Schedule, Run from list and Run, each opening the workflow's chat. */
 export function MyWorkflowsPage() {
   // Opening the page checks for new workflows, which can take minutes; the list on this computer shows meanwhile (PG-06).
-  const listQ = useQuery({ queryKey: KEY, queryFn: () => myWorkflows(true), staleTime: 5 * 60_000, retry: false })
+  const qc = useQueryClient()
+  const listQ = useQuery({ queryKey: KEY, queryFn: () => downloadWorkflows(qc), staleTime: 5 * 60_000, retry: false })
   const hereQ = useQuery({ queryKey: ['my-workflows-here'], queryFn: () => myWorkflows(false), enabled: !listQ.data, gcTime: 0, retry: false })
   const [q, setQ] = useState('')
   const runInChat = useRunInChat()
@@ -71,8 +72,9 @@ export function MyWorkflowsPage() {
         <Input aria-label="Search your workflows" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       )}
       {busy && !workflows.length ? (
-        <div className="space-y-2" aria-hidden>
-          {[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-[8px] bg-white/[0.05]" />)}
+        <div className="space-y-2">
+          <p role="status" className="text-sm text-[#8e8e8e]">Getting your workflows… The first time can take a minute.</p>
+          {[0, 1, 2].map((i) => <div key={i} aria-hidden className="h-12 animate-pulse rounded-[8px] bg-white/[0.05]" />)}
         </div>
       ) : !workflows.length ? (
         <p className="text-sm text-[#8e8e8e]">Nothing has been shared with you yet. Your admin decides what appears here.</p>

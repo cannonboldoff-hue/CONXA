@@ -1,6 +1,8 @@
 import type { RunLine } from '@/lib/runLog'
 import type { ThreadItem } from '@/lib/thread'
+import type { QueryClient } from '@tanstack/react-query'
 import { cmd } from '@/lib/ipc'
+import { APPS_KEY } from '@/store/applicationsStore'
 
 export type MyWorkflowInput = { name: string; label?: string; optional?: boolean; sensitive?: boolean; enum?: string[]; date_order?: 'DMY' | 'MDY' | 'YMD' }
 export type MyWorkflow = {
@@ -17,6 +19,13 @@ export type MyWorkflow = {
 export type MyWorkflows = { workflows: MyWorkflow[]; problem: string }
 
 export const myWorkflows = (refresh: boolean) => cmd<MyWorkflows>('my_workflows', { refresh })
+
+/** Fetch what the admin shared. A new workflow can bring apps to sign in to, so My applications is read again too. */
+export async function downloadWorkflows(qc: QueryClient): Promise<MyWorkflows> {
+  const got = await myWorkflows(true)
+  void qc.invalidateQueries({ queryKey: APPS_KEY })
+  return got
+}
 
 export type RunChoice = { id: string; label: string; role?: string }
 export type PopupField = { label: string; kind: string }

@@ -239,6 +239,7 @@ async function open(o) {
 
     /** Pick up tabs opened since the last call. Cheap; called on every sample. */
     refresh() {
+      if (state.closed) return; // still read for words after closing (result_probes.watchForWords): never listen again
       let i = watched.size;
       for (const p of livePages()) {
         if (watched.has(p)) continue;

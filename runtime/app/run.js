@@ -55,12 +55,12 @@ const {
   COMPLETION_START_GRACE_MS,
 } = require("./run_config");
 const { waitForSettle } = require("./settle");
-const { waitForCompletion, captureCompletionBaseline, completionMessage } = require("./completion");
+const { waitForCompletion, captureCompletionBaseline, completionMessage, DEADLINE_MARGIN_MS } = require("./completion");
 const proof = require("./proof");
 const evidence = require("./evidence");
 const effectProbes = require("./effect_probes");
 const { freshLook } = require("./fresh_look");
-const { runLooks, wantedIdentity, wantedValue, readBlocks, hasTypedWords } = require("./result_probes");
+const { runLooks, watchForWords, wantedIdentity, wantedValue, readBlocks, hasTypedWords } = require("./result_probes");
 const { isNonIdempotent, asArray, asObject } = require("./step_utils");
 const { checkRetryBudget: _checkRetryBudget, clearRetryBudget } = require("./retry_budget");
 const {
@@ -785,11 +785,13 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   const looks = effect && notebook
     ? await runLooks(effect, { notebook, steps: ctx.steps, inputs: state.inputs, registry: ctx.tabs, resolve: resolveStep })
     : null;
-  if (effect) {
+  const askEffect = () => {
     const onPage = state.prevPage || ctx.tabs && ctx.tabs.pages && ctx.tabs.pages.get("tab_0");
-    checks.push(...effectProbes.evaluateChecks(effect, { notebook, gate, filesChosen, fresh, looks, signals: appSignals(ctx, onPage),
-      signedOut: !!onPage && landedAsRecorded(step, onPage) }));
-  }
+    return effectProbes.evaluateChecks(effect, { notebook, gate, filesChosen, fresh, looks, signals: appSignals(ctx, onPage),
+      signedOut: !!onPage && landedAsRecorded(step, onPage) });
+  };
+  const effectAt = checks.length;
+  if (effect) checks.push(...askEffect());
 
   const file = notebook && notebook.fileStep;
   if (file) checks.push({ id: FILE_SAVED, rung: "result_exists", witness: "filesystem", role: "support", answer: "cant_tell" });
@@ -799,13 +801,38 @@ async function proveStep(ctx, state, step, i, { verify = null, gate = null, reco
   const quorum = effect && effect.quorum
     ? { witnesses: effect.checks.some(effectProbes.hasBasis) ? effect.quorum.witnesses : 1, identityRequired: !!effect.quorum.identity_required }
     : undefined;
-  let j = proof.judge(checks, { requiredRung: required, quorum });
-  // "Still working" waits for the next step to take over. After the plan's last step nothing does: the work was never
-  // seen to finish (or its checks were never read), so it is "couldn't confirm", never a pass.
-  if (j.verdict === "still_working" && step === ctx.lastStep) j = { verdict: "couldnt_confirm", rung: j.rung };
+  const decide = () => {
+    const v = proof.judge(checks, { requiredRung: required, quorum });
+    // "Still working" waits for the next step to take over. After the plan's last step nothing does: the work was never
+    // seen to finish (or its checks were never read), so it is "couldn't confirm", never a pass.
+    return v.verdict === "still_working" && step === ctx.lastStep ? { verdict: "couldnt_confirm", rung: v.rung } : v;
+  };
+  let j = decide();
   const onUnverified = step.validation && step.validation.effect && step.validation.effect.on
     && String(step.validation.effect.on.unverified || "").startsWith("handover") ? "handover" : "fail";
-  const move = proof.nextMove(j.verdict, { idempotent: proof.safeToRepeat(step), attended: !ctx.scheduled, onUnverified });
+  const nextMove = () => proof.nextMove(j.verdict, { idempotent: proof.safeToRepeat(step), attended: !ctx.scheduled, onUnverified });
+  // About to stop because the words the recording saw are not there yet. The completion wait can end long before them: an
+  // app that sends everything to one address (Salesforce) makes the save look like its own background traffic, so nothing
+  // holds that wait. Keep looking; the action is never done again. A file the next step saves proves this one without it.
+  if (j.verdict === "couldnt_confirm" && nextMove().do !== "continue" && !file && effect && notebook) {
+    const t0 = Date.now();
+    const looked = await watchForWords(effect, notebook, {
+      looks,
+      // Only the words and a failure are asked again, never what else the page does in these seconds.
+      until: () => {
+        askEffect().forEach((c, n) => { if (c.observed || c.role === "veto") checks[effectAt + n] = c; });
+        j = decide();
+        return j.verdict !== "couldnt_confirm";
+      },
+      stop: () => !!(ctx.cancelCheck && ctx.cancelCheck()) || !!(ctx.dialogQueue && ctx.dialogQueue.length)
+        || !!(ctx.deadlineAt && Date.now() >= ctx.deadlineAt - DEADLINE_MARGIN_MS),
+    });
+    if (looked) appendRecoveryEvent({ event: "watched_for_words", waited_ms: Date.now() - t0, verdict: j.verdict });
+    if (looked && j.verdict === "couldnt_confirm" && ctx.cancelCheck && ctx.cancelCheck()) {
+      throw Object.assign(new Error("Execution cancelled"), { cancelled: true, completionGate: true });
+    }
+  }
+  const move = nextMove();
 
   const leftOpen = leftOpenRecord(effect, gate && gate.leftOpen);
   if (leftOpen) {

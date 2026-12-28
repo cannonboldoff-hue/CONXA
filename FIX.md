@@ -2,6 +2,18 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**A saved lead is no longer reported as "did not finish" — 2026-12-29**
+Salesforce saved the lead, but Conxa sometimes stopped looking before "Lead was created" appeared, and marked the row as failed. Someone could then have entered the same lead twice. Conxa now keeps looking for up to 10 more seconds before it gives up, and it never presses Save a second time. This was checked on a stand-in page, not yet on a real Salesforce list.
+— 2026-12-29
+
+**My applications shows a new person what to sign in to — 2026-12-29**
+A new staff person was told that none of their workflows needs a sign-in, even after pressing Sync now. The page now updates whenever workflows are downloaded, and it still remembers the sign-ins it already knew about.
+— 2026-12-29
+
+**The first sign-in no longer looks broken — 2026-12-29**
+A new person saw empty grey rows for about a minute, and pressing Sync now said Conxa was busy with a run when nothing was running. The page now says it is getting your workflows, and Sync now waits for the download already under way. The first download itself is not faster.
+— 2026-12-29
+
 **Signing in to Salesforce is no longer recorded as part of the task — 2026-12-28**
 Salesforce asks for your email, password and emailed code on three separate pages, and Conxa did not see that as signing in. It kept those steps in the workflow and did not save your sign-in. Now it leaves them out, saves the sign-in for next time, and tells you if it ever has to keep such steps. This was checked on your saved recordings, not yet in a new one.
 — 2026-12-28

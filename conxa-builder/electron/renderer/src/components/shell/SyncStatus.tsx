@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
-import { myWorkflows } from '@/api/myWorkflowsApi'
+import { downloadWorkflows } from '@/api/myWorkflowsApi'
 import { accessMe, syncNow, syncResolve, type SyncResult } from '@/api/accessApi'
 import { Button } from '@/components/ui/button'
 import { allowedModes, syncAgo } from '@/lib/shellMode'
@@ -70,7 +70,7 @@ export function SyncStatus({ compact = false }: { compact?: boolean }) {
     setProblem('')
     try {
       await run()
-      const got = await myWorkflows(true)
+      const got = await downloadWorkflows(queryClient)
       queryClient.setQueryData(['my-workflows'], got)
       setProblem(got.problem)
     } catch {

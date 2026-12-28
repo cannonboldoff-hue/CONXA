@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { QueryClient } from '@tanstack/react-query'
 import { cmd } from '@/lib/ipc'
+import { appKey, keepKnown } from '@/lib/applications'
 import { checkGroupAppAuth, fetchGroups, getGroupAuthStatus } from '@/api/groupsApi'
 
 export type AppState = 'signed_in' | 'unconfirmed' | 'expired' | 'missing' | 'unknown'
@@ -18,7 +19,17 @@ export const WORDS: Record<AppState, { text: string; tone: string }> = {
 }
 
 export const APPS_KEY = ['my-applications']
-export const appKey = (r: Row, a: App) => `${r.workspace_id}:${r.group_id}:${a.id}`
+export { appKey }
+
+/** The one way My applications is loaded, by the page and by the launch check. */
+export const applicationsQuery = (qc: QueryClient) => ({
+  queryKey: APPS_KEY,
+  queryFn: async () => {
+    const fresh = await cmd<Data>('my_applications', {})
+    return keepKnown(fresh, qc.getQueryData<Data>(APPS_KEY))
+  },
+  staleTime: Infinity,
+})
 
 /** Which apps are being tried on their real site right now, so every button and the launch check agree. */
 export const useApplicationsStore = create<{ checking: ReadonlySet<string>; failed: boolean }>(() => ({ checking: new Set(), failed: false }))
@@ -84,7 +95,7 @@ export function markSignedIn(qc: QueryClient, row: Row, app: App): void {
 }
 
 async function checkRunSignIns(qc: QueryClient): Promise<void> {
-  const d = await qc.fetchQuery({ queryKey: APPS_KEY, queryFn: () => cmd<Data>('my_applications', {}), staleTime: Infinity })
+  const d = await qc.fetchQuery(applicationsQuery(qc))
   await Promise.all(d.groups.map((g) => checkApplications(qc, g)))
 }
 

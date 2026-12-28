@@ -21,6 +21,7 @@ import type { CardProps } from '@/components/conversation/cards/ChangeAndDraftCa
 import type { StatusKind } from '@/lib/status'
 import { cn } from '@/lib/utils'
 import { tourActive, useTourStore } from '@/store/tourStore'
+import { APPS_KEY } from '@/store/applicationsStore'
 import { useBrowserStore } from '@/store/browserStore'
 import { SavedFile } from '@/components/myWorkflows/SavedFile'
 import { OutputsView } from '@/components/myWorkflows/RunOutputs'
@@ -55,6 +56,7 @@ function useAction(threadId: string) {
       qc.invalidateQueries({ queryKey: ['lifecycle', wf] })
       qc.invalidateQueries({ queryKey: ['lifecycles'] })
       qc.invalidateQueries({ queryKey: ['workflows'] })
+      void qc.invalidateQueries({ queryKey: APPS_KEY })   // and its apps are now this person's to sign in to
       qc.invalidateQueries({ queryKey: ['my-workflows'] })   // Approve puts the workflow on this computer: its list is 5 minutes stale otherwise (EZ-35)
     }
   }

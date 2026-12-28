@@ -164,4 +164,26 @@ async function runLooks(effect, ctx) {
   return out;
 }
 
-module.exports = { runLooks, urlStays, rowWithIdentity, valueEquals, typedWords, readBlocks, hasTypedWords, wantedValue, wantedIdentity, MIN_VALUE_CHARS };
+const WORDS_MAX_MS = 10000; // Salesforce showed "Lead was created" up to 5 s after the save
+
+/**
+ * Keep reading the page for the words a step's `new_text` checks expect: a success message can come seconds after the
+ * action. `until()` asks the step's checks again and ends the watch (the words came, or the app showed a failure);
+ * `stop()` ends it unanswered. Only reads. False when no check looks for words, so nothing was watched.
+ */
+async function watchForWords(effect, notebook, { looks, until, stop, maxMs = WORDS_MAX_MS, pollMs = 250 }) {
+  const wanted = (effect.checks || []).filter((c) => c && c.probe && c.probe.type === "new_text" && !isDead(c));
+  if (!wanted.length) return false;
+  const deadline = Date.now() + maxMs;
+  while (Date.now() < deadline && !stop()) {
+    await sleep(pollMs);
+    await notebook.sample().catch(() => null); // what is new on the page is kept by the notebook
+    for (const c of wanted) {
+      if (typedCheck(c) && looks && looks[c.id] && looks[c.id].answer === "no") looks[c.id] = await typedWords(c, { notebook }, { maxMs: 0 }).then((r) => (r.answer === "yes" ? r : looks[c.id]), () => looks[c.id]);
+    }
+    if (until()) break;
+  }
+  return true;
+}
+
+module.exports = { runLooks, watchForWords, urlStays, rowWithIdentity, valueEquals, typedWords, readBlocks, hasTypedWords, wantedValue, wantedIdentity, MIN_VALUE_CHARS };

@@ -434,6 +434,46 @@ def test_a_run_started_during_the_check_for_new_workflows_waits_for_it_and_then_
     assert order == ["checked", "run"] and held == [True] and not mw._LOCK.locked() and not mw._CHECKING.is_set()
 
 
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_second_check_waits_for_the_first_and_gets_its_answer(monkeypatch, tmp_path, fails):
+    """A new person pressed Sync during the first download and was told "Conxa is busy with a run", though none was running."""
+    from handlers import my_workflows as mw
+
+    app, checking, go, order = _app_with_a_slow_check(monkeypatch, tmp_path)
+    if fails:
+        def offline(*_a):
+            checking.set()
+            go.wait(10)
+            raise cr.ComputerRuntimeError("Check your connection.")
+        monkeypatch.setattr(cr, "download", offline)
+    monkeypatch.setattr(cr, "start_scheduler", lambda *a: True)
+    results = {}
+    first = threading.Thread(target=lambda: results.update(first=app.cmd_my_workflows({"refresh": True}, "1")))
+    second = threading.Thread(target=lambda: results.update(second=app.cmd_my_workflows({"refresh": True}, "2")))
+    first.start()
+    assert checking.wait(5)
+    second.start()
+    second.join(0.3)
+    assert second.is_alive(), "it waits"
+    go.set()
+    first.join(5)
+    second.join(5)
+    assert results["first"] == results["second"] and results["second"]["workflows"]
+    assert results["second"]["problem"] == ("Check your connection." if fails else "")
+    assert order == ([] if fails else ["checked"]) and not mw._LOCK.locked()
+
+
+def test_a_check_during_a_run_or_a_sign_in_says_which_one(monkeypatch, tmp_path):
+    from handlers import my_workflows as mw
+
+    app, _checking, _go, order = _app_with_a_slow_check(monkeypatch, tmp_path)
+    with mw._LOCK:
+        assert "busy with a run" in app.cmd_my_workflows({"refresh": True}, "1")["problem"]
+        monkeypatch.setattr(mw._SIGN_IN_OPEN, "is_set", lambda: True)
+        assert "sign in" in app.cmd_my_workflows({"refresh": True}, "2")["problem"]
+    assert order == []
+
+
 def test_a_second_run_is_still_refused_while_one_is_running(monkeypatch, tmp_path):
     from handlers import my_workflows as mw
     from handlers.protocol import _CommandError
