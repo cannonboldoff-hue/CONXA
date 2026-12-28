@@ -253,7 +253,7 @@ def tracking_drift_queue(
 
     Surfaces detected drift for manual review only — publishing a re-signed version is
     always an explicit admin action, never automatic. Drift detection is a "full"
-    ops_tier capability (Pro/Enterprise) — see docs/PRD.md §11's capability ladder.
+    ops_tier capability (Pro/Enterprise) — see docs/cost_model.md §2's capability ladder.
     """
     require_admin(principal)
     try:

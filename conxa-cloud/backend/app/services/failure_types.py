@@ -1,4 +1,4 @@
-"""Every failed run gets a kind (docs/Positioning-Local-First.md section 10). A code with no kind is
+"""Every failed run gets a kind (docs/archive/design/Positioning-Local-First.md section 10). A code with no kind is
 "unknown": the share of unknown failures is the work still to be turned into rules."""
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """The slot ledger: every clarifying question, from either generator, names the thing it settles.
 
-A question is an *unknown* about one slot of the finished workflow (docs/reports/Clarifying-Questions-
+A question is an *unknown* about one slot of the finished workflow (docs/archive/research/Clarifying-Questions-
 Architecture-Investigation.md, section 5). This module only labels and checks; it never asks and never edits.
 
 - ``annotate`` gives a question its ``facet`` (what kind of knowledge it fills) and ``slot`` (which part of

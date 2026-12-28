@@ -1,4 +1,4 @@
-"""The test set's scoreboard (docs/Positioning-Local-First.md section 9).
+"""The test set's scoreboard (docs/archive/design/Positioning-Local-First.md section 9).
 
     python -m conxa_compile.scoreboard testset.json [scores.jsonl]
 

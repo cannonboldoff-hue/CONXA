@@ -35,9 +35,9 @@ first anyway, because a warm account with a completed demo outranks all sixty-th
 | **Why it matters disproportionately** | A services firm implementing Odoo, Salesforce, ERP and CRM across banking, insurance, energy, aged care and government clients is not one customer — it is many enterprises reachable through one relationship, and they already know which processes break at client after client. |
 | **The sale** | *Not* their internal work (timesheets, invoicing, client reporting) — that is the demo. The sale is automating the same *shape* of cross-system process they already get paid to implement for clients. |
 | **Won when** | They resell it under their own name without us in the room (`docs/PRD.md` §6, Rung 3). |
-| **Blocker to clear first** | **Code signing.** External distribution is the entire point of this rung, and an unsigned `.exe` breaks it — a ~$200/yr certificate purchase with no engineering work left (`docs/Sales-Blockers.md` §2.5). |
+| **Blocker to clear first** | **Code signing.** External distribution is the entire point of this rung, and an unsigned `.exe` breaks it — a ~$200/yr certificate purchase with no engineering work left (`docs/archive/MDs/Sales-Blockers.md` §2.5). |
 | **Open question** | Horizon 3's operational intelligence assumes a workspace understands *its own* operations. In a reseller relationship the executions happen inside the clients' businesses, so who that intelligence belongs to is unresolved (`docs/PRD.md` §14.5). Changes nothing about what they buy today — **do not promise it yet.** |
-| **Next action** | The follow-up conversation. `docs/Sales-Blockers.md` is blunt that the ICP is still a hypothesis and only this conversation answers it — not more engineering. |
+| **Next action** | The follow-up conversation. `docs/archive/MDs/Sales-Blockers.md` is blunt that the ICP is still a hypothesis and only this conversation answers it — not more engineering. |
 
 **How Centelon relates to the list below.** It is a *different motion*, not a competing one, and the
 two feed each other: the Rung-2 pilots produce the proof points and the delivery playbook that make the

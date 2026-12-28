@@ -1,7 +1,7 @@
 # Conxa Current-State Assessment (Phase 1)
 
 **Author:** CTO / Principal Systems Architect review
-**Basis:** Actual code (`runtime/run.js`, `runtime/server.js`, `conxa_compile/`), `docs/TRD.md`, `docs/PRD.md`, `docs/Implementation-Plan.md`, and the research intelligence database (`research-analysis/`).
+**Basis:** Actual code (`runtime/run.js`, `runtime/server.js`, `conxa_compile/`), `docs/TRD.md`, `docs/PRD.md`, `docs/archive/design/Implementation-Plan.md`, and the research intelligence database (`research-analysis/`).
 **Method:** Every subsystem assessed against what the *code* does, not what the docs *claim*. Where they diverge, the divergence is the finding.
 
 ---

@@ -419,7 +419,7 @@ def test_running_ai_exhausts_shared_pool_gate(monkeypatch, tmp_path):
 
 def test_ops_tier_gates_dashboard_and_drift_by_plan(monkeypatch, tmp_path):
     """Free: no dashboard at all. Starter ("basic"): runs list yes, drift no.
-    Pro ("full"): everything. Mirrors the capability ladder in docs/PRD.md §11."""
+    Pro ("full"): everything. Mirrors the capability ladder in docs/cost_model.md §2."""
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
 

@@ -1,6 +1,6 @@
 # Easy cases, replayed by script (no AI)
 
-18 cases against the Conxa **dev** app: W1-W9 (workflows) and R1-R9 (recovery), as defined in `docs/17-CLOSE-EASY-THEN-MEDIUM-PLAYBOOK.md`. A pass here is a few tries per case, not a measured reliability number.
+18 cases against the Conxa **dev** app: W1-W9 (workflows) and R1-R9 (recovery), as defined in `docs/archive/testing-history/17-CLOSE-EASY-THEN-MEDIUM-PLAYBOOK.md`. A pass here is a few tries per case, not a measured reliability number.
 
 ## Run
 

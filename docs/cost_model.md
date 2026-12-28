@@ -1,7 +1,7 @@
 # Conxa Plans, Costs and Revenue
 
 **Last updated:** 2026-12-05
-**Status:** Proposal, built from [`Positioning-Local-First.md`](Positioning-Local-First.md). These plans are not yet in the code or on the website. Section 11 lists what must be built.
+**Status:** The plans, limits, add-ons and prices here are live in the code (`entitlements.PLAN_LIMITS`, `ADDON_TIERS`) and on the pricing page. Margins are estimates. Section 11 lists what is still open. Where it came from: [`Positioning-Local-First.md`](archive/design/Positioning-Local-First.md).
 **Previous version:** [`docs/archive/cost_model-2026-12-05.md`](archive/cost_model-2026-12-05.md)
 
 Costs are in USD, prices in INR before GST, at an indicative **₹83 = $1**. Figures marked *assumed* are not measured.
@@ -283,7 +283,7 @@ DeepSeek reads text and images, not video. Whether it can fix a failed run well 
 6. **Bill yearly where possible.** Automatic monthly charges above ₹15,000 may need the customer's approval each time in India; confirm with the payment provider.
 7. **Watch support.** It is the largest cost. Every failure turned into a rule lowers it. If a plan's reserve is not enough, raise that plan's price before cutting anything else.
 
-## 11. What must be built before selling
+## 11. What is still open before selling
 
 Found by reading the code and the settings files in the repository.
 
@@ -292,16 +292,11 @@ Found by reading the code and the settings files in the repository.
 | `.env.prod`: Trial and Team pools use DeepSeek, Business uses `claude-sonnet-5`, Enterprise can use any pool. The live server was not checked | DeepSeek on every plan |
 | Sign-in uses Clerk organizations, capped at 20 members without the add-on | Buy the add-on |
 | Server and database are on Render's free plan | Move to paid |
-| ~~Old plan names, prices and seat limits~~ Done 2026-12-07: billing, pricing page and public docs show these five plans (add-on prices still only on this page) | These plans and add-ons |
-| Limits count builder machines | Count every signed-in computer |
 | A monthly video-seconds limit per plan | Remove it; keep an alert for unusual use |
 | One combined AI allowance already covers building chat, fixes, AI steps and run chat | New amounts, shown as "AI credits" |
-| ~~Own AI can be set on any plan~~ Done: saving it needs Business or Enterprise (a downgraded company keeps what it already saved) | Business and Enterprise only |
 | Privacy policy says nothing about training; no consent, cleaning or training store | All four before any data is used |
-| No data privacy switch or ₹9,999 add-on | Billing for the add-on, and a switch the training step obeys |
-| ~~Runs happen on the computer with no plan check~~ Done 2026-12-07: the cloud sends the plan with sign-in and sync, the computer keeps it and refuses runs and schedules once the plan is off (`runtime/app/plan_gate.js`). The 7-day warning is not built | Check the plan, remember the paid-until date when offline, stop runs and schedules after it |
-| Changes arrive when the app starts or when asked | Background sync, computer list, bulk install |
-| AI fixing a failed run does not exist, and no local model is installed | LF-6 and LF-4 |
+| The privacy add-on is sold and shown as `data_privacy`, but nothing collects training data yet | The training step, if built, must obey it |
+| Runs and schedules stop once the plan is off (`plan_gate.js`), without a warning first | A 7-day warning |
 
 ## 12. Risks
 

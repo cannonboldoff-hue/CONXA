@@ -583,7 +583,7 @@ Do after the code tasks. Exact edits:
 6. **`docs/Audit-and-Control.md`**: new events `ai_fix_rejected`, `ai_fix_rolled_back`, `computer_signed_out`, `company_created`, `group_created`, `group_renamed`; `group_approve`/`group_reject` only in old lines; `reason` on `person_invite`, `person_update`, `person_revoke`, `group_access_change`, `ai_fix_released`; `ai_fix_policy` and `approver: "auto"` only in old lines.
 7. **`docs/Auth-and-Updater.md`** §1.1: the spike result; the chosen variant; Clerk settings (organisation creation off, email verification on).
 8. **`docs/App-Flow.md`**, **`docs/UI-UX-Brief.md`**: dashboard screens owned by the frontend plan. This plan owns the app side of D5: App-Flow author flow no longer creates or renames groups (the admin does, on the website); UI-UX-Brief Build Studio §2.3/§2.3a lose the group list, group page, "New group", "Rename" and the "Waiting for your admin's OK" group state: people see no groups (owner, 2026-12-06).
-9. **`docs/Positioning-Local-First.md` §11** and **`docs/PRD.md`**: the auto-approve and seat sentences — **owner edits only** (CLAUDE.md: PRD changes only for strategy). List them for the owner; do not edit.
+9. **`docs/archive/design/Positioning-Local-First.md` §11** and **`docs/PRD.md`**: the auto-approve and seat sentences — **owner edits only** (CLAUDE.md: PRD changes only for strategy). List them for the owner; do not edit.
 10. **`TODO.md`/`Done.md`**: move what is finished; add new open items: LF-6 sends `failure` (T3); "A wrong-action signal for the honest numbers" (§8 answer 4); "Clerk org/invitation live check for run-only employees resolving by email" into CLOUD-31.
 
 ---

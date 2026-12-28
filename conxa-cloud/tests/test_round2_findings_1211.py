@@ -1,4 +1,4 @@
-"""Fixes from the round-2 retest (docs/Easy-and-Medium-Retest-Findings-2026-12-11.md)."""
+"""Fixes from the round-2 retest (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-11.md)."""
 
 from __future__ import annotations
 

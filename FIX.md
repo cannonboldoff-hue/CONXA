@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The how-to videos will show people how to sign in — 2026-12-28**
+The video plans left every sign-in out, so a new person would have been stuck at the very first screen. The admin, author and staff videos now show where to sign in, what the page looks like and what you see afterwards. The typing itself is cut out, so no password, code or email ever appears. The short demo still has no sign-in.
+— 2026-12-28
+
+**The product documents now match the product — 2026-12-28**
+Many documents still described things Conxa no longer has, such as separate installers for each company, a second app for staff, and links to outside AI assistants. Each one was checked against the real product and corrected, and old plans and reports were moved out of the way. There is now one starting page that says where everything is. Nothing in the app itself changed.
+— 2026-12-28
+
+**The video plans now fit one computer and the app as it is today — 2026-12-28**
+The filming plan described screens that have changed, included a scheduling scene Conxa would have refused, and did not explain how one computer can act as admin, author and staff without mixing them up. It now does, with one clear switch between people and a list of when you are needed. Stopping a screen recording could also lose its last seconds, and that is fixed in the plan. No video has been filmed yet.
+— 2026-12-28
+
+**Filming and editing plans for all five videos — 2026-12-28**
+There were instructions for one demo film only, and nothing to teach people how to set up and use Conxa. There are now two sets of instructions: one asks you what it needs and then records everything, and one turns those recordings into five videos. No video has been made yet.
+— 2026-12-28
+
 **Signing in to Salesforce is no longer recorded as part of the task — 2026-12-28**
 Salesforce asks for your email, password and emailed code on three separate pages, and Conxa did not see that as signing in. It kept those steps in the workflow and did not save your sign-in. Now it leaves them out, saves the sign-in for next time, and tells you if it ever has to keep such steps. This was checked on your saved recordings, not yet in a new one.
 — 2026-12-28

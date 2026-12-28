@@ -209,7 +209,7 @@ def merge_timeline(timed: list[dict[str, Any]], rows: list[dict[str, Any]], spli
             # decision | dismissable | consent | form: the recorder saw this action inside a popup.
             **({"dialog": classify_dialog(ev["dialog_context"])} if isinstance(ev.get("dialog_context"), dict) else {}),
             # notice | obstruction | decision_benign | info_request | decision_consequential | native
-            # (docs/Popup-and-State-Handling.md §3): the same popup, in the one shared vocabulary.
+            # (docs/archive/MDs/Popup-and-State-Handling.md §3): the same popup, in the one shared vocabulary.
             **({"surface": classify_surface(ev["dialog_context"])} if isinstance(ev.get("dialog_context"), dict) else {}),
             # The popup's own button labels (UI text, never page data), so the pre-compile question can
             # offer one choice per button. Absent for an action outside a popup.

@@ -1,5 +1,5 @@
 """Stable per-machine identifier sent as X-Conxa-Machine on cloud calls that
-gate against the plan's machine limit (see docs/PRD.md §11 — the control that
+gate against the plan's machine limit (see docs/cost_model.md §2 — the control that
 keeps a single-machine free trial from becoming a free Pro seat).
 
 Reads Windows' own MachineGuid (a Mac's hardware UUID), which survives reinstalls of Conxa itself and

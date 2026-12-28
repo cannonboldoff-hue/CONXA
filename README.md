@@ -1,23 +1,20 @@
-# Conxa — AI-Native Automation Platform
+# Conxa
 
-Record real browser workflows once. Compile them into durable, self-healing skills. Let Claude execute them reliably — forever.
+Show it once. It runs on your computer, the same way, every time.
 
----
-
-## What This Is
-
-Conxa is infrastructure that makes any software platform operable by AI. Three systems, three owners:
+Conxa learns a browser task by watching a person do it once, then does it the same way on that person's own computer. Companies use it to automate their own repetitive browser work.
 
 ```
-Company (SaaS vendor)        Conxa Cloud              Customer (end user)
-─────────────────────        ───────────              ──────────────────
-Build Studio (Windows)  →    Render + Vercel      →   Runtime (Claude Desktop)
-Record + compile locally     Proxy / host / bill      Execute locally via MCP
+Author's computer            Conxa Cloud                  Staff computers
+─────────────────            ───────────                  ───────────────
+Conxa app                →   Render + Vercel          →   Conxa app
+Record + build locally       Approve / release / sync     Run locally, no AI
+                             Audit / bill / AI proxy
 ```
 
-- **Build Studio** — Windows Electron + Python desktop app. Records browser workflows via Playwright, compiles them into structured skill packages with multi-signal element identity, self-healing recovery blocks, and outcome assertions. Everything happens locally; the cloud is never involved in recording or compilation.
-- **Conxa Cloud** — Thin SaaS layer. Proxies LLM calls (metered), hosts published skill packages, handles billing (Cashfree), manages team auth (Clerk), and streams telemetry from the runtime.
-- **Runtime** — Node.js MCP server that ships to the customer's machine as a bundled `.exe`. Syncs skill packages from the cloud, executes them step-by-step with a 5-tier self-healing recovery cascade, and surfaces them to Claude via MCP tools.
+- **Conxa app** (code name Build Studio): Electron + React with a Python backend. One app for everyone: people build workflows in it and run them by button, form, spreadsheet, chat or schedule.
+- **Conxa Cloud**: FastAPI + Next.js. Sign-in, approval, sync, audit, billing and the AI proxy. It never records, builds or runs a workflow.
+- **Runtime**: the Node engine the app drives in the background. It runs the steps, checks each result and stops rather than guess.
 
 ---
 
@@ -27,16 +24,16 @@ Record + compile locally     Proxy / host / bill      Execute locally via MCP
 packages/conxa-core/        Shared Python foundation — pip package `conxa_core`
                             Installed by BOTH the cloud backend and the Build Studio
 
-conxa-builder/              Build Studio — Windows desktop app
+conxa-builder/              The Conxa app (Windows; Mac built, not tested on a real Mac)
   electron/                 Electron shell (main.js, preload.js, React + Vite renderer)
   python/                   Python stdio backend (spawned by Electron over JSON-RPC)
     conxa_compile/          Full local pipeline: recorder → pipeline → compiler → editor
 
 conxa-cloud/                Cloud SaaS — coordination only, no recording or execution
   backend/                  FastAPI (Render) — LLM proxy, auth, billing, skill hosting
-  frontend/                 Next.js 16 dashboard (Vercel) — Dashboard, Skill Packages, Billing, Team
+  frontend/                 Next.js 16 dashboard (Vercel) — public site and admin dashboard
 
-runtime/                    Node.js MCP server — ships to ~/.conxa/runtime/ on customer machine
+runtime/                    Node engine the app drives over stdio
 
 docs/                       Authoritative documentation — read before changing anything
 data/                       Runtime state: sessions, workflows, skills, cache, chromium
@@ -48,22 +45,20 @@ data/                       Runtime state: sessions, workflows, skills, cache, c
 
 Read the relevant doc before making non-trivial changes — the code is downstream of these.
 
-| Document | When to read it |
-|---|---|
-| [`docs/TRD.md`](docs/TRD.md) | Recorder, compiler, runtime, auth flows, API surface, recovery cascade. Full technical deep-dive with sequence diagrams. |
-| [`docs/App-Flow.md`](docs/App-Flow.md) | End-to-end user flows — onboarding, record, compile, build, install, execute, update. |
-| [`docs/Backend-Schema.md`](docs/Backend-Schema.md) | Data models, API contracts, ERD diagrams, KV namespace map. |
-| [`docs/UI-UX-Brief.md`](docs/UI-UX-Brief.md) | Every screen in Build Studio and Cloud Dashboard. |
-| [`docs/Implementation-Plan.md`](docs/Implementation-Plan.md) | Prioritised 4-phase engineering roadmap. Start here for new tasks. |
-| [`docs/PRD.md`](docs/PRD.md) | Product vision, personas, positioning, long-term roadmap. |
-| [`docs/cost_model.md`](docs/cost_model.md) | LLM unit economics — cost per compile, hosting cost, revenue model. |
-| [`docs/Security.md`](docs/Security.md) | Numbered security-gap tracker (SG-01…) with fix status. |
-| [`docs/Sales-Blockers.md`](docs/Sales-Blockers.md) | What's still blocking an enterprise sale — sales-framed view of `Implementation-Plan.md`. |
-| [`docs/Auth-and-Updater.md`](docs/Auth-and-Updater.md) | Build Studio + runtime auth flows and both auto-updaters. |
-| [`SHIP-GUIDE.md`](SHIP-GUIDE.md) | Step-by-step runbook for shipping a release. |
-| [`TODO.md`](TODO.md) | The single prioritized backlog spanning documentation, architecture, and every subsystem. |
+[`docs/README.md`](docs/README.md) is the map. The main ones:
 
-New to the codebase? Start with `docs/TRD.md`.
+| Document | What it covers |
+|---|---|
+| [`docs/PRD.md`](docs/PRD.md) | What Conxa is, who pays, why |
+| [`docs/TRD.md`](docs/TRD.md) | How every part works (index of `docs/trd/`) |
+| [`docs/Backend-Schema.md`](docs/Backend-Schema.md) | Data models, API contracts, KV namespaces (index of `docs/schema/`) |
+| [`docs/App-Flow.md`](docs/App-Flow.md) | End-to-end flows |
+| [`docs/UI-UX-Brief.md`](docs/UI-UX-Brief.md) | Every screen |
+| [`docs/Security.md`](docs/Security.md) | Security gaps |
+| [`SHIP-GUIDE.md`](SHIP-GUIDE.md) | Shipping a release |
+| [`TODO.md`](TODO.md) | The backlog |
+
+New to the codebase? Start with `docs/trd/01-overview.md`.
 
 ---
 
@@ -113,12 +108,12 @@ cd ../electron && npm install
 npm run dev
 ```
 
-### Runtime (MCP server)
+### Runtime
 
 ```bash
 cd runtime
 npm install
-npm start                  # MCP stdio mode — connect from Claude Desktop
+npm start                  # stdio mode, as the app starts it
 npm run build:win          # → dist/runtime-win.exe
 npm run build:mac          # → dist/runtime-mac
 ```
@@ -138,7 +133,7 @@ stacks so Development and Production coexist on one machine with zero interferen
 | Runtime tree | `~/.conxa-dev` | `~/.conxa` |
 | Studio state | `~/.conxa-dev` | `~/.conxa` |
 | Cloud | `127.0.0.1:8000` (or `dev-apis.conxa.in`) | `apis.conxa.in` |
-| Update channel | `dev` (prerelease tags) | `stable` (promoted) |
+| Update channel | `dev` | `stable` |
 | Billing | Cashfree `TEST` | Cashfree `PROD` |
 
 Use the launcher (the one switch a human touches):
@@ -153,10 +148,8 @@ Use the launcher (the one switch a human touches):
 .\scripts\conxa.ps1 dev studio      # Windows
 ```
 
-Releases flow Dev → Prod by **promotion, never rebuild**: dev prerelease tags
-(`app-v1.3.0-dev.1`) publish to the `dev` update channel; once validated, the
-`promote-release.yml` workflow re-publishes the *exact signed artifact* to `stable`.
-Full design: `docs/TRD.md` → "Dev/Prod Environment Isolation".
+A clean release tag builds in CI and goes straight to `stable`; see `SHIP-GUIDE.md`.
+Full design: `docs/TRD.md` §19.
 
 ### Local Runtime workflow for Build Studio's "Test Skill" (Dev vs Prod)
 
@@ -181,7 +174,7 @@ same `current` junction. Dev/Prod isolation comes entirely from `CONXA_STUDIO_HO
 separate trees (`~/.conxa-dev` vs `~/.conxa`), not from any special-casing.
 Each build script deletes any other version already in its `deps/` folder first, so there's always
 exactly one — deterministic, and it won't quietly compete with a real download that also lands
-there (e.g. from clicking "Build Installer" in the same session).
+there.
 
 - Edited `bootstrap.js`, `version_manager.js`, `env.js` (statically bundled into the exe)? Run
   `build-runtime-local.ps1`.
@@ -226,19 +219,9 @@ skill_package_builder.py     data-only skill package (auth files never included)
 
 ### Runtime — Self-Healing Recovery Cascade
 
-For every step, Tier A (in-process, zero tokens) runs first; LLM fires only at Tier B (armed agent handoff) — see `docs/TRD.md` §10.1 for the authoritative table.
+For every step, Tier A (in-process, zero tokens) runs first; Tier B asks a model and is off by default — see `docs/TRD.md` §10.1 for the authoritative table.
 
-### MCP Tools (exposed to Claude)
-
-| Tool | Description |
-|------|-------------|
-| `execute_skill` | Execute a workflow skill. Returns result on success, or failure data for recovery. |
-| `execute_sequence` | Execute an ordered list of skills in one shared browser session. |
-| `list_skills` | List all installed company workflow skills. Call once before planning. |
-| `get_skill_inputs` | Return the input schema for a skill. Call before `execute_skill`. |
-| `get_execution_status` | List every currently running execution — more than one can be active at once. |
-| `cancel_execution` | Cancel a running execution. Pass `run_id` when more than one is active. Safe to call at any time. |
-| `get_runtime_status` | Return runtime diagnostics: loaded packs, sync URLs, log paths. |
+The engine's tools: `docs/TRD.md` §4.
 
 ---
 
@@ -248,7 +231,7 @@ For every step, Tier A (in-process, zero tokens) runs first; LLM fires only at T
 
 Root directory: `conxa-cloud/backend`. `build.sh` installs `packages/conxa-core` then `requirements.txt`; `start.sh` runs `uvicorn app.main:app`. `GET /readyz` gates deploys (DB ping); `GET /healthz` is liveness.
 
-With `SKILL_AUTH_REQUIRED=true` the backend **refuses to start** unless `SKILL_DATABASE_URL`, Clerk issuer/JWKS, `CORS_ORIGINS`, Cashfree credentials, and at least one LLM provider key are set. No silent fallback to filesystem DB in production.
+With `SKILL_AUTH_REQUIRED=true` the backend **refuses to start** unless `SKILL_DATABASE_URL`, Clerk issuer/JWKS, `SKILL_CORS_ORIGINS`, Cashfree credentials, and at least one LLM provider key are set. No silent fallback to filesystem DB in production.
 
 ### Cloud frontend (Vercel)
 
@@ -276,9 +259,9 @@ Tagged `app-v*` push triggers `build-runtime-app.yml`: obfuscates the business-l
 | `runtime/run.js`, `sync.js`, `tracker.js`, `auth_manager.js`, etc. | Tag `app-v*` (rebuilds obfuscated app layer only) |
 | `conxa-builder/` (Electron shell, Python backend, compiler) | Tag `studio-v*` |
 | `packages/conxa-core/` — models, config, db, llm | Push to Render **and** tag `studio-v*` |
-| `packages/conxa-core/` — NSIS template, skill package/installer builder | Tag `studio-v*` only (cloud never builds installers) |
+| `packages/conxa-core/` — skill package builder | Tag `studio-v*` only |
 
-> **Rule of thumb:** code that runs on the *customer's machine* → runtime tags (`host-v*` or `app-v*`). Code the *SaaS vendor* uses in the desktop app → `studio-v*`. Code the *Render API* executes → push to Render. `conxa-core` is shared — check which consumers you actually changed.
+> **Rule of thumb:** code that runs on the *customer's machine* → runtime tags (`host-v*` or `app-v*`). The Conxa app itself → `studio-v*`. Code the *Render API* executes → push to Render. `conxa-core` is shared — check which consumers you actually changed.
 
 ---
 

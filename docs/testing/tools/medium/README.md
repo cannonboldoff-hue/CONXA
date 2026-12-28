@@ -1,6 +1,6 @@
 # Medium cases, replayed by script (no AI)
 
-Cases against the Conxa **dev** app, as defined in `docs/17-CLOSE-EASY-THEN-MEDIUM-PLAYBOOK.md` section 4.1. A pass here is a few tries per case, not a measured reliability number. MW1a to MW3c and MR1a to MR3c are scripted. The MW3 cases run one list (`runList` in `helpers.mjs`) in place of the single runs: it checks the list rules on the way, and uses the sheets in `../../fixtures/mw3*.csv`.
+Cases against the Conxa **dev** app, as defined in `docs/archive/testing-history/17-CLOSE-EASY-THEN-MEDIUM-PLAYBOOK.md` section 4.1. A pass here is a few tries per case, not a measured reliability number. MW1a to MW3c and MR1a to MR3c are scripted. The MW3 cases run one list (`runList` in `helpers.mjs`) in place of the single runs: it checks the list rules on the way, and uses the sheets in `../../fixtures/mw3*.csv`.
 
 ## Run
 

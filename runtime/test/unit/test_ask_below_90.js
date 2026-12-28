@@ -1,5 +1,5 @@
 "use strict";
-// Owner 2026-12-06 (docs/testing/12-ASK-BELOW-90-PLAN.md): what differs from the recording acts only at ACT_AT_SCORE;
+// Owner 2026-12-06 (docs/archive/testing-history/12-ASK-BELOW-90-PLAN.md): what differs from the recording acts only at ACT_AT_SCORE;
 // below it a watched run asks and every other run stops. Options here; elements are added in the same file below.
 const fs = require("fs");
 const os = require("os");

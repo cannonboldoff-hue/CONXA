@@ -1,4 +1,4 @@
-"""Signing in to a group's apps on this computer, before the first run (docs/Simple-Workflow-Creation.md §6)."""
+"""Signing in to a group's apps on this computer, before the first run (docs/archive/design/Simple-Workflow-Creation.md §6)."""
 
 from __future__ import annotations
 

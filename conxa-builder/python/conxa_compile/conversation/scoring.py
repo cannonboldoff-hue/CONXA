@@ -1,6 +1,6 @@
 """Decide whether a question is worth a person's attention: ask, confirm, assume, assume and show, or defer.
 
-The rule (docs/reports/Clarifying-Questions-Architecture-Investigation.md, 5.6): a wrong guess costs
+The rule (docs/archive/research/Clarifying-Questions-Architecture-Investigation.md, 5.6): a wrong guess costs
 ``chance wrong x cost x runs it touches``; ask when that is high, otherwise let the compiler's default stand
 and say so, confirm with a default, or leave it for a test to point at. Pure; no model call. The numbers are
 starting values read off the question kind, to be tuned against the answers that phase 4 logs.

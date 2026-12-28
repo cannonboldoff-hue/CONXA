@@ -2,7 +2,7 @@
 
 This file is the whole prompt. Paste it as ONE message. Nothing else is needed.
 
-The workflows and breaks come from `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.md` (Easy and Medium only). Test from a clean slate: do not read `BUGS.md`, `FIX.md` or any earlier findings file. Report what you see today.
+The workflows and breaks come from `docs/testing/Workflow-Complexity-Map.md` and `docs/testing/Recovery-Complexity-Map.md` (Easy and Medium only). Test from a clean slate: do not read `BUGS.md`, `FIX.md` or any earlier findings file. Report what you see today.
 
 ---
 

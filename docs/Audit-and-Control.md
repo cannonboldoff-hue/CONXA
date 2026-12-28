@@ -154,8 +154,8 @@ combination most likely to destroy evidence by accident.
   a governance policy either, by design — the policy fetch rides the same authenticated
   tracking-token channel as ingest. You cannot govern what you cannot audit.
 - **Dashboard and `/reconcile` access is Clerk-authenticated and workspace-scoped**, gated
-  at the `ops_tier=full` capability level (Pro/Enterprise) for the reconciliation and
-  policy-write routes — the same tier `/drift` already requires.
+  at the `ops_tier=full` capability, which every plan has today, for the reconciliation and
+  policy-write routes.
 
 ---
 
@@ -189,4 +189,4 @@ combination most likely to destroy evidence by accident.
 Computers send audit lines (`wf_created`, `test_finished`, `approved`, `run_started`, `run_finished`, `schedule_created`, `sync_failed`, and more) to `POST /api/v1/events`. Only the fields in `conxa_core/audit_events.py` are kept: ids, codes and counts, never a typed value, page text or address. Repeated sends make one line.
 
 ## 9. Admin website events (2026-12-07)
-New audit events: `ai_fix_rejected`, `ai_fix_rolled_back`, `computer_signed_out`, `company_created`, `group_created`, `group_renamed`. `group_approve` and `group_reject` appear only in old lines. `person_make_admin`, `person_remove_admin`, `person_invite` (now with `admin`), `person_update`, `person_revoke`, `group_access_change` and `ai_fix_released` carry `reason`, the sentence the admin confirmed on the website. `ai_fix_policy` and approver `auto` appear only in old lines; no fix goes live without the admin.
+Events: `ai_fix_rejected`, `ai_fix_rolled_back`, `computer_signed_out`, `company_created`, `group_created`, `group_renamed`. `person_make_admin`, `person_remove_admin`, `person_invite` (now with `admin`), `person_update`, `person_revoke`, `group_access_change` and `ai_fix_released` carry `reason`, the sentence the admin confirmed on the website. No fix goes live without the admin.

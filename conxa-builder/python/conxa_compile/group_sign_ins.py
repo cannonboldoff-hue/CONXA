@@ -1,5 +1,5 @@
 """A person added to a group signs in to every app its workflows use, once, before the first run
-(docs/Simple-Workflow-Creation.md §6). This remembers which apps of which group were already put to the person.
+(docs/archive/design/Simple-Workflow-Creation.md §6). This remembers which apps of which group were already put to the person.
 
 Only names are kept, in ``shell/seen_group_apps.json`` on this computer. It never syncs and holds no sign-in."""
 

@@ -1,4 +1,4 @@
-"""Sign-ins the person did while recording become apps of the workflow's group (docs/Simple-Workflow-Creation.md §4.3, §4.4).
+"""Sign-ins the person did while recording become apps of the workflow's group (docs/archive/design/Simple-Workflow-Creation.md §4.3, §4.4).
 
 Before the recording is stopped, each site signed in to that the group does not list is added as an app and its
 sign-in check is learned while the browser is still open (``learn_auth``, the same learning the group page uses).

@@ -158,7 +158,7 @@ def classify_dialog(ctx: Any) -> str:
     return DECISION
 
 
-# Surface classes (docs/Popup-and-State-Handling.md §3). Least to most cautious: when a surface fits
+# Surface classes (docs/archive/MDs/Popup-and-State-Handling.md §3). Least to most cautious: when a surface fits
 # several, the later one wins. ``native`` is outside the order: a browser alert/confirm/prompt has
 # its own dialog_accept/dialog_dismiss step and is never answered through a button click.
 NOTICE = "notice"

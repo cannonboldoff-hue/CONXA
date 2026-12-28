@@ -1,9 +1,7 @@
 # Shipping Guide — Dev/Prod Isolation & Runtime
 
-> **Local-first change, 2026-12-05.** Customer installers, the Conxa Execute app and the hookup into outside AI apps were removed. Steps below that mention a "customer installer" or "Claude Desktop" are history; the one thing to ship is the Conxa app (Build Studio) plus the engine releases.
-
 This guide is written in plain language. It lists everything we can ship from the
-Dev/Prod isolation work (and the runtime, installer, and update features it touches),
+Dev/Prod isolation work (and the runtime and update features it touches),
 and for each one tells you **what it is**, **how to ship it**, and **how to test it**.
 
 ---
@@ -29,11 +27,10 @@ Do it in this order — each step builds on the one before:
    optionally stand up the hosted Dev tier on Render. *(Features 5, 13)*
 3. **Set up the update channels + CI secrets.** Add the Dev cloud variables to GitHub so
    dev builds publish to the `dev` channel. *(Features 6, 7, 12)*
-4. **Build and install a Dev installer.** Confirm it lands in the Dev folder, registers a
-   separate Claude Desktop entry, and talks only to the Dev cloud. *(Features 8, 9)*
-5. **Run the full workflow in Dev.** Record → compile → test in the sandbox → install →
-   execute in Claude Desktop → watch auto-update. *(Features 10, 11)*
-6. **Promote to Production.** Once Dev is proven good, run the promotion workflow. *(Feature 12)*
+4. **Run the Dev app.** Confirm it uses the Dev folder and talks only to the Dev cloud.
+5. **Run the full workflow in Dev.** Record → build → test → approve → release → run on a computer →
+   watch auto-update. *(Features 10, 11)*
+6. **Release to Production.** Once Dev is proven good, push a clean release tag. *(Feature 12)*
 
 A one-page checklist is at the very bottom.
 
@@ -185,36 +182,17 @@ channel and verifies the signature.
 
 ---
 
-## Feature 8 — Separate Claude Desktop entry per environment
-
-**What it is.** A Dev installer registers itself in Claude Desktop as **`conxa-dev`**, while
-Prod registers as **`conxa`**. This means you can have both installed and switch between them
-inside Claude Desktop without conflict.
-
-**How to ship it.** Automatic — the installer picks the name and folder based on the
-environment it was built in.
-
-**How to test it.**
-- Build and run a Dev installer, then open Claude Desktop's config
-  (`claude_desktop_config.json`). You should see a `conxa-dev` server entry whose settings
-  point at the `.conxa-dev` folder and carry `CONXA_ENV=dev` + `CONXA_UPDATE_CHANNEL=dev`.
-- Install a Prod build too and confirm both `conxa` and `conxa-dev` entries exist side by
-  side and each uses its own folder.
-
----
-
 ## Feature 10 — Test skill packs in the sandbox before shipping
 
 **What it is.** The Build Studio has a built-in sandbox that mimics a real customer machine,
 so you can run a compiled skill pack end-to-end before anyone installs it. With isolation, the
 sandbox uses the Dev tree and never self-updates, so tests are clean and repeatable.
 
-**How to ship it.** Already part of the Studio. Use it as the last check before building an
-installer.
+**How to ship it.** Already part of the app. Use it as the last check before approving.
 
 **How to test it.**
 - In Dev, record a workflow → compile it → run it in the sandbox → confirm the steps execute
-  and pass. Only build an installer after the sandbox run is green.
+  and pass.
 
 ---
 
@@ -236,11 +214,8 @@ in the isolated Dev environment.
 ## Feature 12 — Ship a runtime release (direct to stable)
 
 **What it is.** A clean semver tag (`app-vX.Y.Z` / `host-vX.Y.Z`) builds in CI and, on
-success, posts straight to the **stable** channel on the prod cloud. There used to be a
-Dev-channel staging step + a `promote-release.yml` promotion workflow, but the hosted Dev
-cloud service was removed (commit `91eebe8`) — the Dev lane now runs only on
-`127.0.0.1:8000`, which a GitHub-hosted runner can't reach, so there's no Dev target left to
-stage a build on before promoting it. `promote-release.yml` has been deleted accordingly.
+success, posts straight to the **stable** channel on the prod cloud. There is no staging step in CI: the Dev
+cloud runs on `127.0.0.1:8000`, which a GitHub runner cannot reach.
 
 **How to ship it.**
 1. Tag a clean release, e.g. `git tag app-v1.3.0 && git push --tags`. CI builds it and, if
@@ -287,7 +262,7 @@ can actually ship a change in.
 
 ### conxa-runtime (the host exe) — when and how to ship it
 
-The "host" is the small `conxa-runtime.exe` that Claude Desktop actually spawns. It only
+The "host" is the small `conxa-runtime.exe` that the Conxa app starts. It only
 contains `bootstrap.js` + `_pkg_stubs.js`, built with `@yao-pkg/pkg` using `--no-bytecode`
 (never turn bytecode back on — V8 `.jsc` masks the Node version and segfaults the Playwright
 selector engine inside a pkg-bundled binary). Its only job is to read `version.json`, check
@@ -313,14 +288,13 @@ the host locates/loads the app layer, etc. Ordinary feature work never requires 
    against it, let it self-update: on startup the app layer checks the manifest, and if
    `conxa_runtime` is newer it downloads the new host files, runs `--selfcheck` against the new
    exe, then `activate()`s it — this never touches the *running* process's own file, so the
-   swap takes effect on the next launch. Confirm Claude Desktop can still spawn it and the MCP
-   handshake still works.
+   swap takes effect on the next launch. Confirm the Conxa app can still start it and a
+   workflow still runs.
 4. Production runtimes pick it up on their next update poll, same as app-layer updates.
 
 **Two things that make the host different from conxa-app in practice:**
-- New customer installers embed the host exe directly, so a customer who installs fresh
-  always gets whatever host version is live on `stable` at build time — you don't need a host
-  release just to get a fix to new installs, only to update machines that installed earlier.
+- A new computer downloads whatever host version is live on `stable` at first launch, so a host
+  release is needed only to change the host itself.
 - Because host releases are rare and load-bearing (everything else depends on it booting
   correctly), always confirm the built exe still launches with `--no-bytecode` intact before
   tagging a promotion — check the CI build log for the pkg command, don't just trust the tag.
@@ -433,9 +407,8 @@ values marked `sync: false` in `render.yaml` filled in.
 - [ ] GitHub has the Production variables/secrets (`CLOUD_API_URL`, `CLOUD_ADMIN_TOKEN`), plus
       the manifest signing key (server-side) and public key (repo variable). There is no hosted
       Dev cloud to configure — the Dev lane runs on `127.0.0.1:8000` only.
-- [ ] A Dev installer installs into `~/.conxa-dev`, shows as `conxa-dev` in Claude Desktop,
-      and its `pack.json` points only at the Dev cloud.
-- [ ] Full Dev run passes: record → compile → sandbox test → install → execute → auto-update.
+- [ ] The Dev app uses `~/.conxa-dev` and talks only to the Dev cloud.
+- [ ] Full Dev run passes: record → build → test → approve → release → run → auto-update.
 - [ ] A clean release tag posts straight to `?channel=stable` — check `GET
       /api/v1/manifest.json` shows the new version and matching checksum.
 - [ ] Production server refuses to start if a required value is missing (guard works).
@@ -461,15 +434,13 @@ curl "https://apis.conxa.in/api/v1/manifest.json"
 
 For the full technical design, see `docs/TRD.md` → "Dev/Prod Environment Isolation".
 
-
 ## macOS (added 2026-12-03)
 
 Order matters: Studio on a Mac needs the Mac runtime to exist first.
 
 1. **Runtime host.** Push a `host-v...` tag. Windows and both Mac chips build at the same time; `build-conxa-runtime-macos` builds and signs `conxa-runtime-darwin-arm64` / `-x64` (plus `keytar-darwin-<arch>.node`). `release` then publishes all of them, only if none failed (rerun the failed job to continue), and posts the Mac hosts to the signed manifest as `conxa_runtime_mac_arm64` and `conxa_runtime_mac_x64`. Never post a Mac build to `conxa_runtime`.
 2. **Studio.** Push a `studio-v...` tag. `test-mac` runs the checks on a Mac, `build-mac` builds the dmg and zip for both chips at the same time. The tests run in parallel, then the builds in parallel; `release` publishes Windows and Mac together, only if none failed. Then set on Render: `CONXA_STUDIO_MAC_ARM64_URL`, `CONXA_STUDIO_MAC_X64_URL` (the dmg links; defaults assume the standard file names) and, if hosting elsewhere, `CONXA_STUDIO_LATEST_MAC_YML_URL`.
-3. (Removed 2026-12-05: customer installers are no longer built.)
-4. **Apple signing (optional until the account exists).** GitHub secrets: `APPLE_CSC_LINK`, `APPLE_CSC_KEY_PASSWORD` (Developer ID Application, base64 .p12), `APPLE_API_KEY` (the .p8 contents), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Without them: Studio is unsigned (right-click, Open), host binaries are ad-hoc signed, the `.pkg` is unsigned.
+3. **Apple signing (optional until the account exists).** GitHub secrets: `APPLE_CSC_LINK`, `APPLE_CSC_KEY_PASSWORD` (Developer ID Application, base64 .p12), `APPLE_API_KEY` (the .p8 contents), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. Without them: Studio is unsigned (right-click, Open), host binaries are ad-hoc signed, the `.pkg` is unsigned.
 
 ---
 

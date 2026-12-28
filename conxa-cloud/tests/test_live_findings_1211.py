@@ -1,4 +1,4 @@
-"""Fixes from the 2026-12-11 live test (docs/Easy-Level-Live-Test-Findings-2026-12-11.md)."""
+"""Fixes from the 2026-12-11 live test (docs/archive/testing-history/Easy-Level-Live-Test-Findings-2026-12-11.md)."""
 
 from __future__ import annotations
 

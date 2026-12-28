@@ -1,23 +1,21 @@
 # Authentication and Auto-Updater — How They Work
 
-This document explains exactly how authentication and automatic updates flow across all three Conxa systems: **Build Studio**, **Conxa Cloud**, and **Runtime/MCP**.
+How people, computers and websites are signed in, and how the app, the engine and workflows update themselves.
+
+| Who signs in | To what | How | Kept where |
+|---|---|---|---|
+| A person, in the Conxa app | Conxa Cloud | Clerk, PKCE (§1.1) | OS keyring |
+| The admin, on the website | Conxa Cloud | Clerk (§1.2) | Browser session |
+| A computer, as that person | Workflow sync | `POST /computer-sign-in`, one token per person and computer (§1.3) | `data/identity/` on the computer |
+| A run | The target website | The person's own saved sign-in (§1.3) | Encrypted file on the computer |
 
 ---
 
 ## Part 1 — Authentication
 
-There are two completely separate authentication systems in Conxa. They share no tokens and exist for different purposes.
+### 1.1 Conxa app sign-in (Clerk PKCE)
 
-| System | Who authenticates | Protocol | Token storage |
-|---|---|---|---|
-| Build Studio → Cloud | SaaS vendor (developer) | Clerk PKCE OAuth | OS keyring (`keyring` Python lib) |
-| Runtime → Target website | End-user's browser session | Playwright `storageState` | Encrypted file on disk (AES-256-GCM) |
-
----
-
-### 1.1 Build Studio Authentication (Clerk PKCE)
-
-The Build Studio authenticates the SaaS vendor against Clerk so it can call the Conxa Cloud API for LLM proxying, publishing, and billing.
+The app signs the person in with Clerk so it can call Conxa Cloud: sync, publishing, the AI proxy and computer sign-in.
 
 #### Login flow
 
@@ -119,22 +117,6 @@ The Python backend cannot move itself. On `login`, `logout` and `whoami` it writ
 
 First sign-in after the update: the old shared `data/`, `sandbox/` and `output/` are moved (never deleted) to that account's folder, once (`.legacy_migrated.json`). If that account already has its own work, nothing moves.
 
-Conxa Execute does the same per person (`conxa-execute/app/electron/account.js`): chats, run history and settings live in `userData/accounts/<user_id>/`; `clerk-session.bin` stays at the top. Its key is the person, not the workspace they act for.
-
----
-
-### 1.1a Conxa Execute Authentication (removed 2026-12-06; history only)
-
-> The Execute app, its client header and its updater feed no longer exist. The Conxa app signs in as in §1.1 and runs workflows itself.
-
-`conxa-execute/app/electron/auth_service.js` runs the same PKCE shape as §1.1 above (S256, token refresh with 60s leeway, tokens encrypted via Electron `safeStorage` to `userData/clerk-session.bin`) against the **same** `clerk.conxa.in` instance — not a separate Clerk application. It uses its own OAuth client (`CONXA_EXECUTE_CLERK_CLIENT_ID`, distinct from Build Studio's) so the two apps' local callback servers never collide: Execute listens on `127.0.0.1:52841-52850` (path `/cb`), Build Studio on `52741-52750`. Scope is `profile email offline_access user:org:read` — the extra scope is needed so the token carries `org_id`, though the personal/team context switcher (below) resolves this server-side via the Clerk Backend API rather than trusting the token's own claim.
-
-**Dev-only auth bypass.** `CONXA_DEV_SKIP_AUTH=1` (`1`/`true`/`yes`) makes `login()` and `currentIdentity()` return a fixed `dev-user` identity (stored as a `dev-bypass-token` session) instead of running the PKCE flow. It is honored only when `app.isPackaged` is false, and `electron/scripts/dev-electron.js` defaults it to `1` for `npm run dev` — set `CONXA_DEV_SKIP_AUTH=0` to exercise real Clerk login. While the bypass is on, `dev-electron.js` also defaults `CONXA_EXECUTE_API_BASE_URL` to `http://127.0.0.1:8000` (the bypass token is not a Clerk JWT, so only a local backend with `SKILL_AUTH_REQUIRED=false` accepts it); `getContexts()` aborts after 15s so an unreachable API surfaces the startup-error screen instead of a blank window. Unrelated to Build Studio's flag of the same name, which additionally requires `CONXA_ENV=dev`.
-
-The Clerk domain/client-id pair is baked into the packaged app at build time via `electron-builder.yml`'s `extraMetadata` (a packaged Electron app doesn't inherit the builder's shell environment) — `main.js` promotes `package.json`'s `conxaExecuteClerkDomain`/`conxaExecuteClerkClientId` fields into `process.env` at startup before `auth_service.js` reads them.
-
-Once signed in, every API call (chat, entitlements) goes through conxa-cloud's normal `/api/v1/*` surface with header `X-Conxa-Client: conxa-execute`, `usage_class: "execute_chat"` for the LLM proxy — see `docs/TRD.md` §3.6 for the chat proxy shape and §13.7 for the personal/team context switcher (`GET /api/v1/execute/contexts`) that resolves which workspace a chat turn bills against.
-
 ---
 
 ### 1.2 Cloud API Authentication (Clerk JWT verification)
@@ -144,7 +126,6 @@ All Conxa Cloud API endpoints except a small public allowlist require a valid Cl
 **Public (no auth required):**
 - `GET /healthz`, `GET /readyz`
 - `GET /api/v1/updates/*` — manifest endpoints (fetched before login)
-- `GET /api/v1/installers/*` — installer downloads (no Clerk account needed)
 - `GET /api/v1/skill-packs/*` — skill pack delta sync (runtime has its own token)
 - `POST /api/v1/tracking/{co}/events` — telemetry ingestion (package token, not Clerk)
 
@@ -162,9 +143,11 @@ Verification (`app/api/security.py`):
 
 ---
 
-### 1.3 Runtime Authentication (Installer-Embedded Sync Token + Session Encryption)
+### 1.3 The engine: computer token and website sign-ins
 
-The Runtime is a different system entirely. It authenticates against the Conxa Cloud on behalf of the end customer using the **installer-embedded sync token** described in `docs/TRD.md` §5.4 (a `secrets.token_urlsafe(32)` string minted at publish time, written into `pack.json`, sent as `Authorization: Bearer` on every skill-pack delta request — no keytar lookup, no user login, no refresh flow). It separately manages Playwright browser sessions on the customer's target websites, encrypted at rest with a per-company key described below.
+After the person signs in, the app calls `POST /computer-sign-in` and gets a token for this person on this computer. The engine sends it as `Authorization: Bearer` on every workflow sync, and gets only what that person may run. Revoking it empties the computer at its next sync (`docs/TRD.md` §5.4). There is no company-wide key.
+
+Separately, the engine keeps the person's sign-ins to target websites, encrypted with a key that never leaves the computer.
 
 #### Per-company session-encryption key (keytar)
 
@@ -180,7 +163,7 @@ value = 32-byte random key, hex-encoded (generated on first use if absent)
 
 **Fallback (dev/testing only):** If keytar is unavailable, the key is stored in a plaintext JSON file at `~/.conxa/cache/.keytar.json`. This is never used in production.
 
-Keeping this key separate from the installer-embedded sync token is intentional (see the comment in `auth_manager.js`): a leaked installer exposes the sync token (read-only skill-pack access) but cannot decrypt any individual user's session file, since the encryption key is machine-specific and never leaves the OS keychain.
+This key is separate from the computer token on purpose: a stolen token can download workflows, but cannot open anyone's website sign-ins.
 
 #### Playwright session encryption (AES-256-GCM)
 
@@ -202,11 +185,11 @@ The session is only decryptable with the same per-company session key used to en
 **Group pre-flight cost model (2026-08-25).** For group packs, `getGroupAuthContext()` only pays the live network probe (above) for a skill's *required* apps, and all required-app probes run as tabs of the run's own session browser (`_probeInSession`) instead of launching one browser per app. A successful required-app validation is stamped into `<sessions>/_auth_validation_cache.json`; within `CONXA_AUTH_VALIDATION_TTL_MS` (default 10 min, the same trust time as Build Studio's recording gate) later runs skip the probe for that app entirely. The stamp records the session file's mtime — a fresh interactive login rewrites that file and voids the stamp, forcing one re-validation before caching again. Non-required sibling apps are never probed; their stored sessions seed the merged context unconditionally. See `docs/TRD.md` §5.3 ("Runtime resolution") for the full picture.
 
 **The interactive login window opens without blocking, but its outcome is awaitable (2026-09-20).** `beginInteractiveAuth()` opens a headed Chromium window (seeded with whatever session is already on disk, even if expired — a partially-stale session often skips straight past steps the site would otherwise re-prompt for) and returns immediately with `{ authPending: true, loginUrl, key, reason, message }` (`reason`: `opened` / `already_open` / `reopened` / `launch_failed`). Capture and persistence happen in the background, on a promise kept as `handle.settled` that `awaitInteractiveAuth(key, {timeoutMs})` races against a caller-side timeout — this is what `execute_skill`'s gate and the `authenticate` tool wait on:
-1. `_captureInteractiveAuth()` navigates to the login URL and watches for the page to land on `protected_url`'s **own hostname**, off any login path — scoped to that host so an OAuth leg through a different host (e.g. `accounts.google.com`, whose URLs contain `auth`/`oauth`/`signin`) is never mistaken for "still on the login page". This auto-closes the window ~1.5s after landing.
+1. It navigates to the login URL and watches for the page to land on `protected_url`'s **own hostname**, off any login path — scoped to that host so an OAuth leg through a different host (e.g. `accounts.google.com`, whose URLs contain `auth`/`oauth`/`signin`) is never mistaken for "still on the login page". This auto-closes the window ~1.5s after landing.
 2. The captured `storageState` is persisted the same way as (1)/(2) above — encrypted via the per-company keytar key, falling back to plaintext `_raw_state.json` only if encryption itself fails (SG-11).
 3. If the window is closed before a session is captured, it reopens once automatically; a second failure marks the attempt abandoned and the next `execute_skill` call starts over.
 
-As of 2026-09-21 `execute_skill` no longer waits for the human inside the request (the old 45s/90s `CONXA_AUTH_GATE_WAIT_MS` wait is gone): when sign-in is missing it returns at once naming the app(s) and a `run_id`, the sign-in tab(s) open inside the run's own browser session, and the run starts by itself once everything is signed in — the caller follows it with `get_execution_status`. `authenticate` (bounded up to 600s, idempotent) remains for callers that want to sign in first; it holds the warm session for the `execute_skill` that follows. A tab closed by hand, a closed browser or a timeout ends the wait with the app named and can be retried. See `docs/TRD.md` §5.3. The login window itself still has its own 10-minute deadline (`LOGIN_WAIT_MS`), and there is no attempt cap across separate `execute_skill` calls — each retry is a deliberate new tool call, not an in-process loop.
+`execute_skill` does not wait for the person inside the request: when sign-in is missing it returns at once naming the app(s) and a `run_id`, the sign-in tab(s) open inside the run's own browser session, and the run starts by itself once everything is signed in — the caller follows it with `get_execution_status`. `authenticate` (bounded up to 600s, idempotent) remains for callers that want to sign in first; it holds the warm session for the `execute_skill` that follows. A tab closed by hand, a closed browser or a timeout ends the wait with the app named and can be retried. See `docs/TRD.md` §5.3. The login window itself still has its own 10-minute deadline (`LOGIN_WAIT_MS`), and there is no attempt cap across separate `execute_skill` calls — each retry is a deliberate new tool call, not an in-process loop.
 
 **Multi-signal login-completion detection (2026-09-22).** Step 1 above (watch the URL, wait a flat settle delay) had two real gaps: it can save mid-MFA (a texted-code screen on the app's own host looks the same as "done" once the URL has left the login path), and a fixed settle delay can lose a cookie the site writes a moment late. `runtime/app/login_signals.js` now supplies a shared decision ladder both wait paths call into: three lookouts (journey — the URL check above, falling back to a small known-IdP-host skip list when there's no `success_url` to name the target; password-box-gone; new cookies/storage keys), a pause sign that holds everything back while an OTP-shaped screen is up, an active judge that re-asks the login URL in the background once a lookout fires (only then — never on a timer), and a backup rule (2+ lookouts agreeing for 10s) for a site the judge can't read either way. Once the ladder says save, a timekeeper waits for the cookie/storage-key signature to go quiet (two separate polls agreeing, not the instant-of-decision state) instead of a flat delay, and a prover re-tests the just-captured session in a fresh context before reporting success — a failure there doesn't block the save, it just tells the user right away instead of on their next run's confusing failure. None of this changed what Build Studio records or ships; `login_url`/`success_url` were already the only two fields the runtime reads. See `docs/TRD.md` §5.3 for the full mechanism and file references.
 
@@ -283,39 +266,24 @@ On cold start (packaged only):
 - `/S` — silent mode (no wizard)
 - `--force-run` — relaunch the app after installation
 
-**Settings — manual update:** the Settings page includes a "Software Update" card showing the current version and a "Check for Updates" button. On finding a new version it shows "Update now" which drives the same download→install flow. On error it shows the error message.
+**Settings — manual update:** Settings > About shows the current version and a "Check for Updates" button. On finding a new version it shows "Update now" which drives the same download→install flow. On error it shows the error message.
 
 **Key code locations:**
 - `main.js` — `update:check / update:start / update:install / app:version` IPC handlers; `semverGt()`, `stripVersion()`, `sendUpdateStatus()`, `ensureUpdateListeners()`
 - `renderer/src/pages/UpdateRequiredScreen.tsx` — mandatory blocking gate (early-return from App)
 - `renderer/src/hooks/useUpdater.ts` — shared download state hook used by both the gate and Settings
-- `renderer/src/App.tsx` — gate ordering: deps → update check → identity → legal acceptance (`LegalGate`, PROD-17 — see `docs/UI-UX-Brief.md` §2.1a; fail-closed, dev builds skip it)
-- `renderer/src/pages/SettingsPage.tsx` — `SoftwareUpdateCard` component
-
----
-
-### 2.1a Conxa Execute Auto-Updater (silent, non-blocking)
-
-Conxa Execute uses the same generic electron-updater feed topology as the Studio — `provider: generic`, GitHub Releases for the `.exe`/`.blockmap`, the cloud only proxying `latest.yml` — but the update itself is **silent and non-blocking**, not mandatory. There is no `UpdateRequiredScreen`, no IPC surface, and no Settings update card; the app never asks the user anything.
-
-**Feed:** `GET /api/v1/updates/execute/latest.yml` (same proxy/rewrite logic as `/updates/studio/latest.yml`, factored into a shared `_latest_yml()` helper in `updates_routes.py`) and `GET /api/v1/updates/execute-manifest` for the website download link. Driven by `CONXA_EXECUTE_VERSION` / `_WIN_URL` / `_WIN_SHA256` / `_WIN_SHA512`, set by hand on Render — see `SHIP-GUIDE.md`.
-
-**Wiring:** unlike the Studio, the feed URL and the `useMultipleRangeRequest: false` flag are declared once in `electron-builder.yml`'s `publish` block, not set at runtime via `setFeedURL()` — electron-builder writes both into `app-update.yml`, which electron-updater reads automatically. `main.js` (packaged builds only) calls `autoUpdater.checkForUpdates()` on startup and lets the library's defaults do the rest: `autoDownload` and `autoInstallOnAppQuit` are both `true`, so a found update downloads in the background and installs the next time the user quits — no progress bar, no confirmation, no relaunch prompt. A failed check or download is swallowed (`.catch(() => {})` / a no-op `"error"` listener) rather than surfaced anywhere.
-
-**Why the divergence:** the Studio's blocking update exists because a stale Studio can silently miscompile skills — correctness risk that justifies interrupting the user. Execute is a thin MCP caller with no compile step; a version behind for a few days has no correctness consequence, so there is nothing here worth a blocking screen for.
+- `renderer/src/App.tsx` — gate ordering: deps → update check → identity → legal acceptance (`LegalGate`, PROD-17 — see `docs/UI-UX-Brief.md` §2.2; fail-closed, dev builds skip it)
+- `renderer/src/components/shell/SettingsDialog.tsx` — update check under About
 
 ---
 
 ### 2.2 Runtime Self-Updater (bootstrap.js + server.js + manifest_signer.py)
 
-> The flat-file `update.bat` / `runtime.exe.next` / `runtime-update-pending.json` mechanism described
-> in earlier revisions of this doc **no longer exists**. It was replaced by versioned directories +
-> one signed manifest. `docs/TRD.md` §5.7 has the full sequence diagrams; this section is the
-> operational summary.
+Sequence diagrams: `docs/TRD.md` §5.7.
 
 The runtime ships as two independently-updatable layers (see `docs/TRD.md` §4.5): the **host exe**
 (`conxa-runtime/`, the pkg bundle + `keytar.node`) and the **app layer** (`conxa-app/`, the
-JavaScript that actually implements the MCP server). Each lands in its own versioned directory and
+JavaScript that runs workflows). Each lands in its own versioned directory and
 `current` is a junction pointed at the active one, so an update never overwrites the file the
 running process was loaded from — and a rollback is just flipping the junction back, with no
 re-download.
@@ -395,7 +363,7 @@ For each company in ~/.conxa/data/skill-packs/:
   Read pack.json → sync_endpoint
   Read each skill's OWN version from skills/<slug>/current/version.json
   GET {sync_endpoint}?since={JSON map of slug:version}
-    Authorization: Bearer {company_token}
+    Authorization: Bearer {computer token}
                                            Returns per-skill delta:
                                            { skills: [{name, action, version?,
                                                files: [{path, sha256,
@@ -417,13 +385,12 @@ publish for one skill can never take down the others.
 
 ### 2.3 Build Studio Dependency Bootstrap (first launch)
 
-The Build Studio installer is small (Electron + PyInstaller backend only). On first launch it downloads three large dependencies that are not bundled:
+The installer holds only the app and its backend. On first launch it downloads two large parts:
 
 | Dep | Location | How versioned |
 |---|---|---|
 | Chromium | `~/.conxa/deps/chromium/` | Playwright `install chromium` |
-| NSIS (makensis.exe) | `~/.conxa/deps/nsis/` | `CONXA_NSIS_URL` on Render |
-| runtime-win.exe + keytar.node | `~/.conxa/deps/runtime/{version}/` | `CONXA_RUNTIME_VERSION` on Render |
+| Engine host exe + `keytar.node` | `~/.conxa/deps/conxa-runtime/{version}/` | The published `conxa_runtime` record; `CONXA_HOST_*` on Render only before the first publish |
 
 The manifest is fetched from `GET /api/v1/updates/deps-manifest` (public — called before user logs in).
 
@@ -434,7 +401,7 @@ The manifest is fetched from `GET /api/v1/updates/deps-manifest` (public — cal
 4. `cmd('bootstrap')` → Python `ensure_all()` → Chromium and every outdated manifest dep download concurrently on separate threads (independent files/URLs, no reason to serialize); the installed-versions ledger write is lock-protected so concurrent installs can't drop each other's entry
 5. Each `ensure_*` is idempotent — safe to re-run if interrupted
 
-**SHA-256 verification:** Both NSIS zip and `runtime-win.exe` are SHA-256 verified against the manifest after download. Mismatch → file deleted, error surfaced with the download URL so IT teams can whitelist on corporate networks.
+**SHA-256 verification:** The engine files are SHA-256 verified against the manifest after download. Mismatch → file deleted, error surfaced with the download URL so IT teams can whitelist on corporate networks.
 
 **Dev mode:** The bootstrap gate is skipped entirely when `window.conxa.isPackaged === false` (i.e. `process.defaultApp` is truthy in Electron dev). Developers manage deps via `scripts/setup.ps1`.
 
@@ -447,7 +414,7 @@ Token                     Lives in                  Used for
 ───────────────────────   ──────────────────────    ────────────────────────────────────────
 Clerk access token        OS keyring (Python)       Cloud LLM proxy, skill pack publish, billing
 Clerk refresh token       OS keyring (Python)       Refreshing the access token silently
-Sync token                pack.json (per company)    Skill-pack delta sync (TRD.md §5.4) — no keychain, no refresh
+Computer token            data/identity/            Workflow sync (TRD §5.4); one per person per computer
 Per-company session key   OS keyring (Node/keytar)  Encrypting Playwright storageState at rest
 Playwright storageState   AES-GCM file on disk      Target website session (cookies/localStorage)
 ```
@@ -455,4 +422,4 @@ Playwright storageState   AES-GCM file on disk      Target website session (cook
 No token ever leaves the machine it was issued for. The cloud does not hold Playwright sessions. The runtime does not hold Clerk tokens. Telemetry ingestion is authenticated separately — see `docs/TRD.md` §5.8 / `docs/Backend-Schema.md` for the tracking-endpoint contract.
 
 ### Mid-run expiry (2026-12-06)
-A watched run restarts after sign-in when nothing with an effect ran, or parks and carries on at the failed step when nothing irreversible ran, saving the app's new session on Done. See TRD 16.x.
+A watched run restarts after sign-in when nothing with an effect ran, or parks and carries on at the failed step when nothing irreversible ran, saving the app's new session on Done. See TRD §16.8.

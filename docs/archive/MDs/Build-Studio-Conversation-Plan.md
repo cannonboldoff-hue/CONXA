@@ -2,7 +2,7 @@
 
 ## Context
 
-Build Studio today is a set of pages (Workflows grid → Group page → Human Edit → Publish) with a floating copilot inside Human Edit. The redesign (`docs/artifacts/build-studio-redesign/`, 19 mockups) makes **one continuous conversation per workflow** the backbone: created → sign-in → record → compile → Clarify → (edit) → test → auto-fix → approve. All of it lives in a three-column shell: nav, conversation, and an inspector or embedded browser. Goal: a mixed-skill author never has to know which page to go to next; the conversation shows exactly what happened (cards reflect finished backend commands, never prose claims).
+Build Studio today is a set of pages (Workflows grid → Group page → Human Edit → Publish) with a floating copilot inside Human Edit. The redesign (`docs/archive/artifacts/build-studio-redesign/`, 19 mockups) makes **one continuous conversation per workflow** the backbone: created → sign-in → record → compile → Clarify → (edit) → test → auto-fix → approve. All of it lives in a three-column shell: nav, conversation, and an inspector or embedded browser. Goal: a mixed-skill author never has to know which page to go to next; the conversation shows exactly what happened (cards reflect finished backend commands, never prose claims).
 
 **On approval, step one is bookkeeping, not code:**
 - copy this plan to `docs/Build-Studio-Conversation-Plan.md`;

@@ -2,7 +2,7 @@
 
 Run this **after Medium is closed**. It answers one question: can a pilot customer use Conxa for Easy and Medium work without it ever doing the wrong thing?
 
-Levels and break codes come from `docs/Workflow-Complexity-Map.md` and `docs/Recovery-Complexity-Map.md`. Hard, Difficult and Complex workflows are out of scope. Their breaks are in scope only to prove Conxa stops safely.
+Levels and break codes come from `docs/testing/Workflow-Complexity-Map.md` and `docs/testing/Recovery-Complexity-Map.md`. Hard, Difficult and Complex workflows are out of scope. Their breaks are in scope only to prove Conxa stops safely.
 
 **8 workflows, 7 small runs, then a soak.** Each case checks several things at once.
 

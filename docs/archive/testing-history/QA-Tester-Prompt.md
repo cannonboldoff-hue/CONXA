@@ -1,8 +1,8 @@
 # Conxa QA Tester Prompt (Cowork + computer use) — local-first pilot readiness
 
-Paste the block below into Claude Cowork. Use Sonnet at high effort with computer use turned on. Give Cowork access to the `Conxa/docs` folder: the test plan lives in `docs/QA-Test-Plan.md` and the tester reads it section by section.
+Paste the block below into Claude Cowork. Use Sonnet at high effort with computer use turned on. Give Cowork access to the `Conxa/docs` folder: the test plan lives in `docs/archive/testing-history/QA-Test-Plan.md` and the tester reads it section by section.
 
-Written from `docs/Positioning-Local-First.md`. Conxa is now one app: there is no Conxa Execute, no per-company installer and no Claude Desktop connection, so none of those are tested.
+Written from `docs/archive/design/Positioning-Local-First.md`. Conxa is now one app: there is no Conxa Execute, no per-company installer and no Claude Desktop connection, so none of those are tested.
 
 Before you run it:
 - Claude Desktop needs computer use on (Settings → System → Computer use). It is only the tester's tool now; Conxa no longer connects to it.
@@ -100,7 +100,7 @@ HOW TO JUDGE A WORKFLOW
 - The rung changes how serious a loud failure is. Easy and Medium-easy (W1-W7) are the tasks pilot customers start with: a failure there is a real bug, rated one severity higher than you otherwise would. Medium-medium (W8-W11) should mostly work. Medium-high and High-easy (W12-W15) find the limits; a loud failure there is a known limit. A site that blocks automation is a known limit, as long as Conxa says so plainly.
 
 TEST PLAN
-The test plan is in a separate file: C:\Users\kiran\Desktop\Conxa\docs\QA-Test-Plan.md (retest register R, sections A to Y and U, and the workflow list W1-W15 and X1-X2 in section D).
+The test plan is in a separate file: C:\Users\kiran\Desktop\Conxa\docs\archive\testing-history\QA-Test-Plan.md (retest register R, sections A to Y and U, and the workflow list W1-W15 and X1-X2 in section D).
 - Read it one section at a time, right before you start that section. Do the sections in order; screenshot every failure.
 - After any context summary, re-read the section you are on before you continue. Do not work from memory of the plan.
 - Before section A, read only the section titles and test IDs, so your coverage table is complete.

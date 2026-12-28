@@ -21,7 +21,7 @@ product's blockers split into two different kinds, and this doc only owns one of
 2. **The ICP is a hypothesis, and no amount of code fixes that.** "A pricing ladder is not evidence
    anyone will climb it. We have decided what to charge for. Nobody has said yes." That gets answered
    by the follow-up conversation with Centelon and the qualification checklist below — not by this
-   document, and not by more engineering. Track it in `docs/Implementation-Plan.md`, not here.
+   document, and not by more engineering. Track it in `docs/archive/design/Implementation-Plan.md`, not here.
 
 Use the **Workflow Qualification Checklist** (new, from the pilot) before promising any customer that a
 workflow can be automated — MFA policy, bot protection, terms of service, session lifetime. Better to
@@ -46,7 +46,7 @@ closes several objections a buyer's security/procurement review would otherwise 
 - **Bring-your-own-key (Enterprise BYOK).** Enterprise customers can now point Conxa's compile-time
   LLM calls at their own Azure OpenAI key instead of Conxa's pooled providers — the key is stored
   AES-256-GCM encrypted at rest. Answers the "our data can't touch a third-party model pool" data-
-  residency objection that regulated buyers (finance, HR, payroll) tend to raise. `docs/Implementation-Plan.md` §"Pricing model".
+  residency objection that regulated buyers (finance, HR, payroll) tend to raise. `docs/archive/design/Implementation-Plan.md` §"Pricing model".
 - **Per-plan LLM compile pools.** Starter and Pro now each get their own provider/model pool instead
   of sharing one, so plan tiers actually differ in automation quality, not just price on paper.
 - **Seat limits enforced.** A new member's first request is checked against the plan's seat cap

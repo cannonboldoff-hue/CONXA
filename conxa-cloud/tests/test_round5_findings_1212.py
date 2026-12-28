@@ -1,4 +1,4 @@
-"""Round-5 retest findings (docs/Easy-and-Medium-Retest-Findings-2026-12-12-round5.md)."""
+"""Round-5 retest findings (docs/archive/testing-history/Easy-and-Medium-Retest-Findings-2026-12-12-round5.md)."""
 
 from __future__ import annotations
 

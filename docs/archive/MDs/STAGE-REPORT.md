@@ -1,6 +1,6 @@
 # Conxa Platform — Stage Assessment Report
 
-> **Archived 2026-07-04.** Superseded by `docs/Sales-Blockers.md` and `docs/Implementation-Plan.md`,
+> **Archived 2026-07-04.** Superseded by `docs/archive/MDs/Sales-Blockers.md` and `docs/archive/design/Implementation-Plan.md`,
 > which track the same Phase 1/Phase 2 checklist and are kept current going forward. Kept here for
 > historical reference only — do not treat the verdict or open-items list below as current.
 

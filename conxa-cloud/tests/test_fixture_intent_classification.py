@@ -1,7 +1,7 @@
 """The H-1 drift fixture must not look like a commit action to the compiler.
 
 `docs/testing/fixtures/mutator.html` exists to prove the runtime HEALS an element whose id,
-class, label and DOM position all drift (test H-1 in `docs/testing/01-WORKFLOWS-TO-TEST.md`).
+class, label and DOM position all drift (test H-1 in `docs/archive/testing-history/01-WORKFLOWS-TO-TEST.md`).
 That only works if recovery is allowed to re-resolve the step.
 
 PROD-3 gives an irreversible step Layer 1 and nothing more — no a11y re-resolution, no agent

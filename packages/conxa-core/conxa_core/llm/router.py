@@ -272,7 +272,7 @@ class LLMRouter:
 
         ``pool`` (None = no filter) restricts to "standard" or "enterprise"
         entries — the caller passes the requesting workspace's compile_pool
-        capability (docs/PRD.md §11). A pool with no matching entries falls
+        capability (docs/cost_model.md §2). A pool with no matching entries falls
         through to None just like an exhausted pool, rather than silently
         mixing tiers."""
         if not self.pool:

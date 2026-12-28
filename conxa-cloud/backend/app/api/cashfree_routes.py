@@ -47,7 +47,7 @@ def _plan_features(tier: str) -> list[str]:
     """Derive the human-readable feature list from the single source of truth
     (``PLAN_LIMITS`` in the entitlements service) so pricing copy can never drift
     from what is actually enforced. Order mirrors the capability ladder in
-    docs/PRD.md §11: reach (seats/computers), spend (credits/tokens), then what
+    docs/cost_model.md §2: reach (seats/computers), spend (credits/tokens), then what
     the plan unlocks (ops depth, retention). Own AI is Business and Enterprise only."""
     limits = PLAN_LIMITS.get(tier, {})
 
