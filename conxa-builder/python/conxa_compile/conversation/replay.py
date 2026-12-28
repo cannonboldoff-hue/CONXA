@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.conversation import clarify
-from conxa_compile.editor.workflow_mutations import click_text_label
+from conxa_compile.editor.parameterize import click_text_label
 
 # decision kind -> (compile-time question kind, pre-compile choice id -> compile-time choice id)
 _MAP: dict[str, tuple[str, dict[str, str]]] = {

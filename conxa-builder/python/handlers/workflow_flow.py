@@ -756,7 +756,7 @@ class WorkflowFlowMixin:
         import copy
         from conxa_compile.compiler.variant_align import compare_variant, normalize_events
         from conxa_compile.editor.copilot_proposals import ProposalError, resolve_step_index
-        from conxa_compile.editor.workflow_mutations import apply_variant_observation
+        from conxa_compile.editor.popup_mutations import apply_variant_observation
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.session_events import read_session_events
         from conxa_core.storage.workflow_store import remove_variant

@@ -9,7 +9,7 @@ from conxa_compile.compiler.effects import build_effect, has_real_proof, person_
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.conversation import clarify, scoring
 from conxa_compile.editor.patch_gate import validate_editor_patch
-from conxa_compile.editor.workflow_mutations import calibrate_effects, confirm_effect
+from conxa_compile.editor.proof_mutations import calibrate_effects, confirm_effect
 from conxa_compile.policy.bundle import get_policy_bundle
 from handlers.protocol import _CommandError
 from handlers.test_flow import TestFlowMixin  # noqa: F401  (the calibrate helper lives on the mixin)

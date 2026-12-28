@@ -10,7 +10,7 @@ import pytest
 from conxa_core.models.skill_spec import SkillStep
 
 from conxa_compile.compiler.loop_suggestion import detect_download_upload_loop_candidates
-from conxa_compile.editor.workflow_mutations import apply_for_each_loop_suggestion
+from conxa_compile.editor.loop_mutations import apply_for_each_loop_suggestion
 
 
 def _step(**kw) -> SkillStep:

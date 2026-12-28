@@ -88,7 +88,7 @@ ACTION_KIND_ORDER = (
     # Conditional/branch primitives (EXEC-1). Not markers: they carry a real probe
     # target/candidates/options (in SkillStep.branch), unlike tab_open/frame_enter/etc.
     # Insertable since the 2026-07-10 Human Edit redesign — see BranchBodyEditor.tsx for the
-    # nested-body authoring UI and workflow_mutations.py::_new_manual_step for the scaffold.
+    # nested-body authoring UI and mutation_common.py::_new_manual_step for the scaffold.
     "if_present",
     "try_dismiss",
     "wait_for_one_of",

@@ -28,7 +28,7 @@ indistinguishable from one the fixed rules produced, by design.
 `suggest_optional` is NOT applied here: a branch step compiles only from an
 observed state plus the person's own answer (EZ-76). The model's suggestion is
 dropped, the recorder's hint stays, and the build asks "does it appear every
-time, or only sometimes?"; editor/workflow_mutations.py::confirm_optional_interstitial
+time, or only sometimes?"; editor/popup_mutations.py::confirm_optional_interstitial
 then builds the branch through build_try_dismiss_from_hint below.
 """
 
@@ -143,7 +143,7 @@ def _apply_one(step: SkillStep, kind: str, current: str, proposed: str) -> bool:
 
     # `suggest_optional` is deliberately not applied (owner, 2026-12-17, EZ-76): the model only suggests, and only the
     # person's answer to "how often should this happen?" makes a step optional
-    # (editor/workflow_mutations.py::confirm_optional_interstitial). The recorder's hint, or this mark on a step the
+    # (editor/popup_mutations.py::confirm_optional_interstitial). The recorder's hint, or this mark on a step the
     # recorder saw nothing special about, stays on the step so that question is asked (conversation/clarify.py, "popup").
     if kind == "suggest_optional":
         if not step.optional_hint and str((step.action or {}).get("action") or "") in ("click", "dblclick"):

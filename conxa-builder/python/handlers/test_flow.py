@@ -59,7 +59,7 @@ def last_test_inputs(workflow: Any) -> dict[str, Any]:
 def _secret_not_held(workflow_id: str, inputs: dict[str, Any]) -> bool:
     """True when the run needs a secret test input (the inputs card's own rule) that `inputs` lacks: it was typed before
     Studio restarted, and secrets are kept only in memory."""
-    from conxa_compile.editor.workflow_mutations import inputs_a_run_needs, run_produced_names
+    from conxa_compile.editor.input_mutations import inputs_a_run_needs, run_produced_names
     from conxa_core.storage.json_store import read_skill
     from conxa_core.storage.workflow_store import get_workflow
 
@@ -363,7 +363,7 @@ class TestFlowMixin:
         from conxa_compile.compiler.upload_binding import recorded_file_values
         from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
         from conxa_compile.editor.source_event import recorded_input_values
-        from conxa_compile.editor.workflow_mutations import inputs_a_run_needs, run_produced_names
+        from conxa_compile.editor.input_mutations import inputs_a_run_needs, run_produced_names
         from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
@@ -1012,7 +1012,7 @@ class TestFlowMixin:
     def _tf_keep_popup_answers(self, workflow: Any, taught: list[dict[str, Any]], rid: str) -> int:
         """Put the popup answers a person gave during a test into the workflow. One that changes or sends something is
         left out, so that popup is asked about every time. Returns how many were kept."""
-        from conxa_compile.editor.workflow_mutations import add_popup_answer
+        from conxa_compile.editor.popup_mutations import add_popup_answer
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.workflow_store import invalidate_workflow_test_by_skill
 
@@ -1041,7 +1041,7 @@ class TestFlowMixin:
         needed rises to the ones that did answer. Only a fully clean pass calibrates; best effort and silent, because a
         test that passed must never turn into an error over bookkeeping. Returns how many steps changed."""
         try:
-            from conxa_compile.editor.workflow_mutations import calibrate_effects
+            from conxa_compile.editor.proof_mutations import calibrate_effects
             from conxa_core.storage.json_store import read_skill, write_skill
 
             observed: dict[str, dict[str, str]] = {}

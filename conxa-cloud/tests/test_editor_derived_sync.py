@@ -13,14 +13,9 @@ import pytest
 from conxa_compile.compiler.build import _deduplicate_input_bindings
 from conxa_compile.compiler.intent_access import get_effective_intent_from_skill_step
 from conxa_compile.compiler.patch import sync_derived_step_fields
-from conxa_compile.editor.workflow_mutations import (
-    _replace_outside_placeholders,
-    _validate_skill_inputs,
-    delete_step_at,
-    insert_step_after,
-    reconcile_inputs_with_step_values,
-    reorder_steps,
-)
+from conxa_compile.editor.parameterize import _replace_outside_placeholders
+from conxa_compile.editor.input_mutations import _validate_skill_inputs, reconcile_inputs_with_step_values
+from conxa_compile.editor.workflow_mutations import delete_step_at, insert_step_after, reorder_steps
 
 
 # --- C-2: intent rename now reaches the effective-intent field + recovery ------------------

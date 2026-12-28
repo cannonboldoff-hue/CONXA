@@ -1144,10 +1144,10 @@ def _drop_unreferenced_inputs(
 
     A step the packager dropped (an unexportable one, a react-select the collapse lost) leaves its
     input behind, and every caller is then asked for a value nothing uses. "Mentions" is
-    ``workflow_mutations.names_input``: a ``{{placeholder}}``, or the bare name as a whole value (a loop's
+    ``input_mutations.names_input``: a ``{{placeholder}}``, or the bare name as a whole value (a loop's
     ``items``, a fork policy's ``input``). The removal is reported, never silent.
     """
-    from conxa_compile.editor.workflow_mutations import names_input  # late: it imports the compiler
+    from conxa_compile.editor.input_mutations import names_input  # late: it imports the compiler
 
     if not inputs:
         return inputs

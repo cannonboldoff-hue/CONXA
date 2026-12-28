@@ -23,7 +23,7 @@ Line numbers are of the tree on 2026-12-26 and move as the work goes on.
 | Record a person's actions | `conxa_compile/recorder/bridge.js` (page side), `recorder/session.py::_consume_payload_sync` (2233) |
 | Turn events into steps without a model | `compiler/build.py::compile_skill_package(segment=True)` (2501) with the model passes off |
 | Steps into what the runtime reads | `skill_package_builder_saved_skill.py::_saved_step_to_execution_step` |
-| "Close it if it shows up" as a step | `editor/workflow_mutations.py::confirm_optional_interstitial` (726) |
+| "Close it if it shows up" as a step | `editor/popup_mutations.py::confirm_optional_interstitial` (726) |
 | A card with ticks | `clarify.py` `prefilled` question, `CompileClarifyCards.tsx::ClarifyQuestionBody` |
 | An answer that waits for the admin | `POST /workflows/{gen}/popup-answers`, `conxa_core/popup_answers.py` |
 

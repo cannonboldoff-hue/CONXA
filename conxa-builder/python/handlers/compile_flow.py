@@ -1716,7 +1716,7 @@ class CompileFlowMixin:
         """Run an answer's ops through the commands a reviewer would use. Returns steps added."""
         from conxa_compile.editor.copilot_proposals import ProposalError, resolve_step_index
         from conxa_compile.editor.step_path import split_body_address
-        from conxa_compile.editor.workflow_mutations import _scan_placeholder_ids
+        from conxa_compile.editor.input_mutations import _scan_placeholder_ids
         from conxa_core.storage.json_store import read_skill, write_skill
 
         added = 0
@@ -1808,7 +1808,7 @@ class CompileFlowMixin:
                 import copy
 
                 from conxa_compile.editor.step_path import split_body_address
-                from conxa_compile.editor.workflow_mutations import add_typed_proof
+                from conxa_compile.editor.proof_mutations import add_typed_proof
 
                 doc = read_skill(skill_id) or {}
                 self._push_undo(skill_id, copy.deepcopy(doc))
@@ -1823,7 +1823,7 @@ class CompileFlowMixin:
                 # No command door of its own: only an answer the person gave to "How can we tell it worked?" gets here.
                 import copy
 
-                from conxa_compile.editor.workflow_mutations import retire_effect
+                from conxa_compile.editor.proof_mutations import retire_effect
 
                 doc = read_skill(skill_id) or {}
                 self._push_undo(skill_id, copy.deepcopy(doc))
@@ -1836,7 +1836,7 @@ class CompileFlowMixin:
                 # No command door of its own: only the person's answer to "Show ... to the user?" gets here.
                 import copy
 
-                from conxa_compile.editor.workflow_mutations import widen_read_to_rows
+                from conxa_compile.editor.proof_mutations import widen_read_to_rows
 
                 doc = read_skill(skill_id) or {}
                 self._push_undo(skill_id, copy.deepcopy(doc))
@@ -1846,7 +1846,7 @@ class CompileFlowMixin:
                     raise _CommandError(str(exc), "The step changed since this was asked, so it could not read the table.") from exc
                 self._log_edit("widen_read_to_rows", skill_id, before, source="clarify", proposal_id=None)
             elif kind == "send_recorded_file":
-                from conxa_compile.editor.workflow_mutations import recorded_file_input
+                from conxa_compile.editor.input_mutations import recorded_file_input
 
                 doc = read_skill(skill_id) or {}
                 try:
@@ -1861,7 +1861,7 @@ class CompileFlowMixin:
                 # No command door of its own: only the person's "Always the first row" gets here (owner, 2026-12-25).
                 import copy
 
-                from conxa_compile.editor.workflow_mutations import bind_first_row
+                from conxa_compile.editor.parameterize import bind_first_row
 
                 doc = read_skill(skill_id) or {}
                 self._push_undo(skill_id, copy.deepcopy(doc))
@@ -1874,7 +1874,7 @@ class CompileFlowMixin:
                 # No command door of its own: only the person's "Yes, show it" on a short heading read gets here (BUG-31).
                 import copy
 
-                from conxa_compile.editor.workflow_mutations import keep_heading_read
+                from conxa_compile.editor.proof_mutations import keep_heading_read
 
                 doc = read_skill(skill_id) or {}
                 self._push_undo(skill_id, copy.deepcopy(doc))
@@ -1900,7 +1900,7 @@ class CompileFlowMixin:
             elif kind == "wrap_rows_loop":
                 import copy
 
-                from conxa_compile.editor.workflow_mutations import wrap_repeated_entries
+                from conxa_compile.editor.loop_mutations import wrap_repeated_entries
                 from conxa_core.storage.json_store import write_skill
 
                 doc = read_skill(skill_id) or {}

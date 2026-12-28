@@ -112,7 +112,7 @@ def test_other_application_format_is_learned_the_same_way():
 
 
 def test_recorded_typed_date_is_declared_as_a_date_input():
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
 
     pkg = _compile_steps([_typed_date_event("25/09/2026")], "sess-date-input")
     doc, added = reconcile_inputs_with_step_values(pkg.model_dump(mode="json"))

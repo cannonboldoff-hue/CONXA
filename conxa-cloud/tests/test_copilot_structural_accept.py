@@ -128,7 +128,7 @@ def test_chat_ops_apply_through_the_editor_calls_as_one_undo(backend, monkeypatc
     from conxa_core.config import settings
     from conxa_core.storage.json_store import read_skill, write_skill
     from conxa_compile.compiler.step_key import step_keys
-    from conxa_compile.editor.workflow_mutations import _new_manual_step
+    from conxa_compile.editor.mutation_common import _new_manual_step
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
@@ -172,7 +172,7 @@ def test_loop_body_ops_apply_and_the_editor_link_card_carries_the_step(backend, 
     from conxa_core.config import settings
     from conxa_core.storage.json_store import read_skill, write_skill
     from conxa_compile.compiler.step_key import step_keys
-    from conxa_compile.editor.workflow_mutations import _new_manual_step
+    from conxa_compile.editor.mutation_common import _new_manual_step
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")

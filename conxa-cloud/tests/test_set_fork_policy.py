@@ -11,7 +11,7 @@ from conxa_core.models.skill_spec import IdentityBundle, SkillStep
 
 from conxa_compile.compiler.outcome_fork import build_outcome_forks
 from conxa_compile.conversation import clarify
-from conxa_compile.editor.workflow_mutations import set_fork_policy
+from conxa_compile.editor.popup_mutations import set_fork_policy
 
 
 def _click(name, ctx=None):
@@ -225,7 +225,7 @@ def test_an_answer_that_is_not_one_of_the_choices_changes_nothing():
 
 # ── "it shows up every time": the fork becomes the recorded steps (EXEC-49 G3) ───────────────
 
-from conxa_compile.editor.workflow_mutations import flatten_fork_to_recorded_option  # noqa: E402
+from conxa_compile.editor.popup_mutations import flatten_fork_to_recorded_option  # noqa: E402
 
 
 def _doc_with_opener_assertion():

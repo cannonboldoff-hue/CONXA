@@ -559,7 +559,7 @@ def test_a_picked_date_near_today_is_offered_as_relative_and_the_answer_unbinds_
     import datetime
 
     from conxa_compile.conversation.clarify import plan_answer
-    from conxa_compile.editor.workflow_mutations import set_date_offset
+    from conxa_compile.editor.parameterize import set_date_offset
 
     doc = _date_doc()
     today = datetime.date(2026, 10, 24)

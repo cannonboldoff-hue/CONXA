@@ -73,7 +73,7 @@ def test_a_click_that_opened_a_tab_is_never_cleared_away_as_doing_nothing():
 
 
 def test_chat_never_turns_a_new_tab_click_into_an_address():
-    from conxa_compile.editor.workflow_mutations import _address_step
+    from conxa_compile.editor.parameterize import _address_step
 
     step = {"action": {"action": "click"}, "handler_hints": {"new_tab": True},
             "identity_bundle": {"fingerprint": {"tag": "a", "inner_text": "QA13 Beta"}},

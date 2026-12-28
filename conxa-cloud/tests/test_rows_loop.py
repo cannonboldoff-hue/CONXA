@@ -6,7 +6,7 @@ import pytest
 from conxa_compile.compiler.upload_binding import for_each_loop_variable_names
 from conxa_compile.editor.dto import SkillInputVariable
 from conxa_compile.editor.patch_gate import _validate_for_each_patch, _validate_for_each_source
-from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
 from conxa_compile.packaging.skill_package_builder_output import execution_capabilities
 from conxa_compile.packaging.skill_package_builder_saved_skill import _normalize_saved_skill_inputs, _saved_for_each_step
 

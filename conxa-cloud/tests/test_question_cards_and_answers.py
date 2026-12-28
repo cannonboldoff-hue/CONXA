@@ -9,7 +9,7 @@ from conxa_compile.compiler.effects import has_real_proof
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.conversation import clarify
 from conxa_compile.conversation import timeline_understanding as TU
-from conxa_compile.editor.workflow_mutations import retire_effect
+from conxa_compile.editor.proof_mutations import retire_effect
 
 from tests.test_timeline_understanding import MERGED, raw_answer
 

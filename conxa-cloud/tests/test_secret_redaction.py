@@ -56,7 +56,7 @@ def _compile_opening(url: str):
     from contextlib import ExitStack
 
     from conxa_compile.compiler.build import compile_skill_package
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
     from conxa_compile.pipeline.run import run_pipeline
     from tests.test_phases import _compile_with_vision_mocks, _minimal_click_event
 

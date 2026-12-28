@@ -14,7 +14,8 @@ from conxa_compile.compiler.upload_binding import PICKED_FILES, remember_picked_
 from conxa_compile.conversation import clarify, replay
 from conxa_compile.conversation import timeline_understanding as tu
 from conxa_compile.editor.copilot_proposals import gate_structural_proposals
-from conxa_compile.editor.workflow_mutations import bind_first_row, inputs_a_run_needs
+from conxa_compile.editor.parameterize import bind_first_row
+from conxa_compile.editor.input_mutations import inputs_a_run_needs
 from conxa_core.config import settings
 from conxa_core.studio_sync_files import allowed_path
 
@@ -76,7 +77,7 @@ def test_always_the_same_file_is_offered_only_when_its_place_is_known(tmp_path, 
 def test_the_path_is_in_neither_the_workflow_nor_the_package_and_only_this_computer_fills_it(tmp_path, monkeypatch):
     from conxa_compile.running import computer_runtime as cr
     from conxa_compile.compiler.upload_binding import recorded_file_values
-    from conxa_compile.editor.workflow_mutations import merge_skill_inputs, recorded_file_input
+    from conxa_compile.editor.input_mutations import merge_skill_inputs, recorded_file_input
     from conxa_compile.packaging.skill_package_builder_saved_skill import _merge_saved_inputs_with_execution_placeholders
 
     here, other = tmp_path / "here", tmp_path / "other"
@@ -386,7 +387,7 @@ def test_a_step_that_cannot_be_undone_never_follows_the_first_row():
 
 
 def test_a_built_click_judged_impossible_to_undo_never_becomes_an_address():
-    from conxa_compile.editor.workflow_mutations import _address_step
+    from conxa_compile.editor.parameterize import _address_step
 
     def link(reversible):
         return {"action": "click", "identity_bundle": {"fingerprint": {"tag": "a", "role": "link"}},

@@ -3,7 +3,7 @@ of the recorded words is left behind for the failed-run report to show."""
 
 import json
 
-from conxa_compile.editor.workflow_mutations import click_to_address, parameterize_click_text
+from conxa_compile.editor.parameterize import click_to_address, parameterize_click_text
 
 RECORDED = "kndemo9970/provider_website"
 

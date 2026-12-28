@@ -7,7 +7,7 @@ import copy
 import json
 from pathlib import Path
 
-from conxa_compile.editor.workflow_mutations import merge_skill_inputs
+from conxa_compile.editor.input_mutations import merge_skill_inputs
 
 EVIDENCE = Path(__file__).resolve().parents[2] / "docs" / "testing" / "evidence" / "MD-DEV" / "MW1c-round2-step7-hints.json"
 

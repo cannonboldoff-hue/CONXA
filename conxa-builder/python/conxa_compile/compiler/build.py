@@ -1355,7 +1355,7 @@ def follow_judgement(
     suggested when the step was built, the step's wait and proof are built again from the judgement. Code builds them;
     the model writes neither. How the element is found is never touched. Returns how many steps changed."""
     from conxa_compile.compiler.destructive_semantics import destructive_compiler_step as is_destructive  # noqa: PLC0415
-    from conxa_compile.editor.workflow_mutations import _template_assertion_targets  # noqa: PLC0415
+    from conxa_compile.editor.parameterize import _template_assertion_targets  # noqa: PLC0415
 
     by_seq = {(e.get("extras") or {}).get("sequence"): e for e in events}
     changed = 0
@@ -1730,7 +1730,7 @@ def _build_step(
     # onto the step verbatim. It changes nothing in this per-step loop (see _build_assertions
     # above, which never reads it). Downstream, the second-opinion pass may convert the step into
     # a try_dismiss branch; any hint it leaves alone stays advisory until a human confirms it in
-    # Human Edit (workflow_mutations.confirm_optional_interstitial).
+    # Human Edit (popup_mutations.confirm_optional_interstitial).
     optional_hint = None
     if ev.get("optionality") == "stochastic" and isinstance(ev.get("branch_hint"), dict):
         optional_hint = ev["branch_hint"]
@@ -2334,7 +2334,7 @@ def _follow_searched_row(step: SkillStep, typed: dict[tuple[str, str], tuple[str
     token = "{{" + name + "}}"
     step.entity_binding = eb.model_copy(update={"identifier": token, "source": "input", "match": "contains",
                                                 "confirmed": True, "recorded_matches": 0})
-    from conxa_compile.editor.workflow_mutations import _template_assertion_targets  # noqa: PLC0415 -- editor imports the compiler
+    from conxa_compile.editor.parameterize import _template_assertion_targets  # noqa: PLC0415 -- editor imports the compiler
 
     rest = [s.model_dump(mode="json") for s in rest_steps]
     _template_assertion_targets(rest, literal, token)   # later checks that name the recorded item follow the input too
@@ -2376,10 +2376,8 @@ def rebind_searched_clicks(steps: list[SkillStep], events: list[dict[str, Any]])
     exactly what an earlier step typed on the same tab finds its item by that step's input. Code does the rewrite
     (the one the editor uses for a clicked label); no model, no word of the selector is invented. A row binding named by
     another value, a secret, a button or a menu item is left as recorded. Returns what was rewritten."""
-    from conxa_compile.editor.workflow_mutations import (  # noqa: PLC0415 -- editor imports the compiler
-        _scrub_recorded_echoes,
-        _template_assertion_targets,
-        _templated_click_step,
+    from conxa_compile.editor.parameterize import (  # noqa: PLC0415 -- editor imports the compiler
+        _scrub_recorded_echoes, _template_assertion_targets, _templated_click_step,
     )
 
     by_seq = {(e.get("extras") or {}).get("sequence"): e for e in events}
@@ -3318,7 +3316,7 @@ def _keep_read_names_off_inputs(steps: list[SkillStep]) -> None:
 def _unpin_searched_reads(steps: list[SkillStep], literals: Any) -> None:
     """A result read after a search is never found by the recorded result's words (BUG-43). A new build keeps no input
     default, so the editor's own unpinning, which works from defaults, never ran on it: here the typed words are known."""
-    from conxa_compile.editor.workflow_mutations import _unpin_reads
+    from conxa_compile.editor.input_mutations import _unpin_reads
 
     literals = list(literals)
     for i, step in enumerate(steps):

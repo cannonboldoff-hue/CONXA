@@ -4,7 +4,7 @@ exactly what was typed into the search box, that one input picks it (Wiki Cheeck
 import json
 
 from conxa_compile.compiler.first_row import titled_pick
-from conxa_compile.editor.workflow_mutations import bind_titled_pick, parameterize_click_text
+from conxa_compile.editor.parameterize import bind_titled_pick, parameterize_click_text
 
 LABEL = "Accounting Recording economic information"
 HOME = "https://www.wikipedia.org/"

@@ -1,7 +1,7 @@
 """"A list given each time" on a recording that made the entry once, and input names taken from grey hints."""
 
 from conxa_compile.compiler.step_key import step_keys
-from conxa_compile.editor.workflow_mutations import make_table_loop
+from conxa_compile.editor.loop_mutations import make_table_loop
 from handlers.compile_flow import _list_loop_op
 
 

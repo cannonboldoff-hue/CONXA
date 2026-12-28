@@ -10,7 +10,7 @@ from conxa_core.models.skill_spec import IdentityBundle, SkillStep
 
 from conxa_compile.compiler.outcome_fork import build_outcome_forks
 from conxa_compile.compiler.variant_align import compare_variant, event_signature
-from conxa_compile.editor.workflow_mutations import apply_variant_observation
+from conxa_compile.editor.popup_mutations import apply_variant_observation
 
 CONTAINER = '[role="dialog"]'
 KNOWN = [(CONTAINER, "Upload options")]

@@ -36,23 +36,16 @@ from conxa_compile.editor.describe import describe_step
 from conxa_compile.editor.overlay_identity import bundle_from_descriptor
 from conxa_compile.editor.patch_gate import validate_editor_patch
 from conxa_compile.editor.step_path import StepPathError, get_nested_step, is_best_effort_body, parse_nested_step_path, steps_of
+from conxa_compile.editor.mutation_common import _new_manual_step
 from conxa_compile.editor.workflow_mutations import (
-    _new_manual_step,
-    delete_branch_step,
-    flatten_fork_to_recorded_option,
-    insert_branch_step,
-    make_table_loop,
-    merge_skill_inputs,
-    names_input,
-    parameterize_click_text,
-    parameterize_literal,
-    reorder_branch_steps,
-    replace_string_literals_in_skill_document,
-    set_date_offset,
-    set_fork_policy,
-    set_loop_table,
+    delete_branch_step, insert_branch_step, reorder_branch_steps, restore_archived_step,
+)
+from conxa_compile.editor.popup_mutations import flatten_fork_to_recorded_option, set_fork_policy
+from conxa_compile.editor.loop_mutations import make_table_loop, set_loop_table
+from conxa_compile.editor.input_mutations import merge_skill_inputs, names_input
+from conxa_compile.editor.parameterize import (
+    parameterize_click_text, parameterize_literal, replace_string_literals_in_skill_document, set_date_offset,
     click_to_address,
-    restore_archived_step,
 )
 from conxa_compile.policy.bundle import get_policy_bundle
 

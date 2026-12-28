@@ -11,7 +11,7 @@ Two rules, the same ones every other Clarify step keeps:
 
 - **Meaning only.** The model never sees or writes a selector. It labels candidate values
   (``fixed`` / ``varies`` / ``unsure``) and may name an input; code does the rewriting, through
-  ``editor.workflow_mutations.parameterize_literal``.
+  ``editor.parameterize.parameterize_literal``.
 - **Never blocks.** Any failure, an empty answer or no model at all degrades to "ask about the
   likely candidates, unticked" (or ask nothing without a description). The compile is untouched.
 
@@ -71,7 +71,7 @@ def extract_candidates(doc: dict[str, Any]) -> list[dict[str, Any]]:
 
     ``kind`` is ``url`` (a navigate step's address), ``row`` (an entity-bound step's record
     identifier) or ``click`` (a clicked item known only by its visible label). ``supported`` is
-    True for a ``click`` only when ``workflow_mutations.click_text_templatable`` says its text
+    True for a ``click`` only when ``parameterize.click_text_templatable`` says its text
     signals can carry the run's own text; otherwise it is reported but never offered as a choice.
     """
     steps = _steps(doc)
@@ -105,7 +105,7 @@ def extract_candidates(doc: dict[str, Any]) -> list[dict[str, Any]]:
             if len(label) >= 2:
                 # Only a click whose text signals can carry the run's own text is offered as a choice;
                 # the rest (no text signal names the item) stay as recorded and are only reported.
-                from conxa_compile.editor.workflow_mutations import click_text_templatable  # noqa: PLC0415
+                from conxa_compile.editor.parameterize import click_text_templatable  # noqa: PLC0415
 
                 # shown without the page's extras; matched and replaced by the recorded words (BUILD-78)
                 add("click", keys[i], s, clean_name(label), label,

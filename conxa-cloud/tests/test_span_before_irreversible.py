@@ -22,10 +22,11 @@ sys.path.insert(0, _PY_DIR)
 from conxa_core.config import settings  # noqa: E402
 from conxa_compile.editor.patch_gate import CONFIRM_ONLY_SPAN_SCHEMA, span_before_irreversible  # noqa: E402
 from conxa_compile.editor.patch_wording import SPAN_BEFORE_IRREVERSIBLE, plain_patch_error  # noqa: E402
-from conxa_compile.editor.workflow_mutations import (  # noqa: E402
-    _new_manual_step, delete_step_at, insert_step_after, reconcile_inputs_with_step_values, reorder_steps,
-    replace_step_range, run_produced_names,
+from conxa_compile.editor.mutation_common import _new_manual_step  # noqa: E402
+from conxa_compile.editor.workflow_mutations import (
+    delete_step_at, insert_step_after, reorder_steps, replace_step_range,
 )
+from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values, run_produced_names
 from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
 

@@ -8,7 +8,7 @@ import pytest
 from conxa_compile.conversation import understanding
 from conxa_compile.conversation.clarify import generate_questions, plan_answer
 from conxa_compile.conversation.lifecycle import derive_lifecycle
-from conxa_compile.editor.workflow_mutations import parameterize_click_text, parameterize_literal
+from conxa_compile.editor.parameterize import parameterize_click_text, parameterize_literal
 
 
 def _step(action, intent, **kw):
@@ -309,7 +309,7 @@ def test_copies_of_the_recorded_item_stop_describing_every_run_once_it_becomes_a
 
 
 def test_a_value_too_short_to_tell_apart_from_ordinary_words_is_left_in_the_copies():
-    from conxa_compile.editor.workflow_mutations import _scrub_recorded_echoes
+    from conxa_compile.editor.parameterize import _scrub_recorded_echoes
 
     doc = {"intent_graph": {"goal": "Open 12 items"}, "meta": {}}
     _scrub_recorded_echoes(doc, "12", "{{n}}")

@@ -505,7 +505,7 @@ class UnderstandFlowMixin:
         from conxa_core.storage.json_store import read_skill
 
         built = (read_skill(result["skill_id"]) or doc) if failed_values else doc   # with the answers that did fit in place
-        from conxa_compile.editor.workflow_mutations import bind_first_row
+        from conxa_compile.editor.parameterize import bind_first_row
 
         for v in failed_values:
             keys = [k for k, seq in seq_by_key.items() if seq in (v.get("event_ids") or [])]

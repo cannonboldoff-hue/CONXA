@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from conxa_compile.editor.workflow_mutations import parameterize_click_text, reconcile_inputs_with_step_values
+from conxa_compile.editor.parameterize import parameterize_click_text
+from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
 
 
 def _sig(engine: str, selector: str) -> dict:

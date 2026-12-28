@@ -37,7 +37,7 @@ def _list_item_doc():
 
 def test_a_list_item_read_can_be_widened_to_the_whole_list():
     from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import widen_read_to_rows
+    from conxa_compile.editor.proof_mutations import widen_read_to_rows
     from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 
     doc = _list_item_doc()
@@ -143,7 +143,7 @@ def test_a_table_cell_read_is_bound_to_its_row_by_another_cell_not_by_itself():
 
 def test_the_row_question_turns_the_rows_name_into_an_input_on_the_persons_answer():
     from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import parameterize_literal
+    from conxa_compile.editor.parameterize import parameterize_literal
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "email", "semantic_description": "Email",
             "extract": {"source": "text", "column": "Email"},

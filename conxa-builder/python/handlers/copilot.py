@@ -492,7 +492,8 @@ class CopilotMixin:
             import copy
 
             from conxa_compile.editor.copilot_proposals import apply_table_loop_op, resolve_step_index
-            from conxa_compile.editor.workflow_mutations import click_to_address, restore_archived_step
+            from conxa_compile.editor.parameterize import click_to_address
+            from conxa_compile.editor.workflow_mutations import restore_archived_step
             from conxa_core.storage.json_store import write_skill
 
             snapshot = copy.deepcopy(doc)
@@ -712,7 +713,7 @@ class CopilotMixin:
         (ReviewQuestionsDialog.tsx)."""
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill
-        from conxa_compile.editor.workflow_mutations import apply_for_each_loop_suggestion
+        from conxa_compile.editor.loop_mutations import apply_for_each_loop_suggestion
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         suggestion = payload.get("suggestion")

@@ -490,7 +490,7 @@ class SkillStep(BaseModel):
     # policy -- auto (run a named option), by_input (the caller picks via a runtime input),
     # ask_human (a person decides), stop. Empty for ordinary steps. Built by
     # compiler/outcome_fork.py from a recorded decision dialog; the only writer of a state's
-    # `policy.author_approved` is editor/workflow_mutations.py::set_fork_policy. Unlike `branch`
+    # `policy.author_approved` is editor/popup_mutations.py::set_fork_policy. Unlike `branch`
     # this is NOT best-effort: the chosen option's steps run with full GATE/VERIFY/recovery
     # (runtime/app/run.js::runForkStep), and an unrecognised popup is never auto-answered.
     # Shape: {timeout_ms, unknown_policy, clean: {observed, observed_in}, states: [{id, kind,

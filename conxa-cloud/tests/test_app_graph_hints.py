@@ -15,7 +15,7 @@ import pytest  # noqa: E402
 from conxa_compile.app_graph import install_hooks  # noqa: E402
 from conxa_compile.app_graph.hints import known_popups  # noqa: E402
 from conxa_compile.conversation import clarify  # noqa: E402
-from conxa_compile.editor.workflow_mutations import add_known_popup_fork  # noqa: E402
+from conxa_compile.editor.popup_mutations import add_known_popup_fork  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage import app_graph_store  # noqa: E402
 from conxa_core.storage.json_store import write_skill  # noqa: E402

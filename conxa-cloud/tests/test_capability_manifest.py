@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.abspath(_PY_DIR))
 
 from conxa_compile.editor.capability_manifest import build_capability_manifest  # noqa: E402
 from conxa_compile.editor.patch_gate import validate_editor_patch  # noqa: E402
-from conxa_compile.editor.workflow_mutations import _new_manual_step  # noqa: E402
+from conxa_compile.editor.mutation_common import _new_manual_step  # noqa: E402
 from conxa_compile.policy.bundle import get_policy_bundle  # noqa: E402
 
 

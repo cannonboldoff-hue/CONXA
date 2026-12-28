@@ -662,7 +662,7 @@ class BuildTryDismissFromHintTests(unittest.TestCase):
         self.assertEqual(build_try_dismiss_from_hint("  ")["branch"]["candidates"], [])
 
     def test_editor_confirmation_produces_the_same_branch(self) -> None:
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},
@@ -681,7 +681,7 @@ class BuildTryDismissFromHintTests(unittest.TestCase):
         self.assertIsNone(step["optional_hint"])
 
     def test_confirming_an_already_converted_step_fails_cleanly(self) -> None:
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},

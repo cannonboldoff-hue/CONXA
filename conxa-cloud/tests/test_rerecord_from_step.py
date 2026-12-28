@@ -179,7 +179,7 @@ def _branchable():
 
 
 def test_two_ways_from_a_step_become_one_branch_found_by_each_ways_first_element():
-    from conxa_compile.editor.workflow_mutations import wrap_variant_branch
+    from conxa_compile.editor.popup_mutations import wrap_variant_branch
 
     doc = _branchable()
     other = [_click("pay_by_invoice", "Pay by invoice", "h-inv"), _click("send_invoice", "Send", "h-send")]
@@ -195,7 +195,7 @@ def test_two_ways_from_a_step_become_one_branch_found_by_each_ways_first_element
 
 
 def test_a_branch_is_refused_when_the_page_could_not_tell_the_two_ways_apart():
-    from conxa_compile.editor.workflow_mutations import wrap_variant_branch
+    from conxa_compile.editor.popup_mutations import wrap_variant_branch
 
     doc = _branchable()
     with pytest.raises(ValueError, match="both_start_the_same_way"):
@@ -214,7 +214,7 @@ def test_a_branch_is_refused_when_the_page_could_not_tell_the_two_ways_apart():
 def test_the_packager_keeps_a_flow_branch_and_probes_each_way_by_its_identity_bundle():
     import json
 
-    from conxa_compile.editor.workflow_mutations import wrap_variant_branch
+    from conxa_compile.editor.popup_mutations import wrap_variant_branch
     from conxa_compile.packaging.skill_package_builder_saved_skill import _build_workflow_from_saved_skill
 
     doc = _branchable()

@@ -85,7 +85,7 @@ def test_an_address_check_step_is_still_a_step():
 
 
 def test_a_text_check_step_inside_a_loop_body_gets_no_card():
-    from conxa_compile.editor.workflow_mutations import _new_manual_step
+    from conxa_compile.editor.mutation_common import _new_manual_step
 
     loop = _new_manual_step("for_each", HOME)
     loop["for_each"]["steps"] = [_click()]

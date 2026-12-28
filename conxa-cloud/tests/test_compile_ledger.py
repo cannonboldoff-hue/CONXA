@@ -241,7 +241,7 @@ def _react_select_events() -> list[dict]:
 def _compile_doc(raw: list[dict], *extra_patches) -> dict:
     """The compile handler's path on a recording: pipeline, compiler, inputs from the steps, the build check."""
     from conxa_compile.compiler.build import record_unbuildable
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
     from conxa_compile.pipeline.run import pipeline_drops
 
     evs = run_pipeline(copy.deepcopy(raw))

@@ -258,7 +258,7 @@ if __name__ == "__main__":
     import copy
 
     from conxa_compile.editor.patch_gate import validate_editor_patch
-    from conxa_compile.editor.workflow_mutations import _new_manual_step
+    from conxa_compile.editor.mutation_common import _new_manual_step
     from conxa_compile.policy.bundle import get_policy_bundle
 
     manifest = build_capability_manifest()

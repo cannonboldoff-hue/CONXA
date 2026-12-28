@@ -109,7 +109,7 @@ class SkillInputVariable(BaseModel):
 `<select>`, or ARIA radiogroup/listbox widget auto-declares as `type: "select"` (or
 `"multiselect"` for a checkbox group) with `options` set to every recorded option's LABEL (never
 its raw HTML `value`, which is often library-internal and meaningless to an agent) and `default`
-set to whatever was picked while recording — see `workflow_mutations.py::_choice_specs` and
+set to whatever was picked while recording — see `input_mutations.py::_choice_specs` and
 `compiler/choice.py`, and `docs/TRD.md`'s multiple-choice entry for the full compile/replay design
 this closes (recording a gender radio group used to auto-declare `{{male}}`, named after the
 recorded answer, instead of `{{gender}}`, named after the question).
@@ -598,7 +598,7 @@ outcome_fork: dict   # {timeout_ms, unknown_policy: "continue"|"stop", clean, st
 - `SkillStep.produces` / `consumes` (both `list[str]`, default empty) are explicit value flow: a `download_observed` step lists the run slots it writes (`downloaded_file_<n>`, plus `downloaded_file` when it is the only download) and an upload bound to one lists the `{{slot}}` names it reads. Filled by `compiler/upload_binding.py::apply_bindings_to_compiled_steps`; no runtime code reads them.
 - `Workflow.last_test_outcome` (`dict | None`: `{outcome, title, step_index, step_key, reason, at}`) records a test that ended without a pass or failure (`ended_at_popup`, `ended_before_irreversible`, `stopped`, `previewed`). `last_test_status` is untouched; a pass, a failure or any edit clears it; the lifecycle shows substate `partial` while it is set. A run that ended `couldnt_confirm` or `partly_done` (2026-11-29) is stored the same way, `last_test_status: never` with `last_test_outcome: {outcome, at}` and `last_test_error` kept; its substate is `unconfirmed` (actions `investigate`, `edit`, `test`).
 - **Test outcome classes (2026-11-21).** A test ends as a *proven pass* (`last_test_status: passed`), an *unproven pass* or a *couldn't run*. A run that ended `done_please_check` or `submitted` is stored as `last_test_status: never` with `last_test_outcome: {outcome, unproven_steps[], notes[]}` (lifecycle substate `passed_unproven`); `cmd_flow_approve` accepts it only with `checked: true` on the card the outcome came from. A run the runtime flags `_meta["conxa/couldnt_run"]` (today: the test browser was not at its normal size) is not stored at all: `last_test_*` is untouched and the test card shows `outcome: couldnt_run`. A failure to build the test copy before the run shows `outcome: package_build`. The chat digest carries `some_steps_hard_to_find` (from `compile_report.status == "failed"`) and never `compile_status`.
-- **Inputs a run needs.** The test card lists `workflow_mutations.inputs_a_run_needs(doc)`: every declared input some step still mentions plus every `{{name}}` a step uses that was never declared (the package builder applies the same two rules). A card's prefill is `last_test_inputs`, the clarify `recorded` value, the input's `default`, then `source_event.recorded_input_values` (read from the recording; never stored). Recorded `requests.json` sets `extras.sent_mutating_request` on each event at compile; the "app accepted the request" check exists only where it is not `false`.
+- **Inputs a run needs.** The test card lists `input_mutations.inputs_a_run_needs(doc)`: every declared input some step still mentions plus every `{{name}}` a step uses that was never declared (the package builder applies the same two rules). A card's prefill is `last_test_inputs`, the clarify `recorded` value, the input's `default`, then `source_event.recorded_input_values` (read from the recording; never stored). Recorded `requests.json` sets `extras.sent_mutating_request` on each event at compile; the "app accepted the request" check exists only where it is not `false`.
 - **Run record.** `recovery.log` gets one `step_decision` line per step (`{step_index, type, duration_ms, tab, path, outcome, reason}`; `tab` has no query or fragment).
 - `policy.reviewed` marks a state the author has answered (so Clarify never asks again). It is also the only thing that lets the runtime pause: `ask_human` / `by_input` without it stop instead, and `execution.json` carries it through (`_saved_fork_step`). Nothing pauses by default; `unknown_policy` `continue` (an older `ask_human` reads the same) leaves an unrecognised surface alone.
 - `by_input` declares a `select` input named `policy.input` (options = option labels + `ask`, default `ask`) and sets the fork step's `input_binding`/`value` to it.
@@ -727,7 +727,7 @@ irreversible-only, but `handlers/workflows.py::_require_confirmed_entity_binding
 `for_each.steps` so a destructive body step's binding can't reach a customer install unconfirmed.
 
 **Editor.** Insertable (`action_registry.py`, category `"iteration"`), scaffolded
-(`workflow_mutations.py::_new_manual_step`), validated (`patch_gate.py::_validate_for_each_patch`
+(`mutation_common.py::_new_manual_step`), validated (`patch_gate.py::_validate_for_each_patch`
 — `steps` rejected on the parent patch, same reasoning as `if_present`'s nested body — plus
 `_validate_for_each_source` enforcing exactly one row source), and surfaced read-only via
 `StepEditorDTO.for_each_summary`/`.for_each_steps` (same path-addressed projection pattern as
@@ -739,7 +739,7 @@ yet** — see `TODO.md`.
 a for_each loop's own `{{<as>_id}}`/`{{<as>_index}}` used to auto-declare as user-facing inputs
 the same as any other `{{var}}` a step references — `upload_binding.py::for_each_loop_variable_names`
 now excludes them at every auto-declare site
-(`workflow_mutations.py::reconcile_inputs_with_step_values`,
+(`input_mutations.py::reconcile_inputs_with_step_values`,
 `skill_package_builder_saved_skill.py::_merge_saved_inputs_with_execution_placeholders`), the
 same way the `downloaded_file*` family is already excluded. And the BUILD-25 second-opinion pass's
 `parameterize_literal` finding could clobber an upload step already auto-bound to
@@ -759,7 +759,7 @@ never index), `template_literal` (the recorded filename), `suggested_input_name`
 filtered against a reviewer's prior rejection — see below), so `ForEachSuggestionBanner.tsx` can
 show it the moment Human Edit loads. New RPCs (`handlers/copilot.py`):
 - **`accept_for_each_suggestion`** `{skill_id, suggestion}` → applies
-  `editor/workflow_mutations.py::apply_for_each_loop_suggestion` (one atomic document write: the
+  `editor/loop_mutations.py::apply_for_each_loop_suggestion` (one atomic document write: the
   step-range splice into a new `for_each`'s body, the literal→`{{<as>_id}}` templating, the
   upload step's rebind to `{{downloaded_files_dir}}`, the new declared input) and returns the
   same `_skill_response` shape every structural mutation RPC does.
@@ -917,7 +917,7 @@ amendment after the step itself (see TRD "A step is saved the moment the person 
 `recorder_diag.json` carries `capture_gaps: [{kind: lost_step | capture_error | unrecorded_click, ...}]`, value-free; the stop result
 carries `capture_gaps` (a count of lost steps).
 
-**Calibration** (`handlers/test_flow.py::_tf_calibrate` → `workflow_mutations.calibrate_effects`): only a fully clean pass
+**Calibration** (`handlers/test_flow.py::_tf_calibrate` → `proof_mutations.calibrate_effects`): only a fully clean pass
 (`outcome: done`) calibrates, and only when a check at `completed` or higher answered "yes" in it (otherwise nothing changes). Each mark carries
 `calibration_basis` (the ids of the checks that proved the run); a `calibrated`/quorum mark without a basis is ignored by the runtime and by
 `has_real_proof`. "cant_tell" and "not_yet" never retire a check, and a `new_text` check (the recording's own words) or a `confirmed` check is

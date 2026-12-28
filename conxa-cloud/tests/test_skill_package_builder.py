@@ -343,14 +343,14 @@ class TestBranchStepSerialization:
 
     def test_confirmed_optional_interstitial_serializes_to_try_dismiss(self):
         """recording-next-steps.md Priority 2: a recorder-flagged optional_hint, once a human
-        confirms it via workflow_mutations.confirm_optional_interstitial, must produce a real
+        confirms it via popup_mutations.confirm_optional_interstitial, must produce a real
         try_dismiss branch that survives into the runtime step shape — the whole point of the
         human-gated conversion (CLAUDE.md Key Invariants: branch steps compile only from
         observed states + human confirmation)."""
         import sys
 
         sys.path.insert(0, "../conxa-builder/python")
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},
@@ -387,7 +387,7 @@ class TestBranchStepSerialization:
         import sys
 
         sys.path.insert(0, "../conxa-builder/python")
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         doc = {
             "meta": {"version": 1},
@@ -404,7 +404,7 @@ class TestBranchStepSerialization:
         import sys
 
         sys.path.insert(0, "../conxa-builder/python")
-        from conxa_compile.editor.workflow_mutations import confirm_optional_interstitial
+        from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 
         original_action = {"action": "click"}
         doc = {

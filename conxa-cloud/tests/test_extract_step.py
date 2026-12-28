@@ -11,7 +11,7 @@ import pytest
 from conxa_compile.compiler.build import compile_skill_package
 from conxa_compile.editor.patch_gate import validate_editor_patch
 from conxa_compile.editor.action_registry import action_spec, manual_action_kinds
-from conxa_compile.editor.workflow_mutations import _new_manual_step
+from conxa_compile.editor.mutation_common import _new_manual_step
 from conxa_compile.pipeline.run import run_pipeline
 from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
 from handlers.workflows import capabilities_needed
@@ -58,7 +58,7 @@ def test_a_recorded_capture_becomes_an_extract_step_with_a_unique_output_name():
 
 
 def test_an_extract_output_is_never_offered_as_a_run_input():
-    from conxa_compile.editor.workflow_mutations import reconcile_inputs_with_step_values
+    from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
 
     doc = {"skills": [{"steps": [{"action": "extract", "value": "order_total", "extract": {"source": "text"}}]}], "inputs": []}
     assert reconcile_inputs_with_step_values(doc)[0]["inputs"] == []      # a bare name is not a {{placeholder}}
@@ -525,7 +525,7 @@ def test_a_table_comes_back_from_the_runtimes_text_as_rows():
 
 def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answer():
     from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import widen_read_to_rows
+    from conxa_compile.editor.proof_mutations import widen_read_to_rows
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "forecast_for", "extract": {"source": "text"},
             "signals": {"extract_hint": {"short": True}}, "semantic_description": "Extended Forecast for",
@@ -551,7 +551,7 @@ def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answ
 def test_keeping_a_short_heading_read_lets_a_page_with_only_that_heading_be_the_answer():
     # BUG-31: "New Window" has nothing under it; the read must not be called "only the title".
     from conxa_compile.conversation.clarify import generate_questions, plan_answer
-    from conxa_compile.editor.workflow_mutations import keep_heading_read
+    from conxa_compile.editor.proof_mutations import keep_heading_read
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "new_window", "extract": {"source": "text"},
             "signals": {"extract_hint": {"short": True}}, "semantic_description": "New Window",

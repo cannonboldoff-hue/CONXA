@@ -206,7 +206,7 @@ def _make_date_pick_step(
         allow_forced_action=base.handler_hints.allow_forced_action,
         control_kind="date_picker",
         # recorded_value: the picked ISO date/datetime, read by
-        # workflow_mutations.reconcile_inputs_with_step_values to seed the auto-declared input's
+        # input_mutations.reconcile_inputs_with_step_values to seed the auto-declared input's
         # `default` — the value/input_binding fields above only ever hold the {{placeholder}}
         # token, never the literal, once a binding name was found.
         date_picker={**hints, "recorded_value": iso_value},

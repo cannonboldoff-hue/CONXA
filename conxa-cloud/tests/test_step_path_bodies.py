@@ -23,7 +23,7 @@ from conxa_compile.editor.step_path import (  # noqa: E402
     walk_steps,
     with_nested_step,
 )
-from conxa_compile.editor.workflow_mutations import _template_assertion_targets  # noqa: E402
+from conxa_compile.editor.parameterize import _template_assertion_targets  # noqa: E402
 from conxa_core.models.step_identity import step_keys  # noqa: E402
 
 
