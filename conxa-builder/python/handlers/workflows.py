@@ -894,18 +894,18 @@ class WorkflowsMixin:
 
         Only a pack that carries completion checks at all is held to this. A pack compiled before they existed has
         nothing to confirm; recompiling it gives it checks, and from then on the rule applies."""
-        from conxa_compile.conversation import clarify
+        from conxa_compile.conversation import clarify, completion_checks, step_naming
         from conxa_core.storage.json_store import read_skill
 
         skill = read_skill(skill_id)
         if not skill:
             return
-        unproven = clarify.irreversible_without_proof(skill)
+        unproven = completion_checks.irreversible_without_proof(skill)
         if not unproven:
             return
-        steps = clarify._steps(skill)
+        steps = step_naming._steps(skill)
         keys = clarify.step_keys(steps)
-        names = [clarify.step_name(steps[keys.index(k)]) for k in unproven[:3]]
+        names = [step_naming.step_name(steps[keys.index(k)]) for k in unproven[:3]]
         more = f" and {len(unproven) - 3} more" if len(unproven) > 3 else ""
         raise _CommandError(
             "irreversible_step_requires_proof",

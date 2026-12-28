@@ -662,7 +662,7 @@ def map_free_text_to_choice(card: dict[str, Any], text: str) -> str | list[str] 
     allowed = {str(c["id"]) for c in choices}
     needle = text.strip().lower()
     multi = bool(card.get("multi"))
-    from conxa_compile.conversation.clarify import often_from_words
+    from conxa_compile.conversation.typed_answers import often_from_words
 
     if often := often_from_words(card, text):
         return often

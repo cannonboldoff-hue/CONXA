@@ -525,7 +525,7 @@ def _check_words(a: dict[str, Any]) -> str:
         return f"the box holds {_said(a.get('expected'))}"
     if kind == "url_pattern":
         # The address the way a person reads it; the pattern itself stays behind "Show exact change" (T-UX-32).
-        from conxa_compile.conversation.clarify import _address_from_pattern
+        from conxa_compile.conversation.step_naming import _address_from_pattern
 
         shown = _address_from_pattern(str(a.get("expected") or a.get("target") or ""))
         return f"the right page opens ({shown[:60]})" if shown else "the right page opens"

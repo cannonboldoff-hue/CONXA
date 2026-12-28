@@ -4,7 +4,8 @@ that names no real step is reported, not silently ignored."""
 from __future__ import annotations
 
 from conxa_compile.compiler.step_key import step_keys
-from conxa_compile.conversation.clarify import generate_questions, plan_answer
+from conxa_compile.conversation.clarify import generate_questions
+from conxa_compile.conversation.answering import plan_answer
 from conxa_compile.editor.copilot_proposals import unmatched_removals
 
 

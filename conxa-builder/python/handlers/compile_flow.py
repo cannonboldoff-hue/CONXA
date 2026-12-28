@@ -110,12 +110,12 @@ def _without_agent_steps(proposals: list[dict[str, Any]], doc: dict[str, Any]) -
 def _question_step_line(question: dict[str, Any], doc: dict[str, Any]) -> str:
     """Name the step the question is about by its key, so the model never counts steps (an inserted approval step
     shifts every number after it, WF-5 H)."""
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import step_naming
 
     for key in question.get("step_keys") or []:
         step = _step_by_key(doc, key)
         if step is not None and not _is_agent_step(step):
-            return f" The question is about the step “{clarify.step_name(step)}” (step_key {key}); a new check goes on that step."
+            return f" The question is about the step “{step_naming.step_name(step)}” (step_key {key}); a new check goes on that step."
     return ""
 
 
@@ -125,9 +125,9 @@ def _check_wish_template(question: dict[str, Any], text: str, doc: dict[str, Any
     exactly one input (then the model is asked)."""
     import re
 
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import typed_answers
 
-    if not clarify.describes_a_check(text):
+    if not typed_answers.describes_a_check(text):
         return []
     key = next((k for k in question.get("step_keys") or [] if not _is_agent_step(_step_by_key(doc, k))), "")
     step = _step_by_key(doc, key) if key else None
@@ -424,7 +424,7 @@ class CompileFlowMixin:
     # ── after a compile: questions, then the summary ────────────────────────────────────────
 
     def _flow_after_compile(self, workflow_id: str, result: dict[str, Any], sink: Any) -> None:
-        from conxa_compile.conversation import clarify, clarify_store, thread_store as ts
+        from conxa_compile.conversation import clarify, clarify_store, step_naming, thread_store as ts
         from conxa_compile.editor.source_event import find_source_event
         from conxa_compile.recorder import hints
         from conxa_core.storage.json_store import read_skill
@@ -442,7 +442,7 @@ class CompileFlowMixin:
             recorded_actions = 0
         report = doc.get("compile_report") or {}
         uncertain_names = [
-            clarify.step_name(steps[i]) for i, r in enumerate(report.get("steps") or [])
+            step_naming.step_name(steps[i]) for i, r in enumerate(report.get("steps") or [])
             if isinstance(r, dict) and r.get("warnings") and i < len(steps)
         ][:2]
         try:
@@ -603,8 +603,8 @@ class CompileFlowMixin:
             "input_names": [] if any(q.get("kind") == "values" for q in open_qs) else input_labels(workflow, doc_now),
             "left_out": left_out,
             # What the workflow does with tabs, counted from its own steps: the recap may not talk about a tab it never opens.
-            "tabs": {"opened": sum(1 for s in steps if clarify._action_name(s) == "tab_open"),
-                     "switched": sum(1 for s in steps if clarify._action_name(s) == "tab_switch")},
+            "tabs": {"opened": sum(1 for s in steps if step_naming._action_name(s) == "tab_open"),
+                     "switched": sum(1 for s in steps if step_naming._action_name(s) == "tab_switch")},
             # A name that already ends in a quote ("Choose in “Team-managed…”") is not wrapped again: the doubled quote
             # made every recap answer fail the plain-words check (EZ-77).
             "unsure_steps": [n if n.endswith("”") else f"“{n}”" for n in uncertain_names],
@@ -652,7 +652,7 @@ class CompileFlowMixin:
         import uuid
 
         from conxa_compile.compiler.step_key import step_keys
-        from conxa_compile.conversation import clarify
+        from conxa_compile.conversation import answering, clarify
         from conxa_compile.editor.source_event import find_source_event
         from conxa_core.config import settings
         from conxa_core.storage.json_store import read_skill
@@ -676,7 +676,7 @@ class CompileFlowMixin:
             return None, 0
         answer = {"choice": hit[1]}
         try:
-            ops, receipt = clarify.plan_answer(q, answer, doc)
+            ops, receipt = answering.plan_answer(q, answer, doc)
             added = self._run_clarify_ops(skill_id, ops, f"repeat_{uuid.uuid4().hex[:8]}")
         except Exception:  # noqa: BLE001 -- not applicable now: the build's question is asked instead
             return None, 0
@@ -690,7 +690,7 @@ class CompileFlowMixin:
         (popups, irreversible steps) are never carried: they always ask. Returns the questions and steps added."""
         import uuid
 
-        from conxa_compile.conversation import clarify, clarify_store
+        from conxa_compile.conversation import answering, clarify, clarify_store
         from conxa_core.storage.json_store import read_skill
 
         ledger = (clarify_store.load(workflow_id) or {}).get("ledger") or {}
@@ -705,7 +705,7 @@ class CompileFlowMixin:
                     or prev.get("status") != "answered" or not prev.get("answer") or prev.get("sig") != clarify.situation_sig(q)):
                 continue
             try:
-                ops, receipt = clarify.plan_answer(q, prev["answer"], read_skill(skill_id) or {})
+                ops, receipt = answering.plan_answer(q, prev["answer"], read_skill(skill_id) or {})
                 added += self._run_clarify_ops(skill_id, ops, f"carry_{uuid.uuid4().hex[:8]}")
             except Exception:  # noqa: BLE001 -- not replayable now: it stays open and is asked again
                 continue
@@ -718,7 +718,7 @@ class CompileFlowMixin:
         step can be undone). Returns the steps added."""
         import uuid
 
-        from conxa_compile.conversation import clarify, clarify_store
+        from conxa_compile.conversation import answering, clarify_store
 
         asked = {(q.get("unknown") or {}).get("slot") for q in questions}
         added = 0
@@ -735,7 +735,7 @@ class CompileFlowMixin:
                 continue
             question = {"kind": "confirm", "step_keys": [key], "cannot_undo": True}
             try:
-                ops, _receipt = clarify.plan_answer(question, prev["answer"], {})
+                ops, _receipt = answering.plan_answer(question, prev["answer"], {})
                 added += self._run_clarify_ops(skill_id, ops, f"approval_{uuid.uuid4().hex[:8]}")
             except Exception:  # noqa: BLE001 -- the step is gone or cannot take it: nothing to keep
                 continue
@@ -806,7 +806,7 @@ class CompileFlowMixin:
         clarify_store.mutate(workflow_id, add)
 
     def _flow_post_next_question(self, workflow_id: str, sink: Any, *, promote_assumed: bool = False) -> None:
-        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
+        from conxa_compile.conversation import clarify, clarify_store, harness, shared_cards, thread_store as ts
         from conxa_core.storage.workflow_store import get_workflow
 
         data = clarify_store.load(workflow_id) or {}
@@ -849,10 +849,10 @@ class CompileFlowMixin:
         # A practice demo's answers are fixed: its tick boxes start unticked (its answer), and a card with a choice per
         # row is not shared, since the demo locks every row of it.
         demo = self._demo_blocked(workflow_id)
-        members = [q] if demo and not clarify.has_ticks(q) else clarify.same_card(q, questions)
+        members = [q] if demo and not shared_cards.has_ticks(q) else shared_cards.same_card(q, questions)
         shared = [m["id"] for m in members] if len(members) > 1 else []
         shown = {"title": q["title"], "body": q["body"], "choices": q["choices"], "multi": bool(q.get("multi")),
-                 **(clarify.one_card(members, ticked=not demo) if shared else {})}
+                 **(shared_cards.one_card(members, ticked=not demo) if shared else {})}
         # One answered without a card of its own (the answer given before the build covered it) takes no number.
         asked = [x for x in questions if x.get("status") not in ("assumed", "superseded")   # carried ones count: the header counts them
                  and not (x.get("status") == "answered" and x.get("card_id") is None)
@@ -958,7 +958,7 @@ class CompileFlowMixin:
             traceback.print_exc()
 
     def _flow_post_summary(self, workflow_id: str, sink: Any, *, updated: bool = False) -> None:
-        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
+        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts, workflow_summary
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -968,7 +968,7 @@ class CompileFlowMixin:
         if workflow is None or doc is None:
             return
         added = int(data.get("added_steps") or 0)
-        summary = clarify.build_summary(
+        summary = workflow_summary.build_summary(
             doc, recorded_actions=int(data.get("recorded_actions") or 0), added_steps=added, name=workflow.name,
             uncertain=int(workflow.compile_steps_with_warnings or 0),
         )
@@ -1029,12 +1029,12 @@ class CompileFlowMixin:
         Optional and skippable: the workflow already handles an absent popup safely (it just
         carries on), the second take only turns that assumption into something observed."""
         from conxa_compile.compiler.step_key import step_keys
-        from conxa_compile.conversation import clarify, harness
+        from conxa_compile.conversation import harness, step_naming
 
         steps = ((doc.get("skills") or [{}])[0] or {}).get("steps") or []
         keys = step_keys(steps)
         for key, step in zip(keys, steps):
-            if clarify._action_name(step) != "outcome_fork":
+            if step_naming._action_name(step) != "outcome_fork":
                 continue
             fork = step.get("outcome_fork") or {}
             if (fork.get("clean") or {}).get("observed"):
@@ -1072,7 +1072,10 @@ class CompileFlowMixin:
 
     def _card_clarify_question(self, thread_id: str, card: dict[str, Any], action: str,
                                body: dict[str, Any], rid: str, sink: Any) -> dict[str, Any]:
-        from conxa_compile.conversation import clarify, clarify_store, harness, runtime_state
+        from conxa_compile.conversation import (
+            answering, clarify_store, completion_checks, harness, page_evidence, runtime_state, shared_cards,
+            typed_answers,
+        )
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -1097,7 +1100,7 @@ class CompileFlowMixin:
         # The questions on this card; one whose step was re-recorded away meanwhile is left out.
         members = [q for i in shared if (q := clarify_store.get_question(workflow_id, i)) and q.get("status") != "superseded"] or [question]
         if shared and action == "own":
-            rows = clarify.rows_from_words(members, str(body.get("custom_text") or ""))
+            rows = typed_answers.rows_from_words(members, str(body.get("custom_text") or ""))
             if rows is None:
                 why = "I couldn’t tell which steps you meant, so this is still open. Choose on the card, or type the step’s name."
                 harness.update_card(thread_id, card_id, sink=sink, state="open", note="")   # still open: a second try is typed or ticked
@@ -1106,7 +1109,7 @@ class CompileFlowMixin:
         if shared and action in ("choose", "retry"):
             # Nothing ticked is an answer only when the card said so; a reply without its rows is none at all.
             rows = body.get("selected")
-            answers = clarify.split_answer(members, [str(x) for x in rows]) if isinstance(rows, list) else None
+            answers = shared_cards.split_answer(members, [str(x) for x in rows]) if isinstance(rows, list) else None
             if answers is None:
                 why = "Pick one answer for each step."
                 harness.update_card(thread_id, card_id, sink=sink, state="open", note="")   # still open: a second try is typed or ticked
@@ -1145,11 +1148,11 @@ class CompileFlowMixin:
             # reach the model; words that clearly name an option are applied like a click; anything else is the
             # person's own wish, turned into a change they apply (_own_wish). The question closes only once it is.
             text = str(body.get("custom_text") or "")
-            why = clarify.words_unusable(question, text)
+            why = typed_answers.words_unusable(question, text)
             if why:
                 harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
                 return {"ok": False, "code": "answer_unclear", "message": why}
-            words_answer, _ = clarify.answer_from_words(question, text)
+            words_answer, _ = typed_answers.answer_from_words(question, text)
             if words_answer is None:
                 return self._own_wish(thread_id, card, question, text.strip(), rid, sink)
             action, body = "choose", words_answer
@@ -1159,10 +1162,10 @@ class CompileFlowMixin:
         answer = {"choice": body.get("choice")} if body.get("choice") else {"selected": list(body.get("selected") or [])}
         if body.get("custom_text"):
             custom = str(body["custom_text"]).strip()
-            if question["kind"] == "done_when" and (why := clarify.words_unusable(question, custom)):
+            if question["kind"] == "done_when" and (why := typed_answers.words_unusable(question, custom)):
                 harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why)   # "😀😀🎉" is no screen text
                 return {"ok": False, "code": "answer_unclear", "message": why}
-            if question["kind"] == "done_when" and clarify.describes_a_check(custom):
+            if question["kind"] == "done_when" and typed_answers.describes_a_check(custom):
                 # "check the output shows the email I typed" describes a check: a wish, applied as a change; the ticks
                 # ride along and are applied with it once the person presses Apply.
                 return self._own_wish(thread_id, card, question, custom, rid, sink,
@@ -1178,8 +1181,8 @@ class CompileFlowMixin:
         if doc is None:
             raise _CommandError("skill_not_found", "Compile this workflow first.")
         typed_words = answer.get("custom_text") if question["kind"] == "done_when" else None
-        if typed_words and (clarify.step_where_words_appear(doc, typed_words) == clarify.ALREADY_SHOWN
-                            or clarify.typed_in_workflow(doc, typed_words)):
+        if typed_words and (page_evidence.step_where_words_appear(doc, typed_words) == page_evidence.ALREADY_SHOWN
+                            or page_evidence.typed_in_workflow(doc, typed_words)):
             # A refused answer is no answer: the question stays open for other words (EZ-04). Words inside what the
             # workflow types itself (a title) are on the screen whether or not the step worked (EZ-64).
             why = (f"“{typed_words}” was already on the screen before that part ran or is part of what you typed, so it can’t tell whether it "
@@ -1191,16 +1194,16 @@ class CompileFlowMixin:
 
         # A practice demo is exempt: its boxes are locked, and its approval is pretend, so no proof is owed.
         if (question["kind"] == "done_when" and not replay.is_demo(workflow)
-                and (missing := clarify.proof_still_missing(question, answer, doc))):
+                and (missing := completion_checks.proof_still_missing(question, answer, doc))):
             # A step that cannot be undone needs its own tick or typed words, or this question only comes back at Approve (EZ-59).
-            why = clarify.proof_needed_sentence(question, missing, doc)
+            why = completion_checks.proof_needed_sentence(question, missing, doc)
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why, note="")
             return {"ok": False, "code": "answer_needs_words", "message": why}
         answers = body.get("answers") or [answer]
-        planned = [clarify.plan_answer(q, a, doc) for q, a in zip(members, answers)]
+        planned = [answering.plan_answer(q, a, doc) for q, a in zip(members, answers)]
         # The later step first: two steps with one address are told apart by their order, and a left-out one shifts it.
         ops = [op for one, _ in reversed(planned) for op in one]
-        receipt = planned[0][1] if not shared else clarify.shared_receipt(members, [r for _, r in planned])
+        receipt = planned[0][1] if not shared else shared_cards.shared_receipt(members, [r for _, r in planned])
         base_version = (doc.get("meta") or {}).get("version")
         # Written before the edits, so a stop in the middle leaves a trace the next try can read. Working the answer out
         # can take a minute (it reads the recording's saved pages): a build that ran, an edit or a second press in that
@@ -1338,16 +1341,16 @@ class CompileFlowMixin:
                               "ask for anything else in the chat.")
         self._install_proxy_router(sink=sink, usage_class="ai_credits", workflow=workflow_id)
         try:
-            from conxa_compile.conversation import clarify
+            from conxa_compile.conversation import typed_answers
 
-            if not clarify.is_safety_question(question):
+            if not typed_answers.is_safety_question(question):
                 # The model may say the wish is an option (or, on a tick-list, some options) after all, but only
                 # when they hold every word of it.
                 pick = harness.map_free_text_to_choice(question, text)
                 ids = pick if isinstance(pick, list) else [pick]
                 chosen = [c for c in question.get("choices") or [] if c.get("id") in ids]
                 held = {k: " ".join(str(c.get(k) or "") for c in chosen) for k in ("label", "detail")}
-                if chosen and clarify.adds_nothing(text, held):
+                if chosen and typed_answers.adds_nothing(text, held):
                     answer = {"selected": pick} if isinstance(pick, list) else {"choice": pick}
                     return self._card_clarify_question(thread_id, card, "choose", answer, rid, sink)
             from conxa_core.storage.json_store import read_skill
@@ -1407,7 +1410,7 @@ class CompileFlowMixin:
     def _close_question_by_wish(self, workflow_id: str, change_card: dict[str, Any], rid: str, sink: Any) -> None:
         """A wish's change was applied and saved: only now is its question answered. A question about a step that
         can't be undone keeps its approval: a typed wish never removes it (picking "No, just do it" does)."""
-        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
+        from conxa_compile.conversation import answering, clarify, clarify_store, harness, thread_store as ts
         from conxa_core.storage.json_store import read_skill
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -1442,7 +1445,7 @@ class CompileFlowMixin:
         if isinstance(keep, dict) and keep.get("selected"):
             # What the person ticked beside their wish ("How can we tell it worked?"), applied with it.
             workflow = get_workflow(workflow_id)
-            ops, _ = clarify.plan_answer(question, {"selected": keep["selected"]}, read_skill(workflow.skill_id) or {})
+            ops, _ = answering.plan_answer(question, {"selected": keep["selected"]}, read_skill(workflow.skill_id) or {})
             try:
                 added += self._run_clarify_ops(workflow.skill_id, ops, rid)
             except _CommandError as exc:
@@ -1454,7 +1457,7 @@ class CompileFlowMixin:
             receipt += f", plus the {n} check{'s' if n != 1 else ''} you ticked"  # short: the ticked labels are long
         if question.get("kind") == "confirm":
             workflow = get_workflow(workflow_id)
-            ops, _ = clarify.plan_answer(question, {"choice": "yes"}, read_skill(workflow.skill_id) or {})
+            ops, _ = answering.plan_answer(question, {"choice": "yes"}, read_skill(workflow.skill_id) or {})
             try:
                 added = self._run_clarify_ops(workflow.skill_id, ops, rid)
             except _CommandError as exc:

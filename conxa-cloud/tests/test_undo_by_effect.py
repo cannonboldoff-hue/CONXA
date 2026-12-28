@@ -59,7 +59,7 @@ def test_the_chat_never_claims_a_change_or_a_question_that_is_not_there():
 
 
 def test_finishing_a_panel_the_person_opened_is_not_a_popup():
-    from conxa_compile.conversation.clarify import is_own_panel
+    from conxa_compile.conversation.step_naming import is_own_panel
 
     opener = {"action": "click", "signals": {"post_condition_effect": "dialog_opened"}, "intent": "open_date_picker"}
 

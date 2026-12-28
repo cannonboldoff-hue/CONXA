@@ -127,10 +127,10 @@ def _only_looks_keys(skill_id: str) -> set[str]:
     card does not ask the person to check it (PG-19). The person's own "can't be undone" beats it."""
     try:
         from conxa_compile.compiler.action_semantics import judged_irreversible
-        from conxa_compile.conversation import clarify
+        from conxa_compile.conversation import clarify, step_naming
         from conxa_core.storage.json_store import read_skill
 
-        steps = clarify._steps(read_skill(skill_id) or {})
+        steps = step_naming._steps(read_skill(skill_id) or {})
         out = set()
         for key, step in zip(clarify.step_keys(steps), steps):
             signals = step.get("signals") or {}
@@ -250,14 +250,14 @@ def _file_inputs(steps: Any) -> set[str]:
 def _result_notice(steps: list[Any], irreversible: list[str]) -> str:
     """UX-29: a step that cannot be undone (create a ticket) with no read step after it leaves the finished line without the
     result (the ticket number). Says so once, never blocks. Empty when something is read afterwards or nothing is irreversible."""
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import step_naming
 
     if not irreversible:
         return ""
     last = max((i for i, s in enumerate(steps) if isinstance(s, dict) and (
         s.get("consequence") == "irreversible"
         or (isinstance(s.get("identity_bundle"), dict) and s["identity_bundle"].get("destructive")))), default=-1)
-    if any(isinstance(s, dict) and clarify._action_name(s) == "extract" for s in steps[last + 1:]):
+    if any(isinstance(s, dict) and step_naming._action_name(s) == "extract" for s in steps[last + 1:]):
         return ""
     return ("This workflow does something that cannot be undone, but it does not read the result afterwards "
             "(for example a ticket number), so the finished message will not show it. To show it, record again and "
@@ -361,7 +361,7 @@ class TestFlowMixin:
 
     def cmd_flow_test_prepare(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         from conxa_compile.compiler.upload_binding import recorded_file_values
-        from conxa_compile.conversation import clarify, clarify_store, harness, thread_store as ts
+        from conxa_compile.conversation import clarify, clarify_store, harness, step_naming, thread_store as ts
         from conxa_compile.editor.source_event import recorded_input_values
         from conxa_compile.editor.input_mutations import inputs_a_run_needs, run_produced_names
         from conxa_core.config import settings
@@ -425,13 +425,13 @@ class TestFlowMixin:
                 "value": value if isinstance(value, (str, int, float, bool)) else "",
                 **({"suspect": True} if rid_ in suspects else {}),
             })
-        irreversible = [clarify.step_name(s) for s in steps if isinstance(s, dict) and s.get("consequence") == "irreversible"]
+        irreversible = [step_naming.step_name(s) for s in steps if isinstance(s, dict) and s.get("consequence") == "irreversible"]
         if not irreversible:
             # A step can also be destructive without a consequence label (older compiles).
-            irreversible = [clarify.step_name(s) for s in steps if isinstance(s, dict)
+            irreversible = [step_naming.step_name(s) for s in steps if isinstance(s, dict)
                             and isinstance(s.get("identity_bundle"), dict) and s["identity_bundle"].get("destructive")]
         go_keys = self._flow_go_ahead_keys(workflow_id)
-        go_ahead = [clarify.step_name(s) for k, s in zip(clarify.step_keys(steps), steps) if k in go_keys]
+        go_ahead = [step_naming.step_name(s) for k, s in zip(clarify.step_keys(steps), steps) if k in go_keys]
         harness.emit_item(sink, _thread(workflow_id), ts.append(
             _thread(workflow_id), "assistant_message",
             text="Let’s test it. I’ve filled in different values from the ones you recorded, so you see it do a new case."
@@ -452,7 +452,7 @@ class TestFlowMixin:
             _thread(workflow_id), "test_inputs", "open", sink=sink, inputs=inputs, irreversible=irreversible[-3:],
             irreversible_count=len(irreversible), guard=True, show_browser=True, use_ai=False,
             go_ahead=go_ahead,
-            agent_step_count=sum(1 for s in steps if isinstance(s, dict) and clarify._action_name(s) == "agent_span"
+            agent_step_count=sum(1 for s in steps if isinstance(s, dict) and step_naming._action_name(s) == "agent_span"
                                  and not _is_confirm_only_span(s)),
             version=int((doc.get("meta") or {}).get("version") or 1), step_count=len(steps),
             actions=["run"],
@@ -563,13 +563,13 @@ class TestFlowMixin:
         # not by the bare action kind the runtime reports. A step with no recorded key keeps the old name.
         names: dict[str, tuple[str, bool]] = {}
         try:
-            from conxa_compile.conversation import clarify
+            from conxa_compile.conversation import clarify, step_naming, workflow_summary
             from conxa_core.storage.json_store import read_skill
 
             name_doc = (read_skill(workflow.skill_id) or {}) if workflow and workflow.skill_id else {}
-            steps = clarify._steps(name_doc)
-            for key, step, parent in zip(clarify.step_keys(steps), steps, clarify.effect_parents(steps)):
-                names[key] = (clarify.step_name(step), parent is not None)
+            steps = step_naming._steps(name_doc)
+            for key, step, parent in zip(clarify.step_keys(steps), steps, workflow_summary.effect_parents(steps)):
+                names[key] = (step_naming.step_name(step), parent is not None)
         except Exception:  # noqa: BLE001 -- names are cosmetic; a test must still run without them
             name_doc = {}
 
@@ -923,10 +923,10 @@ class TestFlowMixin:
     def _tf_ask_for_proof(self, workflow: Any, sink: Any) -> None:
         """Put the proof question in the chat. Never raises: the refusal already says what is wrong."""
         try:
-            from conxa_compile.conversation import clarify, clarify_store
+            from conxa_compile.conversation import clarify_store, completion_checks
             from conxa_core.storage.json_store import read_skill
 
-            q = clarify.proof_question(read_skill(workflow.skill_id) or {})
+            q = completion_checks.proof_question(read_skill(workflow.skill_id) or {})
             if q is None:
                 return
             data = clarify_store.load(workflow.id) or {"skill_id": workflow.skill_id, "questions": []}
@@ -1544,7 +1544,7 @@ class TestFlowMixin:
     def _tf_warn_same_weakness(self, workflow_id: str, say: Callable[[str], None]) -> None:
         """A fix for one pop-up that was not there on the second visit says which other steps close a pop-up or banner:
         a test that passes now only because the pop-up was already seen can still fail the same way in a real run."""
-        from conxa_compile.conversation.clarify import is_dismiss_click, step_name
+        from conxa_compile.conversation.step_naming import is_dismiss_click, step_name
         from conxa_core.storage.json_store import read_skill
 
         skill_id = self._flow_workflow({"workflow_id": workflow_id}).skill_id

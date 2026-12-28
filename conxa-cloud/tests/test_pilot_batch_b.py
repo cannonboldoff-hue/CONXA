@@ -11,7 +11,7 @@ import pytest
 from conxa_compile.compiler import first_row
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.compiler.upload_binding import PICKED_FILES, remember_picked_paths
-from conxa_compile.conversation import clarify, replay
+from conxa_compile.conversation import answering, clarify, page_evidence, replay
 from conxa_compile.conversation import timeline_understanding as tu
 from conxa_compile.editor.copilot_proposals import gate_structural_proposals
 from conxa_compile.editor.parameterize import bind_first_row
@@ -68,7 +68,7 @@ def test_always_the_same_file_is_offered_only_when_its_place_is_known(tmp_path, 
     pick = remember_picked_paths(folder, [str(file)])
     doc, q = _upload_question({"file_pick": {"pick_id": pick}}, "picked")
     assert [c["id"] for c in q["choices"]] == ["input", "fixed"] and "“a.txt”" in q["title"]
-    ops = clarify.plan_answer(q, {"choice": "fixed"}, doc)[0]
+    ops = answering.plan_answer(q, {"choice": "fixed"}, doc)[0]
     assert ops[0]["op"] == "send_recorded_file" and ops[0]["recorded_file"] == f"picked/{pick}"
     assert "docs" not in json.dumps([q, ops]) and not allowed_path("workflow", f"session/{PICKED_FILES}")   # the path never syncs
     assert [c["id"] for c in _upload_question({"file_pick": {"pick_id": "1"}}, "picked")[1]["choices"]] == ["input"]   # file gone
@@ -172,8 +172,8 @@ def test_words_seen_as_a_list_option_before_it_was_picked_prove_nothing(monkeypa
     monkeypatch.setattr(sn, "read_dom_snapshot", lambda _s, h: {"a": "<p>Case</p>", "b": "<p>Case</p><li>Escalated</li><b>Case saved</b>"}[h])
     doc = _doc(*[{"action": a} for a, _t, _h in acts])
     doc["meta"]["source_session_id"] = "s1"
-    assert clarify.step_where_words_appear(doc, "escalated") == clarify.ALREADY_SHOWN
-    assert clarify.step_where_words_appear(doc, "case saved") != clarify.ALREADY_SHOWN
+    assert page_evidence.step_where_words_appear(doc, "escalated") == page_evidence.ALREADY_SHOWN
+    assert page_evidence.step_where_words_appear(doc, "case saved") != page_evidence.ALREADY_SHOWN
 
 
 def test_what_was_really_picked_stands_beside_the_summary():
@@ -413,7 +413,7 @@ def test_the_open_question_offers_it_and_a_bound_row_settles_it():
     q = clarify.not_variable_question(value, keys, doc, BINDING)
     assert [c["id"] for c in q["choices"]] == ["first_row", "fixed"] and "sorted" in q["choices"][0]["detail"]
     assert [c["id"] for c in clarify.not_variable_question(value, keys, doc)["choices"]] == ["fixed"]
-    ops, receipt = clarify.plan_answer(q, {"choice": "first_row"}, doc)
+    ops, receipt = answering.plan_answer(q, {"choice": "first_row"}, doc)
     assert ops[0]["op"] == "bind_first_row" and receipt == "Always the first row of the list"
     assert not clarify.not_variable_settled(q, doc)
     assert clarify.not_variable_settled(q, bind_first_row(doc, 0, BINDING))

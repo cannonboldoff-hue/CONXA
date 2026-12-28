@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from conxa_compile.compiler.identity_bundle import generate_deterministic_signals
 from conxa_compile.compiler.named_attrs import is_identity_attr_key
-from conxa_compile.conversation.clarify import _restore_ops
+from conxa_compile.conversation.answering import _restore_ops
 
 ICON = {"action": {"action": "click"},
         "target": {"tag": "span", "title": "Delete", "attributes": {"data-toggle": "tooltip"}, "id": "delete-record-3"},
@@ -31,12 +31,12 @@ def test_restoring_a_value_also_fixes_a_completion_check_that_names_it():
 
 
 def test_a_seen_on_screen_check_for_a_value_fixed_later_checks_the_recorded_words():
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import answering
     q = {"kind": "done_when", "choices": [], "recorded": {"search_term_2": "Conxa"}}
     step = {"action": {"action": "type"}, "value": "Conxa", "identity_bundle": {"stable_hash": "s"},
             "target": {"primary_selector": "#q"}, "validation": {"assertions": []}}
     doc = {"skills": [{"steps": [step]}], "inputs": []}
-    ops, _ = clarify.plan_answer(q, {"selected": ["input:search_term_2"]}, doc)
+    ops, _ = answering.plan_answer(q, {"selected": ["input:search_term_2"]}, doc)
     targets = [a["target"] for o in ops if o["op"] == "patch" for a in o["patch"]["validation"]["assertions"]]
     assert targets == ["Conxa"]
 

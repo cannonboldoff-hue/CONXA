@@ -7,7 +7,7 @@ import pytest
 
 import conxa_core.storage.session_events as se
 import conxa_core.storage.snapshots as sn
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import completion_checks
 
 from tests.test_compile_clarify import _doc, _step
 
@@ -30,7 +30,7 @@ def _recording(monkeypatch, last_page: str):
 
 
 def _offered(doc, step, words):
-    return clarify._offerable(doc, step, {"type": "text_present", "target": words, "required": False}, {})
+    return completion_checks._offerable(doc, step, {"type": "text_present", "target": words, "required": False}, {})
 
 
 def test_words_gone_after_the_step_are_not_offered(monkeypatch):

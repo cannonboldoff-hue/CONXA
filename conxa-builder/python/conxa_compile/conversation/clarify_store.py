@@ -101,7 +101,7 @@ def summary(workflow_id: str) -> dict[str, Any] | None:
     if data is None:
         return None
     qs = [q for q in data.get("questions") or [] if isinstance(q, dict)]
-    # Questions on one card (clarify.one_card) are one question to the person.
+    # Questions on one card (shared_cards.one_card) are one question to the person.
     waiting = {q.get("id") for q in qs if q.get("status") in ("open", "queued", "applying")}
     qs = [q for q in qs if q.get("asked_with") in (None, q.get("id")) or q["asked_with"] not in waiting]
     out = {

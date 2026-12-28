@@ -1072,11 +1072,11 @@ def test_test_again_after_a_restart_asks_for_the_secret_instead_of_running_witho
 
 
 def test_no_just_do_it_lets_the_test_run_past_that_step_and_the_card_says_so(env):
-    from conxa_compile.conversation import clarify
+    from conxa_compile.conversation import clarify, step_naming
     from conxa_core.storage.json_store import read_skill
 
     b, wf, _out = env
-    keys = clarify.step_keys(clarify._steps(read_skill("skill_t1")))
+    keys = clarify.step_keys(step_naming._steps(read_skill("skill_t1")))
     clarify_store.save(wf.id, {"questions": [
         {"id": f"confirm:{keys[2]}", "kind": "confirm", "status": "answered", "step_keys": [keys[2]], "answer": {"choice": "no"}},
         {"id": f"confirm:{keys[1]}", "kind": "confirm", "status": "answered", "step_keys": [keys[1]], "answer": {"choice": "yes"}},

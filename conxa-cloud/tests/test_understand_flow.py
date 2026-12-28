@@ -402,7 +402,7 @@ def test_decisions_are_replayed_onto_the_compiled_steps_and_not_asked_again(env,
 
 def test_a_different_one_each_time_that_could_not_be_built_blocks_test_and_approve(env, monkeypatch):
     """PG-17: the workflow could be approved, and a later run saved the older mail's file as done."""
-    from conxa_compile.conversation import clarify, scoring, unknowns
+    from conxa_compile.conversation import answering, scoring, typed_answers, unknowns
 
     b, wf, _ = env
     mail = "Inbox QA A - a message. Attachment: QA-A.txt"
@@ -414,13 +414,13 @@ def test_a_different_one_each_time_that_could_not_be_built_blocks_test_and_appro
     # Never pre-answered, never kept from an earlier build, and typed words never land on its only option.
     assert "not_variable" in unknowns.SAFETY_KINDS and scoring.decide(q, {})["action"] == "ask"
     for words in ("different every time", "no", "the newest one", "yes, the newest"):
-        assert clarify.answer_from_words(q, words)[0] is None
+        assert typed_answers.answer_from_words(q, words)[0] is None
     clarify_store.mutate(wf.id, lambda d: d.update(questions=[{**q, "status": "open"}]))
     allowed = lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
     assert "answer_clarify" in allowed and not {"test", "approve"} & set(allowed)
     clarify_store.answer_question(wf.id, q["id"], answer={"choice": "fixed"}, receipt="", added_steps=0)
     assert "test" in lifecycle_for_workflow(get_workflow(wf.id))["allowed_actions"]
-    assert clarify.plan_answer(q, {"choice": "fixed"}, {}) == ([], "Always the one you recorded")
+    assert answering.plan_answer(q, {"choice": "fixed"}, {}) == ([], "Always the one you recorded")
 
 
 def _blocked_question(b, wf, monkeypatch):
@@ -559,9 +559,9 @@ def test_a_new_build_reads_the_first_row_again_and_keeps_the_answer(env, monkeyp
 def test_always_the_same_file_that_was_never_learned_is_asked_again(env):
     """PG-20: the answer wrote the file's name and size into the step, and every run then missed its file."""
     _write_session([{"qid": "upload:r1", "kind": "upload", "event_ids": [6], "skipped": False, "choice": "fixed_path"}])
-    from conxa_compile.conversation import clarify, replay
+    from conxa_compile.conversation import replay, step_naming
 
-    q = {**clarify._question("upload", "upload:rec1", "t", "b", [{"id": "input", "label": "x"}], step_keys_=["rec1"]), "status": "queued"}
+    q = {**step_naming._question("upload", "upload:rec1", "t", "b", [{"id": "input", "label": "x"}], step_keys_=["rec1"]), "status": "queued"}
     doc = {"skills": [{"steps": [{"step_id": "rec1", "action": "upload", "value": "{{file_path}}"}]}]}
     out = replay.plan(decisions.load(settings.data_dir / "sessions" / "sess1"), doc, [q], lambda _k: 6)
     assert out["groups"] == [] and q["held"] is True and q["status"] == "queued"

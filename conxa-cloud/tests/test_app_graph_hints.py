@@ -14,7 +14,7 @@ import pytest  # noqa: E402
 
 from conxa_compile.app_graph import install_hooks  # noqa: E402
 from conxa_compile.app_graph.hints import known_popups  # noqa: E402
-from conxa_compile.conversation import clarify  # noqa: E402
+from conxa_compile.conversation import answering, clarify  # noqa: E402
 from conxa_compile.editor.popup_mutations import add_known_popup_fork  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage import app_graph_store  # noqa: E402
@@ -143,10 +143,10 @@ def test_clarify_asks_and_both_answers_map_to_the_right_ops(hooked):
     assert "Upload options" in q["title"] and "Replace" in q["body"]
     assert [c["id"] for c in q["choices"]] == ["add", "skip"]
 
-    ops, receipt = clarify.plan_answer(q, {"choice": "add"}, b)
+    ops, receipt = answering.plan_answer(q, {"choice": "add"}, b)
     assert ops == [{"op": "add_known_popup_fork", "step_key": q["step_keys"][0], "popup": q["popup"]}]
     assert "Upload options" in receipt
-    assert clarify.plan_answer(q, {"choice": "skip"}, b)[0] == []
+    assert answering.plan_answer(q, {"choice": "skip"}, b)[0] == []
 
 
 def test_without_hints_nothing_changes(hooked):

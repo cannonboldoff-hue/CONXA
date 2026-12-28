@@ -249,7 +249,7 @@ def _click_label(step: dict[str, Any]) -> str:
     Clicks only: the name of a typing step could carry what was typed."""
     if _step_action_name(step) != "click":
         return ""
-    from conxa_compile.conversation.clarify import _action_title  # late: clarify is a heavy module
+    from conxa_compile.conversation.step_naming import _action_title  # late: clarify is a heavy module
 
     return _action_title(step)  # "" when the recording saw no name
 
@@ -602,7 +602,7 @@ def _every_time_close(step: dict[str, Any]) -> dict[str, Any] | None:
     if step.get("may_be_missing") is not True or not popup:
         return None
     from conxa_compile.compiler.second_opinion import build_try_dismiss_from_hint
-    from conxa_compile.conversation.clarify import is_dismiss_click
+    from conxa_compile.conversation.step_naming import is_dismiss_click
 
     if not is_dismiss_click(step):
         return None

@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 
 from conxa_compile.conversation import understanding
-from conxa_compile.conversation.clarify import generate_questions, plan_answer
+from conxa_compile.conversation.clarify import generate_questions
+from conxa_compile.conversation.answering import plan_answer
 from conxa_compile.conversation.lifecycle import derive_lifecycle
 from conxa_compile.editor.parameterize import parameterize_click_text, parameterize_literal
 

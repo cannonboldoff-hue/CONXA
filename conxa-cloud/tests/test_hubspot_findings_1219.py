@@ -7,7 +7,9 @@ import json
 
 from conxa_compile import before_task
 from conxa_compile.compiler.input_binding import derive_input_binding, sign_in_entries
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import (
+    answering, clarify, completion_checks, page_evidence, step_naming, workflow_summary,
+)
 from conxa_compile.conversation import timeline_understanding as TU
 from conxa_compile.policy.bundle import get_policy_bundle
 from conxa_compile.sign_in.new_sign_ins import new_sign_ins
@@ -106,12 +108,18 @@ def test_a_contacts_email_is_not_the_persons_sign_in_email():
 def test_the_proof_refusal_names_the_step_that_still_has_none(monkeypatch):
     steps = [{"action": {"action": "click"}}, {"action": {"action": "click"}}]
     monkeypatch.setattr(clarify, "irreversible_without_proof", lambda doc: ["a", "b"])
-    monkeypatch.setattr(clarify, "_proof_steps", lambda _s: [("a", steps[0]), ("b", steps[1])])
+    monkeypatch.setattr(completion_checks, "irreversible_without_proof", lambda doc: ["a", "b"])
+    monkeypatch.setattr(answering, "irreversible_without_proof", lambda doc: ["a", "b"])
+    monkeypatch.setattr(completion_checks, "_proof_steps", lambda _s: [("a", steps[0]), ("b", steps[1])])
     monkeypatch.setattr(clarify, "step_name", lambda s: "Click Continue" if s is steps[0] else "Click Create")
+    monkeypatch.setattr(step_naming, "step_name", lambda s: "Click Continue" if s is steps[0] else "Click Create")
+    monkeypatch.setattr(completion_checks, "step_name", lambda s: "Click Continue" if s is steps[0] else "Click Create")
+    monkeypatch.setattr(answering, "step_name", lambda s: "Click Continue" if s is steps[0] else "Click Create")
+    monkeypatch.setattr(workflow_summary, "step_name", lambda s: "Click Continue" if s is steps[0] else "Click Create")
     question = {"needs_proof": True, "choices": [{"id": "effect:a"}, {"id": "effect:b"}]}
-    missing = clarify.proof_still_missing(question, {"selected": ["effect:b"]}, {})
+    missing = completion_checks.proof_still_missing(question, {"selected": ["effect:b"]}, {})
     assert missing == ["a"]
-    said = clarify.proof_needed_sentence(question, missing, {})
+    said = completion_checks.proof_needed_sentence(question, missing, {})
     assert "Click Continue" in said and "Click Create" not in said and "tick its option" in said
 
 
@@ -144,11 +152,11 @@ def test_words_seen_only_at_finish_go_on_the_press_that_sent_the_change(monkeypa
     doc = {"meta": {"version": 3, "source_session_id": "s1"}, "skills": [{"steps": steps}], "inputs": []}
     monkeypatch.setattr(se, "read_session_events", lambda _s: events)
     monkeypatch.setattr(sn, "read_dom_snapshot", lambda _s, _h: "<p>New contact</p>")
-    monkeypatch.setattr(clarify, "_final_page_text", lambda _s: "contact created")
+    monkeypatch.setattr(page_evidence, "_final_page_text", lambda _s: "contact created")
     monkeypatch.setattr(workflow_mutations, "_sent_sequences", lambda _s: {1, 3})
-    assert clarify.step_where_words_appear(doc, "Contact created") == step_keys(steps)[2]   # not Save, not Close
+    assert page_evidence.step_where_words_appear(doc, "Contact created") == step_keys(steps)[2]   # not Save, not Close
     monkeypatch.setattr(workflow_mutations, "_sent_sequences", lambda _s: set())            # no request log
-    assert clarify.step_where_words_appear(doc, "Contact created") == step_keys(steps)[3]
+    assert page_evidence.step_where_words_appear(doc, "Contact created") == step_keys(steps)[3]
 
 
 def test_a_typo_fixed_after_clicking_another_boxs_name_is_one_entry():

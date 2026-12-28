@@ -2,7 +2,7 @@
 
 A decision was made about a recorded event, before any step existed. After the compile, each one
 is matched to the compile-time question that asks the same thing about the step that event became
-(through the step's source event), and turned into ops by the very same ``clarify.plan_answer`` a
+(through the step's source event), and turned into ops by the very same ``answering.plan_answer`` a
 button press uses -- there is no second editing path. A decision that finds no matching step is
 simply not applied, and the compile-time question stays to be asked (Q2).
 
@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from conxa_compile.compiler.step_key import step_keys
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import answering, clarify, step_naming
 from conxa_compile.editor.parameterize import click_text_label
 
 # decision kind -> (compile-time question kind, pre-compile choice id -> compile-time choice id)
@@ -113,7 +113,7 @@ def plan(
                 # The same recorded text chosen twice (a file's name clicked, then in the address) is one input.
                 name = name_of_literal.setdefault(literal.lower(), v["name"])
                 item = {"ref": v["ref"], "name": name, "literal": literal, "kind": v.get("kind", "")}
-                ops, receipt = clarify.plan_answer({"kind": "chosen_values", "items": [item]}, {"selected": [v["ref"]]}, doc)
+                ops, receipt = answering.plan_answer({"kind": "chosen_values", "items": [item]}, {"selected": [v["ref"]]}, doc)
                 groups.append({"label": v["name"], "ops": ops, "receipt": receipt, "qid": None, "answer": None, "value": v})
         elif kind in _MAP and d.get("choice") in _MAP[kind][1]:
             ck, cmap = _MAP[kind]
@@ -127,7 +127,7 @@ def plan(
                     q["held"] = True
                 continue
             for q in matched:
-                ops, receipt = clarify.plan_answer(q, answer, doc)
+                ops, receipt = answering.plan_answer(q, answer, doc)
                 groups.append({"label": q["title"], "ops": ops, "receipt": receipt, "qid": q["id"], "answer": answer, "value": None})
             # "Check first" is the person's own request: it holds even when the built step was not judged irreversible
             # (a bin icon that only opens "Are you sure?" is reversible on its own), so no confirm question exists.
@@ -140,8 +140,8 @@ def plan(
                 where = (own or before[-1:] or [None])[0]
                 if where is not None:
                     step = dict(keyed)[where]
-                    q = {"kind": "confirm", "step_keys": [where], "step_name": clarify.step_name(step)}
-                    ops, receipt = clarify.plan_answer(q, answer, doc)
+                    q = {"kind": "confirm", "step_keys": [where], "step_name": step_naming.step_name(step)}
+                    ops, receipt = answering.plan_answer(q, answer, doc)
                     groups.append({"label": "Check first", "ops": ops, "receipt": receipt, "qid": None, "answer": answer, "value": None})
                     matched = [q]
             # "Leave it as recorded" changes nothing by design; only an answer that asked for a change is owed a report.
@@ -157,14 +157,14 @@ def plan(
                 if option is None:
                     continue
                 answer = {"choice": option["id"]}
-                ops, receipt = clarify.plan_answer(q, answer, doc)
+                ops, receipt = answering.plan_answer(q, answer, doc)
                 groups.append({"label": q["title"], "ops": ops, "receipt": receipt, "qid": q["id"], "answer": answer, "value": None})
         elif kind == "fork" and d.get("choice") in _FORK_CHOICES:
             # Matched by the popup's own recorded event only. A popup that doesn't trace back to this event
             # is asked about after the compile: never guess which popup an answer was meant for.
             answer = {"choice": d["choice"]}
             for q in questions_for("fork", events):
-                ops, receipt = clarify.plan_answer(q, answer, doc)
+                ops, receipt = answering.plan_answer(q, answer, doc)
                 groups.append({"label": q["title"], "ops": ops, "receipt": receipt, "qid": q["id"], "answer": answer, "value": None})
     if control_fixed or set_by_press:
         # The compiler already made each of these an input, so "always this one" is the edit: pin it back to the
@@ -180,7 +180,7 @@ def plan(
                 unapplied.append({"kind": "value", "choice": "fixed"})
         else:
             answer = {"selected": [c["id"] for c in values_q["choices"] if c["id"] not in pinned]}
-            ops, receipt = clarify.plan_answer(values_q, answer, doc)
+            ops, receipt = answering.plan_answer(values_q, answer, doc)
             groups.append({"label": "Always the recorded choice", "ops": ops, "receipt": receipt, "qid": None, "answer": None, "value": None})
     # Left-out steps go last, the later one first: two steps with one address are told apart by their order.
     drops = [g for g in groups if any(o.get("op") == "delete_step" for o in g["ops"])]

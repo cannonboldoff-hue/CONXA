@@ -27,7 +27,7 @@ from typing import Any, Callable
 from urllib.parse import unquote, urlsplit
 
 from conxa_compile.compiler.step_key import step_keys
-from conxa_compile.conversation.clarify import _action_name, _steps, step_name
+from conxa_compile.conversation.step_naming import _action_name, _steps, step_name
 from conxa_compile.display_text import clean_name
 
 MAX_CANDIDATES = 12

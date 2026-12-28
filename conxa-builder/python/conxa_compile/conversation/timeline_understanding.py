@@ -30,7 +30,7 @@ from conxa_compile.compiler.action_semantics import file_version
 from conxa_compile.compiler.destructive_semantics import label_has_destructive_word
 from conxa_compile.compiler.entity_binding import CONTROL_ROLES
 from conxa_compile.compiler.selector_filters import scrub_email
-from conxa_compile.conversation.clarify import _question, page_name
+from conxa_compile.conversation.step_naming import _question, page_name
 from conxa_compile.display_text import display_label, has_machine_words, person_text
 
 TASK = "timeline_understanding"

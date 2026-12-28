@@ -9,7 +9,7 @@ import json
 import pytest
 
 from conxa_compile.compiler.loop_suggestion import detect_repeated_entries
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import answering, clarify
 from conxa_compile.editor.loop_mutations import wrap_repeated_entries
 from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_for_each_step
 
@@ -128,9 +128,9 @@ def test_the_repeat_is_asked_first_and_its_values_are_not_asked_again():
 def test_answers_list_wraps_and_same_keeps_every_recorded_value():
     doc, typed = _doc()
     q = _questions(doc, typed)[0]
-    ops, _ = clarify.plan_answer(q, {"choice": "list"}, doc)
+    ops, _ = answering.plan_answer(q, {"choice": "list"}, doc)
     assert [o["op"] for o in ops] == ["wrap_rows_loop"]
-    ops, receipt = clarify.plan_answer(q, {"choice": "same"}, doc)
+    ops, receipt = answering.plan_answer(q, {"choice": "same"}, doc)
     patched = [o["patch"]["value"] for o in ops if o["op"] == "patch"]
     assert patched == ["Conxa", "E1", "Conxa", "E2", "Conxa", "E3"]
     assert ops[-1]["op"] == "drop_inputs" and "these same 3" in receipt
@@ -142,7 +142,7 @@ def test_a_repeated_step_that_cannot_be_undone_is_approved_once_before_it_starts
     out = wrap_repeated_entries(doc, found)
     confirms = [q for q in clarify.generate_questions(out, limit=None) if q["kind"] == "confirm"]
     assert len(confirms) == 1 and "before it starts" in confirms[0]["title"]
-    ops, _ = clarify.plan_answer(confirms[0], {"choice": "yes"}, out)
+    ops, _ = answering.plan_answer(confirms[0], {"choice": "yes"}, out)
     assert [o["op"] for o in ops] == ["effect_person", "insert_review"]
     assert "every row of the list" in ops[1]["prompt"]
 
@@ -152,7 +152,7 @@ def test_same_entries_also_fixes_a_check_elsewhere_that_names_a_value():
     doc["skills"][0]["steps"][-1]["validation"] = {"assertions": [
         {"type": "text_present", "target": "{{last_name_3}}", "expected": "", "required": True}]}
     q = _questions(doc, typed)[0]
-    ops, _ = clarify.plan_answer(q, {"choice": "same"}, doc)
+    ops, _ = answering.plan_answer(q, {"choice": "same"}, doc)
     last_key = [o for o in ops if o["op"] == "patch"][-1]
     assert last_key["patch"]["validation"]["assertions"][0]["target"] == "E3"
     assert "last_name_3" in ops[-1]["ids"]

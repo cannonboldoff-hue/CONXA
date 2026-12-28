@@ -606,7 +606,7 @@ class WorkflowEditorMixin:
     def cmd_left_out_steps(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The actions the build left out that Human Edit can put back (EZ-16), named in plain words."""
         from conxa_core.storage.json_store import read_skill
-        from conxa_compile.conversation.clarify import step_name
+        from conxa_compile.conversation.step_naming import step_name
 
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         doc = read_skill(skill_id)

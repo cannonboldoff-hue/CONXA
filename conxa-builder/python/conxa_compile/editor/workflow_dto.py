@@ -26,7 +26,7 @@ from conxa_compile.editor.action_registry import action_spec, action_spec_dict, 
 from conxa_compile.compiler.selector_grammar import compute_merged_display_target, signals_to_display_list
 from conxa_compile.compiler.selector_score import confidence_from_signal_rows
 from conxa_compile.editor.assets import asset_url
-from conxa_compile.conversation.clarify import step_name
+from conxa_compile.conversation.step_naming import step_name
 from conxa_compile.editor.describe import describe_step
 from conxa_compile.editor.step_path import step_url as _step_url
 from conxa_compile.editor.dto import FrameDTO, StepEditorDTO, StepFlags, StepScreenshotDTO, SuggestionItem, WorkflowResponse, _FRAME_OFFSETS

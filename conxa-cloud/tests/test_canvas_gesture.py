@@ -10,7 +10,8 @@ import json
 
 from conxa_compile.compiler.build import prepare_compile_events
 from conxa_compile.conversation import question_plan
-from conxa_compile.conversation.clarify import generate_questions, plan_answer, unsupported_sentence
+from conxa_compile.conversation.clarify import generate_questions, unsupported_sentence
+from conxa_compile.conversation.answering import plan_answer
 from conxa_compile.policy.bundle import get_policy_bundle
 from conxa_compile.recorder.plain import describe_event
 from handlers.session import _empty_reason

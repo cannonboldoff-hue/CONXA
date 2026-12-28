@@ -275,9 +275,9 @@ def confirm_optional_interstitial(
     step = dict(steps[step_index])
     hint = step.get("optional_hint") if isinstance(step.get("optional_hint"), dict) else None
     if not hint:
-        # A "close it" click the recorder never flagged (clarify.is_dismiss_click) has no hint: "keep it" changes
+        # A "close it" click the recorder never flagged (step_naming.is_dismiss_click) has no hint: "keep it" changes
         # nothing, "skip it when missing" builds the same branch from the step's own selector alone.
-        from conxa_compile.conversation.clarify import is_dismiss_click
+        from conxa_compile.conversation.step_naming import is_dismiss_click
 
         if may_be_missing is None:
             if not is_dismiss_click(step):

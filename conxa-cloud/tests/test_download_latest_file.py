@@ -7,7 +7,7 @@ import pytest
 from conxa_compile.compiler import build
 from conxa_compile.compiler.action_semantics import file_version, judged_irreversible
 from conxa_compile.compiler.patch import _sync_destructive_from_consequence
-from conxa_compile.conversation import clarify
+from conxa_compile.conversation import completion_checks
 from conxa_compile.conversation import timeline_understanding as TU
 from conxa_compile.policy.bundle import get_policy_bundle
 
@@ -47,8 +47,8 @@ def test_newest_reads_the_version_out_of_a_file_name():
 
 def test_a_download_is_not_asked_for_words_on_the_screen():
     click = {"action": "click", "video_context": {"screen_before": "a", "screen_after": "b"}, "validation": {}}
-    assert clarify._unproven_end({"skills": [{"steps": [click]}]})
-    assert clarify._unproven_end({"skills": [{"steps": [click, {"action": "download_observed"}]}]}) is None
+    assert completion_checks._unproven_end({"skills": [{"steps": [click]}]})
+    assert completion_checks._unproven_end({"skills": [{"steps": [click, {"action": "download_observed"}]}]}) is None
 
 
 def test_saying_a_step_can_be_undone_takes_effect():

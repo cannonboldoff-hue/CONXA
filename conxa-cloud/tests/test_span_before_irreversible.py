@@ -306,7 +306,7 @@ def test_a_run_the_runtime_refused_for_this_order_reads_plainly():
 # ── F7: a span is named by what it does ───────────────────────────────────────────────────────────
 
 def test_only_a_confirm_only_question_is_titled_as_a_person_confirming():
-    from conxa_compile.conversation.clarify import step_name
+    from conxa_compile.conversation.step_naming import step_name
 
     assert step_name(_span(confirm_only=True)) == "A person confirms before the next step"
     assert step_name(_new_manual_step("agent_span", "")) == "The AI agent does a part on its own"

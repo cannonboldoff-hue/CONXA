@@ -527,7 +527,7 @@ class UnderstandFlowMixin:
     def _pre_compile_answer(self, thread_id: str, card: dict[str, Any], question: dict[str, Any],
                             action: str, body: dict[str, Any], sink: Any) -> dict[str, Any]:
         """Store the answer as a decision (nothing is applied), then ask the next question or compile."""
-        from conxa_compile.conversation import clarify, clarify_events, clarify_store, decisions, harness
+        from conxa_compile.conversation import clarify_events, clarify_store, decisions, harness, shared_cards
         from conxa_core.config import settings
         from conxa_core.storage.workflow_store import get_workflow
 
@@ -543,7 +543,9 @@ class UnderstandFlowMixin:
         if action == "own":
             # Before the build there is no workflow to change yet: a typed answer counts only as one of the options
             # (read by code, or by the model when code can't place it). Anything else stays open with a reason.
-            from conxa_compile.conversation.clarify import adds_nothing, answer_from_words, is_safety_question, words_unusable
+            from conxa_compile.conversation.typed_answers import (
+                adds_nothing, answer_from_words, is_safety_question, words_unusable,
+            )
 
             text = str(body.get("custom_text") or "")
             why = words_unusable(question, text)
@@ -567,7 +569,7 @@ class UnderstandFlowMixin:
         if action not in ("choose", "retry"):
             raise _CommandError("card_action_unsupported", f"A question can’t “{action}”.")
         answer = {"choice": body.get("choice")} if body.get("choice") else {"selected": list(body.get("selected") or [])}
-        shared = body.get("answers")   # one card about several steps (clarify.one_card): one answer per question
+        shared = body.get("answers")   # one card about several steps (shared_cards.one_card): one answer per question
         members = [clarify_store.get_question(workflow_id, i) for i in card["refs"]["question_ids"]] if shared else [question]
         answers = shared or [answer]
         receipts = []
@@ -575,7 +577,7 @@ class UnderstandFlowMixin:
             decisions.record(session_dir, q, a)
             picked = set(a.get("selected") or []) | {a.get("choice")}
             receipts.append(", ".join(c["label"] for c in q.get("choices") or [] if c.get("id") in picked) or "Noted")
-        receipt = receipts[0] if not shared else clarify.shared_receipt(members, receipts)
+        receipt = receipts[0] if not shared else shared_cards.shared_receipt(members, receipts)
         if not clarify_store.answer_questions(workflow_id, {q["id"]: (a, r) for q, a, r in zip(members, answers, receipts)}, 0):
             why = "Your answer could not be saved here just now. Pick it again."
             harness.update_card(thread_id, card_id, sink=sink, state="failed", error=why)

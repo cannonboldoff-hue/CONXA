@@ -10,8 +10,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "python"))
 
-from conxa_compile.conversation import clarify  # noqa: E402
-from conxa_compile.conversation.clarify import plan_answer  # noqa: E402
+from conxa_compile.conversation import page_evidence  # noqa: E402
+from conxa_compile.conversation.answering import plan_answer  # noqa: E402
 from conxa_compile.editor.step_path import (  # noqa: E402
     StepPathError,
     body_address,
@@ -131,7 +131,7 @@ def test_a_check_after_a_popups_answer_lands_on_the_step_inside_the_recorded_opt
     doc = {"meta": {"version": 1, "source_session_id": "s1"}, "inputs": [],
            "skills": [{"steps": [_s("click", "open", source_event=1), fork]}]}
     keys = step_keys(doc["skills"][0]["steps"])
-    where = clarify.step_where_words_appear(doc, "Successfully Deleted")
+    where = page_evidence.step_where_words_appear(doc, "Successfully Deleted")
     assert where == body_address(keys[1], "outcome_fork.states[0].options[1].steps[0]")
 
     q = {"kind": "done_when", "choices": [], "step_keys": []}
@@ -145,7 +145,7 @@ def test_a_check_after_a_popups_answer_lands_on_the_step_inside_the_recorded_opt
 def test_a_popup_option_that_was_never_recorded_holds_no_check():
     """An option nobody pressed has no event behind it, so words shown 'after' it are not placed on it."""
     fork = _fork([_s("click", "unrecorded")])
-    assert clarify._body_step_for_event("rec2", fork, 2) is None
+    assert page_evidence._body_step_for_event("rec2", fork, 2) is None
 
 
 def test_the_patch_command_writes_a_check_into_a_popup_options_step(tmp_path, monkeypatch):

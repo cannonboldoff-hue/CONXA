@@ -168,7 +168,7 @@ def test_the_compiled_step_reads_the_models_judgement_into_its_consequence():
 def test_the_destructive_flag_follows_the_judgement_not_the_words_of_the_button():
     """EZ-67: a click judged "only opens a box" kept `identity_bundle.destructive` from its words, so the run and the proof question
     still treated it as cannot-be-undone. The address block is never touched; what is read follows the judgement."""
-    from conxa_compile.conversation.clarify import _must_be_proven
+    from conxa_compile.conversation.completion_checks import _must_be_proven
     from conxa_compile.packaging.skill_package_builder_saved_skill import _copy_saved_common
 
     def step(**judgement):

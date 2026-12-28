@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.conversation.clarify import generate_questions, is_dismiss_click, plan_answer
+from conxa_compile.conversation.clarify import generate_questions
+from conxa_compile.conversation.step_naming import is_dismiss_click
+from conxa_compile.conversation.answering import plan_answer
 from conxa_compile.editor.popup_mutations import confirm_optional_interstitial
 from conxa_compile.llm.workflow_semantics import _validate_effects
 

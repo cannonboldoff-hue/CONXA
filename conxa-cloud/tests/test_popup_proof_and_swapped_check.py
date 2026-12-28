@@ -4,7 +4,7 @@ failing "page changes" check on a step that can be undone drops that check inste
 from __future__ import annotations
 
 from conxa_compile.compiler.action_semantics import judged_irreversible
-from conxa_compile.conversation.clarify import irreversible_without_proof
+from conxa_compile.conversation.completion_checks import irreversible_without_proof
 from conxa_compile.editor.copilot_proposals import _drop_swapped_check
 
 

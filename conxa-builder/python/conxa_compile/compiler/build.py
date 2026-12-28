@@ -2823,7 +2823,7 @@ def _describe_without_left_out_drawing(steps: list[SkillStep]) -> None:
     "Click the canvas to draw the rectangle" on the Selection tool's click (WF-8 8.12). Such a step gets its plain
     code-built name instead. A control really named for drawing (a "Draw" tool) keeps its words."""
     from conxa_compile.compiler.input_binding import _snake_case  # noqa: PLC0415
-    from conxa_compile.conversation.clarify import _action_title  # noqa: PLC0415
+    from conxa_compile.conversation.step_naming import _action_title  # noqa: PLC0415
 
     for step in steps:
         title = _action_title(step.model_dump(mode="json")) or str(_step_action_name(step) or "").replace("_", " ").capitalize()

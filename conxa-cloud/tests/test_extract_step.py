@@ -219,7 +219,8 @@ class SimpleNamespaceCapture:
 
 
 def test_a_captured_value_is_confirmed_once_and_removal_deletes_just_that_step():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
     from conxa_compile.recorder.plain import describe_event
 
     doc = {"meta": {"version": 1}, "inputs": [], "skills": [{"steps": [
@@ -524,7 +525,8 @@ def test_a_table_comes_back_from_the_runtimes_text_as_rows():
 
 
 def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answer():
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
     from conxa_compile.editor.proof_mutations import widen_read_to_rows
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "forecast_for", "extract": {"source": "text"},
@@ -550,7 +552,8 @@ def test_a_heading_read_can_be_widened_to_the_table_below_it_by_the_authors_answ
 
 def test_keeping_a_short_heading_read_lets_a_page_with_only_that_heading_be_the_answer():
     # BUG-31: "New Window" has nothing under it; the read must not be called "only the title".
-    from conxa_compile.conversation.clarify import generate_questions, plan_answer
+    from conxa_compile.conversation.clarify import generate_questions
+    from conxa_compile.conversation.answering import plan_answer
     from conxa_compile.editor.proof_mutations import keep_heading_read
 
     step = {"action": {"action": "extract"}, "intent": "read", "value": "new_window", "extract": {"source": "text"},
@@ -584,7 +587,7 @@ def test_a_value_read_back_never_takes_the_name_of_an_input_on_the_same_page():
 def test_words_joined_only_by_reading_across_boxes_are_not_pre_ticked_as_a_check(monkeypatch):
     # BUG-30: "Today High" read across two boxes was ticked for the person and could never be found on the real page.
     import conxa_core.storage.snapshots as snapshots
-    from conxa_compile.conversation.clarify import words_in_one_run
+    from conxa_compile.conversation.page_evidence import words_in_one_run
 
     monkeypatch.setattr(snapshots, "read_dom_snapshot", lambda session, h: "<div><p>Today</p><p>High: 51 F</p><b>Done</b>!</div>")
     doc = {"meta": {"source_session_id": "s"}}

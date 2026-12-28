@@ -58,7 +58,7 @@ def test_a_counted_click_is_packaged_as_repeat_click_and_a_plain_one_is_not():
 
 
 def test_the_step_name_says_how_many_times():
-    from conxa_compile.conversation.clarify import step_name
+    from conxa_compile.conversation.step_naming import step_name
 
     assert step_name({"semantic_description": "Click Add Element", "handler_hints": {"repeat_count": 50}}).endswith("(50 times)")
     assert "times" not in step_name({"semantic_description": "Click Add Element", "handler_hints": {"repeat_count": 1}})
