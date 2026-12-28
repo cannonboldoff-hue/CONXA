@@ -481,56 +481,8 @@ def _found_by_position(step: dict[str, Any]) -> bool:
     return bool(signals) and all(_BY_PLACE.search(sel) for sel in signals)
 
 
-def generate_questions(
-    doc: dict[str, Any],
-    *,
-    source_lookup: SourceLookup | None = None,
-    answered_by_recording: dict[str, bool] | None = None,
-    fork_copy: ForkCopy | None = None,
-    known_popups: list[dict[str, Any]] | None = None,
-    understanding: dict[str, Any] | None = None,
-    dropped: list[dict[str, Any]] | None = None,
-    today: datetime.date | None = None,
-    limit: int | None = MAX_QUESTIONS,
-    kinds: frozenset[str] | set[str] | None = None,
-    typed_fixed_events: frozenset[Any] | set[Any] | None = None,
-    limits: dict[str, int] | None = None,
-    skip_events: frozenset[Any] | set[Any] | None = None,
-) -> list[dict[str, Any]]:
-    """Find the places worth asking about in a compiled skill document.
-
-    ``source_lookup(step)`` returns the step's originally recorded event (or None): it supplies
-    the recorded literal a "keep it fixed" answer would restore, and the recording's own sequence
-    number so a value the person already marked "Changes each run?" while recording is not asked
-    about again. ``answered_by_recording`` is that hint map (``{"<sequence>": bool}``).
-
-    ``kinds`` keeps only those question kinds (the flow builds the ones an earlier answer must be
-    replayed onto first, then the rest from the document replay left). ``typed_fixed_events`` are
-    recorded event ids (sequence numbers) already settled as "stays as recorded" (typed text, or a picked date the person
-    called "always this one"): their ``values`` choice is left unticked and a date is not asked about again as a relative one. ``limits`` (out-param) counts, per kind, the places found
-    after that kind's cap was reached, so a cut is said out loud instead of silently under-asking.
-    ``skip_events`` are recorded event ids already asked about before the build (a dropdown / radio / date
-    the understanding put to the person): their ``values`` choice is not offered a second time.
-    """
-    steps = _steps(doc)
-    keys = step_keys(steps)
-    look = source_lookup or (lambda _s: None)
-    hinted = answered_by_recording or {}
-    fixed_events = {str(e) for e in typed_fixed_events or ()}
-    skipped_events = {str(e) for e in skip_events or ()}
-    out: list[dict[str, Any]] = []
-
-    def cut(kind: str) -> None:
-        if limits is not None:
-            limits[kind] = limits.get(kind, 0) + 1
-
-    # 0a ─ the same entry made several times with different details (five records added one after another): repeat
-    #      it for a list given each run, or always these same ones? Code found the repeat; the person decides; code
-    #      rewrites (wrap_repeated_entries). The values inside the repeat are this question's, not the "values" one's.
-    def typed(s: dict[str, Any]) -> str | None:
-        v = ((look(s) or {}).get("action") or {}).get("value")
-        return None if v is None or v == "{{REDACTED}}" else str(v)
-
+def _ask_repeat_rows(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], typed: Callable[[dict[str, Any]], str | None]) -> set[str]:
+    """The same entry made several times: offer a list. Returns the keys of the steps inside the repeat."""
     from conxa_compile.compiler.loop_suggestion import detect_repeated_entries
 
     repeat = detect_repeated_entries(steps, typed)
@@ -551,33 +503,10 @@ def generate_questions(
             ],
             step_keys_=[repeat["start_key"]], suggestion=repeat,
         ))
+    return repeat_keys
 
-    # 0 ─ understanding (conversation/understanding.py): the recording against what the person
-    # said, and recorded values that aren't typed text. A fallback answer carries no coverage verdict.
-    if understanding:
-        cov = understanding.get("coverage") or {}
-        if cov.get("ok") is False and cov.get("note"):
-            out.append(_coverage_question(str(cov["note"])))
-        chosen = _chosen_values_question(understanding)
-        if chosen is not None:
-            out.append(chosen)
 
-    # 0a ─ drawing on a canvas, left out because nothing can repeat it: said plainly, and the person acknowledges it
-    # before anything can be tested or approved (a workflow that "draws a rectangle" and draws nothing must not pass
-    # as working). A safety-floor kind: never pre-answered, never dropped. An action the build lost (BUILD-23/24) is
-    # named in the same question, so a failed or partial build is never published without the person knowing.
-    cant, lost = unsupported_sentence(dropped), lost_sentence(dropped)
-    if cant or lost:
-        tail = ("If drawing was the point of the task, this workflow can’t do it yet." if cant
-                else "If it matters, record that part again or add it in the editor.")
-        out.append(_question(
-            "unsupported", "unsupported", "Part of this can’t be repeated",
-            " ".join(filter(None, (cant, lost, tail))),
-            [{"id": "ok", "label": "I understand",
-              "detail": "Keep the other steps, without the drawing." if cant else "Keep the other steps, without it."}],
-            drawing=bool(cant),
-        ))
-
+def _ask_human_check(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], dropped: list[dict[str, Any]] | None) -> None:
     # 0a' ─ a robot check, left out because only a person may do it: a hand-over step lets someone do it on each run,
     # or it stays out (the site may then refuse the form). Code inserts the hand-over; a safety-floor kind, so test
     # and approve wait for the answer.
@@ -598,6 +527,8 @@ def generate_questions(
             step_keys_=[anchor] if anchor else [],
         ))
 
+
+def _ask_dropped_value(out: list[dict[str, Any]], doc: dict[str, Any], steps: list[dict[str, Any]], look: SourceLookup, dropped: list[dict[str, Any]] | None) -> None:
     # 0b ─ steps the compile left out that carried a value the person entered: say so, so a
     # real omission is not silent. Advisory, so its one choice promises no change: code cannot rebuild a left-out step,
     # and a "No, they should be there" that changed nothing read as fixed (WF-8). Adding one back is the editor's job.
@@ -621,6 +552,8 @@ def generate_questions(
             ],
         ))
 
+
+def _ask_position_capture(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str]) -> None:
     # 0c ─ a value read back from a place on the page rather than from anything that names it: on another record the
     #      same place can hold another line (BUG-014). Keeping it is the person's call.
     for i, s in enumerate(steps):
@@ -640,6 +573,8 @@ def generate_questions(
                 step_keys_=[keys[i]],
             ))
 
+
+def _ask_upload(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], doc: dict[str, Any], look: SourceLookup) -> None:
     # 1 ─ file uploads: the recorded path lives on this computer and won't exist on a customer's.
     for i, s in enumerate(steps):
         if _action_name(s) in ("upload", "upload_intent") and s.get("input_binding") == "file_path":
@@ -657,6 +592,8 @@ def generate_questions(
                 choices, step_keys_=[keys[i]], recorded_file=recorded, file_names=names,
             ))
 
+
+def _ask_confirm(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str]) -> None:
     # 2 ─ a step that can't be undone: should a person confirm first?
     for i, s in enumerate(steps):
         # Nobody can be asked inside a repeated step (the runtime refuses), so a repeated step that can't be undone is
@@ -695,6 +632,8 @@ def generate_questions(
             step_keys_=[keys[i]], step_name=name, cannot_undo=True, page=page_name(s),
         ))
 
+
+def _ask_confirm_row(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], doc: dict[str, Any]) -> None:
     # 2b ─ a step that can't be undone and acts on one row of a list: is it the right row? The publish gate and the
     #      editor both require this confirmation; without a question nothing in the chat ever asked for it.
     for i, s in enumerate(steps):
@@ -731,6 +670,8 @@ def generate_questions(
             step_keys_=[keys[i]], step_name=name,
         ))
 
+
+def _ask_pick_suggestion(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], doc: dict[str, Any]) -> None:
     # 2c ─ a pick from a suggestion list whose item shows the words that were typed ("Amelia Brown" for "Amelia"): fixed
     #      text, or whichever suggestion shows what is typed next time? Only the person's yes changes it (the binding is
     #      inert until then, runtime/app/resolution.js::isInertBinding), as for a fixed click label.
@@ -756,6 +697,8 @@ def generate_questions(
             step_keys_=[keys[i]], step_name=name, picked_text=picked,
         ))
 
+
+def _ask_nth_result(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str]) -> None:
     # 2d ─ a captured value whose words change every run sits in a list: always the Nth result? Same kind and answer as
     #      2c (yes confirms the binding; it is inert until then), worded by the recorded place (BUILD-101 (7)).
     for i, s in enumerate(steps):
@@ -774,6 +717,8 @@ def generate_questions(
             step_keys_=[keys[i]], step_name=name, position=place,
         ))
 
+
+def _ask_read_row(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], doc: dict[str, Any]) -> None:
     # 2e ─ a cell read from a table, in the row picked by its words: always that row, or the row for a name given each
     #      run (BUG-20)? The row is bound by code and active; only the person's answer turns its text into an input.
     #      Asked once per row: two values read from one row are one choice, and the answer covers both (BUG-27).
@@ -803,6 +748,9 @@ def generate_questions(
             step_keys_=[keys[j] for j in row_steps], step_name=name, read_row=True, row_text=ident, input_name=next(free),
         ))
 
+
+def _ask_values(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], *, doc: dict[str, Any], look: SourceLookup, hinted: dict[str, bool], fixed_events: set[str],
+                skipped_events: set[str], repeat_keys: set[str], understanding: dict[str, Any] | None) -> None:
     # 3 ─ typed values: fixed, or an input the person running it fills in?
     candidates: list[dict[str, Any]] = []
     for i, s in enumerate(steps):
@@ -862,6 +810,8 @@ def generate_questions(
             multi=True, step_keys_=[c["step_key"] for c in uniq], recorded={c["binding"]: c["recorded"] for c in uniq},
         ))
 
+
+def _ask_output(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], cut: Callable[[str], None]) -> None:
     # 3b ─ a value the person marked "read this" while recording: confirm it is meant to be reported back.
     #      Advisory (a wrong yes is harmless; a wrong no just removes one read step they can re-record).
     extract_seen = 0
@@ -872,7 +822,6 @@ def generate_questions(
         if extract_seen > 2:
             cut("output")
             continue
-        label = step_name(s)
         hint = (s.get("signals") or {}).get("extract_hint") or {}
         what = "table or list" if hint.get("rows") else ""
         choices = [
@@ -893,6 +842,8 @@ def generate_questions(
             step_keys_=[keys[i]], output_name=str(s["value"]), **({"short": True} if hint.get("short") else {}),
         ))
 
+
+def _ask_relative_date(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], *, look: SourceLookup, today: datetime.date | None, fixed_events: set[str], cut: Callable[[str], None]) -> None:
     # 3b2 ─ a picked date that may only ever have meant "N days from today". Needs today's date (passed in,
     #       so this stays pure); the label states the offset it infers so a wrong guess is easy to refuse.
     if today is not None:
@@ -918,7 +869,6 @@ def generate_questions(
                 continue
             when = ("The day it runs" if days == 0 else f"{abs(days)} day{'s' if abs(days) != 1 else ''} "
                     f"{'after' if days > 0 else 'before'} the day it runs")
-            name = step_name(s)
             binding = str(s.get("input_binding") or "")
             recorded = str(picker.get("recorded_value") or "")[:10]
             # All three honest answers, whatever was answered before: questions are made together, so "which parts change"
@@ -936,6 +886,8 @@ def generate_questions(
                 step_keys_=[keys[i]], days=days, binding=binding, recorded_value=recorded,
             ))
 
+
+def _ask_skip_when_empty(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], doc: dict[str, Any], look: SourceLookup, cut: Callable[[str], None]) -> None:
     # 3c ─ a typed field the person may leave empty: skip the step then, instead of typing nothing.
     #      Advisory; the answer is one gated patch (run_if reads the run's inputs, never the page).
     declared = {str(i.get("id")): i for i in doc.get("inputs") or [] if isinstance(i, dict)}
@@ -964,6 +916,8 @@ def generate_questions(
                 step_keys_=[keys[i]], binding=binding,
             ))
 
+
+def _ask_repeat_typed(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str]) -> None:
     # 3c' ─ EZ-64b: the same words typed into the same box twice, as two separate typings. Only the person decides whether
     #      the second one stays; a repeated typing is never dropped silently.
     seen_typing: dict[tuple[str, str], int] = {}
@@ -986,6 +940,8 @@ def generate_questions(
             step_keys_=[keys[i]],
         ))
 
+
+def _ask_missing_item(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], doc: dict[str, Any], cut: Callable[[str], None]) -> None:
     # 3d ─ a step acting on a record the run names: what if that record is not on the page? Asked once per record: the
     #      steps on one row (Edit, type, Save) all meet the same missing row, so one answer covers them all.
     missing_seen = 0
@@ -1013,6 +969,8 @@ def generate_questions(
             step_keys_=[keys[j] for j in row_steps],
         ))
 
+
+def _ask_prefilled(out: list[dict[str, Any]], steps: list[dict[str, Any]], look: SourceLookup) -> None:
     # 1a ─ dropdowns a dialog's form had already filled that the person never used (EZ-87): the page may fill in
     #      something else next time (a last-used space). One question; code adds a step only for what is ticked.
     #      Named by the recorded send, not by step key, so it still holds when that send is moved into a repeated list.
@@ -1047,6 +1005,8 @@ def generate_questions(
             multi=True, items=items, event_ids=sorted({a["event"] for it in items for a in it["at"]}),
         ))
 
+
+def _ask_recorded_popups(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str], fork_copy: ForkCopy | None, known_popups: list[dict[str, Any]] | None) -> None:
     # 1b ─ popups that need a decision (outcome forks): never answered silently.
     for i, s in enumerate(steps):
         if _action_name(s) != "outcome_fork":
@@ -1074,6 +1034,8 @@ def generate_questions(
         if 0 <= i < len(steps) and isinstance(kp.get("popup"), dict):
             out.append(_known_popup_question(keys[i], step_name(steps[i]), kp["popup"]))
 
+
+def _ask_popup_frequency(out: list[dict[str, Any]], steps: list[dict[str, Any]], keys: list[str]) -> None:
     # 4 ─ pop-ups the recorder saw, and clicks the second opinion doubts belong in every run: only a person can say how often.
     for i, s in enumerate(steps):
         seen = isinstance(s.get("optional_hint"), dict) and s["optional_hint"]
@@ -1093,6 +1055,8 @@ def generate_questions(
                 step_keys_=[keys[i]], step_name=name, page=page_name(s), popup=popup,
             ))
 
+
+def _ask_done_when(out: list[dict[str, Any]], doc: dict[str, Any], steps: list[dict[str, Any]], typed: Callable[[dict[str, Any]], str | None]) -> None:
     # 5 ─ how do we know it worked? Only checks the compiler already wrote, never new selectors.
     recorded_values = {str(st["input_binding"]): v for st in steps
                        if st.get("input_binding") and (v := typed(st)) is not None}
@@ -1119,15 +1083,109 @@ def generate_questions(
             [], multi=True, step_keys_=[unproven_end], needs_proof=bool(irreversible_without_proof(doc)),
         ))
 
+
+def generate_questions(
+    doc: dict[str, Any],
+    *,
+    source_lookup: SourceLookup | None = None,
+    answered_by_recording: dict[str, bool] | None = None,
+    fork_copy: ForkCopy | None = None,
+    known_popups: list[dict[str, Any]] | None = None,
+    understanding: dict[str, Any] | None = None,
+    dropped: list[dict[str, Any]] | None = None,
+    today: datetime.date | None = None,
+    limit: int | None = MAX_QUESTIONS,
+    kinds: frozenset[str] | set[str] | None = None,
+    typed_fixed_events: frozenset[Any] | set[Any] | None = None,
+    limits: dict[str, int] | None = None,
+    skip_events: frozenset[Any] | set[Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Find the places worth asking about in a compiled skill document.
+
+    ``source_lookup(step)`` returns the step's originally recorded event (or None): it supplies
+    the recorded literal a "keep it fixed" answer would restore, and the recording's own sequence
+    number so a value the person already marked "Changes each run?" while recording is not asked
+    about again. ``answered_by_recording`` is that hint map (``{"<sequence>": bool}``).
+
+    ``kinds`` keeps only those question kinds (the flow builds the ones an earlier answer must be
+    replayed onto first, then the rest from the document replay left). ``typed_fixed_events`` are
+    recorded event ids (sequence numbers) already settled as "stays as recorded" (typed text, or a picked date the person
+    called "always this one"): their ``values`` choice is left unticked and a date is not asked about again as a relative one. ``limits`` (out-param) counts, per kind, the places found
+    after that kind's cap was reached, so a cut is said out loud instead of silently under-asking.
+    ``skip_events`` are recorded event ids already asked about before the build (a dropdown / radio / date
+    the understanding put to the person): their ``values`` choice is not offered a second time.
+    """
+    steps = _steps(doc)
+    keys = step_keys(steps)
+    look = source_lookup or (lambda _s: None)
+    hinted = answered_by_recording or {}
+    fixed_events = {str(e) for e in typed_fixed_events or ()}
+    skipped_events = {str(e) for e in skip_events or ()}
+    out: list[dict[str, Any]] = []
+
+    def cut(kind: str) -> None:
+        if limits is not None:
+            limits[kind] = limits.get(kind, 0) + 1
+
+    # 0a ─ the same entry made several times with different details (five records added one after another): repeat
+    #      it for a list given each run, or always these same ones? Code found the repeat; the person decides; code
+    #      rewrites (wrap_repeated_entries). The values inside the repeat are this question's, not the "values" one's.
+    def typed(s: dict[str, Any]) -> str | None:
+        v = ((look(s) or {}).get("action") or {}).get("value")
+        return None if v is None or v == "{{REDACTED}}" else str(v)
+
+    repeat_keys = _ask_repeat_rows(out, steps, keys, typed)
+
+    # 0 ─ understanding (conversation/understanding.py): the recording against what the person
+    # said, and recorded values that aren't typed text. A fallback answer carries no coverage verdict.
+    if understanding:
+        cov = understanding.get("coverage") or {}
+        if cov.get("ok") is False and cov.get("note"):
+            out.append(_coverage_question(str(cov["note"])))
+        chosen = _chosen_values_question(understanding)
+        if chosen is not None:
+            out.append(chosen)
+
+    # 0a ─ drawing on a canvas, left out because nothing can repeat it: said plainly, and the person acknowledges it
+    # before anything can be tested or approved (a workflow that "draws a rectangle" and draws nothing must not pass
+    # as working). A safety-floor kind: never pre-answered, never dropped. An action the build lost (BUILD-23/24) is
+    # named in the same question, so a failed or partial build is never published without the person knowing.
+    cant, lost = unsupported_sentence(dropped), lost_sentence(dropped)
+    if cant or lost:
+        tail = ("If drawing was the point of the task, this workflow can’t do it yet." if cant
+                else "If it matters, record that part again or add it in the editor.")
+        out.append(_question(
+            "unsupported", "unsupported", "Part of this can’t be repeated",
+            " ".join(filter(None, (cant, lost, tail))),
+            [{"id": "ok", "label": "I understand",
+              "detail": "Keep the other steps, without the drawing." if cant else "Keep the other steps, without it."}],
+            drawing=bool(cant),
+        ))
+
+    _ask_human_check(out, steps, keys, dropped)
+    _ask_dropped_value(out, doc, steps, look, dropped)
+    _ask_position_capture(out, steps, keys)
+    _ask_upload(out, steps, keys, doc, look)
+    _ask_confirm(out, steps, keys)
+    _ask_confirm_row(out, steps, keys, doc)
+    _ask_pick_suggestion(out, steps, keys, doc)
+    _ask_nth_result(out, steps, keys)
+    _ask_read_row(out, steps, keys, doc)
+    _ask_values(out, steps, keys, doc=doc, look=look, hinted=hinted, fixed_events=fixed_events,
+                skipped_events=skipped_events, repeat_keys=repeat_keys, understanding=understanding)
+    _ask_output(out, steps, keys, cut)
+    _ask_relative_date(out, steps, keys, look=look, today=today, fixed_events=fixed_events, cut=cut)
+    _ask_skip_when_empty(out, steps, keys, doc, look, cut)
+    _ask_repeat_typed(out, steps, keys)
+    _ask_missing_item(out, steps, keys, doc, cut)
+    _ask_prefilled(out, steps, look)
+    _ask_recorded_popups(out, steps, keys, fork_copy, known_popups)
+    _ask_popup_frequency(out, steps, keys)
+    _ask_done_when(out, doc, steps, typed)
+
     if kinds is not None:
         out = [q for q in out if q["kind"] in kinds]
     out.sort(key=lambda q: _PRIORITY[q["kind"]])
     # ``limit=None`` returns everything: the compile flow asks the first MAX_QUESTIONS and keeps the
     # rest as ``queued`` rather than dropping them (see compile_flow._flow_after_compile).
     return out if limit is None else out[:limit]
-
-
-# ── answering ───────────────────────────────────────────────────────────────────────────────
-
-
-# ── summary ─────────────────────────────────────────────────────────────────────────────────
