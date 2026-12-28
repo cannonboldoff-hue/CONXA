@@ -10,7 +10,6 @@ from conxa_compile.compiler.build import (
 )
 from conxa_compile.compiler.selector_filters import (
     dedup_by_orthogonality,
-    pii_bind,
     uniqueness_gate,
     xpath_shadow_guard,
 )
@@ -616,25 +615,6 @@ def test_dedup_by_orthogonality_single_per_class():
     result = dedup_by_orthogonality([s1, s2])
     assert len(result) == 1
     assert result[0].engine == "css"  # higher durability kept
-
-
-def test_pii_bind_replaces_email():
-    sel, bound = pii_bind('[aria-label="Send to user@example.com"]')
-    assert bound is True
-    assert "{{email}}" in sel
-    assert "user@example.com" not in sel
-
-
-def test_pii_bind_replaces_input_value():
-    sel, bound = pii_bind('text="John Smith"', inputs={"full_name": "John Smith"})
-    assert bound is True
-    assert "{{full_name}}" in sel
-
-
-def test_pii_bind_passes_clean_selector():
-    sel, bound = pii_bind('[data-testid="submit-btn"]')
-    assert bound is False
-    assert sel == '[data-testid="submit-btn"]'
 
 
 def test_xpath_shadow_guard_blocks_xpath_in_shadow():

@@ -354,22 +354,9 @@ def _backup_previous_recording(workflow_id: str, session_id: str) -> str | None:
 
 
 class SessionMixin:
-    def cmd_ping(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        return {"ok": True, "pid": os.getpid()}
-
     def cmd_deps_status(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """Fast offline check — returns which deps are already present."""
         return _bootstrap_pkg.check_status()
-
-    def cmd_deps_check(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Fetch the cloud manifest and return which deps are outdated.
-
-        Pass {"force": true} to bypass the 24 h TTL cache.
-        Returns {"outdated": [{"dep": str, "installed": str|None, "available": str}]}
-        """
-        force = bool(payload.get("force", False))
-        outdated = _bootstrap_pkg.check_for_updates(self._cloud_api, force=force)
-        return {"outdated": outdated}
 
     def cmd_deps_apply(self, _payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Apply all pending dependency updates.

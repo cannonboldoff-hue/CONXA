@@ -11,22 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from handlers.protocol import _CommandError, _safe_id
 
 class RunsMixin:
-    def cmd_get_failure_evidence(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """BUILD-26 stage (a): the Human Review copilot's evidence bundle for one skill's most
-        recent (or a named) test failure — conxa_compile/editor/evidence.py."""
-        from conxa_compile.editor.evidence import EvidenceError, build_evidence_bundle
-
-        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
-        run_id = payload.get("run_id")
-        run_id = str(run_id).strip() if run_id else None
-        try:
-            return {"evidence": build_evidence_bundle(skill_id, run_id=run_id)}
-        except EvidenceError as exc:
-            raise _CommandError(exc.code, exc.message) from exc
-
     # ─── metrics ─────────────────────────────────────────────────────────────
 
     def cmd_get_metrics(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:

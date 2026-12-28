@@ -33,27 +33,6 @@ class SkillPackagesMixin:
                         pass
         return {"skills": result}
 
-    def cmd_delete_skill(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        import shutil
-        from pathlib import Path
-        from conxa_core.config import settings
-
-        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
-        skill_dir = Path(settings.data_dir) / "skills" / skill_id
-        if not skill_dir.is_dir():
-            raise _CommandError("skill_not_found", f"No skill {skill_id}")
-        title = skill_id
-        skill_json = skill_dir / "skill.json"
-        if skill_json.is_file():
-            try:
-                title = str(
-                    (json.loads(skill_json.read_text(encoding="utf-8")).get("meta") or {}).get("title") or skill_id
-                )
-            except Exception:
-                pass
-        shutil.rmtree(skill_dir)
-        return {"skill_id": skill_id, "title": title, "deleted": True}
-
     def cmd_rename_skill(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_core.storage.json_store import read_skill, write_skill
 
@@ -70,15 +49,6 @@ class SkillPackagesMixin:
         doc["meta"] = meta
         write_skill(skill_id, doc)
         return {"skill_id": skill_id, "title": title}
-
-    def cmd_get_skill_document(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_core.storage.json_store import read_skill
-
-        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
-        doc = read_skill(skill_id)
-        if doc is None:
-            raise _CommandError("skill_not_found", f"No skill {skill_id}")
-        return doc
 
     def cmd_get_compiled_skill(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from pathlib import Path
@@ -135,39 +105,6 @@ class SkillPackagesMixin:
         if files is None:
             raise _CommandError("package_not_found", f"No package {package_name}")
         return {"package_name": package_name, "files": files}
-
-    def cmd_delete_skill_package(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile.storage.skill_packages_build import delete_skill_package_bundle
-
-        package_name = str(payload.get("package_name") or "").strip()
-        if not package_name:
-            raise _CommandError("invalid_input", "package_name is required")
-        if not delete_skill_package_bundle(package_name):
-            raise _CommandError("package_not_found", f"No package {package_name}")
-        return {"package_name": package_name, "deleted": True}
-
-    def cmd_rename_skill_package(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile.storage.skill_packages_build import rename_skill_package_bundle
-
-        package_name = str(payload.get("package_name") or "").strip()
-        new_name = str(payload.get("new_name") or "").strip()
-        if not package_name or not new_name:
-            raise _CommandError("invalid_input", "package_name and new_name are required")
-        try:
-            rename_skill_package_bundle(package_name, new_name)
-        except FileNotFoundError as exc:
-            raise _CommandError("package_not_found", f"No package {package_name}") from exc
-        except ValueError as exc:
-            message = str(exc)
-            code = "already_exists" if "already exists" in message else "invalid_input"
-            raise _CommandError(code, message) from exc
-        return {"package_name": new_name, "previous_name": package_name}
-
-    def cmd_set_skill_pack_bundle_root(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        bundle_root = str(payload.get("bundle_root") or "").strip()
-        if not bundle_root:
-            raise _CommandError("invalid_input", "bundle_root is required")
-        return {"bundle_root": bundle_root}
 
     # ─── runs ────────────────────────────────────────────────────────────────
 

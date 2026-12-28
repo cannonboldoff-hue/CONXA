@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_compile.compiler.decision_layer import intent_recovery_extra_strategies, intent_tokens_as_anchor_candidates
+from conxa_compile.compiler.decision_layer import intent_recovery_extra_strategies
 from conxa_compile.compiler.wait_for_shape import leaf_wait_for_conditions
 
 
@@ -74,62 +74,3 @@ def default_recovery_block(intent: str, anchors: list[dict[str, Any]], policy: d
         "max_attempts": int(rd.get("max_attempts", 2)),
         "require_diverse_attempts": bool(rd.get("require_diverse_attempts", True)),
     }
-
-
-def suggest_anchors_from_context(
-    context: dict[str, Any],
-    semantic: dict[str, Any],
-    policy: dict[str, Any],
-    *,
-    target: dict[str, Any] | None = None,
-    page: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
-    """Relational anchors: semantic phrases first; structural extras only when policy allows."""
-    from conxa_compile.compiler.step_anchors import semantic_anchor_phrase_kept, semantic_context_anchor_candidates
-
-    anchors: list[dict[str, Any]] = list(
-        semantic_context_anchor_candidates(context, semantic, target or {}, policy)
-    )
-    fin = str(semantic.get("final_intent") or semantic.get("llm_intent") or "").strip()
-    if fin:
-        ev_stub = {
-            "page": page or {},
-            "target": target or {},
-            "semantic": semantic,
-            "context": context,
-        }
-        for a in intent_tokens_as_anchor_candidates(ev_stub, fin, policy):
-            if a not in anchors:
-                anchors.append(a)
-    sec = policy.get("anchors") if isinstance(policy.get("anchors"), dict) else {}
-
-    it = str(semantic.get("input_type") or "").lower()
-    role = str(semantic.get("role") or "").lower()
-    type_map = sec.get("input_type_anchor_map")
-    el_from_map: str | None = None
-    if isinstance(type_map, dict) and it:
-        raw = type_map.get(it)
-        if raw is None:
-            for k, v in type_map.items():
-                if str(k).lower() == it:
-                    raw = v
-                    break
-        if isinstance(raw, str) and raw.strip():
-            el_from_map = raw.strip().lower()
-    if el_from_map:
-        anchors.append({"element": el_from_map, "relation": "near"})
-    elif it == "password":
-        anchors.append({"element": "password_input", "relation": "near"})
-    elif it == "email":
-        anchors.append({"element": "email_input", "relation": "near"})
-    if role in {"combobox", "listbox"}:
-        anchors.append({"element": "combobox", "relation": "inside"})
-    allowed = set((policy.get("anchors") or {}).get("allowed_elements") or [])
-    if allowed:
-        anchors = [
-            a
-            for a in anchors
-            if str(a.get("element") or "").lower() in allowed
-            or semantic_anchor_phrase_kept(str(a.get("element") or ""), policy)
-        ]
-    return anchors

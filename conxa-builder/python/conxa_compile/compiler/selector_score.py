@@ -63,10 +63,6 @@ def rank_selectors_scored(selectors: dict[str, Any], policy: dict[str, Any]) -> 
     return rows
 
 
-def ordered_selector_strings(selectors: dict[str, Any], policy: dict[str, Any]) -> list[str]:
-    return [v for _, _, v in rank_selectors_scored(selectors, policy)]
-
-
 def rank_labeled_selector_candidates(
     candidates: list[tuple[str, str]], policy: dict[str, Any]
 ) -> list[str]:

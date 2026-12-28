@@ -40,15 +40,3 @@ def refresh_skill(skill_id: str, doc: dict[str, Any] | None = None) -> None:
 def install_hooks() -> None:
     on_skill_written(refresh_skill)
     on_skill_deleted(app_graph_store.remove_skill)
-
-
-def rebuild_all() -> int:
-    """Backfill: recompute the map from every workflow that has a compiled skill. Returns how many."""
-    from conxa_core.storage.workflow_store import list_workflows  # noqa: PLC0415
-
-    n = 0
-    for wf in list_workflows():
-        if wf.skill_id:
-            refresh_skill(wf.skill_id)
-            n += 1
-    return n

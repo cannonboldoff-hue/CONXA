@@ -90,7 +90,6 @@ a = Analysis(
             "services.auth_service",
             "services.bootstrap",
             "services.llm_proxy_client",
-            "services.metadata_reporter",
             "services.validation",
             # JSON-RPC command handler mixins used by backend.py.
             "handlers.protocol",
@@ -98,7 +97,6 @@ a = Analysis(
             "handlers.compile",
             "handlers.workflows",
             "handlers.workflow_editor",
-            "handlers.visual",
             "handlers.skill_packages",
             "handlers.runs",
             # Python stdlib extras sometimes missed by the hook.

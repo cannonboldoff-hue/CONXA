@@ -89,10 +89,6 @@ class CloudSyncMixin:
         """Builds and AI credits this one person has used this period (never the company's total)."""
         return self._cloud_json("/api/v1/usage/me")
 
-    def cmd_my_submissions(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Review status of what was sent: waiting, rejected (with the reason) or live."""
-        return self._cloud_json("/api/v1/me/submissions")
-
     def cmd_polish_bug_report(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         """The person's rough note, rewritten clearly by the AI. Nothing is sent to the Conxa team."""
         from conxa_compile.llm.client import call_llm
@@ -136,13 +132,6 @@ class CloudSyncMixin:
             "contact_email": str(payload.get("contact_email") or ""),
             "attachments": attachments,
         })
-
-    def cmd_compile_usage(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """What each compile of one workflow used (video, screenshot and text tokens)."""
-        from urllib.parse import quote
-
-        workflow_id = str(payload.get("workflow_id") or "").strip()
-        return self._cloud_json(f"/api/v1/usage/compiles?workflow_id={quote(workflow_id)}")
 
     def _studio_sync(self):
         from services.studio_sync import StudioSync

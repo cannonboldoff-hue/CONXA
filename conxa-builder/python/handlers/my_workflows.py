@@ -399,26 +399,6 @@ class MyWorkflowsMixin:
 
     # ── chat on the Running AI (conxa_compile/run_chat.py) ───────────────
 
-    def cmd_run_chat_info(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Said under the chat box before anything is sent."""
-        return {"goes_to": self._chat_goes_to(), "local": self._local_ai_note()}
-
-    def _local_ai_note(self) -> str:
-        """Said next to the chat box while the model for chat on this computer is being fetched, or cannot be."""
-        from services.llm_proxy_client import CloudUnreachable
-
-        try:
-            if not self._computer_cfg("running").get("chat_local"):
-                return ""
-        except CloudUnreachable:
-            return ""
-        mine = self._local_ai()
-        mine.download_in_background()
-        state = mine.status()
-        if state["state"] == "downloading":
-            return f"Getting chat ready on this computer ({state['progress']}%)."
-        return state["why"] if state["state"] in ("unsupported", "failed") else ""
-
     def _chat_goes_to(self) -> str:
         from services.llm_proxy_client import CloudUnreachable, plain_ai_error
 

@@ -39,61 +39,9 @@ from conxa_compile.editor.placeholder_grammar import PLACEHOLDER_RE as _PLACEHOL
 _TEXT_SELECTOR_RE = re.compile(r"^text=(?P<quote>['\"]?)(?P<text>.+?)(?P=quote)$")
 
 
-def _to_bundle_slug(text: str) -> str:
-    slug = _SLUG_RE.sub("_", text.lower()).strip("_")
-    if not slug or not slug[0].isalpha():
-        slug = f"p_{slug}"
-    return slug[:40]
-
-
-def _is_login_step(step: dict[str, Any]) -> bool:
-    """Heuristic: step touches a login page or login-related element."""
-    page_url = str((step.get("page") or {}).get("url") or "").lower()
-    page_title = str((step.get("page") or {}).get("title") or "").lower()
-    target_text = str((step.get("target") or {}).get("inner_text") or "").lower()
-    semantic_text = str((step.get("semantic") or {}).get("normalized_text") or "").lower()
-    aria = str((step.get("target") or {}).get("aria_label") or "").lower()
-
-    haystack = " ".join([page_url, page_title, target_text, semantic_text, aria])
-    return any(marker in haystack for marker in _LOGIN_MARKERS)
-
-
-def strip_login_steps(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Remove events that belong to a login sequence from workflow recordings."""
-    if not events:
-        return events
-
-    has_login = any(_is_login_step(e) for e in events)
-    if not has_login:
-        return events
-
-    login_urls: set[str] = set()
-    for e in events:
-        if _is_login_step(e):
-            url = str((e.get("page") or {}).get("url") or "")
-            if url:
-                try:
-                    from urllib.parse import urlparse
-                    parsed = urlparse(url)
-                    login_urls.add(f"{parsed.scheme}://{parsed.netloc}")
-                    login_urls.add(url.split("?")[0])
-                except Exception:
-                    login_urls.add(url)
-
-    if not login_urls:
-        return events
-
-    filtered = [e for e in events if not _is_login_step(e)]
-    return filtered if filtered else events
-
-
 # ─────────────────────────────────────────────────
 # Session → JSON payload conversion
 # ─────────────────────────────────────────────────
-
-def _events_to_json_text(events: list[dict[str, Any]], title: str) -> str:
-    return json.dumps({"title": title, "steps": events}, ensure_ascii=False)
-
 
 def _step_action_name(step: dict[str, Any]) -> str:
     action = step.get("action") or {}

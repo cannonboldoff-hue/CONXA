@@ -74,12 +74,6 @@ def _write_minimal_screenshot(session_id: str, ev: dict, *, data_dir: Path) -> N
     Image.new("RGB", (320, 240), (210, 210, 210)).save(dest, "JPEG")
 
 
-_VISION_ANCHOR_OK = {
-    "chosen_frame": "before_near",
-    "anchor_sentence": "The submit control inside the login form",
-}
-
-
 class _FakeRouter:
     """LLM router stub for compile tests.
 
@@ -99,7 +93,7 @@ class _FakeRouter:
         return {}
 
 
-def _compile_with_vision_mocks(session_id: str, events: list[dict], *, call_llm_return=_VISION_ANCHOR_OK):
+def _compile_with_vision_mocks(session_id: str, events: list[dict]):
     """Prepare temp session JPEGs and return (data_dir, patch context managers)."""
     data_dir = Path(tempfile.mkdtemp())
     for ev in events:
@@ -109,7 +103,6 @@ def _compile_with_vision_mocks(session_id: str, events: list[dict], *, call_llm_
         data_dir,
         patch.object(settings, "data_dir", data_dir),
         patch("conxa_core.llm._router", _FakeRouter()),
-        patch("conxa_compile.llm.anchor_vision_llm.call_llm", return_value=call_llm_return),
     )
 
 
@@ -135,7 +128,7 @@ class PhaseTests(unittest.TestCase):
         ev["target"]["inner_text"] = "Work email"
         ev["semantic"]["normalized_text"] = "work email"
         ev["semantic"]["input_type"] = None
-        with patch("conxa_compile.llm.semantic_llm.enrich_semantic") as enrich:
+        with patch("conxa_compile.llm.client.call_llm") as enrich:
             out = run_pipeline([ev])
         enrich.assert_not_called()
         self.assertEqual(out[0]["semantic"].get("input_type"), "email")
@@ -312,84 +305,6 @@ class PhaseTests(unittest.TestCase):
         self.assertEqual(values, ["Alice", "Bob", "Carol"])
         patterns = [s.model_dump(mode="json")["frame"]["chain"][0]["url_pattern"] for s in type_steps]
         self.assertEqual(patterns, ["pattern_contact-editor", "pattern_form-widget", "pattern_note-composer"])
-
-    def test_phase6_patch_bumps_version(self) -> None:
-        from conxa_compile.compiler.build import compile_skill_package
-        from conxa_compile.compiler.patch import apply_step_patch
-        from conxa_compile.pipeline.run import run_pipeline
-
-        evs = run_pipeline([_minimal_click_event()])
-        data_dir, *patchers = _compile_with_vision_mocks("s", evs)
-        try:
-            with ExitStack() as stack:
-                for p in patchers:
-                    stack.enter_context(p)
-                pkg = compile_skill_package(
-                    evs,
-                    skill_id="skill_x",
-                    source_session_id="s",
-                    title="t",
-                    version=1,
-                )
-        finally:
-            shutil.rmtree(data_dir, ignore_errors=True)
-        doc = pkg.model_dump(mode="json")
-        patched = apply_step_patch(
-            doc,
-            0,
-            {"target": {"primary_selector": "#submit2"}},
-        )
-        self.assertEqual(patched["meta"]["version"], 2)
-        self.assertEqual(patched["skills"][0]["steps"][0]["target"]["primary_selector"], "#submit2")
-
-    def test_phase6_patch_recomputes_recovery_strategies_from_resolved_intent(self) -> None:
-        from unittest.mock import patch
-
-        from conxa_compile.compiler.build import compile_skill_package
-        from conxa_compile.compiler.patch import apply_step_patch
-        from conxa_compile.llm.semantic_llm import SemanticLLMOutput
-        from conxa_compile.pipeline.run import run_pipeline
-
-        evs = run_pipeline([_minimal_click_event()])
-        data_dir, *patchers = _compile_with_vision_mocks("s", evs)
-        try:
-            with ExitStack() as stack:
-                for p in patchers:
-                    stack.enter_context(p)
-                pkg = compile_skill_package(
-                    evs,
-                    skill_id="skill_nav_patch",
-                    source_session_id="s",
-                    title="t",
-                    version=1,
-                )
-        finally:
-            shutil.rmtree(data_dir, ignore_errors=True)
-        doc = pkg.model_dump(mode="json")
-        # steps[0] is the leading synthetic navigate to the recording's starting page; the
-        # click under test is steps[1].
-        step = doc["skills"][0]["steps"][1]
-        step["intent"] = ""
-        rec = dict(step.get("recovery") or {})
-        rec["intent"] = ""
-        rec["final_intent"] = ""
-        rec["strategies"] = ["semantic match", "position match", "visual match"]
-        step["recovery"] = rec
-
-        fake = SemanticLLMOutput(
-            intent="navigate_to_checkout",
-            normalized_text="checkout",
-            confidence=0.95,
-            source="test",
-        )
-        with patch("conxa_compile.compiler.patch.enrich_semantic", return_value=fake):
-            patched = apply_step_patch(doc, 1, {"target": {"primary_selector": "#go"}})
-
-        out_rec = patched["skills"][0]["steps"][1]["recovery"]
-        self.assertEqual(out_rec.get("intent"), "navigate_to_checkout")
-        self.assertEqual(out_rec.get("final_intent"), "navigate_to_checkout")
-        self.assertNotIn("url_state_match", out_rec.get("strategies") or [])
-        self.assertIn("llm_reasoned_match", out_rec.get("strategies") or [])
 
     def test_compiler_validation_commit_waits_dom_when_no_url_signal(self) -> None:
         from conxa_compile.compiler.validation_planner import infer_wait_for_shape
@@ -1308,7 +1223,7 @@ class PhaseTests(unittest.TestCase):
         ev = _minimal_click_event()
         ev["state_change"] = {"before": "aaa", "after": "aaa"}
         evs = run_pipeline([ev])
-        data_dir, *patchers = _compile_with_vision_mocks("sess", evs, call_llm_return=_VISION_ANCHOR_OK)
+        data_dir, *patchers = _compile_with_vision_mocks("sess", evs)
         try:
             with ExitStack() as stack:
                 for p in patchers:
@@ -1330,235 +1245,6 @@ class PhaseTests(unittest.TestCase):
         finally:
             shutil.rmtree(data_dir, ignore_errors=True)
 
-    def test_anchor_vision_frameset_sends_all_frames_and_returns_sentence_plus_phrases(self) -> None:
-        from conxa_compile.llm.anchor_vision_llm import generate_anchors_for_step_or_raise
-        from conxa_compile.policy.bundle import get_policy_bundle
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "images").mkdir()
-            for name in ("before_far", "before_near", "at", "after_near", "after_far"):
-                Image.new("RGB", (100, 80), "white").save(root / "images" / f"{name}.jpg")
-            with (
-                patch.object(settings, "data_dir", root),
-                patch("conxa_core.llm._router", _FakeRouter()),
-                patch("conxa_compile.llm.anchor_vision_llm.supports_multimodal_chat", return_value=True),
-                patch(
-                    "conxa_compile.llm.anchor_vision_llm.call_llm",
-                    return_value={
-                        "chosen_frame": "before_near",
-                        "anchor_sentence": "The blue Sign in button below the password field",
-                    },
-                ) as call,
-            ):
-                result = generate_anchors_for_step_or_raise(
-                    {
-                        "visual": {
-                            "frames": {
-                                l: f"images/{l}.jpg"
-                                for l in ("before_far", "before_near", "at", "after_near", "after_far")
-                            },
-                            "bbox": {"x": 1, "y": 1, "w": 30, "h": 20},
-                            "viewport": "100x80",
-                        }
-                    },
-                    session_root=root,
-                    final_intent="enter_email",
-                    policy=get_policy_bundle().data,
-                    step_index=0,
-                )
-
-        self.assertEqual(call.call_args.args[0], "anchor_vision_frameset")
-        payload = call.call_args.args[1]
-        self.assertEqual(len(payload["frames"]), 5)
-        self.assertEqual([f["label"] for f in payload["frames"]],
-                          ["before_far", "before_near", "at", "after_near", "after_far"])
-        self.assertEqual(result["chosen_frame"], "before_near")
-        self.assertTrue(result["anchor_sentence"])
-        self.assertTrue(result["anchor_phrases"])
-
-    def test_anchor_vision_frameset_rejects_recordings_with_no_frames(self) -> None:
-        """A recording missing the 5-frame set (predates current extraction, or extraction
-        failed for this step) must fail the compile loudly — no silent 1-frame degrade."""
-        from conxa_compile.llm.anchor_vision_llm import (
-            VisionAnchorGenerationError,
-            generate_anchors_for_step_or_raise,
-        )
-        from conxa_compile.policy.bundle import get_policy_bundle
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "images").mkdir()
-            Image.new("RGB", (1280, 720), "white").save(root / "images" / "a.png", "PNG")
-            with (
-                patch.object(settings, "data_dir", root),
-                patch("conxa_core.llm._router", _FakeRouter()),
-                patch("conxa_compile.llm.anchor_vision_llm.supports_multimodal_chat", return_value=True),
-            ):
-                with self.assertRaises(VisionAnchorGenerationError) as ctx:
-                    generate_anchors_for_step_or_raise(
-                        {
-                            "visual": {
-                                "full_screenshot": "images/a.png",
-                                "bbox": {"x": 0, "y": 0, "w": 0, "h": 0},
-                                "viewport": "1280x720",
-                            }
-                        },
-                        session_root=root,
-                        final_intent="enter_email",
-                        policy=get_policy_bundle().data,
-                        step_index=0,
-                    )
-        self.assertEqual(ctx.exception.reason, "full_screenshot_path_missing")
-
-    def test_prefetch_vision_anchors_parallel_populates_cache_for_the_per_step_call(self) -> None:
-        """One anchor_vision_frameset call per step, fired concurrently, writes
-        successes into the anchor cache, so generate_anchors_for_step_or_raise's
-        later per-step call becomes a cache hit — zero extra network calls for
-        anything the prefetch already resolved."""
-        from conxa_compile.llm.anchor_vision_llm import (
-            generate_anchors_for_step_or_raise,
-            prefetch_vision_anchors_parallel,
-        )
-        from conxa_compile.policy.bundle import get_policy_bundle
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "images").mkdir()
-            Image.new("RGB", (100, 80), "white").save(root / "images" / "a.jpg")
-            Image.new("RGB", (100, 80), "white").save(root / "images" / "b.jpg")
-            events = [
-                {
-                    "visual": {
-                        "full_screenshot": "images/a.jpg",
-                        "frames": {"before_near": "images/a.jpg"},
-                        "bbox": {"x": 1, "y": 1, "w": 30, "h": 20},
-                        "viewport": "100x80",
-                    }
-                },
-                {
-                    "visual": {
-                        "full_screenshot": "images/b.jpg",
-                        "frames": {"before_near": "images/b.jpg"},
-                        "bbox": {"x": 5, "y": 5, "w": 25, "h": 15},
-                        "viewport": "100x80",
-                    }
-                },
-            ]
-
-            def _fake_call_llm(task, payload, *args, **kwargs):
-                user_text = payload.get("user_text") or ""
-                if "enter_email" in user_text or "images/a" in str(payload):
-                    return {"chosen_frame": "before_near", "anchor_sentence": "email field"}
-                return {"chosen_frame": "before_near", "anchor_sentence": "password field"}
-
-            with (
-                patch.object(settings, "data_dir", root),
-                patch("conxa_core.llm._router", _FakeRouter()),
-                patch("conxa_compile.llm.anchor_vision_llm.supports_multimodal_chat", return_value=True),
-                patch(
-                    "conxa_compile.llm.anchor_vision_llm.call_llm",
-                    side_effect=_fake_call_llm,
-                ) as call,
-            ):
-                prefetch_vision_anchors_parallel(
-                    [(0, events[0], "enter_email"), (1, events[1], "enter_password")],
-                    session_root=root,
-                    policy=get_policy_bundle().data,
-                )
-                self.assertEqual(call.call_args.args[0], "anchor_vision_frameset")
-
-                # Both steps' anchors must now be cache hits — no further call_llm.
-                with patch(
-                    "conxa_compile.llm.anchor_vision_llm.call_llm",
-                    side_effect=AssertionError("should be a cache hit after prefetch"),
-                ):
-                    result_a = generate_anchors_for_step_or_raise(
-                        events[0], session_root=root, final_intent="enter_email",
-                        policy=get_policy_bundle().data, step_index=0,
-                    )
-                    result_b = generate_anchors_for_step_or_raise(
-                        events[1], session_root=root, final_intent="enter_password",
-                        policy=get_policy_bundle().data, step_index=1,
-                    )
-                self.assertEqual(result_a["anchor_sentence"], "email field")
-                self.assertEqual(result_b["anchor_sentence"], "password field")
-
-    def test_prefetch_vision_anchors_parallel_requeues_only_rate_limited_steps(self) -> None:
-        """A step whose call raises ProxyUnavailable gets requeued into the next
-        wave and retried; a step that succeeds on the first wave is never called
-        again."""
-        from services.llm_proxy_client import ProxyUnavailable
-        from conxa_compile.llm.anchor_vision_llm import prefetch_vision_anchors_parallel
-        from conxa_compile.policy.bundle import get_policy_bundle
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "images").mkdir()
-            Image.new("RGB", (100, 80), "white").save(root / "images" / "a.jpg")
-            Image.new("RGB", (100, 80), "white").save(root / "images" / "b.jpg")
-            events = [
-                {"visual": {"full_screenshot": "images/a.jpg", "frames": {"before_near": "images/a.jpg"}, "bbox": {"x": 1, "y": 1, "w": 30, "h": 20}, "viewport": "100x80"}},
-                {"visual": {"full_screenshot": "images/b.jpg", "frames": {"before_near": "images/b.jpg"}, "bbox": {"x": 5, "y": 5, "w": 25, "h": 15}, "viewport": "100x80"}},
-            ]
-            call_counts = {"a": 0, "b": 0}
-
-            def _fake_call_llm(task, payload, *args, **kwargs):
-                key = "a" if "enter_email" in str(payload) else "b"
-                call_counts[key] += 1
-                if key == "b" and call_counts["b"] == 1:
-                    raise ProxyUnavailable("pool exhausted")
-                return {"chosen_frame": "before_near", "anchor_sentence": f"field {key}"}
-
-            with (
-                patch.object(settings, "data_dir", root),
-                patch.object(settings, "llm_anchor_vision_max_concurrent_steps", 2),
-                patch("conxa_compile.llm.anchor_vision_llm.time.sleep"),
-                patch("conxa_core.llm._router", _FakeRouter()),
-                patch("conxa_compile.llm.anchor_vision_llm.supports_multimodal_chat", return_value=True),
-                patch("conxa_compile.llm.anchor_vision_llm.call_llm", side_effect=_fake_call_llm),
-            ):
-                prefetch_vision_anchors_parallel(
-                    [(0, events[0], "enter_email"), (1, events[1], "enter_password")],
-                    session_root=root,
-                    policy=get_policy_bundle().data,
-                )
-
-        self.assertEqual(call_counts["a"], 1)  # never requeued
-        self.assertEqual(call_counts["b"], 2)  # requeued once after ProxyUnavailable
-
-    def test_prefetch_vision_anchors_parallel_never_raises_on_llm_failure(self) -> None:
-        """Prefetch is pure optimization — if every call fails entirely, the
-        per-step path must still be able to run its own (unmocked-away) call."""
-        from conxa_compile.llm.anchor_vision_llm import prefetch_vision_anchors_parallel
-        from conxa_compile.policy.bundle import get_policy_bundle
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "images").mkdir()
-            Image.new("RGB", (100, 80), "white").save(root / "images" / "a.jpg")
-            ev = {
-                "visual": {
-                    "full_screenshot": "images/a.jpg",
-                    "frames": {"before_near": "images/a.jpg"},
-                    "bbox": {"x": 1, "y": 1, "w": 30, "h": 20},
-                    "viewport": "100x80",
-                }
-            }
-            with (
-                patch.object(settings, "data_dir", root),
-                patch("conxa_core.llm._router", _FakeRouter()),
-                patch("conxa_compile.llm.anchor_vision_llm.supports_multimodal_chat", return_value=True),
-                patch(
-                    "conxa_compile.llm.anchor_vision_llm.call_llm",
-                    side_effect=RuntimeError("provider pool exhausted"),
-                ),
-            ):
-                # Must not raise.
-                prefetch_vision_anchors_parallel(
-                    [(0, ev, "enter_email")], session_root=root, policy=get_policy_bundle().data,
-                )
-
 if __name__ == "__main__":
     unittest.main()
 
@@ -1575,8 +1261,8 @@ class CompileWithoutFramesTests(unittest.TestCase):
         try:
             with patch.object(settings, "data_dir", data_dir), \
                     patch("conxa_core.llm._router", _FakeRouter()), \
-                    patch("conxa_compile.llm.anchor_vision_llm.call_llm",
-                          side_effect=AssertionError("no vision call may be made")) as vision, \
+                    patch.object(_FakeRouter, "route_vision",
+                                 side_effect=AssertionError("no vision call may be made")) as vision, \
                     patch("conxa_compile.llm.workflow_review.infer_workflow_review", return_value=None):
                 pkg = compile_skill_package(evs, skill_id="nf", source_session_id="sess", title="t", version=1)
             vision.assert_not_called()

@@ -10,17 +10,6 @@ from conxa_core.progress import job_event_scope
 from handlers.protocol import _CommandError, _event_sink, _safe_id
 
 class CompileMixin:
-    def cmd_run_pipeline(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile.pipeline.run import run_pipeline
-        from conxa_core.storage.session_events import read_session_events
-        registry = _recorder_registry
-
-        session_id = _safe_id(payload.get("session_id"), "session_id")
-        sess = registry.get(session_id)
-        raw = sess.snapshot_events() if sess else read_session_events(session_id)
-        normalized = run_pipeline(raw)
-        return {"session_id": session_id, "event_count": len(normalized)}
-
     @staticmethod
     def _setup_notes(session_id: str) -> list[str]:
         """Free-form answers the person gave before the build (a ``note`` decision). They only ever reach

@@ -225,11 +225,6 @@ def selector_passes_filters(selector: str) -> bool:
     return True
 
 
-def prefilter_selector_candidate(selector: str) -> bool:
-    """Gate before scoring: same as selector_passes_filters (explicit alias for ranking pipelines)."""
-    return selector_passes_filters(selector)
-
-
 # ---------------------------------------------------------------------------
 # Phase 2 compile-time gates (Final Selector Architecture)
 # ---------------------------------------------------------------------------
@@ -548,37 +543,6 @@ def drop_state_classes(css: str) -> str:
     if not css or "." not in css:
         return css
     return _CLASS_TOKEN_RE.sub(lambda m: "" if _STATE_CLASS_RE.search(m.group(1)) else m.group(0), css)
-
-
-def pii_bind(
-    selector: str, inputs: dict[str, Any] | None = None
-) -> tuple[str, bool]:
-    """Replace PII literals in selector with {{var}} references.
-
-    Returns (modified_selector, was_bound). If un-escapable metacharacters remain
-    after binding, returns ("", True) to signal the selector must be dropped.
-    """
-    modified = selector
-    bound = False
-
-    # Replace email addresses
-    if _EMAIL_RE.search(modified):
-        modified = _EMAIL_RE.sub("{{email}}", modified)
-        bound = True
-
-    # Replace input literal values found verbatim in selector
-    if inputs:
-        for key, val in inputs.items():
-            if not val or not isinstance(val, str) or len(val) < 4:
-                continue
-            if val in modified:
-                modified = modified.replace(val, f"{{{{{key}}}}}")
-                bound = True
-
-    if bound and _METACHAR_RE.search(modified.replace("{{", "").replace("}}", "")):
-        return ("", True)
-
-    return (modified, bound)
 
 
 def xpath_shadow_guard(engine: str, shadow_path: list[Any] | None) -> bool:

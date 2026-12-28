@@ -172,28 +172,6 @@ def load_manifest_cache(cloud_api: str, *, force: bool = False) -> dict[str, Any
 
 # ── Update detection ──────────────────────────────────────────────────────────
 
-def check_for_updates(cloud_api: str, *, force: bool = False) -> list[dict[str, Any]]:
-    """Return a list of deps that have a newer version available in the manifest.
-
-    Each entry: {"dep": str, "installed": str|None, "available": str}
-    Deps with ``managed_by`` (e.g. chromium managed by Playwright) are skipped.
-    """
-    manifest = load_manifest_cache(cloud_api, force=force)
-    installed = load_installed()
-    outdated: list[dict[str, Any]] = []
-    for dep_name, dep_spec in _host_deps(manifest).items():
-        if dep_spec.get("managed_by"):
-            continue
-        avail_ver = dep_spec.get("version")
-        if not avail_ver:
-            continue
-        inst_ver = installed.get(dep_name, {}).get("version")
-        version_dir = _deps_dir() / dep_name / avail_ver
-        if inst_ver != avail_ver or not version_dir.is_dir():
-            outdated.append({"dep": dep_name, "installed": inst_ver, "available": avail_ver})
-    return outdated
-
-
 # ── Generic atomic installer ──────────────────────────────────────────────────
 
 def _configure_dep_env(dep_name: str, version_dir: Path) -> None:
@@ -265,36 +243,6 @@ def apply_dep_update(
         if tmp_dir.exists():
             shutil.rmtree(tmp_dir, ignore_errors=True)
         raise
-
-
-def rollback_dep(dep_name: str) -> bool:
-    """Restore the previous version of a dep from its .prev dir.
-
-    Returns True if a rollback was available and applied, False otherwise.
-    Updates installed.json so the next startup reflects the reverted version.
-    """
-    installed = load_installed()
-    current_ver = installed.get(dep_name, {}).get("version", "")
-    dep_dir = _deps_dir() / dep_name
-    prev_dir = dep_dir / f"{current_ver}.prev" if current_ver else None
-
-    if not prev_dir or not prev_dir.exists():
-        # Try any .prev directory as a last resort
-        prev_candidates = list(dep_dir.glob("*.prev")) if dep_dir.is_dir() else []
-        if not prev_candidates:
-            return False
-        prev_dir = prev_candidates[0]
-
-    prev_version = prev_dir.name.removesuffix(".prev")
-    current_dir = dep_dir / current_ver if current_ver else None
-    if current_dir and current_dir.exists():
-        shutil.rmtree(current_dir, ignore_errors=True)
-    prev_dir.rename(dep_dir / prev_version)
-
-    installed[dep_name] = {"version": prev_version}
-    save_installed(installed)
-    _configure_dep_env(dep_name, dep_dir / prev_version)
-    return True
 
 
 def chromium_dir() -> Path:

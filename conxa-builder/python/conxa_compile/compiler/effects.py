@@ -415,14 +415,6 @@ def desired_witnesses(kind: str) -> int:
     return _DESIRED.get(kind, ("completed", 1))[1]
 
 
-def plain_sentence(effect: dict[str, Any] | Effect) -> str:
-    """The checklist in everyday words, for the "How can we tell it worked?" question and the test card."""
-    data = effect.model_dump() if isinstance(effect, Effect) else effect
-    parts = [str(c.get("plain") or "") for c in (data.get("checks") or []) if c.get("role") != "veto" and c.get("plain")]
-    parts = [p for p in parts if p not in {"the file was chosen"}] or parts
-    return "; ".join(parts[:3])
-
-
 def _from_recording(check: dict[str, Any]) -> bool:
     """A check only the author can retire: the author agreed to it, or it is the words the recording itself saw
     (a ``new_text`` check is built from nothing else)."""

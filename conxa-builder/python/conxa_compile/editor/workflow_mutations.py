@@ -17,7 +17,6 @@ from conxa_compile.compiler.action_policy import no_recovery_block
 from conxa_compile.compiler.action_semantics import action_name, judged_irreversible
 from conxa_compile.compiler.entity_binding import template_identifier
 from conxa_compile.compiler.second_opinion import build_try_dismiss_from_hint
-from conxa_compile.compiler.patch import revalidate_step
 from conxa_compile.compiler.loop_suggestion import replace_url_literal, url_contains_literal
 from conxa_compile.compiler.step_key import step_keys
 from conxa_compile.compiler.upload_binding import (
@@ -25,14 +24,12 @@ from conxa_compile.compiler.upload_binding import (
     for_each_loop_variable_names,
     is_recorded_file_metadata,
 )
-from conxa_compile.confidence.uncertainty import audit_reference
 from conxa_compile.editor.action_registry import action_spec, default_action_value, is_supported_action
 from conxa_compile.editor.dto import SkillInputVariable
 from conxa_compile.editor.placeholder_grammar import FULL_PLACEHOLDER_RE, PLACEHOLDER_RE
 from conxa_compile.editor.step_path import (
     StepPathError, get_nested_step, parse_nested_step_path, steps_of, walk_steps, with_nested_step,
 )
-from conxa_compile.editor.workflow_dto import _build_reference_for_audit, collect_suggestions
 from conxa_compile.policy.bundle import get_policy_bundle
 from conxa_core.popup_answers import with_answer
 from pydantic import ValidationError as PydanticValidationError
@@ -62,25 +59,6 @@ def _invalidate_compile_report(doc: dict[str, Any]) -> None:
     report["status"] = "stale"
     report["steps"] = []
     doc["compile_report"] = report
-
-
-def validate_skill_document(document: dict[str, Any]) -> dict[str, Any]:
-    policy = get_policy_bundle().data
-    steps_raw = (document.get("skills") or [{}])[0].get("steps") or []
-    if not isinstance(steps_raw, list):
-        steps_raw = []
-    per_step: list[dict[str, Any]] = []
-    for idx, s in enumerate(steps_raw):
-        step = dict(s)
-        ref = _build_reference_for_audit(step)
-        per_step.append(
-            {
-                "step_index": idx,
-                "audit_issues": audit_reference(ref),
-                "revalidation": revalidate_step(step),
-            }
-        )
-    return {"steps": per_step, "suggestions": [m.model_dump() for m in collect_suggestions([dict(s) for s in steps_raw], policy)]}
 
 
 def _refuse_span_before_irreversible(steps: list[Any]) -> None:

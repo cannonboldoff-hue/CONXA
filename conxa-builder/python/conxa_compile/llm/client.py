@@ -13,14 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from conxa_core.config import settings
-from conxa_core.llm.client import _is_openai_compatible_endpoint, carries_images
-
-
-def supports_multimodal_chat(task: str | None = None, endpoint: str | None = None) -> bool:
-    """True when the configured endpoint uses OpenAI-style chat (vision images supported)."""
-    ep = str(endpoint or settings.llm_endpoint or "").strip()
-    return bool(ep) and _is_openai_compatible_endpoint(ep)
+from conxa_core.llm.client import carries_images
 
 
 def call_llm(

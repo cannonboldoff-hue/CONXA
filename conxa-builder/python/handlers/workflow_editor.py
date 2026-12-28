@@ -539,16 +539,6 @@ class WorkflowEditorMixin:
         result.update(self._history_flags(skill_id))
         return result
 
-    def cmd_validate_workflow(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_core.storage.json_store import read_skill
-        from conxa_compile.editor.workflow_mutations import validate_skill_document
-
-        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
-        doc = read_skill(skill_id)
-        if doc is None:
-            raise _CommandError("skill_not_found", f"No skill {skill_id}")
-        return validate_skill_document(doc)
-
     def cmd_reorder_steps(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         import copy
         from conxa_core.storage.json_store import read_skill, write_skill

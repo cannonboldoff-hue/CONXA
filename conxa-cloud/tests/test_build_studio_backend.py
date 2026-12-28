@@ -38,13 +38,6 @@ def _last(out):
     return out[-1]
 
 
-def test_ping(backend):
-    b, out = backend
-    b.dispatch({"id": "1", "type": "ping", "payload": {}})
-    assert _last(out)["type"] == "result"
-    assert _last(out)["result"]["ok"] is True
-
-
 def test_unknown_command(backend):
     b, out = backend
     b.dispatch({"id": "2", "type": "frobnicate", "payload": {}})
@@ -86,50 +79,6 @@ def test_proxy_router_injection_swaps_singleton(backend, monkeypatch):
     from services.llm_proxy_client import LLMProxyClient
 
     assert isinstance(core_llm.get_router(), LLMProxyClient)
-
-
-def test_compile_updated_only_bumps_metadata(backend, monkeypatch, tmp_path):
-    b, _out = backend
-
-    from conxa_core.config import settings
-    from conxa_core.storage.json_store import read_skill, write_skill
-
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-
-    def fail_compile(*_args, **_kwargs):
-        raise AssertionError("compile_updated must not recompile from recording")
-
-    monkeypatch.setattr(b, "cmd_compile", fail_compile)
-
-    skill_id = "skill_meta_bump"
-    saved_step = {
-        "id": "step_1",
-        "selector": "#saved-human-edit-selector",
-        "signals": {"human_edit_marker": "preserve"},
-    }
-    write_skill(
-        skill_id,
-        {
-            "meta": {"id": skill_id, "title": "Original title", "version": 3},
-            "skills": [{"id": skill_id, "steps": [saved_step]}],
-            "inputs": [{"name": "service_name"}],
-        },
-    )
-
-    result = b.cmd_compile_updated(
-        {"skill_id": skill_id, "skill_title": "Renamed title"},
-        "rid",
-    )
-
-    updated = read_skill(skill_id)
-    assert result == {"skill_id": skill_id, "ok": True}
-    assert updated["meta"]["title"] == "Renamed title"
-    assert updated["meta"]["version"] == 4
-    # The only addition is the id every saved step now carries (BUILD-104 (1)); nothing else may change.
-    assert [{k: v for k, v in s.items() if k != "step_id"} for s in updated["skills"][0]["steps"]] == [saved_step]
-    assert all(s.get("step_id") for s in updated["skills"][0]["steps"])
-    assert updated["inputs"] == [{"name": "service_name"}]
 
 
 def test_patch_step_rejects_a_patch_that_drops_a_required_assertion(backend, monkeypatch, tmp_path):
@@ -1434,35 +1383,6 @@ def test_cmd_release_preview_reads_the_built_pack_not_the_payload(backend, monke
     assert seen["body"]["skill_slug"] == "deploy"
     assert seen["body"]["group_id"] == "grp"
     assert {f["path"] for f in seen["body"]["files"]} == {"grp/deploy/execution.json"}
-
-
-def test_cmd_release_detail_and_diff_use_the_given_version(backend, monkeypatch, tmp_path):
-    b, _out = backend
-
-    from conxa_core.config import settings
-    from conxa_core.storage.skill_pack_store import get_or_create_skill_pack
-    from conxa_core.workspace import LOCAL_WORKSPACE_ID
-
-    monkeypatch.setattr(settings, "data_dir", tmp_path)
-    monkeypatch.setattr(settings, "database_url", "")
-    _stub_generation(monkeypatch, b)
-    get_or_create_skill_pack(LOCAL_WORKSPACE_ID, display_name="Render")
-
-    calls: list[str] = []
-
-    def fake_cloud_json(path, *, method="GET", body=None):
-        calls.append(path)
-        return {"ok": True}
-
-    monkeypatch.setattr(b, "_cloud_json", fake_cloud_json)
-
-    b.cmd_release_detail({"company_slug": "render", "skill_slug": "deploy", "version": "1.0.0"}, "rid")
-    b.cmd_release_diff({"company_slug": "render", "skill_slug": "deploy", "version": "1.0.0"}, "rid")
-
-    assert calls == [
-        "/api/v1/workflows/v2/releases/1.0.0?skill_slug=deploy",
-        "/api/v1/workflows/v2/releases/1.0.0/diff?skill_slug=deploy",
-    ]
 
 
 def _signin_fixture(b, monkeypatch, tmp_path, saved_cookie):

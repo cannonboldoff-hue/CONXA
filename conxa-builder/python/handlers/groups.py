@@ -304,35 +304,6 @@ class GroupsMixin:
     def cmd_rename_group(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         raise _CommandError("groups_admin_only", _GROUPS_ADMIN_ONLY)
 
-    def cmd_delete_group(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Delete a group, reassigning its workflows to Default rather than
-        deleting them — a group is an organizing folder, not the workflow's
-        owner in the destructive sense."""
-        from conxa_core.storage.group_store import delete_group, ensure_default_group, get_group
-        from conxa_core.storage.workflow_store import list_workflows, save_workflow
-
-        group_id = _safe_id(payload.get("group_id"), "group_id")
-        group = get_group(group_id)
-        if group is None:
-            raise _CommandError("group_not_found", f"No group {group_id}")
-        if group.name == "Default":
-            raise _CommandError("cannot_delete_default", "The Default group cannot be deleted.")
-        if group.cloud_status == "approved":
-            raise _CommandError(
-                "ask_admin_to_delete",
-                "Your company shares this group, so only your admin can delete it, from the Conxa dashboard.",
-            )
-
-        default_group = ensure_default_group(group.workspace_id)
-        for wf in list_workflows(group.workspace_id):
-            if wf.group_id == group_id:
-                wf.group_id = default_group.id
-                wf.status = "needs_auth" if any(not a.captured_at for a in default_group.apps) else "ready"
-                save_workflow(wf)
-
-        deleted = delete_group(group_id)
-        return {"deleted": deleted, "reassigned_to": default_group.id}
-
     def cmd_add_group_app(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_core.storage.group_store import add_app
 

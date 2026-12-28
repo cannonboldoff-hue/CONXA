@@ -57,7 +57,6 @@ from handlers.compile import CompileMixin  # noqa: E402
 from handlers.workflows import WorkflowsMixin  # noqa: E402
 from handlers.groups import GroupsMixin  # noqa: E402
 from handlers.workflow_editor import WorkflowEditorMixin  # noqa: E402
-from handlers.visual import VisualMixin  # noqa: E402
 from handlers.skill_packages import SkillPackagesMixin  # noqa: E402
 from handlers.runs import RunsMixin  # noqa: E402
 from handlers.legal import LegalMixin  # noqa: E402
@@ -175,7 +174,6 @@ class Backend(
     WorkflowsMixin,
     GroupsMixin,
     WorkflowEditorMixin,
-    VisualMixin,
     SkillPackagesMixin,
     RunsMixin,
     LegalMixin,

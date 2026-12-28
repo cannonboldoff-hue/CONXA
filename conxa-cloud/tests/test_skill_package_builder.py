@@ -18,12 +18,10 @@ from conxa_compile.skill_package_builder_output import (
 from conxa_compile.editor.action_registry import is_supported_action
 from conxa_compile.skill_package_builder_saved_skill import (
     _build_workflow_from_saved_skill,
-    _is_login_step,
     _merge_saved_inputs_with_execution_placeholders,
     _normalize_saved_skill_inputs,
     _saved_step_to_execution_step,
     _upload_input_descriptions,
-    strip_login_steps,
 )
 
 
@@ -104,60 +102,6 @@ class TestRenderLicense:
 # ─────────────────────────────────────────────────
 # login step detection
 # ─────────────────────────────────────────────────
-
-class TestLoginStepDetection:
-    def _make_step(self, url="", title="", inner_text="", semantic="", aria="") -> dict:
-        return {
-            "page": {"url": url, "title": title},
-            "target": {"inner_text": inner_text, "aria_label": aria},
-            "semantic": {"normalized_text": semantic},
-        }
-
-    def test_detects_password_field_step(self):
-        step = self._make_step(inner_text="password")
-        assert _is_login_step(step) is True
-
-    def test_detects_sign_in_url(self):
-        step = self._make_step(url="https://app.example.com/sign-in")
-        assert _is_login_step(step) is True
-
-    def test_detects_login_title(self):
-        step = self._make_step(title="Log in to Render")
-        assert _is_login_step(step) is True
-
-    def test_neutral_step_not_detected(self):
-        step = self._make_step(url="https://dashboard.render.com/services", title="Services")
-        assert _is_login_step(step) is False
-
-    def test_strip_login_steps_removes_login_events(self):
-        events = [
-            self._make_step(url="https://app.example.com/login", inner_text="email"),
-            self._make_step(url="https://app.example.com/login", inner_text="password"),
-            self._make_step(url="https://app.example.com/dashboard", title="Dashboard"),
-            self._make_step(url="https://app.example.com/dashboard", inner_text="Create service"),
-        ]
-        clean = strip_login_steps(events)
-        assert len(clean) == 2
-        for e in clean:
-            assert "dashboard" in e["page"]["url"]
-
-    def test_strip_login_steps_no_login_returns_original(self):
-        events = [
-            self._make_step(url="https://dashboard.render.com/services", title="Services"),
-            self._make_step(url="https://dashboard.render.com/services", inner_text="New service"),
-        ]
-        assert strip_login_steps(events) == events
-
-    def test_strip_login_steps_empty_returns_empty(self):
-        assert strip_login_steps([]) == []
-
-    def test_strip_all_results_in_original_returned(self):
-        events = [
-            self._make_step(url="https://app.example.com/login", inner_text="password"),
-        ]
-        result = strip_login_steps(events)
-        assert result == events
-
 
 # ─────────────────────────────────────────────────
 # EXEC-1: conditional/branch step serializer passthrough

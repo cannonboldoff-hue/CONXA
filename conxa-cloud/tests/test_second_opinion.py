@@ -72,12 +72,6 @@ def _minimal_click_event() -> dict:
     }
 
 
-_VISION_ANCHOR_OK = {
-    "chosen_frame": "before_near",
-    "anchor_sentence": "The submit control inside the login form",
-}
-
-
 class _FakeRouter:
     pool = (object(),)
 
@@ -101,7 +95,6 @@ def _compile_fixture(session_id: str, events: list[dict]):
     return data_dir, (
         patch.object(settings, "data_dir", data_dir),
         patch("conxa_core.llm._router", _FakeRouter()),
-        patch("conxa_compile.llm.anchor_vision_llm.call_llm", return_value=_VISION_ANCHOR_OK),
     )
 
 

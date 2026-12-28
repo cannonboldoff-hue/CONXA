@@ -889,9 +889,9 @@ class RecordingSession:
 
         Multi-tab: every tab records its own video (Playwright writes one file per page in a
         video-enabled context). tab_0 keeps the pre-existing "recording.webm" name so single-tab
-        recordings and every reader of that name (frame_extractor.py's non-multi-tab path,
-        old sessions) are unaffected; every other tab is written as "recording-<tab_id>.webm".
-        A videos.json alongside them maps tab_id -> {file, start_wall_ms} for frame_extractor.py
+        recordings and every reader of that name (old sessions) are
+        unaffected; every other tab is written as "recording-<tab_id>.webm".
+        A videos.json alongside them maps tab_id -> {file, start_wall_ms} for video/prepare.py
         to pick the right video per event (see RecordedEvent.tab.id).
         """
         if self.auth_mode or (self._discard and not self.embedded):
@@ -973,7 +973,7 @@ class RecordingSession:
     def _finalize_screencasts_sync(self, session_dir: Path) -> None:
         """Embedded counterpart of the rename above: each tab's screencast already wrote its file
         under its final name (recording.webm for tab_0, recording-<tab>.webm otherwise), so this
-        only stops them and writes the same videos.json contract frame_extractor reads."""
+        only stops them and writes the same videos.json contract video/prepare.py reads."""
         videos: dict[str, dict[str, Any]] = {}
         errors: list[str] = []
         for key, rec in list(self._screencasts.items()):
@@ -995,7 +995,7 @@ class RecordingSession:
             raise RuntimeError("; ".join(errors) or f"no recording video produced in {session_dir}")
 
     def _start_screencast_sync(self, page: Any, file_name: str) -> ScreencastVideo:
-        from conxa_compile.recorder.frame_extractor import _find_ffmpeg
+        from conxa_compile.video.ffmpeg import find_ffmpeg as _find_ffmpeg
 
         ffmpeg = _find_ffmpeg()
         if not ffmpeg:
@@ -2683,8 +2683,7 @@ class RecordingSession:
         action = payload["action"]
         action_name = str((action or {}).get("action") or "")
         # Screenshots are no longer captured synchronously during recording.
-        # full_screenshot and element_snapshot are set at session shutdown by
-        # frame_extractor.py after extracting 5 frames per action from recording.webm.
+        # full_screenshot and element_snapshot stay empty: no frames are cut from the video.
         full_rel: str | None = None
         el_rel: str | None = None
         pol = get_policy_bundle().data

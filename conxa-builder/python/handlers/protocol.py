@@ -14,7 +14,6 @@ import sys
 import threading
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import urlparse
 
 
 class _CommandError(Exception):
@@ -107,17 +106,6 @@ def _validate_release_notes(value: Any) -> str:
     if len(notes) > 2000:
         raise _CommandError("invalid_release_notes", "Release message must be 2000 characters or fewer.")
     return notes
-
-
-def _is_rejected_protected_url(url: str) -> bool:
-    value = str(url or "").strip()
-    if not value:
-        return True
-    parsed = urlparse(value)
-    if parsed.scheme in {"", "about", "data", "blob", "file"}:
-        return True
-    haystack = " ".join([parsed.path, parsed.query, parsed.fragment]).lower()
-    return any(token in haystack for token in ("login", "signin", "sign-in", "auth", "callback", "oauth"))
 
 
 def _runtime_result_text(result: dict[str, Any]) -> str:

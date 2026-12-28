@@ -1070,27 +1070,6 @@ class WorkflowsMixin:
             f"/api/v1/workflows/{generation}/releases/preview", method="POST", body=body
         )
 
-    def cmd_release_detail(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        generation, company_slug = self._resolve_release_company(payload)
-        version = _safe_id(str(payload.get("version") or ""), "version")
-        skill_slug = _safe_id(str(payload.get("skill_slug") or ""), "skill_slug")
-        return self._cloud_json(
-            f"/api/v1/workflows/{generation}/releases/{quote(version)}?skill_slug={quote(skill_slug)}"
-        )
-
-    def cmd_release_diff(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        """Deterministic diff for an already-published release, against the
-        release immediately preceding it in this same skill's own history —
-        used by the Release History detail view ("what changed in this
-        version")."""
-        generation, company_slug = self._resolve_release_company(payload)
-        version = _safe_id(str(payload.get("version") or ""), "version")
-        skill_slug = _safe_id(str(payload.get("skill_slug") or ""), "skill_slug")
-        return self._cloud_json(
-            f"/api/v1/workflows/{generation}/releases/{quote(version)}/diff"
-            f"?skill_slug={quote(skill_slug)}"
-        )
-
     def _answer_agent_span(self, span: dict[str, Any], content: list[Any], workflow_id: str = "") -> dict[str, Any]:
         """Engine v2 C4: Studio's stand-in for the MCP agent on an agent_span, one action per call. Metered exactly
         like every other Human Edit vision call (`usage_class="ai_credits"`, no new entitlement surface). Tries the

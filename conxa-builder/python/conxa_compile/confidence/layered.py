@@ -7,9 +7,6 @@ from typing import Any
 
 from conxa_compile.compiler.intent_access import get_effective_intent
 from conxa_compile.confidence.constants import RECOVERY_GLOBAL_WEIGHTS, THRESHOLDS
-from conxa_compile.confidence.uncertainty import is_top_two_ambiguous
-from conxa_compile.llm.recovery_llm import RecoveryCandidate, RecoveryLLMInput, assist_recovery
-from conxa_compile.llm.vision_llm import VisionCandidate, VisionLLMInput, assist_vision
 
 
 def _effective_protocol(reference: dict[str, Any], protocol: dict[str, Any] | None) -> dict[str, Any]:
@@ -254,112 +251,5 @@ def layered_decision(
         "layer": "recovery",
         "scores": {"dom": d, "semantic": s, "visual": v, "context": c},
         "global_recovery": g,
-        "resolved_policy": {"policy_version": eff.get("policy_version"), "policy_hash": eff.get("policy_hash")},
-    }
-
-
-def recovery_decision_with_assist(
-    reference: dict[str, Any],
-    candidates: list[dict[str, Any]],
-    *,
-    context: str = "",
-    protocol: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Deterministic-first recovery selection with optional LLM assist on ambiguity only."""
-    eff = _effective_protocol(reference, protocol)
-    unc = eff.get("uncertainty_policy") if isinstance(eff.get("uncertainty_policy"), dict) else {}
-    margin = float(unc.get("candidate_ambiguity_margin", 0.03))
-    assist_min = float(unc.get("assist_min_confidence", 0.75))
-    budget = int(unc.get("recovery_candidate_budget", 5))
-    wg = _recovery_weights(eff)
-
-    scored: list[dict[str, Any]] = []
-    for c in candidates:
-        d = score_dom(reference, c, protocol=protocol)
-        s = score_semantic(reference, c, protocol=protocol)
-        v = score_visual(reference, c, protocol=protocol)
-        x = score_context(reference, c, protocol=protocol)
-        g = global_recovery_score(d, s, v, x, weights=wg)
-        scored.append(
-            {
-                "id": str((c.get("target") or {}).get("id") or c.get("selectors", {}).get("css") or "candidate"),
-                "global": g,
-                "candidate": c,
-            }
-        )
-    scored.sort(key=lambda row: row["global"], reverse=True)
-    if not scored:
-        return {"decision": "ask_user", "reason": "no_candidates", "scores": []}
-    top_scores = [float(x["global"]) for x in scored[:2]]
-    ambiguous = is_top_two_ambiguous(top_scores, margin=margin)
-    if not ambiguous:
-        return {
-            "decision": "recovery_select",
-            "selected": scored[0]["id"],
-            "confidence": scored[0]["global"],
-            "source": "deterministic",
-            "scores": [{"id": s["id"], "global": s["global"]} for s in scored],
-            "resolved_policy": {"policy_version": eff.get("policy_version"), "policy_hash": eff.get("policy_hash")},
-        }
-    top_rows = scored[:budget]
-    ref_sem = reference.get("semantic") or {}
-    ref_sem_d = ref_sem if isinstance(ref_sem, dict) else {}
-    eff_intent = get_effective_intent(ref_sem_d)
-    llm_inp = RecoveryLLMInput(
-        intent=str(eff_intent or ref_sem_d.get("intent_hint") or "interact"),
-        candidates=[
-            RecoveryCandidate(
-                id=row["id"],
-                text=str((row["candidate"].get("target") or {}).get("inner_text") or ""),
-                role=str((row["candidate"].get("semantic") or {}).get("role") or ""),
-                score=float(row["global"]),
-            )
-            for row in top_rows
-        ],
-        context=context,
-    )
-    llm_out = assist_recovery(llm_inp, call_count=0)
-    if llm_out and llm_out.confidence >= assist_min:
-        return {
-            "decision": "recovery_select",
-            "selected": llm_out.selected,
-            "confidence": llm_out.confidence,
-            "source": "llm_assist",
-            "reason": llm_out.reason,
-            "scores": [{"id": s["id"], "global": s["global"]} for s in scored],
-            "resolved_policy": {"policy_version": eff.get("policy_version"), "policy_hash": eff.get("policy_hash")},
-        }
-    screenshot = str((reference.get("visual") or {}).get("full_screenshot") or "")
-    if screenshot:
-        vis_out = assist_vision(
-            VisionLLMInput(
-                full_screenshot=screenshot,
-                candidates=[
-                    VisionCandidate(
-                        element_id=row["id"],
-                        crop_path=str((row["candidate"].get("visual") or {}).get("element_snapshot") or ""),
-                        text=str((row["candidate"].get("target") or {}).get("inner_text") or ""),
-                    )
-                    for row in top_rows
-                ],
-                intent=str((llm_inp.intent or "interact")),
-            ),
-            call_count=0,
-            recovery_phase=True,
-        )
-        if vis_out and vis_out.confidence >= assist_min:
-            return {
-                "decision": "recovery_select",
-                "selected": vis_out.best_candidate,
-                "confidence": vis_out.confidence,
-                "source": "vision_llm_assist",
-                "reason": vis_out.reason,
-                "scores": [{"id": s["id"], "global": s["global"]} for s in scored],
-                "resolved_policy": {"policy_version": eff.get("policy_version"), "policy_hash": eff.get("policy_hash")},
-            }
-    return {
-        "decision": "ask_user",
-        "reason": "ambiguous_after_assist",
-        "scores": [{"id": s["id"], "global": s["global"]} for s in scored],
         "resolved_policy": {"policy_version": eff.get("policy_version"), "policy_hash": eff.get("policy_hash")},
     }

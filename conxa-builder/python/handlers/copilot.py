@@ -565,14 +565,6 @@ class CopilotMixin:
         skill_id = _safe_id(payload.get("skill_id"), "skill_id")
         return {"messages": load_last_session(skill_id)}
 
-    def cmd_copilot_save_session(self, payload: dict[str, Any], _rid: str) -> dict[str, Any]:
-        from conxa_compile.editor.copilot_sessions import save_copilot_session
-
-        skill_id = _safe_id(payload.get("skill_id"), "skill_id")
-        transcript = payload.get("transcript") if isinstance(payload.get("transcript"), list) else []
-        save_copilot_session(skill_id, transcript)
-        return {"ok": True}
-
     def cmd_copilot_verify(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         """Rebuild + retest a workflow after an accepted copilot proposal, then log the verdict.
 

@@ -8,7 +8,6 @@ from conxa_compile.compiler.effects import (
     calibrate_effect,
     classify_kind,
     has_real_proof,
-    plain_sentence,
 )
 from conxa_compile.skill_package_builder_saved_skill import _copy_saved_common
 from conxa_core.models.events import RecordedEvent
@@ -88,11 +87,6 @@ def test_no_check_carries_a_selector_or_a_value():
     dumped = eff.model_dump_json()
     for forbidden in ("selector", "css", "xpath", "#", "http"):
         assert forbidden not in dumped, forbidden
-
-
-def test_plain_sentence_reads_in_everyday_words():
-    eff = build_effect({"action": {"action": "upload_intent"}, "post_watch": _watch("upload", "complete")})
-    assert plain_sentence(eff) == "the app accepted the request; the app says “upload complete”; the file shows up when the page is opened again"
 
 
 # ── the model ───────────────────────────────────────────────────────────────────────────────────
