@@ -48,7 +48,7 @@ class GroupApp(BaseModel):
     detect_warning: str = ""
     # Learned at Connect time (P0: Application Authentication Recording) from a contrast between
     # a signed-in and a genuine signed-out observation of the same probe url, then proven by a
-    # three-way self-test before being saved — see conxa_compile.auth_learning's module docstring.
+    # three-way self-test before being saved — see conxa_compile.sign_in.auth_learning's module docstring.
     # None means "not learned" (an app connected before this feature, or whose self-test never
     # passed): the runtime falls back to its generic detection ladder (login_signals.js) exactly
     # as it did before this field existed. Shipped into pack.json — see skill_package_builder.py —
