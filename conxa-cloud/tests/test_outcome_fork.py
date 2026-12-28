@@ -371,7 +371,7 @@ def test_capabilities_inside_a_fork_option_body_are_found():
 
 
 def test_studio_asks_for_the_capability_before_a_test_too():
-    from handlers.workflows import capabilities_needed
+    from handlers.test_run import capabilities_needed
 
     saved = {"action": "outcome_fork", "outcome_fork": {"states": [{"id": "s", "options": [
         {"id": "a", "then": "stop", "steps": []}, {"id": "b", "steps": []}]}]}}

@@ -14,7 +14,7 @@ from conxa_compile.editor.action_registry import action_spec, manual_action_kind
 from conxa_compile.editor.mutation_common import _new_manual_step
 from conxa_compile.pipeline.run import run_pipeline
 from conxa_compile.packaging.skill_package_builder_saved_skill import _saved_step_to_execution_step
-from handlers.workflows import capabilities_needed
+from handlers.test_run import capabilities_needed
 from tests.test_second_opinion import _compile_fixture, _minimal_click_event
 
 POLICY: dict = {}
@@ -238,7 +238,7 @@ def test_a_captured_value_is_confirmed_once_and_removal_deletes_just_that_step()
 
 
 def test_a_tests_outputs_are_read_back_from_the_runtimes_success_text():
-    from handlers.workflows import outputs_from_message
+    from handlers.test_run import outputs_from_message
 
     text = "Done. URL: https://x.test/\n\nOutputs:\n  ticket_id: T-9\n  total: $42.10: incl. tax\n\nWarning:\n  something\n(run_id: r1)"
     assert outputs_from_message(text) == {"ticket_id": "T-9", "total": "$42.10: incl. tax"}
@@ -518,7 +518,7 @@ def test_the_gate_checks_a_rows_read():
 
 
 def test_a_table_comes_back_from_the_runtimes_text_as_rows():
-    from handlers.workflows import outputs_from_message
+    from handlers.test_run import outputs_from_message
 
     msg = 'Done.\n\nOutputs:\n  forecast: [{"Day":"Mon","High":"54"}]\n  note: hello'
     assert outputs_from_message(msg) == {"forecast": [{"Day": "Mon", "High": "54"}], "note": "hello"}

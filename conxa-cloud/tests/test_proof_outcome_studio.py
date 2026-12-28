@@ -1,7 +1,7 @@
 """Build Studio reads how the runtime says a run ended (Proof of Done): structured outcome first, the
 result's first words as the fallback for an older engine."""
 
-from handlers.workflows import notes_from_message, runtime_outcome
+from handlers.test_run import notes_from_message, runtime_outcome
 
 
 def test_structured_outcome_wins_over_the_text():

@@ -326,7 +326,7 @@ def test_a_run_stopped_while_waiting_for_sign_in_says_so_and_reports_the_wait():
 
 
 def test_a_could_not_confirm_note_with_no_unproven_step_still_gives_the_person_something_to_tick():
-    from handlers.workflows import unproven_steps
+    from handlers.test_run import unproven_steps
 
     notes = ["I couldn't confirm that “Pick one repository from the search results list” finished."]
     assert unproven_steps([], notes) == ["Pick one repository from the search results list"]

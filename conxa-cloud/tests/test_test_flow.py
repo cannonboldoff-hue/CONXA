@@ -22,7 +22,7 @@ from conxa_compile.conversation import clarify_store, runtime_state, thread_stor
 from conxa_compile.conversation.lifecycle import lifecycle_for_workflow  # noqa: E402
 from handlers import test_flow  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
-from handlers.workflows import (  # noqa: E402
+from handlers.test_run import (  # noqa: E402
     _app_layer_supports,
     _drive_runtime_pauses,
     _extract_fork_pause,

@@ -74,7 +74,7 @@ def test_a_practice_demo_test_run_reports_nothing(tmp_path, monkeypatch):
     import json
 
     from conxa_compile.practice import replay
-    from handlers.workflows import _no_demo_tracking
+    from handlers.test_run import _no_demo_tracking
 
     pack = tmp_path / "pack.json"
     pack.write_text(json.dumps({"tracking": {"enabled": True, "tracking_url": "u"}}))

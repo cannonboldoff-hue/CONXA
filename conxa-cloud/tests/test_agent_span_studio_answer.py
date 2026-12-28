@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from handlers.workflows import WorkflowsMixin, _review_context_from_content, _validate_answer_schema
+from handlers.test_run import TestRunMixin, _review_context_from_content, _validate_answer_schema
 from services.llm_proxy_client import CloudUnreachable, EntitlementBlocked, QuotaExceeded
 
 
@@ -65,7 +65,7 @@ def test_validate_answer_matching_canonical_shape_passes():
 
 # ── the answerers ─────────────────────────────────────────────────────────────
 
-class _FakeBackend(WorkflowsMixin):
+class _FakeBackend(TestRunMixin):
     """Just enough of the Backend class for the answerers' self._install_proxy_router()."""
 
     def _install_proxy_router(self, sink=None, *, usage_class="compile", workflow=None):

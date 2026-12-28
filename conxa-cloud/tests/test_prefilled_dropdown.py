@@ -201,7 +201,7 @@ def test_a_request_after_a_click_in_a_field_is_no_send():
 
 
 def test_a_twice_listed_choice_is_put_to_the_person_watching_a_test_and_their_answer_goes_back():
-    from handlers.workflows import _drive_runtime_pauses
+    from handlers.test_run import _drive_runtime_pauses
 
     rows = ['Demo, under "Recent"', 'Demo, under "All"']
     paused = {"_meta": {"conxa/fork": {"step_index": 3, "title": "Which one did you mean?", "reason": "pick_tied",

@@ -249,7 +249,7 @@ def _span_pause(needs: str = "") -> dict:
 
 @pytest.mark.parametrize("person_says_yes", [True, False])
 def test_the_irreversible_click_is_resent_confirmed_only_after_the_persons_yes(person_says_yes):
-    from handlers.workflows import _drive_runtime_pauses
+    from handlers.test_run import _drive_runtime_pauses
 
     done = {"content": [{"type": "text", "text": "Done."}]}
     queue = [_span_pause("Delete record"), done]
@@ -356,7 +356,7 @@ def test_a_saved_span_is_described_in_plain_words():
 
 def test_ending_after_an_allowed_irreversible_click_never_says_nothing_was_sent():
     """G4: the person said yes to the agent's delete, then ended the test at its next request."""
-    from handlers.workflows import _drive_runtime_pauses
+    from handlers.test_run import _drive_runtime_pauses
 
     queue = [_span_pause("Delete record"), _span_pause("Delete record")]
     answers = iter([True, False])

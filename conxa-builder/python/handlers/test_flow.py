@@ -770,7 +770,7 @@ class TestFlowMixin:
             outputs = {k.replace("_", " "): v for k, v in (result.get("outputs") or {}).items() if k != "confirmed_to_continue"}
             proof_steps = [{**s, "intent": (names.get(str(s.get("source_step_key") or "")) or (_humanize(str(s.get("intent") or "")),))[0]}
                            for s in result.get("proof_steps") or []]
-            from handlers.workflows import unproven_steps
+            from handlers.test_run import unproven_steps
 
             # The run's own "Warning:" lines (EZ-74b: a box left empty so a list pick did nothing) stay on the card.
             warnings = _run_warnings(str(result.get("message") or ""))

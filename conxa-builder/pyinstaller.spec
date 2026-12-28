@@ -96,6 +96,8 @@ a = Analysis(
             "handlers.session",
             "handlers.compile",
             "handlers.workflows",
+            "handlers.publishing",
+            "handlers.test_run",
             "handlers.workflow_editor",
             "handlers.skill_packages",
             "handlers.runs",

@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "conxa-builder" / "
 
 from conxa_compile.conversation import failure_summary as fs  # noqa: E402
 from conxa_compile.conversation.lifecycle import derive_lifecycle  # noqa: E402
-from handlers.workflows import _COULDNT_RUN_META_KEY, _TEST_RUN_ENV, _extract_couldnt_run, unproven_steps  # noqa: E402
+from handlers.test_run import _COULDNT_RUN_META_KEY, _TEST_RUN_ENV, _extract_couldnt_run, unproven_steps  # noqa: E402
 
 
 def _wf(**kw):

@@ -19,10 +19,10 @@ from conxa_compile.sign_in import saved_session
 from conxa_compile.conversation.lifecycle import derive_lifecycle  # noqa: E402
 from conxa_core.config import settings  # noqa: E402
 from conxa_core.storage import skill_pack_store, workflow_store  # noqa: E402
-from handlers import test_flow, workflows  # noqa: E402
+from handlers import test_flow, test_run, workflows  # noqa: E402
 from handlers.protocol import _CommandError  # noqa: E402
 
-PARK_ENV = workflows._TEST_RUN_ENV
+PARK_ENV = test_run._TEST_RUN_ENV
 
 
 @pytest.fixture()
@@ -110,8 +110,8 @@ def _drive_test(monkeypatch, tmp_path, runtime_text, phases=()):
     monkeypatch.setattr(conxa_runtime, "stale_app_layer_files", lambda *a: [])
     monkeypatch.setattr(conxa_runtime, "sync_skill_pack", lambda *a, **k: None)
     monkeypatch.setattr(conxa_runtime, "ensure_chromium_installed", lambda *a, **k: None)
-    monkeypatch.setattr(workflows, "_stage_runtime_auth", lambda *a, **k: None)
-    monkeypatch.setattr(workflows, "_sign_in_setup_drift", lambda *a: None)
+    monkeypatch.setattr(test_run, "_stage_runtime_auth", lambda *a, **k: None)
+    monkeypatch.setattr(test_run, "_sign_in_setup_drift", lambda *a: None)
     envs: list[dict] = []
 
     def call(runtime_dir, tool, args, **kwargs):
@@ -122,7 +122,7 @@ def _drive_test(monkeypatch, tmp_path, runtime_text, phases=()):
 
     monkeypatch.setattr(runtime_tool, "call_runtime_tool", call)
 
-    class Backend(workflows.WorkflowsMixin):
+    class Backend(test_run.TestRunMixin, workflows.WorkflowsMixin):
         def _require_no_unanswered_questions(self, _workflows):
             pass
 
@@ -167,9 +167,9 @@ def test_the_failure_is_filed_under_the_run_that_failed(store, monkeypatch):
 def test_cancel_reaches_the_process_the_test_runs_in(monkeypatch):
     seen = {}
     monkeypatch.setattr(runtime_tool, "call_runtime_tool", lambda *a, **k: seen.update(k))
-    monkeypatch.setitem(workflows._active_test_runs, "wf1",
+    monkeypatch.setitem(test_run._active_test_runs, "wf1",
                         {"run_id": "r1", "runtime_dir": Path("."), "conxa_dir": Path("."), "env": PARK_ENV})
-    workflows._cancel_active_test_run("wf1")
+    test_run._cancel_active_test_run("wf1")
     assert seen["env"] is PARK_ENV
 
 

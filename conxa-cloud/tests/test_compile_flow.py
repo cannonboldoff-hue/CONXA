@@ -1367,7 +1367,7 @@ def test_always_send_this_file_keeps_the_path_out_of_what_syncs(env):
     from conxa_core.storage.json_store import read_skill, write_skill
     from conxa_core.storage.workflow_store import get_workflow
     from handlers.protocol import _CommandError
-    from handlers.workflows import _with_recorded_files
+    from handlers.test_run import _with_recorded_files
 
     b, wf, _out = env
     _fake_compile(b, wf)

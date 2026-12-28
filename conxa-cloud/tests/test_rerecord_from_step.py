@@ -157,7 +157,7 @@ def test_a_session_that_adopts_a_run_takes_that_runs_id():
 
 
 def test_the_handed_off_run_id_comes_from_meta_only():
-    from handlers.workflows import _extract_handed_off
+    from handlers.test_run import _extract_handed_off
 
     assert _extract_handed_off({"_meta": {"conxa/handed_off": {"run_id": "run-abc"}}}) == "run-abc"
     assert _extract_handed_off({"content": [{"type": "text", "text": "Handed ... run-abc"}]}) is None
@@ -256,7 +256,7 @@ def test_branch_mode_puts_the_new_part_in_as_a_second_way_not_a_replacement(env,
 
 
 def test_capabilities_name_the_variant_branch():
-    from handlers.workflows import capabilities_needed
+    from handlers.test_run import capabilities_needed
 
     step = {"action": {"action": "wait_for_one_of"}, "branch": {"flow": True, "options": []}}
     assert capabilities_needed([step]) == {"variant_branch"}

@@ -589,7 +589,7 @@ def test_a_picked_date_near_today_is_offered_as_relative_and_the_answer_unbinds_
 
 
 def test_capabilities_needed_names_the_new_engine_features():
-    from handlers.workflows import capabilities_needed
+    from handlers.test_run import capabilities_needed
 
     steps = [
         {"action": {"action": "date_pick"}, "handler_hints": {"date_picker": {"date_offset_days": 3}}},
