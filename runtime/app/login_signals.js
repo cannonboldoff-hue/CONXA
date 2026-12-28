@@ -357,7 +357,7 @@ const SESSION_LOGIN_PATH_RE = ANY_RE; // sign-in words plus the SSO hops (login_
 const SIGNED_OUT_MARKER_RE = /^(sign[-_ ]?in|log[-_ ]?in|sign[-_ ]?up|get started|continue with .+|sign in with .+|log in with .+)$/i;
 
 // success_url may carry a literal "{}" wildcard ("https://drive.google.com/{}"); only the part
-// before it is a prefix to match. Python twin: recorder/session.py::url_matches_pattern.
+// before it is a prefix to match. Python twin: recorder/session_common.py::url_matches_pattern.
 function matchesSuccessUrl(url, pattern) {
   const prefix = String(pattern || "").split("{}", 1)[0];
   return Boolean(prefix) && String(url || "").startsWith(prefix);

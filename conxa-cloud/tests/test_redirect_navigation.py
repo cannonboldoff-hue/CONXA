@@ -200,7 +200,7 @@ def test_a_click_that_lands_on_a_sign_in_page_keeps_where_it_landed():
 
 
 def test_recorder_keeps_only_a_click_caused_arrival_on_a_sign_in_page():
-    from conxa_compile.recorder.session import _mark_sign_in_arrival
+    from conxa_compile.recorder.session_probe import _mark_sign_in_arrival
 
     caused = {"action": {"action": "manual_navigate", "value": json.dumps({"to_url": "https://shop.test/login", "cause": "action"})}}
     assert _mark_sign_in_arrival(caused) is True

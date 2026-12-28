@@ -636,7 +636,7 @@ class GroupsMixin:
         omit it to check every captured app in the group at once. Either way the check runs in
         one browser seeded with the whole group's sessions, the same as a run (see
         check_group_sessions_sync)."""
-        from conxa_compile.recorder.session import check_group_sessions_sync
+        from conxa_compile.recorder.session_probe import check_group_sessions_sync
         from conxa_core.storage.group_store import get_group, set_group_app_checked
 
         group_id = _safe_id(payload.get("group_id"), "group_id")

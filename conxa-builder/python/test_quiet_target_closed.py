@@ -9,7 +9,7 @@ import os
 
 os.environ.setdefault("SKILL_LLM_STANDARD_API_KEYS", "test-key")
 
-from conxa_compile.recorder.session import _quiet_target_closed_exception_handler
+from conxa_compile.recorder.session_common import _quiet_target_closed_exception_handler
 
 
 class _FakeTargetClosedError(Exception):

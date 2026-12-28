@@ -73,7 +73,7 @@ def _group(data_dir, *, google: str, render: str):
 
 def _start(monkeypatch, group, *, landed="", probes=None, url="https://render.test/app"):
     workflow = create_workflow("Create a lead", url, group_id=group.id)
-    monkeypatch.setattr("conxa_compile.recorder.session.check_group_sessions_sync",
+    monkeypatch.setattr("conxa_compile.recorder.session_probe.check_group_sessions_sync",
                         lambda targets, _apps, **_kw: {a.id: (probes or {}).get(a.id, "ready") for a in targets})
     monkeypatch.setattr(session_module._recorder_registry, "create", lambda **_kw: _Sess(landed))
     monkeypatch.setattr(session_module._recorder_registry, "pop", lambda _sid: None)

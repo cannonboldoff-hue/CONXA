@@ -110,7 +110,7 @@ class Workflow(BaseModel):
     # Every hostname the saved recording navigated to (extracted from session
     # events at stop_recording time, before any compile). Lets the group page
     # show all touched platform apps pre-compile and feed the same host
-    # matching — see conxa_compile.recorder.session.extract_visited_hosts.
+    # matching — see conxa_compile.recorder.session_common.extract_visited_hosts.
     visited_hosts: list[str] = Field(default_factory=list)
     skill_id: str | None = None
     edited_at: float | None = None

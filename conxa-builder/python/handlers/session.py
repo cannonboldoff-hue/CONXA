@@ -166,7 +166,7 @@ def _adopt_signed_in_sessions(group_id: str, candidates: list[tuple[Any, Path, d
     check (the one behind "Check now") answers "ready" for it. "expired" or "unverified" (a site Conxa cannot
     check) keeps the saved session: picking up a rotated cookie is not worth risking a signed-out one."""
     from conxa_compile.sign_in.builder_bucket import BUCKET_LOCK
-    from conxa_compile.recorder.session import check_group_sessions_sync
+    from conxa_compile.recorder.session_probe import check_group_sessions_sync
     from conxa_compile.sign_in.saved_session import read_state, write_state
     from conxa_core.storage.group_store import get_group, set_group_app_checked
     from conxa_core.storage.storage_state import merge_storage_states
@@ -268,7 +268,7 @@ def _unready_apps(group: Any, wanted: set[str]) -> list[Any]:
         if a.id in wanted and a.captured_at and a.storage_state_path and (not a.checked_at or (now - a.checked_at) > _PROBE_TTL_S)
     ]
     if to_probe:
-        from conxa_compile.recorder.session import check_group_sessions_sync
+        from conxa_compile.recorder.session_probe import check_group_sessions_sync
 
         verdicts = check_group_sessions_sync(to_probe, group.apps)
         for a in to_probe:
@@ -830,7 +830,7 @@ class SessionMixin:
             # Persist every host this recording navigated to (same extraction the
             # compiler later stores in SkillMeta.visited_hosts) so the group page can
             # show all touched platform apps before the first compile.
-            from conxa_compile.recorder.session import extract_visited_hosts
+            from conxa_compile.recorder.session_common import extract_visited_hosts
 
             wf = get_workflow(workflow_id)
             signed_in_new: list[dict[str, str]] = []

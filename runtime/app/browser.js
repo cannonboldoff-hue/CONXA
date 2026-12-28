@@ -118,7 +118,7 @@ function _loadPack(workspace_id) {
 }
 
 // The navigable prefix of a success_url pattern — "https://drive.google.com/{}" is a matcher, not
-// an address; goto() on it lands on /%7B%7D. Python twin: recorder/session.py::_probe_group_sessions_sync (which navigates to login_url).
+// an address; goto() on it lands on /%7B%7D. Python twin: recorder/session_probe.py::_probe_group_sessions_sync (which navigates to login_url).
 // Still used to pre-navigate a freshly authenticated run to a sensible starting page (server.js) —
 // NOT for sign-in detection, which no longer needs success_url at all (see _signedOutBaseline).
 function _successPrefix(app) {
@@ -956,7 +956,7 @@ async function _probeAuthDefinitionVerdict(session, definition) {
 // A page that still looks like a sign-in page may be mid client-side redirect: re-read it every
 // 200 ms for up to 3 s. Updates `observation` in place; the markers are re-read too, since the ones
 // gathered on the login page would otherwise mark the page it redirected to as signed out.
-// Python twin: recorder/session.py::_settle_off_login.
+// Python twin: recorder/session_probe.py::_settle_off_login.
 async function _settleOffLogin(page, observation) {
   const deadline = Date.now() + 3000;
   while (loginSignals.looksLikeSessionLogin(observation) && Date.now() < deadline) {
@@ -976,7 +976,7 @@ async function _settleOffLogin(page, observation) {
 
 // Is this app's saved session still signed in? Navigates `page` to the app's login address and
 // applies login_signals.js::classifySession, the one rule Build Studio's Check now / Check all /
-// recording gate share (recorder/session.py::_probe_group_sessions_sync). `app`: { success_url,
+// recording gate share (recorder/session_probe.py::_probe_group_sessions_sync). `app`: { success_url,
 // auth_definition }. Only a positive "ready" counts; "expired" and "unverified" are both false.
 async function _isAuthenticated(session, page, entryUrl, app = {}) {
   try {

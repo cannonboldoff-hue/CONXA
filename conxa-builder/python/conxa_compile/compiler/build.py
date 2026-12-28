@@ -225,7 +225,7 @@ def _extract_visited_hosts(cleaned_events: list[dict[str, Any]]) -> list[str]:
     (ev.page.url) and any tab opened during the recording (ev.tab.url) — so
     SkillMeta.visited_hosts can flag unclaimed_hosts from everywhere the workflow
     goes, not just where it starts. See group_store.unclaimed_hosts."""
-    from conxa_compile.recorder.session import extract_visited_hosts
+    from conxa_compile.recorder.session_common import extract_visited_hosts
 
     return extract_visited_hosts(cleaned_events)
 
@@ -251,7 +251,7 @@ def build_signal_reference(ev: dict[str, Any]) -> dict[str, Any]:
 
 def _read_environment_sidecar(session_root: Path) -> dict[str, Any]:
     """EXEC-36: read the recording environment sidecar written by
-    recorder/session.py::_write_environment_sync. Best-effort — a missing sidecar (a session
+    recorder/session_payloads.py::_write_environment_sync. Best-effort — a missing sidecar (a session
     recorded before this field existed, or a page that never finished loading) compiles cleanly
     with an empty dict, which the runtime treats as "unknown," never as a mismatch."""
     path = session_root / "environment.json"

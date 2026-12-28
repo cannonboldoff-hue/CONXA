@@ -53,7 +53,7 @@ def test_write_keeps_the_sign_in_plain_when_the_lock_fails(tmp_path, monkeypatch
 
 @windows_only
 def test_a_locked_file_from_another_machine_asks_to_sign_in_again(tmp_path):
-    from conxa_compile.recorder.session import check_group_sessions_sync
+    from conxa_compile.recorder.session_probe import check_group_sessions_sync
     from conxa_core.models.workflow import GroupApp
 
     p = tmp_path / "a.json"

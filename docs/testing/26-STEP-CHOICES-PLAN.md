@@ -20,7 +20,7 @@ Line numbers are of the tree on 2026-12-26 and move as the work goes on.
 | Hand the page to the person, wait for Done, park | `runtime/app/handover.js::arm`, `run.js::waitForPerson` (997), `server.js` hand-over resume (1824) |
 | Run a small list of steps as real steps | `run.js::runForkOption` (2363) |
 | Skip a missing step only when the next one is there | `run.js::skippableStep` (2590) |
-| Record a person's actions | `conxa_compile/recorder/bridge.js` (page side), `recorder/session.py::_consume_payload_sync` (2233) |
+| Record a person's actions | `conxa_compile/recorder/bridge.js` (page side), `recorder/session_payloads.py::_consume_payload_sync` (2233) |
 | Turn events into steps without a model | `compiler/build.py::compile_skill_package(segment=True)` (2501) with the model passes off |
 | Steps into what the runtime reads | `skill_package_builder_saved_skill.py::_saved_step_to_execution_step` |
 | "Close it if it shows up" as a step | `editor/popup_mutations.py::confirm_optional_interstitial` (726) |

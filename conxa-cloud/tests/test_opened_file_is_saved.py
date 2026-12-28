@@ -22,7 +22,8 @@ from conxa_compile.compiler.build_prepare import prepare_compile_events
 from conxa_compile.compiler.destructive_semantics import undoable_by_effect
 from conxa_compile.conversation import completion_checks
 from conxa_compile.conversation.plain_words import with_no_file_note
-from conxa_compile.recorder.session import _SAVE_OPEN_FILE_JS, RecordingSession
+from conxa_compile.recorder.session_common import _SAVE_OPEN_FILE_JS
+from conxa_compile.recorder.session import RecordingSession
 from conxa_core.models.skill_spec import SkillStep
 
 REPORT = b"Scheme Code;NAV\r\n119551;10.5\r\n"

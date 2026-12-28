@@ -36,7 +36,7 @@ class SkillMeta(BaseModel):
     structural_fingerprint: dict[str, Any] = Field(default_factory=dict)
     # [executor] EXEC-36: the recording browser's environment (locale, timezone, viewport,
     # device_pixel_ratio, date_format_sample, platform), captured once at session start
-    # (recorder/session.py::_write_environment_sync). Compared against the replay browser's own
+    # (recorder/session_payloads.py::_write_environment_sync). Compared against the replay browser's own
     # environment at run start (runtime/app/env_match.js) to WARN — never block — when a
     # workflow is replayed in a materially different locale/timezone/viewport than it was
     # recorded in, a failure mode that otherwise burns the recovery ladder and Tier B tokens
