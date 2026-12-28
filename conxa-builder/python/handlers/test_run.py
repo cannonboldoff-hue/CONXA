@@ -748,7 +748,8 @@ class TestRunMixin:
                 "workflow_stale",
                 "This workflow was edited after the last build. Rebuild the skill package before testing.",
             )
-        from handlers.test_flow import STALE_CODE_NOTICE, _built_package_has, stale_studio_code
+        from handlers.test_flow import STALE_CODE_NOTICE, _built_package_has
+        from handlers.approve_flow import stale_studio_code
 
         # Otherwise the runtime answers "Skill not found: <slug>. Call list_skills." (WF-5 5.1).
         if not _built_package_has(pack.build.output_path, workflow.slug):

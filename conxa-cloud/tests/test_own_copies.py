@@ -18,7 +18,7 @@ def _pack(root, slug, version):
 
 
 def test_approving_never_copies_builder_sign_ins_to_the_runs(tmp_path, monkeypatch):
-    from handlers.test_flow import TestFlowMixin
+    from handlers.approve_flow import ApproveFlowMixin
 
     saved = tmp_path / "builder.json"
     saved.write_text(json.dumps({"cookies": [{"name": "sid", "domain": "a.example", "path": "/"}], "origins": []}), encoding="utf-8")
@@ -28,7 +28,7 @@ def test_approving_never_copies_builder_sign_ins_to_the_runs(tmp_path, monkeypat
     monkeypatch.setattr(own_copies, "workspace", lambda: "org_1")
     monkeypatch.setattr(own_copies, "save", lambda *_a: "org_1")
 
-    assert TestFlowMixin._tf_keep_own_copy(SimpleNamespace(), SimpleNamespace(slug="one", group_id="g1"))
+    assert ApproveFlowMixin._tf_keep_own_copy(SimpleNamespace(), SimpleNamespace(slug="one", group_id="g1"))
     assert not list((tmp_path / "computer").rglob("*state.json"))
 
 

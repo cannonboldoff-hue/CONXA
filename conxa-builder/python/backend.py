@@ -74,6 +74,8 @@ from handlers.question_flow import QuestionFlowMixin
 from handlers.answer_flow import AnswerFlowMixin
 from handlers.understand_flow import UnderstandFlowMixin  # noqa: E402
 from handlers.test_flow import TestFlowMixin  # noqa: E402
+from handlers.approve_flow import ApproveFlowMixin  # noqa: E402
+from handlers.autofix_flow import AutofixFlowMixin  # noqa: E402
 from handlers.app_graph import AppGraphMixin  # noqa: E402
 from conxa_core.progress import set_event_sink  # noqa: E402
 
@@ -195,6 +197,8 @@ class Backend(
     QuestionFlowMixin,
     AnswerFlowMixin,
     TestFlowMixin,
+    ApproveFlowMixin,
+    AutofixFlowMixin,
     AppGraphMixin,
 ):
     """JSON-RPC dispatcher. Command handlers (cmd_*) live in the handlers/

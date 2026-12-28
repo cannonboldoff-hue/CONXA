@@ -194,12 +194,13 @@ def test_verify_asks_for_a_secret_studio_no_longer_holds_instead_of_running_with
     """BUILD-116 (3): after a restart the password is gone from memory; verify must not build or run without it."""
     from conxa_core.config import settings
     from conxa_core.storage.json_store import read_skill, write_skill
-    from handlers import test_flow
+    from handlers import autofix_flow, test_flow
     from handlers.protocol import _CommandError
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(test_flow, "_secret_test_inputs", {})
+    monkeypatch.setattr(autofix_flow, "_secret_test_inputs", {})
     b, _out = backend
     skill_id = "skill_verify_secret"
     _write_skill(skill_id, [dict(_click("h1"), value="{{user_password}}")])

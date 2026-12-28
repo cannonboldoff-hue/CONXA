@@ -20,7 +20,7 @@ from typing import Any
 
 from handlers.protocol import _CommandError, _emit_event, _event_sink, _safe_id
 from handlers.session import _action_count, _recorder_registry, by_person
-from handlers.test_flow import last_test_inputs
+from handlers.autofix_flow import last_test_inputs
 
 _WATCH_INTERVAL_S = 1.0
 _SIGN_IN_WATCH_INTERVAL_S = 1.5
