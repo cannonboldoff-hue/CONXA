@@ -80,11 +80,15 @@ class WorkflowFlowMixin:
         return recording_sign_in_needs(group, workflow) if for_recording else group_apps_needing_sign_in(group, workflow)
 
     def _flow_add_recorded_sign_ins(self, workflow: Any, sess: Any) -> list[dict[str, Any]]:
+        from conxa_compile.before_task import signed_in_sites
         from conxa_compile.recorded_sign_ins import add_and_learn
 
-        sites = list(getattr(sess, "_login_sites", None) or [])
         if not workflow.group_id:
             return []
+        # The recorder notices a sign-in page by its address only; one it recorded as steps is found by its password box.
+        recorded = signed_in_sites(sess.snapshot_events()) if hasattr(sess, "snapshot_events") else []
+        sites = [*recorded, *(getattr(sess, "_login_sites", None) or [])]
+        sess._login_sites = sites   # stopping the recording reads them again
         from urllib.parse import urlsplit
 
         from conxa_core.site import site_of
@@ -92,6 +96,11 @@ class WorkflowFlowMixin:
 
         def signed_in_page(app: Any) -> str:
             login = urlsplit(app.login_url or "").hostname or ""
+            for s in recorded:
+                got = urlsplit(s["landed"]).hostname or ""
+                if site_of(login) in (site_of(urlsplit(s["url"]).hostname or ""), site_of(got)) \
+                        and (page := _learned_success_url(s["landed"], app, [login, got])):
+                    return page
             first = (getattr(sess, "signed_in_pages", None) or {}).get(site_of(login), "")
             for landed in (first, str(getattr(sess, "current_url", "") or "")):
                 got = urlsplit(landed).hostname or ""

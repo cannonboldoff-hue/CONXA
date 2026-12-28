@@ -2,6 +2,22 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**Signing in to Salesforce is no longer recorded as part of the task — 2026-12-28**
+Salesforce asks for your email, password and emailed code on three separate pages, and Conxa did not see that as signing in. It kept those steps in the workflow and did not save your sign-in. Now it leaves them out, saves the sign-in for next time, and tells you if it ever has to keep such steps. This was checked on your saved recordings, not yet in a new one.
+— 2026-12-28
+
+**Signing in is told apart from your own work more carefully — 2026-12-28**
+A few cases could mislead Conxa: two unnamed boxes on one page, a page called "verify" that is part of your job, or working in a second tab right after signing in. It could have dropped something you typed, or linked a sign-in to the wrong website. It now checks for these. Starting a workflow from a chat suggestion also keeps the group that was suggested, and your workflow's name is kept while you sign in to Google.
+— 2026-12-28
+
+**An archived workflow's name can be used again — 2026-12-28**
+Archiving a workflow still kept its name, so you could not make a new one with it. Now you can, and the archived one is renamed with "(archived)" after it. The extra New workflow form is also gone, so there is one way to start: the short chat.
+— 2026-12-28
+
+**Demo filming is now one set of instructions on one computer — 2026-12-28**
+The filming instructions expected two computers and asked for a sign-in before anything was recorded. Now one set covers filming and editing with the admin account. The recording starts at once and waits while you sign in yourself, and the sign-in is never used in the film.
+— 2026-12-28
+
 **Practice jobs in Chat work without the internet — 2026-12-28**
 Asking for a practice job by name still contacted Conxa's servers, so it failed when you were offline or signed out. It no longer does. Practice now stays on your computer, as promised.
 — 2026-12-28

@@ -2748,7 +2748,7 @@ class RecordingSession:
             extras["section_heading"] = str(payload["section_heading"])[:80]
         if payload.get("form_method") in ("get", "post"):
             extras["form_method"] = payload["form_method"]  # a submit control's form: a GET search only changes the address
-        for key in ("link_get", "opens_popup"):
+        for key in ("link_get", "opens_popup", "private_box"):
             if payload.get(key) is True:
                 extras[key] = True
         if payload.get("capture_preview"):

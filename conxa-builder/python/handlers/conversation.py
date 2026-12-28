@@ -712,7 +712,7 @@ class ConversationMixin:
             harness.update_card(thread_id, card_id, state="dismissed", actions=[], sink=sink)
             return {"ok": True}
         if action == "edit_details":
-            # Nothing is created: the renderer opens the New workflow form prefilled from the draft.
+            # Nothing is created: the renderer opens the New workflow screen prefilled from the draft.
             return {"ok": True, "open_form": card.get("draft") or {}}
         if action not in ("create", "create_and_record"):
             raise _CommandError("card_action_unsupported", f"A draft can’t “{action}”.")

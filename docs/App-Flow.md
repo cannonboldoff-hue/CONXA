@@ -111,12 +111,14 @@ On a new computer, and after an update on one never asked, `/` opens `/welcome` 
 ```mermaid
 flowchart LR
     A[User on Record] --> B[Click 'New Workflow']
-    B --> C[Enter workflow name + target URL]
+    B --> C[Say its name, then who may run it]
     C --> D[Backend: cmd_create_workflow]
     D --> E[Create Workflow record in workflow_store]
     E --> F[Workflow ID assigned]
     F --> G[Workflow appears in list with status: needs_auth]
 ```
+
+**Names.** A name is used by one workflow at a time. An archived one (by the person or the admin) does not hold it: the person who takes the name gets it, and the archived workflow is renamed "name (archived)".
 
 **Data created:** `Workflow` model with `status="needs_auth"`, `auth=null`, `workflows=[]`.  
 **Storage:** `data/workflows/{id}/workflow.json`
@@ -129,7 +131,7 @@ Each workflow has one continuous conversation (`/w/<id>`); the group page and Hu
 
 ```mermaid
 flowchart LR
-    N[New workflow<br/>name · group · start page · task] --> S{App signed in<br/>for the group?}
+    N[New workflow chat<br/>name · group] --> S{App signed in<br/>for the group?}
     S -- no --> SI[Sign-in card<br/>browser panel]
     S -- yes --> R
     SI --> R[Recording card<br/>live rows · Pause · Changes each run?]

@@ -632,8 +632,11 @@ def _no_demo_tracking(workflow: Any, pack_path: Path) -> None:
 
 class WorkflowsMixin:
     @staticmethod
-    def _local_name_taken(name: str, exclude_id: str) -> bool:
-        from conxa_compile.conversation import runtime_state
+    def _name_holders(name: str, exclude_id: str) -> list[tuple[Any, bool]]:
+        """``(workflow, archived)`` for every workflow on this computer holding ``name``. An archived one (by this
+        person or by the admin) does not block the name: whoever takes it renames that one first."""
+        from conxa_compile import release_state
+        from conxa_compile.conversation import runtime_state, workflow_marks
         from conxa_core.slugs import name_key
         from conxa_core.storage.workflow_store import list_workflows as _list
 
@@ -642,7 +645,29 @@ class WorkflowsMixin:
             return bool(w.skill_id) or not runtime_state.get_flags(w.id).get("recording_discarded")
 
         key = name_key(name)
-        return bool(key) and any(w.id != exclude_id and name_key(w.name) == key and holds_name(w) for w in _list())
+        if not key:
+            return []
+        archived = set(workflow_marks.read()["archived"])
+        return [(w, w.id in archived or release_state.is_archived(w.id))
+                for w in _list() if w.id != exclude_id and name_key(w.name) == key and holds_name(w)]
+
+    @classmethod
+    def _local_name_taken(cls, name: str, exclude_id: str) -> bool:
+        return any(not archived for _w, archived in cls._name_holders(name, exclude_id))
+
+    def _free_archived_name(self, name: str, keeper_id: str) -> None:
+        """Rename the archived workflows holding ``name`` to "name (archived)", so names stay unique."""
+        from conxa_core.storage.workflow_store import save_workflow
+
+        for workflow, archived in self._name_holders(name, keeper_id):
+            if not archived:
+                continue
+            fresh, n = f"{workflow.name} (archived)", 2
+            while self._name_holders(fresh, workflow.id):
+                fresh, n = f"{workflow.name} (archived {n})", n + 1
+            workflow.name = fresh
+            save_workflow(workflow)
+            audit_wf(self, "renamed", workflow)
 
     def cmd_workflow_marks(self, _payload: dict[str, Any], _rid: str) -> dict[str, Any]:
         from conxa_compile.conversation import workflow_marks
@@ -674,8 +699,11 @@ class WorkflowsMixin:
 
         name = str(payload.get("name") or "").strip()
         exclude = str(payload.get("exclude_workflow_id") or "")
-        if self._local_name_taken(name, exclude):
+        holders = self._name_holders(name, exclude)
+        if any(not archived for _w, archived in holders):
             return {"available": False, "reason": "taken"}
+        if holders:   # the cloud still holds the archived one's old name until the rename syncs
+            exclude = holders[0][0].id
         try:
             reply = self._cloud_json(f"/api/v1/workflows/name-check?name={_q(name)}&exclude={_q(exclude)}")
         except _CommandError as exc:
@@ -704,6 +732,7 @@ class WorkflowsMixin:
         if get_group(group_id) is None:
             raise _CommandError("group_not_found", f"No group {group_id}")
 
+        self._free_archived_name(name, "")
         workflow = _create(name=name, target_url=target_url, group_id=group_id,
                            task_description=str(payload.get("task_description") or "").strip()[:2000])
         # The workflow's conversation starts here, whoever created it (the form, a chat draft).
@@ -1665,6 +1694,7 @@ class WorkflowsMixin:
             )
         save_workflow(workflow)
         if renamed:
+            self._free_archived_name(workflow.name, workflow.id)
             audit_wf(self, "renamed", workflow)
         return {"workflow_id": workflow_id, "skill_id": workflow.skill_id, "status": workflow.status, "group_id": workflow.group_id, "name": workflow.name}
 

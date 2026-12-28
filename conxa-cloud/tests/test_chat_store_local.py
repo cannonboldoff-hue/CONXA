@@ -148,9 +148,37 @@ def test_workflow_pin_and_archive_persist_locally_and_never_sync(monkeypatch):
     assert app.cmd_workflow_pin({"workflow_id": wf.id, "pinned": False}, "r")["pinned"] == []
     with pytest.raises(Exception):
         app.cmd_workflow_pin({"workflow_id": "wf_nope", "pinned": True}, "r")
+    app.cmd_workflow_archive({"workflow_id": wf.id, "archived": False}, "r")
     with pytest.raises(Exception) as dup:  # a second workflow with the same name is refused on this computer
         app.cmd_create_workflow({"name": " alpha ", "group_id": g.id}, "r")
     assert getattr(dup.value, "code", "") == "name_taken"
+
+
+def test_an_archived_workflows_name_can_be_used_again(monkeypatch):
+    from conxa_core.models.workflow import Workflow
+    from conxa_core.storage.group_store import create_group
+    from conxa_core.storage.workflow_store import get_workflow, save_workflow
+    from handlers.workflows import WorkflowsMixin
+
+    monkeypatch.setattr(settings, "database_url", "")
+    g = create_group("Sales")
+    for wid, name in (("wf_old", "Alpha"), ("wf_other", "Beta")):
+        save_workflow(Workflow(id=wid, slug=wid, name=name, group_id=g.id, target_url="https://x.test", workspace_id="w"))
+    app = WorkflowsMixin()
+    asked: list[str] = []
+    app._cloud_json = lambda path: asked.append(path) or {"available": True, "checked": True}
+    app.cmd_workflow_archive({"workflow_id": "wf_old", "archived": True}, "r")
+
+    assert app.cmd_workflow_name_check({"name": "alpha"}, "r") == {"available": True}
+    assert asked[-1].endswith("&exclude=wf_old")  # the cloud still holds the old name until the rename syncs
+
+    made = app.cmd_create_workflow({"name": "Alpha", "group_id": g.id}, "r")["workflow"]
+    assert made["name"] == "Alpha" and get_workflow("wf_old").name == "Alpha (archived)"
+
+    # Renaming onto an archived name frees it the same way, and takes the next free suffix.
+    app.cmd_workflow_archive({"workflow_id": made["id"], "archived": True}, "r")
+    app.cmd_update_workflow({"workflow_id": "wf_other", "name": "Alpha"}, "r")
+    assert get_workflow(made["id"]).name == "Alpha (archived 2)"
 
 
 def test_run_chat_open_makes_a_chat_with_the_input_card_and_asks_no_model(monkeypatch):

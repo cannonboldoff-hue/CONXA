@@ -26,14 +26,21 @@ def _same_site(a: str, b: str) -> bool:
 
 def new_sign_ins(drops: list[dict[str, Any]], group_apps: list[Any]) -> list[dict[str, str]]:
     """One row per site the person signed in to during the recording that is not an app of the group.
-    The name is the site's host without ``www.``; the person can rename it on the group page."""
+    The name is the site's host without ``www.``; the person can rename it on the group page.
+    A sign-in that led to another website (``landed``, before_task.signed_in_sites) is one app covering both. Its address
+    is the page it led to: that is where the workflows are, and a signed-out visitor is sent to the sign-in from there."""
     known = [_host(str(getattr(a, "login_url", "") or "")) for a in group_apps]
     out: list[dict[str, str]] = []
     for d in drops:
         url = str(d.get("url") or "")
         host = _host(url)
-        if not host or any(host.endswith(g) for g in _GOOGLE) or any(_same_site(host, k) for k in known):
+        landed = _host(str(d.get("landed") or ""))
+        if not host or any(host.endswith(g) for g in _GOOGLE):
             continue
-        known.append(host)  # one site is one app, however many of its hosts the sign-in passed through
-        out.append({"name": host.removeprefix("www."), "login_url": url})
+        covered = any(_same_site(h, k) for h in (host, landed) for k in known)
+        known += [host, landed]  # one site is one app, however many of its hosts the sign-in passed through
+        if covered:
+            continue
+        elsewhere = landed and not _same_site(host, landed)
+        out.append({"name": host.removeprefix("www."), "login_url": str(d["landed"]) if elsewhere else url})
     return out

@@ -869,6 +869,23 @@ def test_what_came_before_signing_in_ended_is_left_out_without_asking(flow, monk
     assert saved["questions"] == [] and not any(d.get("row") == "r2" for d in saved["decided"])
 
 
+def test_a_refused_cut_is_told_not_hidden(flow, monkeypatch):
+    """Salesforce, 2026-12-28: the chat said "you skip signing in" and then every sign-in step was kept."""
+    b, wf, _compiled = flow
+    timed = [{"ev": _event(1, "type", "Company", "Acme", url="https://app.crm.example/leads"), "tab": "tab_0", "wall": 100_500},
+             {"ev": _event(2, "click", "Continue", url="https://app.crm.example/signup"), "tab": "tab_0", "wall": 101_000},
+             {"ev": _event(3, "click", "Contacts", url="https://app.crm.example/home"), "tab": "tab_0", "wall": 102_000}]
+    monkeypatch.setattr(track_b, "run_track_b", lambda d: timed)
+    monkeypatch.setattr("conxa_core.storage.session_events.read_session_events", lambda s: [t["ev"] for t in timed])
+    monkeypatch.setattr(tu, "_default_call", lambda task, payload, ms: {
+        "goal": "Add a contact", "short_summary": "You added a contact.", "values": [], "questions": [],
+        "task_starts_at": payload["rows"][-1]["ref"] if "ref" in payload["rows"][-1] else payload["rows"][-1]["row_ref"],
+        "decided": [{"row": "r2", "text": "You skip signing in", "reason": "x"}]})
+    b._flow_understand(wf.id, "rid")
+    said = " ".join(_texts(wf.id, "assistant_message"))
+    assert "couldn’t safely leave out" in said and "You skip signing in" not in said
+
+
 def test_the_pencil_before_the_build_forgets_every_answer_given_after_it(flow):
     b, wf, _compiled = flow
     b._flow_understand(wf.id, "rid")

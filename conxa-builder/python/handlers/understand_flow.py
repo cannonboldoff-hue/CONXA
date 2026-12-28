@@ -15,6 +15,7 @@ offers Retry (or Record again).
 from __future__ import annotations
 
 import re
+import sys
 import threading
 import time
 import uuid
@@ -282,9 +283,17 @@ class UnderstandFlowMixin:
         row = und.get("task_starts_at")
         start = before_task.start_of(read_session_events(session_id), merged, row) if row else None
         before_task.remember_start(session_dir, start[0] if start else None)
+        first = int(row.lstrip("r")) if row else 0
         if start is None:
+            event_id = next((r.get("event_id") for r in merged if r.get("row_ref") == row), None)
+            why = before_task.refusal(read_session_events(session_id), event_id) if row else ""
+            if why and why not in before_task.NOTHING_TO_LEAVE_OUT:
+                print(f"before_task: sign-in kept as steps ({session_id}): {why}", file=sys.stderr)
+                und["start_refused"] = why
+                # "You skip signing in" is not true of steps that stay.
+                und["decided"] = [d for d in und.get("decided") or []
+                                  if not (n := str(d.get("row") or "").lstrip("r")).isdigit() or int(n) >= first]
             return questions
-        first = int(row.lstrip("r"))
 
         def kept(ref: Any) -> bool:
             number = str(ref or "").lstrip("r")
@@ -344,6 +353,9 @@ class UnderstandFlowMixin:
         n_left = int(und.get("left_out_clicks") or 0)
         starts = ([f"It will start on the page you reached after signing in, so the {plural(n_left, 'click')} before "
                    "that are not repeated."] if n_left else [])
+        if und.get("start_refused"):
+            starts = ["I couldn’t safely leave out what came before your task, such as signing in, so those steps are kept. "
+                      "Check the start of the workflow before you test it."]
         return "\n\n".join([head, *picked, *starts, *(["I’ll assume:\n" + "\n".join(extra)] if extra else []), *([cut] if cut else []), closing])
 
     @staticmethod

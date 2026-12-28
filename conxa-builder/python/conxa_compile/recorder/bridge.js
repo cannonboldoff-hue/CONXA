@@ -2014,7 +2014,8 @@
       choice_context: choiceContext,
       dialog_context: dialogContext,
       popup_seen: (function () { try { return popupWords(el); } catch (_e) { return null; } })(),
-      // A box the page itself marks for a one-time code or a card. Only a hand-over reads it (handover_recorder.js).
+      // A box the page itself marks for a one-time code or a card. Read by a hand-over
+      // (handover_recorder.js) and to know a sign-in's code page (before_task.py).
       ...(/\b(one-time-code|cc-[a-z-]+)\b/i.test(el.getAttribute("autocomplete") || "") ? { private_box: true } : {}),
       dialog_pickers: dialogPickers,
       // EZ-87: which dialog box (the same node, same token) this action was made in, however deep.

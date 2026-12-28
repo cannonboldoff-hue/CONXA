@@ -22,14 +22,14 @@ def _site(host: str) -> str:
     return site_of(str(host or "").lstrip("."))
 
 
-def slice_state(state: dict[str, Any], host: str) -> dict[str, Any]:
-    """Only the cookies and local storage that belong to ``host``'s site."""
+def slice_state(state: dict[str, Any], *hosts: str) -> dict[str, Any]:
+    """Only the cookies and local storage that belong to the sites of ``hosts``."""
     from urllib.parse import urlsplit
 
-    want = _site(host)
+    want = {_site(h) for h in hosts}
     return {
-        "cookies": [c for c in state.get("cookies") or [] if _site(str(c.get("domain") or "")) == want],
-        "origins": [o for o in state.get("origins") or [] if _site(urlsplit(str(o.get("origin") or "")).hostname or "") == want],
+        "cookies": [c for c in state.get("cookies") or [] if _site(str(c.get("domain") or "")) in want],
+        "origins": [o for o in state.get("origins") or [] if _site(urlsplit(str(o.get("origin") or "")).hostname or "") in want],
     }
 
 
@@ -48,6 +48,14 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
         return []
     # Google is left out, as in new_sign_ins: a "Sign in with Google" step is not the person connecting that app.
     signed_in = {_site(urlsplit(s["login_url"]).hostname or "") for s in new_sign_ins(drops, [])}
+    # A sign-in on one website that opened another (login.salesforce.com, then force.com) needs the cookies of both.
+    both: dict[str, list[str]] = {}
+    for d in drops:
+        hosts = [urlsplit(str(d.get(k) or "")).hostname or "" for k in ("url", "landed")]
+        if all(hosts) and _site(hosts[0]) != _site(hosts[1]) and new_sign_ins([d], []):
+            for h in hosts:
+                both.setdefault(_site(h), hosts)
+    signed_in |= set(both)
     apps = [(a, True) for a in group.apps
             if (not a.captured_at or not a.storage_state_path or a.last_error)
             and _site(urlsplit(a.login_url or "").hostname or "") in signed_in]
@@ -88,7 +96,8 @@ def add_and_learn(group_id: str, drops: list[dict[str, Any]], sess: Any, run: Ca
         # An expired app's old cookies are still in the recording's session: only getting past its sign-in page counts
         # as signing in again, never just seeing that page (a fake session has no such record and is taken as it is).
         got_in = site in signed_in and (existing is False or pages is None or site in pages)
-        out.append({"app_id": app.id, "name": app.name, "host": urlsplit(app.login_url).hostname or "", "definition": definition,
+        hosts = both.get(site) or [urlsplit(app.login_url).hostname or ""]
+        out.append({"app_id": app.id, "name": app.name, "host": hosts[0], "hosts": hosts, "definition": definition,
                     "existing": existing, "success_url": page if definition is not None else "",
                     "signed_in": got_in, "why": reason})
     return out
@@ -129,7 +138,7 @@ def save_sign_ins(group_id: str, learned: list[dict[str, Any]], merged_path: Pat
                 update_app(group_id, item["app_id"], success_url=item["success_url"])
         if not item.get("signed_in", True):
             continue  # not signed in this time: its saved sign-in is left alone
-        part = slice_state(state, item["host"])
+        part = slice_state(state, *(item.get("hosts") or [item["host"]]))
         if not part["cookies"]:
             continue
         pending = group_auth_dir(group_id) / f"{item['app_id']}.pending.json"

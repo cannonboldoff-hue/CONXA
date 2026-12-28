@@ -437,7 +437,8 @@ class StudioSync:
         result: dict[str, Any] = {"downloaded": 0, "uploaded": 0, "conflicts": [], "failed": []}
         # Groups first: a workflow needs its group to exist.
         order = {"group": 0, "private": 1, "workflow": 2}
-        ids = sorted({*remote, *local, *state}, key=lambda i: (order.get(i.split(":")[0], 3), i))
+        # Ones the cloud already holds go first: a rename frees its old name before a new workflow takes it.
+        ids = sorted({*remote, *local, *state}, key=lambda i: (order.get(i.split(":")[0], 3), i not in remote, i))
         for index, bundle_id in enumerate(ids):
             if progress:
                 progress(index, len(ids), bundle_id.split(":")[0])
