@@ -101,6 +101,9 @@ a = Analysis(
             "handlers.workflow_editor",
             "handlers.skill_packages",
             "handlers.runs",
+            "handlers.ai_calls",
+            "handlers.cloud_calls",
+            "handlers.pack_upload",
             # Python stdlib extras sometimes missed by the hook.
             "email.mime.multipart",
             "email.mime.text",
