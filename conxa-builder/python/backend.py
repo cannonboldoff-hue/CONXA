@@ -68,6 +68,8 @@ from handlers.copilot import CopilotMixin  # noqa: E402
 from handlers.conversation import ConversationMixin  # noqa: E402
 from handlers.workflow_flow import WorkflowFlowMixin  # noqa: E402
 from handlers.compile_flow import CompileFlowMixin  # noqa: E402
+from handlers.question_flow import QuestionFlowMixin
+from handlers.answer_flow import AnswerFlowMixin
 from handlers.understand_flow import UnderstandFlowMixin  # noqa: E402
 from handlers.test_flow import TestFlowMixin  # noqa: E402
 from handlers.app_graph import AppGraphMixin  # noqa: E402
@@ -186,6 +188,8 @@ class Backend(
     WorkflowFlowMixin,
     UnderstandFlowMixin,
     CompileFlowMixin,
+    QuestionFlowMixin,
+    AnswerFlowMixin,
     TestFlowMixin,
     AppGraphMixin,
 ):

@@ -111,14 +111,14 @@ def test_a_dropdown_that_changes_each_run_becomes_an_input():
 def test_the_answer_is_applied_by_the_app_and_each_new_step_gets_its_own_id(tmp_path, monkeypatch):
     from conxa_core.config import settings
     from conxa_core.storage.json_store import read_skill, write_skill
-    from handlers.compile_flow import CompileFlowMixin
+    from handlers.answer_flow import AnswerFlowMixin
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     doc, events = _world()
     [q] = _ask(doc, events)
     [op], _ = answering.plan_answer(q, {"selected": ["0"]}, doc)
     write_skill("sk", doc)
-    app = CompileFlowMixin()
+    app = AnswerFlowMixin()
     monkeypatch.setattr(app, "_push_undo", lambda *a: None, raising=False)
     monkeypatch.setattr(app, "_log_edit", lambda *a, **k: None, raising=False)
     with patch("conxa_core.storage.session_events.read_session_events", return_value=events):

@@ -1288,7 +1288,7 @@ def test_a_check_wish_lands_on_the_questions_step_even_with_an_approval_step_bef
 
 
 def test_a_wish_never_changes_an_agent_or_approval_step():
-    from handlers.compile_flow import _without_agent_steps
+    from handlers.answer_flow import _without_agent_steps
 
     doc = {"skills": [{"steps": [{"action": {"action": "agent_span"}, "identity_bundle": {"stable_hash": "a"}},
                                  {"action": {"action": "click"}, "identity_bundle": {"stable_hash": "c"}}]}]}

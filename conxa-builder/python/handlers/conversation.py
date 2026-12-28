@@ -379,7 +379,7 @@ class ConversationMixin:
 
         from conxa_compile.conversation import clarify_store, harness, runtime_state, thread_store as ts
         from conxa_core.storage.workflow_store import get_workflow
-        from handlers.compile_flow import _answerable
+        from handlers.question_flow import _answerable
 
         flags = runtime_state.get_flags(workflow_id)
         if flags.get("testing") or flags.get("investigating") or flags.get("watching"):
