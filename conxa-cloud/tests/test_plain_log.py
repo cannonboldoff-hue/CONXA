@@ -64,7 +64,7 @@ def test_a_click_with_no_description_is_still_packaged_with_the_builders_name():
 
 def test_the_handler_streams_lines_and_stop_cancels_the_engine(monkeypatch, tmp_path):
     from conxa_compile.running import computer_runtime as cr
-    from handlers import my_workflows
+    from handlers import my_workflows, run_chat_flow
     from handlers.my_workflows import MyWorkflowsMixin as _M
     from handlers.notifications import NotificationsMixin
 
@@ -73,6 +73,7 @@ def test_the_handler_streams_lines_and_stop_cancels_the_engine(monkeypatch, tmp_
 
     events, calls = [], []
     monkeypatch.setattr(my_workflows, "_emit_event", lambda rid, **f: events.append(f))
+    monkeypatch.setattr(run_chat_flow, "_emit_event", lambda rid, **f: events.append(f))
     monkeypatch.setattr(cr, "home", lambda: tmp_path)
     monkeypatch.setattr(cr, "prepare", lambda: (tmp_path / ".conxa", tmp_path / "data"))
     monkeypatch.setattr(cr, "installed_workflows", lambda d: [{"workspace_id": "w", "skill": "pay", "name": "Pay"}])

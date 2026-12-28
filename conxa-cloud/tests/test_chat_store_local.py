@@ -76,12 +76,13 @@ FLOWS = [{"workspace_id": "w", "skill": "pay", "name": "Pay invoice", "descripti
 
 def _app(monkeypatch, asked):
     from conxa_compile.running import computer_runtime as cr
-    from handlers import my_workflows
-    from handlers.my_workflows import MyWorkflowsMixin
+    from handlers import my_workflows, run_chat_flow
+    from handler_parts import MyWorkflows as MyWorkflowsMixin
 
     monkeypatch.setattr(cr, "home", lambda: settings.data_dir)
     monkeypatch.setattr(cr, "installed_workflows", lambda d: FLOWS)
     monkeypatch.setattr(my_workflows, "_emit_event", lambda *a, **k: asked.setdefault("events", []).append(k))
+    monkeypatch.setattr(run_chat_flow, "_emit_event", lambda *a, **k: asked.setdefault("events", []).append(k))
 
     class App(MyWorkflowsMixin):
         def _ask_running_ai(self, payload, task="run_chat"):

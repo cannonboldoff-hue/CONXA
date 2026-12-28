@@ -166,7 +166,8 @@ def test_leftovers_become_steps_before_the_next_run(monkeypatch, tmp_path):
     cr.start_scheduler(tmp_path, tmp_path)
     assert order[:2] == ["steps", "engine"]
     handlers = Path(cr.__file__).parents[2] / "handlers" / "my_workflows.py"
-    assert handlers.read_text(encoding="utf-8").count("cr.keep_leftovers(data_dir)") == 2
+    said = handlers.read_text(encoding="utf-8") + handlers.with_name("lists_schedules.py").read_text(encoding="utf-8")
+    assert said.count("cr.keep_leftovers(data_dir)") == 2
 
 
 def test_the_fingerprint_of_a_popup_is_the_same_in_the_app_and_in_a_run():

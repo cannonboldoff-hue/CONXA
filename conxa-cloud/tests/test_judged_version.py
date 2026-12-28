@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from conxa_compile.running import computer_runtime as cr
-from handlers import my_workflows
+from handler_parts import MyWorkflows
+from handlers import my_workflows, run_chat_flow
 
 ENGINE = Path(__file__).resolve().parents[2] / "runtime" / "app" / "server.js"
 GOAL = "Send the payment"
@@ -28,6 +29,7 @@ def app(monkeypatch, tmp_path):
     monkeypatch.setattr(cr, "prepare", lambda: (home / ".conxa", home / "data"))
     monkeypatch.setattr(cr, "saved_files_folder", lambda: tmp_path / "out")
     monkeypatch.setattr(my_workflows, "_emit_event", lambda *a, **k: None)
+    monkeypatch.setattr(run_chat_flow, "_emit_event", lambda *a, **k: None)
     pack = home / ".conxa" / "skill-packs" / "w"
     current = pack / "_default" / "pay" / "current"
     current.mkdir(parents=True)
@@ -36,7 +38,7 @@ def app(monkeypatch, tmp_path):
     (current / "inputs.json").write_text('{"inputs": [{"name": "n"}]}', encoding="utf-8")
     (tmp_path / "bills.csv").write_text("n\nA\nB\nC\n", encoding="utf-8")
 
-    mixin = my_workflows.MyWorkflowsMixin()
+    mixin = MyWorkflows()
     mixin.sent, mixin.replies = [], []
     mixin._audit_run = lambda *a, **k: None
     mixin._notify_run = lambda *a, **k: None

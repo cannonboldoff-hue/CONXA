@@ -391,10 +391,11 @@ def test_a_paused_run_nobody_can_ask_is_closed_so_it_never_holds_the_next_run_up
 
 @pytest.mark.parametrize("state, text", [("completed", "Signed in"), ("paused", "Signed in"), ("failed", "Not signed in")])
 def test_the_waiting_line_says_whether_the_person_got_signed_in(monkeypatch, state, text):
-    from handlers import my_workflows
+    from handlers import my_workflows, run_chat_flow
 
     lines: list[dict] = []
     monkeypatch.setattr(my_workflows, "_emit_event", lambda _rid, **e: lines.append(e["line"]))
+    monkeypatch.setattr(run_chat_flow, "_emit_event", lambda _rid, **e: lines.append(e["line"]))
     my_workflows.MyWorkflowsMixin._wait_note({}, "log", "rid")("run", [], state)
     assert lines[-1]["text"] == text
 

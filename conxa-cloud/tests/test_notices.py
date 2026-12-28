@@ -36,7 +36,7 @@ def test_dedupe_until_read_route_check_and_cap():
 
 
 def test_a_runs_own_message_never_reaches_the_bell_or_the_outbox(monkeypatch):
-    from handlers import notifications, my_workflows
+    from handlers import notifications
     from handlers.my_workflows import MyWorkflowsMixin
     from handlers.cloud_sync import CloudSyncMixin
     from handlers.notifications import NotificationsMixin

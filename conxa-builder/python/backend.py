@@ -64,6 +64,8 @@ from handlers.runs import RunsMixin  # noqa: E402
 from handlers.legal import LegalMixin  # noqa: E402
 from handlers.cloud_sync import CloudSyncMixin  # noqa: E402
 from handlers.my_workflows import MyWorkflowsMixin  # noqa: E402
+from handlers.run_chat_flow import RunChatMixin  # noqa: E402
+from handlers.lists_schedules import ListsSchedulesMixin  # noqa: E402
 from handlers.group_sign_in import GroupSignInMixin  # noqa: E402
 from handlers.notifications import NotificationsMixin  # noqa: E402
 from handlers.copilot import CopilotMixin  # noqa: E402
@@ -188,6 +190,8 @@ class Backend(
     CloudSyncMixin,
     GroupSignInMixin,  # before MyWorkflowsMixin: it adds to _note_arrivals
     MyWorkflowsMixin,
+    RunChatMixin,
+    ListsSchedulesMixin,
     NotificationsMixin,
     CopilotMixin,
     ConversationMixin,

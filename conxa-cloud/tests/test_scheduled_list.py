@@ -146,7 +146,7 @@ def test_a_workflow_that_asks_a_question_stops_the_list(setup):
 
 
 def test_a_list_is_scheduled_from_the_app_with_its_columns_and_readings(monkeypatch, tmp_path):
-    from handlers.my_workflows import MyWorkflowsMixin
+    from handler_parts import MyWorkflows as MyWorkflowsMixin
     from handlers.protocol import _CommandError
 
     sent: list = []
@@ -232,7 +232,7 @@ def test_the_same_list_dropped_again_is_not_run_and_is_not_called_finished(setup
 
 def test_choosing_the_same_folder_again_replaces_its_schedule(monkeypatch, tmp_path):
     # BUG-35: a second schedule for one folder would run its list twice.
-    from handlers.my_workflows import MyWorkflowsMixin
+    from handler_parts import MyWorkflows as MyWorkflowsMixin
 
     inbox = tmp_path / "inbox"
     inbox.mkdir()
