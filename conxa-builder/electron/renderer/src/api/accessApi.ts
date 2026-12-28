@@ -15,14 +15,6 @@ export type Me = {
   build_group_ids: string[]
 }
 
-export type Submission = {
-  skill_slug: string
-  latest_version: string
-  latest_status: 'ready' | 'published' | 'rejected' | 'withdrawn' | 'superseded' | 'pending'
-  reason: string
-  live_version: string | null
-}
-
 export type SyncConflict = { bundle_id: string; name: string; changed: string[] }
 
 export type SyncResult = {
@@ -38,7 +30,6 @@ export type SyncResult = {
 }
 
 export const accessMe = () => cmd<{ me: Me }>('access_me').then((r) => r.me)
-export const mySubmissions = () => cmd<{ workflows: Record<string, Submission> }>('my_submissions')
 export type BugAttachment = { filename: string; content_type: string; content_base64: string }
 export const reportBug = (body: { description: string; contact_email: string; attachments: BugAttachment[]; workflow_id?: string }) =>
   cmd('report_bug', body)
@@ -46,8 +37,3 @@ export const polishBugReport = (body: { description: string; workflow_id?: strin
   cmd<{ description: string }>('polish_bug_report', body)
 export const syncNow = () => cmd<SyncResult>('sync_now')
 export const syncResolve = (bundle_id: string, keep: 'mine' | 'theirs') => cmd('sync_resolve', { bundle_id, keep })
-
-/** True when this person may send a workflow for approval somewhere. The server checks the group. */
-export function maySubmit(me: Me | undefined): boolean {
-  return !me || me.is_admin || me.roles.builder
-}

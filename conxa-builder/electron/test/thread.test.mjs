@@ -6,10 +6,8 @@ import test from "node:test";
 import {
   applyDelta,
   clockTime,
-  earlierLabel,
   editableMessageId,
   mergeLoadedPage,
-  openCards,
   prependPage,
   requestToStart,
   upsertItem,
@@ -49,11 +47,6 @@ test("older pages are prepended without duplicating what is on screen", () => {
   assert.deepEqual(merged.map((i) => i.card_id ?? i.text), ["a", "b", "c", "c9"]);
 });
 
-test("open cards are the ones waiting on a person", () => {
-  const items = [card("a", 1, "open"), card("b", 1, "answered"), msg("1", "x")];
-  assert.deepEqual(openCards(items).map((i) => i.card_id), ["a"]);
-});
-
 test("summaries and import markers never render", () => {
   const items = [msg("1", "hi"), { id: "s", ts: "", kind: "summary", text: "..." }, { id: "m", ts: "", kind: "import_marker" }];
   assert.equal(visibleItems(items).length, 1);
@@ -63,13 +56,6 @@ test("the same needs-your-answer card twice in a row reads as one", () => {
   const ask = (id, reason) => ({ id, ts: "", kind: "card", card_id: id, card_type: "autofix", state: "needs_answer", reason });
   assert.equal(visibleItems([ask("a", "No row shows Zed."), ask("b", "No row shows Zed.")]).length, 1);
   assert.equal(visibleItems([ask("a", "No row shows Zed."), ask("b", "A date could not be read.")]).length, 2);
-});
-
-test("the earlier row names what is folded inside it in plain words", () => {
-  const ev = (id, text) => ({ id, ts: "", kind: "event", text });
-  assert.equal(earlierLabel([ev("1", "Workflow created"), ev("2", "Signed in to Billing Portal"), ev("3", "Recording saved")]),
-    "Earlier · workflow created, signed in to billing portal, recording saved");
-  assert.equal(earlierLabel([msg("1", "a"), msg("2", "b")]), "Earlier · 2 items");
 });
 
 test("streamed deltas accumulate per turn and a new turn starts fresh", () => {

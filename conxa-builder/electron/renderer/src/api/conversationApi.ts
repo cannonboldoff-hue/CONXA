@@ -53,8 +53,6 @@ export const chatCreate = (title?: string, mode?: 'run' | 'plan') => cmd<{ chat:
 export const chatPin = (chatId: string, pinned: boolean) => cmd<{ chat: ChatRow }>('chat_pin', { chat_id: chatId, pinned })
 export const chatArchive = (chatId: string, archived: boolean) => cmd<{ chat: ChatRow }>('chat_archive', { chat_id: chatId, archived })
 export const chatRename = (chatId: string, title: string) => cmd<{ chat: Chat }>('chat_rename', { chat_id: chatId, title })
-export const chatDelete = (chatId: string) => cmd<{ deleted: boolean }>('chat_delete', { chat_id: chatId })
-
 export const threadLoad = (threadId: string, before?: number | null) =>
   cmd<ThreadPage>('thread_load', { thread_id: threadId, before: before ?? undefined })
 
@@ -127,7 +125,6 @@ export const recordingRows = (sessionId: string) =>
 
 /** A test paused on an expired sign-in: sign in again, then run the same test again by itself. */
 export const flowSignInThenTest = (workflowId: string) => cmd<FlowResult>('flow_sign_in_then_test', { workflow_id: workflowId })
-export const flowCompile = (workflowId: string) => cmd<{ ok: boolean }>('flow_compile', { workflow_id: workflowId })
 /** Re-record from a step: replay up to just before it, then record the rest by hand (BUILD-52). */
 export const flowRerecordFrom = (skillId: string, stepIndex: number, mode: 'replace' | 'branch' = 'replace') =>
   cmd<{ ok: boolean; step_key: string }>('flow_rerecord_from', { skill_id: skillId, step_index: stepIndex, mode })

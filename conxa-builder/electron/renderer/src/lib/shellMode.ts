@@ -47,10 +47,6 @@ export function saveMode(m: ShellMode) {
   }
 }
 
-export function listProgress(row: number, total: number, done: number, failed: number): string {
-  return `Row ${row} of ${total} · ${done} done · ${failed} failed · ${Math.max(total - done - failed, 0)} left`
-}
-
 export function syncAgo(thenMs: number, nowMs: number): string {
   const s = (nowMs - thenMs) / 1000
   if (s < 60) return 'just now'

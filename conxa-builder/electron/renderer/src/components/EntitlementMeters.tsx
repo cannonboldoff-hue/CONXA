@@ -20,8 +20,6 @@ const ICONS: Record<EntitlementMeterKey, LucideIcon> = {
   ai_usage_credits: PencilLine,
 }
 
-const DEFAULT_METERS: EntitlementMeterKey[] = ['computers', 'compile_credits', 'ai_usage_credits']
-
 function formatCount(value: number | null | undefined, key: EntitlementMeterKey) {
   if (value == null) return 'Unlimited'
   if ((key === 'human_edit_tokens' || key === 'ai_usage_credits') && value >= 1_000_000)
@@ -140,81 +138,4 @@ export function UsageCards({ className }: { className?: string }) {
 /** Back-compat wrapper — the AI Usage Credits badge used across the editor toolbar. */
 export function HumanEditPoolBadge({ className }: { className?: string }) {
   return <MeterBadge meterKey="ai_usage_credits" className={className} />
-}
-
-export function EntitlementMeters({
-  meters = DEFAULT_METERS,
-  className,
-}: {
-  meters?: EntitlementMeterKey[]
-  className?: string
-}) {
-  const usageQ = useQuery({
-    queryKey: ['entitlements'],
-    queryFn: fetchEntitlements,
-    staleTime: 30_000,
-    retry: 1,
-  })
-
-  if (usageQ.isLoading) {
-    return (
-      <div className={cn('grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-white/8 bg-white/8', className)}>
-        {meters.map((key) => (
-          <div key={key} className="h-28 animate-pulse bg-[#252525]" />
-        ))}
-      </div>
-    )
-  }
-
-  const data = usageQ.data
-  if (usageQ.isError || data?.entitlements_unavailable) {
-    return (
-      <div className={cn('rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-200', className)}>
-        {data?.error?.message || 'Cloud entitlement meters are unavailable.'}
-      </div>
-    )
-  }
-
-  const trialEnds = planName(data?.plan) === 'Trial' && data?.trial_ends_at ? new Date(
-    typeof data.trial_ends_at === 'number' ? data.trial_ends_at * 1000 : data.trial_ends_at,
-  ) : null
-  return (
-    <div className="space-y-2">
-    {data?.plan ? (
-      <p className="text-sm font-medium text-white">
-        {planName(data.plan)} plan{trialEnds ? ` · ends ${trialEnds.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}
-      </p>
-    ) : null}
-    <div className={cn('grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-white/8 bg-white/8', className)}>
-      {meters.map((key) => {
-        const meter = data?.meters?.[key]
-        const remaining = meter?.unlimited ? 'Unlimited' : formatCount(meter?.remaining, key)
-        const pct = meter ? usedPct(meter) : 0
-        return (
-          <div key={key} className="bg-[#252525] p-5">
-            <p className="text-sm text-zinc-400">{LABELS[key]}</p>
-            {meter ? (
-              <>
-                <p className="mt-1 text-2xl font-semibold leading-tight tabular-nums text-white">
-                  {formatCount(meter.used, key)}
-                </p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  {meter.unlimited ? 'used' : `of ${formatCount(meter.limit, key)}`}
-                  {isCount(key) ? ' in use' : ` · ${remaining} remaining`}
-                </p>
-                {!meter.unlimited && (
-                  <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/8">
-                    <div className={cn('h-full rounded-full', barColor(isCount(key) ? 0 : pct))} style={{ width: `${pct}%` }} />
-                  </div>
-                )}
-              </>
-            ) : (
-              <p className="mt-1 text-sm text-zinc-400">Unavailable</p>
-            )}
-          </div>
-        )
-      })}
-    </div>
-    </div>
-  )
 }

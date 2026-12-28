@@ -109,5 +109,3 @@ export function visualBboxState(step: StepEditorDTO): {
     title: 'No usable visual bbox saved for this action.',
   }
 }
-
-export type BboxState = NonNullable<ReturnType<typeof visualBboxState>>

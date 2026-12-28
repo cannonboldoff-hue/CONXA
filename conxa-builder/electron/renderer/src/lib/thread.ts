@@ -89,11 +89,6 @@ export function requestToStart(items: ThreadItem[], id: string | null | undefine
   return newest && newest.id === id && !items.some((i) => i.for === id) ? newest : undefined
 }
 
-/** Cards still waiting on a person. */
-export function openCards(items: ThreadItem[]): ThreadItem[] {
-  return items.filter((i) => i.kind === 'card' && i.state === 'open')
-}
-
 /**
  * What the conversation shows. Everything except the last `keep` items can be folded behind an
  * "Earlier · …" row (see Compiling / Clarify mockups); the row names what is inside, in plain
@@ -122,14 +117,6 @@ export function editableMessageId(items: ThreadItem[]): string | null {
   const plainReplies = items.slice(idx + 1).every((i) => (i.kind === 'assistant_message' && !i.routed) || i.kind === 'summary')
   const cardMovedSince = items.some((i) => i.kind === 'card' && String(i.updated_ts ?? i.ts) > msg.ts)
   return plainReplies && !cardMovedSince ? msg.id : null
-}
-
-export function earlierLabel(items: ThreadItem[]): string {
-  const names = items
-    .filter((i) => i.kind === 'event' && typeof i.text === 'string')
-    .map((i) => String(i.text).replace(/[.…]+$/, '').toLowerCase())
-  const uniq = [...new Set(names)]
-  return uniq.length ? `Earlier · ${uniq.slice(0, 3).join(', ')}${uniq.length > 3 ? '…' : ''}` : `Earlier · ${items.length} items`
 }
 
 export type Streaming = { turnId: string; text: string } | null

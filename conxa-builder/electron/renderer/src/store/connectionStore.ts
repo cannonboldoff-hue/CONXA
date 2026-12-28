@@ -18,6 +18,3 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
   setEngine: (engine) => set({ engine }),
   setCloud: (cloud) => set((s) => (s.cloud === cloud ? s : { cloud })),
 }))
-
-/** True when something that needs Conxa Cloud should wait instead of being attempted. */
-export const cloudWaiting = (s: Pick<ConnectionState, 'cloud'>) => s.cloud === 'offline'

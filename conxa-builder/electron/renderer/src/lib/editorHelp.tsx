@@ -249,5 +249,3 @@ export const editorHelp = {
     ),
   },
 } satisfies Record<string, HelpEntry>
-
-export type EditorHelpKey = keyof typeof editorHelp

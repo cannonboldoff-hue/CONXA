@@ -1,5 +1,4 @@
 import { cmd, CmdError } from '@/lib/ipc'
-import type { BackendEvent } from '@/lib/ipc'
 import { errorMessages } from '@/lib/errorMessages'
 import type {
   ForEachSuggestion,
@@ -8,19 +7,6 @@ import type {
   WorkflowStepMutationResponse,
   WorkflowUndoRedoResponse,
 } from '../types/workflow'
-
-export type SkillPackBuildLogEntry = Record<string, unknown>
-
-export class SkillPackBuildRequestError extends Error {
-  readonly buildLog: SkillPackBuildLogEntry[]
-
-  constructor(message: string, buildLog: SkillPackBuildLogEntry[]) {
-    super(message)
-    this.name = 'SkillPackBuildRequestError'
-    this.buildLog = buildLog
-    Object.setPrototypeOf(this, new.target.prototype)
-  }
-}
 
 export const errorMessage = (err: unknown, fallback: string) => {
   // Prefer friendly copy keyed on the backend error code, then the raw backend
@@ -66,63 +52,12 @@ export type SkillPackageFiles = {
   files: Record<string, string>
 }
 
-export type SkillPackBuildPayload = {
-  json_text: string
-  package_name?: string
-  bundle_name?: string
-}
-
-export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled'
-
-export type JobRecord = {
-  job_id: string
-  kind: string
-  status: JobStatus
-  resource_id?: string | null
-  retry_count: number
-  user_error?: string | null
-  internal_error_code?: string | null
-  result?: Record<string, unknown> | null
-  created_at: number
-  updated_at: number
-}
-
-export type EnqueuedJob = Pick<JobRecord, 'job_id' | 'status' | 'resource_id'>
-
-export type JobEvent = {
-  ts: number
-  event: string
-  message: string
-  data: Record<string, unknown>
-}
-
-export type SkillPackBuildApiResult = {
-  name: string
-  bundle_slug?: string
-  index_json: string
-  skill_md: string
-  execution_json: string
-  recovery_json: string
-  inputs_json: string
-  manifest_json: string
-  input_count: number
-  step_count: number
-  used_llm: boolean
-  warnings: string[]
-  workflow_names?: string[]
-  build_log?: SkillPackBuildLogEntry[]
-}
-
 // ─────────────────────────────────────────────────
 // Skills
 // ─────────────────────────────────────────────────
 
 export function fetchSkillList(): Promise<{ skills: SkillSummary[] }> {
   return cmd<{ skills: SkillSummary[] }>('list_skills')
-}
-
-export function deleteSkillPackage(skillId: string): Promise<{ skill_id: string; title: string; deleted: boolean }> {
-  return cmd<{ skill_id: string; title: string; deleted: boolean }>('delete_skill', { skill_id: skillId })
 }
 
 export function fetchWorkflow(skillId: string): Promise<WorkflowResponse> {
@@ -162,14 +97,6 @@ export function postWorkflowReplaceLiterals(
   match_count: number
 }> {
   return cmd('replace_literals', { skill_id: skillId, ...body })
-}
-
-export function renameSkill(skillId: string, title: string): Promise<Record<string, unknown>> {
-  return cmd<Record<string, unknown>>('rename_skill', { skill_id: skillId, title })
-}
-
-export function postValidate(skillId: string): Promise<Record<string, unknown>> {
-  return cmd<Record<string, unknown>>('validate_workflow', { skill_id: skillId })
 }
 
 export function postReorder(skillId: string, newOrder: number[]): Promise<WorkflowStepMutationResponse> {
@@ -250,13 +177,6 @@ export function redoWorkflow(skillId: string): Promise<WorkflowUndoRedoResponse>
   return cmd('redo_workflow', { skill_id: skillId })
 }
 
-export function postCompileUpdated(
-  skillId: string,
-  skillTitle?: string,
-): Promise<Record<string, unknown>> {
-  return cmd<Record<string, unknown>>('compile_updated', { skill_id: skillId, skill_title: skillTitle ?? null })
-}
-
 export type SignOffResult = {
   skill_id: string
   signed_off: boolean
@@ -267,37 +187,6 @@ export type SignOffResult = {
 
 export function postSignOff(skillId: string): Promise<SignOffResult> {
   return cmd<SignOffResult>('sign_off_workflow', { skill_id: skillId })
-}
-
-export function postStartRecording(): Promise<{ session_id: string }> {
-  return cmd<{ session_id: string }>('start_recording', {})
-}
-
-export function getRecordingStatus(sessionId: string): Promise<{
-  session_id: string
-  browser_open: boolean
-  event_count: number
-  ended_by_user: boolean
-  binding_errors: string[]
-}> {
-  return cmd('get_recording_status', { session_id: sessionId })
-}
-
-export function postStopRecording(sessionId: string): Promise<{ session_id: string; status: string }> {
-  return cmd<{ session_id: string; status: string }>('stop_recording', { session_id: sessionId })
-}
-
-export function postCompileSession(sessionId: string, skillTitle?: string): Promise<{
-  skill_id: string
-  version: number
-  step_count: number
-  audit_status: string
-}> {
-  return cmd('compile', { session_id: sessionId, skill_title: skillTitle ?? '' })
-}
-
-export function fetchSkillDocument(skillId: string): Promise<Record<string, unknown>> {
-  return cmd<Record<string, unknown>>('get_skill_document', { skill_id: skillId })
 }
 
 export function fetchMetrics(): Promise<Record<string, unknown>> {
@@ -314,83 +203,6 @@ export function fetchSkillPackageList(): Promise<{ packages: SkillPackageSummary
 
 export function fetchSkillPackageFiles(bundleName: string): Promise<SkillPackageFiles> {
   return cmd<SkillPackageFiles>('list_skill_package_files', { package_name: bundleName })
-}
-
-export function deleteStoredSkillPackage(bundleName: string): Promise<{ package_name: string; deleted: boolean }> {
-  return cmd<{ package_name: string; deleted: boolean }>('delete_skill_package', { package_name: bundleName })
-}
-
-export function renameStoredSkillPackage(
-  bundleName: string,
-  newName: string,
-): Promise<{ package_name: string; previous_name: string }> {
-  return cmd<{ package_name: string; previous_name: string }>('rename_skill_package', {
-    package_name: bundleName,
-    new_name: newName,
-  })
-}
-
-export function postBuildSkillPack(body: SkillPackBuildPayload): Promise<SkillPackBuildApiResult> {
-  return cmd<SkillPackBuildApiResult>('build_skill_pack', body)
-}
-
-/** Shared listener for the `pack_log` / `pack_done` / `pack_error` event stream
- * emitted by both `build_skill_pack_stream` and `append_skill_pack_stream`. */
-function runSkillPackStream(
-  rpcCommand: string,
-  payload: Record<string, unknown>,
-  onLog: ((entry: SkillPackBuildLogEntry) => void) | undefined,
-  failureMessage: string,
-): Promise<SkillPackBuildApiResult> {
-  return new Promise<SkillPackBuildApiResult>((resolve, reject) => {
-    const unsub = window.conxa.onEvent((ev: BackendEvent) => {
-      if (ev.phase === 'pack_log' && onLog) onLog(ev.entry as SkillPackBuildLogEntry)
-      if (ev.phase === 'pack_done') {
-        unsub()
-        resolve(ev.result as SkillPackBuildApiResult)
-      }
-      if (ev.phase === 'pack_error') {
-        unsub()
-        const bl = Array.isArray(ev.build_log) ? (ev.build_log as SkillPackBuildLogEntry[]) : []
-        reject(new SkillPackBuildRequestError(String(ev.message ?? failureMessage), bl))
-      }
-    })
-    cmd(rpcCommand, payload).catch((err) => {
-      unsub()
-      reject(err)
-    })
-  })
-}
-
-export function postBuildSkillPackStream(
-  body: SkillPackBuildPayload,
-  onLog?: (entry: SkillPackBuildLogEntry) => void,
-): Promise<SkillPackBuildApiResult> {
-  return runSkillPackStream('build_skill_pack_stream', body, onLog, 'Skill pack build failed')
-}
-
-export function postAppendSkillPackStream(
-  bundleName: string,
-  body: { json_text: string; package_name?: string },
-  onLog?: (entry: SkillPackBuildLogEntry) => void,
-): Promise<SkillPackBuildApiResult> {
-  return runSkillPackStream(
-    'append_skill_pack_stream',
-    { bundle_name: bundleName, ...body },
-    onLog,
-    'Skill pack append failed',
-  )
-}
-
-export function postAppendSkillPack(
-  bundleName: string,
-  body: { json_text: string; package_name?: string },
-): Promise<SkillPackBuildApiResult> {
-  return cmd<SkillPackBuildApiResult>('append_skill_pack', { bundle_name: bundleName, ...body })
-}
-
-export function patchSkillPackBundleRoot(bundleRoot: string): Promise<{ bundle_root: string }> {
-  return cmd<{ bundle_root: string }>('set_skill_pack_bundle_root', { bundle_root: bundleRoot })
 }
 
 // ── Human Review Copilot (BUILD-26) ──────────────────────────────────────────────────────────
@@ -429,28 +241,6 @@ export type CopilotProposal = {
   inputs?: unknown[]
   find?: string
   replace?: string
-}
-
-export type CopilotTurnResult = {
-  reply: string
-  proposals: CopilotProposal[]
-}
-
-/** `onDelta`, when given, is called with each piece of the reply's text as the model generates
- *  it (relayed from the backend's `copilot_delta` events — see cmd_copilot_turn) — the same
- *  `onEvent` mechanism runSkillPackStream uses, just without a terminal event to watch for
- *  since the final `{reply, proposals}` already arrives via this call's own resolution. */
-export function copilotTurn(
-  skillId: string,
-  message: string,
-  transcript: CopilotTurnMessage[],
-  onDelta?: (text: string) => void,
-): Promise<CopilotTurnResult> {
-  if (!onDelta) return cmd('copilot_turn', { skill_id: skillId, message, transcript })
-  const unsub = window.conxa.onEvent((ev: BackendEvent) => {
-    if (ev.phase === 'copilot_delta' && typeof ev.text === 'string') onDelta(ev.text)
-  })
-  return cmd<CopilotTurnResult>('copilot_turn', { skill_id: skillId, message, transcript }).finally(unsub)
 }
 
 /** Resolves the proposal's step_key to the CURRENT step_index server-side, then patches through
@@ -527,12 +317,6 @@ export function rejectCopilotProposal(skillId: string, proposal: CopilotProposal
   })
 }
 
-/** Archives the outgoing conversation to disk before "New session" clears it in-memory —
- *  never blocks starting a fresh conversation; a save failure is surfaced but not fatal. */
-export function saveCopilotSession(skillId: string, transcript: CopilotTurnMessage[]): Promise<{ ok: boolean }> {
-  return cmd('copilot_save_session', { skill_id: skillId, transcript })
-}
-
 /** BUILD-26 stage g: the archive above was write-only until now — this resumes the last saved
  *  conversation for a skill instead of always starting cold, called from copilotStore's
  *  `ensureFor` the first time a skill's panel opens in this session. Empty when there is no
@@ -574,39 +358,3 @@ export function rejectForEachSuggestion(skillId: string, suggestion: ForEachSugg
 // delegates to cmd_build_skill_package / cmd_test_workflow server-side, so their own progress
 // events (kind: 'skill_package_build' / 'workflow_test') arrive on the same channel alongside the
 // verify command's own 'copilot_verify' phase — onLog is handed all three.
-
-export type CopilotVerifyPreflight = {
-  status: 'confirm_required'
-  irreversible_count: number
-  irreversible_steps: { step_key: string; description: string }[]
-}
-
-export type CopilotVerifyOutcome = {
-  status: 'verified' | 'cancelled'
-  verdict?: 'fixed' | 'still_failing' | 'progressed'
-  run_id: string | null
-  message?: string
-}
-
-export type CopilotVerifyResponse = CopilotVerifyPreflight | CopilotVerifyOutcome
-
-export function copilotVerify(
-  skillId: string,
-  args: { stepKey: string; proposalId?: string; confirmed: boolean },
-  onLog?: (message: string) => void,
-): Promise<CopilotVerifyResponse> {
-  const payload = {
-    skill_id: skillId,
-    step_key: args.stepKey,
-    proposal_id: args.proposalId ?? null,
-    confirmed: args.confirmed,
-  }
-  if (!onLog) return cmd('copilot_verify', payload)
-  const unsub = window.conxa.onEvent((ev: BackendEvent) => {
-    if (ev.phase === 'copilot_verify' && typeof ev.text === 'string') onLog(ev.text)
-    else if ((ev.kind === 'workflow_test' || ev.kind === 'skill_package_build') && ev.message) {
-      onLog(String(ev.message))
-    }
-  })
-  return cmd<CopilotVerifyResponse>('copilot_verify', payload).finally(unsub)
-}

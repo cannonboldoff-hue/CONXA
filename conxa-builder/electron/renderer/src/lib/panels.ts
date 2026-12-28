@@ -10,7 +10,6 @@
 export const NAV = { def: 264, min: 220, max: 320, rail: 56 } as const
 export const INSPECTOR = { def: 320, min: 280, max: 400, strip: 44 } as const
 export const WORKSPACE_MIN = 520
-export const MIN_WINDOW = { width: 960, height: 640 } as const
 export const ARROW_STEP = 16
 
 export function clamp(n: number, lo: number, hi: number): number {
