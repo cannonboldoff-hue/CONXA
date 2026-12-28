@@ -18,7 +18,7 @@ def test_busy_message_names_an_open_sign_in():
 
 # BUG-19: a value read from a table cell is named for its column, and a menu's whole text never names a value
 def test_a_cell_is_named_for_its_column_and_not_for_page_menus():
-    from conxa_compile.compiler.build import _extract_label
+    from conxa_compile.compiler.build_reads import _extract_label
 
     ev = {"extras": {"column_header": "Email"}, "anchors": [{"element": "Source code"}]}
     assert _extract_label(ev, {"inner_text": "fbach@yahoo.com"}) == "Email"

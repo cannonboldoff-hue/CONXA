@@ -412,7 +412,7 @@ class WorkflowFlowMixin:
                 return
             counter["last_text"] = same
             # The compiled workflow gets a "switch tab" step when an action lands on another tab than the one before
-            # it (build.py::_insert_tab_markers); show that here too, so the list matches what was saved.
+            # it (start_and_tabs.py::_insert_tab_markers); show that here too, so the list matches what was saved.
             tab_id = str((data.get("tab") or {}).get("id") or "")
             if tab_id and counter.get("tab") and tab_id != counter["tab"] and tab_id in counter["seen_tabs"]:
                 _emit_event(None, phase="recording_event", workflow_id=workflow_id, session_id=session_id,

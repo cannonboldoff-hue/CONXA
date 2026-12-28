@@ -586,20 +586,20 @@ def _start_events(**nav):
     {"to_url": "https://app.test/welcome?sig=REDACTED", "typed_url": "https://app.test/invite/zt-1abc23def45ghi6789"},
 ])
 def test_the_build_stops_on_a_secret_looking_start_address(nav):
-    from conxa_compile.compiler.build import SecretStartAddress, secret_start_refusal
+    from conxa_compile.compiler.start_and_tabs import SecretStartAddress, secret_start_refusal
 
     with pytest.raises(SecretStartAddress, match="ordinary page"):
         secret_start_refusal(_start_events(**nav))
 
 
 def test_the_build_goes_on_from_an_ordinary_start_address():
-    from conxa_compile.compiler.build import secret_start_refusal
+    from conxa_compile.compiler.start_and_tabs import secret_start_refusal
 
     secret_start_refusal(_start_events(to_url="https://app.test/orders/847291"))
 
 
 def test_the_compiler_itself_refuses_it():
-    from conxa_compile.compiler.build import SecretStartAddress
+    from conxa_compile.compiler.start_and_tabs import SecretStartAddress
     from tests.test_date_format import _compile_steps
 
     from tests.test_phases import _minimal_click_event
@@ -632,7 +632,7 @@ def test_a_private_link_left_out_with_the_sign_in_does_not_stop_the_build():
 
 
 def test_a_private_link_still_stops_the_build_when_nothing_is_left_out():
-    from conxa_compile.compiler.build import SecretStartAddress
+    from conxa_compile.compiler.start_and_tabs import SecretStartAddress
 
     with pytest.raises(SecretStartAddress):
         _compile_steps(_invite_then_task(), "sess-secret-kept")
@@ -640,7 +640,7 @@ def test_a_private_link_still_stops_the_build_when_nothing_is_left_out():
 
 def test_a_private_link_stops_the_build_when_the_first_action_is_inside_a_frame():
     """Review: a first action inside a frame starts the run on its tab's address, so that address is checked too."""
-    from conxa_compile.compiler.build import SecretStartAddress, secret_start_refusal
+    from conxa_compile.compiler.start_and_tabs import SecretStartAddress, secret_start_refusal
 
     ev = _minimal_click_event()
     ev["page"] = {"url": "https://widgets.test/form", "title": ""}

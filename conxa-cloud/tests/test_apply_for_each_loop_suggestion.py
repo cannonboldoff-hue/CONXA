@@ -202,7 +202,7 @@ def test_redundant_click_is_dropped_from_steps_and_archived():
         "navigate", "for_each", "navigate", "upload_intent",
     ]
     # EXEC-44: NOT compile_report["archived_steps"] — that field is rebuilt from scratch on
-    # every recompile (compiler/build.py::_apply_second_opinion) and would silently discard this.
+    # every recompile (compiler/build_review.py::_apply_second_opinion) and would silently discard this.
     # editor_archived_steps is a document-level field the compile pipeline never touches.
     assert "archived_steps" not in out.get("compile_report", {}) or not out["compile_report"]["archived_steps"]
     archived = out["editor_archived_steps"]
@@ -384,7 +384,7 @@ def test_archived_step_survives_a_simulated_recompile():
     out = apply_for_each_loop_suggestion(doc, suggestion)
     assert len(out["editor_archived_steps"]) == 1
 
-    # A recompile rebuilds compile_report from scratch — compiler/build.py::_apply_second_opinion
+    # A recompile rebuilds compile_report from scratch — compiler/build_review.py::_apply_second_opinion
     # sets archived_steps only from THAT compile's own flag_noise findings (fresh["archived_steps"]
     # = archived), never reading the document's prior value. Simulate that overwrite here without
     # invoking the full compile pipeline.

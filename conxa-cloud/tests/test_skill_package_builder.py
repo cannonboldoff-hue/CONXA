@@ -479,7 +479,7 @@ class TestSkillPackageConfigStructure:
 class TestSavedSkillJsonBuild:
     def test_saved_skill_export_keeps_the_compiler_synthesized_start_navigation(self, tmp_path):
         """The current compiler's own synthesized leading navigate step (intent
-        navigate_to_page, see build.py::_insert_start_navigate_step) is exported like any
+        navigate_to_page, see start_and_tabs.py::_insert_start_navigate_step) is exported like any
         other step — no special-casing strips it. (An older compiler's synthetic first step,
         tagged navigate_to_start_url, no longer gets any special treatment either: recompiling
         that old data was dropped in favor of a clear re-record message.)"""

@@ -565,7 +565,7 @@ class ArchiveFlaggedStepsTests(unittest.TestCase):
 
     def test_refuses_to_archive_a_press_that_changed_the_element_a_later_step_uses(self) -> None:
         """Wikipedia's search box becomes a combobox when pressed: the press is what makes the typing step findable."""
-        from conxa_compile.compiler.build import _element_changing_sequences
+        from conxa_compile.compiler.build_review import _element_changing_sequences
 
         events = [
             {"action": {"action": "click"}, "extras": {"sequence": 1, "element_ref": "b:1"},
@@ -636,7 +636,7 @@ class ArchiveFlaggedStepsTests(unittest.TestCase):
 
 
 class RewritePlaceholderTests(unittest.TestCase):
-    """Shared by the applier and build.py::_deduplicate_input_bindings — a
+    """Shared by the applier and build_follow.py::_deduplicate_input_bindings — a
     mixed value must not keep the old token while its binding moves on."""
 
     def test_mixed_value_rewritten(self) -> None:
@@ -862,7 +862,7 @@ class ValidateFindingsTests(unittest.TestCase):
         )
 
     def test_flag_noise_causes_download_dropped(self) -> None:
-        """build.py::_next_effect_cause marks a click whose only job is to start a
+        """build_review.py::_next_effect_cause marks a click whose only job is to start a
         download — the model must never get to flag it as a no-op even if it tries."""
         self.assertEqual(
             self._validate_custom(

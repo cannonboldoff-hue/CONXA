@@ -13,7 +13,7 @@ def _invalidate_compile_report(doc: dict[str, Any]) -> None:
     """Mark `compile_report` stale in place after a mutation changes the top-level step list's
     length, order, or per-step action/intent.
 
-    compile_report (compiler/build.py::_build_compile_report) is built once at compile time and
+    compile_report (compiler/build_report.py::_build_compile_report) is built once at compile time and
     is indexed by top-level step position. A reorder/insert/delete shifts every later index out
     from under it; workflow_dto.py::_compile_health then surfaces confidence/warnings against
     steps that no longer exist at those positions — Human Edit's compile-health banner pointed an

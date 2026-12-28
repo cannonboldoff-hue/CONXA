@@ -186,7 +186,7 @@ test("EZ-62: a position-only match holding other words than the recorded row is 
   await back.close();
 });
 
-// Review 2026-12-16: a click in the row of the item searched for (build.py::_follow_searched_row) holds this run's words.
+// Review 2026-12-16: a click in the row of the item searched for (build_follow.py::_follow_searched_row) holds this run's words.
 test("a click inside a row that follows an input is not doubted for the recorded item's words", async () => {
   const page = await page_(`<h2>Results</h2><ul>${["Hyperion", "Foundation"].map((n) =>
     `<li class=row><span class=title>${n}</span> paperback</li>`).join("")}</ul>`);

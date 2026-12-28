@@ -70,7 +70,7 @@ class SkillPackage(BaseModel):
                                # disabled or finding nothing. Its presence forces `status` to
                                # at least "review_needed", even when every step's own
                                # selector confidence would otherwise read "ok". See
-                               # compiler/build.py::_build_compile_report.
+                               # compiler/build_report.py::_build_compile_report.
 ```
 
 Each entry in `inputs` is validated against `SkillInputVariable` (`conxa-builder/python/conxa_compile/editor/dto.py`):
@@ -494,7 +494,7 @@ synthetic event, same `{from_url, to_url}` value shape as `browser_back`/`browse
 - **Recorded by:** `session.py::_drain_nav_history_checks_sync`, gated on
   `_nav_pending_renderer_initiated` (set by the CDP event, consumed per classification).
 - `RecordedEvent.origin: "script" | None` — who caused the event. `"script"` = the browser reported `isTrusted === false` (page code, not the person); `None` = a person, or a recording made before the field existed. `script` events are dropped before any step is built and listed in `compile_report["dropped"]` with `pass: "not_from_user"`. See `docs/TRD.md` event provenance.
-- **`compile_report["dropped"]` pass names:** `not_from_user`, `cleanup`, `navigation_folded`, `choice_collapsed`, `date_collapsed`, and `upstream_dedupe` (events `pipeline/run.py` removed: weak hovers, select noise, superseded focus, repeated scrolls; `{pass, sequence, action}`, no value), and `login_page` (events the recorder dropped on a sign-in page, read from `login_drops.json` beside `events.jsonl`: `{pass, action}` only, no `sequence`, no `value`). `choice_collapsed` / `date_collapsed` rows carry `merged_into` (the recorded `sequence` of the step that now does that action). **Accounting (BUILD-23/24):** every input event with a `sequence` is a step's `source_event`, inside a step (an outcome-fork option, a click `repeat_count`), in `archived_steps`, or on this ledger; one that is none of these is listed as `unaccounted` (`compiler/build.py::_record_unaccounted`). After inputs are reconciled, the compile handler runs the package builder's own rules (`build.py::record_unbuildable`): each step the build cannot carry is listed as `not_buildable` (`{sequence, pass, action, target?}`), and each input only those steps used goes in `compile_report["dropped_inputs"]: [name]` (absent when none). Both lost passes are named to the person in the `unsupported` question (`clarify.py::lost_sentence`), a safety-floor question that blocks test, approve and publish until answered.
+- **`compile_report["dropped"]` pass names:** `not_from_user`, `cleanup`, `navigation_folded`, `choice_collapsed`, `date_collapsed`, and `upstream_dedupe` (events `pipeline/run.py` removed: weak hovers, select noise, superseded focus, repeated scrolls; `{pass, sequence, action}`, no value), and `login_page` (events the recorder dropped on a sign-in page, read from `login_drops.json` beside `events.jsonl`: `{pass, action}` only, no `sequence`, no `value`). `choice_collapsed` / `date_collapsed` rows carry `merged_into` (the recorded `sequence` of the step that now does that action). **Accounting (BUILD-23/24):** every input event with a `sequence` is a step's `source_event`, inside a step (an outcome-fork option, a click `repeat_count`), in `archived_steps`, or on this ledger; one that is none of these is listed as `unaccounted` (`compiler/build_prepare.py::_record_unaccounted`). After inputs are reconciled, the compile handler runs the package builder's own rules (`build_prepare.py::record_unbuildable`): each step the build cannot carry is listed as `not_buildable` (`{sequence, pass, action, target?}`), and each input only those steps used goes in `compile_report["dropped_inputs"]: [name]` (absent when none). Both lost passes are named to the person in the `unsupported` question (`clarify.py::lost_sentence`), a safety-floor question that blocks test, approve and publish until answered.
 - **`ActionKind` member.** `manual_navigate` must be listed in the `ActionKind` Literal
   (`packages/conxa-core/conxa_core/models/events.py`). `RecordedEvent` is validated **twice** on
   the way to a compiled step — `session.py::_finalize_payload_sync` and
@@ -506,7 +506,7 @@ synthetic event, same `{from_url, to_url}` value shape as `browser_back`/`browse
   same-action-same-key rule would match *any* two consecutive ones and collapse them. All three
   kinds are exempted there; without it, an A→B→C address-bar sequence compiles to a single step.
 - **Compiles to:** a real `action=navigate` `SkillStep` — the same step type already used for a
-  recording's start page and user-opened tabs (`build.py::_navigate_step`). No runtime change
+  recording's start page and user-opened tabs (`start_and_tabs.py::_navigate_step`). No runtime change
   was required; `navigate` was already fully executable.
 - **Not recorded for:** any navigation that follows a page-initiated request (ordinary link
   clicks/form submits) — those are already covered by the click/submit step itself. Verified

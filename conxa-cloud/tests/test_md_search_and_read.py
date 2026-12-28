@@ -3,7 +3,7 @@ after page furniture), MD-12 and MD-14 (a read found by the value itself, or onl
 
 from __future__ import annotations
 
-from conxa_compile.compiler import build
+from conxa_compile.compiler import build_checks, build_follow, build_reads
 from conxa_compile.compiler.entity_binding import detect_entity_binding, upgrade_entity_binding_identifiers
 from conxa_compile.compiler.identity_bundle import strip_volatile_count
 from conxa_compile.conversation import clarify
@@ -44,7 +44,7 @@ def _searched_and_clicked(title: str) -> SkillStep:
                             "signals": [_signal("attr", 'a[href="/issues/6543"]'), _signal("role", name)]}})
     steps = [type_step, click]
     upgrade_entity_binding_identifiers(steps, {"q": QUERY})
-    build.rebind_searched_clicks(steps, [typed, ev])
+    build_follow.rebind_searched_clicks(steps, [typed, ev])
     return steps[1]
 
 
@@ -66,18 +66,18 @@ def test_a_row_follow_does_not_stop_the_other_rewrites_of_the_second_opinion():
         "step_id": "s2", "action": "click", "intent": "open", "source_event": 2,
         "entity_binding": {"container_selector": "li", "identifier": "{{q}}", "source": "input"}})
     steps = [type_step, click]
-    rebinds = build.rebind_searched_clicks(steps, [typed, ev])
+    rebinds = build_follow.rebind_searched_clicks(steps, [typed, ev])
     assert rebinds
     # A judgement that disagrees with the button's words makes code rebuild this step's checks, rebinds and all.
     click.signals = {"semantic": {"effect_judgement": {"model": "irreversible"}}}
-    assert build.follow_judgement(steps, [typed, ev], get_policy_bundle().data, rebinds) == 1
+    assert build_checks.follow_judgement(steps, [typed, ev], get_policy_bundle().data, rebinds) == 1
 
 
 def test_a_title_that_is_exactly_the_typed_words_keeps_the_stricter_match():
     ev = _result_click(QUERY)
     step = SkillStep.model_validate({"step_id": "s", "action": "click", "intent": "open",
                                      "entity_binding": {"container_selector": "li", "identifier": "{{q}}", "source": "input"}})
-    assert not build._follow_searched_row(step, {("", QUERY.lower()): ("q", QUERY)}, "", [], ev=ev)
+    assert not build_follow._follow_searched_row(step, {("", QUERY.lower()): ("q", QUERY)}, "", [], ev=ev)
     assert step.entity_binding.match == "whole"
 
 
@@ -94,7 +94,7 @@ def _read(text: str, caption: str = "", signals: list | None = None, classes: tu
                             "signals": signals or [_signal("xpath", "//div[2]/strong[1]")]}})
     ev = {"action": {"action": "extract"}, "target": {"tag": "strong", "inner_text": text, "classes": list(classes)},
           "anchors": [{"element": "div"}], "extras": {"extract": {"source": "text", "caption": caption}, **extras}}
-    build._finish_extract_steps([step], [ev])
+    build_reads._finish_extract_steps([step], [ev])
     return step
 
 
@@ -121,7 +121,7 @@ def test_a_menu_heading_never_names_a_read_and_the_step_meaning_does():
                  classes=("Header-module_issueNumberText",), section_heading="Repository navigation")
     assert step.value == "value"
     step.intent = "read_issue_number"
-    build._name_reads_from_intent([step], [])
+    build_reads._name_reads_from_intent([step], [])
     assert step.value == "issue_number"
 
 
@@ -129,7 +129,7 @@ def test_a_name_another_step_uses_is_not_changed():
     read = _read("#6543", section_heading="")
     read.intent = "read_issue_number"
     typed = SkillStep.model_validate({"step_id": "t", "action": "type", "intent": "x", "value": "{{value}}"})
-    build._name_reads_from_intent([read, typed], [])
+    build_reads._name_reads_from_intent([read, typed], [])
     assert read.value == "value"
 
 
@@ -140,10 +140,10 @@ def test_a_clicked_records_name_never_finds_or_names_a_read():
     ev = {"action": {"action": "extract"}, "target": {"tag": "strong", "inner_text": "4,120"},
           "extras": {"extract": {"source": "text", "caption": "Acme Corp"}}}
     open_it = SkillStep.model_validate({"step_id": "c", "action": "click", "intent": "open"})
-    build._finish_extract_steps([open_it, step], [clicked, ev])
+    build_reads._finish_extract_steps([open_it, step], [clicked, ev])
     assert "caption" not in step.extract
     step.intent = "read_acme_corp_balance"
-    build._name_reads_from_intent([open_it, step], [clicked, ev])
+    build_reads._name_reads_from_intent([open_it, step], [clicked, ev])
     assert "acme" not in step.value
 
 
@@ -166,10 +166,10 @@ def test_a_name_from_the_step_meaning_never_holds_page_data():
     step.identity_bundle.fingerprint.css_class_tokens = ["contactPhoneNumber"]
     ev = {"action": {"action": "extract"}, "target": {"tag": "span", "inner_text": "222-0002",
           "classes": ["contactPhoneNumber"]}, "extras": {"extract": {"source": "text"}}}
-    build._finish_extract_steps([step], [ev])
+    build_reads._finish_extract_steps([step], [ev])
     step.intent = "read_john_smith_phone"
-    build._name_reads_from_intent([step], [ev])
+    build_reads._name_reads_from_intent([step], [ev])
     assert "john" not in step.value
     step.intent = "read_phone_number"
-    build._name_reads_from_intent([step], [ev])
+    build_reads._name_reads_from_intent([step], [ev])
     assert step.value == "phone_number"

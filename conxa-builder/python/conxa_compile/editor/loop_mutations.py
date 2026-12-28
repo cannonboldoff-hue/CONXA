@@ -218,7 +218,7 @@ def apply_for_each_loop_suggestion(
         doc["compile_report"] = report
 
     if archived_click is not None:
-        # EXEC-44: NOT compile_report["archived_steps"] — compiler/build.py::_apply_second_opinion
+        # EXEC-44: NOT compile_report["archived_steps"] — compiler/build_review.py::_apply_second_opinion
         # rebuilds compile_report from scratch on every recompile from that compile's OWN
         # flag_noise findings alone; anything written here would be silently discarded the next
         # time this workflow is compiled. editor_archived_steps is a document-level field the

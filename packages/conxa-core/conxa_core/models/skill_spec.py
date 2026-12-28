@@ -339,7 +339,7 @@ class HandlerHints(BaseModel):
     choice: dict[str, Any] = Field(default_factory=dict)
     # BUILD-110 (1): on a step that sends a form, the step keys of the boxes typed on its page since the last send.
     # Just before this step runs, the runtime checks each still holds what the run typed (run.js::checkTypedBoxes).
-    # Written by code only (build.py::mark_typed_rechecks); empty on every other step and on older packages.
+    # Written by code only (build_follow.py::mark_typed_rechecks); empty on every other step and on older packages.
     recheck_typed: list[str] = Field(default_factory=list)
 
 

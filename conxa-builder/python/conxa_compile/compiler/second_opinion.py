@@ -305,7 +305,7 @@ def _step_causes_observed_effect(steps: list[SkillStep], i: int) -> bool:
     """True when the step at index i is immediately followed (past pure
     navigation markers) by a download or a file-chooser upload — the two
     shapes where a click's job is to trigger something invisible on the page
-    itself. This mirrors build.py::_next_effect_cause exactly, but is
+    itself. This mirrors build_review.py::_next_effect_cause exactly, but is
     recomputed here from the real `steps` list rather than trusted from the
     review payload's "causes" field: this is the pass's one destructive kind,
     so the invariant belongs where it cannot be bypassed by a stale/absent
@@ -376,7 +376,7 @@ def archive_flagged_steps(
         # takes), which is exactly what flag_noise reads as "did nothing". Never archive one.
         is_fork = (step.action.get("action") if isinstance(step.action, dict) else step.action) == "outcome_fork"
         is_fork = is_fork or step.handler_hints.new_tab  # its effect is on the tab it opens, which this page never shows
-        # A step that changed the element a later step acts on (build.py::_element_changing_sequences) is what
+        # A step that changed the element a later step acts on (build_review.py::_element_changing_sequences) is what
         # makes that later step findable on a replay: never noise.
         changes_later = step.source_event is not None and step.source_event in (keep_sequences or set())
         if finding is None or is_fork or changes_later or _step_causes_observed_effect(steps, i) \

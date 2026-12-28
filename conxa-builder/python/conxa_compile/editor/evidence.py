@@ -410,7 +410,7 @@ def build_evidence_bundle(
         "second_opinion": compile_report.get("second_opinion"),
         # EXEC-44: two provenances, concatenated. compile_report["archived_steps"] is rebuilt
         # from scratch every compile (this compile's own flag_noise findings only — see
-        # compiler/build.py::_apply_second_opinion); doc["editor_archived_steps"] is a durable,
+        # compiler/build_review.py::_apply_second_opinion); doc["editor_archived_steps"] is a durable,
         # document-level field an editor-time accept flow (e.g. apply_for_each_loop_suggestion's
         # redundant-click archive) writes and a recompile never touches. Both entries share the
         # same {step_key, step, category, why} shape, so this is a plain concat, no reshaping.

@@ -6,7 +6,8 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from conxa_compile.compiler.build import _build_assertions, _mark_choose_file_presses
+from conxa_compile.compiler.build_checks import _build_assertions
+from conxa_compile.compiler.build_prepare import _mark_choose_file_presses
 from conxa_compile.compiler.effects import build_effect, choose_file_presses
 from conxa_core.models.skill_spec import ValidationBlock
 

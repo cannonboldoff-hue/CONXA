@@ -50,7 +50,7 @@ _PRIORITY = {
 # Ledger passes whose dropped events live on inside a merged step (their value is kept), so a
 # value on one of them is not "lost" and is never asked about. "not_from_user" is the page's own
 # script (recorder `origin`), which the person never typed or chose, so it is never asked about either.
-# "typed_over" is text the person replaced in the same box (compiler/build.py::_mark_typed_over): the final value stands.
+# "typed_over" is text the person replaced in the same box (compiler/build_prepare.py::_mark_typed_over): the final value stands.
 _MERGE_PASSES = frozenset({"choice_collapsed", "date_collapsed", "not_from_user", "login_page", "typed_over", "search_hop", "before_task"})
 SourceLookup = Callable[[dict[str, Any]], "dict[str, Any] | None"]
 
@@ -91,8 +91,8 @@ def unsupported_sentence(dropped: list[dict[str, Any]] | None) -> str:
             f"{'this action was' if n == 1 else f'these {n} actions were'} left out. The workflow won’t do them.")
 
 
-# Ledger passes for actions the build lost: one no compile pass kept a record of (compiler/build.py::_record_unaccounted)
-# or a step the package cannot carry (build.py::record_unbuildable). Never silent: named to the person, who must answer.
+# Ledger passes for actions the build lost: one no compile pass kept a record of (compiler/build_prepare.py::_record_unaccounted)
+# or a step the package cannot carry (build_prepare.py::record_unbuildable). Never silent: named to the person, who must answer.
 LOST_PASSES = frozenset({"unaccounted", "not_buildable"})
 
 

@@ -104,7 +104,7 @@ def test_a_captured_value_leaves_no_address_that_names_its_words():
 def test_a_read_named_like_the_date_that_was_picked_is_renamed_after_the_date_is_bound():
     """BUG-32 (still alive in round 5): the date picker is bound after the reads are named, so the read took "date"."""
     from types import SimpleNamespace
-    from conxa_compile.compiler.build import _keep_read_names_off_inputs
+    from conxa_compile.compiler.build_reads import _keep_read_names_off_inputs
 
     picked = SimpleNamespace(action="date_pick", input_binding="date", value="{{date}}")
     read = SimpleNamespace(action="extract", input_binding=None, value="date")
@@ -175,7 +175,7 @@ def test_a_run_cut_short_by_closing_the_app_is_in_the_history_not_invisible(tmp_
 
 def test_a_long_read_is_not_named_after_the_heading_above_it():
     """UX-37: a whole 7-day forecast read under "Washington DC" was named "Washington dc"."""
-    from conxa_compile.compiler.build import _extract_label
+    from conxa_compile.compiler.build_reads import _extract_label
 
     forecast = {"extras": {"section_heading": "Washington DC"}}
     assert _extract_label(forecast, {"inner_text": "This Afternoon High: 52 F Slight Chance Rain Tonight Low: 32 F Clear Saturday High: 50 F"}) == "text"

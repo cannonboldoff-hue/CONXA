@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from conxa_core.config import settings
 
-from conxa_compile.compiler.build import _record_drops, compile_skill_package
+from conxa_compile.compiler.build_prepare import _record_drops
+from conxa_compile.compiler.build import compile_skill_package
 from conxa_compile.pipeline.run import run_pipeline
 from conxa_compile.packaging.skill_package_builder_saved_skill import _drop_unreferenced_inputs
 from tests.test_second_opinion import _compile_fixture, _minimal_click_event
@@ -241,7 +242,7 @@ def _react_select_events() -> list[dict]:
 
 def _compile_doc(raw: list[dict], *extra_patches) -> dict:
     """The compile handler's path on a recording: pipeline, compiler, inputs from the steps, the build check."""
-    from conxa_compile.compiler.build import record_unbuildable
+    from conxa_compile.compiler.build_prepare import record_unbuildable
     from conxa_compile.editor.input_mutations import reconcile_inputs_with_step_values
     from conxa_compile.pipeline.run import pipeline_drops
 
@@ -307,7 +308,7 @@ def test_an_action_a_pass_loses_without_a_record_is_named_and_must_be_acknowledg
 
 def test_a_step_the_build_cannot_carry_and_the_input_only_it_used_are_named_in_the_compile_report():
     """BUILD-24: the build's own rules, run at compile time. The step goes on the ledger, its input in `dropped_inputs`."""
-    from conxa_compile.compiler.build import record_unbuildable
+    from conxa_compile.compiler.build_prepare import record_unbuildable
 
     doc = {
         "inputs": [{"id": "city"}, {"id": "name"}],

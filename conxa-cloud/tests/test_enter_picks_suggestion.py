@@ -47,9 +47,9 @@ def _fixed_text_hints(typed_value: str, *, password: bool = False) -> dict:
     """The Enter step's hints when the typed words were fixed text (what an answer of "nothing changes" leaves)."""
     from unittest.mock import patch
 
-    from conxa_compile.compiler import build
+    from conxa_compile.compiler import build, build_follow
 
-    real = build.bind_suggestion_picks
+    real = build_follow.bind_suggestion_picks
 
     def as_fixed_text(steps, events):
         for st in steps:

@@ -271,7 +271,7 @@ def _address_step(step: dict[str, Any], literal: str, token: str) -> dict[str, A
     (owner, 2026-12-08): a list on the page shows only some items, the address reaches any of them. The address
     is the recorded one with that path part replaced by ``token``; code only, no model input. None unless the
     click is a link, not irreversible, and the whole path part(s) match."""
-    from conxa_compile.compiler.build import _navigate_step  # noqa: PLC0415 -- editor imports the compiler
+    from conxa_compile.compiler.start_and_tabs import _navigate_step  # noqa: PLC0415 -- editor imports the compiler
 
     if action_name(step).lower() != "click" or cannot_be_undone(step):
         return None

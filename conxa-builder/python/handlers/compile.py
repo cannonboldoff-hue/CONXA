@@ -21,7 +21,8 @@ class CompileMixin:
 
     def cmd_compile(self, payload: dict[str, Any], rid: str) -> dict[str, Any]:
         import time as _time
-        from conxa_compile.compiler.build import SecretStartAddress, compile_skill_package
+        from conxa_compile.compiler.start_and_tabs import SecretStartAddress
+        from conxa_compile.compiler.build import compile_skill_package
         from conxa_compile.pipeline.run import pipeline_drops, run_pipeline
         from conxa_core.storage.json_store import read_skill, write_skill
         from conxa_core.storage.workflow_store import get_workflow, save_workflow
@@ -193,7 +194,7 @@ class CompileMixin:
         doc = read_skill(skill_id) or package.model_dump(mode="json")
         doc, _ = reconcile_inputs_with_step_values(doc)
         doc["inputs"] = filter_runtime_only_inputs(list(doc.get("inputs") or []))
-        from conxa_compile.compiler.build import record_unbuildable
+        from conxa_compile.compiler.build_prepare import record_unbuildable
 
         record_unbuildable(doc)
         write_skill(skill_id, doc)

@@ -152,7 +152,7 @@ def tag_orthogonality_class(engine: str) -> str:
 
 
 def confidence_from_signal_rows(signals: list[dict[str, Any]]) -> float:
-    """Dict-based twin of ``compiler.build._confidence_from_identity_bundle``.
+    """Dict-based twin of ``compiler.build_identity._confidence_from_identity_bundle``.
 
     Same formula (strongest signal's durability, discounted when signals don't span >=2
     orthogonality classes or when none matched uniquely at compile time), but works off the

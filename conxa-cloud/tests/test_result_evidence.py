@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from conxa_compile.compiler.build import _build_assertions, _build_validation
+from conxa_compile.compiler.build_checks import _build_assertions, _build_validation
 from conxa_compile.compiler.state_validation import capture_state_snapshot, compare_state, merge_dom_diff_evidence
 from conxa_compile.conversation.completion_checks import _done_when_choices
 

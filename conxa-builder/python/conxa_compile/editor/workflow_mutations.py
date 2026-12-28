@@ -275,7 +275,7 @@ def _sent_sequences(session_id: str) -> set[Any]:
 
 def _add_shown_at(doc: dict[str, Any], event_seq: Any, pickers: list[dict[str, Any]]) -> bool:
     """``add_shown_value_steps`` for one send; changes ``doc`` in place. False when no step came from that event."""
-    from conxa_compile.compiler.build import _build_identity_bundle, _build_target, _load_step_snapshot  # noqa: PLC0415
+    from conxa_compile.compiler.build_identity import _build_identity_bundle, _build_target, _load_step_snapshot  # noqa: PLC0415
     from conxa_compile.editor.source_event import find_source_event  # noqa: PLC0415
     from conxa_core.models.skill_spec import HandlerHints, SkillStep  # noqa: PLC0415
     from conxa_core.models.step_identity import child_step_lists  # noqa: PLC0415

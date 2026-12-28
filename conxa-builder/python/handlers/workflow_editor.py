@@ -184,7 +184,7 @@ class WorkflowEditorMixin:
             compute_merged_display_target,
             rebuild_identity_signals_from_target,
         )
-        from conxa_compile.compiler.build import _confidence_from_identity_bundle
+        from conxa_compile.compiler.build_identity import _confidence_from_identity_bundle
         from conxa_compile.compiler.patch import sync_derived_step_fields
         from conxa_compile.editor.patch_gate import validate_editor_patch
         from conxa_compile.policy.bundle import get_policy_bundle

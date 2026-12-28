@@ -24,7 +24,7 @@ def _norm(text: Any) -> str:
 
 def is_value_text(text: Any) -> bool:
     """Text with a digit in it is a value ("Rs. 400"); one without is a label ("Order total") and a label is a fine way to
-    find an element: it is the same line build.py::_extract_label draws between naming a capture and not naming it."""
+    find an element: it is the same line build_reads.py::_extract_label draws between naming a capture and not naming it."""
     words = _norm(text)
     return len(words) >= 2 and bool(re.search(r"\d", words))
 
@@ -161,7 +161,7 @@ def strip_value_from_identity(step: Any, target: dict[str, Any]) -> bool:
             step_target["fallback_selectors"] = [f for f in fallbacks if not says(f)]
             changed = True
     if changed:
-        # The same input the recorder's hash had, minus the words (compiler/build.py::_build_identity_bundle).
+        # The same input the recorder's hash had, minus the words (compiler/build_identity.py::_build_identity_bundle).
         bundle.stable_hash = compute_stable_hash({
             "tag": str(target.get("tag") or ""), "parent_tag": "", "aria_label": fp.aria_label,
             "name": str(target.get("name") or ""), "inner_text": "", "value_label": fp.value_label,

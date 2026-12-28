@@ -2,7 +2,7 @@
 reply of the wrong type, steps left without a purpose, junk proof words, a fake "you typed this" question."""
 import pytest
 
-from conxa_compile.compiler.build import _record_drops
+from conxa_compile.compiler.build_prepare import _record_drops
 from conxa_compile.compiler.effects import _final_words
 from conxa_compile.editor.patch_gate import validate_editor_patch
 from conxa_compile.editor.parameterize import _template_assertion_targets

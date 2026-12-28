@@ -59,7 +59,7 @@ def test_a_get_form_that_sent_a_change_is_left_to_the_model():
 
 
 def test_a_practice_demo_is_not_asked_the_second_question(monkeypatch):
-    from conxa_compile.compiler.build import _is_practice
+    from conxa_compile.compiler.build_review import _is_practice
     from conxa_compile.practice import replay
 
     monkeypatch.delenv("CONXA_PRACTICE_CAPTURE", raising=False)

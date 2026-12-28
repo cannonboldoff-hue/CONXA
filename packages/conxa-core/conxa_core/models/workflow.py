@@ -135,7 +135,7 @@ class Workflow(BaseModel):
     # Approved and then changed: the next test or approve opens the next version of its chat (chat_versions.py).
     changed_since_approval: bool = False
     # Confidence summary from the most recent compile's compile_report (see
-    # conxa_compile/compiler/build.py::_build_compile_report). None until compiled.
+    # conxa_compile/compiler/build_report.py::_build_compile_report). None until compiled.
     compile_status: Literal["ok", "review_needed", "failed"] | None = None
     compile_min_confidence: float | None = None
     compile_steps_with_warnings: int | None = None

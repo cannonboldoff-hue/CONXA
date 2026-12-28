@@ -1,4 +1,4 @@
-"""build.py::_rewrite_loop_suggestions_for_review builds role-tagged, selector-free step
+"""build_review.py::_rewrite_loop_suggestions_for_review builds role-tagged, selector-free step
 context from the actual compiled steps — regression guard for the bug where the LLM copy
 call got only a bare filename + boolean and hallucinated a wrong mechanism (e.g. a delete)
 for what is always a download-then-upload pattern."""
@@ -11,7 +11,7 @@ sys.path.insert(0, "../conxa-builder/python")
 
 from conxa_core.models.skill_spec import SkillStep  # noqa: E402
 
-from conxa_compile.compiler.build import _rewrite_loop_suggestions_for_review  # noqa: E402
+from conxa_compile.compiler.build_review import _rewrite_loop_suggestions_for_review  # noqa: E402
 from conxa_compile.compiler.loop_suggestion import detect_download_upload_loop_candidates  # noqa: E402
 
 
@@ -61,11 +61,11 @@ def test_rewrite_never_touches_structural_fields():
 
 
 def test_the_review_is_asked_about_the_loop_with_a_deterministic_id_and_role_tagged_steps():
-    from conxa_compile.compiler import build as build_module
+    from conxa_compile.compiler import build_review
 
     steps = _matching_steps()
-    first = build_module._review_loop_candidates(steps)
-    second = build_module._review_loop_candidates(steps)
+    first = build_review._review_loop_candidates(steps)
+    second = build_review._review_loop_candidates(steps)
     assert len(first) == 1 and first[0]["id"] == second[0]["id"]      # not the suggestion's random uuid: it keys a cache
     assert {s["role"] for s in first[0]["steps"]} == {"acquire", "upload"}
 
@@ -92,7 +92,7 @@ def test_the_loop_questions_own_context_never_sees_the_redundant_click():
     # after the loop question is answered Yes, with its own deterministic (no LLM) copy
     # (loop_suggestion.py's `redundant_click_why`) — the loop question's own LLM context must
     # never even see this step, let alone tag it with a role.
-    from conxa_compile.compiler import build as build_module
+    from conxa_compile.compiler import build_review
 
     steps = _matching_steps()
     steps[1] = _step(
@@ -111,7 +111,7 @@ def test_the_loop_questions_own_context_never_sees_the_redundant_click():
     assert "redundant_click_key" in suggestions[0]
     assert "leftover click" in suggestions[0]["redundant_click_why"]
 
-    candidates = build_module._review_loop_candidates(steps)
+    candidates = build_review._review_loop_candidates(steps)
 
     roles = [s["role"] for s in candidates[0]["steps"]]
     assert "redundant_click" not in roles

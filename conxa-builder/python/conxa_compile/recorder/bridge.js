@@ -4090,7 +4090,7 @@
       if (box && lastEditableValueByElement.has(box) && _engagedByPerson.has(box)) emitEditableChange(box, false);
       _lastAct = box && _editsText(ev) ? box : "key"; // Ctrl+V is recorded as a key, and still edits its box
       const p = serializeTarget(el, "keyboard_shortcut", val);
-      // An Enter while a list of options is open may pick one (build.py::_enter_picks_suggestion); read before the page reacts.
+      // An Enter while a list of options is open may pick one (build_follow.py::_enter_picks_suggestion); read before the page reacts.
       if (ev.key === "Enter" && !hasModifier && ((el.getAttribute && el.getAttribute("aria-expanded") === "true")
           || Array.from(document.querySelectorAll('[role="option"]')).some(isVisibleElement))) p.options_open = true;
       requestAnimationFrame(() => finalizeState(p));

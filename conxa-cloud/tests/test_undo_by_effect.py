@@ -74,7 +74,7 @@ def test_finishing_a_panel_the_person_opened_is_not_a_popup():
 def test_the_newest_one_each_time_follows_the_shape_of_the_name():
     import re
 
-    from conxa_compile.compiler.build import follow_newest_version
+    from conxa_compile.compiler.build_follow import follow_newest_version
     from conxa_core.models.skill_spec import SkillStep
 
     nav = SkillStep(action="navigate", intent="open", url="https://github.com/cli/cli/releases/tag/v2.75.0")
@@ -87,7 +87,7 @@ def test_the_newest_one_each_time_follows_the_shape_of_the_name():
 
 
 def test_a_read_value_is_not_named_after_the_page():
-    from conxa_compile.compiler.build import _extract_label
+    from conxa_compile.compiler.build_reads import _extract_label
 
     ev = {"extras": {"section_heading": "New York NY"}, "page": {"title": "7-Day Forecast for New York NY"}}
     assert _extract_label(ev, {"inner_text": "Sunny, high 40" }) == "result"

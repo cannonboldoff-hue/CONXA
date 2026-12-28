@@ -165,7 +165,7 @@ class PhaseTests(unittest.TestCase):
             shutil.rmtree(data_dir, ignore_errors=True)
         self.assertEqual(pkg.meta.id, "skill_test")
         # steps[0] is the leading synthetic navigate to the recording's starting page
-        # (compiler/build.py::_insert_start_navigate_step) — the click under test is steps[1].
+        # (compiler/start_and_tabs.py::_insert_start_navigate_step) — the click under test is steps[1].
         self.assertEqual(len(pkg.skills[0].steps), 2)
         self.assertEqual(pkg.skills[0].steps[0].action, "navigate")
         self.assertEqual(pkg.skills[0].steps[1].action, "click")
@@ -1310,7 +1310,7 @@ def _dialog_click(effect: str, *, signal: str = "", context_signal: str = "") ->
 
 
 def test_dialog_closed_click_gets_required_selector_absent():
-    from conxa_compile.compiler.build import _build_assertions
+    from conxa_compile.compiler.build_checks import _build_assertions
 
     ev, validation = _dialog_click("dialog_closed", context_signal='[role="dialog"]')
     got = [a for a in _build_assertions(ev, validation, {}, {}) if a.type == "selector_absent"]
@@ -1318,7 +1318,7 @@ def test_dialog_closed_click_gets_required_selector_absent():
 
 
 def test_dialog_opened_click_gets_no_absent_check():
-    from conxa_compile.compiler.build import _build_assertions
+    from conxa_compile.compiler.build_checks import _build_assertions
 
     ev, validation = _dialog_click("dialog_opened", signal='[role="dialog"]', context_signal='[role="dialog"]')
     assertions = _build_assertions(ev, validation, {}, {})

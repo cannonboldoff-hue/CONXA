@@ -29,7 +29,7 @@ def test_every_address_in_a_recorded_event_is_scrubbed():
 
 
 def test_the_compile_never_carries_a_secret_address_from_an_older_recording():
-    from conxa_compile.compiler.build import prepare_compile_events
+    from conxa_compile.compiler.build_prepare import prepare_compile_events
     from conxa_compile.policy.bundle import get_policy_bundle
 
     ev = {"action": {"action": "click", "timestamp": "t"}, "target": {"tag": "button", "aria_label": "Back"},

@@ -42,6 +42,6 @@ def test_a_seen_on_screen_check_for_a_value_fixed_later_checks_the_recorded_word
 
 
 def test_waiting_for_the_clicked_element_itself_never_becomes_a_check():
-    from conxa_compile.compiler.build import _own_selectors
+    from conxa_compile.compiler.build_identity import _own_selectors
     own = _own_selectors(ICON, "span[title=\"Delete\"]")
     assert ICON["selectors"]["xpath"] in own and 'span[title="Delete"]' in own

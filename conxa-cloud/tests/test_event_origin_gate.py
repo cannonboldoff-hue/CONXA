@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import pytest
 
-from conxa_compile.compiler.build import prepare_compile_events
+from conxa_compile.compiler.build_prepare import prepare_compile_events
 from conxa_core.config import settings
 from conxa_core.models.events import RecordedEvent
 

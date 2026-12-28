@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from conxa_core.models.skill_spec import EntityBinding, SkillStep
 
-from conxa_compile.compiler import build
+from conxa_compile.compiler import build_follow, build_reads
 from conxa_compile.compiler.human_check import page_asks_if_human
 from conxa_compile.conversation import clarify, completion_checks, lifecycle, step_naming
 from conxa_compile.editor.proof_mutations import add_typed_proof
@@ -85,14 +85,14 @@ def _row_step(consequence=""):
 
 def test_a_row_click_follows_the_input_typed_before_it():
     step = _row_step()
-    assert build._follow_searched_row(step, {("t1", "dune"): ("book", "Dune")}, "t1", [])
+    assert build_follow._follow_searched_row(step, {("t1", "dune"): ("book", "Dune")}, "t1", [])
     eb = step.entity_binding
     assert (eb.identifier, eb.match, eb.confirmed, eb.source) == ("{{book}}", "contains", True, "input")
 
 
 def test_a_row_click_that_cannot_be_undone_or_on_another_tab_is_left_alone():
-    assert not build._follow_searched_row(_row_step("irreversible"), {("t1", "dune"): ("book", "Dune")}, "t1", [])
-    assert not build._follow_searched_row(_row_step(), {("t1", "dune"): ("book", "Dune")}, "t2", [])
+    assert not build_follow._follow_searched_row(_row_step("irreversible"), {("t1", "dune"): ("book", "Dune")}, "t1", [])
+    assert not build_follow._follow_searched_row(_row_step(), {("t1", "dune"): ("book", "Dune")}, "t2", [])
 
 
 # BUG-12: an archived workflow is no longer "waiting for release"
@@ -111,5 +111,5 @@ def test_archived_workflows_are_read_from_the_cloud_reply(tmp_path, monkeypatch)
 def test_a_repeated_output_name_reads_once():
     steps = [SkillStep.model_validate({"step_id": "s1", "action": "extract", "intent": "read"})]
     events = [{"action": {"value": "markdown it markdown it"}, "target": {"inner_text": "x"}, "extras": {"extract": {}}}]
-    build._finish_extract_steps(steps, events)
+    build_reads._finish_extract_steps(steps, events)
     assert steps[0].value == "markdown_it"

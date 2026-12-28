@@ -156,7 +156,7 @@ def _validate_findings(
     }
     existing_bindings = _valid_bindings(steps_context)
     steps_by_key = {str(s.get("key") or ""): s for s in steps_context}
-    # steps_context is in step order (build.py::_review_inputs) — this is the flag_noise
+    # steps_context is in step order (build_review.py::_review_inputs) — this is the flag_noise
     # navigate path's only source of "what came immediately before", never step_index.
     prev_by_key = {
         str(s.get("key") or ""): steps_context[i - 1] if i > 0 else None
@@ -276,7 +276,7 @@ def _validate_findings(
                     continue
                 # A click whose only job is to start a download or open a file picker is
                 # SUPPOSED to leave post_condition_effect at "none" — the page itself doesn't
-                # visibly react. build.py::_review_inputs sets "causes" for exactly these
+                # visibly react. build_review.py::_review_inputs sets "causes" for exactly these
                 # steps; never let a noise flag land on one no matter what the model said.
                 if step_ctx.get("causes"):
                     _log(report, "override", "unobserved_noise", step_key)

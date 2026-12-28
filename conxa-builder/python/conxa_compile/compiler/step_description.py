@@ -5,7 +5,7 @@ about a step for something that will read it as text — a model call, a log lin
 review-popup explanation —
 without ever leaking `target`/`identity_bundle`/`compiled_selectors`. Pull this out once
 rather than re-deriving the same action-name-unwrapping + field-fallback logic at every
-call site (`build.py::_rewrite_loop_suggestions_for_review` was the first user, not a
+call site (`build_review.py::_rewrite_loop_suggestions_for_review` was the first user, not a
 special case reserved for loop suggestions).
 """
 

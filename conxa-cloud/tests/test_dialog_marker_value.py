@@ -21,7 +21,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from conxa_compile.compiler.build import _build_step, _deduplicate_input_bindings
+from conxa_compile.compiler.build import _build_step
+from conxa_compile.compiler.build_follow import _deduplicate_input_bindings
 
 
 def _dialog_event(kind: str, dialog_type: str, message: str, value: str) -> dict:

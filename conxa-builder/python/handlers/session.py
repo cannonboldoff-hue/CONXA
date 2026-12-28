@@ -49,7 +49,7 @@ def _recording_duration_seconds(events: list[dict[str, Any]]) -> float | None:
 
 def by_person(e: Any) -> bool:
     """Something the PERSON did. The recording also holds what the page did by itself (a script's own click), which
-    is never a step (compiler/build.py::prepare_compile_events). Studio's own file picker is the person's choice."""
+    is never a step (compiler/build_prepare.py::prepare_compile_events). Studio's own file picker is the person's choice."""
     return not (isinstance(e, dict) and e.get("origin") == "script"
                 and not isinstance((e.get("extras") or {}).get("file_pick"), dict))
 

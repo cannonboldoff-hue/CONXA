@@ -434,7 +434,7 @@ def test_a_name_repeats_a_value_only_when_it_holds_all_its_numbers(value, name, 
 
 def test_a_read_is_never_described_as_picking_or_opening_something():
     # BUG-05: reading the first result's name was worded "Pick one repository from the search results list".
-    from conxa_compile.compiler.build import _prose_contradicts_action
+    from conxa_compile.compiler.build_review import _prose_contradicts_action
 
     assert _prose_contradicts_action("Pick one repository from the search results list", "extract")
     assert _prose_contradicts_action("Open the first result", "extract")
@@ -474,7 +474,7 @@ def test_a_list_capture_keeps_the_link_button_classes_the_person_pressed():
 
 def test_a_list_named_by_a_count_heading_is_named_by_what_follows_the_count():
     # EZ-56: "370k results" was cut at its digits and became "K results".
-    from conxa_compile.compiler.build import _list_label
+    from conxa_compile.compiler.build_reads import _list_label
 
     assert _list_label({"label": "370k results"}) == "results"
     assert _list_label({"label": "1,204 Repositories"}) == "Repositories"
@@ -574,7 +574,7 @@ def test_keeping_a_short_heading_read_lets_a_page_with_only_that_heading_be_the_
 def test_a_value_read_back_never_takes_the_name_of_an_input_on_the_same_page():
     # BUG-32: reading the Date field back as "date" made {{date}} look "produced by the run", so no input was declared.
     from types import SimpleNamespace
-    from conxa_compile.compiler.build import _finish_extract_steps
+    from conxa_compile.compiler.build_reads import _finish_extract_steps
 
     date_step = SimpleNamespace(action="date_pick", input_binding="date")
     read = SimpleNamespace(action="extract", input_binding=None, signals={}, entity_binding=None, value=None, extract={},
@@ -599,7 +599,7 @@ def test_words_joined_only_by_reading_across_boxes_are_not_pre_ticked_as_a_check
 
 def test_a_search_result_read_on_a_new_build_is_not_tied_to_the_recorded_result():
     # BUG-43 / UX-37: the repository that was read is data, not the way to find it, and not the value's name.
-    from conxa_compile.compiler.build import _unpin_searched_reads
+    from conxa_compile.compiler.build_reads import _unpin_searched_reads
     from conxa_core.models.skill_spec import SkillStep
 
     step = SkillStep.model_validate({

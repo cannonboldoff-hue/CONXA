@@ -296,7 +296,7 @@ def _find_runs(steps: list[SkillStep]) -> list[tuple[int, int]]:
 
 def _relax_dialog_assertions(steps: list[SkillStep], container: str) -> None:
     """The step that opened the dialog carries a required "dialog is present" assertion
-    (build.py::_build_assertions). With a fork, "no dialog appeared" is a valid outcome, so that
+    (build_checks.py::_build_assertions). With a fork, "no dialog appeared" is a valid outcome, so that
     assertion must not fail the run."""
     if not container:
         return

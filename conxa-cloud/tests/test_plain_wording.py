@@ -4,7 +4,7 @@ matching and replay use (the literal, the selectors) stays exactly as recorded."
 from __future__ import annotations
 
 from conxa_compile.app_graph.scrub import safe_element_name
-from conxa_compile.compiler.build import _apply_workflow_review_to_steps
+from conxa_compile.compiler.build_review import _apply_workflow_review_to_steps
 from conxa_compile.conversation.understanding import extract_candidates
 from conxa_compile.editor.describe import describe_step
 from conxa_core.models.skill_spec import SkillStep, WorkflowIntentGraph

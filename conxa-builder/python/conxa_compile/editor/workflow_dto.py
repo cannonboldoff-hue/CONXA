@@ -711,7 +711,7 @@ def step_to_dto(
 
 def _compile_health(document: dict[str, Any], meta: dict[str, Any], skill_id: str = "") -> dict[str, Any]:
     """Workflow-level compile-health summary — derived from compile_report + meta, both computed
-    at compile time (compiler/build.py::_build_compile_report) but never surfaced to Human Edit
+    at compile time (compiler/build_report.py::_build_compile_report) but never surfaced to Human Edit
     before this redesign."""
     report = document.get("compile_report") if isinstance(document.get("compile_report"), dict) else {}
     if not report:

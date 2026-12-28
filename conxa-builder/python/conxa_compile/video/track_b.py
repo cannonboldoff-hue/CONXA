@@ -15,7 +15,7 @@ MERGED_FILE = "merged_timeline.json"
 def run_track_b(session_dir: Path) -> list[dict[str, Any]]:
     """B1 + B2: the same normalised, cleaned event list the compiler will compile, as timed events
     ({ev, tab, wall}). Tab markers and other events with no video time drop out."""
-    from conxa_compile.compiler.build import prepare_compile_events
+    from conxa_compile.compiler.build_prepare import prepare_compile_events
     from conxa_compile.pipeline.run import run_pipeline
     from conxa_compile.policy.bundle import get_policy_bundle
 

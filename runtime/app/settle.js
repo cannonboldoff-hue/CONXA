@@ -4,7 +4,7 @@
  *
  * The compiled `wait_for` shape is inferred from ONE observed page load at record time
  * (validation_planner.py::infer_wait_for_shape) and never reaches the runtime directly — it is
- * lowered into `validation.assertions` at compile time (build.py::_build_assertions). A single
+ * lowered into `validation.assertions` at compile time (build_checks.py::_build_assertions). A single
  * observation is calibrated to whatever network/server conditions happened to exist during that
  * one recording: it silently under- or over-waits on a slow morning, a cold cache, or a server
  * under load, and today there is no way to distinguish that from genuine breakage.

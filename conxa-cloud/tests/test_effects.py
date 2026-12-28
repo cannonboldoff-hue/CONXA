@@ -256,7 +256,7 @@ def test_a_press_that_sends_a_picked_file_looks_for_that_file_when_the_page_is_o
 
 
 def test_the_pick_event_becomes_the_picks_step_id():
-    from conxa_compile.compiler.build import link_upload_picks
+    from conxa_compile.compiler.build_prepare import link_upload_picks
     from conxa_core.models.skill_spec import SkillStep
 
     pick = SkillStep(action={"action": "upload"}, source_event=7, step_id="rec7")
