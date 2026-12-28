@@ -5,11 +5,6 @@
 ## 7.1 Pipeline Stages
 
 ```
-recording*.webm + videos.json
-   ▼ recorder/frame_extractor.py::extract_frames_for_session()   (in handlers/compile.py::cmd_compile)
-   │   5 ffmpeg frames per event (before_far/near, at, after_near/far); idempotent,
-   │   isolated per event (a failure only affects that step, which falls back to
-   │   deterministic anchors); writes visual.frames / full_screenshot into events.jsonl
 events.jsonl
    ▼ pipeline/normalize.py    canonicalize actions, filter noise, resolve frames
    ▼ pipeline/dedupe.py       consecutive duplicates, rapid clicks, select noise (§7.2)
@@ -125,7 +120,6 @@ All compile-side LLM calls go through `conxa_core.llm.get_router()`. In Build St
 |---|---|---|
 | `anchor_vision_llm.py` | Per step, relational anchor phrases (optional) | Medium (screenshot) |
 | `workflow_review.py` | Once per compile, last | Medium (screenshots) |
-| `recovery_llm.py`, `semantic_llm.py` (`enrich_semantic`) | Human Edit 1-click fix only (`compiler/patch.py`), never on compile | Medium |
 
 **Selectors are deterministic on the primary path.** `identity_bundle.py::generate_deterministic_signals()` reads the recorded DOM and emits Playwright-grammar signals ranked by durability. No LLM writes or scores selector strings anywhere, with no exception (LLM-written selectors hallucinate ~30% of the time); re-pointing a step in Human Edit rebuilds its signals with `selector_grammar.py`. `llm_selector_generator_v2.to_playwright_grammar()` survives only as a string formatter. Missing `input_type` is inferred by policy regex.
 
@@ -296,7 +290,7 @@ Three kinds, all gated before display and accepted through existing editor RPCs 
 - **Capability manifest** (`editor/capability_manifest.py`): generated from the same `*_ALLOWED_KEYS` constants `validate_editor_patch` reads plus `action_registry.py`'s sets, so it can't drift. Hand-written `RUNTIME_NOTES` per kind. Sent once per session.
 - **Digest** (`build_evidence_bundle(detail="digest")`): one compact triage row per step, no heavy fields, plus `inputs` and `prior_decisions` (last 30 accepts/rejects) so rejected ideas aren't re-proposed. Other callers use `detail="full"`.
 - **Retrieval loop** (`editor/copilot_retrieval.py`): `copilot_diagnose` may return `need: [{tool, args}]` (`expand_step`, `get_step_screenshot`, `get_failure_evidence`, `get_edit_history`, `list_workflows`). Results are appended as a `Fetched:` block for up to `MAX_RETRIEVAL_ROUNDS` (2) extra calls. There are no provider tool calls, since the pool's support is uneven. Screenshots are resolved to file paths and re-encoded server-side.
-- **Sessions:** "New session" archives the transcript to `skills/{skill_id}/copilot_sessions.jsonl` (`copilot_save_session`; an undecided pending proposal is dropped unlogged). `cmd_copilot_load_session` resumes the last one when a skill's panel first opens (`copilotStore.ts::ensureFor`).
+- **Sessions:** "New session" clears the chat (an undecided pending proposal is dropped unlogged). `cmd_copilot_load_session` resumes the last transcript in `skills/{skill_id}/copilot_sessions.jsonl` when a skill's panel first opens (`copilotStore.ts::ensureFor`).
 
 ### Verified retest
 

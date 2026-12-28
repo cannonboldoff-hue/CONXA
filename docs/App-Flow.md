@@ -206,22 +206,12 @@ never its path (browsers do not expose paths), so the compiled skill turns the u
 ```mermaid
 flowchart TD
     A[Recording finished] --> B[Reserve 1 build from the plan]
-    B --> C[Cut video frames, watch the video]
-    C --> D[Clean the events: order, repeats, script-made actions out]
+    B --> D[Clean the events: order, repeats, script-made actions out]
     D --> E[Each step: address built by code, checks, recovery]
     E --> F[Second opinion: what a step means, can it be undone]
     F --> G[Workflow saved on this computer]
     G --> H[Questions]
 ```
-
-**Frame extraction:** runs once per compile against `recording.webm`, cutting 5 PNGs per
-recorded event (`before_far/near`, `at`, `after_near/far`) via ffmpeg for the compiler's vision-anchor
-step. It is idempotent — a frame already on disk from a prior compile attempt is not re-cut — and
-isolated per event, so one event's extraction failure (e.g. a slow/timed-out ffmpeg call) does not cost
-any other event its frames. A failed event falls back to deterministic, DOM-derived anchors instead of
-vision-model anchors for that step only (`Vision anchors fell back for step N` in the compile log);
-primary element selection is unaffected, since the `IdentityBundle` never reads vision output. Recompile
-re-attempts only the events still missing frames.
 
 **What it costs.** A first build reserves one build credit before the work starts and commits it before the first AI call. If the build then stops for a reason that is Conxa's fault, the credit is refunded. Building the same workflow again uses AI credits instead.
 

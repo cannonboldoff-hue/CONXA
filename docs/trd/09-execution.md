@@ -65,7 +65,7 @@ Browsers expose only `File.name`, so nothing recorded is a valid path on the rep
 
 | Stage | Behavior | Where |
 |---|---|---|
-| Record | Studio's own picker (§6.1). `upload_intent` carries `[{name,size,type}]` for every selected file, never a path, and gets no frames of its own (the preceding click has them) | `session.py`, `bridge.js`, `frame_extractor.py` |
+| Record | Studio's own picker (§6.1). `upload_intent` carries `[{name,size,type}]` for every selected file, never a path, and gets no frames of its own (the preceding click has them) | `session.py`, `bridge.js` |
 | Clean | An `upload`/`upload_intent` supersedes every earlier click/focus on the same file input, even with a menu click between (sites activate hidden inputs programmatically). Replay must never click a file input | `step_anchors.py::clean_steps` |
 | Compile | File inputs aren't "editable", so no click→focus rewrite (the `focus` handler clicks first) | `action_semantics.py::is_editable_target` |
 | Bind | Always the input name `file_path` | `input_binding.py::derive_input_binding` |
@@ -74,7 +74,7 @@ Browsers expose only `File.name`, so nothing recorded is a valid path on the rep
 | Gate | Multiple files against a live `el.multiple === false` → `badInput` (skips recovery). An unreadable probe stays permissive | `HANDLERS.upload`, `withLocator`, `runPlan` |
 | Validate | Uploads rarely change URL or DOM, so a required `state_changed` assertion is added when nothing stronger claimed the enforced slot | `build_checks.py::_build_assertions` |
 
-Tests: `runtime/test/test_upload.js`, `conxa-cloud/tests/test_skill_package_builder.py`, `test_phases.py`, `test_recorder_session.py`, `test_element_fingerprint.py`, `test_frame_extractor.py`.
+Tests: `runtime/test/test_upload.js`, `conxa-cloud/tests/test_skill_package_builder.py`, `test_phases.py`, `test_recorder_session.py`, `test_element_fingerprint.py`.
 
 ## 9.5 GATE & VERIFY
 

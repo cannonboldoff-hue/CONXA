@@ -796,27 +796,8 @@ Streaming event:
 
 ## 5.10a Human Review Copilot RPCs (BUILD-26)
 
-Seven `cmd_*` commands on the protocol above (eight since stage g adds `copilot_load_session`),
-all Build-Studio-local (§5.10) — none of them routes are added under `/api/v1`, this is stdio
-JSON-RPC only.
-
-**`get_failure_evidence`** — `{"skill_id": "skill_...", "run_id": "run_abc123"}` (run_id optional;
-falls back to `Workflow.last_test_run_id`) →
-```json
-{"evidence": {
-  "skill_id": "skill_...", "run_id": "run_abc123", "failed_step_key": "h2#1",
-  "compile_status": "ok", "second_opinion": [...], "archived_steps": [...],
-  "runtime_evidence": {"message": "...", "failed_at": 1, "inventory": [...], "recovery_trail": [...],
-                        "failure_screenshot_path": "C:\\...\\failure.jpg", "pre_step_screenshot_path": null,
-                        "observed_overlays": [{"overlay_id": "a1b2c3d4e5f6", "step_index": 1, "step_key": "h2#1",
-                                                "dismissed": true, "container": {"tag": "div", "signal": "#cookie-banner"},
-                                                "controls": [{"tag": "button", "role": "button", "name": "Accept", "testid": "accept-btn"}]}]},
-  "steps": [{"step_key": "h1#1", "step_index": 0, "description": "...", "intent": "...",
-             "compile_report": {"available": true, "confidence": 0.9, "warnings": []},
-             "recorded_event": {"post_condition": {...}, "state_change": {...}},
-             "edit_history": [...]}, ...]
-}}
-```
+The copilot `cmd_*` commands on the protocol above, all local to the app (§5.10): none of them are
+routes under `/api/v1`, this is stdio JSON-RPC only.
 
 **`copilot_turn`** — `{"skill_id": "skill_...", "message": "why did step 2 fail?", "transcript": [{"role": "user"|"assistant", "text": "..."}]}` →
 ```json
@@ -895,16 +876,9 @@ or `{"status": "cancelled", "run_id": "run_..."}` if the reviewer cancelled mid-
 written for a cancel. Every non-cancelled verdict appends one line to `edits.jsonl` via
 `edit_log.py::append_verification` (§3.10).
 
-**`copilot_save_session`** — `{"skill_id": "skill_...", "transcript": [{"role": "user"|"assistant", "text": "..."}]}`
-→ `{"ok": true}`. Called by the renderer's "new session" button before it clears the conversation
-in-memory — appends one line (`{ts, skill_id, messages}`) to `{CONXA_DATA_DIR}/skills/{skill_id}/copilot_sessions.jsonl`
-(mirrors `edits.jsonl`'s append-only shape, §3.10) so the outgoing conversation isn't silently
-lost. A no-op for an empty transcript; fails silently on a disk error (never blocks starting a
-fresh session) — see `conxa_compile/editor/copilot_sessions.py`.
-
 **`copilot_load_session`** (stage g) — `{"skill_id": "skill_..."}` → `{"messages": [{"role": "user"|"assistant", "text": "..."}]}`.
-Reads the LAST line of the same `copilot_sessions.jsonl` `copilot_save_session` writes — an
-archive that was write-only before this. `[]` when there is no archive yet, or when the last line
+Reads the LAST line of `{CONXA_DATA_DIR}/skills/{skill_id}/copilot_sessions.jsonl` (nothing in the app
+writes that file today). `[]` when there is no archive yet, or when the last line
 is corrupt and no earlier valid line exists. Called once by `copilotStore.ts::ensureFor` the first
 time a skill's panel opens in a session, so a reviewer resumes their last conversation instead of
 always starting cold.
