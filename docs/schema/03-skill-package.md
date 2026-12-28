@@ -454,7 +454,7 @@ detects them via per-page CDP navigation-history tracking instead (see `docs/TRD
 {"from_url": "https://a.test/detail", "to_url": "https://a.test/list"}
 ```
 
-- **Recorded by:** `session.py::_drain_nav_history_checks_sync` — synthetic events stamped with
+- **Recorded by:** `session_pages.py::_drain_nav_history_checks_sync` — synthetic events stamped with
   the tab that fired the navigation.
 - **Compiles to:** a real executable `SkillStep` (not a marker): `action=browser_back/
   browser_forward`, `intent=history_back/history_forward`, `url=<to_url>` (informational only),
@@ -491,13 +491,13 @@ synthetic event, same `{from_url, to_url}` value shape as `browser_back`/`browse
   real compiles, `_LEGACY_WINDOW_S` and the `flag_noise` duplicate-goto branch can go. The spike did not explain Drive's
   *second* committed navigation (`?pli=1` -> `/drive/home`) because a single server redirect is one commit; that needs
   a real Drive recording.
-- **Recorded by:** `session.py::_drain_nav_history_checks_sync`, gated on
+- **Recorded by:** `session_pages.py::_drain_nav_history_checks_sync`, gated on
   `_nav_pending_renderer_initiated` (set by the CDP event, consumed per classification).
 - `RecordedEvent.origin: "script" | None` — who caused the event. `"script"` = the browser reported `isTrusted === false` (page code, not the person); `None` = a person, or a recording made before the field existed. `script` events are dropped before any step is built and listed in `compile_report["dropped"]` with `pass: "not_from_user"`. See `docs/TRD.md` event provenance.
 - **`compile_report["dropped"]` pass names:** `not_from_user`, `cleanup`, `navigation_folded`, `choice_collapsed`, `date_collapsed`, and `upstream_dedupe` (events `pipeline/run.py` removed: weak hovers, select noise, superseded focus, repeated scrolls; `{pass, sequence, action}`, no value), and `login_page` (events the recorder dropped on a sign-in page, read from `login_drops.json` beside `events.jsonl`: `{pass, action}` only, no `sequence`, no `value`). `choice_collapsed` / `date_collapsed` rows carry `merged_into` (the recorded `sequence` of the step that now does that action). **Accounting (BUILD-23/24):** every input event with a `sequence` is a step's `source_event`, inside a step (an outcome-fork option, a click `repeat_count`), in `archived_steps`, or on this ledger; one that is none of these is listed as `unaccounted` (`compiler/build_prepare.py::_record_unaccounted`). After inputs are reconciled, the compile handler runs the package builder's own rules (`build_prepare.py::record_unbuildable`): each step the build cannot carry is listed as `not_buildable` (`{sequence, pass, action, target?}`), and each input only those steps used goes in `compile_report["dropped_inputs"]: [name]` (absent when none). Both lost passes are named to the person in the `unsupported` question (`clarify.py::lost_sentence`), a safety-floor question that blocks test, approve and publish until answered.
 - **`ActionKind` member.** `manual_navigate` must be listed in the `ActionKind` Literal
   (`packages/conxa-core/conxa_core/models/events.py`). `RecordedEvent` is validated **twice** on
-  the way to a compiled step — `session.py::_finalize_payload_sync` and
+  the way to a compiled step — `session_payloads.py::_finalize_payload_sync` and
   `pipeline/run.py::run_pipeline` — and a kind missing from the Literal raises a
   `ValidationError` that is swallowed into `binding_errors`, so the event never reaches
   `events.jsonl` and the step is silently absent from the editor with no user-visible error.
@@ -525,7 +525,7 @@ synthetic event, same `{from_url, to_url}` value shape as `browser_back`/`browse
 before the page's own scripts ever run — a synchronous XHR to a local per-session
 `DialogSyncServer` blocks the page exactly like a real dialog would, and blocks for as long as
 the human takes to answer via the Studio's `alwaysOnTop` modal. This replaced an earlier
-CDP-based `page.on("dialog", ...)` interception (`session.py::_on_dialog` /
+CDP-based `page.on("dialog", ...)` interception (`session_dialogs.py::_on_dialog` /
 `_drain_js_dialog_sync`) that raced a real Chromium-internal patience limit on a slow confirm/
 prompt; that path is kept only for `beforeunload`, which cannot be overridden as a callable the
 way alert/confirm/prompt can. Either path answers past a 120s timeout with a forced empty
@@ -955,7 +955,7 @@ witness, answer}]}] (at most 200), outputs? }`. A caller reads `structuredConten
 the fallback (an older runtime sends only the words). Older step packs have no `validation.effect` block, so a step needs
 `completed` where the completion gate waits for it (an upload, the plan's last acting step), `accepted` where a required
 assertion exists, and otherwise only `performed`. Parsers updated together: `server.js::_resultStatus`,
-`scheduler_daemon.js::classifyRunResult`, `conxa-execute/app/electron/classify.js`, `handlers/workflows.py::runtime_outcome`
+`scheduler_daemon.js::classifyRunResult`, `conxa-execute/app/electron/classify.js`, `handlers/test_run.py::runtime_outcome`
 and the CI replay gate (`runtime/test/e2e/gate_replay.js`).
 
 ## 3.5 RecoveryBlock
