@@ -2,6 +2,10 @@
 
 > Rotated daily into `docs/archive/fix-log/` — see [INDEX.md](docs/archive/fix-log/INDEX.md) for older entries.
 
+**The app was tidied up inside, and behaves as before — 2026-12-28**
+The app carried old screens and unused parts, and some of its files had grown so large that fixing one thing risked breaking another. The unused parts are gone and the large files are split into smaller ones. A few error messages now say Conxa instead of an old name. Nothing you do in the app works differently.
+— 2026-12-28
+
 **The how-to videos will show people how to sign in — 2026-12-28**
 The video plans left every sign-in out, so a new person would have been stuck at the very first screen. The admin, author and staff videos now show where to sign in, what the page looks like and what you see afterwards. The typing itself is cut out, so no password, code or email ever appears. The short demo still has no sign-in.
 — 2026-12-28

@@ -6,7 +6,7 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 
 | Area | Done | Items |
 |---|---|---|
-| BUILD — Build Studio | 113 | PG-56, PG-33, PG-35, BUILD-129, EZ-87, EZ-95, EZ-97, EZ-98, EZ-101, EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), RETEST-R4 (2026-12-11) |
+| BUILD — Build Studio | 114 | PG-56, PG-33, PG-35, BUILD-129, EZ-87, EZ-95, EZ-97, EZ-98, EZ-101, EZ-86, EZ-67b, EZ-88, EZ-89, EZ-63, EZ-70c, EZ-51, BUILD-4, 5, 8, 10, 12, 14, 15, 16, 17, 19, 21, 22, 23, 24, 26, 29, 30, 31, 33, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 46, 49, 50, 51, 52, 53, 55, 56, 57, 65, 70, 79, 80, 85, 86, 87, 88 (2, 3), 89, 91 (1 status, 2, 3, 4), 93 (15 parts), 94 (guard message, minimized run), 95 (1, 2, 5, 6, 7), 99 (1, 3), 100 (1), 114 (1), and from the 2026-11-16 campaign run (2026-11-21): 88 (arrow), 90, 91, 92, 93 (4, 9, 17, 19, 20, 21), 94 (closed), 95 (3, 4), 96 (4, 5), 98 (3), 99 (2, 4, 5), 100, 101 (1, 7), 102 (2, 3, 4, 6, 7), 103 (1, 2), 104 (1, 3, 5), 105 (2, 3, 4), 106 (2), 107 (2, 3, 5), 108 (1, 2, 3), 109, 110 (3, 4, 6, 8, 9), 111 (1–7, 9), 117 (1, 2, 3, 4, 6, 7; 2026-11-25: 1, 2, 4.2, 4.3, 5, 9, 10, 11; 2026-11-26: rest, P0-5 closed), 118, 120, 47, 74, 95, 108 (2026-11-29), 22b, 96 (2026-11-29), 25 (built parts, 2026-12-06), 55 (built parts, 2026-12-06), 58 (built parts, 2026-12-06), 59 (built parts, 2026-12-06), 60 (built parts, 2026-12-06), 61 (built parts, 2026-12-06), 62 (built parts, 2026-12-06), 63 (built parts, 2026-12-28), RETEST-R4 (2026-12-11) |
 | EXEC — Execution & Recovery | 46 | PG-22, PG-60, PG-42b, RECOV-2, EXEC-1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 29, 30, 32, 34, 35, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46, 47, 60, 61, 62, 63, 67, 26, 28, 31 (2026-11-29), 21 (built parts, 2026-12-06), 44 (built parts, 2026-12-06), 49 (built parts, 2026-12-06), MD-48b (2026-12-25) |
 | CLOUD — Cloud | 14 | CLOUD-6, 9, 10, 11, 13, 15, 16, 17, 19, 20, 22, 25, 27 |
 | RT — Runtime | 21 | PG-45b, PG-51b, PG-04, PG-09, RT-REFACTOR-1, 3, 3-HOST-LOCK, 4, 9, 11, 12, 13, 14, 15, 16, 17, 17b (step line, per-attempt), 18, APPFILES-1 (2026-11-29), 10 (built parts, 2026-12-06) |
@@ -25,11 +25,11 @@ Items moved out of [`TODO.md`](TODO.md) once resolved, grouped by area (the ID p
 | APP — App sign-ins | 2 | APP-1, 2 |
 | DASH — Dashboard | 4 | DASH-1, 2, 3, 4 |
 | DOC — Documentation | 1 | DOC-5 |
-| **Total** | **252** | |
+| **Total** | **253** | |
 
 ---
 
-## BUILD — Build Studio (113 done)
+## BUILD — Build Studio (114 done)
 
 ### PG-56 — A last name was labelled as the middle name
 **Resolved:** 2026-12-27. Wording only: the built step, its check and its input all point at the "Last Name" box, so no value could go into the wrong box. OrangeHRM's three name boxes share one caption ("Employee Full Name"), both model calls were shown only that caption, and the video called the box "Middle Name". Each box's own grey text now goes along (`hint` in the understanding rows, `field_hint` in the review call), and both prompts say to name the box by it. Test: `test_merge_timeline.py::test_boxes_under_one_caption_keep_their_own_grey_text`. Not seen live.
@@ -798,7 +798,7 @@ Guarded chat calls with the reply saved first (F01, F02); Clarify answers all-or
 
 ### BUILD-58 — Understanding-first pipeline: video endpoint, pre-compile understanding, decision replay
 **Resolved:** 2026-10-27
-Cloud video endpoint, TwelveLabs client and metering; Track A (prepare, upload client, cache, rows) and Track B plus merge; pre-compile understanding with ranked pre-filled Q1 and decisions stored per event; `_flow_understand` replacing the auto-compile, the `understand` lifecycle stage and `retry_video`; decision replay onto the compiled workflow; `video_context` on steps, in `recovery.json` and in the Tier B prompt. The compile no longer cuts frames, prefetches or generates vision anchors or sends step screenshots to the review call (`workflow_review` is a text task, prompt v5); anchors come from the recorded DOM; `video/frame_at.py` cuts one frame on demand. Removals, renderer cards, docs and the live trial are left in `TODO.md`.
+Cloud video endpoint, TwelveLabs client and metering; Track A (prepare, upload client, cache, rows) and Track B plus merge; pre-compile understanding with ranked pre-filled Q1 and decisions stored per event; `_flow_understand` replacing the auto-compile, the `understand` lifecycle stage and `retry_video`; decision replay onto the compiled workflow; `video_context` on steps, in `recovery.json` and in the Tier B prompt. The compile no longer cuts frames, prefetches or generates vision anchors or sends step screenshots to the review call (`workflow_review` is a text task, prompt v5); anchors come from the recorded DOM; `video/frame_at.py` cuts one frame on demand. Removals, renderer cards, docs and the live trial are left in `TODO.md`. 2026-12-28: the unused frame cutter, the old vision, recovery and copy-rewrite model calls and the old build panel are deleted.
 
 ### BUILD-59 — The "nothing pauses by default" pass (superseded for watched runs by "ask if watched, stop if not", 2026-12-05)
 **Resolved:** 2026-11-02
@@ -815,6 +815,11 @@ Login drop (stateful, ledgered, shared fixture); per-pass compile switches; shor
 ### BUILD-62 — Second architecture audit 2026-11-05: patches that moved or were missed (built parts)
 **Resolved:** 2026-11-05
 `cause_source` and `decided_by` in the compile ledger; one sign-in path rule (`conxa_core/login_paths.py` + `runtime/app/login_paths.js`, parity test; `classify_login_flow` deleted); `DESTRUCTIVE_TOKENS` moved to policy data with `destructive_cases.json` and a `confirm_before` question for a click before a decision popup; one "same site" definition (`conxa_core/site.py`, vendored Public Suffix List); model request extras and per-task output budgets as tables (`router._MODEL_REQUEST_EXTRAS`, `client.TASK_OUTPUT_BUDGET`); `bridge.js::_looksLikeMonthGrid` recognises a month grid by shape.
+
+### BUILD-63 — Split the god files (built parts)
+**Resolved:** 2026-12-28
+- **Category:** Builder
+- **Resolution:** the large Python files of the app (recorder, compiler, questions, editor changes, command handlers, backend) are split by responsibility, as are four large screen files; behaviour is unchanged. `server.js` and `browser.js` are left in `TODO.md`.
 
 ### BUILD-65 — Clarifying questions: one ledger of unknowns, decided by value, re-evaluated, measured (phases 0-4)
 **Resolved:** 2026-11-06 (behind settings; see `TODO.md` BUILD-65 for what is left)
