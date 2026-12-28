@@ -470,7 +470,8 @@ def _run_locked(*, thread_id: str, kind: str, message: str, sink: Sink | None, t
         result = stream_llm("studio_chat_reply", {"user_text": pack.text}, _timeout(), on_delta=on_delta)
     except TurnCancelled:
         return {"turn_id": turn_id, "status": "cancelled", "reply": "", "items": new_items}
-    reply = "".join(parts).strip() or _reply_text(result)
+    from conxa_compile.llm.copilot import _llm_reply_text
+    reply = "".join(parts).strip() or _llm_reply_text(result)
     if new_items:   # "Nothing else needs changing" beside a card that shows a change reads as if nothing was done (UX-58)
         reply = re.sub(r"\s*\bNothing else (needs|has|had) (changing|to change|to be changed)\.?", "", reply, flags=re.I).strip()
     if reply and hidden:
@@ -635,16 +636,6 @@ def _is_demo_thread(thread_id: str) -> bool:
     ident = thread_id.split(":", 1)[-1]
     wf = get_workflow(ident) if ident else None
     return wf is not None and replay.model_blocked(wf)
-
-
-def _reply_text(data: Any) -> str:
-    if not isinstance(data, dict):
-        return ""
-    for key in ("reply", "text", "output"):
-        val = data.get(key)
-        if isinstance(val, str) and val.strip():
-            return val.strip()
-    return ""
 
 
 def _proposal_title(p: dict[str, Any]) -> str:

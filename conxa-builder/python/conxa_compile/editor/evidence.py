@@ -36,6 +36,7 @@ from conxa_compile.conxa_runtime import resolve_test_sandbox_dir
 from conxa_compile.editor.describe import describe_step
 from conxa_compile.editor.edit_log import read_edits
 from conxa_compile.editor.source_event import find_source_event
+from conxa_compile.editor.step_path import steps_of
 
 # Caps applied before anything reaches the LLM payload — the runtime evidence file and the
 # recovery log are both effectively unbounded.
@@ -50,13 +51,6 @@ class EvidenceError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
-
-
-def _steps_of(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    skills = doc.get("skills") if isinstance(doc, dict) else None
-    block0 = skills[0] if isinstance(skills, list) and skills and isinstance(skills[0], dict) else {}
-    steps = block0.get("steps")
-    return steps if isinstance(steps, list) else []
 
 
 def find_workflow_for_skill(skill_id: str) -> Any | None:
@@ -278,7 +272,7 @@ def expand_step(skill_id: str, step_key: str) -> dict[str, Any]:
     doc = read_skill(skill_id)
     if doc is None:
         raise EvidenceError("skill_not_found", f"No skill {skill_id}")
-    steps = _steps_of(doc)
+    steps = steps_of(doc)
     keys = step_keys(steps)
     for i, (step, key) in enumerate(zip(steps, keys)):
         if key != step_key:
@@ -323,7 +317,7 @@ def build_evidence_bundle(
     if doc is None:
         raise EvidenceError("skill_not_found", f"No skill {skill_id}")
 
-    steps = _steps_of(doc)
+    steps = steps_of(doc)
     keys = step_keys(steps)
 
     workflow = find_workflow_for_skill(skill_id)

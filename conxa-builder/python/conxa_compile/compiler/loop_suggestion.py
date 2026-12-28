@@ -29,7 +29,7 @@ from urllib.parse import unquote
 
 from conxa_compile.compiler.step_key import step_keys
 from conxa_core.models.step_identity import legacy_base
-from conxa_compile.compiler.upload_binding import parse_download_suggested_filename
+from conxa_compile.compiler.upload_binding import _step_action_str as _action_name, parse_download_suggested_filename
 
 Step = Any  # SkillStep model instance, as build.py holds it before model_dump()
 
@@ -67,11 +67,6 @@ def replace_url_literal(url: str, literal: str, replacement: str) -> str | None:
     if literal not in decoded:
         return None
     return decoded.replace(literal, replacement)
-
-
-def _action_name(step: Step) -> str:
-    action = getattr(step, "action", None)
-    return action if isinstance(action, str) else str((action or {}).get("action") or "")
 
 
 def _fingerprint_contains(step: Step, literal: str) -> bool:

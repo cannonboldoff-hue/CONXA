@@ -17,16 +17,15 @@ def _path():
     return settings.data_dir / "shell" / "released.json"
 
 
-def _read() -> set[str]:
+def read_ids(path) -> set[str]:
     try:
-        rows = json.loads(_path().read_text(encoding="utf-8"))
+        rows = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return set()
     return {str(r) for r in rows} if isinstance(rows, list) else set()
 
 
-def _write(ids: set[str]) -> None:
-    path = _path()
+def write_ids(path, ids: set[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(sorted(ids)), encoding="utf-8")
@@ -36,21 +35,21 @@ def _write(ids: set[str]) -> None:
 def replace(ids: set[str]) -> None:
     """The set the cloud just reported, in full: a workflow sent again since drops out until it is released again."""
     with _lock:
-        if ids != _read():
-            _write(ids)
+        if ids != read_ids(_path()):
+            write_ids(_path(), ids)
 
 
 def discard(workflow_id: str) -> None:
     with _lock:
-        ids = _read()
+        ids = read_ids(_path())
         if workflow_id in ids:
             ids.discard(workflow_id)
-            _write(ids)
+            write_ids(_path(), ids)
 
 
 def is_released(workflow_id: str) -> bool:
     with _lock:
-        return workflow_id in _read()
+        return workflow_id in read_ids(_path())
 
 
 def _archived_path():

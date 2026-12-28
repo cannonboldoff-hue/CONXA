@@ -19,6 +19,7 @@ from conxa_compile.compiler.action_policy import RECOVERY_ACTION_TYPES
 from conxa_compile.compiler.action_semantics import judged_irreversible
 from conxa_compile.editor.action_registry import is_marker_action, is_supported_action, normalize_action_kind
 from conxa_compile.editor.assets import resolve_skill_asset
+from conxa_compile.editor.step_path import step_url as _step_url
 from conxa_compile.llm.anchor_vision_llm import _apply_bbox_highlight
 from conxa_compile.app_graph.scrub import scrub_text as _scrub_words
 from conxa_core.sanitize import dumps_safe, scrub_text
@@ -63,20 +64,6 @@ def _step_selector(step: dict[str, Any]) -> str:
     signals = step.get("signals") if isinstance(step.get("signals"), dict) else {}
     selectors = signals.get("selectors") if isinstance(signals.get("selectors"), dict) else {}
     return str(selectors.get("css") or selectors.get("text_based") or selectors.get("aria") or "").strip()
-
-
-def _step_url(step: dict[str, Any]) -> str:
-    action = step.get("action") if isinstance(step.get("action"), dict) else {}
-    if isinstance(action, dict):
-        url = str(action.get("url") or "").strip()
-        if url:
-            return url
-    url = str(step.get("url") or "").strip()
-    if url:
-        return url
-    signals = step.get("signals") if isinstance(step.get("signals"), dict) else {}
-    context = signals.get("context") if isinstance(signals.get("context"), dict) else {}
-    return str(context.get("page_url") or "").strip()
 
 
 def _sanitize_runtime_frame(raw: Any) -> dict[str, Any]:
