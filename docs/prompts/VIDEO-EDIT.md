@@ -61,14 +61,13 @@ A how-to video that skips the sign-in leaves people stuck at the first screen. S
 
 | Shot | Video | What the viewer learns |
 |---|---|---|
-| A1 | 2 | How the admin signs up |
-| A7 | 2 | What an invited person sees: "You're set up", then **Sign in with Google** in the app |
+| A7 | 2 | **Sign in with Google** in the app, and finishing in the browser |
 | B0, or the same moment in Part B if it was filmed there | 3 | Sign in on the page as usual while Conxa watches; the sign-in is not made part of the task |
-| E1 | 4 | Signing in to Conxa for the first time |
+| E1 | 4, and its first part in 2 | What an invited person sees: "You're set up", then signing in to Conxa for the first time |
 | E2 | 4 | Signing in to a website in **My applications** |
 
 - **Cover** every password box, code, email address, account name or picture, and the Salesforce address with a **solid box in the page's colour**, not a blur: blurred letters can sometimes be read again. Dots in a password box count too, because they show its length.
-- Crop out the browser's address bar in A1, A7 and E1. An invitation link is a key.
+- Crop out the browser's address bar in A7 and E1. An invitation link is a key.
 - B0 was filmed in the rehearsal, so the workflow has another name there. Crop to the browser on the right. Do not change the name on screen.
 - Never make a fake sign-in page. If a clean picture is missing, use a card that says it in words.
 - About 8 to 12 seconds each. The demo (video 1) shows no sign-in; it would only slow it down.
@@ -106,8 +105,8 @@ The owner has said yes to using these tools and their credits (2026-12-26). **vi
 
 1. Start `edit-notes.md` with a progress table (video, step, state) and keep it up to date, so a new session can carry on.
 2. Read `notes.md`. Check that every shot in `VIDEO-RECORD.md` has a chosen take, and look at frames from each one.
-3. A missing shot: **ASK THE OWNER**. Never invent one.
-4. Make a clean copy of each chosen take in `edit`: cut to the seconds in the notes, cropped, with everything private blurred. Everything after this uses only these copies. For S8, also make the sped-up version here with `ffmpeg`; the full run is too long to load into Remotion.
+3. A missing shot: **ASK THE OWNER**. Never invent one. A1 and A4 do not exist on purpose: filming used the owner's existing company, CONXA.
+4. Make a clean copy of each chosen take in `edit`: cut to the seconds in the notes, cropped, with everything private covered. That includes the owner's email, the owner's name unless `notes.md` says it may show, and every person, workflow, computer or entry in CONXA that is not from the filming. Everything after this uses only these copies. For S8, also make the sped-up version here with `ffmpeg`; the full run is too long to load into Remotion.
 5. Write the spoken script for all five videos, corrected to match what the takes really show.
 6. Read the vidIQ balance and quote the voice for all five.
 7. **ASK THE OWNER** once, in one message: are the scripts right, and is the total credit plan fine? Make no voice before the answer.
@@ -183,18 +182,20 @@ These teach. They are plainer than the demo, so they are cheap to redo when scre
 - Small, on the last card: "All people and data shown are made up."
 - The "Say" lines below give the meaning. Add a short sentence where the picture needs one, and use the button names seen in the take.
 
-### Video 2: Admin (4 to 5 min)
+### Video 2: Admin (about 4 min)
 
 | Chapter | Shots | Say |
 |---|---|---|
-| Create your company | A1, A2 | Sign up with your work email, then tell Conxa about your company. You do this once. |
+| Your dashboard | A card, then A2 | Card: "First, sign up at conxa.in and tell Conxa about your company. You do this once." Then: this is where you see what needs you. |
 | Make a group | A3 | A group decides who gets which tasks. |
-| Add people | A4, A5 | Say who may build tasks and who may only run them. Conxa emails each person a sign-in link. |
+| Add people | A5 | Say who may build tasks and who may only run them. Conxa emails each person a sign-in link. |
 | Choose the AI | A6 | You choose whose AI helps build tasks, and whose AI helps day to day. |
-| Install and sign in | A7 | Each person opens the link in their email and installs Conxa. Then they press Sign in with Google, and finish in the browser with the same email. |
+| Install and sign in | A7, and the "You're set up" page from E1 | Each person opens the link in their email and installs Conxa. Then they press Sign in with Google, and finish in the browser with the same email. |
 | Release a task | D1, D2, D3 | Nothing reaches your team until you release it. Read the steps, then release to a group. |
 | Keep watch | D4, D5 | See the computers, and who ran what, when, and whether it worked. |
 
+- The sign-up was not filmed, so the card says it in words. Never make a picture of the sign-up page.
+- The owner is both admin and author here. The voice may say that in a small company one person can do both; do not present them as two people.
 - A7 may show the app already installed. Then say how people get it; do not suggest the film shows an installation.
 - D4 lists this one computer twice, once for each person. Do not say "two computers".
 
@@ -244,7 +245,7 @@ Before making this video, check every line against `docs/TRD.md` and `docs/Secur
 
 For each video: make a full draft, go through it as frames, list everything that is less than good, fix it, and repeat. At least 2 rounds (3 for the demo). Then pull a frame every second (demo) or every 2 seconds (others) and tick:
 
-- [ ] No password, email address outside the demo sheets, token, org address, real person or other company anywhere, also in the corners, browser tabs and taskbar
+- [ ] No password, email address outside the demo sheets, token, org address, real person (the owner's name only if `notes.md` allows it), other company, or CONXA item that is not from the filming anywhere, also in the corners, browser tabs and taskbar
 - [ ] Every sign-in: go through it **frame by frame**. No typed letter, password dots, code, email, account name or link anywhere, also during fades and zooms
 - [ ] Someone who has never used Conxa could sign in after watching videos 2 and 4
 - [ ] Every caption and spoken line is true for what is on screen, matches the "may say" table, and every number matches `notes.md`
